@@ -45,7 +45,7 @@ interface TriggerLoad {
   audio: LoadAudioPlayerParams[];
   reloadAlso?: () => void;
   fire: (time?: number) => void;
-  epoch: number;
+  page: number;
 }
 
 export interface AudioState {
@@ -983,7 +983,7 @@ export class AudioModule extends Module<
       audio: Array.from(audioToLoad),
       reloadAlso,
       fire: trigger,
-      epoch: this._game.connection.epoch,
+      page: this._game.connection.page,
     };
     this._triggerLoads.set(id, pending);
     this.loadTrigger(id, pending);
@@ -991,23 +991,28 @@ export class AudioModule extends Module<
   }
 
   protected loadTrigger(id: number, pending: TriggerLoad): void {
-    const epoch = this._game.connection.epoch;
-    pending.epoch = epoch;
+    const page = this._game.connection.page;
+    pending.page = page;
     this._triggerReady.delete(id);
     this.loadAllAudio(pending.audio).then(() => {
       if (
         this._triggerLoads.get(id) === pending &&
-        pending.epoch === epoch &&
-        !this.superseded(epoch)
+        pending.page === page &&
+        this._game.connection.page === page
       ) {
         this.enableTrigger(id, pending.fire);
       }
     });
   }
 
+  protected loadedOnPage(triggerId: number): boolean {
+    const pending = this._triggerLoads.get(triggerId);
+    return !pending || pending.page === this._game.connection.page;
+  }
+
   override isReady(triggerId: number): boolean {
     const pending = this._triggerLoads.get(triggerId);
-    if (pending && this.superseded(pending.epoch)) {
+    if (pending && !this.loadedOnPage(triggerId)) {
       pending.reloadAlso?.();
       this.loadTrigger(triggerId, pending);
       return false;
@@ -1016,20 +1021,17 @@ export class AudioModule extends Module<
   }
 
   override trigger(triggerId: number, time?: number): void {
-    if (!super.isReady(triggerId)) {
+    if (!super.isReady(triggerId) || !this.loadedOnPage(triggerId)) {
       return;
     }
-    const pending = this._triggerLoads.get(triggerId);
     this._triggerLoads.delete(triggerId);
-    if (pending && this.superseded(pending.epoch)) {
-      this._triggerReady.delete(triggerId);
-      return;
-    }
     super.trigger(triggerId, time);
   }
 
   override triggerAll(triggerIds: number[], time?: number): void {
-    if (triggerIds.every((id) => super.isReady(id))) {
+    if (
+      triggerIds.every((id) => super.isReady(id) && this.loadedOnPage(id))
+    ) {
       for (const id of triggerIds) {
         this.trigger(id, time);
       }

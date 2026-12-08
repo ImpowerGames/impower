@@ -227,7 +227,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     expect(keys.some((key) => key?.includes("boop"))).toBe(true);
   });
 
-  test("a trigger called while its first load is in flight starts once that load is answered", async () => {
+  test("a trigger called while its first load is in flight does nothing, and starts when called once that load is answered", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     h.holdAudioLoads(true);
@@ -367,8 +367,75 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     const mark = h.messages.length;
     audio.triggerAll([id], 100);
     await flushMicrotasks(20);
-
     expect(beepMessages(h.messages.slice(mark))).toEqual([]);
+
+    expect(audio.isReady(id)).toBe(false);
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
+    audio.triggerAll([id], 200);
+    await flushMicrotasks(20);
+    const sent = beepMessages(h.messages.slice(mark));
+    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/update"]);
+    expect(sent[1].params.time).toBe(200);
+  });
+
+  test("a new epoch on the same page leaves a loaded sound ready to start without reloading", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    const audio = h.game.module.audio;
+    const id = audio.schedule("sound", [
+      { control: "play", assets: ["beep"] } as any,
+    ]);
+    await flushMicrotasks(20);
+    const mark = h.messages.length;
+
+    h.game.connection.beginEpoch();
+    expect(audio.isReady(id)).toBe(true);
+    audio.triggerAll([id], 100);
+    await flushMicrotasks(20);
+
+    expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
+      "audio/update",
+    ]);
+  });
+
+  test("a batch with one sound not yet reloaded for the new page starts none of them and keeps both", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    const audio = h.game.module.audio;
+    const beep = audio.schedule("sound", [
+      { control: "play", assets: ["beep"] } as any,
+    ]);
+    const boop = audio.schedule("voice", [
+      { control: "play", assets: ["boop"] } as any,
+    ]);
+    await flushMicrotasks(20);
+
+    await h.reconnect();
+    await flushMicrotasks(20);
+    expect(audio.isReady(boop)).toBe(false);
+    await flushMicrotasks(20);
+    expect(audio.isReady(boop)).toBe(true);
+    const mark = h.messages.length;
+    audio.triggerAll([beep, boop], 100);
+    await flushMicrotasks(20);
+    expect(
+      flattenMessages(h.messages.slice(mark)).filter(
+        (m) => m.method === "audio/update",
+      ),
+    ).toEqual([]);
+
+    expect(audio.isReady(beep)).toBe(false);
+    await flushMicrotasks(20);
+    expect(audio.isReady(beep)).toBe(true);
+    audio.triggerAll([beep, boop], 200);
+    await flushMicrotasks(20);
+    const starts = flattenMessages(h.messages.slice(mark))
+      .filter((m) => m.method === "audio/update")
+      .flatMap((m) => m.params.updates)
+      .filter((u: any) => u.control === "start")
+      .map((u: any) => (String(u.key).includes("boop") ? "boop" : "beep"));
+    expect(starts.sort()).toEqual(["beep", "boop"]);
   });
 
   test("starts its sound once, with one load, when no reconnect comes between", async () => {
