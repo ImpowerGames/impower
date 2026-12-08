@@ -309,9 +309,12 @@ try {
   const printed = (config) => { fs.writeFileSync(file, JSON.stringify(config)); return JSON.parse(execFileSync(process.execPath, [path.join(root, ".agents", "scripts", "reviewer-defaults.mjs"), file], { encoding: "utf8", windowsHide: true })); };
   const [limitJournal, limitMessage] = await probeBlocked("limited");
   assert.match(limitMessage, /hit your usage limit.*add this plan's journal to usageLimitJournal/);
-  const next = printed(plan({ writer: "gpt-fixture-one", writerEffort: "medium", usageLimitJournal: limitJournal }));
-  assert.equal(next.reviewer, process.platform === "win32" ? "gemini-fixture-one" : "gpt-fixture-two", "the launcher's usage-limit journal moves the reviewer to the next vendor");
-  assert.equal(next.skipped[0].usageLimitRoute, "claude-fixture-one");
+  const nextPlan = plan({ writer: "gpt-fixture-one", writerEffort: "medium", usageLimitJournal: limitJournal });
+  if (process.platform === "win32") {
+    const next = printed(nextPlan);
+    assert.equal(next.reviewer, "gemini-fixture-one", "the launcher's usage-limit journal moves the reviewer to the next vendor");
+    assert.equal(next.skipped[0].usageLimitRoute, "claude-fixture-one");
+  } else assert.throws(() => printed(nextPlan), (error) => /No cross-vendor reviewer for gpt-fixture-one here: claude is blocked by a usage limit .*a Gemini reviewer has no linux route/.test(String(error.stderr)), "where the next vendor has no route, the launcher's usage-limit journal is refused rather than taken to the same-vendor neighbour");
   const [credentialJournal, credentialMessage] = await probeBlocked("unauthorized");
   assert.match(credentialMessage, /401 Unauthorized.*does not permit another reviewer vendor/);
   await refused({ writer: "gpt-fixture-one", writerEffort: "medium", usageLimitJournal: credentialJournal }, /does not end blocked by a usage limit/, "the launcher's credential refusal does not move the reviewer");
