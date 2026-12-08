@@ -1,0 +1,17 @@
+scene start
+  -> main.beta
+end
+scene main
+  label alpha
+  label beta
+  Counts {alpha} {beta}.
+  label gamma
+  label delta
+  & n = n + 1
+  Then {alpha} {beta} {gamma} {delta}.
+  if n < 2 then
+    -> delta
+  end
+  done
+end
+store n = 0

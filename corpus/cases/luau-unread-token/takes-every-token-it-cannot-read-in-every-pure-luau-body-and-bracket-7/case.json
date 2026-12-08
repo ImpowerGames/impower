@@ -1,0 +1,8 @@
+{
+  "area": "luau-unread-token",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauUnreadToken.test.ts",
+    "test": "a body or bracket closes only at its closer, a bail-out of its own or the end of the input > takes every token it cannot read, in every pure-Luau body and bracket"
+  }
+}

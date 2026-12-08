@@ -1,0 +1,7 @@
+function f()
+  local x = --[====[ n ]====] 5
+  return x
+end
+scene start
+  Value {f()}.
+end

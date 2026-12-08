@@ -1,0 +1,5 @@
+scene start
+  local t = { function(x) return x end :: any }
+  local w = 5
+  Value {t[1](w)}.
+end

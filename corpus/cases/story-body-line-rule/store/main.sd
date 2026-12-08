@@ -1,0 +1,4 @@
+store --[[c]] r = 1
+scene start
+  Value {r}.
+end

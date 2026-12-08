@@ -1,0 +1,9 @@
+scene start
+  local t = { 10, 20, x = { y = 1 }, [2 + 1] = 30 }
+  t.x.y = t.x.y + 1
+  t["z"] = "zed"
+  t.x.y += 5
+  local a, b = 1, 2
+  a, b = b, a
+  Table {#t} {t[3]} {t.x.y} {t.z} {a} {b}.
+end

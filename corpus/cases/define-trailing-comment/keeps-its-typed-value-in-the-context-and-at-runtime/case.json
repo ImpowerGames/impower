@@ -1,0 +1,8 @@
+{
+  "area": "define-trailing-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/defineTrailingComment.test.ts",
+    "test": "a define property with a trailing comment > keeps its typed value in the context and at runtime"
+  }
+}

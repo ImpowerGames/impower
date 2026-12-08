@@ -1,0 +1,8 @@
+{
+  "area": "structural-header-comments-1853",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/structuralHeaderComments1853.test.ts",
+    "test": "a ternary's clause `elseif` opens the scope its condition begins in > a story brace shows the clause's value when the conditions are true and false"
+  }
+}

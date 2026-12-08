@@ -1,0 +1,13 @@
+scene start
+  choose
+  + [Pick]
+    cycle
+    | queue
+      | In A.
+      | In B.
+      end
+    | Out.
+    end
+  end
+  After.
+end

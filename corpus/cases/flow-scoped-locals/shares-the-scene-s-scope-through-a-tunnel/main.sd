@@ -1,0 +1,17 @@
+scene start
+  -> S("nine")
+end
+scene S(hour)
+  local tries = 0
+  -> B
+  label hub
+  At {hour} ({tries}).
+  & tries = tries + 1
+  ->->
+  branch B
+    & tries = tries + 1
+    -> hub ->
+    Back with {tries}.
+    done
+  end
+end

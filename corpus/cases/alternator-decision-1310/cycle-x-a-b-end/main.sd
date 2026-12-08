@@ -1,0 +1,5 @@
+store x = "mage"
+
+scene start
+  Value {cycle "x" | "a" | "b" end}.
+end

@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"start","ok":true}
+{"op":"standing","status":"ready","untouched":false,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Raffles waits.\n","styledText":"Raffles waits.\n","tags":[],"display":[{"target":"action","text":"Raffles waits."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Bunny arrives.\n","styledText":"Bunny arrives.\n","tags":[],"display":[{"target":"action","text":"Bunny arrives."}]}},"standing":{"status":"ready","untouched":false,"at":"chapter.sd:5:1","previous":"chapter.sd:4:1","restsAfter":"chapter.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"chapter.sd:5:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"chapter.sd:5:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

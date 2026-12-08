@@ -1,0 +1,8 @@
+{
+  "area": "choice-line-styling",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/choiceLineStyling.test.ts",
+    "test": "a raw span in choice text holds a bracket as its text, as a code span holds a link bracket in CommonMark > Go `a [b] c` d opens no suppression"
+  }
+}

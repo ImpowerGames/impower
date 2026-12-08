@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local shuffle = 7
+  local y = shuffle
+  return y
+end

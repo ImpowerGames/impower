@@ -1,0 +1,13 @@
+scene start
+  choose
+    + [A]
+      local math = { answer = 3 }
+    + [B]
+      B.
+  end
+  -> b
+  branch b
+    local f = function() return math end
+    Got {math.answer} {f().answer}.
+  end
+end

@@ -1,0 +1,9 @@
+scene start
+  local n = 1
+  local function h()
+    return n
+  end
+
+  Value {h}, {tostring(h)}.
+  done
+end

@@ -1,0 +1,7 @@
+scene start
+  local mood = "happy"
+  local n = 2
+  local player = { mood = "happy" }
+  cycle | plural n end
+  After.
+end

@@ -1,0 +1,9 @@
+type function example(t)
+  Hello
+  1 + 2
+  "This is not a statement"
+  return t
+end
+scene start
+  After the function.
+end

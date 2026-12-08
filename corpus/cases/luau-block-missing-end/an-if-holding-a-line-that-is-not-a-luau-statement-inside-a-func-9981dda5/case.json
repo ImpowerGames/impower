@@ -1,0 +1,8 @@
+{
+  "area": "luau-block-missing-end",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauBlockMissingEnd.test.ts",
+    "test": "Luau block without `end` > an `if` holding a line that is not a Luau statement inside a function closed by its own `end` is not an error"
+  }
+}

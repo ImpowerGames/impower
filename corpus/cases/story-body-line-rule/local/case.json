@@ -1,0 +1,8 @@
+{
+  "area": "story-body-line-rule",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/storyBodyLineRule.test.ts",
+    "test": "a block comment after a story declaration's keyword stays in the declaration (#1200) > local"
+  }
+}

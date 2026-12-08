@@ -1,0 +1,11 @@
+scene start
+  choose
+    do
+      local x = 1
+      * Inner {x}
+        Chose inner.
+    end
+    * Outer
+  end
+  After.
+end

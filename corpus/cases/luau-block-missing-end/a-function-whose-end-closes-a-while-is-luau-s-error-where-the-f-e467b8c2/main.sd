@@ -1,0 +1,7 @@
+function f()
+  while false do
+    local a = 1
+end
+
+Hello there.
+done

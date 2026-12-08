@@ -1,0 +1,4 @@
+scene start
+  local v = if true then 1 else 2 & v = v + 1
+  Value {v}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "explicit-one-line-control-1748",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/explicitOneLineControl1748.test.ts",
+    "test": "a one-line marked control statement runs > in a scene: & for i = 1, 3 do total = total + i end"
+  }
+}

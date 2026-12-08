@@ -1,0 +1,8 @@
+{
+  "area": "decide-after-value-parse-2501",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/decideAfterValueParse2501.test.ts",
+    "test": "a story match or plural is one-line or multi-line by what follows its parsed value > a head `match x and` whose operator waits for its operand stays multi-line: a line that begins with a bar begins an arm"
+  }
+}

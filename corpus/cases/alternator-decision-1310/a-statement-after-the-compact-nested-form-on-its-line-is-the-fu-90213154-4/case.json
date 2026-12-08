@@ -1,0 +1,8 @@
+{
+  "area": "alternator-decision-1310",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/alternatorDecision1310.test.ts",
+    "test": "where a candidate ends > a statement after the compact nested form on its line is the function's (I-1408)"
+  }
+}

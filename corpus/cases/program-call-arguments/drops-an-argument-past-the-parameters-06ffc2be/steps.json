@@ -1,0 +1,4 @@
+[
+  {"op":"createVm"},
+  {"op":"call","name":"first","args":[5,6]}
+]

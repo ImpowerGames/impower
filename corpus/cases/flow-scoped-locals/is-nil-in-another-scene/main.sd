@@ -1,0 +1,8 @@
+scene start
+  local a = 1
+  In S {a}.
+  -> T
+end
+scene T
+  In T {tostring(a)}.
+end

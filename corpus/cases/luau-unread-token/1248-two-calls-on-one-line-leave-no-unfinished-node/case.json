@@ -1,0 +1,8 @@
+{
+  "area": "luau-unread-token",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauUnreadToken.test.ts",
+    "test": "the syntax tree holds the whole function > #1248 two calls on one line leave no unfinished node"
+  }
+}

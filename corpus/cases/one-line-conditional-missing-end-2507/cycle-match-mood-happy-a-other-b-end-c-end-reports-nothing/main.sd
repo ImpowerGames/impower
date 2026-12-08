@@ -1,0 +1,5 @@
+scene start
+  local mood = "happy"
+  cycle | match(mood) | happy = A. | other = B. end | C. end
+  After.
+end

@@ -1,0 +1,43 @@
+store flag = true
+scene start
+  label top
+  local outer = "o"
+  choose
+    if flag then
+      local saved = 7
+      * A {saved}
+        -> again_a
+        label again_a
+        Value A {saved} {outer}.
+    end
+    if flag then
+      local saved = 8
+      * B
+        Value B {saved}.
+    end
+    if top > 1 then
+      if true then
+        local deep = 9
+        * Deep
+          -> again_d
+          label again_d
+          Deep {deep}.
+      end
+    end
+    if true then
+      local inner = 3
+      choose
+        * Inner one
+          Inner {inner}.
+      then (inner_then)
+        Inner then {inner} {inner_then}.
+      end
+    end
+    + Leave
+      -> out
+  end
+  -> top
+end
+scene out
+  Out.
+end

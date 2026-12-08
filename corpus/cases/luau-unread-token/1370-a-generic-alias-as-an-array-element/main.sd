@@ -1,0 +1,8 @@
+type Box<T> = {value: T}
+function f()
+  local x: {Box<number>} = {}
+  return 1
+end
+scene start
+  Value {f()}.
+end
