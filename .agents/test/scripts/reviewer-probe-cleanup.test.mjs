@@ -27,6 +27,25 @@ assert.deepEqual(fs.readdirSync(directory),[]);
 console.log('PASS: transient removal is retried without losing removed counts');
 }
 
+{
+  const probe=path.join(directory,'reserved-probe');
+  fs.mkdirSync(path.join(probe,'.git'),{recursive:true});
+  fs.writeFileSync(path.join(probe,'proof'),'reserved');
+  for(const name of ['reservation.json','reservation-2.json','reservation-3.json',
+    'reservation-4.json','reservation-5.json','reservation-6.json']){
+    const file=path.join(reservationRoot,name);
+    fs.writeFileSync(file,JSON.stringify({path:probe}));
+    try{
+      const result=removeProbeCheckouts(directory,{reservationRoot});
+      assert.equal(result.skipped,true,`${name} preserves the reviewer directory`);
+      assert.ok(result.reason.includes(name));
+      assert.equal(fs.readFileSync(path.join(probe,'proof'),'utf8'),'reserved');
+    }finally{fs.unlinkSync(file);}
+  }
+  assert.equal(removeProbeCheckouts(directory,{reservationRoot}).files,1);
+  console.log('PASS: a reservation in any of the six slots preserves the reviewer probe');
+}
+
 fs.mkdirSync(path.join(directory,'settled','.git'),{recursive:true});
 const coordinator={pid:987654,start:'coordinator'},child={pid:987655,start:'child'};
 const journal=path.join(scratch,'journal.jsonl');
