@@ -65,6 +65,7 @@ export class CasePlayer {
   protected readonly _snapshots = new Map<string, SnapshotId>();
   protected readonly _snapshotNames = new Map<SnapshotId, string>();
   protected readonly _formNames = new Set<string>();
+  protected readonly _snapshotStepNames = new Set<string>();
   protected readonly _forms = new Map<string, string>();
 
   constructor(
@@ -100,8 +101,10 @@ export class CasePlayer {
       case "loadSave":
         return this.loadSave(step);
       case "capture":
+        this.proposeSnapshots(step.as);
         return { op: "capture", snapshot: this.named(this.vm.capture(step.kind), step.as) };
       case "captureBeat":
+        this.proposeSnapshots(step.as);
         return { op: "captureBeat", snapshot: this.named(this.vm.captureBeat(step.kind), step.as) };
       case "restore":
         return this.restore(step);
@@ -109,6 +112,7 @@ export class CasePlayer {
         this.vm.releaseSnapshot(this.snapshotNamed(step.snapshot));
         return { op: "releaseSnapshot" };
       case "history":
+        this.proposeSnapshots(step.as);
         return this.history(step);
       case "saveValues":
         return this.saveValues();
@@ -129,6 +133,13 @@ export class CasePlayer {
       throw new Error(`The case stores no save named ${name}, and no earlier step of it wrote one.`);
     }
     return save;
+  }
+
+  protected proposeSnapshots(name: string): void {
+    if (this._snapshotStepNames.has(name)) {
+      throw new Error(`Two capture, captureBeat or history steps of the case name their snapshots ${name}.`);
+    }
+    this._snapshotStepNames.add(name);
   }
 
   protected snapshotNamed(name: string): SnapshotId {

@@ -5,6 +5,7 @@ import { checkedRecord, checkedSteps } from "./caseSchema";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT } from "./corpusRoot";
+import { CorpusStory } from "./CorpusStory";
 import { replayCase } from "./replayCase";
 
 const REF = { area: "saves", name: "a-case" };
@@ -217,6 +218,27 @@ describe("reading a case with stored saves, snapshots and forms", () => {
     expect(() =>
       player.play({ op: "applySaveValues", changes: [{ form: "first", value: 0 }, { form: "second", value: "x" }] }),
     ).toThrow("A step names one key as both form first and form second, and a case names each key of a step one way.");
+  });
+
+  test("refuses, when played, two snapshot steps that take one name, even when the second would return a known snapshot", () => {
+    const player = new CasePlayer(new CaseProgram(new Map([["main.sd", "scene start\n  Hi.\n  Bye.\nend\n"]])));
+    player.play({ op: "createVm" });
+    player.play({ op: "run" });
+    expect(player.play({ op: "captureBeat", kind: "keyframe", as: "beat" })).toEqual({ op: "captureBeat", snapshot: "beat" });
+    expect(() => player.play({ op: "captureBeat", kind: "keyframe", as: "beat" })).toThrow(
+      "Two capture, captureBeat or history steps of the case name their snapshots beat.",
+    );
+    player.play({ op: "history", as: "h" });
+    expect(() => player.play({ op: "history", as: "h" })).toThrow(/name their snapshots h\./);
+  });
+
+  test("refuses a stored save under a name an earlier toSave step took", () => {
+    const source = new Map([["main.sd", "scene start\n  Hi.\n  Bye.\nend\n"]]);
+    const story = new CorpusStory(new CaseProgram(source), source);
+    story.perform({ op: "createVm" });
+    story.perform({ op: "run" });
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "written" })).toEqual({ op: "toSave", ok: true });
+    expect(() => story.store("written", "{}")).toThrow("The story already stores a save named written, or a toSave step took that name.");
   });
 
   test("keeps a literal table's partial mark through the schema", () => {
