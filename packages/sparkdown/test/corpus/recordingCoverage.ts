@@ -1,12 +1,13 @@
-import { existsSync } from "node:fs";
 import type { RunnerTestFile } from "vitest";
-import { caseFolder, listCases, readCaseMarks } from "./caseFiles";
-import { caseIdOf, type UnrecordedTest } from "./caseFormat";
+import { casesRecordedFrom } from "./caseFiles";
+import type { UnrecordedTest } from "./caseFormat";
 import { areaOfTestFile } from "./caseNames";
 import { repoPathOf } from "./coveredFolders";
-import { passedFinally, testsOf, titlesOf, type RecordedTest, type SettledStory } from "./recordedTests";
+import { testsOf, titlesOf, type RecordedTest, type SettledStory } from "./recordedTests";
 
 const nameOf = (test: RecordedTest): string => titlesOf(test).join(" > ");
+
+const ranToAPass = (test: RecordedTest): boolean => test.result?.state === "pass";
 
 export const coverageProblems = (
   corpusRoot: string,
@@ -18,25 +19,35 @@ export const coverageProblems = (
   const tests = testsOf(file);
   const names = new Set(tests.map(nameOf));
   const listed = new Map(unrecorded.filter((entry) => entry.file === path).map((entry) => [entry.test, entry]));
+  const held = casesRecordedFrom(corpusRoot, areaOfTestFile(file.filepath), path);
   const problems: string[] = [];
-  const expectedCases = new Map<string, string>();
 
   for (const test of tests) {
-    if (!passedFinally(test)) {
+    if (!ranToAPass(test)) {
       continue;
     }
     const name = nameOf(test);
     const stories = settled.filter((story) => story.test === test).map((story) => story.outcome);
     const unrecordable = stories.flatMap((outcome) => (outcome.kind === "unrecordable" ? [outcome.reason] : []));
     const entry = listed.get(name);
+    const cases = held.get(name) ?? [];
     if (stories.length > 0 && unrecordable.length === 0) {
-      for (const outcome of stories) {
-        expectedCases.set(outcome.id, name);
-      }
       if (entry) {
         problems.push(`${name} is recorded, and unrecorded.jsonl also lists it.`);
       }
+      if (cases.length < stories.length) {
+        problems.push(
+          `${name} records ${stories.length} case${stories.length === 1 ? "" : "s"}, and the corpus holds ${cases.length} recorded from it; record it with SPARKDOWN_CORPUS_RECORD=1.`,
+        );
+      } else if (cases.length > stories.length) {
+        problems.push(
+          `${name} records ${stories.length} case${stories.length === 1 ? "" : "s"}, and the corpus holds ${cases.length} recorded from it (${cases.join(", ")}); delete them and record it again.`,
+        );
+      }
       continue;
+    }
+    if (cases.length > 0) {
+      problems.push(`${cases.join(", ")} recorded from ${name}, which records no case now; delete them.`);
     }
     if (!entry) {
       const why =
@@ -53,31 +64,9 @@ export const coverageProblems = (
     }
   }
 
-  const area = areaOfTestFile(file.filepath);
-  for (const ref of listCases(corpusRoot).filter((ref) => ref.area === area)) {
-    const id = caseIdOf(ref);
-    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
-    if (recordedFrom?.file !== path) {
-      continue;
-    }
-    const test = tests.find((candidate) => nameOf(candidate) === recordedFrom.test);
-    if (!test) {
-      problems.push(`${id} was recorded from ${recordedFrom.test}, and ${path} holds no test of that name; delete the case.`);
-    } else if (passedFinally(test) && expectedCases.get(id) !== recordedFrom.test) {
-      problems.push(`${id} was recorded from ${recordedFrom.test}, which no longer records it; delete the case.`);
-    }
-  }
-
-  for (const [id, test] of expectedCases) {
-    const [caseArea, caseName] = id.split("/") as [string, string];
-    const ref = { area: caseArea, name: caseName };
-    if (!existsSync(caseFolder(corpusRoot, ref))) {
-      problems.push(`${test} records ${id}, and the corpus holds no such case; record it with SPARKDOWN_CORPUS_RECORD=1.`);
-      continue;
-    }
-    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
-    if (recordedFrom?.file !== path || recordedFrom.test !== test) {
-      problems.push(`${test} records ${id}, and the case there was recorded from another test.`);
+  for (const [test, cases] of held) {
+    if (!names.has(test)) {
+      problems.push(`${cases.join(", ")} recorded from ${test}, and ${path} holds no test of that name; delete them.`);
     }
   }
 

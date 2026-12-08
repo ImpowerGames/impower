@@ -214,11 +214,11 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - A test that makes a story and never plays it writes no case.
 - A story with a step that ran while the test that made it was not the test vitest was running, its hooks included, is not recorded. So a story another test plays after its own test has finished is not recorded.
 - The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. Where two tests of the file that both record a case would take the same name, each takes that name cut the same way, ending in a hash of the test's full name instead: its suites' titles and its own, joined by ` > `. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
-- The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
+- The harness only creates cases. It writes no case for a test the corpus already holds cases from, whatever names they took, and it refuses to write a case whose folder already exists, whatever is there, a link or junction included; it reports either refusal. To record a test again, delete its cases and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
 - When one story a test played cannot be recorded, the test's other stories are not recorded either, so a test is recorded whole or not at all.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
-- The script's clock and time-zone functions reach the machine and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
+- The script's clock and date functions, a table's address and an unseeded random draw come from the machine or the process and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
 - The harness decides whether a test and its story can be recorded before the case takes its name, so a story that is not recorded never keeps another test from its name.
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.
@@ -228,12 +228,12 @@ A case proves what the VM returned for the steps the test made. What the compile
 The tests of a covered folder, `packages/sparkdown/test/runtime/`, each have a case or a line in `unrecorded.jsonl`, and never both. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
 
 - a test that passed played no story through the recording harness, or played one that cannot be recorded, and has no line;
-- a test that passed records a case the corpus does not hold, or one recorded from another test;
+- a test that passed and records its stories has more or fewer cases recorded from it than the stories it played; the cases are counted by the test their `recordedFrom` names, whatever names they took, so a run of some of a file's tests, or one in which another test failed, judges each test the same way;
 - a test that is recorded also has a line;
 - a line names a test the file does not hold;
-- a case recorded from the file names a test the file does not hold, or a test that passed and no longer records it.
+- a case recorded from the file names a test the file does not hold, or a test that passed and records no case now.
 
-A test that failed is left to its own failure. The harness only records stories made in a covered folder. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
+A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case, so when it passes it needs a line. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. The harness only records stories made in a covered folder. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
 
 Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test:
 

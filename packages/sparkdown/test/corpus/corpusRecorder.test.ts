@@ -180,6 +180,33 @@ describe("recording a case from a test", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
+  test("plays a story another run already recorded under another name", (context) => {
+    const held = readCase(corpusRoot, caseNamed("a-test-that-plays-a-story-and-passes"));
+    writeCase(corpusRoot, {
+      ...held,
+      name: "recorded-under-another-name",
+      marks: {
+        ...held.marks,
+        recordedFrom: { file: FILE, test: "recording a case from a test > plays a story another run already recorded under another name" },
+      },
+    });
+    recordedStory(GREETING, "story", context, recording).story.Continue();
+  });
+
+  test("writes no case for a test the corpus already holds cases from", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const names = finishRecording();
+      expect(names).toContain("recorded-under-another-name");
+      expect(names).not.toContain("plays-a-story-another-run-already-recorded-under-another-name");
+      expect(warned).toHaveBeenCalledWith(
+        `corpus: ${AREA}/plays-a-story-another-run-already-recorded-under-another-name was not recorded: the corpus already holds ${AREA}/recorded-under-another-name recorded from this test; delete them to record it again.`,
+      );
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
   test("plays + once", (context) => {
     recordedStory(GREETING, "story", context, recording).story.Continue();
   });
@@ -324,11 +351,11 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-script-reads-the-clock",
-        "its script read the clock or the time zone, which reach the machine and not the case's host",
+        "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host",
       ],
       [
         "a-test-whose-script-reads-the-clock-while-its-vm-is-made",
-        "its script read the clock or the time zone, which reach the machine and not the case's host",
+        "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host",
       ],
       [
         "a-test-whose-vm-returns-half-of-a-surrogate-pair",
@@ -526,6 +553,26 @@ describe("what a recorded story refuses", () => {
     expect(() => story.Continue()).toThrow(/plays only while the test that made it runs/);
     expect(story.playedOutsideItsTest).toBe(true);
     expect(story.steps).toHaveLength(3);
+  });
+
+  test("hands the warnings its declarations raise to onError when it is made and reset, and throws them without one", (context) => {
+    const warning = project(
+      "function trigger()",
+      '  display({text = "A", continues = true})',
+      "  return 0",
+      "end",
+      "store a = trigger()",
+      "scene start",
+      "  Hello.",
+      "end",
+    );
+    expect(() => recordedStory(warning, "story", context, null).story.Continue()).toThrow(/does not join it/);
+    const { story } = recordedStory(warning, "story", context, null);
+    const reported: string[] = [];
+    story.onError = (message) => reported.push(message);
+    expect(story.Continue()).toBe("Hello.\n");
+    story.ResetState();
+    expect(reported).toEqual([expect.stringContaining("does not join it"), expect.stringContaining("does not join it")]);
   });
 
   test("takes a creation option only before its first step", (context) => {

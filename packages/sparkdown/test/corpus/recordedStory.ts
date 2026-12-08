@@ -1,6 +1,6 @@
 import { getCurrentTest } from "vitest/suite";
 import { withTestExternals } from "../engineUnderTest";
-import { CaseExistsError } from "./caseFiles";
+import { CaseExistsError, casesRecordedFrom } from "./caseFiles";
 import { caseIdOf, type Files, type Layer } from "./caseFormat";
 import { areaOfTestFile, caseNameOfTest, titlesShareCaseName } from "./caseNames";
 import { CaseProgram } from "./CaseProgram";
@@ -91,6 +91,16 @@ export class CaseRecorder {
     const sharesName = (test: RecordedTest): boolean =>
       [...recording].some((other) => other !== test && titlesShareCaseName(test.name, other.name));
     const owners = new Map<string, RecordedTest>();
+    const heldByFile = new Map<string, Map<string, string[]>>();
+    const heldFrom = (test: RecordedTest): readonly string[] => {
+      const file = repoPathOf(test.file);
+      let held = heldByFile.get(file);
+      if (!held) {
+        held = casesRecordedFrom(this.corpusRoot, areaOfTestFile(test.file.filepath), file);
+        heldByFile.set(file, held);
+      }
+      return held.get(titlesOf(test).join(" > ")) ?? [];
+    };
     for (const { test, story, layer, ordinal, reason } of judged) {
       const identity = identityOf(test, layer, ordinal, reason === null && sharesName(test));
       const id = caseIdOf(identity);
@@ -105,6 +115,18 @@ export class CaseRecorder {
       owners.set(id, test);
       if (!write) {
         yield { test, outcome: { kind: "recordable", id } };
+        continue;
+      }
+      const held = heldFrom(test);
+      if (held.length > 0) {
+        yield {
+          test,
+          outcome: {
+            kind: "exists",
+            id,
+            reason: `the corpus already holds ${held.join(", ")} recorded from this test; delete them to record it again.`,
+          },
+        };
         continue;
       }
       try {

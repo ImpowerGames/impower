@@ -349,6 +349,20 @@ export const readCaseMarks = (corpusRoot: string, ref: CaseRef): CaseMarks => {
   return checkedMarks(parseCorpusJson(readCorpusText(join(caseFolder(corpusRoot, ref), MARKS_FILE), where), where), where);
 };
 
+export const casesRecordedFrom = (corpusRoot: string, area: string, file: string): Map<string, string[]> => {
+  const held = new Map<string, string[]>();
+  for (const ref of listCases(corpusRoot)) {
+    if (ref.area !== area) {
+      continue;
+    }
+    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
+    if (recordedFrom?.file === file) {
+      held.set(recordedFrom.test, [...(held.get(recordedFrom.test) ?? []), caseIdOf(ref)]);
+    }
+  }
+  return held;
+};
+
 export const caseExistsMessage = (corpusRoot: string, ref: CaseRef): string =>
   `${caseIdOf(ref)} already has ${caseFolder(corpusRoot, ref)}; delete that folder to write the case again.`;
 
