@@ -725,7 +725,9 @@ export class InterpreterModule extends Module<
     const group = tables.map(groupOf).filter((value) => value != null).at(-1);
     const remembered = this._state.routing;
     const inherits =
-      inheritGroup != null && remembered?.group === inheritGroup;
+      inheritGroup != null &&
+      remembered?.group === inheritGroup &&
+      remembered.target !== "";
     let routing: { target: string; character?: DisplayCue } = { target: "" };
     if (inherits) {
       routing = { target: remembered!.target };
