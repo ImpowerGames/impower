@@ -67,7 +67,7 @@ const importedModules = (text: string): string[] =>
 const SOURCE = [
   "store gold = 1",
   "store party = {\"Ada\", \"Lin\"}",
-  "",
+  "store where = -> start",
   "scene main",
   "  local bag = {\"rope\"}",
   "  local count = 2",
@@ -125,7 +125,7 @@ const shown = (variables: { name: string; value: string }[]) =>
   Object.fromEntries(variables.map((v) => [v.name, v.value]));
 
 describe("the debugger reaches the story VM through its surface", () => {
-  test("lists threads, frames and variables, changes values, steps and stops on a data breakpoint with the story out of reach", () => {
+  test("lists threads, frames and variables, names a scene reference, changes values, steps and stops on a data breakpoint with the story out of reach", () => {
     const { game, hits } = pausedGame(SOURCE, 5);
     unreachableStory(game);
     const thread = game.getThreads()[0]!;
@@ -144,6 +144,12 @@ describe("the debugger reaches the story VM through its surface", () => {
     });
     expect(game.setVariable("vars", "gold", "10")).toMatchObject({ name: "gold", value: "10" });
     expect(game.getEvaluationContext().gold).toBe(10);
+    expect(game.getVarVariables().find((v) => v.name === "where")).toMatchObject({
+      value: "-> start",
+      type: "function",
+      variablesReference: 0,
+    });
+    expect(game.getEvaluationContext().where).toBe("-> start");
     expect(JSON.parse(JSON.stringify(game.getEvaluationContext(thread.id, frame, "bag")))).toEqual({
       bag: { "1": "lamp" },
     });

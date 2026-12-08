@@ -534,6 +534,12 @@ The variables of `{ kind: "globals" }`, every global, or of `{ kind: "frame", th
 
 - **Returns:** the variables, or `null` when there is no such frame.
 
+#### `functionName(fn)`
+
+The name to show for a function value, written as the author writes a reference to it: `-> ` followed by the qualified name for a reference to a scene or label, as `call` returns one; the qualified name for a function the script declares; and the library name, such as `math.floor`, for a library function.
+
+- **Returns:** the name, or `null` for a function the compiler named, such as one written inline, a `local function` or a function stored as a table's field, and for a stale id.
+
 #### `setVariable(scope, name, value)`
 
 Assigns a global, or the innermost local of that name in a frame.

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { Argument, ValueRef } from "../../src/vm";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const STORY = script(
@@ -89,5 +90,57 @@ describe("the story VM's debug operations over ProgramStory", () => {
     expect(vm.setEntry(tableOf(vm, "sealed"), "a", 2)).toEqual({ ok: false, failure: { kind: "frozen" } });
     vm.reset(1);
     expect(vm.setEntry(bag, "coins", 1)).toEqual({ ok: false, failure: { kind: "staleTable" } });
+  });
+
+  test("names a function value as the author writes a reference to it", () => {
+    const { vm } = vmOf(
+      script(
+        "store where = -> side",
+        "scene start",
+        "  Line.",
+        "end",
+        "",
+        "scene side",
+        "  Side.",
+        "end",
+        "",
+        "function helper()",
+        "  return 17",
+        "end",
+        "",
+        "function named()",
+        "  return helper",
+        "end",
+        "",
+        "function library()",
+        "  return math.floor",
+        "end",
+        "",
+        "function inline()",
+        "  return function(n) return n end",
+        "end",
+        "",
+        "function captured(k)",
+        "  return function() return k end",
+        "end",
+      ),
+    );
+    const nameOf = (ref: ValueRef | undefined): string | null => {
+      if (ref?.kind !== "function") throw new Error(`not a function: ${JSON.stringify(ref)}`);
+      return vm.functionName(ref.function);
+    };
+    const returned = (name: string, args: Argument[] = []): string | null => {
+      const called = vm.callTracked(name, args);
+      if (!called.ok) throw new Error(`${name} failed: ${called.failure.kind}`);
+      return nameOf(called.values[0]);
+    };
+    expect(nameOf(vm.variables({ kind: "globals" })!.find((variable) => variable.name === "where")?.value)).toBe(
+      "-> side",
+    );
+    expect(returned("named")).toBe("helper");
+    expect(returned("library")).toBe("math.floor");
+    expect(returned("inline")).toBeNull();
+    expect(returned("captured", [{ kind: "value", value: 1 }])).toBeNull();
+    expect(vm.functionName(-1)).toBeNull();
   });
 });

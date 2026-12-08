@@ -10,9 +10,10 @@ import {
   type AbstractValue,
   NullValue,
   ObjectValue,
-  type SymbolValue,
+  SymbolValue,
   VariablePointerValue,
 } from "../../runtime/Value";
+import { stdLibMarkerName } from "../../runtime/StdLibMarker";
 import type { VariableBinding } from "../../runtime/VariablesState";
 import type {
   Argument,
@@ -960,6 +961,20 @@ export class StoryVm implements Vm {
 
   variables(scope: VariableScope): readonly Variable[] | null {
     return this.operate(() => variablesOf(this._story, scope, this._refs));
+  }
+
+  functionName(fn: number): string | null {
+    return this.operate(() => {
+      const target = this._refs.storyFunction(fn);
+      if (target instanceof SymbolValue) {
+        const label = target.ref.label;
+        if (label.split(".").at(-1)!.startsWith("__")) {
+          return null;
+        }
+        return this.namesFunction(target) ? label : `-> ${label}`;
+      }
+      return target ? stdLibMarkerName(target) : null;
+    });
   }
 
   setVariable(

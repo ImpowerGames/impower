@@ -4862,10 +4862,8 @@ export class Game<T extends M = {}> {
   ): Map<string, unknown> {
     const context = new Map<string, unknown>();
     const read = (ref: ValueRef): unknown =>
-      named === undefined
-        ? ref.kind === "value"
-          ? ref.value
-          : undefined
+      named === undefined && ref.kind === "table"
+        ? undefined
         : this.plainValue(ref);
     for (const global of this._vm.variables({ kind: "globals" }) ?? []) {
       if (named !== undefined && global.name !== named) {
@@ -4904,7 +4902,7 @@ export class Game<T extends M = {}> {
       return ref.value;
     }
     if (ref.kind === "function") {
-      return undefined;
+      return this._vm.functionName(ref.function) ?? undefined;
     }
     const path = new Set(within).add(ref.table);
     const table = new Map<string, unknown>();
@@ -5220,7 +5218,7 @@ export class Game<T extends M = {}> {
       return {
         scopePath,
         name,
-        value: "function",
+        value: this._vm.functionName(ref.function) ?? "function",
         type: "function",
         variablesReference: 0,
         indexedVariables: 0,
