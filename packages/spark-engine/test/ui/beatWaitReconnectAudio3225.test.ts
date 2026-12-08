@@ -109,10 +109,12 @@ async function waitingBeat(opts?: { auto?: boolean }) {
   h.jumpToFlow("start");
   const beat = h.nextBeat();
   expect(beat?.audio?.["sound"]).toBeTruthy();
-  const coordinator = new Coordinator(h.game, {
-    ...beat!,
-    ...(opts?.auto ? { auto: true, onward: false } : {}),
-  });
+  const instructions = { ...beat! };
+  if (opts?.auto) {
+    instructions.auto = true;
+    delete instructions.onward;
+  }
+  const coordinator = new Coordinator(h.game, instructions);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(20);
     coordinator.onUpdate(tick(16));
@@ -247,7 +249,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     expect(sent[1].params.time).toBe(120);
   });
 
-  test("a sound carried into the line reloads on the new page with the line's own", async () => {
+  test("a carried sound still in its wait reloads on the new page without holding the line", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     const audio = h.game.module.audio;
@@ -258,17 +260,81 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     );
     await flushMicrotasks(20);
     expect(audio.isReady(id)).toBe(true);
+    expect(audio.carriedLoadsSettled(id)).toBe(true);
+
+    await h.reconnect();
+    await flushMicrotasks(20);
+    h.holdAudioLoads(true);
+    expect(audio.isReady(id)).toBe(false);
+    const held = h.heldAudioLoads();
+    expect(loadedKeys(held).some((key) => key?.includes("boop"))).toBe(true);
+    expect(audio.carriedLoadsSettled(id)).toBe(false);
+
+    h.releaseAudioLoads(held.filter((m) => m.params?.key?.includes("beep")));
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
+    expect(audio.carriedLoadsSettled(id)).toBe(false);
+
+    h.releaseAudioLoads();
+    await flushMicrotasks(20);
+    expect(audio.carriedLoadsSettled(id)).toBe(true);
+    expect(audio.carriedLoadFailed(id)).toBe(false);
+  });
+
+  test("a carried sound the line kept is loaded on the new page before the line is ready", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    const audio = h.game.module.audio;
+    const id = audio.scheduleWithCarried(
+      "sound",
+      [{ control: "play", assets: ["boop"] } as any],
+      [{ control: "play", assets: ["beep"] } as any],
+    );
+    await flushMicrotasks(20);
+    audio.endCarriedWait([id]);
+
+    await h.reconnect();
+    await flushMicrotasks(20);
+    h.holdAudioLoads(true);
+    expect(audio.isReady(id)).toBe(false);
+    const held = h.heldAudioLoads();
+
+    h.releaseAudioLoads(held.filter((m) => m.params?.key?.includes("beep")));
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(false);
+
+    h.releaseAudioLoads();
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
+    const mark = h.messages.length;
+    audio.triggerAll([id], 100);
+    await flushMicrotasks(20);
+    const starts = flattenMessages(h.messages.slice(mark))
+      .filter((m) => m.method === "audio/update")
+      .flatMap((m) => m.params.updates)
+      .filter((u: any) => u.control === "start")
+      .map((u: any) => u.key);
+    expect(starts.some((key: string) => key.includes("boop"))).toBe(true);
+    expect(starts.some((key: string) => key.includes("beep"))).toBe(true);
+  });
+
+  test("a trigger fired after a reconnect before any readiness check sends nothing to the new page", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    const audio = h.game.module.audio;
+    const id = audio.schedule("sound", [
+      { control: "play", assets: ["beep"] } as any,
+    ]);
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
 
     await h.reconnect();
     await flushMicrotasks(20);
     const mark = h.messages.length;
-    expect(audio.isReady(id)).toBe(false);
+    audio.triggerAll([id], 100);
     await flushMicrotasks(20);
 
-    const keys = loadedKeys(h.messages.slice(mark));
-    expect(keys.some((key) => key?.includes("beep"))).toBe(true);
-    expect(keys.some((key) => key?.includes("boop"))).toBe(true);
-    expect(audio.isReady(id)).toBe(true);
+    expect(beepMessages(h.messages.slice(mark))).toEqual([]);
   });
 
   test("starts its sound once, with one load, when no reconnect comes between", async () => {

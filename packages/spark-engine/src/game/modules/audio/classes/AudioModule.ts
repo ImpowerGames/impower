@@ -43,7 +43,7 @@ export interface AudibleLoop {
 
 interface TriggerLoad {
   audio: LoadAudioPlayerParams[];
-  reload: LoadAudioPlayerParams[];
+  reloadAlso?: () => LoadAudioPlayerParams[];
   fire: (time?: number) => void;
   epoch: number;
 }
@@ -809,22 +809,40 @@ export class AudioModule extends Module<
       ),
     );
     const loads = new Map<string, { loaded: boolean; settled: boolean }>();
-    for (const { audioToLoad: carriedAudio } of carriedPlans) {
-      for (const d of carriedAudio) {
-        if (loads.has(d.key)) {
-          continue;
-        }
-        const load = { loaded: false, settled: false };
-        loads.set(d.key, load);
-        if (!this.context.system.simulating) {
-          this.loadAudio(d).then((loaded) => {
-            load.loaded = loaded !== false;
-            load.settled = true;
-          });
+    const carriedAudio = new Map<string, LoadAudioPlayerParams>();
+    for (const { audioToLoad: planned } of carriedPlans) {
+      for (const d of planned) {
+        if (!carriedAudio.has(d.key)) {
+          carriedAudio.set(d.key, d);
         }
       }
     }
+    const loadCarried = (d: LoadAudioPlayerParams) => {
+      const load = { loaded: false, settled: false };
+      loads.set(d.key, load);
+      if (!this.context.system.simulating) {
+        this.loadAudio(d).then((loaded) => {
+          if (loads.get(d.key) === load) {
+            load.loaded = loaded !== false;
+            load.settled = true;
+          }
+        });
+      }
+    };
+    for (const d of carriedAudio.values()) {
+      loadCarried(d);
+    }
     let frozen: Set<string> | null = null;
+    const reloadCarried = () => {
+      if (frozen) {
+        const kept = frozen;
+        return Array.from(carriedAudio.values()).filter((d) => kept.has(d.key));
+      }
+      for (const d of carriedAudio.values()) {
+        loadCarried(d);
+      }
+      return [];
+    };
     const freeze = () => {
       frozen ??= new Set(
         Array.from(loads).flatMap(([key, load]) => (load.loaded ? [key] : [])),
@@ -863,7 +881,7 @@ export class AudioModule extends Module<
       ownAudioToLoad,
       updatesToSend,
       false,
-      carriedPlans.flatMap((p) => Array.from(p.audioToLoad)),
+      reloadCarried,
     );
     this._carriedLoads.set(id, {
       settled: () => Array.from(loads.values()).every((load) => load.settled),
@@ -893,7 +911,7 @@ export class AudioModule extends Module<
     audioToLoad: Set<LoadAudioPlayerParams>,
     updatesToSend: () => AudioPlayerUpdate[],
     autoTrigger: boolean,
-    carriedAudio: LoadAudioPlayerParams[] = [],
+    reloadAlso?: () => LoadAudioPlayerParams[],
   ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
@@ -916,7 +934,7 @@ export class AudioModule extends Module<
     }
     const pending: TriggerLoad = {
       audio: Array.from(audioToLoad),
-      reload: [...audioToLoad, ...carriedAudio],
+      reloadAlso,
       fire: trigger,
       epoch: this._game.connection.epoch,
     };
@@ -947,15 +965,23 @@ export class AudioModule extends Module<
   override isReady(triggerId: number): boolean {
     const pending = this._triggerLoads.get(triggerId);
     if (pending && this.superseded(pending.epoch)) {
-      this.loadTrigger(triggerId, pending, pending.reload);
+      this.loadTrigger(triggerId, pending, [
+        ...pending.audio,
+        ...(pending.reloadAlso?.() ?? []),
+      ]);
       return false;
     }
     return super.isReady(triggerId);
   }
 
   override trigger(triggerId: number, time?: number): void {
-    if (super.isReady(triggerId)) {
+    const pending = this._triggerLoads.get(triggerId);
+    if (pending && super.isReady(triggerId)) {
       this._triggerLoads.delete(triggerId);
+      if (this.superseded(pending.epoch)) {
+        this._triggerReady.delete(triggerId);
+        return;
+      }
     }
     super.trigger(triggerId, time);
   }
