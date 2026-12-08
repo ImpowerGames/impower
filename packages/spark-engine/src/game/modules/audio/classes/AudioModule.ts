@@ -315,7 +315,6 @@ export class AudioModule extends Module<
       update: AudioPlayerUpdate;
       data: LoadAudioPlayerParams[];
     }[] = [];
-    const audioToLoad: LoadAudioPlayerParams[] = [];
     const channelState = this._state.channels?.[channel];
     if (channelState?.looping) {
       for (const state of channelState.looping) {
@@ -337,26 +336,75 @@ export class AudioModule extends Module<
               d.cues = cues;
             }
           }
-          audioToLoad.push(d);
           this.setCurrentlyPlaying(channel, update, d);
         }
         restored.push({ update, data: dataArray });
       }
     }
-    await this.loadAllAudio(audioToLoad);
+    const loading = restored.map((entry) => {
+      const load = { ...entry, loaded: false, promise: Promise.resolve() };
+      load.promise = this.loadAllAudio(entry.data).then(() => {
+        load.loaded = true;
+      });
+      return load;
+    });
+    const all = Promise.all(loading.map(({ promise }) => promise));
+    const timeoutSeconds = this._game.module?.assets?.config.restore_timeout ?? 0;
+    if (timeoutSeconds > 0) {
+      await Promise.race([
+        all,
+        new Promise<void>((resolve) =>
+          this.context.system.setTimeout(resolve, timeoutSeconds * 1000),
+        ),
+      ]);
+    } else {
+      await all;
+    }
     if (this.superseded(epoch)) {
       return;
     }
-    const playing = this._channelsCurrentlyPlaying.get(channel);
+    const startable = ({
+      update,
+      data,
+    }: (typeof loading)[number]): AudioPlayerUpdate | undefined => {
+      const playing = this._channelsCurrentlyPlaying.get(channel);
+      if (
+        data.length > 0 &&
+        !data.some((d) => d.key && playing?.has(d.key))
+      ) {
+        return undefined;
+      }
+      if (!update.key) {
+        return update;
+      }
+      const held = this.loopsHeld().get(channel);
+      if (!held?.has(update.key)) {
+        return undefined;
+      }
+      return { ...update, to: held.get(update.key) ?? 1 };
+    };
     this.update(
       channel,
-      restored
-        .filter(
-          ({ data }) =>
-            data.length === 0 || data.some((d) => d.key && playing?.has(d.key)),
-        )
-        .map(({ update }) => update),
+      loading
+        .filter(({ loaded }) => loaded)
+        .map(startable)
+        .filter((update): update is AudioPlayerUpdate => update != null),
     );
+    for (const late of loading.filter(({ loaded }) => !loaded)) {
+      void late.promise.then(() => {
+        if (
+          this.superseded(epoch) ||
+          (late.update.key &&
+            this._audible.get(channel)?.get(late.update.key)?.looping)
+        ) {
+          return;
+        }
+        const update = startable(late);
+        if (update) {
+          this.update(channel, [update]);
+        }
+      });
+    }
   }
 
   protected noteSounding(channel: string, updates: AudioPlayerUpdate[]): void {
