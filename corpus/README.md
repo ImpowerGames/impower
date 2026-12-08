@@ -232,7 +232,7 @@ The tests of a covered folder, `packages/sparkdown/test/runtime/`, each have a c
 - a line names a test the file does not hold;
 - a case recorded from the file names a test the file does not hold, or a test that passed and no longer records it.
 
-A test that failed is left to its own failure. The harness only records stories made in a covered folder.
+A test that failed is left to its own failure. The harness only records stories made in a covered folder. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
 
 Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test:
 

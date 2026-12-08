@@ -160,5 +160,8 @@ export const recordedStory = (
   }
   const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
   recorder?.track(context, story, layer);
+  if (recorder === sharedRecorder) {
+    context.onTestFinished(() => story.seal());
+  }
   return { story, program };
 };

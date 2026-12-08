@@ -34,6 +34,12 @@ describe("values a case holds as JSON", () => {
     expect(fromPlain(plain)).toEqual(value);
   });
 
+  test("refuses an object that is not plain data, which the surface takes no value of", () => {
+    expect(() => toPlain(new Map([["a", 1]]) as never)).toThrow(/no plain form/);
+    expect(() => toPlain({ inner: new Date(0) } as never)).toThrow(/no plain form/);
+    expect(toPlain(Object.assign(Object.create(null) as object, { a: 1 }) as never)).toEqual({ a: 1 });
+  });
+
   test("refuses a map key with one dollar sign, which no case writes", () => {
     expect(() => fromPlain({ count: 1, $count: 2 })).toThrow(/begins with one dollar sign/);
   });

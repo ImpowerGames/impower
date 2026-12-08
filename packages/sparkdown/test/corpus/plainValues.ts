@@ -55,7 +55,7 @@ export const toPlain = (value: Value): Plain => {
   if (Array.isArray(value)) {
     return value.map(toPlain);
   }
-  if (typeof value === "object") {
+  if (typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value))) {
     return Object.fromEntries(
       Object.entries(value).map(([key, entry]) => [key.startsWith("$") ? `$${key}` : key, toPlain(entry)]),
     );
