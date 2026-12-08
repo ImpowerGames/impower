@@ -5,6 +5,7 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { processIdentity } from "../../../../scripts/reviewer-slots.mjs";
+import { admissionSlots, poolSlotLimit } from "../../../../scripts/test-suite-process.mjs";
 import { reserveFreeze, worktreePaths } from "../../../scripts/review-job-store.mjs";
 import { writerRoutes } from "../../../scripts/writer-route-preflight.mjs";
 import { readRepos } from "../../../repos.mjs";
@@ -105,7 +106,7 @@ function writerAccountingChecks() {
   assert.match(largeBound.basis, /15 writer places by total memory at 2 GiB per writer/);
   assert.match(largeBound.basis, /machine-wide/, "the basis says every run on the host shares the same places");
   assert.match(largeBound.basis, /8 machine-wide reviewer slots/);
-  assert.match(largeBound.basis, /3 test-suite reservation slots, at most 2 of them for writers/);
+  assert.ok(largeBound.basis.includes(`${admissionSlots} test-suite reservation slots, at most ${poolSlotLimit} of them for writers`));
 
   const resources = { sampledAt: new Date().toISOString(), totalBytes: 7.9 * GB, physicalAvailableBytes: 3.5 * GB, commitHeadroomBytes: 27 * GB, source: "fixture: direct memory counters" };
   const foreign = (tickets, extra = {}) => ({ ...structuredClone(record), runId: "00000000-0000-4000-8000-000000000007", issue: 200, coordinator: { ...record.coordinator, session: ids.parent }, tickets, ...extra });
