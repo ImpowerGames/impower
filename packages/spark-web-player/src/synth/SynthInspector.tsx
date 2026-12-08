@@ -532,9 +532,10 @@ export function SynthInspector({
                 return change?.operations.length ? change : undefined;
               });
             };
-            const next = !on;
-            const toggle = () => void edit.commit((view) =>
-              switchModulator(key, next, view.target.inherited, view.target.fields, next ? edit.restorable(key) : undefined));
+            const toggle = () => void edit.commit((view) => {
+              const next = valueAt(view.synth, `${key}.on`) !== true;
+              return switchModulator(key, next, view.target.inherited, view.target.fields, next ? edit.restorable(key) : undefined);
+            });
             const resetGroup = () => {
               if (!general) {
                 void edit.commit(resetField(key));

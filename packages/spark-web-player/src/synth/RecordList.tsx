@@ -5,14 +5,14 @@ export interface RecordColumn {
   description: string;
 }
 
-export interface RecordRow {
+interface RecordRow {
   cells: ComponentChildren[];
   removeLabel: string;
   active?: boolean;
   note?: ComponentChildren;
 }
 
-export interface RecordListProps {
+interface RecordListProps {
   id: string;
   title: string;
   addLabel: string;

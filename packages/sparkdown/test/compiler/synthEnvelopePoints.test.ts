@@ -189,6 +189,10 @@ end
       text: one.replace("level = 0.5", "level = 1e-21"),
       count: 1,
     });
+    expect(edit(one, [{ kind: "set", path: ["envelope", "points", "0", "level"], value: 1.23456789012e-19 }])).toEqual({
+      text: one.replace("level = 0.5", "level = 1.23456789012e-19"),
+      count: 1,
+    });
   });
 
   it("appends a record after the last one and gives that one a separator", () => {

@@ -1,4 +1,7 @@
+import { h, render } from "preact";
+import { act } from "preact/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { SynthInspector } from "../src/synth/SynthInspector";
 import { setField, switchModulator } from "../src/synth/synthFieldOperations";
 import { coin, setup, story, uri } from "./synthFieldHarness";
 
@@ -59,5 +62,39 @@ describe("synth inspector commit queue", () => {
     expect(await release).toBe(false);
     expect(state()?.message).toBe("The previous edit has not finished compiling, so this edit was not written.");
     expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
+  }, 60_000);
+
+  it("writes a queued edit when a source scrub is cancelled while that edit is being planned", async () => {
+    let cancelDuringEdit = false;
+    const harness = setup(undefined, {
+      duringEdit: () => {
+        if (cancelDuringEdit) harness.controller.cancelDraft();
+      },
+    });
+    const { controller, text } = harness;
+    await controller.select({ uri, line: 4 });
+    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
+    const release = controller.commit(setField("envelope.release", 0.09, 0.001));
+    expect(await attack).toBe(true);
+    cancelDuringEdit = true;
+    await controller.select({ uri, line: 4 });
+    expect(await release).toBe(true);
+    expect(text()).toContain("envelope = { attack = 0.020, release = 0.090 }");
+  }, 60_000);
+
+  it("turns a switch on and off again for two presses made before the first lands", async () => {
+    const { controller, state, text } = setup();
+    await controller.select({ uri, line: 4 });
+    const container = document.createElement("div");
+    document.body.append(container);
+    act(() => render(h(SynthInspector, { state: state()!, editor: controller, onPlay() {}, onBack() {} }), container));
+    const vibrato = container.querySelector<HTMLButtonElement>('[data-synth-group="vibrato"] [role="switch"]')!;
+    vibrato.click();
+    vibrato.click();
+    await vi.waitFor(() => expect(text()).toContain("vibrato = { on = true }"), { timeout: 15_000 });
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(text()).toBe(story + coin), { timeout: 15_000 });
+    act(() => render(null, container));
+    container.remove();
   }, 60_000);
 });

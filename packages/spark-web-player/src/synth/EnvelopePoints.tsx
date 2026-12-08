@@ -113,6 +113,8 @@ interface PointCommit {
   shift?: Shift;
 }
 
+const MOVED = "The point changed in the script before this edit could be written.";
+
 function shifted(index: number, shifts: readonly Shift[]): number | undefined {
   let at = index;
   for (const shift of shifts) {
@@ -169,10 +171,17 @@ export function EnvelopePoints({
   };
   useEffect(settleFocus);
   const shifts = useRef<Shift[]>([]);
-  const commit = async (make: (view: PointsView) => PointCommit | undefined) => {
+  const locate = (view: PointsView, index: number, since: number, time: unknown) => {
+    const at = shifted(index, shifts.current.slice(since));
+    if (at !== undefined && view.points[at]?.["time"] === time) return at;
+    const matches = view.points.flatMap((point, i) => (point["time"] === time ? [i] : []));
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const commit = async (make: (view: PointsView) => PointCommit | string | undefined) => {
     let shift: Shift | undefined;
     const done = await editor.commit((view) => {
       const made = make({ synth: view.synth, points: envelopePoints(view.synth), local: pointsWritten(view.target.fields) });
+      if (typeof made === "string") return made;
       focus.current = made?.focus;
       shift = made?.shift;
       return made?.change;
@@ -198,9 +207,10 @@ export function EnvelopePoints({
           disabled={!canEdit || source?.kind === "expression"}
           onCommit={(value) => {
             const since = shifts.current.length;
+            const time = point["time"];
             void commit((view) => {
-              const at = shifted(index, shifts.current.slice(since));
-              if (at === undefined || at >= view.points.length) return undefined;
+              const at = locate(view, index, since, time);
+              if (at === undefined) return MOVED;
               return { change: setEnvelopePoint(view.points, view.local, at, column.key, value) };
             });
           }}
@@ -238,9 +248,10 @@ export function EnvelopePoints({
       onRemove={(index) => {
         setInvalid(undefined);
         const since = shifts.current.length;
+        const time = points[index]?.["time"];
         void commit((view) => {
-          const at = shifted(index, shifts.current.slice(since));
-          if (at === undefined || at >= view.points.length) return undefined;
+          const at = locate(view, index, since, time);
+          if (at === undefined) return MOVED;
           const remaining = view.points.length - 1;
           return {
             change: removeEnvelopePoint(view.points, view.local, at),

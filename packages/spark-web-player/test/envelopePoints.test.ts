@@ -12,7 +12,7 @@ import {
   setEnvelopePoint,
 } from "../src/synth/envelopePointOperations";
 import { recordAt } from "../src/synth/fieldSources";
-import { valueAt } from "../src/synth/synthFieldOperations";
+import { setField, valueAt } from "../src/synth/synthFieldOperations";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
 import { positionAfter } from "../src/synth/SynthPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
@@ -317,6 +317,27 @@ end
     expect(await added).toBe(true);
     release();
     expect(text()).toContain("{ time = 0.029, level = 0.35 }");
+  }, 60_000);
+
+  it("removes the pressed record when the script gains a point before the queued Remove runs", async () => {
+    const source = story + `define tap as synth with
+  envelope = { attack = 0.01, sustain = 0.09, points = { { time = 0, level = 1 }, { time = 0.02, level = 0.5 } } }
+end
+`;
+    const { controller, state, text, type } = setup(source);
+    await controller.select({ uri, line: LINE });
+    const container = document.createElement("div");
+    document.body.append(container);
+    act(() => render(h(SynthInspector, { state: state()!, editor: controller, onPlay() {}, onBack() {} }), container));
+    const attack = controller.commit(setField("envelope.attack", 0.02, 0.001));
+    container.querySelector<HTMLButtonElement>('[aria-label="Remove envelope point 2"]')!.click();
+    expect(await attack).toBe(true);
+    type(text().replace("{ time = 0.02, level = 0.5 }", "{ time = 0.01, level = 0.8 }, { time = 0.02, level = 0.5 }"));
+    await controller.select({ uri, line: LINE });
+    await vi.waitFor(() => expect(text()).not.toContain("{ time = 0.02, level = 0.5 }"), { timeout: 15_000 });
+    expect(text()).toContain("{ time = 0, level = 1 }, { time = 0.01, level = 0.8 }");
+    act(() => render(null, container));
+    container.remove();
   }, 60_000);
 
   it("moves the caret's line with an edit above it so the same record stays highlighted", async () => {

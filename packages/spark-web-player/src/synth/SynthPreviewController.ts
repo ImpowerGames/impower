@@ -34,12 +34,12 @@ export interface SynthDraft {
   committed: boolean;
 }
 
-export interface SynthCommitView {
+interface SynthCommitView {
   synth: Record<string, unknown>;
   target: NonNullable<InspectSynthResult>;
 }
 
-export type SynthCommit = SynthChange | ((view: SynthCommitView) => SynthChange | undefined);
+export type SynthCommit = SynthChange | ((view: SynthCommitView) => SynthChange | string | undefined);
 
 export interface SynthPreviewState {
   target: NonNullable<InspectSynthResult>;
@@ -398,10 +398,11 @@ export class SynthPreviewController {
     const draft = this.draftRecord;
     const base = draft?.committed && draft.key === key && target.version <= draft.version ? draft.synth : target.synth;
     const change = typeof commit === "function" ? commit({ synth: base, target }) : commit;
+    if (typeof change === "string") return unwritten(change);
     if (!change) return false;
-    const gesture = ++this.gestures;
+    ++this.gestures;
     this.supersedeAuditions();
-    const current = () => gesture === this.gestures && this.state != null && targetKey(this.state.target) === key;
+    const current = () => session === this.sessions && this.state != null && targetKey(this.state.target) === key;
     const refuse = (message: string) => {
       if (!current()) return false;
       if (this.draftRecord && !this.draftRecord.committed) this.draftRecord = undefined;

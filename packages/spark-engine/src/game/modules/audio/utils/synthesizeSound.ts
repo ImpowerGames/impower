@@ -257,7 +257,7 @@ export const lerp = (
   return a * (1 - t) + b * t;
 };
 
-export interface EnvelopePointStop {
+interface EnvelopePointStop {
   at: number;
   level: number;
 }
