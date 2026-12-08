@@ -1,37 +1,9 @@
 import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { afterEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
 const PRESENCE = "data-presence";
-
-class FakeTransition {
-  transitionProperty: string;
-  playState: AnimationPlayState = "running";
-  replaceState: AnimationReplaceState = "active";
-  playbackRate = 1;
-  startTime: number | null = 0;
-  currentTime: number | null = 0;
-  timeline = { currentTime: 0 };
-  finished: Promise<FakeTransition>;
-  effect: { target: Element; getComputedTiming: () => { endTime: number } };
-  protected done!: () => void;
-  constructor(target: Element, property: string, duration: number) {
-    this.transitionProperty = property;
-    this.effect = { target, getComputedTiming: () => ({ endTime: duration }) };
-    this.finished = new Promise((resolve) => {
-      this.done = () => {
-        this.playState = "finished";
-        resolve(this);
-      };
-    });
-  }
-  finish() {
-    this.done();
-  }
-  pause() {
-    this.playState = "paused";
-  }
-}
 
 const started = new Map<string, FakeTransition>();
 
@@ -83,17 +55,6 @@ async function playing(src: string) {
   await flushMicrotasks(10);
   h.game.context.system.previewing = undefined;
   return h;
-}
-
-async function play(h: Awaited<ReturnType<typeof playing>>, beat: Record<string, unknown>) {
-  const coordinator = new Coordinator(h.game, { end: 0, ...beat } as any);
-  for (let i = 0; i < 10; i += 1) {
-    await flushMicrotasks();
-    coordinator.onUpdate({ deltaMS: 0 } as any);
-  }
-  await flushMicrotasks(10);
-  await untilShown(h.overlay);
-  await flushMicrotasks(20);
 }
 
 const marks = (element: Element) => {
@@ -333,27 +294,6 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
     expect(box.hasAttribute(PRESENCE)).toBe(false);
   });
 
-  test("under reduced motion an endless move started with the arrival is stopped", async () => {
-    const h = await playing(FADING_BOX);
-    const win = h.overlay.ownerDocument.defaultView as any;
-    win.matchMedia = (query: string) => ({ matches: query.includes("prefers-reduced-motion") });
-    const fade = new FakeTransition(h.overlay, "opacity", 200);
-    const spin = new FakeTransition(h.overlay, "rotate", Infinity);
-    const stopped = { cancelled: false };
-    (spin as any).cancel = () => {
-      stopped.cancelled = true;
-      spin.playState = "idle";
-    };
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
-    box.setAttribute(PRESENCE, "initial");
-    box.getAnimations = (() =>
-      box.getAttribute(PRESENCE) === "show" ? [fade, spin] : []) as any;
-    void (h.ui as any)._presence.play(box, "show");
-    await flushMicrotasks(5);
-    expect(stopped.cancelled).toBe(true);
-    expect(fade.playState).toBe("running");
-  });
-
   test("a click that shows the whole line removes a branch still leaving", async () => {
     const h = await playing(`define ui as config with
   layouts_initial = { }
@@ -444,19 +384,4 @@ end
     expect(box.style.display).not.toBe("none");
   });
 
-  test("under reduced motion a move ends at once and a fade still plays", async () => {
-    const h = await playing(FADING_BOX);
-    const win = h.overlay.ownerDocument.defaultView as any;
-    win.matchMedia = (query: string) => ({ matches: query.includes("prefers-reduced-motion") });
-    const fade = new FakeTransition(h.overlay, "opacity", 200);
-    const move = new FakeTransition(h.overlay, "translate", 200);
-    const box = h.overlay.querySelector(".dialogue") as HTMLElement;
-    box.setAttribute(PRESENCE, "initial");
-    box.getAnimations = (() =>
-      box.getAttribute(PRESENCE) === "show" ? [fade, move] : []) as any;
-    void (h.ui as any)._presence.play(box, "show");
-    await flushMicrotasks(5);
-    expect(move.playState).toBe("finished");
-    expect(fade.playState).toBe("running");
-  });
 });

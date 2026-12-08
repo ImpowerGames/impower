@@ -11,6 +11,7 @@ export interface StreamSettings {
   pause: number;
   clear: "never" | "run";
   carry: number;
+  stack: "top" | "bottom";
 }
 
 export interface StreamGathering {
@@ -64,6 +65,7 @@ export function streamSettings(game: Game, layout: string): StreamSettings {
     pause: pause !== undefined && pause >= 0 ? pause : BUILT_IN_PAUSE,
     clear: own?.clear === "run" ? "run" : "never",
     carry: typeof carry === "number" && Number.isInteger(carry) && carry > 0 ? carry : 0,
+    stack: own?.stack === "bottom" ? "bottom" : "top",
   };
 }
 

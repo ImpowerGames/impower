@@ -8,7 +8,7 @@ describe("the presence player's show mark (#3065)", () => {
     const element = document.createElement("div");
     document.body.append(element);
     element.setAttribute(PRESENCE, "initial");
-    const player = new PresencePlayer({ add: () => Promise.resolve() } as any, () => false);
+    const player = new PresencePlayer({ add: () => Promise.resolve() } as any);
     const seen: (string | null)[] = [];
     await player.play(element, "show", () => seen.push(element.getAttribute(PRESENCE)));
     expect(seen).toEqual(["show"]);
@@ -19,7 +19,7 @@ describe("the presence player's show mark (#3065)", () => {
     const element = document.createElement("div");
     document.body.append(element);
     element.setAttribute(PRESENCE, "hide");
-    const player = new PresencePlayer({ add: () => Promise.resolve() } as any, () => false);
+    const player = new PresencePlayer({ add: () => Promise.resolve() } as any);
     const ended: Element[] = [];
     const end = player.end.bind(player);
     player.end = (target: Element) => {
@@ -34,7 +34,7 @@ describe("the presence player's show mark (#3065)", () => {
   test("does not call back when the element was not marked initial", async () => {
     const element = document.createElement("div");
     document.body.append(element);
-    const player = new PresencePlayer({ add: () => Promise.resolve() } as any, () => false);
+    const player = new PresencePlayer({ add: () => Promise.resolve() } as any);
     let called = false;
     await player.play(element, "show", () => {
       called = true;

@@ -322,6 +322,13 @@ The current VM differs. It copies a table into a snapshot or a save whole, so a 
 
 Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type and every type above that unless the script changed a listing; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. A level is a copy of that table's fields, leaving out the fields that hold another define. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
 
+#### `defineOf(path)`
+
+Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
+
+- **Returns:** `type` and `name`, as `defines()` gives them for that define.
+- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `notDefined`, when the value the path reaches is not a table or inherits from no define.
+
 #### `entries(table)`
 
 A table's own entries, in the order `next` visits them. Each is its `key`, a number or a string, and its `value` as a `ValueRef`. An entry with a key of another kind is left out. Nothing is tracked as read.
@@ -509,7 +516,7 @@ Replaces the watches. A watch is `name` with a `scope`: `null` for a global, or 
 
 A watch follows one variable: the global, or the local of that name in the innermost scope of the innermost frame with that label. The VM looks for it when the watch is set, and a run that checks watches looks again when it begins and after every instruction of the story's own code, because scopes open and close as the story runs. A watch set before its local exists therefore follows the local from the instruction that declares it, so the next instruction that assigns it is a hit and the declaration is not one. A watch keeps the variable it already follows for as long as that variable is in scope, and an assignment made to a variable before the watch came to follow it is no hit.
 
-A watch may follow a captured variable, one that outlived the frame that declared it, which no frame holds and only closures reach. `toSave` lists each such watch in `watched`, as `watch`, `savedAs` (the number the save gave the variable) and `lineage` (a number the VM gives the variable and passes on). Handing an entry back in `loadSave`'s `options.watched` makes the watch follow the loaded variable, provided the watch still follows a variable of that lineage when the save is loaded. Otherwise the entry is ignored and the watch is found afresh.
+A watch may follow a captured variable, one that outlived the frame that declared it, which no frame holds and only closures reach. `toSave` lists each such watch in `watched`, as `watch`, `savedAs` (the number the save gave the variable) and `lineage` (a number the VM gives the variable and passes on, drawn at random so that a variable in another session does not share it). Handing an entry back in `loadSave`'s `options.watched` makes the watch follow the loaded variable, provided the watch still follows a variable of that lineage when the save is loaded. Otherwise the entry is ignored and the watch is found afresh.
 
 #### `threads()`
 
@@ -659,7 +666,7 @@ for (;;) {
 
 ## The adapter over the current VM
 
-`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. Programs have no packed form yet, so the adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a compiled `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed` until I-3015 gives programs their byte form, and the adapter exports no `createVm`.
+`packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
 
 The game's saves, debugger, interface and route planner still drive the story itself until I-3017 to I-3020 move them onto this surface. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
@@ -804,6 +811,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 **Reason:** a reference to a compile-side object is not plain data and cannot cross to the Rust VM.
 
 **Alternative:** a program parameter of a type both a root and bytes satisfy, which puts a type parameter on every use of `Vm`.
+
+### An instance names its define
+
+**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189.
+
+**Reason:** which define an instance was made from is the VM's knowledge. Worked out outside the VM, from the field names a VM accepts and the globals a declaration reads, it comes out wrong whenever two defines declare the same fields in different orders and the instance comes from a function call or a conditional.
+
+**Alternative:** an operation that returns an instance's store fields in order, which puts the engine's schema for stored fields into every VM. Working the define out outside the VM, as above.
 
 ### Open points other slices settle
 
@@ -1000,7 +1015,7 @@ None is on the surface, as I-3011 settles.
 | `countOfFormKey` | `placeSavedKey`. |
 | `countFormKey` | `savedKey`. |
 | `globalsDeclaredBy` | Program root: it reads a declaration's code and no story. |
-| `carryStoreListing` | No counterpart: the store listing is the VM's own, kept across `setProgram`. |
+| `carryStoreListing` | No counterpart: the store targets, the keys `saveValues`, `applySaveValues` and a preset resolve, are the VM's own, kept across `setProgram` when the declarations carry. |
 
 ### VM classes imported outside the VM
 
@@ -1045,7 +1060,7 @@ None is on the surface, as I-3011 settles.
 | `storyDraws` | `draws` of a run and a call. |
 | `executionWatch.listener` | `Host.progress`. |
 | `imageDigest` | `snapshotDigest`. |
-| `startStoryAt` | `start` with a preset. |
+| `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reset` with the preset's seed followed by `applySaveValues` with its values, a store's value before the values under it. |
 | `applyStartValues` | The preset of `start`. |
 | `applySaveValueChanges` | `applySaveValues`. |
 | `buildDefinesContext` | `defines`, merged by the engine. |
@@ -1057,7 +1072,9 @@ None is on the surface, as I-3011 settles.
 | `readStoryValues`, `savedFrameValues` | `saveValues`. |
 | `formKeyedValues`, `lineKeyedValues` | `savedKey` and `placeSavedKey`, applied to each key. |
 | `startPlanOf`, `bindStartArguments`, `valueOfLiteral` | The preset and the `args` of `start`; `setVariable` and `setEntry` take the literal itself. |
-| `startingValueListing`, `startingValueTargets` | The engine's, built from the program root and from `saveValues` of a sibling that has run nothing. |
+| `startingValueListing` | The engine's rows, built from the program root and from `saveValues`, `defines` and `defineOf` of a sibling that has run nothing. |
+| `startingValueTargets` | No counterpart: the VM's own record of which store, visit and place keys name a value it can read and write, the keys `saveValues` lists and `applySaveValues` and a preset resolve. An instance's fields are those of the define `defineOf` names for it. |
+| `JsonSerialisation.defineSerializationInfo`, as the starting value listing read an instance's stored fields | `defineOf`, with that define's levels from `defines`. |
 | `StartingValueSource.lineText` | No counterpart: the names an editor shows for a row come from the source, which the engine holds. |
 | `onDeclarationIssue` | `diagnostics` of the operations that run the declarations. |
 | `SaveRefused` | `SaveFailure`. |

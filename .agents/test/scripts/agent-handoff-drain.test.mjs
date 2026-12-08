@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
+import { once } from "node:events";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 import { processIdentity } from "../../../scripts/reviewer-slots.mjs";
@@ -12,6 +13,7 @@ import { readRepos } from "../../repos.mjs";
 import { sessionDir } from "../../skills/drive-web-editor/session-dir.mjs";
 import { readJournals, roundState } from "../../skills/orchestrate-issues/review-checkpoint.mjs";
 import { stopExitHandler } from "../../skills/drive-web-editor/driver.mjs";
+import { readUsageLimitEvidence } from "../../scripts/reviewer-defaults.mjs";
 
 const launcher = fileURLToPath(new URL("../../scripts/agent-handoff.mjs", import.meta.url));
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-handoff-drain-"));
@@ -99,7 +101,7 @@ const head = "85c2ec9b2930617de3da95c4e78da826498855c4";
 const thread = { repo: "ImpowerGames/impower-internal", number: 1091, issueUrl: "https://api.github.com/repos/ImpowerGames/impower-internal/issues/1091" };
 const goodComment = (t, id) => ({ id, issue_url: t.issueUrl, body: `Report for ${head}` });
 
-const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed" } = {}) => {
+const fixture = (name, { thread, coordinator = launcherGone, state, planName = "plan.json", session: withSession = true, startedIdentity = upChild, downPids = [stopped.pid], datedAt = recordedAt, alsoBlockedBy = null, stateChecked = true, stateRow = {}, probeCleanup = "removed", planStep = {}, launchingRow = {}, runningRow = {}, exitedRow = {} } = {}) => {
   const launchDir = path.join(scratch, name, "round-1", "launch-ax-1");
   const execution = path.join(launchDir, "handoff-0-review", "execution-x");
   const session = path.join(execution, "editor-author-x");
@@ -121,15 +123,15 @@ const fixture = (name, { thread, coordinator = launcherGone, state, planName = "
   const journal = path.join(launchDir, "journal.jsonl");
   const completion = path.join(launchDir, "completion.json");
   fs.writeFileSync(completion, JSON.stringify({ head, next: null, commentIds: [6302234332], summary: "Author-experience review complete; no findings." }));
-  fs.writeFileSync(path.join(launchDir, planName), JSON.stringify({ journal, steps: { "review-ax": { role: "review", next: [null] } } }));
+  fs.writeFileSync(path.join(launchDir, planName), JSON.stringify({ journal, steps: { "review-ax": { role: "review", next: [null], ...planStep } } }));
   const at = (s) => `2026-10-20T21:${String(s).padStart(2, "0")}:00.000Z`;
   const rows = [
     { time: at(37), event: "coordinator", pid: coordinator.pid, processIdentity: coordinator, ...(thread ? { thread } : {}) },
-    { time: at(37), event: "launching", index: 0, step: "review-ax", role: "review", round: 1, reviewerId: "ax", attempt: 1, plannedReviewers: ["ax"], completedRound: 0, reviewedHead: null, completedRoundReviews: null, completedRoundReviewers: null, plannedRoundReviewers: null, finalCorrections: false, head, completion },
+    { time: at(37), event: "launching", index: 0, step: "review-ax", role: "review", round: 1, reviewerId: "ax", attempt: 1, plannedReviewers: ["ax"], completedRound: 0, reviewedHead: null, completedRoundReviews: null, completedRoundReviewers: null, plannedRoundReviewers: null, finalCorrections: false, head, completion, ...launchingRow },
     { time: at(37), event: "reserved", index: 0 },
     { time: at(37), event: "execution-service", index: 0, head, directory: execution, operations: [{ id: "author", kind: "editor" }] },
-    { time: at(37), event: "running", index: 0, step: "review-ax", pid: 1, head },
-    { time: at(43), event: "exited", index: 0, step: "review-ax", code: 0, signal: null, executionDrained: false },
+    { time: at(37), event: "running", index: 0, step: "review-ax", pid: 1, head, ...runningRow },
+    { time: at(43), event: "exited", index: 0, step: "review-ax", code: 0, signal: null, executionDrained: false, ...exitedRow },
     ...(stateChecked ? [{ time: at(43), event: "review-state-checked", index: 0, step: "review-ax", headUnchanged: true, changedPaths: 0, installChanges: [], ...stateRow }] : []),
     {
       removed: { time: at(43), event: "probe-checkouts-removed", index: 0, step: "review-ax" },
@@ -154,26 +156,44 @@ const refusedUnchanged = async (journal, act, pattern, label) => {
 const plain = fixture("launch-plain", { state: {} });
 assert.ok(roundState(readJournals(plain.jobDir)).blockers.some((b) => /shutdown is not confirmed \(executionDrained false\)/.test(b)), "the checkpoint refuses the journal before the confirmation");
 
-const live = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", plain.execution], { stdio: "ignore", windowsHide: true });
 const handoff = await import("../../scripts/agent-handoff.mjs");
 const quietCensus = () => [{ pid: process.pid, ppid: process.ppid, start: null, commandLine: "node" }];
 const standInPids = new Set([launcherGone, upChild, stopped, serverLauncher].map((identity) => identity.pid));
 const probeStandIns = (pid) => (standInPids.has(pid) ? null : processIdentity(pid));
 const confirmWith = (journal, options) => handoff.confirmExecutionDrained(journal, { identifyProcess: probeStandIns, env, ...options });
-try {
-  const liveIdentity = processIdentity(live.pid);
+
+const withLiveProcess = async (args, check) => {
+  const child = spawn(process.execPath, ["-e", "process.on('disconnect', () => process.exit(0)); process.send(process.pid)", ...args], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true,
+  });
+  const exited = once(child, "exit");
+  try {
+    const [pid] = await Promise.race([
+      once(child, "message", { signal: AbortSignal.timeout(30_000) }),
+      exited.then(([code]) => { throw new Error(`child exited before reporting its PID (${code})`); }),
+    ]);
+    assert.equal(pid, child.pid);
+    const identity = processIdentity(pid);
+    assert.equal(identity?.pid, pid, "the ready child has a process identity");
+    const identifyProcess = candidate => candidate === pid ? processIdentity(pid) : probeStandIns(candidate);
+    return await check(identity, identifyProcess);
+  } finally {
+    if (child.connected) child.disconnect();
+    await exited;
+  }
+};
+await withLiveProcess([plain.execution], async (identity, identifyProcess) => {
   await refusedUnchanged(plain.journal, () => confirm(plain.journal), /name the execution directory/, "a process naming the execution directory");
   const started = path.join(plain.session, "attempt.started.json");
-  fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: live.pid, identity: liveIdentity }));
-  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env }), /recorded in .*attempt\.started\.json, is still running/, "a recorded identity still running");
+  fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: identity.pid, identity }));
+  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, identifyProcess }), /recorded in .*attempt\.started\.json, is still running/, "a recorded identity still running");
   fs.rmSync(started);
   const laterLog = path.join(plain.session, "retry", "down.log");
   fs.mkdirSync(path.dirname(laterLog));
-  fs.writeFileSync(laterLog, `ERROR: The process with PID ${live.pid} could not be terminated.\n`);
-  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env }), /named in .*down\.log, is in use by a process that may predate that record/, "a down.log PID still in use");
+  fs.writeFileSync(laterLog, `ERROR: The process with PID ${identity.pid} could not be terminated.\n`);
+  await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, identifyProcess }), /named in .*down\.log, is in use by a process that may predate that record/, "a down.log PID still in use");
   fs.rmSync(path.dirname(laterLog), { recursive: true });
-} finally { live.kill(); }
-await new Promise((resolve) => (live.exitCode !== null || live.signalCode !== null ? resolve() : live.once("exit", resolve)));
+});
 await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: () => { throw new Error("CIM unavailable"); }, env }), /process census failed \(CIM unavailable\)/, "a census that fails");
 await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env, identifyProcess: () => { throw new Error("Process start identity unavailable"); } }), /cannot be probed|start identity/, "an identity probe that fails");
 await refusedUnchanged(plain.journal, () => confirmWith(plain.journal, { census: quietCensus, env, probePort: async () => { throw new Error("no answer"); } }), /port \d+, recorded in .*, cannot be probed \(no answer\)/, "a port that cannot be probed");
@@ -327,16 +347,42 @@ assert.deepEqual(roundState(readJournals(reviewed.jobDir)).blockers, [], "the ro
 await refusedUnchanged(reviewed.journal, () => confirm(reviewed.journal), /already confirmed/, "a finished journal");
 console.log("PASS: a clean review blocked only by its drain completes once the drain is confirmed and its report verifies");
 
+{
+  const model = "gemini-4-neon", effort = "high", conversationId = "0f6c2a51-9b7e-4d3a-8c21-5e4f3a2b1c0d";
+  const launchProfile = path.join(scratch, "agy-launch-profile");
+  const logs = path.join(launchProfile, "brain", conversationId, ".system_generated", "logs");
+  fs.mkdirSync(logs, { recursive: true });
+  fs.writeFileSync(path.join(logs, "transcript.jsonl"), [{ type: "USER_INPUT", content: "prompt" }, { type: "PLANNER_RESPONSE", model: `${model}-${effort}` }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const stream = path.join(scratch, "gemini-drained-process.log");
+  fs.writeFileSync(stream, [{ event: "init", conversation_id: conversationId, init: { permission_mode: "always-proceed", model } }, { event: "result", result: { status: "SUCCESS", response: `Report for ${head}` } }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const gemini = fixture("launch-gemini", { thread, state: {}, planStep: { nativeResult: "agy-stream-json", effort }, launchingRow: { model, reviewerEffort: effort, agyAppDataDir: launchProfile }, runningRow: { output: stream } });
+  const prior = process.env.ANTIGRAVITY_APP_DATA_DIR;
+  process.env.ANTIGRAVITY_APP_DATA_DIR = path.join(scratch, "agy-recovery-profile");
+  let recovered;
+  try { recovered = await confirmWith(gemini.journal, { census: quietCensus, env, readComment: goodComment }); }
+  finally { if (prior === undefined) delete process.env.ANTIGRAVITY_APP_DATA_DIR; else process.env.ANTIGRAVITY_APP_DATA_DIR = prior; }
+  assert.equal(recovered.ended, "finished", `a Gemini review completes from a shell with another app data directory: ${recovered.reason ?? ""}`);
+  assert.equal(journalRows(gemini.journal).filter((row) => row.event === "completed").length, 1, "the Gemini review is counted once");
+}
+{
+  const quotaStream = path.join(scratch, "gemini-quota-process.log");
+  fs.writeFileSync(quotaStream, [{ event: "init", conversation_id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", init: { permission_mode: "always-proceed", model: "gemini-4-neon" } }, { event: "result", result: { status: "ERROR", response: "", error: "RESOURCE_EXHAUSTED: quota reached" } }].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const quota = fixture("launch-gemini-quota", { thread, state: {}, planStep: { nativeResult: "agy-stream-json", effort: "high" }, launchingRow: { model: "gemini-4-neon", reviewerEffort: "high" }, runningRow: { output: quotaStream }, exitedRow: { code: 1 } });
+  const drained = await confirmWith(quota.journal, { census: quietCensus, env, readComment: goodComment });
+  assert.equal(drained.ended, "blocked", "a Gemini reviewer that exited with a usage limit is not counted once its drain is confirmed");
+  assert.match(journalRows(quota.journal).at(-1).reason, /exited with code 1; Role review-ax failed; route unavailable: RESOURCE_EXHAUSTED: quota reached/, "the drain's blocked row keeps the provider's usage limit");
+  assert.equal(readUsageLimitEvidence(quota.journal, "claude", scratch).vendor, "gemini", "the drained journal still counts as Gemini usage-limit evidence");
+}
+console.log("PASS: confirm-drained verifies a Gemini review's transcript in the app data directory its launch recorded, and keeps a Gemini usage limit as evidence after the drain");
+
 for (const probeCleanup of ["failed", "skipped"]) {
   const cleanup = fixture(`launch-probe-${probeCleanup}`, { probeCleanup });
-  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
-  try {
+  await withLiveProcess([], async (identity, identifyProcess) => {
     const started = path.join(cleanup.session, "attempt.started.json");
-    fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: holder.pid, identity: processIdentity(holder.pid) }));
-    await refusedUnchanged(cleanup.journal, () => confirmWith(cleanup.journal, { census: quietCensus, env }), new RegExp(`PID ${holder.pid}.*recorded in .*attempt\\.started\\.json, is still running`), `a probe cleanup ${probeCleanup} with a recorded process still running`);
+    fs.writeFileSync(started, JSON.stringify({ phase: "running", pid: identity.pid, identity }));
+    await refusedUnchanged(cleanup.journal, () => confirmWith(cleanup.journal, { census: quietCensus, identifyProcess }), new RegExp(`PID ${identity.pid}.*recorded in .*attempt\\.started\\.json, is still running`), `a probe cleanup ${probeCleanup} with a recorded process still running`);
     fs.rmSync(started);
-  } finally { holder.kill(); }
-  await new Promise((resolve) => (holder.exitCode !== null || holder.signalCode !== null ? resolve() : holder.once("exit", resolve)));
+  });
   const confirmed = await confirmWith(cleanup.journal, { census: quietCensus, env });
   assert.equal(confirmed.confirmed.event, "execution-drained", `a probe cleanup ${probeCleanup} does not hold the drain confirmation`);
   assert.equal(journalRows(cleanup.journal).filter((row) => row.event === "execution-drained").length, 1);

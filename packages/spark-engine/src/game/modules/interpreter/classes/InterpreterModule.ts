@@ -76,6 +76,7 @@ export interface InterpreterState {
 
 export interface Cue {
   name: string;
+  directives?: string;
   parenthetical: string;
   variant?: string;
   character?: string;
@@ -345,6 +346,14 @@ export class InterpreterModule extends Module<
     const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
     return {
       name: characterName,
+      ...(cue.directives
+        ? {
+            directives: characterDeclaration.slice(
+              cue.directives.from,
+              cue.name.from,
+            ),
+          }
+        : {}),
       parenthetical: cue.parenthetical?.text ?? "",
       ...(variant ? { variant } : {}),
       character: characterObj?.$name,
@@ -381,7 +390,7 @@ export class InterpreterModule extends Module<
     } else {
       delete beat.kind;
     }
-    if (cue?.name) {
+    if (cue?.name || cue?.character) {
       beat.speaker = {
         name: stripStyleCodes(cue.name),
         parenthetical: stripStyleCodes(cue.parenthetical),
@@ -411,6 +420,7 @@ export class InterpreterModule extends Module<
     extend?: { spaces: string },
     source?: ScriptLocation,
     onward = false,
+    ownsDirectives = true,
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
@@ -418,13 +428,14 @@ export class InterpreterModule extends Module<
     const ownCue = characterDeclaration
       ? this.resolveCue(characterDeclaration)
       : undefined;
+    const speaks = Boolean(ownCue?.name || ownCue?.character);
+    const directives = (ownsDirectives && ownCue?.directives) || "";
     let boxContent = content;
     let boxCue = box?.cue;
     let lifted: { parenthetical: string; rest: string } | null = null;
     if (box?.cue) {
       lifted = this.liftParenthetical(content);
       if (lifted) boxContent = lifted.rest;
-      const speaks = Boolean(ownCue?.name);
       boxCue = {
         name: speaks ? ownCue!.name : box.cue.name,
         variant: speaks ? ownCue!.variant : box.cue.variant,
@@ -448,7 +459,7 @@ export class InterpreterModule extends Module<
         (boxInstructions?.text ||
           pause ||
           lifted ||
-          (box.cue && ownCue?.name)),
+          (box.cue && speaks)),
     );
     const textTarget = carries ? boxTarget : target || defaultTarget;
     const cue = carries ? boxCue : ownCue;
@@ -459,9 +470,9 @@ export class InterpreterModule extends Module<
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
-      if (cue.name) {
+      if (directives || cue.name) {
         characterNameInstructions = this.parse(
-          cue.name,
+          directives + cue.name,
           "character_name",
           options,
         );
@@ -692,6 +703,8 @@ export class InterpreterModule extends Module<
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
     }
+    const ownsDirectives =
+      read(routed, "inherit") !== true && read(routed, "repeats") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
@@ -710,6 +723,7 @@ export class InterpreterModule extends Module<
         : undefined,
       source,
       onward,
+      ownsDirectives,
     );
   }
 

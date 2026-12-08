@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
 const DEFS = `define raffles as character with
   name = "RAFFLES"
@@ -50,8 +50,6 @@ end
 type Harness = ReturnType<typeof createHarness>;
 
 const ui = (h: Harness): any => h.game.module.ui;
-
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
@@ -100,8 +98,19 @@ const writtenTo = (h: Harness, target: string, id: string): string[] =>
     .map((m: any) => (m.params.instructions ?? []).map((i: any) => i.text ?? "").join(""))
     .filter((text, index, all) => text !== "" || all.slice(0, index).some(Boolean));
 
+const heldMarkOf = (h: Harness, id: string): unknown =>
+  wire(h.messages)
+    .filter(
+      (m: any) =>
+        (m?.method === "ui/create" || m?.method === "ui/update") &&
+        m.params?.element === id &&
+        m.params.attributes &&
+        "data-held-room" in m.params.attributes,
+    )
+    .at(-1)?.params.attributes["data-held-room"];
+
 const nameElement = (h: Harness, variant: string): string => {
-  const element = created(h, "character_name simultaneous_name")
+  const element = created(h, "character_name exchange_name")
     .filter((params) => params.attributes?.["data-variant"] === variant)
     .at(-1);
   expect(element, `character_name #variant=${variant}`).toBeDefined();
@@ -134,24 +143,9 @@ async function settle(h: Harness) {
   }
 }
 
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
-async function typed(h: Harness) {
-  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
-    await tick(h, 100);
-  }
-  expect(coordinator(h)?._finishedExecution).toBe(true);
-}
-
 async function click(h: Harness) {
   await typed(h);
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
+  await press(h);
   for (let i = 0; i < 10 && !shown(h); i += 1) {
     await tick(h, 0);
   }
@@ -166,17 +160,17 @@ async function tickUntil(h: Harness, line: string, limit = 20000, step = 50) {
 }
 
 describe("a labelled line opens the layout that holds its variant (I-2744)", () => {
-  test("a [left] line opens simultaneous, an unlabelled line closes it, and a [shout] line stays in dialogue with @variant(shout) set", async () => {
+  test("a [left] line opens exchange, an unlabelled line closes it, and a [shout] line stays in dialogue with @variant(shout) set", async () => {
     const h = await play(EXCHANGE);
     expect(shown(h)).toBe("one");
-    expect(mounted(h)).toEqual(["simultaneous"]);
-    expect(entries(h, "simultaneous")).toEqual(["one", "two", "three", "four"]);
+    expect(mounted(h)).toEqual(["exchange"]);
+    expect(entries(h, "exchange")).toEqual(["one", "two", "three", "four"]);
     await tickUntil(h, "four");
-    expect(mounted(h)).toEqual(["simultaneous"]);
+    expect(mounted(h)).toEqual(["exchange"]);
     await click(h);
     expect(shown(h)).toBe("plain");
     expect(mounted(h)).toEqual(["dialogue"]);
-    expect(entries(h, "simultaneous")).toEqual([]);
+    expect(entries(h, "exchange")).toEqual([]);
     await click(h);
     expect(shown(h)).toBe("loud");
     expect(mounted(h)).toEqual(["dialogue"]);
@@ -193,18 +187,18 @@ scene start
   BUNNY [right]: b2
 end
 `);
-    expect(entries(h, "simultaneous")).toEqual(["a1", "b1"]);
+    expect(entries(h, "exchange")).toEqual(["a1", "b1"]);
     await tickUntil(h, "b1");
     await click(h);
     expect(shown(h)).toBe("The door opens.");
     expect(mounted(h)).toEqual(["action"]);
     await click(h);
     expect(shown(h)).toBe("a2");
-    expect(mounted(h)).toEqual(["simultaneous"]);
-    expect(entries(h, "simultaneous")).toEqual(["a2", "b2"]);
+    expect(mounted(h)).toEqual(["exchange"]);
+    expect(entries(h, "exchange")).toEqual(["a2", "b2"]);
   });
 
-  test("a labelled line goes to a layout the author opened that holds its kind, and simultaneous does not open", async () => {
+  test("a labelled line goes to a layout the author opened that holds its kind, and exchange does not open", async () => {
     const h = await play(`${DEFS}
 layout talk {
   panel {
@@ -224,6 +218,30 @@ end
     await click(h);
     expect(shown(h)).toBe("hello");
     expect(mounted(h)).toEqual(["talk"]);
+  });
+
+  test("a project's own layout exchange replaces the built-in, so a [left] line opens it with the project's elements (I-3205)", async () => {
+    const h = await play(`${DEFS}
+layout exchange {
+  panel {
+    stream.duo_lines {
+      dialogue.duo_line #variant=left { text }
+      dialogue.duo_line #variant=right { text }
+    }
+  }
+}
+
+scene start
+  RAFFLES [left]: one
+  BUNNY [right]: two
+end
+`);
+    expect(shown(h)).toBe("one");
+    expect(mounted(h)).toEqual(["exchange"]);
+    expect(entries(h, "exchange")).toEqual(["one", "two"]);
+    expect(created(h, "dialogue duo_line").length).toBeGreaterThan(0);
+    expect(created(h, "dialogue exchange_line")).toEqual([]);
+    expect(created(h, "character_name exchange_name")).toEqual([]);
   });
 
   test("the phone opens by itself at its first labelled line and closes at the action line", async () => {
@@ -595,7 +613,7 @@ end
 });
 
 describe("the built-in exchange shows each name on its own side (I-2744)", () => {
-  test("the right name is absent until the right side's first line starts, and both stay until the exchange closes", async () => {
+  test("the right name holds its room unseen until the right side's first line starts, and both stay until the exchange closes", async () => {
     const h = await play(`${DEFS}
 scene start
   RAFFLES [left]: a1
@@ -610,15 +628,17 @@ end
     const left = nameElement(h, "left");
     const right = nameElement(h, "right");
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual([]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(heldMarkOf(h, right)).toBe("");
     await tickUntil(h, "b1");
     await typed(h);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
+    expect(heldMarkOf(h, right)).toBeNull();
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES"]);
     await tickUntil(h, "a2");
     await typed(h);
     expect(writtenTo(h, "character_name", left)).toEqual(["RAFFLES", "", "RAFFLES"]);
-    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "character_name", right)).toEqual(["BUNNY", "BUNNY"]);
     expect(ui(h)._state.lineText?.character_name?.map((line: any) => line.variant)).toEqual([
       "right",
       "left",
@@ -630,10 +650,12 @@ end
     expect(shown(h)).toBe("a3");
     const right3 = nameElement(h, "right");
     expect(right3).not.toBe(right);
-    expect(writtenTo(h, "character_name", right3)).toEqual([]);
+    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY"]);
+    expect(heldMarkOf(h, right3)).toBe("");
     await tickUntil(h, "b3");
     await typed(h);
-    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY"]);
+    expect(writtenTo(h, "character_name", right3)).toEqual(["BUNNY", "BUNNY"]);
+    expect(heldMarkOf(h, right3)).toBeNull();
   });
 });
 
@@ -660,9 +682,9 @@ end
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(mounted(h)).toEqual(["simultaneous"]);
-    expect(entries(h, "simultaneous")).toEqual(["First left line.", "First right line."]);
-    const views = (h.game.module.ui.streams as any)._mounted.get("simultaneous/0")[0].entries;
+    expect(mounted(h)).toEqual(["exchange"]);
+    expect(entries(h, "exchange")).toEqual(["First left line.", "First right line."]);
+    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
   });
 
@@ -690,7 +712,7 @@ end
       await flushMicrotasks(5);
     }
     expect(h.game.playingBeat).toBe(false);
-    const views = (h.game.module.ui.streams as any)._mounted.get("simultaneous/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
     const roots = views[1].group.map((member: any) => member.el.id);
     const visibility = wire(h.messages)
@@ -726,11 +748,11 @@ end
     await flushMicrotasks(10);
     await h.preview(first);
     await flushMicrotasks(30);
-    const views = () => (h.game.module.ui.streams as any)._mounted.get("simultaneous/0")[0].entries;
+    const views = () => (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
     expect(views().map((view: any) => Boolean(view.reserved))).toEqual([false, true]);
     await h.preview(second);
     await flushMicrotasks(30);
-    expect(entries(h, "simultaneous")).toEqual(["First left line.", "First right line."]);
+    expect(entries(h, "exchange")).toEqual(["First left line.", "First right line."]);
     expect(views().map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
     const roots = views()[1].group.map((member: any) => member.el.id);
     const hidden = wire(h.messages)
@@ -745,7 +767,7 @@ end
     expect(hidden.at(-1)).toBeNull();
   });
 
-  test("at the first line of a second exchange shows no name left over from the first", async () => {
+  test("at the first line of a second exchange shows no name left over from the first, and holds the right name's room for its line", async () => {
     const source = `${DEFS}
 scene start
   RAFFLES [left]: a1
@@ -764,9 +786,10 @@ end
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(mounted(h)).toEqual(["simultaneous"]);
+    expect(mounted(h)).toEqual(["exchange"]);
     expect(writtenTo(h, "character_name", nameElement(h, "left"))).toContain("RAFFLES");
-    expect(writtenTo(h, "character_name", nameElement(h, "right"))).toEqual([]);
+    expect(writtenTo(h, "character_name", nameElement(h, "right"))).toEqual(["BUNNY"]);
+    expect(heldMarkOf(h, nameElement(h, "right"))).toBe("");
     expect(ui(h)._state.lineText?.character_name?.map((saved: any) => saved.variant)).toEqual([
       "left",
     ]);
@@ -792,9 +815,9 @@ end
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(mounted(h)).toEqual(["simultaneous"]);
-    expect(entries(h, "simultaneous")).toEqual(["one", "two", "three", "four", "five", "six"]);
-    const views = (h.game.module.ui.streams as any)._mounted.get("simultaneous/0")[0].entries;
+    expect(mounted(h)).toEqual(["exchange"]);
+    expect(entries(h, "exchange")).toEqual(["one", "two", "three", "four", "five", "six"]);
+    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([
       false,
       false,

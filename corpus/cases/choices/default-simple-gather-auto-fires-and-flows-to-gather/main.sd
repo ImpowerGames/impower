@@ -1,0 +1,11 @@
+scene start
+  -> main
+end
+scene main
+  choose
+    * ->
+  then
+    x
+  end
+  done
+end

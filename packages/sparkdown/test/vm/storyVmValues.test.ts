@@ -107,6 +107,72 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defines().some((define) => define.name === "character" && define.type === null)).toBe(true);
   });
 
+  test("names the define a table belongs to, however the table was made", () => {
+    const { vm } = vmOf(
+      script(
+        "define left as character with",
+        "  store warmth = 4",
+        "  store trust = 3",
+        "end",
+        "define right as character with",
+        "  store trust = 5",
+        "  store warmth = 6",
+        "end",
+        "function make() return new right() end",
+        "store flag = false",
+        "store direct = new right()",
+        "store nested = new right(new left())",
+        "store made = make()",
+        "store either = flag and new left() or new right()",
+        "store box = {pal = new left()}",
+        "store wrapped = setmetatable({}, {__index = new right()})",
+        "store crate = {pal = wrapped}",
+        "store gold = 1",
+        "scene start",
+        "  Hello.",
+        "end",
+      ),
+    );
+    const right = { ok: true, type: "character", name: "right" };
+    expect(vm.defineOf(["direct"])).toEqual(right);
+    expect(vm.defineOf(["nested"])).toEqual(right);
+    expect(vm.defineOf(["made"])).toEqual(right);
+    expect(vm.defineOf(["either"])).toEqual(right);
+    expect(vm.defineOf(["right"])).toEqual(right);
+    expect(vm.defineOf(["box", "pal"])).toEqual({ ok: true, type: "character", name: "left" });
+    expect(vm.defineOf(["wrapped"])).toEqual(right);
+    expect(vm.defineOf(["crate", "pal"])).toEqual(right);
+    expect(vm.defineOf(["character"])).toEqual({ ok: true, type: null, name: "character" });
+    expect(vm.defineOf(["missing"])).toEqual({ ok: false, failure: { kind: "unknownGlobal" } });
+    expect(vm.defineOf(["gold", "x"])).toEqual({ ok: false, failure: { kind: "notTable", depth: 0 } });
+    expect(vm.defineOf(["box", "lid", "x"])).toEqual({ ok: false, failure: { kind: "notTable", depth: 1 } });
+    expect(vm.defineOf(["gold"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+    expect(vm.defineOf(["box"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+  });
+
+  test("names a define only as far through __index as a script's field read goes", () => {
+    const wrapped = (times: number) =>
+      vmOf(
+        script(
+          "define right as character with",
+          "  store trust = 5",
+          "end",
+          "function wrap(value)",
+          `  for i = 1, ${times} do`,
+          "    value = setmetatable({}, {__index = value})",
+          "  end",
+          "  return value",
+          "end",
+          "store pal = wrap(new right())",
+          "scene start",
+          "  Hello.",
+          "end",
+        ),
+      ).vm;
+    expect(wrapped(31).defineOf(["pal"])).toEqual({ ok: true, type: "character", name: "right" });
+    expect(wrapped(33).defineOf(["pal"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+  });
+
   test("copies an inherited level once for every define that inherits it", () => {
     const { vm } = vmOf(STORY);
     const defines = vm.defines();

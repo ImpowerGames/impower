@@ -1,0 +1,470 @@
+import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
+import { bootPlayer, flush } from "./playerBoot";
+
+interface EntrySample {
+  text: string;
+  classes: string[];
+  top: number;
+  bottom: number;
+  height: number;
+  visibility: string;
+  opacity: number;
+  translate: string;
+  color: string;
+  order: string;
+  reserved: boolean;
+  transitions: string[];
+  layoutMoving: boolean;
+}
+
+interface Sample {
+  shown: string;
+  stream: { top: number; bottom: number; height: number };
+  entries: EntrySample[];
+}
+
+let game: any;
+let ui: any;
+
+const coordinator = () => game?._coordinator;
+
+const shown = (): string =>
+  (coordinator()?._instructions?.text?.["dialogue"] ?? []).map((event: any) => event.text).join("");
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+async function tick(ms: number) {
+  coordinator()?.onUpdate({ deltaMS: ms });
+  await flush();
+  ui.flushPendingBeat();
+  await frame();
+}
+
+async function start(source: string, css: string, frame: string) {
+  ({ game, ui } = await bootPlayer(source, css, frame, (booted) => {
+    ui = booted;
+    watchMotion();
+  }));
+  for (let i = 0; i < 10 && !shown(); i += 1) {
+    await tick(0);
+  }
+  await settle();
+}
+
+async function settle() {
+  for (let i = 0; i < 10; i += 1) {
+    await tick(0);
+  }
+  await flush(30);
+}
+
+async function click() {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  await settle();
+}
+
+const isLayoutMotion = (animation: Animation) =>
+  !(animation instanceof CSSTransition) && !(animation instanceof CSSAnimation);
+
+const entriesOf = () =>
+  Array.from(document.querySelector<HTMLElement>("#game-ui .stream")?.children ?? []) as HTMLElement[];
+
+const textOf = (entry: Element) => entry.querySelector(":scope > .text")?.textContent ?? "";
+
+function framesOf(animations: Animation[], redraw = () => {}): Sample[] {
+  const end = Math.max(
+    ...animations.map((animation) => Number(animation.effect?.getComputedTiming().endTime ?? 0)),
+  );
+  const frames = [0, end / 2, end].map((time) => {
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = time;
+    }
+    redraw();
+    return sample();
+  });
+  for (const animation of animations) {
+    animation.currentTime = 0;
+    animation.play();
+  }
+  return frames;
+}
+
+let recording: { moves: Sample[][] } | undefined;
+
+function watchMotion() {
+  const motion = ui._layoutMotion;
+  const play = motion.play.bind(motion);
+  motion.play = (boxes: unknown) => {
+    play(boxes);
+    const moving = entriesOf().flatMap((entry) =>
+      entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
+    );
+    if (recording && moving.length > 0) {
+      recording.moves.push(framesOf(moving, () => motion.update()));
+    }
+  };
+}
+
+async function line(text: string) {
+  recording = { moves: [] };
+  const record = recording;
+  for (let elapsed = 0; elapsed < 30000 && shown() !== text; elapsed += 20) {
+    await tick(20);
+  }
+  if (shown() !== text) {
+    throw new Error(`never reached "${text}", at "${shown()}"`);
+  }
+  let arrival: Sample[] = [];
+  for (let i = 0; i < 200; i += 1) {
+    const entry = entriesOf().find((el) => textOf(el) === text);
+    if (entry && getComputedStyle(entry).visibility === "visible") {
+      const transitions = entry.getAnimations().filter((animation) => animation instanceof CSSTransition);
+      arrival = transitions.length > 0 ? framesOf(transitions) : [sample()];
+      break;
+    }
+    await tick(20);
+  }
+  const settled = await finish();
+  recording = undefined;
+  return { moves: record.moves, arrival, settled };
+}
+
+async function across(text: string) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  recording = { moves: [] };
+  const record = recording;
+  const frames: Sample[] = [sample()];
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  for (let i = 0; i < 400; i += 1) {
+    await tick(20);
+    frames.push(sample());
+    const entry = entriesOf().find((el) => textOf(el) === text);
+    if (
+      shown() === text &&
+      entry &&
+      getComputedStyle(entry).visibility === "visible" &&
+      Number(getComputedStyle(entry).opacity) === 1 &&
+      entriesOf().every((el) =>
+        el.getAnimations().every((animation) => animation.playState !== "running"),
+      )
+    ) {
+      break;
+    }
+  }
+  recording = undefined;
+  const settled = await finish();
+  return { frames, moves: record.moves, settled };
+}
+
+async function finish() {
+  for (const animation of document.getAnimations()) {
+    if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) {
+      animation.finish();
+    }
+  }
+  await settle();
+  return sample();
+}
+
+function sample(): Sample {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  const box = stream.getBoundingClientRect();
+  return {
+    shown: shown(),
+    stream: { top: box.top, bottom: box.bottom, height: box.height },
+    entries: entriesOf().map((entry) => {
+      const rect = entry.getBoundingClientRect();
+      const style = getComputedStyle(entry);
+      return {
+        text: textOf(entry),
+        classes: [...entry.classList],
+        top: rect.top,
+        bottom: rect.bottom,
+        height: rect.height,
+        visibility: style.visibility,
+        opacity: Number(style.opacity),
+        translate: style.translate,
+        color: style.color,
+        order: style.order,
+        reserved: entry.hasAttribute("data-stream-reserved"),
+        transitions: entry
+          .getAnimations()
+          .flatMap((animation) => (animation instanceof CSSTransition ? [animation.transitionProperty] : [])),
+        layoutMoving: entry.getAnimations().some(isLayoutMotion),
+      };
+    }),
+  };
+}
+
+async function until(text: string) {
+  for (let elapsed = 0; elapsed < 30000 && shown() !== text; elapsed += 20) {
+    await tick(20);
+  }
+  if (shown() !== text) {
+    throw new Error(`never reached "${text}", at "${shown()}"`);
+  }
+  return finish();
+}
+
+async function evaluate(fn: string) {
+  game.story.EvaluateFunction(fn, []);
+  game.module.ui.refreshLayouts();
+  await settle();
+  return sample();
+}
+
+function hiddenMove(markup: string) {
+  const overlay = document.getElementById("game-ui")!;
+  const holder = document.createElement("div");
+  holder.innerHTML = markup;
+  overlay.append(holder);
+  const card = holder.querySelector<HTMLElement>("#card")!;
+  const boxes = ui.measureLayouts({ time: 0 }, []);
+  card.style.visibility = "visible";
+  card.style.left = "100px";
+  ui._layoutMotion.play(boxes);
+  const animations = card.getAnimations().filter(isLayoutMotion);
+  for (const animation of animations) {
+    animation.pause();
+    animation.currentTime = 0;
+  }
+  ui._layoutMotion.update();
+  const result = { measured: Boolean(boxes?.has(card)), animations: animations.length, left: card.getBoundingClientRect().left - holder.getBoundingClientRect().left };
+  for (const animation of animations) {
+    animation.finish();
+  }
+  holder.remove();
+  return result;
+}
+
+const scrollerOf = () => {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  return ["auto", "scroll"].includes(getComputedStyle(stream).overflowY) ? stream : stream.parentElement!;
+};
+
+interface ScrollSample {
+  shown: string;
+  top: number;
+  height: number;
+  client: number;
+  atEnd: boolean;
+  entries: { text: string; top: number; bottom: number; visibility: string; reserved: boolean }[];
+}
+
+function scrolled(): ScrollSample {
+  const el = scrollerOf();
+  const box = el.getBoundingClientRect();
+  return {
+    shown: shown(),
+    top: el.scrollTop,
+    height: el.scrollHeight,
+    client: el.clientHeight,
+    atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
+    entries: entriesOf().map((entry) => {
+      const rect = entry.getBoundingClientRect();
+      return {
+        text: textOf(entry),
+        top: rect.top - box.top,
+        bottom: rect.bottom - box.top,
+        visibility: getComputedStyle(entry).visibility,
+        reserved: entry.hasAttribute("data-stream-reserved"),
+      };
+    }),
+  };
+}
+
+async function still() {
+  const el = scrollerOf();
+  let last = Number.NaN;
+  let steady = 0;
+  for (let i = 0; i < 300 && steady < 5; i += 1) {
+    await frame();
+    steady = el.scrollTop === last ? steady + 1 : 0;
+    last = el.scrollTop;
+  }
+  return scrolled();
+}
+
+async function read(top: number) {
+  const el = scrollerOf();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
+  el.scrollTo({ top, behavior: "instant" });
+  return still();
+}
+
+function streamEntry(index: number, text: string) {
+  const el = scrollerOf();
+  const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
+  const entry = Array.from(stream.children).find((child) => textOf(child) === text);
+  return {
+    scrollTop: el.scrollTop,
+    top: entry ? entry.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+    visibility: entry ? getComputedStyle(entry).visibility : null,
+    reserved: stream.querySelectorAll(":scope > [data-stream-reserved]").length,
+  };
+}
+
+function box(selector: string) {
+  const el = scrollerOf();
+  const target = document.querySelector<HTMLElement>(`#game-ui ${selector}`);
+  return {
+    scrollTop: el.scrollTop,
+    atEnd: el.scrollHeight - el.scrollTop - el.clientHeight <= 1,
+    top: target ? target.getBoundingClientRect().top - el.getBoundingClientRect().top : null,
+  };
+}
+
+async function hide(index: number, text: string) {
+  const stream = document.querySelectorAll<HTMLElement>("#game-ui .stream")[index]!;
+  const entry = Array.from(stream.children).find((child) => textOf(child) === text) as HTMLElement;
+  entry.style.display = "none";
+  return still();
+}
+
+async function resize(height: number) {
+  const rule = document.createElement("style");
+  rule.textContent = `#game-ui .thread { height: ${height}px !important; }`;
+  document.head.append(rule);
+  return still();
+}
+
+async function quiet(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  return still();
+}
+
+async function hostScroll(top: number) {
+  scrollerOf().scrollTo({ top, behavior: "instant" });
+  return still();
+}
+
+async function wheelThenHold(deltaY: number) {
+  const el = scrollerOf();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  el.scrollTop += deltaY;
+  (el as any).__sdFollow.hold();
+  const held = el.scrollTop;
+  return { held, settled: await still() };
+}
+
+async function wheel(deltaY: number) {
+  scrollerOf().dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  return still();
+}
+
+const releaseListeners = new Map<string, Set<unknown>>([
+  ["pointerup", new Set()],
+  ["pointercancel", new Set()],
+]);
+const addDocumentListener = document.addEventListener.bind(document);
+const removeDocumentListener = document.removeEventListener.bind(document);
+document.addEventListener = ((type: string, listener: EventListener, options?: AddEventListenerOptions) => {
+  releaseListeners.get(type)?.add(listener);
+  addDocumentListener(type, listener, options);
+}) as typeof document.addEventListener;
+document.removeEventListener = ((type: string, listener: EventListener, options?: EventListenerOptions) => {
+  releaseListeners.get(type)?.delete(listener);
+  removeDocumentListener(type, listener, options);
+}) as typeof document.removeEventListener;
+
+const documentReleases = () => [...releaseListeners.values()].reduce((count, set) => count + set.size, 0);
+
+function pressScrollbar() {
+  const el = scrollerOf();
+  const rect = el.getBoundingClientRect();
+  const clientX = rect.left + el.clientLeft + el.clientWidth + 1;
+  el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX, clientY: rect.top + 10 }));
+  return documentReleases();
+}
+
+function releasePress() {
+  scrollerOf().dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  return documentReleases();
+}
+
+async function wheelThenReserve(deltaY: number, room: number) {
+  const el = scrollerOf();
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  const before = el.scrollTop;
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  const reserved = document.createElement("div");
+  reserved.setAttribute("data-stream-reserved", "");
+  reserved.style.flex = `0 0 ${room}px`;
+  reserved.style.visibility = "hidden";
+  stream.append(reserved);
+  const settled = await still();
+  reserved.remove();
+  return { before, settled };
+}
+
+async function readThen(top: number, then: "host" | "resize", value: number) {
+  const el = scrollerOf();
+  const started = performance.now();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
+  el.scrollTo({ top, behavior: "instant" });
+  await frame();
+  const read = el.scrollTop;
+  if (then === "host") {
+    el.scrollTo({ top: value, behavior: "instant" });
+  } else {
+    const rule = document.createElement("style");
+    rule.textContent = `#game-ui .thread { height: ${value}px !important; }`;
+    document.head.append(rule);
+  }
+  await frame();
+  const elapsed = performance.now() - started;
+  return { read, elapsed, settled: await still() };
+}
+
+async function follow(text: string) {
+  const samples: ScrollSample[] = [];
+  const landed = () =>
+    entriesOf().some((el) => textOf(el) === text && getComputedStyle(el).visibility === "visible");
+  for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
+    await tick(20);
+    samples.push(scrolled());
+  }
+  if (!landed()) {
+    throw new Error(`never landed "${text}", at "${shown()}"`);
+  }
+  await finish();
+  samples.push(await still());
+  return samples;
+}
+
+(window as unknown as { stackProbe: unknown }).stackProbe = {
+  across,
+  streamEntry,
+  documentReleases,
+  pressScrollbar,
+  releasePress,
+  wheelThenReserve,
+  readThen,
+  box,
+  wheel,
+  hostScroll,
+  wheelThenHold,
+  quiet,
+  hide,
+  resize,
+  scrolled,
+  still,
+  read,
+  follow,
+  hiddenMove,
+  evaluate,
+  until,
+  start,
+  tick,
+  line,
+  click,
+  settle,
+  finish,
+  sample,
+};

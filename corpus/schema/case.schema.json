@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.schema.json",
+  "title": "The marks of a corpus case (case.json)",
+  "type": "object",
+  "required": ["area", "layer"],
+  "additionalProperties": false,
+  "properties": {
+    "area": { "$ref": "#/$defs/name" },
+    "layer": { "enum": ["story", "luau"] },
+    "tolerance": { "enum": ["one-ulp"] },
+    "recordedFrom": {
+      "type": "object",
+      "required": ["file", "test"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "test": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+  }
+}

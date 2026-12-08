@@ -1,0 +1,117 @@
+import { describe, expect, test } from "vitest";
+import type { Instructions } from "../../src/game/core/types/Instructions";
+import { createHarness } from "./harness/uiTestHarness";
+
+const DEFINITIONS = `define ada as character with
+  name = "ADA"
+end
+
+define picture as image with
+  src = "https://example.com/picture.png"
+end
+
+layout main {
+  illustration { image }
+  character_name #clear { text }
+  dialogue #clear { text }
+}`;
+
+const CUE = "[[show illustration picture]] ((stop music)) ADA [angry]";
+
+const readText = (beat: Instructions | undefined, target: string) =>
+  (beat?.text?.[target] ?? []).map((event) => event.text ?? "").join("").trim();
+
+const effects = (beat: Instructions | undefined) => [
+  (beat?.image?.["illustration"] ?? []).flatMap((entry) => entry.assets ?? []),
+  (beat?.audio?.["music"] ?? []).map((entry) => entry.control),
+];
+
+async function play(body: string, count: number) {
+  const harness = createHarness(`${DEFINITIONS}\n\nscene start\n${body}\nend\n`);
+  await harness.ready;
+  expect(harness.errors).toEqual([]);
+  harness.jumpToFlow("start");
+  return Array.from({ length: count }, () => harness.nextBeat());
+}
+
+describe("a speaker after leading directives is named without them, and the line runs them once (#3148)", () => {
+  test.each([
+    ["a same-line break", `  ${CUE}: First. > Second. >`, ["First.", "Second."]],
+    ["a block cue", `  ${CUE}:\n    First. >\n    Second. >`, ["First.", "Second."]],
+    ["a break on a continuation", `  ${CUE}: First. ..\n  .. again > Second. >`, ["First. again", "Second."]],
+    ["a carry across a pause", `  ${CUE}: First. .. >\n  .. again. >`, ["First.", "First. again."]],
+  ])("%s keeps ADA and runs the cue's directives once", async (_label, body, dialogue) => {
+    const beats = await play(body, 2);
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(dialogue);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA", parenthetical: "", character: "ada" },
+      { name: "ADA", parenthetical: "", character: "ada" },
+    ]);
+    expect(beats.map((beat) => beat?.variant)).toEqual(["angry", "angry"]);
+    expect(beats.map(effects)).toEqual([[["picture"], ["stop"]], [[], []]]);
+  });
+
+  test("a carried box keeps the shown name when the next line repeats the speaker with fresh directives", async () => {
+    const beats = await play(
+      `  [[show illustration picture]] ADA: First. .. >\n  [[show illustration picture]] ADA: .. again. >`,
+      2,
+    );
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "First. again."]);
+    expect(beats[1]?.extended?.["character_name"]).toBeGreaterThan(0);
+    expect(beats.map(effects)).toEqual([[["picture"], []], [["picture"], []]]);
+  });
+
+  test("a directive ending in a backslash before its closer shows the name the speaker is read from", async () => {
+    const [beat] = await play(`  [[show illustration picture # x\\]]] ADA: Hello. >`, 1);
+    expect(readText(beat, "character_name")).toBe("] ADA");
+    expect(beat?.speaker?.name).toBe("] ADA");
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("a directive in the body does not close an unclosed bracket in the cue", async () => {
+    const [beat] = await play(`  RADIO[[ as ada: Incoming. [[show illustration picture]] >`, 1);
+    expect(beat?.speaker).toEqual({ name: "RADIO[[", parenthetical: "", character: "ada" });
+    expect(readText(beat, "dialogue")).toBe("Incoming.");
+    expect(effects(beat)).toEqual([["picture"], []]);
+  });
+
+  test("jumping to a continuation's later beat does not run the earlier cue's directives", async () => {
+    const later = "  .. again > Later. >";
+    const source = `${DEFINITIONS}\n\nscene start\n  ${CUE}: First ..\n${later}\nend\n`;
+    const harness = createHarness(source);
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    const address = harness.game.locator.addressAt(
+      "inmemory:///main.sd",
+      source.split("\n").indexOf(later),
+      { beat: "last" },
+    );
+    expect(address).toBeDefined();
+    harness.game.module.interpreter.clearQueuedBeats();
+    harness.jumpTo(address!);
+    const resumed = harness.nextBeat();
+    expect(readText(resumed, "dialogue")).toBe("Later.");
+    expect(resumed?.speaker?.character).toBe("ada");
+    expect(effects(resumed)).toEqual([[], []]);
+  });
+
+  test("two cues with directives each run their own", async () => {
+    const beats = await play(`  ${CUE}: First. >\n  ${CUE}: Second. >`, 2);
+    expect(beats.map((beat) => readText(beat, "dialogue"))).toEqual(["First.", "Second."]);
+    expect(beats.map(effects)).toEqual([[["picture"], ["stop"]], [["picture"], ["stop"]]]);
+  });
+
+  test("a speaker given only by `as` after a directive keeps its character on every beat", async () => {
+    const beats = await play(`  [[show illustration picture]] as ada: First. > Second. >`, 2);
+    expect(beats.map((beat) => beat?.speaker?.character)).toEqual(["ada", "ada"]);
+    expect(beats.map(effects)).toEqual([[["picture"], []], [[], []]]);
+  });
+
+  test("a cue with no directives continues as before", async () => {
+    const beats = await play(`  ADA [angry]: First. .. >\n  .. again. >`, 2);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA", parenthetical: "", character: "ada" },
+      { name: "ADA", parenthetical: "", character: "ada" },
+    ]);
+  });
+});
