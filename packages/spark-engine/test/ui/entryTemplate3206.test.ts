@@ -630,6 +630,57 @@ describe("routing and resuming read a template the way the stream that holds it 
     }
     expect(shownNow(h)).toBe(line);
   };
+  const mountedLayouts = (h: Awaited<ReturnType<typeof begin>>) => [
+    ...(h.game.module.ui as unknown as { _mountedLayouts: Map<string, unknown> })._mountedLayouts.keys(),
+  ];
+  const phoneEntries = (h: Awaited<ReturnType<typeof begin>>) =>
+    (h.game.module.ui.streams.entries("phone") as StreamEntry[]).map((entry) => [
+      (entry.text["dialogue"] ?? []).map((e) => e.text).join(""),
+      Boolean(entry.carried),
+    ]);
+
+  test("a line that opens its stream's layout on the same beat is read with the component's argument", async () => {
+    const h = await begin(`${CHARACTERS}
+component feed(who) {
+  stream { template.dialogue #speaker={who} { text } }
+}
+
+layout phone { feed("mia") }
+
+scene start
+  [[open phone]] MIA: First line.
+end
+`);
+    await reach(h, "First line.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    expect({ layouts: mountedLayouts(h), entries: phoneEntries(h) }).toEqual({
+      layouts: expect.not.arrayContaining(["dialogue"]),
+      entries: [["First line.", false]],
+    });
+    expect(mountedLayouts(h)).toContain("phone");
+  });
+
+  test("a variant template limited to another speaker does not claim the line's layout", async () => {
+    const h = await begin(`${CHARACTERS}
+layout phone {
+  stream { template.dialogue #variant=side #speaker=mia { text } }
+}
+
+scene start
+  SAM [side]: Wrong speaker.
+end
+`);
+    await reach(h, "Wrong speaker.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
+    expect({ phone: mountedLayouts(h).includes("phone"), dialogue: mountedLayouts(h).includes("dialogue") }).toEqual({
+      phone: false,
+      dialogue: true,
+    });
+  });
 
   test("a template's #speaker bound to its component's parameter is read in the mounted stream when routing", async () => {
     const h = await begin(`${CHARACTERS}
@@ -656,9 +707,12 @@ end
     expect(report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => d.message))).toEqual([]);
   });
 
-  test("a save on a cleared run's continued line resumes as one carried entry after the templates move", async () => {
-    const MIA_TEMPLATE = "    template.dialogue.alpha #speaker=mia { text }";
-    const OTHER = "    template.dialogue.beta { text }";
+  const MIA_TEMPLATE = "    template.dialogue.alpha #speaker=mia { text }";
+  const OTHER = "    template.dialogue.beta { text }";
+  test.each([
+    ["move", [OTHER, MIA_TEMPLATE]],
+    ["restyle in place", [MIA_TEMPLATE.replace("{ text }", "{ text { opacity = 0.5 } }"), OTHER]],
+  ] as const)("a save on a cleared run's continued line resumes as one carried entry after the templates %s", async (_, after) => {
     const story = (templates: string[]) => `${CHARACTERS}
 layout phone {
   stream {
@@ -687,13 +741,8 @@ end
     await reach(saving, "kept and more");
     const saved = saving.game.saveHere();
     expect(saved).not.toBeNull();
-    const reordered = await begin(story([OTHER, MIA_TEMPLATE]), saved!.data);
-    await reach(reordered, "kept and more");
-    expect(
-      (reordered.game.module.ui.streams.entries("phone") as StreamEntry[]).map((entry) => [
-        (entry.text["dialogue"] ?? []).map((e) => e.text).join(""),
-        Boolean(entry.carried),
-      ]),
-    ).toEqual([["kept and more", true]]);
+    const edited = await begin(story([...after]), saved!.data);
+    await reach(edited, "kept and more");
+    expect(phoneEntries(edited)).toEqual([["kept and more", true]]);
   });
 });

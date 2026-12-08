@@ -49,6 +49,7 @@ export interface TemplateCaller {
   fills: ReadonlyMap<string, readonly BodyNode[]>;
   slots: TemplateCaller | undefined;
   stack: readonly string[];
+  call?: ElementNode;
 }
 
 export const elementNames = (node: ElementNode): string[] =>
@@ -99,7 +100,7 @@ export function templateKindsOf(
           elementNames(node).forEach((name) => kinds.add(name));
           visit(node.children, stack, slots);
         } else if (!stack.includes(node.tag)) {
-          visit(component.children, [...stack, node.tag], { fills: fillsOf(node), slots, stack });
+          visit(component.children, [...stack, node.tag], { fills: fillsOf(node), slots, stack, call: node });
         }
       } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
         controlFlowBodies(node).forEach((body) => visit(body, stack, slots));

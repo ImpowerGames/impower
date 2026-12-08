@@ -2037,6 +2037,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return caller;
   }
 
+  protected callerEnv(caller: TemplateCaller | undefined): ReactiveEnv {
+    const env: ReactiveEnv = {};
+    const comp = caller?.call ? this._game.program?.sparkle?.components?.[caller.call.tag] : undefined;
+    if (caller?.call && comp) {
+      this.applyComponentParams(comp, caller.call, this.callerEnv(caller.slots), env);
+    }
+    return env;
+  }
+
   protected templateLabel(template: ElementNode, key: TemplateLabel, env: ReactiveEnv): string | undefined {
     const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
     const value = prop ? this.resolveProp(prop, env) : undefined;
@@ -10779,9 +10788,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
         const line = this.entryFor(node, instructions, at);
         const sameTemplate = (a: StreamEntry, b: StreamEntry) =>
-          a.templateKey !== undefined && b.templateKey !== undefined
-            ? a.templateKey === b.templateKey
-            : a.template === b.template;
+          this.resolvedTemplate(node, a, at) === this.resolvedTemplate(node, b, at);
         const extendsLast = (entries: readonly StreamEntry[]): boolean => {
           const last = entries[entries.length - 1];
           return Boolean(
@@ -10859,23 +10866,41 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      envOf(layout: string, template: ElementNode): ReactiveEnv {
-        for (const [key, mounts] of this._mounted) {
-          if (!key.startsWith(`${layout}/`)) {
-            continue;
-          }
-          const mount = mounts.find((m) => m.node.templates.includes(template));
-          if (mount) {
-            return mount.scope.env;
-          }
+      resolvedTemplate(node: StreamNode, entry: StreamEntry, at: StreamAt): ElementNode | undefined {
+        if (entry.templateKey === undefined) {
+          return node.templates[entry.template];
         }
-        return {};
+        return (
+          findTemplate(node.templates, entry.template, entry.templateKey) ??
+          node.templates[
+            this.templateFor(
+              node,
+              {
+                text: entry.text,
+                ...(entry.variant ? { variant: entry.variant } : {}),
+                ...(entry.speaker ? { speaker: { character: entry.speaker } } : {}),
+              } as Instructions,
+              at,
+            )
+          ]
+        );
+      }
+
+      envOf(layout: string, template: ElementNode): ReactiveEnv {
+        const sparkle = $._game.program?.sparkle;
+        const index = layoutStreams(sparkle, layout).findIndex((node) => node.templates.includes(template));
+        return index < 0 ? {} : this.scopeEnv({ layout, index });
+      }
+
+      protected scopeEnv(at: StreamAt): ReactiveEnv {
+        const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
+        return scope ? scope.env : $.callerEnv(layoutStreamCallers($._game.program?.sparkle, at.layout)[at.index]);
       }
 
       templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
         const sparkle = $._game.program?.sparkle;
         const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
-        const env = scope?.env ?? {};
+        const env = this.scopeEnv(at);
         const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
         return streamTemplate(node, instructions, {
           labelOf: (child, key) => $.templateLabel(child, key, env),
@@ -11636,21 +11661,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           base: mount.scope.base,
           labels: { parent: mount.element, entry },
         });
-        const template =
-          findTemplate(mount.node.templates, entry.template, entry.templateKey) ??
-          mount.node.templates[
-            entry.templateKey === undefined
-              ? entry.template
-              : this.templateFor(
-                  mount.node,
-                  {
-                    text: entry.text,
-                    ...(entry.variant ? { variant: entry.variant } : {}),
-                    ...(entry.speaker ? { speaker: { character: entry.speaker } } : {}),
-                  } as Instructions,
-                  mount.at,
-                )
-          ];
+        const template = this.resolvedTemplate(mount.node, entry, mount.at);
         const group = template
           ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
