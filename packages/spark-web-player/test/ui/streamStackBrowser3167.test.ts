@@ -668,6 +668,7 @@ describe("in Chromium, a line whose template's content is replaced while it arri
           expect(arriving.opacity).toBeLessThan(1);
           expect(arriving.transitions.sort()).toEqual(["opacity", "translate"]);
         }
+        await call<Sample>(page, "finish");
         const settled = await call<Sample>(page, "finish");
         expect(settled.entries[1]!.opacity).toBe(1);
         expect((await marksOf(page))[1]![2]).toBeNull();

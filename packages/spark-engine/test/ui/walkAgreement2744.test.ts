@@ -271,7 +271,7 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
     const sparkle = h.game.program?.sparkle;
     const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
     const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
-    const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE) >= 0);
+    const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, undefined, sparkle?.components) >= 0);
     const casts = layoutCasts(sparkle, "phone").length > 0;
     const opened = mounted(h);
     const shows = shownIn === "phone";
