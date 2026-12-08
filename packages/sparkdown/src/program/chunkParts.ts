@@ -50,6 +50,9 @@ export const recordChunkParts = (
   }
 };
 
+export const hasChunkParts = (parts: ChunkParts): boolean =>
+  CHUNK_PART_KINDS.some((kind) => parts[kind].length > 0);
+
 export const chunkPartsOf = (chunk: ProgramChunk): ChunkParts | undefined =>
   parts.get(chunk);
 

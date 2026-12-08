@@ -1,12 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { chunkPartsOf } from "../../src/program/chunkParts";
+import { chunkPartsOf, recordChunkParts, type ChunkParts } from "../../src/program/chunkParts";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { PackedProgramError } from "../../src/program/PackedProgramError";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedSections } from "../../src/program/packedProgram";
 import { decodePacked, encodeFile, encodePacked, encodeSection, isPackedProgram } from "../../src/program/packedProgramCodec";
-import { chunkId } from "../../src/program/ProgramChunk";
-import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import {
+  B_SEQUENCE,
+  H_CHUNK_ID,
+  H_FINGERPRINT,
+  blockCount,
+  blockField,
+  chunkId,
+  type ProgramChunk,
+} from "../../src/program/ProgramChunk";
+import { ProgramRoot, chunkIn, type SequenceRow } from "../../src/program/ProgramRoot";
 import { createStoryVm } from "../../src/program/storyVm/StoryVm";
 import { CORPUS_HOST } from "../corpus/CasePlayer";
 import { firstDifference } from "./packedProgramHarness";
@@ -86,7 +94,7 @@ describe("a program loaded from its packed form", () => {
     expect(firstDifference(packProgram(loaded), packed)).toBe(-1);
   });
 
-  test("keeps the parts across an update that replaces the chunk holding them, and across one that leaves it alone", () => {
+  test("keeps the parts across an update that emits the chunk holding them again under a new id, and across one that leaves it alone", () => {
     const session = programSession(SCRIPT);
     const first = session.root;
     let loaded = loadProgram(packProgram(first));
@@ -100,7 +108,7 @@ describe("a program loaded from its packed form", () => {
     expect(firstDifference(packProgram(loaded), packProgram(elsewhere))).toBe(-1);
   });
 
-  test("drops the parts of a chunk an update removes, or replaces with one that has none", () => {
+  test("drops the parts of a chunk an update removes, and is refused when it removes the chunk and leaves its parts", () => {
     const session = programSession(SCRIPT);
     const first = session.root;
     const loaded = loadProgram(packProgram(first));
@@ -110,9 +118,142 @@ describe("a program loaded from its packed form", () => {
     );
     const update = packProgramUpdate(plain, first);
     const file = decodePacked(update);
-    expect(file.sections.chunkParts?.removed.length).toBeGreaterThan(0);
+    const removed = file.sections.chunkParts?.removed ?? [];
+    expect(removed.length).toBeGreaterThan(0);
+    const kept = encodePacked({ header: file.header, sections: { ...file.sections, chunkParts: undefined } });
+    expect(refusal(() => loadProgramUpdate(loaded, kept))).toEqual({
+      problem: "malformed",
+      message: `The program update removes chunk ${removed[0]} and leaves its parts in the program.`,
+    });
     const next = loadProgramUpdate(loaded, update);
     expect(firstDifference(packProgram(next), packProgram(plain))).toBe(-1);
+  });
+});
+
+describe("an update that keeps a chunk's id", () => {
+  const NO_PARTS: ChunkParts = { functions: [], alternators: [], choices: [], heads: [] };
+
+  const withChunk = (root: ProgramRoot, replacement: ProgramChunk): ProgramRoot => {
+    const id = chunkId(replacement);
+    const swap = (chunk: ProgramChunk) => (chunkId(chunk) === id ? replacement : chunk);
+    const sequences = new Map<number, SequenceRow>(
+      [...root.parts.sequences].map(([key, row]): [number, SequenceRow] => [
+        key,
+        row.arrays.chunks.some((chunk) => chunkId(chunk) === id)
+          ? { ...row, arrays: { chunks: row.arrays.chunks.map(swap), lineStarts: row.arrays.lineStarts } }
+          : row,
+      ]),
+    );
+    return new ProgramRoot({
+      ...root.parts,
+      id: root.id + 1,
+      since: root.id,
+      sequences,
+      initialization: root.initialization.map(swap),
+    });
+  };
+
+  const choiceChunkOf = (root: ProgramRoot): ProgramChunk =>
+    chunksOf(root).find((chunk) => (chunkPartsOf(chunk)?.choices.length ?? 0) > 0)!;
+
+  const copyOf = (chunk: ProgramChunk, parts: ChunkParts | undefined): ProgramChunk => {
+    const copy = chunk.slice();
+    if (parts) {
+      recordChunkParts(copy, parts);
+    }
+    return copy;
+  };
+
+  const applied = (root: ProgramRoot, next: ProgramRoot) => {
+    const update = packProgramUpdate(next, root);
+    const result = loadProgramUpdate(loadProgram(packProgram(root)), update);
+    expect(firstDifference(packProgram(result), packProgram(next))).toBe(-1);
+    return { sections: decodePacked(update).sections, result };
+  };
+
+  test("holds the chunk and its new parts when only its parts change", () => {
+    const root = programSession(SCRIPT).root;
+    const chunk = choiceChunkOf(root);
+    const parts = chunkPartsOf(chunk)!;
+    const renamed = { ...parts, choices: parts.choices.map((part) => ({ ...part, fingerprint: `${part.fingerprint}!` })) };
+    const { sections, result } = applied(root, withChunk(root, copyOf(chunk, renamed)));
+    expect(sections.chunks?.records.map(({ key }) => key)).toEqual([chunkId(chunk)]);
+    expect(sections.chunkParts?.records.map(({ key }) => key)).toEqual([chunkId(chunk)]);
+    expect(chunkPartsOf(chunkIn(result, chunkId(chunk))!)).toEqual(renamed);
+  });
+
+  test("holds the chunk and removes its parts when a chunk of the same words has none", () => {
+    const root = programSession(SCRIPT).root;
+    const chunk = choiceChunkOf(root);
+    const { sections, result } = applied(root, withChunk(root, copyOf(chunk, undefined)));
+    expect(sections.chunks?.records.map(({ key }) => key)).toEqual([chunkId(chunk)]);
+    expect(sections.chunkParts).toEqual({ removed: [chunkId(chunk)], records: [] });
+    expect(chunkPartsOf(chunkIn(result, chunkId(chunk))!)).toBeUndefined();
+  });
+
+  test("holds the chunk alone when its words change and its parts do not, and the loaded chunk keeps its parts", () => {
+    const root = programSession(SCRIPT).root;
+    const chunk = choiceChunkOf(root);
+    const reworded = copyOf(chunk, chunkPartsOf(chunk));
+    reworded[H_FINGERPRINT] = reworded[H_FINGERPRINT]! ^ 1;
+    const { sections, result } = applied(root, withChunk(root, reworded));
+    expect(sections.chunks?.records.map(({ key }) => key)).toEqual([chunkId(chunk)]);
+    expect(sections.chunkParts).toBeUndefined();
+    expect(chunkPartsOf(chunkIn(result, chunkId(chunk))!)).toEqual(chunkPartsOf(chunk));
+  });
+
+  test("is refused when the parts a replaced chunk keeps name a block the replacement does not have", () => {
+    const root = programSession(SCRIPT).root;
+    const base = loadProgram(packProgram(root));
+    const file = decodePacked(packProgram(root));
+    const choice = choiceChunkOf(base);
+    const id = chunkId(choice);
+    const plain = chunksOf(base).find(
+      (chunk) => blockCount(chunk) === 0 && !chunkPartsOf(chunk) && !base.initialization.includes(chunk),
+    )!;
+    const bodies = Array.from({ length: blockCount(choice) }, (_, block) => blockField(choice, block, B_SEQUENCE));
+    const bodyChunks = bodies.flatMap((body) => base.sequence(body)!.arrays.chunks.map(chunkId));
+    const replacement = plain.slice();
+    replacement[H_CHUNK_ID] = id;
+    const update = encodePacked({
+      header: { ...file.header, id: base.id + 1, since: base.id, base: base.id },
+      sections: {
+        sequences: { removed: [...bodies].sort((a, b) => a - b), records: [] },
+        chunks: { removed: [...bodyChunks].sort((a, b) => a - b), records: [{ key: id, value: replacement }] },
+      },
+    });
+    expect(refusal(() => loadProgramUpdate(base, update))).toEqual({
+      problem: "out-of-range",
+      message: `The program update keeps part 0 of the choices of chunk ${id} block 0, and the chunk has 0 blocks.`,
+    });
+  });
+
+  test("is refused, as a program is, when it holds a record of parts that names no part", () => {
+    const root = programSession(SCRIPT).root;
+    const file = decodePacked(packProgram(root));
+    if (!isPackedProgram(file)) {
+      throw new Error("A root packs as a program.");
+    }
+    const partless = file.sections.chunks.records.find(
+      ({ key }) => !file.sections.chunkParts.records.some((record) => record.key === key),
+    )!.key;
+    const records = [...file.sections.chunkParts.records, { key: partless, value: NO_PARTS }].sort((a, b) => a.key - b.key);
+    const program = encodePacked({ header: file.header, sections: { ...file.sections, chunkParts: { removed: [], records } } });
+    expect(refusal(() => loadProgram(program))).toEqual({
+      problem: "malformed",
+      message: `The packed program holds a record of parts for chunk ${partless} that names no part, and a chunk with no part has no record.`,
+    });
+    const choice = choiceChunkOf(root);
+    const update = encodePacked({
+      header: { ...file.header, id: root.id + 1, since: root.id, base: root.id },
+      sections: {
+        chunks: { removed: [], records: [{ key: chunkId(choice), value: choice.slice() }] },
+        chunkParts: { removed: [], records: [{ key: chunkId(choice), value: NO_PARTS }] },
+      },
+    });
+    expect(refusal(() => loadProgramUpdate(loadProgram(packProgram(root)), update))?.message).toBe(
+      `The program update holds a record of parts for chunk ${chunkId(choice)} that names no part, and a chunk with no part has no record.`,
+    );
   });
 });
 

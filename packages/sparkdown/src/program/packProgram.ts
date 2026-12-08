@@ -1,5 +1,5 @@
 import { MAX_COUNT, MAX_ID } from "./byteLayout";
-import { chunkPartsOf, type ChunkParts } from "./chunkParts";
+import { chunkPartsOf, hasChunkParts, type ChunkParts } from "./chunkParts";
 import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, type ProgramChunk } from "./ProgramChunk";
 import {
@@ -278,15 +278,9 @@ const changedSequences = (
   };
 };
 
-const hasParts = (parts: ChunkParts): boolean =>
-  parts.functions.length > 0 ||
-  parts.alternators.length > 0 ||
-  parts.choices.length > 0 ||
-  parts.heads.length > 0;
-
 const partsOf = (chunk: ProgramChunk): ChunkParts | undefined => {
   const parts = chunkPartsOf(chunk);
-  return parts && hasParts(parts) ? parts : undefined;
+  return parts && hasChunkParts(parts) ? parts : undefined;
 };
 
 const initializationOf = (root: ProgramRoot): number[] =>
