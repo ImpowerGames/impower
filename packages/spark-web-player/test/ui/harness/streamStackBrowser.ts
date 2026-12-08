@@ -44,8 +44,9 @@ export function streamStackBrowser() {
     source: string,
     reducedMotion: "reduce" | "no-preference" = "no-preference",
     frame = "position: relative; width: 640px; height: 480px;",
+    hasTouch = false,
   ) => {
-    const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion });
+    const context = await browser.newContext({ viewport: { width: 640, height: 480 }, reducedMotion, hasTouch });
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);

@@ -327,6 +327,71 @@ async function wheel(deltaY: number) {
   return still();
 }
 
+const releaseListeners = new Map<string, Set<unknown>>([
+  ["pointerup", new Set()],
+  ["pointercancel", new Set()],
+]);
+const addDocumentListener = document.addEventListener.bind(document);
+const removeDocumentListener = document.removeEventListener.bind(document);
+document.addEventListener = ((type: string, listener: EventListener, options?: AddEventListenerOptions) => {
+  releaseListeners.get(type)?.add(listener);
+  addDocumentListener(type, listener, options);
+}) as typeof document.addEventListener;
+document.removeEventListener = ((type: string, listener: EventListener, options?: EventListenerOptions) => {
+  releaseListeners.get(type)?.delete(listener);
+  removeDocumentListener(type, listener, options);
+}) as typeof document.removeEventListener;
+
+const documentReleases = () => [...releaseListeners.values()].reduce((count, set) => count + set.size, 0);
+
+function pressScrollbar() {
+  const el = scrollerOf();
+  const rect = el.getBoundingClientRect();
+  el.dispatchEvent(
+    new PointerEvent("pointerdown", { bubbles: true, clientX: rect.right - 2, clientY: rect.top + 10 }),
+  );
+  return { scrollbar: el.offsetWidth - el.clientWidth, releases: documentReleases() };
+}
+
+function releasePress() {
+  scrollerOf().dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  return documentReleases();
+}
+
+async function wheelThenReserve(deltaY: number, room: number) {
+  const el = scrollerOf();
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  const before = el.scrollTop;
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY }));
+  const reserved = document.createElement("div");
+  reserved.setAttribute("data-stream-reserved", "");
+  reserved.style.flex = `0 0 ${room}px`;
+  reserved.style.visibility = "hidden";
+  stream.append(reserved);
+  const settled = await still();
+  reserved.remove();
+  return { before, settled };
+}
+
+async function readThen(top: number, then: "host" | "resize", value: number) {
+  const el = scrollerOf();
+  const started = performance.now();
+  el.dispatchEvent(new WheelEvent("wheel", { deltaY: top - el.scrollTop }));
+  el.scrollTo({ top, behavior: "instant" });
+  await frame();
+  const read = el.scrollTop;
+  if (then === "host") {
+    el.scrollTo({ top: value, behavior: "instant" });
+  } else {
+    const rule = document.createElement("style");
+    rule.textContent = `#game-ui .thread { height: ${value}px !important; }`;
+    document.head.append(rule);
+  }
+  await frame();
+  const elapsed = performance.now() - started;
+  return { read, elapsed, settled: await still() };
+}
+
 async function follow(text: string) {
   const samples: ScrollSample[] = [];
   const landed = () =>
@@ -345,6 +410,11 @@ async function follow(text: string) {
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
   streamEntry,
+  documentReleases,
+  pressScrollbar,
+  releasePress,
+  wheelThenReserve,
+  readThen,
   box,
   wheel,
   hostScroll,

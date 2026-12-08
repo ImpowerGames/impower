@@ -123,7 +123,8 @@ const open = (
   options: Parameters<typeof thread>[0] = {},
   reducedMotion: "reduce" | "no-preference" = "no-preference",
   frame?: string,
-) => browser.open(thread(options), reducedMotion, frame);
+  hasTouch = false,
+) => browser.open(thread(options), reducedMotion, frame, hasTouch);
 
 const follow = (page: Page, n: number) => call<ScrollSample[]>(page, "follow", message(n));
 
@@ -511,6 +512,161 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
         const samples = await follow(page, n);
         expectAtEnd(samples.at(-1)!, n);
       }
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("listens on the document for a scrollbar press's release only while the press is held", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      expect(await call<number>(page, "documentReleases"), "no release listener before a press").toBe(0);
+      const pressed = await call<{ scrollbar: number; releases: number }>(page, "pressScrollbar");
+      expect(pressed.scrollbar, "the thread shows a scrollbar").toBeGreaterThan(0);
+      expect(pressed.releases, "the press listens for its release").toBe(2);
+      expect(await call<number>(page, "releasePress"), "the release stops listening").toBe(0);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test.each([15, -15])(
+    "keeps following when a wheel of %d at the end that does not move the thread comes just before room is reserved",
+    async (deltaY) => {
+      const page = await open();
+      try {
+        const end = (await follow(page, 6)).at(-1)!;
+        expect(end.atEnd).toBe(true);
+        const { before, settled } = await call<{ before: number; settled: ScrollSample }>(
+          page,
+          "wheelThenReserve",
+          deltaY,
+          200,
+        );
+        expect(before, "the wheel came at the end").toBe(end.top);
+        expect(settled.atEnd, "the thread still follows its end").toBe(true);
+        expect(settled.top, "the thread moved to the new end").toBeGreaterThan(end.top);
+      } finally {
+        await page.context().close();
+      }
+    },
+    120_000,
+  );
+
+  test("keeps a reader's newest place when a wheel moves the thread before its scroll event and a beat holds the place", async () => {
+    const page = await open();
+    try {
+      const end = (await follow(page, 6)).at(-1)!;
+      const reading = await call<ScrollSample>(page, "read", end.top - 100);
+      expect(reading.atEnd).toBe(false);
+      const { held, settled } = await call<{ held: number; settled: ScrollSample }>(page, "wheelThenHold", -30);
+      expect(held, "the hold leaves the wheel's movement in place").toBe(reading.top - 30);
+      expect(settled.top, "the reader stays where the wheel took them").toBe(reading.top - 30);
+      const kept = settled.entries.find((e) => e.top >= 0 && e.visibility === "visible")!;
+      await expectHeldThroughRun(page, Number(kept.text.split(" ")[1]), kept.top, `${kept.text}`);
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("keeps the reader's place when a script scrolls the thread to its end while the reader's wheel is settling", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      const { read, elapsed, settled } = await call<{ read: number; elapsed: number; settled: ScrollSample }>(
+        page,
+        "readThen",
+        0,
+        "host",
+        100_000,
+      );
+      expect(read, "the reader wheeled to the top").toBe(0);
+      expect(elapsed, "the script scrolled within the reader's settle window").toBeLessThan(200);
+      expect(settled.atEnd, "the script scrolled the thread to its end").toBe(true);
+      await call(page, "click");
+      const landed = (await follow(page, 7)).at(-1)!;
+      expect(landed.atEnd, "the script's scroll does not resume following").toBe(false);
+      expectRead(await call<StreamEntry>(page, "streamEntry", 0, message(1)), 0, "message 1 back where the reader left it");
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("does not follow the end after a resize clamps a reader's upward wheel to the end while it settles", async () => {
+    const page = await open();
+    try {
+      await follow(page, 6);
+      await call(page, "click");
+      await follow(page, 10);
+      const end = await call<ScrollSample>(page, "scrolled");
+      const { read, elapsed, settled } = await call<{ read: number; elapsed: number; settled: ScrollSample }>(
+        page,
+        "readThen",
+        end.top - 20,
+        "resize",
+        end.client + 100,
+      );
+      expect(read, "the reader wheeled up 20 px").toBe(end.top - 20);
+      expect(elapsed, "the resize came within the reader's settle window").toBeLessThan(200);
+      expect(settled.atEnd, "the taller box clamps the scroll position to the end").toBe(true);
+      const kept = entry(settled, 8);
+      expect(kept.visibility, "message 8 is in view").toBe("visible");
+      await expectHeldThroughRun(page, 8, kept.top, "message 8");
+      expect((await call<ScrollSample>(page, "scrolled")).atEnd, "the stream did not start following").toBe(false);
+    } finally {
+      await page.context().close();
+    }
+  }, 180_000);
+
+  test("scrolls under a finger dragged down the thread", async () => {
+    const page = await open({}, "no-preference", undefined, true);
+    try {
+      const end = (await follow(page, 6)).at(-1)!;
+      const box = (await page.locator("#game-ui .thread").boundingBox())!;
+      const point = (y: number) => [{ x: box.x + 35, y: box.y + y, id: 1 }];
+      const session = await page.context().newCDPSession(page);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(28) });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(72) });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(125) });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      const after = await call<ScrollSample>(page, "still");
+      expect(after.top, "the finger scrolled the thread up").toBeLessThan(end.top - 20);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("keeps the place a finger reaches after pausing while still down", async () => {
+    const page = await open({}, "no-preference", undefined, true);
+    try {
+      const end = (await follow(page, 6)).at(-1)!;
+      await page.locator("#game-ui .thread").evaluate((el) => {
+        const state = window as unknown as { touchEvents: string[] };
+        state.touchEvents = [];
+        for (const kind of ["pointercancel", "touchend", "touchcancel"]) {
+          el.addEventListener(kind, () => state.touchEvents.push(kind), { passive: true });
+        }
+      });
+      const box = (await page.locator("#game-ui .thread").boundingBox())!;
+      const point = (y: number) => [{ x: box.x + 45, y: box.y + y, id: 1 }];
+      const session = await page.context().newCDPSession(page);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(20) });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(58) });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(78) });
+      const first = await call<ScrollSample>(page, "quiet", 350);
+      expect(first.top, "the finger moved the thread").toBeLessThan(end.top - 20);
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(108) });
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(132) });
+      const read = await call<ScrollSample>(page, "quiet", 350);
+      const events = await page.evaluate(() => (window as unknown as { touchEvents: string[] }).touchEvents);
+      expect(events, "the browser cancelled the pointer stream for the pan").toContain("pointercancel");
+      expect(events, "the finger is still down").not.toContain("touchend");
+      expect(read.top, "the same finger moved the thread again").toBeLessThan(first.top - 20);
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await call(page, "quiet", 350);
+      const kept = read.entries.find((e) => e.top >= 0 && e.visibility === "visible")!;
+      await expectHeldThroughRun(page, Number(kept.text.split(" ")[1]), kept.top, `${kept.text}`);
     } finally {
       await page.context().close();
     }
