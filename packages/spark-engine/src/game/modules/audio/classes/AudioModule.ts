@@ -157,6 +157,8 @@ export class AudioModule extends Module<
 
   protected _loopStarts = new Map<string, { epoch: number; page: number }>();
 
+  protected _heardPage = 0;
+
   protected _plans = new Map<string, number>();
 
   protected _carriedLoads = new Map<
@@ -342,6 +344,7 @@ export class AudioModule extends Module<
   }
 
   override async onRestore() {
+    this._heardPage += 1;
     if (this.context.mixer) {
       for (const [k, v] of Object.entries(this.context.mixer)) {
         this.configure(k, v.gain);
@@ -377,7 +380,7 @@ export class AudioModule extends Module<
             .filter(
               ([key]) =>
                 this._loopStarts.get(`${channel}/${key}`)?.page ===
-                this._game.connection.page,
+                this._heardPage,
             )
             .map(([key, loop]) => [key, { ...loop }]),
         ),
@@ -640,7 +643,7 @@ export class AudioModule extends Module<
           audible.set(update.key, { to: update.to, looping: true });
           this._loopStarts.set(`${channel}/${update.key}`, {
             epoch: this._game.connection.epoch,
-            page: this._game.connection.page,
+            page: this._heardPage,
           });
         } else if (update.loop === false) {
           const loop = audible?.get(update.key);
