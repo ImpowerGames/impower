@@ -67,6 +67,14 @@ const beepMessages = (messages: any[]) =>
         )),
   );
 
+const playedBeatAt = (messages: any[]) =>
+  messages.findIndex((m) => m.method === "ui/beat" && m.params?.time != null);
+
+const firstBeepLoadAt = (messages: any[]) =>
+  messages.findIndex(
+    (m) => m.method === "audio/load" && m.params?.key?.includes("beep"),
+  );
+
 async function stepUntil(
   coordinator: Coordinator<Game>,
   h: ReturnType<typeof createHarness>,
@@ -111,6 +119,34 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
 
     await stepUntil(coordinator, h);
 
+    const after = h.messages.slice(mark);
+    expect(beepMessages(after).map((m) => m.method)).toEqual([
+      "audio/load",
+      "audio/update",
+    ]);
+    expect(firstBeepLoadAt(after)).toBeGreaterThan(-1);
+    expect(playedBeatAt(after)).toBeGreaterThan(firstBeepLoadAt(after));
+  });
+
+  test("loads its sound on the last page when a page it asked never answers", async () => {
+    const { h, coordinator } = await waitingBeat();
+
+    void h.reconnect();
+    await flushMicrotasks(40);
+    h.dropAudioLoads(true);
+    coordinator.onUpdate(tick(16));
+    await flushMicrotasks(20);
+    expect(
+      beepMessages(h.messages).filter((m) => m.method === "audio/load"),
+    ).toHaveLength(2);
+
+    void h.reconnect();
+    await flushMicrotasks(40);
+    h.dropAudioLoads(false);
+    const mark = h.messages.length;
+
+    await stepUntil(coordinator, h);
+
     expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
       "audio/load",
       "audio/update",
@@ -128,7 +164,7 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     ]);
   });
 
-  test("a sound started after a reconnect that came once it was ready loads on the new page first", async () => {
+  test("a sound that was ready before a reconnect is not ready again until the new page has loaded it", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     const audio = h.game.module.audio;
@@ -142,12 +178,14 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     await flushMicrotasks(20);
     const mark = h.messages.length;
 
+    expect(audio.isReady(id)).toBe(false);
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
     audio.triggerAll([id], 100);
     await flushMicrotasks(20);
 
-    expect(beepMessages(h.messages.slice(mark)).map((m) => m.method)).toEqual([
-      "audio/load",
-      "audio/update",
-    ]);
+    const sent = beepMessages(h.messages.slice(mark));
+    expect(sent.map((m) => m.method)).toEqual(["audio/load", "audio/update"]);
+    expect(sent[1].params.time).toBe(100);
   });
 });
