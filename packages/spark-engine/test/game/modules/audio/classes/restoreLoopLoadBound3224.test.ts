@@ -16,12 +16,13 @@ class RestoreProbe extends AudioModule {
     return [{ channel: "music", key }];
   }
 
-  protected override async loadAudio(data: any): Promise<void> {
+  protected override async loadAudio(data: any): Promise<boolean> {
     if (data.key === "silent") {
       await new Promise<void>((resolve) => {
         this.answerSilent = resolve;
       });
     }
+    return true;
   }
 
   protected override update(channel: string, updates: AudioPlayerUpdate[]) {
