@@ -47,6 +47,7 @@ import {
   readSpanOpen,
   stripDirectiveCodes,
   stripStyleCodes,
+  trimStyled,
 } from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
 import { shownCue, type DisplayCue } from "../../../display/displayCue";
@@ -56,8 +57,10 @@ import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownCondit
 import { opensAlternator } from "../../utils/alternatorDecision";
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerSparkdownSequentialAlternatorBlock";
 
-const unownedCue = (cue: DisplayCue | undefined): DisplayCue | undefined =>
-  cue && shownCue(cue);
+const unownedCue = (cue: DisplayCue | undefined): DisplayCue | undefined => {
+  const shown = cue && shownCue(cue);
+  return shown && Object.values(shown).some(Boolean) ? shown : undefined;
+};
 
 function buildDisplayCalls(
   parent: SyntaxNode,
@@ -1025,8 +1028,9 @@ function readDisplayCueNodes(
     readStyledSource(cue, from, to, ctx, true, false);
   const shownAndPlayed = <F extends "name" | "parenthetical">(
     field: F,
-    played: string,
+    written: string,
   ) => {
+    const played = trimStyled(written);
     const shown = stripDirectiveCodes(played);
     return shown === played
       ? { [field]: shown }

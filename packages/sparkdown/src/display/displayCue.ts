@@ -20,16 +20,18 @@ export const DISPLAY_CUE_FIELDS = [
 
 export const DISPLAY_CUE_TEXT_FIELDS = [
   "name",
-  "name_played",
   "directives",
   "parenthetical",
+] as const satisfies readonly (keyof DisplayCue)[];
+
+export const DISPLAY_CUE_PLAYED_COPIES = [
+  "name_played",
   "parenthetical_played",
 ] as const satisfies readonly (keyof DisplayCue)[];
 
 export const DISPLAY_CUE_PLAYED_FIELDS = [
-  "name_played",
+  ...DISPLAY_CUE_PLAYED_COPIES,
   "directives",
-  "parenthetical_played",
 ] as const satisfies readonly (keyof DisplayCue)[];
 
 export function shownCue<T extends Partial<Record<(typeof DISPLAY_CUE_PLAYED_FIELDS)[number], string>>>(

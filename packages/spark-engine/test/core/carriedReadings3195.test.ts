@@ -313,6 +313,50 @@ describe("a cue shows and plays the same on every beat of its line (#3195)", () 
     expect(cueParentheticals(beats)).toEqual(["(softly)", "(softly)"]);
   });
 
+  test.each([
+    ["an undefined speaker", "  STRANGER [[show portrait first]]: First. > Second. >", "STRANGER"],
+    ["a speaker named with `as`", "  ??? [[show portrait first]] as mia: First. > Second. >", "???"],
+  ])("a directive after %s's name leaves the same name on every beat", async (_label, line, name) => {
+    const { errors, beats } = await textBeatsOf([line]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first"], []]);
+    expect(beats.map((beat) => shown(beat, "character_name"))).toEqual([name, name]);
+  });
+
+  test("a directive after the name keeps the nameplate when the same speaker continues the box", async () => {
+    const { errors, beats } = await textBeatsOf([
+      "  STRANGER [[show portrait first]]: First. .. >",
+      "  STRANGER: .. Second. >",
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first"], []]);
+    expect(beats[1]?.extended).toHaveProperty("character_name");
+  });
+
+  test("a parenthetical lifted from a continued box's body shows and keeps the words it plays", async () => {
+    const { errors, beats } = await textBeatsOf([
+      "  MIA:",
+      "    Quiet .. >",
+      "    .. ([[show portrait first]] louder)",
+      "    still .. >",
+      "  MIA (louder): .. done.",
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.flatMap(portraits)).toEqual(["first"]);
+    expect(beats.slice(-2).map((beat) => beat.speaker?.parenthetical)).toEqual(["(louder)", "(louder)"]);
+    expect(beats.at(-1)?.extended).toHaveProperty("character_parenthetical");
+  });
+
+  test("a script's own cue table carries no played copy: its directives are written where they stand", async () => {
+    const { errors, beats } = await textBeatsOf([
+      '  & display({ target = "dialogue", cue = { name = "STRANGER", name_played = "STRANGER [[show portrait first]]" }, text = "Hello." })',
+      '  & display({ target = "dialogue", cue = { name = "STRANGER [[show portrait second]]" }, text = "Again." })',
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([[], ["second"]]);
+    expect(shown(beats[0]!, "character_name")).toBe("STRANGER");
+  });
+
   test("a continued box with only leading directives does not replay the name it carries on", async () => {
     const { errors, beats } = await textBeatsOf([
       '  & display({ target = "dialogue", cue = { name = "MIA HART [[show portrait first]]" }, text = "First.", pause = true, extend = true })',

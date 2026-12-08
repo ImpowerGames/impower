@@ -1,4 +1,8 @@
-import { DISPLAY_CUE_FIELDS, DISPLAY_CUE_TEXT_FIELDS } from "../display/displayCue";
+import {
+  DISPLAY_CUE_FIELDS,
+  DISPLAY_CUE_PLAYED_COPIES,
+  DISPLAY_CUE_TEXT_FIELDS,
+} from "../display/displayCue";
 import { scanned } from "../display/displayStyle";
 import { codeWrittenTags, equalsInColonTags } from "../display/storyTags";
 import { ObjectValue, StringValue } from "./Value";
@@ -10,7 +14,7 @@ export function scannedTable<T>(payload: T): T | ObjectValue {
   const character = mapped.value.get("character");
   const scannedCue =
     cue instanceof ObjectValue
-      ? mapTableText(cue, scanned, DISPLAY_CUE_TEXT_FIELDS)
+      ? withoutPlayedCopies(mapTableText(cue, scanned, DISPLAY_CUE_TEXT_FIELDS))
       : character instanceof StringValue && character.value
         ? new ObjectValue(
             new Map([["name", new StringValue(scanned(character.value))]]),
@@ -19,6 +23,12 @@ export function scannedTable<T>(payload: T): T | ObjectValue {
   return scannedCue === cue || !scannedCue
     ? mapped
     : new ObjectValue(new Map(mapped.value).set("cue", scannedCue));
+}
+
+function withoutPlayedCopies(cue: ObjectValue): ObjectValue {
+  const copies: readonly unknown[] = DISPLAY_CUE_PLAYED_COPIES;
+  if (!cue.value || ![...cue.value.keys()].some((key) => copies.includes(key))) return cue;
+  return new ObjectValue(new Map([...cue.value].filter(([key]) => !copies.includes(key))));
 }
 
 export function equalsInColonTagsInTable<T>(payload: T): T | ObjectValue {

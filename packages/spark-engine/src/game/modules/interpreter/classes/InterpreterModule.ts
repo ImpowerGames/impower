@@ -15,6 +15,7 @@ import {
   type CarriedDirective,
   scanned,
   spanStyle,
+  stripDirectiveCodes,
   stripStyleCodes,
   stripTagCodes,
   writtenText,
@@ -444,7 +445,9 @@ export class InterpreterModule extends Module<
         variant: speaks ? ownCue!.variant : box.cue.variant,
         character: speaks ? ownCue!.character : box.cue.character,
         parenthetical:
-          ownCue?.parenthetical || lifted?.parenthetical || box.cue.parenthetical,
+          ownCue?.parenthetical ||
+          (lifted ? stripDirectiveCodes(lifted.parenthetical) : undefined) ||
+          box.cue.parenthetical,
       };
     }
     const boxTarget = box?.target ?? "";

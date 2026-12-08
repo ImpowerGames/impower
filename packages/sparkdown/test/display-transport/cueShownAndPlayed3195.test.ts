@@ -62,6 +62,20 @@ test("a cue table holds its name and parenthetical as shown and, apart from them
   expect(second).toEqual({ name: "MIA HART", parenthetical: "(very softly)" });
 });
 
+test("a directive after a cue's name leaves no space at the end of the name, shown or played (#3195)", () => {
+  const [first, second] = cuesOf(["  STRANGER [[show portrait first]]: First. > Second. >"]);
+  expect(first!["name"]).toBe("STRANGER");
+  expect(first!["name_played"]).toMatch(/^STRANGER/);
+  expect(directiveNames(first!["name_played"])).toEqual([["first"]]);
+  expect(second).toEqual({ name: "STRANGER" });
+});
+
+test("a later beat of a cue that writes only leading directives carries no cue table (#3195)", () => {
+  const cues = cuesOf(["  [[show portrait first]]: First. > Second. >"]);
+  expect(cues).toHaveLength(1);
+  expect(directiveNames(cues[0]!["directives"])).toEqual([["first"]]);
+});
+
 test("a cue with no directive in its name or parenthetical has no played copy of them (#3195)", () => {
   const [first] = cuesOf(["  [[show backdrop room]] MIA (softly): First. >"]);
   expect(first).toMatchObject({ name: "MIA", parenthetical: "(softly)" });
