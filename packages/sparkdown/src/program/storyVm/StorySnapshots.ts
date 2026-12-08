@@ -24,8 +24,7 @@ export class StorySnapshots {
   protected _unsettled = new Set<SnapshotId>();
   protected _ageAt = AGE_FLOOR;
   protected _handing: readonly ProgramImage[] = [];
-  protected _recordedLength = 0;
-  protected _recordedLast: ProgramImage | null = null;
+  protected _recorded = new Set<ProgramImage>();
 
   constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
 
@@ -112,27 +111,39 @@ export class StorySnapshots {
   }
 
   bridgeable(image: ProgramImage): boolean {
-    const id = this._ids.get(image);
-    return (
-      (id !== undefined && (this._images.has(id) || this._owned.has(id))) ||
-      this.recorded().includes(image)
-    );
+    return this.owns(image) || this.recorded().includes(image);
   }
 
   settle(): void {
-    const recorded = this.recorded();
-    const last = recorded[recorded.length - 1] ?? null;
-    const historyChanged = recorded.length !== this._recordedLength || last !== this._recordedLast;
-    this._recordedLength = recorded.length;
-    this._recordedLast = last;
-    if (this._unsettled.size === 0 && !(historyChanged && this._released.size > 0)) {
+    if (this._unsettled.size === 0) {
       return;
     }
-    const needed = this.needed(recorded);
-    for (const id of historyChanged ? [...this._released] : this._unsettled) {
+    const needed = this.needed();
+    for (const id of this._unsettled) {
       this.forgetUnless(id, needed);
     }
     this._unsettled.clear();
+  }
+
+  noteHistory(): void {
+    const recorded = this.recorded();
+    const previous = this._recorded;
+    if (recorded.length === previous.size && recorded.every((image) => previous.has(image))) {
+      return;
+    }
+    this._recorded = new Set(recorded);
+    const needed = this.needed(recorded);
+    this.forgetReleased(needed);
+    for (const image of previous) {
+      if (!needed.has(image) && !this.owns(image)) {
+        image.images.unbridgeTo(image);
+      }
+    }
+  }
+
+  protected owns(image: ProgramImage): boolean {
+    const id = this._ids.get(image);
+    return id !== undefined && this._owned.has(id);
   }
 
   protected known(id: SnapshotId): ProgramImage | null {

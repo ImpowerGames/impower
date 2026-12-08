@@ -271,10 +271,9 @@ describe("a live story VM across jobs", () => {
     vm.releaseSnapshot(recorded);
     expect(vm.canRestore(recorded)).toBe(true);
     vm.reset(1);
-    expect(vm.history()).toEqual([]);
-    vm.capture("keyframe");
     await nextJob();
     expect(recordedImage.deref()).toBeUndefined();
+    expect(vm.history()).toEqual([]);
     expect(vm.restore(successor)).toEqual({ ok: true });
   });
 });
@@ -291,13 +290,37 @@ describe("a released beat image the history stops recording", () => {
     vm.releaseSnapshot(recorded);
     expect(vm.canRestore(recorded)).toBe(true);
     expect(vm.restore(start)).toEqual({ ok: true });
-    expect(vm.history().map((record) => record.snapshot)).toEqual([start]);
-    expect(vm.canRestore(successor)).toBe(true);
     await nextJob();
     expect(recordedImage.deref()).toBeUndefined();
+    expect(vm.history().map((record) => record.snapshot)).toEqual([start]);
     expect(vm.imageOf(successor)!.link?.target.image ?? null).toBeNull();
     expect(vm.restore(successor)).toEqual({ ok: true });
   });
+
+  test.each(["a rewind", "a reset"])(
+    "lets a beat nobody owned go, with the released keyframe it came from, once %s drops it from the history",
+    async (drop) => {
+      const { vm } = testVm(SCRATCH, {}, fixedHost());
+      const start = vm.capture("keyframe");
+      expect(vm.setGlobal("gold", 10)).toEqual({ ok: true });
+      const keyframe = vm.capture("keyframe");
+      const keyframeImage = new WeakRef(vm.imageOf(keyframe)!);
+      expect(vm.run().stop.kind).toBe("beat");
+      const beat = new WeakRef(vm.story.history.records.at(-1)!.image);
+      const successor = vm.capture("keyframe");
+      vm.releaseSnapshot(keyframe);
+      if (drop === "a rewind") {
+        expect(vm.restore(start)).toEqual({ ok: true });
+      } else {
+        vm.reset(1);
+      }
+      await nextJob();
+      expect(beat.deref()).toBeUndefined();
+      expect(keyframeImage.deref()).toBeUndefined();
+      expect(vm.canRestore(keyframe)).toBe(false);
+      expect(vm.restore(successor)).toEqual({ ok: true });
+    },
+  );
 });
 
 const SCRATCH = rootOf(

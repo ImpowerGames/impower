@@ -1164,6 +1164,7 @@ export class StoryVm implements Vm {
       story.onError = onError;
       story.onEvaluateCondition = onEvaluateCondition;
       this.attach();
+      this._snapshots.noteHistory();
       this.ageHostFields();
       this._busy = false;
     }
