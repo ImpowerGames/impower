@@ -247,6 +247,30 @@ describe("a beat that waits to start across a page reconnect (#3225)", () => {
     expect(sent[1].params.time).toBe(120);
   });
 
+  test("a sound carried into the line reloads on the new page with the line's own", async () => {
+    const h = createHarness(STORY, 0, { beforeConnect: playing });
+    await h.ready;
+    const audio = h.game.module.audio;
+    const id = audio.scheduleWithCarried(
+      "sound",
+      [{ control: "play", assets: ["boop"] } as any],
+      [{ control: "play", assets: ["beep"] } as any],
+    );
+    await flushMicrotasks(20);
+    expect(audio.isReady(id)).toBe(true);
+
+    await h.reconnect();
+    await flushMicrotasks(20);
+    const mark = h.messages.length;
+    expect(audio.isReady(id)).toBe(false);
+    await flushMicrotasks(20);
+
+    const keys = loadedKeys(h.messages.slice(mark));
+    expect(keys.some((key) => key?.includes("beep"))).toBe(true);
+    expect(keys.some((key) => key?.includes("boop"))).toBe(true);
+    expect(audio.isReady(id)).toBe(true);
+  });
+
   test("starts its sound once, with one load, when no reconnect comes between", async () => {
     const { h, coordinator } = await waitingBeat();
 

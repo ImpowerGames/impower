@@ -43,6 +43,7 @@ export interface AudibleLoop {
 
 interface TriggerLoad {
   audio: LoadAudioPlayerParams[];
+  reload: LoadAudioPlayerParams[];
   fire: (time?: number) => void;
   epoch: number;
 }
@@ -857,7 +858,13 @@ export class AudioModule extends Module<
         ...updates,
       ];
     };
-    id = this.scheduleTrigger(channel, ownAudioToLoad, updatesToSend, false);
+    id = this.scheduleTrigger(
+      channel,
+      ownAudioToLoad,
+      updatesToSend,
+      false,
+      carriedPlans.flatMap((p) => Array.from(p.audioToLoad)),
+    );
     this._carriedLoads.set(id, {
       settled: () => Array.from(loads.values()).every((load) => load.settled),
       failed: () =>
@@ -886,6 +893,7 @@ export class AudioModule extends Module<
     audioToLoad: Set<LoadAudioPlayerParams>,
     updatesToSend: () => AudioPlayerUpdate[],
     autoTrigger: boolean,
+    carriedAudio: LoadAudioPlayerParams[] = [],
   ): number {
     const id = this.nextTriggerId();
     if (this.context.system.simulating) {
@@ -909,19 +917,24 @@ export class AudioModule extends Module<
     }
     const pending: TriggerLoad = {
       audio: Array.from(audioToLoad),
+      reload: [...audioToLoad, ...carriedAudio],
       fire: trigger,
       epoch: this._game.connection.epoch,
     };
     this._triggerLoads.set(id, pending);
-    this.loadTrigger(id, pending);
+    this.loadTrigger(id, pending, pending.audio);
     return id;
   }
 
-  protected loadTrigger(id: number, pending: TriggerLoad): void {
+  protected loadTrigger(
+    id: number,
+    pending: TriggerLoad,
+    audio: LoadAudioPlayerParams[],
+  ): void {
     const epoch = this._game.connection.epoch;
     pending.epoch = epoch;
     this._triggerReady.delete(id);
-    this.loadAllAudio(pending.audio).then(() => {
+    this.loadAllAudio(audio).then(() => {
       if (
         this._triggerLoads.get(id) === pending &&
         pending.epoch === epoch &&
@@ -935,7 +948,7 @@ export class AudioModule extends Module<
   override isReady(triggerId: number): boolean {
     const pending = this._triggerLoads.get(triggerId);
     if (pending && this.superseded(pending.epoch)) {
-      this.loadTrigger(triggerId, pending);
+      this.loadTrigger(triggerId, pending, pending.reload);
       return false;
     }
     return super.isReady(triggerId);
