@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { caseFilesOf, caseFolder, listCases, readCase, writeCase, writeCaseFiles, type CaseRef } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
+import { caseNameOfTest } from "./caseNames";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
 import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason } from "./recordedStory";
@@ -179,6 +180,23 @@ describe("recording a case from a test", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
+  test("plays + once", (context) => {
+    recordedStory(GREETING, "story", context, recording).story.Continue();
+  });
+
+  test("plays == once", (context) => {
+    recordedStory(GREETING, "story", context, recording).story.Continue();
+  });
+
+  test("ends the name two recorded tests share in a hash of each one's full name", () => {
+    const names = finishRecording().filter((name) => name.startsWith("plays-once")).sort();
+    expect(names).toEqual([
+      caseNameOfTest("plays + once", 1, "recording a case from a test > plays + once"),
+      caseNameOfTest("plays == once", 1, "recording a case from a test > plays == once"),
+    ].sort());
+    expect(names.every((name) => /^plays-once-[0-9a-f]{8}$/.test(name))).toBe(true);
+  });
+
   test("lets the test that is recorded keep a name an unrecordable story shares", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -287,6 +305,12 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
+  test("a test that plays a story with line feeds and one with carriage returns", (context) => {
+    expect(recordedStory(GREETING, "story", context, recording).story.Continue()).toBe("Hello.\n");
+    const { story } = recordedStory(new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]), "story", context, recording);
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
   test("writes no case for those tests, and says why", () => {
     const names = finishRecording();
     const unrecorded: [string, string][] = [
@@ -312,6 +336,14 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-source-ends-its-lines-with-carriage-returns",
+        "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
+      ],
+      [
+        "a-test-that-plays-a-story-with-line-feeds-and-one-with-carriage-returns",
+        `another story its test made cannot be recorded: ${AREA}/a-test-that-plays-a-story-with-line-feeds-and-one-with-carriage-returns-2`,
+      ],
+      [
+        "a-test-that-plays-a-story-with-line-feeds-and-one-with-carriage-returns-2",
         "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
       ],
     ];

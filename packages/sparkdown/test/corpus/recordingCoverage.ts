@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import type { RunnerTestFile } from "vitest";
-import { caseFolder, listCases, readCase } from "./caseFiles";
+import { caseFolder, listCases, readCaseMarks } from "./caseFiles";
 import { caseIdOf, type UnrecordedTest } from "./caseFormat";
 import { areaOfTestFile } from "./caseNames";
 import { repoPathOf } from "./coveredFolders";
-import { passedFinally, testsOf, titlesOf, type RecordedTest, type SettledStory } from "./recordedStory";
+import { passedFinally, testsOf, titlesOf, type RecordedTest, type SettledStory } from "./recordedTests";
 
 const nameOf = (test: RecordedTest): string => titlesOf(test).join(" > ");
 
@@ -56,7 +56,7 @@ export const coverageProblems = (
   const area = areaOfTestFile(file.filepath);
   for (const ref of listCases(corpusRoot).filter((ref) => ref.area === area)) {
     const id = caseIdOf(ref);
-    const recordedFrom = readCase(corpusRoot, ref).marks.recordedFrom;
+    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
     if (recordedFrom?.file !== path) {
       continue;
     }
@@ -75,7 +75,7 @@ export const coverageProblems = (
       problems.push(`${test} records ${id}, and the corpus holds no such case; record it with SPARKDOWN_CORPUS_RECORD=1.`);
       continue;
     }
-    const recordedFrom = readCase(corpusRoot, ref).marks.recordedFrom;
+    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
     if (recordedFrom?.file !== path || recordedFrom.test !== test) {
       problems.push(`${test} records ${id}, and the case there was recorded from another test.`);
     }

@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
-import { caseFilesOf, parseCase, writeCaseFiles } from "./caseFiles";
+import { CaseExistsError, caseExistsMessage, caseFilesOf, caseFolder, parseCase, writeCaseFiles } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type Layer, type RecordedFrom } from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
 import { firstMalformedString } from "./corpusText";
@@ -56,6 +57,9 @@ export const recordCase = (
   identity: CaseIdentity,
 ): RecordOutcome => {
   const id = caseIdOf(identity);
+  if (existsSync(caseFolder(corpusRoot, identity))) {
+    throw new CaseExistsError(caseExistsMessage(corpusRoot, identity));
+  }
   const corpusCase: CorpusCase = {
     area: identity.area,
     name: identity.name,

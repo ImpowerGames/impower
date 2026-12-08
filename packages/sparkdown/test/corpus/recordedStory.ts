@@ -1,4 +1,3 @@
-import type { RunnerTask, RunnerTestCase, TaskContext } from "vitest";
 import { getCurrentTest } from "vitest/suite";
 import { withTestExternals } from "../engineUnderTest";
 import { CaseExistsError } from "./caseFiles";
@@ -9,64 +8,38 @@ import { CORPUS_ROOT } from "./corpusRoot";
 import { isCovered, repoPathOf } from "./coveredFolders";
 import { CorpusStory } from "./CorpusStory";
 import { recordCase, storyUnrecordableReason, type CaseIdentity, type RecordOutcome } from "./recordCase";
+import {
+  passedFinally,
+  shareRecording,
+  testUnrecordableReason,
+  titlesOf,
+  type RecordedTest,
+  type RecordingContext,
+  type SettledStory,
+} from "./recordedTests";
 
 export interface RecordedStory {
   readonly story: CorpusStory;
   readonly program: CaseProgram;
 }
 
-export type RecordingContext = TaskContext<RunnerTestCase>;
-
-export type RecordedTest = RecordingContext["task"];
+export {
+  passedFinally,
+  recordingRequested,
+  testsOf,
+  testUnrecordableReason,
+  titlesOf,
+  type RecordedTask,
+  type RecordedTest,
+  type RecordingContext,
+  type SettledStory,
+} from "./recordedTests";
 
 interface MadeStory {
   readonly test: RecordedTest;
   readonly story: CorpusStory;
   readonly layer: Layer;
 }
-
-export interface SettledStory {
-  readonly test: RecordedTest;
-  readonly outcome: RecordOutcome;
-}
-
-export const testsOf = (task: RunnerTask): RecordedTest[] =>
-  task.type === "test" ? [task as RecordedTest] : "tasks" in task ? task.tasks.flatMap(testsOf) : [];
-
-export const titlesOf = (test: RecordedTest): string[] => {
-  const titles = [test.name];
-  for (let suite = test.suite; suite && suite !== test.file; suite = suite.suite) {
-    titles.unshift(suite.name);
-  }
-  return titles;
-};
-
-interface ScheduledTask {
-  readonly concurrent?: boolean;
-  readonly suite?: ScheduledTask;
-}
-
-const runsConcurrently = (task: ScheduledTask | undefined): boolean =>
-  task !== undefined && (task.concurrent === true || runsConcurrently(task.suite));
-
-export interface RecordedTask extends ScheduledTask {
-  readonly result?: { readonly state?: string; readonly retryCount?: number };
-  readonly fails?: boolean;
-  readonly retry?: number;
-  readonly repeats?: number;
-}
-
-export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
-
-export const testUnrecordableReason = (test: RecordedTask): string | null => {
-  if ((test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0 || (test.result?.retryCount ?? 0) > 0) {
-    return "it is retried or repeated, and every attempt runs as the same test, so its stories cannot be tied to the attempt that passed";
-  }
-  if (runsConcurrently(test)) {
-    return "it or a suite around it runs concurrently with other tests, so the steps of its story cannot be tied to the test that ran them";
-  }
-  return null;
-};
 
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
@@ -82,17 +55,48 @@ export class CaseRecorder {
   }
 
   settle(write: boolean): SettledStory[] {
+    return [...this.settling(write)];
+  }
+
+  async settleYielding(write: boolean): Promise<SettledStory[]> {
+    const settled: SettledStory[] = [];
+    for (const story of this.settling(write)) {
+      settled.push(story);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return settled;
+  }
+
+  protected *settling(write: boolean): Generator<SettledStory> {
     const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
     const ordinals = new Map<RecordedTest, number>();
-    const owners = new Map<string, RecordedTest>();
-    return kept.map(({ test, story, layer }): SettledStory => {
+    const own = kept.map(({ test, story, layer }) => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;
       ordinals.set(test, ordinal);
-      const identity = identityOf(test, layer, ordinal);
+      return { test, story, layer, ordinal, reason: testUnrecordableReason(test) ?? storyUnrecordableReason(story) };
+    });
+    const firstRefused = new Map<RecordedTest, string>();
+    for (const { test, layer, ordinal, reason } of own) {
+      if (reason !== null && !firstRefused.has(test)) {
+        firstRefused.set(test, caseIdOf(identityOf(test, layer, ordinal, false)));
+      }
+    }
+    const judged = own.map((story) => {
+      const refused = firstRefused.get(story.test);
+      return story.reason === null && refused !== undefined
+        ? { ...story, reason: `another story its test made cannot be recorded: ${refused}` }
+        : story;
+    });
+    const recording = new Set(judged.filter(({ reason }) => reason === null).map(({ test }) => test));
+    const sharesName = (test: RecordedTest): boolean =>
+      [...recording].some((other) => other !== test && titlesShareCaseName(test.name, other.name));
+    const owners = new Map<string, RecordedTest>();
+    for (const { test, story, layer, ordinal, reason } of judged) {
+      const identity = identityOf(test, layer, ordinal, reason === null && sharesName(test));
       const id = caseIdOf(identity);
-      const reason = testUnrecordableReason(test) ?? storyUnrecordableReason(story);
       if (reason !== null) {
-        return { test, outcome: { kind: "unrecordable", id, reason } };
+        yield { test, outcome: { kind: "unrecordable", id, reason } };
+        continue;
       }
       const owner = owners.get(id);
       if (owner !== undefined && owner !== test) {
@@ -100,29 +104,24 @@ export class CaseRecorder {
       }
       owners.set(id, test);
       if (!write) {
-        return { test, outcome: { kind: "recordable", id } };
+        yield { test, outcome: { kind: "recordable", id } };
+        continue;
       }
       try {
-        return { test, outcome: recordCase(this.corpusRoot, story, identity) };
+        yield { test, outcome: recordCase(this.corpusRoot, story, identity) };
       } catch (error) {
-        if (error instanceof CaseExistsError) {
-          return { test, outcome: { kind: "exists", id, reason: error.message } };
+        if (!(error instanceof CaseExistsError)) {
+          throw error;
         }
-        throw error;
+        yield { test, outcome: { kind: "exists", id, reason: error.message } };
       }
-    });
+    }
   }
 }
 
-const identityOf = (test: RecordedTest, layer: Layer, ordinal: number): CaseIdentity => ({
+const identityOf = (test: RecordedTest, layer: Layer, ordinal: number, sharesName: boolean): CaseIdentity => ({
   area: areaOfTestFile(test.file.filepath),
-  name: caseNameOfTest(
-    test.name,
-    ordinal,
-    testsOf(test.file).some((other) => other !== test && titlesShareCaseName(test.name, other.name))
-      ? titlesOf(test).join(" > ")
-      : null,
-  ),
+  name: caseNameOfTest(test.name, ordinal, sharesName ? titlesOf(test).join(" > ") : null),
   layer,
   recordedFrom: {
     file: repoPathOf(test.file),
@@ -140,9 +139,9 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
   }
 };
 
-export const recordingRequested = process.env["SPARKDOWN_CORPUS_RECORD"] === "1";
-
 export const sharedRecorder = new CaseRecorder(CORPUS_ROOT);
+
+shareRecording({ settle: (write) => sharedRecorder.settleYielding(write), announce });
 
 export const recordedStory = (
   sources: Files,
