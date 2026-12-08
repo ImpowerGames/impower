@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "../luau-conformance/conformanceTestHarness";
 import { checkLuau, describeDiagnostic } from "../luau-conformance/typecheckTestHarness";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const syntax = (source: string) =>
   checkLuau(`local a, t, x = 1, {}, 3\n${source}`).syntaxDiagnostics.map(describeDiagnostic);
@@ -35,9 +35,9 @@ assert(f(false) == "after")`);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("the returning function still returns nothing", () => {
+  test("the returning function still returns nothing", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  Value {g()}.\nend\nfunction g()\n  local function f() return end\n  f()\n  return 1\nend\n`,
+      `scene start\n  Value {g()}.\nend\nfunction g()\n  local function f() return end\n  f()\n  return 1\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Value 1.\n");

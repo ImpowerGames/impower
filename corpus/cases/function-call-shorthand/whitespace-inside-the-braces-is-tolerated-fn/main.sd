@@ -1,0 +1,8 @@
+scene start
+  Yell {{ shout }} now.
+end
+
+function shout()
+  return "HEY"
+end
+

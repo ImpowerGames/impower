@@ -1,0 +1,9 @@
+store b = true
+
+scene start
+  choose
+    * if (b < false) never
+    * fallback
+  end
+  done
+end

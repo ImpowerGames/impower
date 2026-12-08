@@ -1,0 +1,5 @@
+function run() return string.byte("abc", 1, 2) end
+
+scene start
+  Got {run()}.
+end

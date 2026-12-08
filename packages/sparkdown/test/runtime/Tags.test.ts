@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromFile } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromFile } from "./runtimeRecordingHarness";
 
 function trimmedTags(tags: readonly string[]): string[] {
   return tags.map((t) => t.trim());
 }
 
 describe("Tags (ported from inkjs)", () => {
-  test("knot/stitch tags", () => {
-    const ctx = makeRuntimeStoryFromFile("tags", "knot-stitch-tags");
+  test("knot/stitch tags", (context) => {
+    const ctx = makeRuntimeStoryFromFile("tags", "knot-stitch-tags", context);
     expect(ctx.errorMessages).toEqual([]);
 
     expect(ctx.story.Continue()).toBe("This is the content\n");
@@ -25,15 +25,15 @@ describe("Tags (ported from inkjs)", () => {
     ]);
   });
 
-  test("dynamic content in tags (`text # tag {var}{var2}.ext`)", () => {
-    const ctx = makeRuntimeStoryFromFile("tags", "dynamic-tags");
+  test("dynamic content in tags (`text # tag {var}{var2}.ext`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("tags", "dynamic-tags", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("tag\n");
     expect(trimmedTags(ctx.story.currentTags ?? [])).toEqual(["pic8red.jpg"]);
   });
 
-  test("tags in a sequence (per-arm `#tag` annotations)", () => {
-    const ctx = makeRuntimeStoryFromFile("tags", "tags-in-sequence");
+  test("tags in a sequence (per-arm `#tag` annotations)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("tags", "tags-in-sequence", context);
     expect(ctx.errorMessages).toEqual([]);
 
     expect(ctx.story.Continue()).toBe("A red sequence.\n");

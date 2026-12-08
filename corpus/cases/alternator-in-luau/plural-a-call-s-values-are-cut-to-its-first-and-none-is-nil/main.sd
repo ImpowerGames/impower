@@ -1,0 +1,12 @@
+function pair() return "a", "b" end
+function none() end
+function f()
+  return select("#", (plural(1) | one = pair() | other = 0 end)) .. " " .. select("#", plural(1) | one = pair() | other = 0 end) .. " " .. tostring(plural(1) | one = pair() | other = 0 end)
+end
+function g()
+  return select("#", (plural(1) | one = none() | other = 0 end)) .. " " .. select("#", plural(1) | one = none() | other = 0 end) .. " " .. tostring(plural(1) | one = none() | other = 0 end)
+end
+scene start
+  Several {f()}.
+  None {g()}.
+end

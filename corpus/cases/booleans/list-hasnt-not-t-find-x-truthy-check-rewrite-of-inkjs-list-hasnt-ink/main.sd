@@ -1,0 +1,4 @@
+store list = {"b", "d"}
+scene start
+  {not list:find("c")}
+end

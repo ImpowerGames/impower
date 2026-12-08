@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { dumpTree, stripAnsi } from "../compiler/grammarSnapshot";
-import { collectDiagnostics, makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   return {
     errors: [...ctx.errorMessages],
     text: ctx.story.Continue(),
@@ -64,8 +64,8 @@ const POSITIONS: [string, (word: string) => string, string][] = [
 ];
 
 describe("an ink-era word is a valid Luau name (#1292)", () => {
-  test("the reported script compiles and runs", () => {
-    const { errors, text } = run(
+  test("the reported script compiles and runs", (context) => {
+    const { errors, text } = run(context,
       [
         "function f()",
         "  local var = 1",
@@ -83,8 +83,8 @@ describe("an ink-era word is a valid Luau name (#1292)", () => {
   });
 
   for (const [position, source, expected] of POSITIONS) {
-    test.each(INK_WORDS)(`\`%s\` as ${position}`, (word) => {
-      const { errors, text } = run(source(word));
+    test.for(INK_WORDS)(`\`%s\` as ${position}`, (word, context) => {
+      const { errors, text } = run(context, source(word));
       expect(errors).toEqual([]);
       expect(text).toBe(expected);
     });
@@ -93,16 +93,16 @@ describe("an ink-era word is a valid Luau name (#1292)", () => {
 
 describe("`define` and `store` as Luau names (#1328)", () => {
   for (const [position, source, expected] of POSITIONS) {
-    test.each(STRUCTURAL_WORDS)(`\`%s\` as ${position}`, (word) => {
-      const { errors, text } = run(source(word));
+    test.for(STRUCTURAL_WORDS)(`\`%s\` as ${position}`, (word, context) => {
+      const { errors, text } = run(context, source(word));
       expect(errors).toEqual([]);
       expect(text).toBe(expected);
       expect(collectDiagnostics(source(word))).toEqual({ errorMessages: [], warningMessages: [] });
     });
   }
 
-  test.each(STRUCTURAL_WORDS)("`%s` as a value, a call and an assignment target", (word) => {
-    const { errors, text } = run(
+  test.for(STRUCTURAL_WORDS)("`%s` as a value, a call and an assignment target", (word, context) => {
+    const { errors, text } = run(context,
       [
         "function f()",
         `  local ${word} = 1`,
@@ -121,8 +121,8 @@ describe("`define` and `store` as Luau names (#1328)", () => {
     expect(text).toBe("Go 4.\n");
   });
 
-  test.each(STRUCTURAL_WORDS)("`%s` beginning a line as a table and a function", (word) => {
-    const { errors, text } = run(
+  test.for(STRUCTURAL_WORDS)("`%s` beginning a line as a table and a function", (word, context) => {
+    const { errors, text } = run(context,
       [
         "function f()",
         `  local ${word} = {n = 1}`,
@@ -147,7 +147,7 @@ describe("`define` and `store` as Luau names (#1328)", () => {
     expect(text).toBe("Go 3 5.\n");
   });
 
-  test.each(STRUCTURAL_WORDS)("`%s` as a name before a string, a table or a comment", (word) => {
+  test.for(STRUCTURAL_WORDS)("`%s` as a name before a string, a table or a comment", (word, context) => {
     const source = [
       "function f()",
       "  local n = 0",
@@ -178,10 +178,10 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "",
     ].join("\n");
     expect(collectDiagnostics(source)).toEqual({ errorMessages: [], warningMessages: [] });
-    expect(run(source)).toEqual({ errors: [], text: "Go 7 3 4 5.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 7 3 4 5.\n" });
   });
 
-  test.each(STRUCTURAL_WORDS)("`%s` as a name at column 0 in a function", (word) => {
+  test.for(STRUCTURAL_WORDS)("`%s` as a name at column 0 in a function", (word, context) => {
     const source = [
       "function f()",
       `  local ${word} = 1`,
@@ -204,10 +204,10 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       errorMessages: [],
       warningMessages: ["Statement spans multiple lines; use indentation to silence"],
     });
-    expect(run(source)).toEqual({ errors: [], text: "Go 1 5.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 1 5.\n" });
   });
 
-  test("a store and a const after `do` and `then` whose name follows a comment spanning lines", () => {
+  test("a store and a const after `do` and `then` whose name follows a comment spanning lines", (context) => {
     const source = [
       "function f()",
       "  local r = 0",
@@ -226,20 +226,20 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "",
     ].join("\n");
     expect(collectDiagnostics(source)).toEqual({ errorMessages: [], warningMessages: [] });
-    expect(run(source)).toEqual({ errors: [], text: "Go 5.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 5.\n" });
   });
 
-  test.each([
+  test.for([
     ["after a function's header", "function f() store --[[ note\n  ]] tally = 2\n  return tally\nend\n"],
     ["after a statement on its line", "function f()\n  local a = 0 store --[[ note\n    ]] tally = 2\n  return a + tally\nend\n"],
     ["after a comment", "function f()\n  --[[ first ]] store --[[ note\n    ]] tally = 2\n  return tally\nend\n"],
-  ])("a store whose name follows a comment spanning lines %s", (_label, body) => {
+  ] as const)("a store whose name follows a comment spanning lines %s", ([_label, body], context) => {
     const source = `${body}scene start\n  Go {f()}.\nend\n`;
     expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(source)).toEqual({ errors: [], text: "Go 2.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 2.\n" });
   });
 
-  test.each(["const", "store"])("`%s` assigned after a comment spanning lines", (word) => {
+  test.for(["const", "store"])("`%s` assigned after a comment spanning lines", (word, context) => {
     const source = [
       "function f()",
       `  local ${word} = 1`,
@@ -253,21 +253,21 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "",
     ].join("\n");
     expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(source)).toEqual({ errors: [], text: "Go 3.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 3.\n" });
   });
 
-  test.each([
+  test.for([
     ["store", ""],
     ["store", " -- note"],
     ["const", ""],
     ["const", " -- note"],
-  ])("a `%s` whose name follows on the next line%s", (word, trailing) => {
+  ] as const)("a `%s` whose name follows on the next line%s", ([word, trailing], context) => {
     const source = `function f()\n  ${word}${trailing}\n    tally = 2\n  return tally\nend\nscene start\n  Go {f()}.\nend\n`;
     expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(source)).toEqual({ errors: [], text: "Go 2.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 2.\n" });
   });
 
-  test("`define` assigned after a comment spanning lines", () => {
+  test("`define` assigned after a comment spanning lines", (context) => {
     const source = [
       "function f()",
       "  local define = 1",
@@ -287,16 +287,16 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "",
     ].join("\n");
     expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(source)).toEqual({ errors: [], text: "Go 3 4.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 3 4.\n" });
   });
 
-  test.each([
+  test.for([
     ["a spaced field", "const .x = 3"],
     ["a spaced index", 'const ["x"] = 3'],
-  ])("a table named `const` assigned through %s", (_label, assignment) => {
+  ] as const)("a table named `const` assigned through %s", ([_label, assignment], context) => {
     const source = `function f()\n  local const = {x=1}\n  ${assignment}\n  return const.x\nend\nscene start\n  Go {f()}.\nend\n`;
     expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(source)).toEqual({ errors: [], text: "Go 3.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 3.\n" });
   });
 
   test.each(["a + const", "a + const + 1", "(const)", "const"])(
@@ -309,7 +309,7 @@ describe("`define` and `store` as Luau names (#1328)", () => {
     },
   );
 
-  test.each(["const", ...STRUCTURAL_WORDS])("`%s` continuing an expression before a comment spanning lines", (word) => {
+  test.for(["const", ...STRUCTURAL_WORDS])("`%s` continuing an expression before a comment spanning lines", (word, context) => {
     const source = [
       "function f()",
       `  local ${word} = 3`,
@@ -335,10 +335,10 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "",
     ].join("\n");
     expect(collectDiagnostics(source).errorMessages).toEqual([]);
-    expect(run(source)).toEqual({ errors: [], text: "Go 3 4 3.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 3 4 3.\n" });
   });
 
-  test("a store and a const whose name follows a comment spanning lines", () => {
+  test("a store and a const whose name follows a comment spanning lines", (context) => {
     const source = [
       "function f()",
       "  store --[[ declaration name",
@@ -353,11 +353,11 @@ describe("`define` and `store` as Luau names (#1328)", () => {
       "",
     ].join("\n");
     expect(collectDiagnostics(source)).toEqual({ errorMessages: [], warningMessages: [] });
-    expect(run(source)).toEqual({ errors: [], text: "Go 5.\n" });
+    expect(run(context, source)).toEqual({ errors: [], text: "Go 5.\n" });
   });
 
-  test("a store and a define keep their reading before a name", () => {
-    const { errors, text } = run(
+  test("a store and a define keep their reading before a name", (context) => {
+    const { errors, text } = run(context,
       [
         "store count = 1",
         "define Box with",
@@ -383,8 +383,8 @@ describe("`define` and `store` as Luau names (#1328)", () => {
 });
 
 describe("names in a list (#1292)", () => {
-  test("ink-era words as names together, a const among them", () => {
-    const { errors, text } = run(
+  test("ink-era words as names together, a const among them", (context) => {
+    const { errors, text } = run(context,
       [
         "function scene(include)",
         "  local var = {temp = include}",
@@ -404,21 +404,21 @@ describe("names in a list (#1292)", () => {
     expect(text).toBe("Go 7.\n");
   });
 
-  test.each([
+  test.for([
     ["a local's", "local"],
     ["a const's", "const"],
-  ])("%s list continued on the next line takes a name there", (_label, keyword) => {
-    const { errors, text } = run(
+  ] as const)("%s list continued on the next line takes a name there", ([_label, keyword], context) => {
+    const { errors, text } = run(context,
       `function f()\n  ${keyword} a,\n    scene = 1, 2\n  return a + scene\nend\nscene start\n  Go {f()}.\nend\n`,
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 3.\n");
   });
 
-  test.each(["const", ...STRUCTURAL_WORDS])(
+  test.for(["const", ...STRUCTURAL_WORDS])(
     "a list continued with `%s` on the next line takes it as the name",
-    (word) => {
-      const { errors, text } = run(
+    (word, context) => {
+      const { errors, text } = run(context,
         `function f()\n  local a,\n    ${word} = 1, 2\n  return a + ${word}\nend\nscene start\n  Go {f()}.\nend\n`,
       );
       expect(errors).toEqual([]);
@@ -426,7 +426,7 @@ describe("names in a list (#1292)", () => {
     },
   );
 
-  test.each([
+  test.for([
     [
       "a function value in an interpolation",
       "scene start\n  Go {(function() local a, const = 1, 2; return a + const end)()}.\nend\n",
@@ -448,15 +448,15 @@ describe("names in a list (#1292)", () => {
       "store g = 0\nlayout form {\n  button \"Go\" @click={ local a, const = 1, 2 g = a + const }\n}\nscene start\n  Value {g}.\nend\n",
     ],
     ["a store", "store a, const = 1, 2\nscene start\n  Go {a + const}.\nend\n"],
-  ])("%s takes a name after the comma", (_label, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ] as const)("%s takes a name after the comma", ([_label, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(
       [...ctx.errorMessages].filter((m) => m.includes("when parsing variable name")),
     ).toEqual([]);
   });
 
-  test("a comment between the comma and the name", () => {
-    const { errors, text } = run(
+  test("a comment between the comma and the name", (context) => {
+    const { errors, text } = run(context,
       "function f()\n  local a, --[[ next ]] const = 1, 2\n  return a + const\nend\nscene start\n  Go {f()}.\nend\n",
     );
     expect(errors).toEqual([]);
@@ -465,10 +465,10 @@ describe("names in a list (#1292)", () => {
 });
 
 describe("a Luau keyword is still not a name (#1292)", () => {
-  test.each(["end", "nil", "true", "local", "until"])(
+  test.for(["end", "nil", "true", "local", "until"])(
     "`local %s = 1` is rejected with Luau's message",
-    (word) => {
-      const { errors } = run(
+    (word, context) => {
+      const { errors } = run(context,
         `function f()\n  local ${word} = 1\n  return 1\nend\nscene start\n  Go {f()}.\nend\n`,
       );
       expect(errors).toContain(
@@ -479,97 +479,97 @@ describe("a Luau keyword is still not a name (#1292)", () => {
 });
 
 describe("a `const` inside a function follows Luau (#1293)", () => {
-  test("several names take their values", () => {
-    const { errors, text } = run(
+  test("several names take their values", (context) => {
+    const { errors, text } = run(context,
       "function run()\n  const X, Y, Z = 1, 2, 3\n  return X\nend\nscene start\n  Go {run()}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 1.\n");
   });
 
-  test("a const shadows an earlier one", () => {
-    const { errors, text } = run(
+  test("a const shadows an earlier one", (context) => {
+    const { errors, text } = run(context,
       'function run()\n  const X = "huh"\n  const X = 3.14\n  local y = X\n  return y\nend\nscene start\n  Go {run()}.\nend\n',
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 3.14.\n");
   });
 
-  test("a const takes a value known only when the function runs", () => {
-    const { errors, text } = run(
+  test("a const takes a value known only when the function runs", (context) => {
+    const { errors, text } = run(context,
       "function run(f)\n  const thevalue = f.fn\n  return thevalue\nend\nscene start\n  Go {run({fn = 1})}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 1.\n");
   });
 
-  test("two functions each have their own const of one name", () => {
-    const { errors, text } = run(
+  test("two functions each have their own const of one name", (context) => {
+    const { errors, text } = run(context,
       "function a()\n  const X = 1\n  return X\nend\nfunction b()\n  const X = 2\n  return X\nend\nscene start\n  Go {a()} {b()}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 1 2.\n");
   });
 
-  test("a const ends with its block", () => {
-    const { errors, text } = run(
+  test("a const ends with its block", (context) => {
+    const { errors, text } = run(context,
       "function run()\n  local X = 1\n  do\n    const X = 2\n  end\n  return X\nend\nscene start\n  Go {run()}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 1.\n");
   });
 
-  test("a function value captures a const", () => {
-    const { errors, text } = run(
+  test("a function value captures a const", (context) => {
+    const { errors, text } = run(context,
       "function run()\n  const X = 7\n  local get = function() return X end\n  return get()\nend\nscene start\n  Go {run()}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 7.\n");
   });
 
-  test("a const does not hide a story const of its name outside the function", () => {
-    const { errors, text } = run(
+  test("a const does not hide a story const of its name outside the function", (context) => {
+    const { errors, text } = run(context,
       "const X = 1\nfunction run()\n  const X = 2\n  return X\nend\nscene start\n  Go {run()} {X}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 2 1.\n");
   });
 
-  test("a call that returns fewer values than names leaves the rest nil", () => {
-    const { errors, text } = run(
+  test("a call that returns fewer values than names leaves the rest nil", (context) => {
+    const { errors, text } = run(context,
       "function run()\n  local function two()\n    return 1, 2\n  end\n  const X, Y, Z = two()\n  return X .. \":\" .. Y .. \":\" .. tostring(Z)\nend\nscene start\n  Go {run()}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 1:2:nil.\n");
   });
 
-  test.each([
+  test.for([
     ["a const", "const"],
     ["a local", "local"],
-  ])("%s with more values than names still evaluates every value", (_label, keyword) => {
-    const { errors, text } = run(
+  ] as const)("%s with more values than names still evaluates every value", ([_label, keyword], context) => {
+    const { errors, text } = run(context,
       `function f()\n  local t = {n = 0}\n  local function bump()\n    t.n += 1\n    return 2\n  end\n  ${keyword} x = 1, bump()\n  return x + t.n\nend\nscene start\n  Go {f()}.\nend\n`,
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 2.\n");
   });
 
-  test.each([
+  test.for([
     ["more names than values", "const X, Y, Z = 42, 13"],
     ["no value", "const X"],
-  ])("%s reports Luau's missing initializer", (_label, line) => {
-    const { errors } = run(
+  ] as const)("%s reports Luau's missing initializer", ([_label, line], context) => {
+    const { errors } = run(context,
       `function run()\n  ${line}\n  return 1\nend\nscene start\n  Go {run()}.\nend\n`,
     );
     expect(errors).toEqual(["Missing initializer in const declaration"]);
   });
 
-  test.each([
+  test.for([
     ["an assignment", "X = 2"],
     ["a compound assignment", "X += 2"],
     ["one of several targets", "local y\n  y, X = 2, 3"],
-  ])("%s to it reports Luau's reassignment error", (_label, line) => {
-    const { errors } = run(
+  ] as const)("%s to it reports Luau's reassignment error", ([_label, line], context) => {
+    const { errors } = run(context,
       `function run()\n  const X = 1\n  ${line}\n  return X\nend\nscene start\n  Go {run()}.\nend\n`,
     );
     expect(errors).toEqual([
@@ -581,7 +581,7 @@ describe("a `const` inside a function follows Luau (#1293)", () => {
 describe("a function's `const` errors in every place Luau is read", () => {
   const REASSIGNED = "Variable 'a' is constant and may not be reassigned";
   const MISSING = "Missing initializer in const declaration";
-  test.each([
+  test.for([
     ["a function", "function f()\n  const a = 1\n  a = 2\n  return a\nend\nscene start\n  Go {f()}.\nend\n", REASSIGNED],
     ["a function value in an interpolation", "scene start\n  Go {(function() const a = 1; a = 2; return a end)()}.\nend\n", REASSIGNED],
     ["a function value in an interpolation, with a value missing", "scene start\n  Go {(function() const a, b = 1; return a end)()}.\nend\n", MISSING],
@@ -639,14 +639,14 @@ describe("a function's `const` errors in every place Luau is read", () => {
       "function f()\n  const a = 1\n  local function g()\n    a = 2\n  end\n  g()\n  return a\nend\nscene start\n  Go {f()}.\nend\n",
       REASSIGNED,
     ],
-  ])("in %s", (_label, source, message) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ] as const)("in %s", ([_label, source, message], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect([...ctx.errorMessages]).toEqual([message]);
   });
 
-  test("a Sparkle handler's const is a local of the handler, not a story constant", () => {
+  test("a Sparkle handler's const is a local of the handler, not a story constant", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "store g = 0\nlayout form {\n  button \"Go\" @click={ const a, b = 1, 2 g = a + b }\n}\nconst a = 5\nscene start\n  Value {g} {a}.\nend\n",
+      "store g = 0\nlayout form {\n  button \"Go\" @click={ const a, b = 1, 2 g = a + b }\n}\nconst a = 5\nscene start\n  Value {g} {a}.\nend\n", context,
     );
     expect([...ctx.errorMessages]).toEqual([]);
     expect(ctx.story.Continue()).toBe("Value 0 5.\n");
@@ -656,24 +656,24 @@ describe("a function's `const` errors in every place Luau is read", () => {
 describe("a function's `const` reassigned from a body read on its own", () => {
   const REASSIGNED = "Variable 'a' is constant and may not be reassigned";
   const fn = (body: string) => `function f()\n${body}\nend\nscene start\n  Go {f()}.\nend\n`;
-  test.each([
+  test.for([
     ["a define's property", "  const a = 1\n  define box with\n    sum = function() a = 2; return a end\n  end\n  return box.sum()"],
     ["a define's method", "  const a = 1\n  define box with\n    sum()\n      a = 2\n      return a\n    end\n  end\n  return 1"],
     ["a nested function in a define's property", "  const a = 1\n  define box with\n    sum = function() local g = function() a = 2 end; g(); return a end\n  end\n  return 1"],
     ["a nested function in a define's method", "  const a = 1\n  define box with\n    sum()\n      local g = function() a = 2 end\n      g()\n      return a\n    end\n  end\n  return 1"],
     ["a compound assignment in a define's property", "  const a = 1\n  define box with\n    sum = function() a += 2; return a end\n  end\n  return 1"],
-  ])("from %s is Luau's error", (_label, body) => {
-    const ctx = makeRuntimeStoryFromSource(fn(body));
+  ] as const)("from %s is Luau's error", ([_label, body], context) => {
+    const ctx = makeRuntimeStoryFromSource(fn(body), context);
     expect([...ctx.errorMessages]).toEqual([REASSIGNED]);
   });
 
-  test.each([
+  test.for([
     ["an assignment", "a = 2"],
     ["a nested function", "local g = function() a = 2 end g()"],
     ["a local function", "local function g() a = 2 end g()"],
-  ])("from %s in a Sparkle handler is Luau's error, once", (_label, handler) => {
+  ] as const)("from %s in a Sparkle handler is Luau's error, once", ([_label, handler], context) => {
     const ctx = makeRuntimeStoryFromSource(
-      fn(`  const a = 1\n  layout form {\n    button "Go" @click={ ${handler} }\n  }\n  return a`),
+      fn(`  const a = 1\n  layout form {\n    button "Go" @click={ ${handler} }\n  }\n  return a`), context,
     );
     expect([...ctx.errorMessages]).toEqual([
       "'layout' is a top-level declaration and cannot be written inside a function",
@@ -681,22 +681,22 @@ describe("a function's `const` reassigned from a body read on its own", () => {
     ]);
   });
 
-  test.each([
+  test.for([
     ["the const declared after the body", "  define box with\n    sum = function() a = 2; return a end\n  end\n  const a = 1\n  return a"],
     ["a local shadowing it in a block", "  const a = 1\n  do\n    local a = 5\n    define box with\n      sum = function() a = 2; return a end\n    end\n  end\n  return a"],
     ["a local shadowing it in a repeat body, through the until", "  const a = 1\n  repeat\n    local a = 0\n    local g = function() a = 2 end\n    g()\n  until a == 2\n  return a"],
     ["a parameter of the body shadowing it", "  const a = 1\n  define box with\n    sum = function(a) a = 2; return a end\n  end\n  return a"],
     ["the block that declared it closed", "  do\n    const a = 1\n  end\n  define box with\n    sum = function() a = 2; return a end\n  end\n  return 1"],
-  ])("with %s, is no error", (_label, body) => {
-    const ctx = makeRuntimeStoryFromSource(fn(body));
+  ] as const)("with %s, is no error", ([_label, body], context) => {
+    const ctx = makeRuntimeStoryFromSource(fn(body), context);
     expect([...ctx.errorMessages].filter((m) => m.includes("constant") || m.includes("const `"))).toEqual([]);
   });
 
-  test.each([
+  test.for([
     ["a nested function", "const a = 1\nfunction f()\n  local g = function() a = 2 end\n  return 1\nend\nscene start\n  Go {f()}.\nend\n"],
     ["a define's property in a function", "const a = 1\nfunction f()\n  define box with\n    sum = function() a = 2; return a end\n  end\n  return 1\nend\nscene start\n  Go {f()}.\nend\n"],
-  ])("a published const reassigned from %s keeps the compiler's error", (_label, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ] as const)("a published const reassigned from %s keeps the compiler's error", ([_label, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect([...ctx.errorMessages]).toEqual(["Cannot re-assign the const `a`."]);
   });
 });
@@ -716,8 +716,8 @@ describe("a function's `const` errors in a function body a type holds", () => {
     ["a store's function value", (code) => `store h = function() ${code} end\nscene start\n  Go.\nend\n`],
   ];
   for (const [place, wrap] of places) {
-    test.each(shapes)(`${place}: %s`, (_label, code, message) => {
-      const ctx = makeRuntimeStoryFromSource(wrap(code));
+    test.for(shapes)(`${place}: %s`, ([_label, code, message], context) => {
+      const ctx = makeRuntimeStoryFromSource(wrap(code), context);
       expect([...ctx.errorMessages]).toEqual([message]);
     });
   }
@@ -731,27 +731,27 @@ describe("a function's `const` errors in a function body a type holds", () => {
     ["a type function with a const missing its value", "type function tf() const b; return nil end; return 1", MISSING],
   ];
   for (const [place, wrap] of places.filter(([p]) => p !== "a define's property")) {
-    test.each(signatureShapes)(`${place}: %s`, (_label, code, message) => {
-      const ctx = makeRuntimeStoryFromSource(wrap(code));
+    test.for(signatureShapes)(`${place}: %s`, ([_label, code, message], context) => {
+      const ctx = makeRuntimeStoryFromSource(wrap(code), context);
       expect([...ctx.errorMessages]).toEqual([message]);
     });
   }
 
-  test.each(signatureShapes)("a checked function: %s, once", (_label, code, message) => {
-    const ctx = makeRuntimeStoryFromSource(`function f()\n  ${code.split("; ").join("\n  ")}\nend\nscene start\n  Go {f()}.\nend\n`);
+  test.for(signatureShapes)("a checked function: %s, once", ([_label, code, message], context) => {
+    const ctx = makeRuntimeStoryFromSource(`function f()\n  ${code.split("; ").join("\n  ")}\nend\nscene start\n  Go {f()}.\nend\n`, context);
     expect([...ctx.errorMessages]).toEqual([message]);
   });
 
-  test.each(shapes)("a checked function: %s, once", (_label, code, message) => {
-    const ctx = makeRuntimeStoryFromSource(`function f()\n  ${code.split("; ").join("\n  ")}\nend\nscene start\n  Go {f()}.\nend\n`);
+  test.for(shapes)("a checked function: %s, once", ([_label, code, message], context) => {
+    const ctx = makeRuntimeStoryFromSource(`function f()\n  ${code.split("; ").join("\n  ")}\nend\nscene start\n  Go {f()}.\nend\n`, context);
     expect([...ctx.errorMessages]).toEqual([message]);
   });
 });
 
 describe("a `const` inside a function is linted as a local", () => {
-  test("an unused one is reported as Luau's linter reports a local", () => {
+  test("an unused one is reported as Luau's linter reports a local", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "function run()\n  const X = 1\n  return 2\nend\nscene start\n  Go {run()}.\nend\n",
+      "function run()\n  const X = 1\n  return 2\nend\nscene start\n  Go {run()}.\nend\n", context,
     );
     expect([...ctx.errorMessages]).toEqual([]);
     expect([...ctx.warningMessages]).toContain(
@@ -759,9 +759,9 @@ describe("a `const` inside a function is linted as a local", () => {
     );
   });
 
-  test("a read of it uses it, not the local it shadows", () => {
+  test("a read of it uses it, not the local it shadows", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "function run()\n  local X = 1\n  const X = 2\n  return X\nend\nscene start\n  Go {run()}.\nend\n",
+      "function run()\n  local X = 1\n  const X = 2\n  return X\nend\nscene start\n  Go {run()}.\nend\n", context,
     );
     expect([...ctx.warningMessages]).toContain(
       "Variable 'X' is never used; prefix with '_' to silence",
@@ -771,35 +771,35 @@ describe("a `const` inside a function is linted as a local", () => {
 });
 
 describe("a top-level `const` is still the story's published constant", () => {
-  test("it is read in every function", () => {
-    const { errors, text } = run(
+  test("it is read in every function", (context) => {
+    const { errors, text } = run(context,
       "const X = 5\nfunction run()\n  return X\nend\nscene start\n  Go {run()}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Go 5.\n");
   });
 
-  test("several names report the one-name rule", () => {
-    const { errors } = run("const X, Y = 1, 2\nscene start\n  Go {X}.\nend\n");
+  test("several names report the one-name rule", (context) => {
+    const { errors } = run(context, "const X, Y = 1, 2\nscene start\n  Go {X}.\nend\n");
     expect(errors).toEqual(["A `const` takes one name and one value"]);
   });
 
-  test("a value that is not constant is reported", () => {
-    const { errors } = run(
+  test("a value that is not constant is reported", (context) => {
+    const { errors } = run(context,
       "store s = 1\nconst X = s\nscene start\n  Go {X}.\nend\n",
     );
     expect(errors.some((m) => m.includes("must be initialized to a constant expression"))).toBe(true);
   });
 
-  test("a reassignment inside a function reports the compiler's error", () => {
-    const { errors } = run(
+  test("a reassignment inside a function reports the compiler's error", (context) => {
+    const { errors } = run(context,
       "const X = 5\nfunction run()\n  X = 6\n  return X\nend\nscene start\n  Go {run()}.\nend\n",
     );
     expect(errors).toEqual(["Cannot re-assign the const `X`."]);
   });
 
-  test("a second const of one name with another value is reported", () => {
-    const { errors } = run("const X = 1\nconst X = 2\nscene start\n  Go {X}.\nend\n");
+  test("a second const of one name with another value is reported", (context) => {
+    const { errors } = run(context, "const X = 1\nconst X = 2\nscene start\n  Go {X}.\nend\n");
     expect(errors.some((m) => m.startsWith("Cannot redeclare const `X`"))).toBe(true);
   });
 });

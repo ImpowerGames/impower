@@ -1,0 +1,8 @@
+{
+  "area": "local-value-list",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LocalValueList.test.ts",
+    "test": "a local's value list > reads a name in a second local on the line as a value"
+  }
+}

@@ -1,0 +1,6 @@
+function f()
+  return match match("x") | x = "mage" end | mage = 2 end
+end
+scene start
+  Value {f()}.
+end

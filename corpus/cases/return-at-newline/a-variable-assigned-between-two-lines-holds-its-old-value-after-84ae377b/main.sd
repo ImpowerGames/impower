@@ -1,0 +1,6 @@
+store x = 1
+scene start
+  First {x}.
+  & x = 2
+  Second {x}.
+end

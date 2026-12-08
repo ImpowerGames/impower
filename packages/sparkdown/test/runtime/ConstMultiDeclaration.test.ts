@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
 const RULE = "A `const` takes one name and one value";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   return {
     errors: [...ctx.errorMessages],
     text: ctx.story.Continue(),
@@ -12,7 +12,7 @@ function run(source: string) {
 }
 
 describe("a top-level const with more than one name or value", () => {
-  test.each([
+  test.for([
     ["two values", "const a = 1, 2\nscene start\n  Value {a}.\nend\n"],
     [
       "two names and values",
@@ -22,12 +22,12 @@ describe("a top-level const with more than one name or value", () => {
       "two names, one value",
       "const a, g = 1\nscene start\n  Value {a} {g}.\nend\n",
     ],
-  ])("%s reports the rule on the declaration", (_label, source) => {
-    const { errors } = run(source);
+  ] as const)("%s reports the rule on the declaration", ([_label, source], context) => {
+    const { errors } = run(context, source);
     expect(errors.filter((m) => m.includes(RULE))).toHaveLength(1);
   });
 
-  test.each([
+  test.for([
     [
       "table",
       "const t = {x = 1, y = 2}\nscene start\n  Value {t.y}.\nend\n",
@@ -43,14 +43,14 @@ describe("a top-level const with more than one name or value", () => {
       "const m = math.max(1, 2)\nscene start\n  Value {m}.\nend\n",
       "Value 2.\n",
     ],
-  ])("commas inside a single value (%s) are not extra values", (_l, source, expected) => {
-    const { errors, text } = run(source);
+  ] as const)("commas inside a single value (%s) are not extra values", ([_l, source, expected], context) => {
+    const { errors, text } = run(context, source);
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test("a single const still declares its constant", () => {
-    const { errors, text } = run(
+  test("a single const still declares its constant", (context) => {
+    const { errors, text } = run(context,
       "const a = 1\nscene start\n  Value {a}.\nend\n",
     );
     expect(errors).toEqual([]);
@@ -59,7 +59,7 @@ describe("a top-level const with more than one name or value", () => {
 });
 
 describe("a const inside a function reads as Luau reads it", () => {
-  test.each([
+  test.for([
     [
       "one name, two values",
       "scene start\n  Value {f()}.\nend\nfunction f()\n  const a = 1, 2\n  return a\nend\n",
@@ -70,14 +70,14 @@ describe("a const inside a function reads as Luau reads it", () => {
       "scene start\n  Value {f()}.\nend\nfunction f()\n  const a, g = 1, 2\n  return a + g\nend\n",
       "Value 3.\n",
     ],
-  ])("%s declares its names", (_label, source, expected) => {
-    const { errors, text } = run(source);
+  ] as const)("%s declares its names", ([_label, source, expected], context) => {
+    const { errors, text } = run(context, source);
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test("two names and one value report Luau's missing initializer", () => {
-    const { errors } = run(
+  test("two names and one value report Luau's missing initializer", (context) => {
+    const { errors } = run(context,
       "scene start\n  Value {f()}.\nend\nfunction f()\n  const a, g = 1\n  return a\nend\n",
     );
     expect(errors).toEqual(["Missing initializer in const declaration"]);

@@ -1,0 +1,7 @@
+scene start
+  Value {g(true)} {g(false)}.
+end
+function g(b)
+  local function foo(a) return if a then 2 else 3 end
+  return foo(b)
+end

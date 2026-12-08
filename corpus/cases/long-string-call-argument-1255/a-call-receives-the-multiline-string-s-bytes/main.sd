@@ -1,0 +1,12 @@
+function identity(value)
+  return value
+end
+function result()
+  return identity [===[
+end
+]=]
+]===]
+end
+scene start
+  Value {result()} done.
+end

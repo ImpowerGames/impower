@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import {
   collectDiagnostics,
   makeRuntimeStoryFromSource,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 import { programListing } from "../programListing";
 
 const storyOpeningWith = (name: string) => `scene start
@@ -59,23 +59,23 @@ const DIVERT_WARNING = (name: string) =>
   `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``;
 
 describe("targets named after prelude entries that are not runtime globals", () => {
-  test.each(["main", "loading", "red", "title", "text", "assets"])(
+  test.for(["main", "loading", "red", "title", "text", "assets"])(
     "`-> %s` reaches the scene of that name",
-    (name) => {
-      const ctx = makeRuntimeStoryFromSource(storyOpeningWith(name));
+    (name, context) => {
+      const ctx = makeRuntimeStoryFromSource(storyOpeningWith(name), context);
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.ContinueMaximally()).toBe(`Hello from ${name}.\n`);
     },
   );
 
-  test("the divert is emitted as a direct path, not a variable divert", () => {
-    const ctx = makeRuntimeStoryFromSource(storyOpeningWith("main"));
+  test("the divert is emitted as a direct path, not a variable divert", (context) => {
+    const ctx = makeRuntimeStoryFromSource(storyOpeningWith("main"), context);
     const listing = programListing(ctx.root);
     expect(listing).toContain('JumpSym "main"');
     expect(listing.filter((line) => line.startsWith("JumpVar"))).toEqual([]);
   });
 
-  test("a scene may still be reached from a later divert, not only the opening one", () => {
+  test("a scene may still be reached from a later divert, not only the opening one", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   First.
   -> main
@@ -86,12 +86,12 @@ scene main
   fin
 
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("First.\nSecond.\n");
   });
 
-  test("a label may take such a name too", () => {
+  test("a label may take such a name too", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   label main
   Hi.
@@ -103,7 +103,7 @@ end
 
 end
 store i = 0
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Hi.\nHi.\n");
   });
@@ -347,7 +347,7 @@ end
     ]);
   });
 
-  test("a label that is only a gather anchor draws no diagnostic", () => {
+  test("a label that is only a gather anchor draws no diagnostic", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> s
 end
@@ -358,12 +358,12 @@ scene s
   fin
 
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Before.\nAfter.\n");
   });
 
-  test("a branch reached by its qualified path draws no diagnostic", () => {
+  test("a branch reached by its qualified path draws no diagnostic", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> s.world
 end
@@ -373,7 +373,7 @@ scene s
     fin
   end
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Nested.\n");
   });
@@ -428,7 +428,7 @@ end
     expect(collisionsOf(program)).toEqual([]);
   });
 
-  test("a parameter of an enclosing scene used from a branch it diverts to is a warning, and the story runs", () => {
+  test("a parameter of an enclosing scene used from a branch it diverts to is a warning, and the story runs", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> go(-> there)
 
@@ -444,7 +444,7 @@ scene there
   fin
 
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toContain(DIVERT_WARNING("game"));
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");
@@ -570,7 +570,7 @@ end
     expect(collisionsOf(program).map((c) => c.message)).toEqual([DIVERT_MESSAGE("game")]);
   });
 
-  test("a dotted divert target in an expression keeps its segments in source order", () => {
+  test("a dotted divert target in an expression keeps its segments in source order", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   & local f = -> there.inner
   -> f
@@ -582,12 +582,12 @@ scene there
     fin
   end
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");
   });
 
-  test("an assignment to the builtin's name in the flow is a warning, and the story runs", () => {
+  test("an assignment to the builtin's name in the flow is a warning, and the story runs", (context) => {
     const source = `scene start
   -> s
 end
@@ -602,13 +602,13 @@ scene there
 
 end
 `;
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toContain(DIVERT_WARNING("game"));
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");
   });
 
-  test("an assignment to the builtin's name in another scene is a warning, and the story runs", () => {
+  test("an assignment to the builtin's name in another scene is a warning, and the story runs", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> s
 end
@@ -626,13 +626,13 @@ scene there
   fin
 
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toContain(DIVERT_WARNING("game"));
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");
   });
 
-  test("an assignment to the builtin's name inside a closure is a warning, and the story runs", () => {
+  test("an assignment to the builtin's name inside a closure is a warning, and the story runs", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> s
 end
@@ -649,13 +649,13 @@ scene there
   fin
 
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toContain(DIVERT_WARNING("game"));
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");
   });
 
-  test("an assignment to a parameter of the builtin's name elsewhere does not soften the report", () => {
+  test("an assignment to a parameter of the builtin's name elsewhere does not soften the report", (context) => {
     const source = `scene start
   -> s
 end
@@ -676,7 +676,7 @@ end
     expect(collisionsOf(compileUnseeded(source)).map((c) => c.message)).toEqual([
       DIVERT_MESSAGE("game"),
     ]);
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     const runtimeErrors: string[] = [];
     ctx.story.onError = (message) => {
       runtimeErrors.push(message);
@@ -735,7 +735,7 @@ end
     ]);
   });
 
-  test("a closure that only reads the builtin's name does not soften the report", () => {
+  test("a closure that only reads the builtin's name does not soften the report", (context) => {
     const source = `scene start
   -> s
 end
@@ -757,7 +757,7 @@ end
     expect(collisionsOf(compileUnseeded(source)).map((c) => c.message)).toEqual([
       DIVERT_MESSAGE("game"),
     ]);
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     const runtimeErrors: string[] = [];
     ctx.story.onError = (message) => {
       runtimeErrors.push(message);
@@ -784,7 +784,7 @@ end
     ]);
   });
 
-  test("a parameter of the divert's own flow is a warning, and the story runs when entered at the head", () => {
+  test("a parameter of the divert's own flow is a warning, and the story runs when entered at the head", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> go(-> there)
 
@@ -798,7 +798,7 @@ scene there
   fin
 
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toContain(DIVERT_WARNING("game"));
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");

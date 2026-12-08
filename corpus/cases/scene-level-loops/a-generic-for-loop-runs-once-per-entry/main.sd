@@ -1,0 +1,14 @@
+function tick()
+  n = n + 1
+  return false
+end
+store n = 0
+store seen = 0
+scene start
+  for _, v in ipairs({4, 5, 6}) do
+    seen = seen + v
+  end
+  seen is {seen}.
+  fin
+
+end

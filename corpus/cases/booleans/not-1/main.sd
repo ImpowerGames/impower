@@ -1,0 +1,3 @@
+scene start
+  {not 1}
+end

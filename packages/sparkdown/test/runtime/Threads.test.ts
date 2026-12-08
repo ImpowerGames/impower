@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromFile } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromFile } from "./runtimeRecordingHarness";
 
 describe("Threads (ported from inkjs)", () => {
-  test("multi threads merge choices at a single decision point", () => {
-    const ctx = makeRuntimeStoryFromFile("threads", "multi-threads");
+  test("multi threads merge choices at a single decision point", (context) => {
+    const ctx = makeRuntimeStoryFromFile("threads", "multi-threads", context);
     expect(ctx.errorMessages).toEqual([]);
 
     let output = "";
@@ -16,8 +16,8 @@ describe("Threads (ported from inkjs)", () => {
     ]);
   });
 
-  test("thread reaching DONE terminates without taking down the main flow", () => {
-    const ctx = makeRuntimeStoryFromFile("threads", "thread-done");
+  test("thread reaching DONE terminates without taking down the main flow", (context) => {
+    const ctx = makeRuntimeStoryFromFile("threads", "thread-done", context);
     expect(ctx.errorMessages).toEqual([]);
 
     let output = "";
@@ -30,8 +30,8 @@ describe("Threads (ported from inkjs)", () => {
     ]);
   });
 
-  test("thread spawned inside a conditional block", () => {
-    const ctx = makeRuntimeStoryFromFile("threads", "thread-in-logic");
+  test("thread spawned inside a conditional block", (context) => {
+    const ctx = makeRuntimeStoryFromFile("threads", "thread-in-logic", context);
     expect(ctx.errorMessages).toEqual([]);
 
     let output = "";
@@ -43,10 +43,10 @@ describe("Threads (ported from inkjs)", () => {
     ]);
   });
 
-  test("thread choices survive the main flow reaching DONE", () => {
+  test("thread choices survive the main flow reaching DONE", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "threads",
-      "thread-survives-main-done",
+      "thread-survives-main-done", context,
     );
     expect(ctx.errorMessages).toEqual([]);
 

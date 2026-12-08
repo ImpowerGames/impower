@@ -1,0 +1,8 @@
+{
+  "area": "leading-glue-intent",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LeadingGlueIntent.test.ts",
+    "test": "a line that begins with `..` after a line that ends with `..` > after a cue's parenthetical and a chain"
+  }
+}

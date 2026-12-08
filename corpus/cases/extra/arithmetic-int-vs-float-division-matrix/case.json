@@ -1,0 +1,8 @@
+{
+  "area": "extra",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Extra.test.ts",
+    "test": "Extra (ported from inkjs) > arithmetic: int-vs-float division matrix"
+  }
+}

@@ -3,10 +3,10 @@ import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
   runToEnd,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 
 describe("Logic (ported from inkjs)", () => {
-  test("bare function-call statement (`& func()`)", () => {
+  test("bare function-call statement (`& func()`)", (context) => {
     const src = `store counter = 0
 
 scene start
@@ -21,13 +21,13 @@ function inc()
   counter = counter + 1
 end
 `;
-    const ctx = makeRuntimeStoryFromSource(src);
+    const ctx = makeRuntimeStoryFromSource(src, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("count is 3\n");
   });
 
-  test("multiline logic with glue", () => {
-    const ctx = makeRuntimeStoryFromFile("logic", "multiline-logic-with-glue");
+  test("multiline logic with glue", (context) => {
+    const ctx = makeRuntimeStoryFromFile("logic", "multiline-logic-with-glue", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("a b\na b\n");
   });
@@ -35,8 +35,8 @@ end
 });
 
 describe("Logic — ported from ink fixture rewrites", () => {
-  test("print num (rewrite of inkjs `print_num.ink` — recursive number-to-words)", () => {
-    const ctx = makeRuntimeStoryFromFile("logic", "print-num");
+  test("print num (rewrite of inkjs `print_num.ink` — recursive number-to-words)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("logic", "print-num", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       ". four .\n" +
@@ -48,8 +48,8 @@ describe("Logic — ported from ink fixture rewrites", () => {
     );
   });
 
-  test("nested pass by reference (table param as pseudo-ref)", () => {
-    const ctx = makeRuntimeStoryFromFile("logic", "nested-pass-by-reference");
+  test("nested pass by reference (table param as pseudo-ref)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("logic", "nested-pass-by-reference", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("5\n625\n");
   });

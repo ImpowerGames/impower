@@ -1,0 +1,8 @@
+{
+  "area": "interpolation-whitespace",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/InterpolationWhitespace.test.ts",
+    "test": "whitespace around `{...}` interpolation in display bodies > text after an inline-glued alternator keeps its leading space"
+  }
+}

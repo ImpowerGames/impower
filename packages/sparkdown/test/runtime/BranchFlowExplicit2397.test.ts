@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "./runtimeRecordingHarness";
 
-const play = (source: string) => {
-  const ctx = makeRuntimeStoryFromSource(source);
+const play = (context: RecordingContext, source: string) => {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors: string[] = [];
   ctx.story.onError = (message: string) => errors.push(message);
   const output = runToEnd(ctx.story);
@@ -10,9 +10,9 @@ const play = (source: string) => {
 };
 
 describe("a scene's own lines skip its branches, and a branch runs only when diverted to", () => {
-  test("the lines after a branch's end run as the scene's, after the scene's lines above the branch", () => {
+  test("the lines after a branch's end run as the scene's, after the scene's lines above the branch", (context) => {
     expect(
-      play(`store x = 0
+      play(context, `store x = 0
 scene start
   Outer.
   branch nested
@@ -26,9 +26,9 @@ end
     ).toEqual({ output: "Outer.\nAfter 1.\n", compileErrors: [], errors: [] });
   });
 
-  test("a branch diverted to runs its own lines only and ends at its end", () => {
+  test("a branch diverted to runs its own lines only and ends at its end", (context) => {
     expect(
-      play(`store x = 0
+      play(context, `store x = 0
 scene start
   Outer.
   -> nested
@@ -43,9 +43,9 @@ end
     ).toEqual({ output: "Outer.\nInner 0.\n", compileErrors: [], errors: [] });
   });
 
-  test("a scene that opens on a branch does not enter it", () => {
+  test("a scene that opens on a branch does not enter it", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   branch opening
     Inner.
   end
@@ -54,9 +54,9 @@ end
     ).toEqual({ output: "", compileErrors: [], errors: [] });
   });
 
-  test("a scene that opens on a branch runs its lines after the branch's end", () => {
+  test("a scene that opens on a branch runs its lines after the branch's end", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   branch opening
     Inner.
   end
@@ -66,9 +66,9 @@ end
     ).toEqual({ output: "After.\n", compileErrors: [], errors: [] });
   });
 
-  test("a scene with parameters that opens on a branch does not enter it", () => {
+  test("a scene with parameters that opens on a branch does not enter it", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   -> greet("Ann")
 end
 scene greet(name)
@@ -81,9 +81,9 @@ end
     ).toEqual({ output: "Hello Ann.\n", compileErrors: [], errors: [] });
   });
 
-  test("the lines between two branches run as the scene's", () => {
+  test("the lines between two branches run as the scene's", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   One.
   branch a
     In a.
@@ -101,9 +101,9 @@ end
 });
 
 describe("a flow reaching its end inside a tunnel or a thread", () => {
-  test("a branch reaching its end inside a tunnel stops the story without returning to the caller", () => {
+  test("a branch reaching its end inside a tunnel stops the story without returning to the caller", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   Before.
   -> b ->
   Back.
@@ -116,9 +116,9 @@ end
     ).toEqual({ output: "Before.\nIn b.\n", compileErrors: [], errors: [] });
   });
 
-  test("a scene reaching its end inside a tunnel stops the story without returning to the caller", () => {
+  test("a scene reaching its end inside a tunnel stops the story without returning to the caller", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   Before.
   -> other ->
   Back.
@@ -130,9 +130,9 @@ end
     ).toEqual({ output: "Before.\nIn other.\n", compileErrors: [], errors: [] });
   });
 
-  test("a branch reaching its end inside a thread ends the thread, and the story goes on", () => {
+  test("a branch reaching its end inside a thread ends the thread, and the story goes on", (context) => {
     expect(
-      play(`scene start
+      play(context, `scene start
   Before.
   <- b
   Back.

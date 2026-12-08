@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromFile } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromFile } from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
 
 describe("Bindings (ported from inkjs)", () => {
-  test("external bindings (BindExternalFunction across return/side-effect shapes)", () => {
-    const ctx = makeRuntimeStoryFromFile("bindings", "external-binding");
+  test("external bindings (BindExternalFunction across return/side-effect shapes)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("bindings", "external-binding", context);
     expect(ctx.errorMessages).toEqual([]);
 
     let testExternalBindingMessage = "";
@@ -32,7 +33,7 @@ describe("Bindings (ported from inkjs)", () => {
   });
 
   test("host ↔ sparkdown round-trip (BindExternalFunction + EvaluateFunction recursion)", () => {
-    const ctx = makeRuntimeStoryFromFile("bindings", "game-ink-back-and-forth");
+    const ctx = internal.makeRuntimeStoryFromFile("bindings", "game-ink-back-and-forth");
     expect(ctx.errorMessages).toEqual([]);
 
     ctx.story.BindExternalFunction("gameInc", (x: number) => {
@@ -50,7 +51,7 @@ describe("Bindings (ported from inkjs)", () => {
   });
 
   test("Object.keys(variablesState) lists every declared global", () => {
-    const ctx = makeRuntimeStoryFromFile("bindings", "variable-observer");
+    const ctx = internal.makeRuntimeStoryFromFile("bindings", "variable-observer");
     expect(ctx.errorMessages).toEqual([]);
     expect(Object.keys(ctx.story.variablesState)).toEqual([
       "testVar",
@@ -58,10 +59,10 @@ describe("Bindings (ported from inkjs)", () => {
     ]);
   });
 
-  test("an external call inside a glued line runs once", () => {
+  test("an external call inside a glued line runs once", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "bindings",
-      "lookup-safe-or-not-with-post-glue",
+      "lookup-safe-or-not-with-post-glue", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     let calls = 0;

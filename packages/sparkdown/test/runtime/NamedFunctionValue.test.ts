@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import {
   collectDiagnostics,
   makeRuntimeStoryFromSource,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 
 const MESSAGE = "Expected '(' when parsing function, got 'named'";
 
@@ -47,12 +47,12 @@ describe("named function in a value position", () => {
     expect(errorMessages).toEqual([MESSAGE]);
   });
 
-  test.each([
+  test.for([
     ["store", store],
     ["store value list", storeList],
     ["local", local],
-  ])("%s: the story still compiles and runs", (_name, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ] as const)("%s: the story still compiles and runs", ([_name, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     const runtimeErrors: string[] = [];
     ctx.story.onError = (m: string) => runtimeErrors.push(m);
     expect(ctx.story.Continue()).toBe("Value 7.\n");

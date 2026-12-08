@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"save-1"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"save-2"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"save-3"}
+]

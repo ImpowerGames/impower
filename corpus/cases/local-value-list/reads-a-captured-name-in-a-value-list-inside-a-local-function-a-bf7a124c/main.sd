@@ -1,0 +1,11 @@
+function f()
+  local x = 5
+  local function inner()
+    local a, b, c = 1, true, x
+    return c
+  end
+  return inner()
+end
+scene start
+  Value {f()}.
+end

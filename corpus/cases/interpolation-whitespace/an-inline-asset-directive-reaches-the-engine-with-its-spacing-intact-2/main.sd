@@ -1,0 +1,4 @@
+scene start
+  ALICE:
+    The car [[img_car]] drove.
+end

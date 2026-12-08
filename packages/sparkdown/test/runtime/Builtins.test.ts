@@ -6,40 +6,40 @@ import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
   runToEnd,
-  visitCountOf,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
 
 describe("Builtins (ported from inkjs)", () => {
-  test("count.turns() returns the current turn count", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
+  test("count.turns() returns the current turn count", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "count-turns", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("0\n");
   });
 
   test("count.turns() reads 0 after a route enters the story at its start", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
+    const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
     runToEnd(ctx.story);
     enterStart(ctx.story, START_FLOW_NAME);
     expect(runToEnd(ctx.story)).toBe("0\n");
   });
 
   test("count.turns() reads 0 after a start plan places the story at its start", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
+    const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
     runToEnd(ctx.story);
     startStoryAt(ctx.story, { from: START_FLOW_NAME, seed: 7, stores: [], counts: [] });
     expect(runToEnd(ctx.story)).toBe("0\n");
   });
 
-  test("a constructed story whose start scene takes parameters runs from its beginning and saves", () => {
+  test("a constructed story whose start scene takes parameters runs from its beginning and saves", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "scene start(x)\n  Hello {x} turn {count.turns()}.\n  done\nend\n",
+      "scene start(x)\n  Hello {x} turn {count.turns()}.\n  done\nend\n", context,
     );
     expect(runToEnd(ctx.story)).toBe("Hello nil turn 0.\n");
     expect(() => ctx.story.state.toJson()).not.toThrow();
   });
 
   test("a start plan with arguments binds the start scene's parameters and begins a turn", () => {
-    const ctx = makeRuntimeStoryFromSource(
+    const ctx = internal.makeRuntimeStoryFromSource(
       "scene start(a)\n  Value {a} turn {count.turns()}.\n  done\nend\n",
     );
     startStoryAt(ctx.story, {
@@ -52,19 +52,19 @@ describe("Builtins (ported from inkjs)", () => {
     expect(runToEnd(ctx.story)).toBe("Value 42 turn 1.\n");
   });
 
-  test("math.floor and math.ceil", () => {
+  test("math.floor and math.ceil", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "builtins",
-      "floor-ceiling-and-casts",
+      "floor-ceiling-and-casts", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("1\n2\n2\n1\n2\n1\n");
   });
 
-  test("read count survives across tunnel callstack", () => {
+  test("read count survives across tunnel callstack", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "builtins",
-      "read-count-across-callstack",
+      "read-count-across-callstack", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
@@ -72,36 +72,36 @@ describe("Builtins (ported from inkjs)", () => {
     );
   });
 
-  test("read count across threads", () => {
+  test("read count across threads", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "builtins",
-      "read-count-across-thread",
+      "read-count-across-thread", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("0\nInside aside.\n1\n");
   });
 
-  test("count.visited(-> t) — boolean has-the-reader-been-here shorthand", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "visited-shorthand");
+  test("count.visited(-> t) — boolean has-the-reader-been-here shorthand", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "visited-shorthand", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       "false\nInside aside.\ntrue\nSeen it.\nNever been there.\n",
     );
   });
 
-  test("read count dot-separated path", () => {
+  test("read count dot-separated path", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "builtins",
-      "read-count-dot-separated-path",
+      "read-count-dot-separated-path", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("hi\nhi\nhi\n3\n");
   });
 
-  test("read count via variable divert target (`store x = -> knot; -> x(arg)`)", () => {
+  test("read count via variable divert target (`store x = -> knot; -> x(arg)`)", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "builtins",
-      "read-count-variable-target",
+      "read-count-variable-target", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
@@ -109,8 +109,8 @@ describe("Builtins (ported from inkjs)", () => {
     );
   });
 
-  test("turns since nested (choice depth-driven TURNS_SINCE)", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "turns-since-nested");
+  test("turns since nested (choice depth-driven TURNS_SINCE)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "turns-since-nested", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("-1 = -1\n");
     expect(ctx.story.currentChoices.length).toBe(1);
@@ -121,10 +121,10 @@ describe("Builtins (ported from inkjs)", () => {
     expect(ctx.story.ContinueMaximally()).toBe("more stuff\n1 = 1\n");
   });
 
-  test("turns since with variable target", () => {
+  test("turns since with variable target", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "builtins",
-      "turns-since-variable-target",
+      "turns-since-variable-target", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("0\n0\n");
@@ -133,8 +133,8 @@ describe("Builtins (ported from inkjs)", () => {
     expect(ctx.story.ContinueMaximally()).toBe("1\n");
   });
 
-  test("turns (choice loop)", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "turns-choice-loop");
+  test("turns (choice loop)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "turns-choice-loop", context);
     expect(ctx.errorMessages).toEqual([]);
     for (let i = 0; i < 10; i++) {
       expect(ctx.story.Continue()).toBe(`${i}\n`);
@@ -144,34 +144,34 @@ describe("Builtins (ported from inkjs)", () => {
   });
 
   test("visit counts when choosing (VisitCountAtPathString)", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "visit-counts-when-choosing");
+    const ctx = internal.makeRuntimeStoryFromFile("builtins", "visit-counts-when-choosing");
     expect(ctx.errorMessages).toEqual([]);
 
-    expect(visitCountOf(ctx.story, "TestKnot")).toBe(0);
-    expect(visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(0);
+    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.ChoosePathString("TestKnot", true, []);
-    expect(visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
+    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
+    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.ChooseChoiceIndex(0);
-    expect(visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
+    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(visitCountOf(ctx.story, "TestKnot2")).toBe(1);
+    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
+    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(1);
   });
 
-  test("visit count bug due to nested containers", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "visit-count-bug-nested-containers");
+  test("visit count bug due to nested containers", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "visit-count-bug-nested-containers", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("1\n");
     expect(ctx.story.Continue()).toBe("");
@@ -181,8 +181,8 @@ describe("Builtins (ported from inkjs)", () => {
 });
 
 describe("Builtins — ported from ink fixture rewrites", () => {
-  test("turns since (rewrite of inkjs `turns_since.ink`)", () => {
-    const ctx = makeRuntimeStoryFromFile("builtins", "turns-since");
+  test("turns since (rewrite of inkjs `turns_since.ink`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "turns-since", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("-1\n0\n");
     ctx.story.ChooseChoiceIndex(0);

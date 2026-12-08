@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-const story = (line: string) =>
+const story = (context: RecordingContext, line: string) =>
   makeRuntimeStoryFromSource(
     [
       "scene start",
@@ -22,11 +22,11 @@ const story = (line: string) =>
       "  done",
       "end",
       "",
-    ].join("\n"),
+    ].join("\n"), context,
   );
 
 describe("text after a tunnel chain or an arm divert", () => {
-  test.each([
+  test.for([
     ["-> a -> c > After", "-> a -> c", "In a.\nIn c.\n"],
     ["-> a -> c // note", "-> a -> c", "In a.\nIn c.\n"],
     ["-> a -> b -> > After", "-> a -> b ->", "In a.\nIn b.\n"],
@@ -52,9 +52,9 @@ describe("text after a tunnel chain or an arm divert", () => {
       "queue | -> a -> c | b end",
       "In a.\nIn c.\n",
     ],
-  ])("%j plays like %j", (line, control, shown) => {
-    const withText = story(line);
-    const without = story(control);
+  ] as const)("%j plays like %j", ([line, control, shown], context) => {
+    const withText = story(context, line);
+    const without = story(context, control);
     expect(withText.errorMessages).toEqual([]);
     expect(withText.errorMessages).toEqual(without.errorMessages);
     expect(withText.warningMessages).toEqual(without.warningMessages);

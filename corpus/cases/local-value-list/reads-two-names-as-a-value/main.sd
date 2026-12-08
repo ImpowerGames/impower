@@ -1,0 +1,8 @@
+function f()
+  local x, y = 2, 3
+  local a, b = x, y
+  return a * b
+end
+scene start
+  Value {f()}.
+end

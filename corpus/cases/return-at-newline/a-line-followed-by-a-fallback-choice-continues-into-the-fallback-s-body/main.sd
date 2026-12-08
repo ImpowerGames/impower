@@ -1,0 +1,9 @@
+scene start
+  First.
+  choose
+    * ->
+  then
+    Second.
+  end
+  -> END
+end

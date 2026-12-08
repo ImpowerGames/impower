@@ -1,0 +1,7 @@
+function f()
+  local a: number, b: typeof({ k = 1 }) = 5, 6
+  return a
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,8 @@
+function f()
+  local v: {x: number} --[[c]] & {y: number} = {x = 5, y = 6}
+  local w = v.x
+  return w
+end
+scene start
+  Value {f()}.
+end

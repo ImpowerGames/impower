@@ -1,0 +1,8 @@
+{
+  "area": "builtins",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Builtins.test.ts",
+    "test": "Builtins — ported from ink fixture rewrites > turns since (rewrite of inkjs `turns_since.ink`)"
+  }
+}

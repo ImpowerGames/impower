@@ -1,0 +1,9 @@
+scene start
+  local f = function()
+    do
+      return 5
+    end
+  end
+  Value {f()}.
+  done
+end

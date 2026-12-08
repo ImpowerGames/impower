@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const MISPLACED = (keyword: string) =>
   `'${keyword}' is a top-level declaration and cannot be written inside a function`;
@@ -54,9 +54,9 @@ const SHAPES: Record<string, { source: (decl: readonly string[]) => string; call
 describe("an animation or theme written inside a function (I-1405)", () => {
   for (const kind of KINDS) {
     for (const [where, shape] of Object.entries(SHAPES)) {
-      test(`\`${kind.keyword}\` in ${where} is not registered when it runs`, () => {
+      test(`\`${kind.keyword}\` in ${where} is not registered when it runs`, (context) => {
         const ctx = makeRuntimeStoryFromSource(
-          `${kind.sibling}\n${shape.source(kind.lines)}\nscene start\n  Go {${shape.call}}. Registered {${kind.path} ~= nil}.\nend\n`,
+          `${kind.sibling}\n${shape.source(kind.lines)}\nscene start\n  Go {${shape.call}}. Registered {${kind.path} ~= nil}.\nend\n`, context,
         );
         const text = ctx.story.Continue();
         expect([...ctx.errorMessages]).toEqual([MISPLACED(kind.keyword)]);
@@ -64,9 +64,9 @@ describe("an animation or theme written inside a function (I-1405)", () => {
       });
     }
 
-    test(`\`${kind.keyword}\` at the top level is registered when the story runs`, () => {
+    test(`\`${kind.keyword}\` at the top level is registered when the story runs`, (context) => {
       const ctx = makeRuntimeStoryFromSource(
-        `${kind.lines.join("\n")}\nfunction f()\n  return 0\nend\nscene start\n  Go {f()}. Registered {${kind.value}}.\nend\n`,
+        `${kind.lines.join("\n")}\nfunction f()\n  return 0\nend\nscene start\n  Go {f()}. Registered {${kind.value}}.\nend\n`, context,
       );
       const text = ctx.story.Continue();
       expect([...ctx.errorMessages]).toEqual([]);

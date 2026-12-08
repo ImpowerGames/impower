@@ -1,0 +1,16 @@
+store trail = ""
+function add(s)
+  trail = trail .. s
+end
+function f()
+  cycle
+    | add("a")
+    | add("b") add("x")
+  end
+end
+scene start
+  & f()
+  & f()
+  & f()
+  Log {trail}.
+end

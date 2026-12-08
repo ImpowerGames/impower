@@ -1,0 +1,7 @@
+function f(x)
+  return match x | "K" | z = "Z" end
+end
+scene start
+  1 {f("a")}.
+  2 {f(false)}.
+end

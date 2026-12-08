@@ -1,0 +1,10 @@
+function f(c)
+  local a, g, h = 1, -- note
+
+  -- more
+if c then 2 else 3, 4
+  return g * 10 + h
+end
+scene start
+  Value {f(true)}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "display-line-break-whitespace",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/DisplayLineBreakWhitespace.test.ts",
+    "test": "display line-break whitespace > trailing `..` glue joins the two lines with a single space"
+  }
+}

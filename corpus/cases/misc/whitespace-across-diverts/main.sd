@@ -1,0 +1,11 @@
+scene start
+  -> firstKnot
+end
+scene firstKnot
+  Hello!
+  -> secondKnot
+end
+scene secondKnot
+  World.
+  fin
+end

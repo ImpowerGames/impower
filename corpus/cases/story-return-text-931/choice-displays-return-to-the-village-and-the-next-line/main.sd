@@ -1,0 +1,9 @@
+scene start
+  choose
+    * [Take]
+      Before.
+      return to the village
+      After.
+      done
+  end
+end

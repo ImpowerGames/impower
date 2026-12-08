@@ -1,0 +1,9 @@
+scene start
+Value {f(5)}.
+return to the village
+end
+function f(
+  value: number
+): number
+  return value
+end

@@ -1,0 +1,8 @@
+scene start
+  You go.
+  -> s
+end
+
+scene s
+  .. B
+end
