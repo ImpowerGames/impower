@@ -219,29 +219,62 @@ export class AudioModule extends Module<
     this.settleChannels(ended);
   }
 
+  protected muted(): boolean {
+    return Boolean(this.context.system.previewing) && !this._game.previewAudio;
+  }
+
+  protected heldFade(
+    key: string,
+    loop: AudibleLoop | undefined,
+    keys: ReadonlyMap<string, number | undefined>,
+  ): AudioPlayerUpdate | undefined {
+    if (!loop?.looping || !keys.has(key)) {
+      return undefined;
+    }
+    const to = keys.get(key) ?? 1;
+    return to !== (loop.to ?? 1)
+      ? { control: "fade", key, to, now: true }
+      : undefined;
+  }
+
   protected settleChannels(channels: string[]): void {
-    if (channels.length === 0 || this.context.system.simulating) {
+    if (
+      channels.length === 0 ||
+      this.context.system.simulating ||
+      this.muted()
+    ) {
       return;
     }
     const held = this.loopsHeld();
     for (const channel of channels) {
       const keys = held.get(channel) ?? new Map<string, number | undefined>();
-      const changes: AudioPlayerUpdate[] = [];
-      for (const [key, loop] of this._audible.get(channel) ?? []) {
-        if (!loop.looping) {
-          continue;
+      const audible = this._audible.get(channel);
+      const replaced: string[] = [];
+      const fades: AudioPlayerUpdate[] = [];
+      for (const [key, loop] of audible ?? []) {
+        if (loop.looping && !keys.has(key)) {
+          replaced.push(key);
         }
-        if (!keys.has(key)) {
-          changes.push({ control: "stop", key, now: true });
-        } else if ((keys.get(key) ?? 1) !== (loop.to ?? 1)) {
-          changes.push({ control: "fade", key, to: keys.get(key) ?? 1, now: true });
+        const fade = this.heldFade(key, loop, keys);
+        if (fade) {
+          fades.push(fade);
         }
       }
-      if (changes.length > 0) {
-        this.update(channel, changes);
+      if (fades.length > 0) {
+        this.update(channel, fades);
+      }
+      const silent = new Set(
+        [...keys.keys()].filter((key) => !audible?.get(key)?.looping),
+      );
+      if (silent.size > 0) {
+        void this.restoreChannel(channel, silent, replaced);
+      } else if (replaced.length > 0) {
+        this.update(
+          channel,
+          replaced.map((key) => ({ control: "stop", key, now: true })),
+        );
       }
     }
-    this.startSilentLoops(channels);
   }
 
   protected savedChannelCopy(channel: string): ChannelState | undefined {
@@ -378,12 +411,13 @@ export class AudioModule extends Module<
       const was = before.get(channel);
       const starts = new Set<string>();
       const fades: AudioPlayerUpdate[] = [];
-      for (const [key, to] of keys) {
+      for (const key of keys.keys()) {
         const audible = was?.get(key);
         if (audible?.looping) {
           loops.push({ channel, key, play: "continue" });
-          if ((to ?? 1) !== (audible.to ?? 1)) {
-            fades.push({ control: "fade", key, to: to ?? 1, now: true });
+          const fade = this.heldFade(key, audible, keys);
+          if (fade) {
+            fades.push(fade);
           }
         } else if (audible) {
           loops.push({ channel, key, play: "continue" });
@@ -421,7 +455,11 @@ export class AudioModule extends Module<
     }
   }
 
-  protected async restoreChannel(channel: string, only?: ReadonlySet<string>) {
+  protected async restoreChannel(
+    channel: string,
+    only?: ReadonlySet<string>,
+    replaced: readonly string[] = [],
+  ) {
     const epoch = this._game.connection.epoch;
     const restored: {
       update: AudioPlayerUpdate;
@@ -475,9 +513,22 @@ export class AudioModule extends Module<
     } else {
       await all;
     }
-    if (this.superseded(epoch)) {
+    if (this.superseded(epoch) || this.muted()) {
       return;
     }
+    let stopsSent = false;
+    const withStops = (starts: AudioPlayerUpdate[]): AudioPlayerUpdate[] => {
+      if (stopsSent || starts.length === 0) {
+        return starts;
+      }
+      stopsSent = true;
+      const held = this.loopsHeld().get(channel);
+      const audible = this._audible.get(channel);
+      const stops: AudioPlayerUpdate[] = replaced
+        .filter((key) => !held?.has(key) && audible?.get(key)?.looping)
+        .map((key) => ({ control: "stop", key, now: true }));
+      return [...stops, ...starts];
+    };
     const startable = ({
       update,
       data,
@@ -507,23 +558,21 @@ export class AudioModule extends Module<
     };
     this.update(
       channel,
-      loading
-        .filter(({ loaded }) => loaded)
-        .map(startable)
-        .filter((update): update is AudioPlayerUpdate => update != null),
+      withStops(
+        loading
+          .filter(({ loaded }) => loaded)
+          .map(startable)
+          .filter((update): update is AudioPlayerUpdate => update != null),
+      ),
     );
     for (const late of loading.filter(({ loaded }) => !loaded)) {
       void late.promise.then(() => {
-        if (
-          this.superseded(epoch) ||
-          (late.update.key &&
-            this._audible.get(channel)?.get(late.update.key)?.looping)
-        ) {
+        if (this.superseded(epoch) || this.muted()) {
           return;
         }
         const update = startable(late);
         if (update) {
-          this.update(channel, [update]);
+          this.update(channel, withStops([update]));
         }
       });
     }

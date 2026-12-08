@@ -444,6 +444,57 @@ end
     expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
   });
 
+  test("a loop already playing starts on the new page when its load answers after the restore timeout", async () => {
+    const h = harness(waitingLine(LOOP_LINE, "((play music next_theme loop))"));
+    await playFirstLine(h);
+    await waitOnPicture(h);
+
+    h.holdAudioLoads(true);
+    const reconnecting = h.reconnect();
+    await flushMicrotasks(60);
+    const themeLoads = () =>
+      h.heldAudioLoads().filter((m) => m.params?.key === "audio.theme");
+    expect(themeLoads()).toHaveLength(1);
+    expect(h.timerDelays()).toContain(
+      h.game.module.assets.config.restore_timeout * 1000,
+    );
+    h.flushTimers();
+    await reconnecting;
+    expect(starts(h.messages)).toEqual([]);
+
+    expect(h.releaseAudioLoads(themeLoads())).toBe(1);
+    await flushMicrotasks(60);
+    expect(timedBeat(h.messages)).toBeUndefined();
+    expect(starts(h.messages, "audio.next_theme")).toEqual([]);
+    expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
+  });
+
+  test("muting an animated preview while its loop loads keeps the loop silent after the load answers", async () => {
+    const source = `${DEFINES}
+scene start
+${LOOP_LINE}end
+`;
+    const line = source
+      .split("\n")
+      .findIndex((text) => text.includes("The first line."));
+    const h = createHarness(source, line);
+    await h.ready;
+    h.game.setPreviewAudio(true);
+    h.holdAudioLoads(true);
+    expect(
+      await h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 }),
+    ).not.toBeNull();
+    await flushMicrotasks(30);
+    expect(h.game.playingBeat).toBe(true);
+
+    h.game.setPreviewAudio(false);
+    expect(h.game.playingBeat).toBe(false);
+    h.holdAudioLoads(false);
+    expect(h.releaseAudioLoads()).toBeGreaterThan(0);
+    await flushMicrotasks(60);
+    expect(starts(h.messages)).toEqual([]);
+  });
+
   test("finishing an animated preview with a click starts the loop it was still loading", async () => {
     const source = `${DEFINES}
 scene start
