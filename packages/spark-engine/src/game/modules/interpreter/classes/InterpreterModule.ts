@@ -456,18 +456,23 @@ export class InterpreterModule extends Module<
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
+      const ownsName = ownsDirectives && speaks;
+      const ownsParenthetical =
+        ownsName &&
+        (cue.parenthetical === ownCue?.parenthetical ||
+          cue.parenthetical === lifted?.parenthetical);
       if (directives || cue.name) {
         characterNameInstructions = this.parse(
-          directives + (ownsDirectives && speaks ? cue.name : stripDirectiveCodes(cue.name)),
+          directives + (ownsName || !directives ? cue.name : stripDirectiveCodes(cue.name)),
           "character_name",
-          options,
+          { ...options, skipsDirectives: !ownsName && !directives },
         );
       }
       if (cue.parenthetical) {
         characterParentheticalInstructions = this.parse(
-          ownsDirectives && speaks ? cue.parenthetical : stripDirectiveCodes(cue.parenthetical),
+          cue.parenthetical,
           "character_parenthetical",
-          { ...options, parenthetical: true },
+          { ...options, parenthetical: true, skipsDirectives: !ownsParenthetical },
         );
       }
     }
@@ -1163,10 +1168,12 @@ export class InterpreterModule extends Module<
       const chars = textLine.match(this.CHAR_REGEX);
       if (chars) {
         const playDirective = (chunk: Chunk, next: number): number => {
-          const phrase = { target: chunk.target, chunks: [chunk] };
-          linePhrases.push(phrase);
-          allPhrases.push(phrase);
-          startNewPhrase();
+          if (!options?.skipsDirectives) {
+            const phrase = { target: chunk.target, chunks: [chunk] };
+            linePhrases.push(phrase);
+            allPhrases.push(phrase);
+            startNewPhrase();
+          }
           while (next < chars.length && this.isSpace(chars[next])) {
             next += 1;
           }

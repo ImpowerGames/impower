@@ -179,6 +179,36 @@ describe("a directive in a cue name plays on the beat that writes it (#3195)", (
     expect(beats.map((beat) => images([beat]).map((image) => image.assets))).toEqual([[["mia"]], []]);
     expect(beats.map((beat) => beat.speaker?.name)).toEqual(["MIA", "MIA"]);
   });
+
+  test.each([["MIA[[show portrait mia]]"], ["MIA [[show portrait mia]]"]])(
+    "`%s` names the same character on every beat",
+    async (cue) => {
+      const { errors, beats } = await textBeatsOf([`  ${cue}: First. > Second. >`]);
+      expect(errors).toEqual([]);
+      expect(beats.map((beat) => [beat.speaker?.name, beat.speaker?.character])).toEqual([
+        ["MIA", "mia"],
+        ["MIA", "mia"],
+      ]);
+    },
+  );
+});
+
+describe("a continued box does not play the parenthetical it carries on (#3195)", () => {
+  test.each([
+    ["a line with its own cue", ["  MIA ([[show portrait mia]] whispering): First. .. >", "  MIA: .. Second. >"]],
+    ["a line with no cue", ["  MIA ([[show portrait mia]] whispering): First. .. >", "  .. Second. >"]],
+    [
+      "a display table's parenthetical",
+      [
+        '  & display({ target = "dialogue", cue = { name = "MIA", parenthetical = "([[show portrait mia]] whispering)" }, text = "First.", pause = true, extend = true })',
+        "  .. Second. >",
+      ],
+    ],
+  ])("%s plays it on the first beat only", async (_label, lines) => {
+    const { errors, beats } = await textBeatsOf(lines);
+    expect(errors).toEqual([]);
+    expect(beats.map((beat) => images([beat]).map((image) => image.assets))).toEqual([[["mia"]], []]);
+  });
 });
 
 describe("a directive in the cue's parenthetical plays on the beat that writes it (#3195)", () => {
