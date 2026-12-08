@@ -77,7 +77,7 @@ describe("a program loaded from its packed form", () => {
     const packed = packProgram(compiled);
     const loaded = loadProgram(packed);
     const partsOf = (root: ProgramRoot) =>
-      [...root.sequences()].flatMap((row) => row.arrays.chunks.map((chunk) => chunkPartsOf(chunk)));
+      chunksOf(root).map((chunk) => (hasAnyParts(root, chunkId(chunk)) ? chunkPartsOf(chunk) : undefined));
     expect(partsOf(loaded)).toEqual(partsOf(compiled));
     expect(partsOf(loaded).some((parts) => parts && parts.choices.length > 0)).toBe(true);
     expect(firstDifference(packProgram(loaded), packed)).toBe(-1);

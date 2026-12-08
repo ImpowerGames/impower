@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ByteWriter } from "../../src/program/ByteWriter";
+import { chunkPartsOf, recordChunkParts } from "../../src/program/chunkParts";
 import { PackedProgramError } from "../../src/program/PackedProgramError";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
@@ -1725,7 +1726,14 @@ describe("an update's records replace the program's by key, whatever else the up
     const again = {
       ...held,
       arrays: {
-        chunks: held.arrays.chunks.map((chunk) => chunk.slice()),
+        chunks: held.arrays.chunks.map((chunk) => {
+          const copy = chunk.slice();
+          const parts = chunkPartsOf(chunk);
+          if (parts) {
+            recordChunkParts(copy, parts);
+          }
+          return copy;
+        }),
         lineStarts: [...held.arrays.lineStarts],
       },
     };
