@@ -859,6 +859,22 @@ export class AudioModule extends Module<
     return id;
   }
 
+  preload(audio: Record<string, AudioInstruction[]> | undefined): void {
+    if (!audio || this.context.system.simulating) {
+      return;
+    }
+    for (const [channel, sequence] of Object.entries(audio)) {
+      for (const event of sequence) {
+        if (event.control === "stop" || !event.assets?.length) {
+          continue;
+        }
+        for (const d of this.getAllAudioData(channel, event.assets)) {
+          void this.loadAudio(d).catch(() => {});
+        }
+      }
+    }
+  }
+
   carriedLoadsSettled(triggerId: number): boolean {
     return this._carriedLoads.get(triggerId)?.settled() ?? true;
   }

@@ -526,10 +526,8 @@ export class Coordinator<G extends Game> {
     for (const presenter of presenters) {
       presenter.record?.();
     }
-    game.module.ui.streams.record(
-      instructions,
-      streamRun(game, [instructions, ...game.module.interpreter.queuedBeats]),
-    );
+    const run = streamRun(game, [instructions, ...game.module.interpreter.queuedBeats]);
+    game.module.ui.streams.record(instructions, run);
     game.module.ui.casts.record(instructions);
     const presenter = {
       present: (time?: number) => {
@@ -566,6 +564,14 @@ export class Coordinator<G extends Game> {
     }
     if (!silent) {
       game.module.audio.stopChannel("typewriter");
+    }
+
+    if (!instant && !silent && !game.context.system.simulating) {
+      const ahead = [...new Set([...run.lanes.values()].flatMap((lane) => lane.ahead))];
+      game.module.assets.prefetchRun(ahead);
+      for (const beat of ahead) {
+        game.module.audio.preload(beat.audio);
+      }
     }
 
     const ownAudio = new Map(Object.entries(instructions.audio ?? {}));

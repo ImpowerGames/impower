@@ -100,7 +100,7 @@ const loops = (h: Harness) =>
 const prefetched = (h: Harness) =>
   wire(h.messages)
     .filter((m: any) => m?.method === "assets/prefetch")
-    .flatMap((m: any) => m.params.items.map((item: any) => item.src));
+    .flatMap((m: any) => m.params.items.map((item: any) => item.src ?? item.params?.src));
 
 describe("a gathered stream run starts loading its lines' sounds and pictures when it is gathered (#3227)", () => {
   test("asks the player to load the run's music and pictures before the run's first line shows", async () => {
