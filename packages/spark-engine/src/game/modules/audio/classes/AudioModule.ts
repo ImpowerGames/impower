@@ -114,7 +114,7 @@ export class AudioModule extends Module<
   forgetHeard(): void {
     this._audible = new Map();
     this._sounding = new Map();
-    this._loopStartEpochs = new Map();
+    this._loopStarts = new Map();
   }
 
   silence(): void {
@@ -155,7 +155,7 @@ export class AudioModule extends Module<
 
   protected _sounding = new Map<string, Set<string>>();
 
-  protected _loopStartEpochs = new Map<string, number>();
+  protected _loopStarts = new Map<string, { epoch: number; page: number }>();
 
   protected _plans = new Map<string, number>();
 
@@ -174,7 +174,7 @@ export class AudioModule extends Module<
     this._channelsCurrentlyPlaying = new Map();
     this._audible = new Map();
     this._sounding = new Map();
-    this._loopStartEpochs = new Map();
+    this._loopStarts = new Map();
     this._carriedLoads = new Map();
     this.forgetAwaitedStarts();
   }
@@ -372,7 +372,15 @@ export class AudioModule extends Module<
     return new Map(
       [...this._audible].map(([channel, keys]) => [
         channel,
-        new Map([...keys].map(([key, loop]) => [key, { ...loop }])),
+        new Map(
+          [...keys]
+            .filter(
+              ([key]) =>
+                this._loopStarts.get(`${channel}/${key}`)?.page ===
+                this._game.connection.page,
+            )
+            .map(([key, loop]) => [key, { ...loop }]),
+        ),
       ]),
     );
   }
@@ -495,9 +503,15 @@ export class AudioModule extends Module<
       }
     }
     const loading = restored.map((entry) => {
-      const load = { ...entry, loaded: false, promise: Promise.resolve() };
-      load.promise = this.loadAllAudio(entry.data).then(() => {
+      const load = {
+        ...entry,
+        loaded: false,
+        failed: false,
+        promise: Promise.resolve(),
+      };
+      load.promise = this.loadAllAudio(entry.data).then((loaded) => {
         load.loaded = true;
+        load.failed = loaded === false;
       });
       return load;
     });
@@ -532,7 +546,11 @@ export class AudioModule extends Module<
     const startable = ({
       update,
       data,
+      failed,
     }: (typeof loading)[number]): AudioPlayerUpdate | undefined => {
+      if (failed) {
+        return undefined;
+      }
       const playing = this._channelsCurrentlyPlaying.get(channel);
       if (
         !this._awaitingStart.has(channel) &&
@@ -546,7 +564,7 @@ export class AudioModule extends Module<
       }
       if (
         this._audible.get(channel)?.get(update.key)?.looping &&
-        this._loopStartEpochs.get(`${channel}/${update.key}`) === epoch
+        this._loopStarts.get(`${channel}/${update.key}`)?.epoch === epoch
       ) {
         return undefined;
       }
@@ -606,7 +624,7 @@ export class AudioModule extends Module<
     for (const update of updates) {
       if (update.control === "stop") {
         for (const key of update.key ? [update.key] : [...(audible?.keys() ?? [])]) {
-          this._loopStartEpochs.delete(`${channel}/${key}`);
+          this._loopStarts.delete(`${channel}/${key}`);
         }
         if (update.key) {
           audible?.delete(update.key);
@@ -620,10 +638,10 @@ export class AudioModule extends Module<
             this._audible.set(channel, audible);
           }
           audible.set(update.key, { to: update.to, looping: true });
-          this._loopStartEpochs.set(
-            `${channel}/${update.key}`,
-            this._game.connection.epoch,
-          );
+          this._loopStarts.set(`${channel}/${update.key}`, {
+            epoch: this._game.connection.epoch,
+            page: this._game.connection.page,
+          });
         } else if (update.loop === false) {
           const loop = audible?.get(update.key);
           if (loop) {
@@ -718,8 +736,9 @@ export class AudioModule extends Module<
 
   protected async loadAllAudio(
     dataArray: LoadAudioPlayerParams[],
-  ): Promise<void> {
-    await Promise.all(dataArray.map((d) => this.loadAudio(d)));
+  ): Promise<boolean | void> {
+    const loaded = await Promise.all(dataArray.map((d) => this.loadAudio(d)));
+    return loaded.every(Boolean);
   }
 
   protected getCues(syncedTo: string) {

@@ -348,18 +348,15 @@ end
     expect(starts(fresh.messages)).toEqual([]);
   });
 
-  const music = (messages: any[]) =>
+  const musicBatches = (messages: any[]) =>
     flattenMessages(messages)
       .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
-      .flatMap((m) =>
-        (m.params.updates ?? []).map((u: any) => ({
-          control: u.control,
-          key: u.key,
-        })),
-      );
+      .map((m) =>
+        (m.params.updates ?? []).map((u: any) => [u.control, u.key]),
+      )
+      .filter((updates) => updates.length > 0);
 
-  test("skipping a line that replaces the music stops the old loop as it starts the new one", async () => {
-    const source = `${DEFINES}
+  const REPLACED_BY_SKIPPED_LINE = `${DEFINES}
 scene start
 ${LOOP_LINE}
   HERO:
@@ -371,16 +368,20 @@ ${LOOP_LINE}
     The successor.
 end
 `;
-    const h = harness(source);
+
+  async function skipReplacement(holdReplacement: boolean) {
+    const h = harness(REPLACED_BY_SKIPPED_LINE);
     await h.ready;
     h.jumpToFlow("start");
-    h.game.continue();
+    h.game.start();
     for (let i = 0; i < 12; i += 1) {
       h.releaseAssets();
       await flushMicrotasks(20);
       h.game.update(tick(16));
     }
     expect(starts(h.messages)).toHaveLength(1);
+
+    h.holdAudioLoads(holdReplacement);
     h.game.continue();
     for (let i = 0; i < 10; i += 1) {
       await flushMicrotasks(20);
@@ -395,18 +396,78 @@ end
       await flushMicrotasks(20);
       h.game.update(tick(16));
     }
-    const skipped = music(h.messages);
-    expect(skipped).toContainEqual({ control: "stop", key: "audio.theme" });
+    expect(h.game.story.currentText?.trim()).toBe("The successor.");
+    return h;
+  }
+
+  test("skipping a line that replaces the music keeps the old loop until the new one loads, then stops it as the new one starts", async () => {
+    const h = await skipReplacement(true);
     expect(
-      skipped.filter((u) => u.control === "start").map((u) => u.key),
-    ).toEqual(["audio.next_theme"]);
+      h.heldAudioLoads().some((m) => m.params?.key === "audio.next_theme"),
+    ).toBe(true);
+    expect(musicBatches(h.messages)).toEqual([]);
+
+    h.holdAudioLoads(false);
+    expect(h.releaseAudioLoads()).toBeGreaterThan(0);
+    await flushMicrotasks(60);
+    expect(musicBatches(h.messages)).toEqual([
+      [
+        ["stop", "audio.theme"],
+        ["start", "audio.next_theme"],
+      ],
+    ]);
 
     h.reset();
     void h.reconnect();
     await flushMicrotasks(60);
     expect(
-      music(h.messages).filter((u) => u.control === "start").map((u) => u.key),
-    ).toEqual(["audio.next_theme"]);
+      musicBatches(h.messages)
+        .flat()
+        .filter(([control]: string[]) => control === "start"),
+    ).toEqual([["start", "audio.next_theme"]]);
+  });
+
+  test("a replacement whose load fails leaves the old loop playing", async () => {
+    const h = await skipReplacement(true);
+    const replacementLoads = h
+      .heldAudioLoads()
+      .filter((m) => m.params?.key === "audio.next_theme");
+    expect(replacementLoads.length).toBeGreaterThan(0);
+    for (const request of replacementLoads) {
+      h.game.connection.receive({
+        jsonrpc: "2.0",
+        id: request.id,
+        method: request.method,
+        error: { code: -32603, message: "The replacement could not be decoded" },
+      } as any);
+    }
+    await flushMicrotasks(60);
+    expect(musicBatches(h.messages)).toEqual([]);
+  });
+
+  test("a rollback after a reconnect starts the old loop on the new page, which only heard its replacement", async () => {
+    const h = await skipReplacement(true);
+    h.reset();
+    h.holdAudioLoads(false);
+    await h.reconnect();
+    await flushMicrotasks(60);
+    expect(musicBatches(h.messages).flat()).toEqual([
+      ["start", "audio.next_theme"],
+    ]);
+
+    h.reset();
+    const rolled = await h.game.rollBack("choice");
+    for (let i = 0; i < 12; i += 1) {
+      h.releaseAssets();
+      await flushMicrotasks(20);
+      h.game.update(tick(16));
+    }
+    expect(rolled.moved).toBe(true);
+    expect(h.game.story.currentText?.trim().endsWith("The first line.")).toBe(true);
+    expect(musicBatches(h.messages).flat()).toContainEqual([
+      "start",
+      "audio.theme",
+    ]);
   });
 
   test("skipping a waiting line while a reconnect restores sends its loop's start once to the new page", async () => {
