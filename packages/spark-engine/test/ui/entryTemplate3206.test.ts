@@ -808,56 +808,68 @@ end
     });
   });
 
-  test("a layout constructed before its line and closed before it opens leaves its screen showing", async () => {
-    const h = await begin(`${CHARACTERS}
+  const COUNTED = `store calls = 0
+
+function count_arg()
+  calls = calls + 1
+  return "mia"
+end
+
 ${FEED}
 
-screen overlay {
+screen device {
   panel {
-    text "Overlay"
+    text "Device"
   }
 }
 
-layout phone in overlay {
-  feed("mia")
+layout home in device {
+  text "Home"
 }
 
-layout status in overlay {
-  text "Status"
-}
-
-scene start
-  MIA: First line.
-end
-`);
-    await reach(h, "First line.");
-    const ui = h.game.module.ui as unknown as {
-      premountOpened(events: { control: string; name: string }[]): void;
-      openLayout(name: string): Promise<void>;
-      closeLayout(name: string): Promise<void>;
-      _mountedLayouts: Map<string, unknown>;
-      _mountedScreens: Map<string, { element: { id: string } }>;
-    };
-    ui.premountOpened([{ control: "open", name: "phone" }]);
-    const frame = ui._mountedScreens.get("overlay")!.element.id;
-    await ui.openLayout("status");
-    await ui.closeLayout("phone");
-    await settle(h);
-    const visibility = h.messages
-      .flatMap(function flat(m: any): any[] {
-        return (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
-          ? m.params.messages.flatMap(flat)
-          : [m];
-      })
+layout phone in device {
+  feed(count_arg())
+}`;
+  const uiMessages = (h: Awaited<ReturnType<typeof begin>>) =>
+    h.messages.flatMap(function flat(m: any): any[] {
+      return (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+        ? m.params.messages.flatMap(flat)
+        : [m];
+    });
+  const frameVisibility = (h: Awaited<ReturnType<typeof begin>>, screen: string) => {
+    const ui = h.game.module.ui as unknown as { _mountedScreens: Map<string, { element: { id: string } }> };
+    const frame = ui._mountedScreens.get(screen)?.element.id;
+    return uiMessages(h)
       .filter((m: any) => (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.element === frame)
       .map((m: any) => (m.params.style && "visibility" in m.params.style ? m.params.style.visibility : undefined))
       .filter((value: unknown) => value !== undefined)
       .at(-1);
+  };
+
+  test.each([
+    ["nothing else", "[[open phone]]"],
+    ["a navigate to another layout of its screen", "[[navigate device to home]] [[open phone]]"],
+    ["a close of its screen", "[[close device]] [[open phone]]"],
+    ["a close of itself", "[[close phone]] [[open phone]]"],
+  ])("a layout opened after %s on the same beat is built once and takes the line", async (_, commands) => {
+    const h = await begin(`${CHARACTERS}
+${COUNTED}
+
+scene start
+  ${commands} MIA: First line.
+end
+`);
+    await reach(h, "First line.");
+    for (let i = 0; i < 12; i += 1) {
+      await tick(h, 100);
+    }
     expect({
-      status: ui._mountedLayouts.has("status"),
-      phone: ui._mountedLayouts.has("phone"),
-      visibility,
-    }).toEqual({ status: true, phone: false, visibility: null });
+      phone: mountedLayouts(h).includes("phone"),
+      dialogue: mountedLayouts(h).includes("dialogue"),
+      entries: phoneEntries(h),
+      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(layout_)?phone$/.test(m.params?.name)).length,
+      frame: frameVisibility(h, "device") ?? null,
+    }).toEqual({ phone: true, dialogue: false, entries: [["First line.", false]], roots: 1, frame: null });
   });
 
   test("routing a line does not run the arguments of a component in a layout that stays closed", async () => {

@@ -7808,8 +7808,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this._mountedLayouts.has(name) && !this._premounts.has(name);
   }
 
-  protected releasePremount(premount: { element: Element; hidden: Element } | undefined): void {
-    if (premount && premount.hidden !== premount.element) {
+  protected releasePremount(
+    premount: { element: Element; hidden: Element; framed: ScreenFrame | undefined } | undefined,
+    screen: string | undefined,
+  ): void {
+    if (
+      premount &&
+      screen &&
+      premount.hidden !== premount.element &&
+      this._mountedScreens.get(screen)?.element === premount.hidden &&
+      !this._leavingRoots.has(premount.hidden)
+    ) {
       this.updateElement(premount.hidden, { style: { visibility: null } });
     }
   }
@@ -7889,7 +7898,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         (name === "loading" && !this._loading)
       ) {
         mounted?.();
-        this.releasePremount(premount);
+        this.releasePremount(premount, layout.screen);
         if (
           pendingOpen.cancelled &&
           !this._mountedLayouts.has(name) &&
@@ -8005,9 +8014,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       open.cancelled = true;
       open.cancel();
     }
-    if (name) {
-      this.releasePremount(this._premounts.get(name));
-      this._premounts.delete(name);
+    if (name && this._premounts.has(name)) {
+      return;
     }
     const entry = name ? this._mountedLayouts.get(name) : undefined;
     if (!entry) {
@@ -8407,6 +8415,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       .filter(
         ([n, entry]) =>
           n !== name &&
+          this.layoutShown(n) &&
           !UIModule.MANAGED_LAYOUTS.has(n) &&
           (screen ? entry.screen === screen : true),
       )
@@ -8425,7 +8434,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected screenTargets(screen: string): string[] {
     const layouts = this._game.program?.sparkle?.layouts;
     return [
-      ...[...this._mountedLayouts].filter(([, entry]) => entry.screen === screen).map(([name]) => name),
+      ...[...this._mountedLayouts]
+        .filter(([name, entry]) => entry.screen === screen && this.layoutShown(name))
+        .map(([name]) => name),
       ...[...this._pendingOpens.keys()].filter((name) => layouts?.[name]?.screen === screen),
     ];
   }
@@ -8719,13 +8730,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (this.isScreen(e.name)) {
         const names = this.screenTargets(e.name);
         return {
-          closing: names.filter((name) => this._mountedLayouts.has(name)),
-          changes: names.some((name) => this._mountedLayouts.has(name) || this.openPending(name)),
+          closing: names.filter((name) => this.layoutShown(name)),
+          changes: names.some((name) => this.layoutShown(name) || this.openPending(name)),
         };
       }
       return {
-        closing: this._mountedLayouts.has(e.name) ? [e.name] : [],
-        changes: this._mountedLayouts.has(e.name) || this.openPending(e.name),
+        closing: this.layoutShown(e.name) ? [e.name] : [],
+        changes: this.layoutShown(e.name) || this.openPending(e.name),
       };
     }
     if (e.control === LayoutVerb.navigate) {
