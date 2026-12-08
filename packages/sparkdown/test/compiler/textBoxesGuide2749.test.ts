@@ -142,7 +142,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
       "@initial": { opacity: "0" },
       "@hide": { opacity: "0" },
       "@showing(action)": { "background-color": "#222222" },
-      "@showing(simultaneous)": { width: "92%" },
+      "@showing(exchange)": { width: "92%" },
       "@variant(left)": { translate: "-6px 0" },
       "@variant(right)": { translate: "6px 0" },
     });
@@ -164,7 +164,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     });
     expect(style["portrait"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({ advance: "auto", pause: "0.6s", clear: "run", carry: 1 });
-    expect(program.context?.["stream"]?.["simultaneous"]).toMatchObject({ advance: "auto" });
+    expect(program.context?.["stream"]?.["exchange"]).toMatchObject({ advance: "auto" });
   });
 
   test("the sample's story writes the cues each behaviour needs", () => {

@@ -85,7 +85,7 @@ style frame {
   transition-duration = 0.08s, 0.08s, 0.2s, 0.2s
   transition-easing = ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)
   @show { transition-duration = 0.28s, 0.08s, 0.2s, 0.2s }
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
 }
 ```
 
@@ -164,7 +164,7 @@ stream phone {
 Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
 
 ```sparkdown
-layout simultaneous in textbox {
+layout exchange in textbox {
   names {
     character_name #variant=left { text }
     character_name #variant=right { text }
@@ -175,12 +175,12 @@ layout simultaneous in textbox {
   }
 }
 
-stream simultaneous {
+stream exchange {
   advance = auto
 }
 ```
 
-`simultaneous` is the built-in exchange's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
+`exchange` is the built-in layout's name, so this layout takes its place. A `[left]` or `[right]` line opens it, and the first line that belongs elsewhere closes it. The lines are a stream that advances by itself, so the whole exchange is one run: the box is sized for every line before the first one types, and does not grow as lines land. The names have no `#clear`, so each stays from its side's first line to the end of the exchange, and the right name appears with the right side's first line, because until then it has no content.
 
 Then style the lines so each slides in from its own side and the older ones step back:
 
@@ -214,7 +214,7 @@ Last, the frame widens for the exchange and leans toward whoever is speaking, th
 
 ```sparkdown
 style frame {
-  @showing(simultaneous) { width = 92% }
+  @showing(exchange) { width = 92% }
   @variant(left) { translate = -6px 0 }
   @variant(right) { translate = 6px 0 }
 }

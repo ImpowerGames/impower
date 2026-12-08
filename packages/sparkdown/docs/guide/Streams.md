@@ -245,7 +245,7 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
 - A click during a run shows the remaining lines at once, settled.
 - Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
-- The built-in `simultaneous` layout fills from the top.
+- The built-in `exchange` layout fills from the top.
 
 ## A cast keeps one entry per character
 
