@@ -6,8 +6,7 @@ import {
   SCANNED_MARKS,
   SPAN_CLOSE,
   SPAN_END,
-  PARENTHETICAL_CLOSE,
-  PARENTHETICAL_OPEN,
+  directiveCodes,
   isStyleCode,
   readDirectiveCode,
   readSpanOpen,
@@ -120,6 +119,9 @@ export class InterpreterModule extends Module<
 
   CHAR_REGEX =
     /\p{RI}\p{RI}|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?(\u{200D}\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?)+|\p{EPres}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})|./gsu;
+
+  PARENTHETICAL_REGEX =
+    /^([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)([ \t]*)([(][^()]*?[)])([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)$/;
 
   WHITESPACE_REGEX = /[ \t\r\n]+/;
 
@@ -316,7 +318,7 @@ export class InterpreterModule extends Module<
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const writtenName = writtenText(cue.name);
+    const writtenName = writtenText(stripDirectiveCodes(cue.name)).trim();
     const character = cueCharacter(this.context, this._characterNames, cue);
     const characterObj = character ? ownCharacter(character) : undefined;
     const namedByAlias =
@@ -328,7 +330,7 @@ export class InterpreterModule extends Module<
       !namedByAlias &&
       typeof characterObj?.name === "string" &&
       characterObj.name
-        ? scanned(characterObj.name)
+        ? directiveCodes(cue.name) + scanned(characterObj.name)
         : cue.name;
     return {
       name: characterName,
@@ -340,12 +342,8 @@ export class InterpreterModule extends Module<
   }
 
   protected parentheticalOf(line: string): string | undefined {
-    const marked = stripTagCodes(line).trim();
-    const close = marked.length - PARENTHETICAL_CLOSE.length;
-    return marked.startsWith(PARENTHETICAL_OPEN) &&
-      marked.indexOf(PARENTHETICAL_CLOSE) === close
-      ? marked.slice(PARENTHETICAL_OPEN.length, close)
-      : undefined;
+    const match = stripTagCodes(line).match(this.PARENTHETICAL_REGEX);
+    return match ? match[4] || "" : undefined;
   }
 
   protected liftParenthetical(
@@ -456,17 +454,30 @@ export class InterpreterModule extends Module<
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
-      const ownsName = ownsDirectives && speaks;
+      const ownsName = ownsDirectives && cue.name === ownCue?.name;
       const ownsParenthetical =
-        ownsName &&
+        ownsDirectives &&
         (cue.parenthetical === ownCue?.parenthetical ||
           cue.parenthetical === lifted?.parenthetical);
-      if (directives || cue.name) {
-        characterNameInstructions = this.parse(
-          directives + (ownsName || !directives ? cue.name : stripDirectiveCodes(cue.name)),
-          "character_name",
-          { ...options, skipsDirectives: !ownsName && !directives },
-        );
+      if (ownsName) {
+        if (directives || cue.name) {
+          characterNameInstructions = this.parse(directives + cue.name, "character_name", options);
+        }
+      } else {
+        if (cue.name) {
+          characterNameInstructions = this.parse(cue.name, "character_name", {
+            ...options,
+            skipsDirectives: true,
+          });
+        }
+        if (directives) {
+          const leading = this.parse(directives, "character_name", options);
+          if (characterNameInstructions) {
+            this.merge(characterNameInstructions, leading, true);
+          } else {
+            characterNameInstructions = leading;
+          }
+        }
       }
       if (cue.parenthetical) {
         characterParentheticalInstructions = this.parse(

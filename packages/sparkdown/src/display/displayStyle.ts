@@ -8,9 +8,7 @@ const SPAN_CLOSE_POINT = 0xe002;
 const SPAN_END_POINT = 0xe003;
 const TAG_POINT = 0xe004;
 const DIRECTIVE_POINT = 0xe005;
-const PARENTHETICAL_OPEN_POINT = 0xe006;
-const PARENTHETICAL_CLOSE_POINT = 0xe007;
-const SINGLE_CODES = 8;
+const SINGLE_CODES = 6;
 const SPAN_KIND_BASE = 0xe010;
 const LENGTH_DIGIT_BASE = 0xe020;
 const LENGTH_DIGITS = 32;
@@ -23,8 +21,6 @@ export const SPAN_CLOSE = String.fromCharCode(SPAN_CLOSE_POINT);
 export const SPAN_END = String.fromCharCode(SPAN_END_POINT);
 export const TAG = String.fromCharCode(TAG_POINT);
 export const DIRECTIVE = String.fromCharCode(DIRECTIVE_POINT);
-export const PARENTHETICAL_OPEN = String.fromCharCode(PARENTHETICAL_OPEN_POINT);
-export const PARENTHETICAL_CLOSE = String.fromCharCode(PARENTHETICAL_CLOSE_POINT);
 
 const SPAN_MARK_CHARACTERS = ["*", "_", "^", "~", ":", "`"];
 
@@ -155,19 +151,30 @@ export function carriedDirectives(text: string): CarriedDirective[] {
   return directives;
 }
 
-export function stripDirectiveCodes(text: string): string {
-  if (!text.includes(DIRECTIVE)) return text;
-  let out = "";
+function splitDirectiveCodes(text: string): { codes: string; rest: string } {
+  if (!text.includes(DIRECTIVE)) return { codes: "", rest: text };
+  let codes = "";
+  let rest = "";
   for (let i = 0; i < text.length; ) {
     const code = readDirectiveCode(text, i);
     if (code) {
+      codes += text.slice(i, code.next);
       i = code.next;
+      while (text[i] === " " || text[i] === "\t") i++;
     } else {
-      out += text[i];
+      rest += text[i];
       i++;
     }
   }
-  return out;
+  return { codes, rest };
+}
+
+export function stripDirectiveCodes(text: string): string {
+  return splitDirectiveCodes(text).rest;
+}
+
+export function directiveCodes(text: string): string {
+  return splitDirectiveCodes(text).codes;
 }
 
 export function stripTagCodes(text: string): string {

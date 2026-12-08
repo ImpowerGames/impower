@@ -34,5 +34,7 @@ export function readDisplayCue(
     const value = key === "name" ? undefined : text(key);
     if (value) cue[key] = value;
   }
-  return cue.name || cue.directives || cue.speaker ? cue : undefined;
+  return cue.name || cue.directives || cue.speaker || cue.parenthetical || cue.variant
+    ? cue
+    : undefined;
 }

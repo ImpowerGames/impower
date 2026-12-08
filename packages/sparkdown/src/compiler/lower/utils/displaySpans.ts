@@ -1,7 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
 import {
-  PARENTHETICAL_CLOSE,
-  PARENTHETICAL_OPEN,
   SPAN_CLOSE,
   SPAN_END,
   directiveCode,
@@ -112,10 +110,6 @@ export function collectDisplaySpans(
         codes.push({ at: node.from, code: directiveCode(carried.directive), closes: false, depth });
         return;
       }
-    }
-    if (played && node.name === "ParentheticalLineContent" && node.from >= from && node.to <= to) {
-      codes.push({ at: node.from, code: PARENTHETICAL_OPEN, closes: false, depth });
-      codes.push({ at: node.to, code: PARENTHETICAL_CLOSE, closes: true, depth });
     }
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);

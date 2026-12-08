@@ -3,8 +3,6 @@ import { testCompiler, testStory } from "../engineUnderTest";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
 import {
   DIRECTIVE,
-  PARENTHETICAL_CLOSE,
-  PARENTHETICAL_OPEN,
   readDirectiveCode,
 } from "../../src/display/displayStyle";
 
@@ -40,7 +38,7 @@ const fields = (table: ObjectValue): Record<string, unknown> =>
     ]),
   );
 
-test("a save made mid-line keeps the cue table, the carried directives and the parenthetical marks (#3195)", () => {
+test("a save made mid-line keeps the cue table and the carried directives (#3195)", () => {
   const program = compile([
     "scene start",
     "  [[show backdrop room]] MIA (whispering) [<]:",
@@ -54,7 +52,7 @@ test("a save made mid-line keeps the cue table, the carried directives and the p
   original.Continue();
   const first = original.currentStyledText ?? "";
   const tables = original.currentDisplayInstructions.map(fields);
-  expect(first).toContain(`${PARENTHETICAL_OPEN}(softly)${PARENTHETICAL_CLOSE}`);
+  expect(first).toContain("(softly)");
   expect(readDirectiveCode(first, first.indexOf(DIRECTIVE))?.directive.names).toEqual(["mia"]);
   expect(readDirectiveCode(first, first.lastIndexOf(DIRECTIVE))?.directive.names).toEqual(["chime"]);
   const cue = tables[0]?.["cue"] as { directives: string };

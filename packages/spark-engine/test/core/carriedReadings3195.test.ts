@@ -40,8 +40,6 @@ const played = (instructions: Instructions) => ({
 
 const SCAN_OPEN = "";
 const SCAN_CLOSE = "";
-const PARENTHETICAL_OPEN = "";
-const PARENTHETICAL_CLOSE = "";
 
 describe("the player reads a directive written in the script only from the compiler's carried reading (#3195)", () => {
   test.each([
@@ -78,28 +76,15 @@ describe("the player reads a directive written in the script only from the compi
       "utf8",
     );
     expect(source).not.toMatch(/\breadCue\b/);
-    expect(source).not.toMatch(/\bPARENTHETICAL_REGEX\b/);
-  });
-});
-
-describe("a parenthetical line is read from the carried mark (#3195)", () => {
-  test("a marked line renders centred and untimed", () => {
-    const events = createModule().parse(`${PARENTHETICAL_OPEN}(softly)${PARENTHETICAL_CLOSE}`, TARGET).text?.[TARGET] ?? [];
-    expect(events.map((event) => event.text).join("")).toBe("(softly)");
-    expect(events.every((event) => event.style?.["text_align"] === "center")).toBe(true);
-    expect(events.map((event) => event.after ?? 0)).toEqual(events.map(() => 0));
-  });
-
-  test("an unmarked line in parentheses is ordinary text", () => {
-    const events = createModule().parse("(softly)", TARGET).text?.[TARGET] ?? [];
-    expect(events.some((event) => event.style?.["text_align"] === "center")).toBe(false);
-    expect(events.some((event) => (event.after ?? 0) > 0)).toBe(true);
   });
 });
 
 const DEFS = [
   "define mia as character with",
   '  name = "MIA"',
+  "end",
+  "define hart as character with",
+  '  name = "MIA HART"',
   "end",
   "",
   'store t = {"talk"}',
@@ -229,7 +214,7 @@ describe("an unclosed directive in an inserted value ends with the value (#3195)
 });
 
 describe("a parenthetical line written in the script plays centred (#3195)", () => {
-  test("the compiler marks it and the player centres it", async () => {
+  test("it plays centred, as on main", async () => {
     const { errors, beats } = await textBeatsOf(["  MIA:", "    (softly)", "    A spoken line."]);
     expect(errors).toEqual([]);
     const centred = beats
@@ -261,6 +246,60 @@ describe("a script's own cue table names its defined speaker (#3195)", () => {
     expect(beats.map((beat) => [beat.speaker?.name, beat.speaker?.character, beat.variant])).toEqual([
       ["Stranger", "mia", "left"],
     ]);
+  });
+});
+
+const portraits = (beat: Instructions) =>
+  images([beat])
+    .flatMap((image) => image.assets ?? [])
+    .sort();
+
+const cueParentheticals = (beats: Instructions[]) =>
+  beats.map((beat) => beat.text?.["character_parenthetical"]?.map((event) => event.text).join(""));
+
+describe("a cue shows and plays the same on every beat of its line (#3195)", () => {
+  test.each([["  hart[[show portrait first]]: First. > Second. >"], ["  MIA [[show portrait first]] HART: First. > Second. >"]])(
+    "`%s` shows the defined name on every beat",
+    async (line) => {
+      const { errors, beats } = await textBeatsOf([line]);
+      expect(errors).toEqual([]);
+      expect(beats.map(portraits)).toEqual([["first"], []]);
+      expect(beats.map((beat) => [beat.speaker?.name, beat.speaker?.character])).toEqual([
+        ["MIA HART", "hart"],
+        ["MIA HART", "hart"],
+      ]);
+    },
+  );
+
+  test("a parenthetical with a directive inside shows the same words on every beat", async () => {
+    const { errors, beats } = await textBeatsOf(["  MIA HART (very [[show portrait first]] softly): First. > Second. >"]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first"], []]);
+    expect(cueParentheticals(beats)).toEqual(["(very softly)", "(very softly)"]);
+  });
+
+  test("a cue with no name plays the directive in its parenthetical", async () => {
+    const { errors, beats } = await textBeatsOf([
+      "  [[show portrait first]] ([[show portrait second]] softly): First. > Second. >",
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first", "second"], []]);
+  });
+
+  test("a cue with no name keeps its parenthetical on every beat", async () => {
+    const { errors, beats } = await textBeatsOf(["  [[show portrait first]] (softly): First. > Second. >"]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first"], []]);
+    expect(cueParentheticals(beats)).toEqual(["(softly)", "(softly)"]);
+  });
+
+  test("a continued box with only leading directives does not replay the name it carries on", async () => {
+    const { errors, beats } = await textBeatsOf([
+      '  & display({ target = "dialogue", cue = { name = "MIA HART [[show portrait first]]" }, text = "First.", pause = true, extend = true })',
+      '  & display({ target = "dialogue", cue = { directives = "[[show portrait second]]" }, text = "Second.", pause = true, continues = true })',
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first"], ["second"]]);
   });
 });
 
