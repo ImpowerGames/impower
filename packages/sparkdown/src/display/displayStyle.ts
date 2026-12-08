@@ -308,12 +308,7 @@ export function trimStyledBounds(
   { start = true, end = true }: { start?: boolean; end?: boolean } = {},
 ): { from: number; to: number } {
   const visible = (c: string) =>
-    c !== SCAN_OPEN &&
-    c !== SCAN_CLOSE &&
-    c !== SPAN_END &&
-    c !== DIRECTIVE &&
-    tagByte(c) < 0 &&
-    !/\s/.test(c);
+    c !== SCAN_OPEN && c !== SCAN_CLOSE && c !== SPAN_END && !/\s/.test(c);
   let from = 0;
   let to = text.length;
   if (start) {

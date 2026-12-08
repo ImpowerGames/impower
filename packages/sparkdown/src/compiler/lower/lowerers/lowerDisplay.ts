@@ -1028,10 +1028,9 @@ function readDisplayCueNodes(
     readStyledSource(cue, from, to, ctx, true, false);
   const shownAndPlayed = <F extends "name" | "parenthetical">(
     field: F,
-    written: string,
+    played: string,
   ) => {
-    const played = trimStyled(written);
-    const shown = stripDirectiveCodes(played);
+    const shown = trimStyled(stripDirectiveCodes(played));
     return shown === played
       ? { [field]: shown }
       : { [field]: shown, [`${field}_played`]: played };

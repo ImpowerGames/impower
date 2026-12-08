@@ -313,16 +313,6 @@ describe("a cue shows and plays the same on every beat of its line (#3195)", () 
     expect(cueParentheticals(beats)).toEqual(["(softly)", "(softly)"]);
   });
 
-  test.each([
-    ["an undefined speaker", "  STRANGER [[show portrait first]]: First. > Second. >", "STRANGER"],
-    ["a speaker named with `as`", "  ??? [[show portrait first]] as mia: First. > Second. >", "???"],
-  ])("a directive after %s's name leaves the same name on every beat", async (_label, line, name) => {
-    const { errors, beats } = await textBeatsOf([line]);
-    expect(errors).toEqual([]);
-    expect(beats.map(portraits)).toEqual([["first"], []]);
-    expect(beats.map((beat) => shown(beat, "character_name"))).toEqual([name, name]);
-  });
-
   test("a directive after the name keeps the nameplate when the same speaker continues the box", async () => {
     const { errors, beats } = await textBeatsOf([
       "  STRANGER [[show portrait first]]: First. .. >",

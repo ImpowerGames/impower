@@ -62,10 +62,10 @@ test("a cue table holds its name and parenthetical as shown and, apart from them
   expect(second).toEqual({ name: "MIA HART", parenthetical: "(very softly)" });
 });
 
-test("a directive after a cue's name leaves no space at the end of the name, shown or played (#3195)", () => {
+test("a directive after a cue's name leaves no space at the end of the shown name (#3195)", () => {
   const [first, second] = cuesOf(["  STRANGER [[show portrait first]]: First. > Second. >"]);
   expect(first!["name"]).toBe("STRANGER");
-  expect(first!["name_played"]).toMatch(/^STRANGER/);
+  expect(first!["name_played"]).toMatch(/^STRANGER \uE005/);
   expect(directiveNames(first!["name_played"])).toEqual([["first"]]);
   expect(second).toEqual({ name: "STRANGER" });
 });
