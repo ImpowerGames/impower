@@ -121,10 +121,9 @@ const browser = streamStackBrowser();
 
 const open = (
   options: Parameters<typeof thread>[0] = {},
-  reducedMotion: "reduce" | "no-preference" = "no-preference",
   frame?: string,
   hasTouch = false,
-) => browser.open(thread(options), reducedMotion, frame, hasTouch);
+) => browser.open(thread(options), frame, hasTouch);
 
 const follow = (page: Page, n: number) => call<ScrollSample[]>(page, "follow", message(n));
 
@@ -619,7 +618,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
   }, 180_000);
 
   test("scrolls under a finger dragged down the thread", async () => {
-    const page = await open({}, "no-preference", undefined, true);
+    const page = await open({}, undefined, true);
     try {
       const end = (await follow(page, 6)).at(-1)!;
       const box = (await page.locator("#game-ui .thread").boundingBox())!;
@@ -637,7 +636,7 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
   }, 120_000);
 
   test("keeps the place a finger reaches after pausing while still down", async () => {
-    const page = await open({}, "no-preference", undefined, true);
+    const page = await open({}, undefined, true);
     try {
       const end = (await follow(page, 6)).at(-1)!;
       await page.locator("#game-ui .thread").evaluate((el) => {
@@ -767,23 +766,6 @@ describe("in Chromium, a bottom-stacking stream taller than its box (I-3170)", (
         for (const sample of await follow(page, n)) {
           expect(sample.atEnd, `at the end in every frame while ${message(n)} lands`).toBe(true);
         }
-      }
-    } finally {
-      await page.context().close();
-    }
-  }, 180_000);
-});
-
-describe("in Chromium, under the reader's reduced-motion setting (I-3170)", () => {
-  test("the stream jumps to its end as each line lands", async () => {
-    const page = await open({}, "reduce");
-    try {
-      for (const n of [2, 3, 4, 5, 6]) {
-        const samples = await follow(page, n);
-        for (const sample of samples) {
-          expect(sample.atEnd, `at the end in every frame while ${message(n)} lands`).toBe(true);
-        }
-        expectAtEnd(samples.at(-1)!, n);
       }
     } finally {
       await page.context().close();

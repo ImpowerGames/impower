@@ -4,7 +4,7 @@ import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messag
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
-import PresencePlayer, { moves } from "../../../../spark-dom/src/classes/PresencePlayer";
+import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -529,13 +529,7 @@ export default class UIManager extends Manager {
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
   protected _presenting = 0;
-  protected _presence = new PresencePlayer(
-    this._hold,
-    () =>
-      this.app.overlay?.ownerDocument.defaultView?.matchMedia?.(
-        "(prefers-reduced-motion: reduce)",
-      ).matches ?? false,
-  );
+  protected _presence = new PresencePlayer(this._hold);
 
   protected _heldAt?: number;
 
@@ -1121,14 +1115,13 @@ export default class UIManager extends Manager {
       }
     };
     const toEnd = () => {
-      const reduce = this.reducesMotion();
       follow.moving = true;
       if (typeof el.scrollTo === "function") {
-        el.scrollTo({ top: el.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
       } else {
         el.scrollTop = el.scrollHeight;
       }
-      if (reduce || atEnd()) {
+      if (atEnd()) {
         follow.moving = false;
       }
     };
@@ -1771,11 +1764,7 @@ export default class UIManager extends Manager {
     if (!overlay) {
       return;
     }
-    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     this.markShowing(overlay, params);
-    if (transitions) {
-      this.finishMoves(transitions);
-    }
   }
 
   protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
@@ -1868,17 +1857,9 @@ export default class UIManager extends Manager {
     return wait >= 1 ? wait : 0;
   }
 
-  protected reducesMotion(): boolean {
-    return (
-      this.app.overlay?.ownerDocument.defaultView?.matchMedia?.(
-        "(prefers-reduced-motion: reduce)",
-      ).matches ?? false
-    );
-  }
-
   protected measureLayouts(params: BeatParams, ops: IMessage[]) {
     const overlay = this.app.overlay;
-    if (!overlay || params.time == null || this.reducesMotion()) {
+    if (!overlay || params.time == null) {
       this._layoutMotion.settle();
       return undefined;
     }
@@ -1913,15 +1894,11 @@ export default class UIManager extends Manager {
       this._beatMarks.fired(params);
     }
     const layouts = this.measureLayouts(params, ops);
-    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     for (const op of ops) {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBeatMessage(op, decision);
       }
-    }
-    if (transitions) {
-      this.finishMoves(transitions);
     }
     this._beatApplied = true;
     this.settleClears();
@@ -1935,18 +1912,6 @@ export default class UIManager extends Manager {
     this._layoutMotion.play(layouts);
     if (before) {
       this.veilMade(params, before);
-    }
-  }
-
-  protected styleTransitions(): Set<globalThis.Animation> {
-    return new Set(this.overlayAnimations((animation) => "transitionProperty" in animation));
-  }
-
-  protected finishMoves(before: Set<globalThis.Animation>) {
-    for (const transition of this.styleTransitions()) {
-      if (!before.has(transition) && moves(transition)) {
-        transition.finish();
-      }
     }
   }
 
@@ -4511,7 +4476,7 @@ class BeatRehearsal extends UIManager {
     const hold = new RehearsalHold();
     this._hold = hold;
     this._layoutMotion = new LayoutMotion(hold);
-    this._presence = new PresencePlayer(hold, () => this.reducesMotion());
+    this._presence = new PresencePlayer(hold);
     this._beatMarks = { received: () => undefined, ready: () => undefined, fired: () => undefined, dropped: () => undefined, clear: () => undefined } as unknown as BeatMarks;
   }
 
