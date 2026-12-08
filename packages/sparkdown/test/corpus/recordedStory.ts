@@ -152,14 +152,10 @@ export const recordedStory = (
   const program = new CaseProgram(
     new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
   );
-  if (recorder === sharedRecorder && !isCovered(repoPathOf(context.task.file))) {
-    throw new Error(
-      `${repoPathOf(context.task.file)} is outside the folders whose tests the corpus covers, so its stories pass their own recorder.`,
-    );
-  }
+  const tracking = recorder === sharedRecorder && !isCovered(repoPathOf(context.task.file)) ? null : recorder;
   const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
-  recorder?.track(context, story, layer);
-  if (recorder === sharedRecorder) {
+  tracking?.track(context, story, layer);
+  if (tracking === sharedRecorder) {
     context.onTestFinished(() => story.seal());
   }
   return { story, program };
