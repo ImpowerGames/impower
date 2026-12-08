@@ -813,6 +813,9 @@ end
 ${FEED}
 
 screen overlay {
+  panel {
+    text "Overlay"
+  }
 }
 
 layout phone in overlay {
