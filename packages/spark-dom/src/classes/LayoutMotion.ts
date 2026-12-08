@@ -292,7 +292,7 @@ interface Reach {
   bottom: number;
 }
 
-const CLIPPING = /^(?:hidden|clip|auto|scroll|overlay)$/;
+const SCROLLING = /^(?:auto|scroll|overlay)$/;
 
 const reachAround = (left: number, top: number, width: number, height: number): Reach => ({
   left: left - width / 2,
@@ -303,7 +303,7 @@ const reachAround = (left: number, top: number, width: number, height: number): 
 
 const reachOf = (el: Element, view: Window & typeof globalThis): Reach | undefined => {
   const style = view.getComputedStyle(el);
-  if (!CLIPPING.test(style.overflowX ?? "") && !CLIPPING.test(style.overflowY ?? "")) {
+  if (!SCROLLING.test(style.overflowX ?? "") && !SCROLLING.test(style.overflowY ?? "")) {
     return undefined;
   }
   const rect = el.getBoundingClientRect();

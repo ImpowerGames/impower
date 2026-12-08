@@ -119,6 +119,41 @@ test("one landing measures the same number of elements at 100 and at 300 settled
   );
 }, 60_000);
 
+test("an element parked far outside a box that hides its overflow still slides in when a beat brings it on stage", async () => {
+  const page = await open();
+  try {
+    const result = await page.evaluate(() => {
+      const w = window as any;
+      const stage = document.createElement("div");
+      stage.style.cssText = "position: relative; width: 300px; height: 200px; overflow: hidden;";
+      const card = document.createElement("div");
+      card.className = "bubble";
+      card.style.cssText = "position: absolute; top: 20px; left: -2000px; width: 100px; height: 50px;";
+      stage.append(card);
+      document.getElementById("root")!.append(stage);
+      const before = card.getBoundingClientRect().left;
+      const motion = new w.LayoutMotion();
+      const boxes: Map<HTMLElement, unknown> = motion.measure(document.getElementById("root"), () => true);
+      card.style.left = "20px";
+      const after = card.getBoundingClientRect().left;
+      motion.play(boxes);
+      for (const animation of card.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      for (const callback of w.frames.splice(0)) {
+        callback(performance.now());
+      }
+      return { measured: boxes.has(card), before, after, start: card.getBoundingClientRect().left };
+    });
+    expect(result.measured, "the parked card is measured").toBe(true);
+    expect(result.after - result.before).toBeGreaterThan(1000);
+    expect(Math.abs(result.start - result.before), `the card starts at ${result.start} against ${result.before}`).toBeLessThan(0.6);
+  } finally {
+    await page.close();
+  }
+}, 60_000);
+
 test("visible entries that slide up when a message lands still play their layout motion from where they were", async () => {
   const { moved } = await land(300);
   for (const entry of moved.slice(0, 2)) {
