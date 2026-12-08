@@ -226,7 +226,10 @@ end
       ).length;
     const beep = () =>
       flattenMessages(h.messages).filter(
-        (m: any) => m.method.startsWith("audio/") && JSON.stringify(m.params).includes("beep"),
+        (m: any) =>
+          m.method.startsWith("audio/") &&
+          m.method !== "audio/load" &&
+          JSON.stringify(m.params).includes("beep"),
       ).length;
     expect(shown(h)).toBe("one");
     expect(entries(h)).toEqual(["one", "two"]);

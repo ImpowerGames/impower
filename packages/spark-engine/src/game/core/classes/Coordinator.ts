@@ -566,8 +566,8 @@ export class Coordinator<G extends Game> {
       game.module.audio.stopChannel("typewriter");
     }
 
-    if (!instant && !silent && !game.context.system.simulating) {
-      const ahead = [...new Set([...run.lanes.values()].flatMap((lane) => lane.ahead))];
+    const ahead = [...new Set([...run.lanes.values()].flatMap((lane) => lane.ahead))];
+    if (ahead.length > 0 && !instant && !silent && !game.context.system.simulating) {
       game.module.assets.prefetchRun(ahead);
       for (const beat of ahead) {
         game.module.audio.preload(beat.audio);
