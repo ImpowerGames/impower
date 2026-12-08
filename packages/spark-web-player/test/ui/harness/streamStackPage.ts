@@ -438,14 +438,8 @@ async function follow(text: string) {
   return samples;
 }
 
-function measureReads(css = "") {
+function measureReads() {
   const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
-  let sheet: HTMLStyleElement | undefined;
-  if (css) {
-    sheet = document.createElement("style");
-    sheet.textContent = css;
-    document.head.append(sheet);
-  }
   const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
   const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
   const note = (el: Element, geometry: boolean) => {
@@ -504,15 +498,12 @@ function measureReads(css = "") {
     for (const [owner, name, descriptor] of getters) {
       Object.defineProperty(owner, name, descriptor);
     }
-    sheet?.remove();
   }
   const settled = Array.from(stream.children).filter((child) => !child.hasAttribute("data-stream-reserved")).length;
-  const measured = [...(boxes?.keys() ?? [])];
   return {
     ...reads,
     settled,
-    boxes: measured.length,
-    letters: measured.filter((el) => el.classList.contains("text_letter")).length,
+    boxes: boxes?.size ?? 0,
   };
 }
 

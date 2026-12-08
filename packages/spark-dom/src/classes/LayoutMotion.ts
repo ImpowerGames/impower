@@ -422,7 +422,9 @@ export default class LayoutMotion {
             boxes.set(node, box);
           }
         }
-        visit(node, reachBelow(node, view, reach));
+        if (node.firstElementChild) {
+          visit(node, reachBelow(node, view, reach));
+        }
       }
     };
     visit(root, reachBelow(root, view, undefined));

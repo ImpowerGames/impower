@@ -8,7 +8,6 @@ interface Reads {
   typewriterGeometry: number;
   settled: number;
   boxes: number;
-  letters: number;
 }
 
 const message = (n: number) => `message ${n}`;
