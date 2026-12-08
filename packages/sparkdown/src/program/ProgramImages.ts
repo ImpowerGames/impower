@@ -330,12 +330,25 @@ export const captureImage = (
     for (const cell of reached.cells) {
       if (images.pristineCell(cell)) cells.set(cell, copyCell(cell));
     }
+    const before = parent ? viewChain(parent) : null;
     const unreached: UnreachedCopies = { tables: new WeakMap(), cells: new WeakMap() };
     for (const table of images.writtenTables()) {
-      if (!reached.tables.has(table)) unreached.tables.set(table, copyTable(table));
+      if (!reached.tables.has(table)) {
+        const kept =
+          before && !tracker.tables.has(table)
+            ? tableIn(before, table, images)
+            : undefined;
+        unreached.tables.set(table, kept ?? copyTable(table));
+      }
     }
     for (const cell of images.writtenCells()) {
-      if (!reached.cells.has(cell)) unreached.cells.set(cell, copyCell(cell));
+      if (!reached.cells.has(cell)) {
+        const kept =
+          before && !tracker.cells.has(cell)
+            ? cellIn(before, cell, images)
+            : undefined;
+        unreached.cells.set(cell, kept ?? copyCell(cell));
+      }
     }
     const reachedSet = new WeakSet<object>();
     reached.tables.forEach((table) => reachedSet.add(table));

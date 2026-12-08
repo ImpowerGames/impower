@@ -3,6 +3,7 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { MAX_BRIDGED_KEYFRAMES } from "../../src/program/ProgramImages";
 import type { StoryVm } from "../../src/program/storyVm/StoryVm";
+import type { ObjectValue } from "../../src/runtime/Value";
 import type { ValueRef } from "../../src/vm";
 import { script, vmOf } from "./storyVmHarness";
 
@@ -92,5 +93,76 @@ describe("a host-held table the restored image does not reach", () => {
     };
     expect(run(true)).toEqual(GRACE);
     expect(run(false)).toEqual(GRACE);
+  });
+
+  test("shares one copy between keyframes captured while it is not written", () => {
+    const { vm } = vmOf(STORY);
+    vm.run();
+    const table = vm.story.state.variablesState.globalEntries.get("listed") as ObjectValue;
+    const listed = heldAndUnreached(vm);
+    const first = vm.story.capture(true);
+    vm.story.capture(false);
+    const second = vm.story.capture(true);
+    expect(second.unreached!.tables.get(table)).toBe(first.unreached!.tables.get(table));
+    expect(vm.setEntry(listed.table, "name", "Hopper")).toEqual({ ok: true });
+    const third = vm.story.capture(true);
+    expect(third.unreached!.tables.get(table)).not.toBe(first.unreached!.tables.get(table));
+  });
+});
+
+const CLOSURES = script(
+  "store bump = nil",
+  "store peek = nil",
+  "scene start",
+  "  local function make()",
+  "    local n = 0",
+  "    bump = function() n = n + 1 end",
+  "    peek = function() return n end",
+  "  end",
+  "  & make()",
+  "  & bump()",
+  "  First.",
+  "  Second.",
+  "end",
+  "",
+  "function apply(f)",
+  "  return f()",
+  "end",
+);
+
+type Fn = Extract<ValueRef, { kind: "function" }>;
+
+describe("a closed cell that only host-held closures reach", () => {
+  const held = (vm: StoryVm) => {
+    vm.run();
+    const globals = vm.variables({ kind: "globals" }) ?? [];
+    const [bump, peek] = ["bump", "peek"].map((name) => globals.find((v) => v.name === name)?.value as Fn);
+    expect(vm.holdRef(bump!)).toBe(true);
+    expect(vm.holdRef(peek!)).toBe(true);
+    const apply = (f: Fn) => vm.callTracked("apply", [{ kind: "function", function: f.function }]);
+    expect(apply(bump!)).toMatchObject({ ok: true });
+    expect(vm.setGlobal("bump", null)).toEqual({ ok: true });
+    expect(vm.setGlobal("peek", null)).toEqual({ ok: true });
+    return { bump: () => apply(bump!), peek: () => apply(peek!) };
+  };
+
+  test("gets back the value it held at capture through either restore path", () => {
+    const run = (whole: boolean) => {
+      const { vm } = vmOf(CLOSURES);
+      const cell = held(vm);
+      expect(cell.peek()).toMatchObject({ ok: true, values: [{ kind: "value", value: 2 }] });
+      const fork = vm.capture("keyframe");
+      expect(cell.bump()).toMatchObject({ ok: true });
+      expect(cell.peek()).toMatchObject({ ok: true, values: [{ kind: "value", value: 3 }] });
+      for (let i = 0; i <= (whole ? MAX_BRIDGED_KEYFRAMES : 0); i += 1) {
+        vm.capture("keyframe");
+      }
+      const before = vm.story.images.stats.wholeRestores;
+      expect(vm.restore(fork)).toEqual({ ok: true });
+      expect(vm.story.images.stats.wholeRestores - before).toBe(whole ? 1 : 0);
+      return cell.peek();
+    };
+    expect(run(true)).toMatchObject({ ok: true, values: [{ kind: "value", value: 2 }] });
+    expect(run(false)).toMatchObject({ ok: true, values: [{ kind: "value", value: 2 }] });
   });
 });
