@@ -53,7 +53,7 @@ function wire(messages: any[]): any[] {
 
 function names(
   h: Harness,
-  element = "character_name simultaneous_name",
+  element = "character_name exchange_name",
   sides: readonly [string, string] = ["left", "right"],
 ): { left?: string; right?: string } {
   const all = wire(h.messages);

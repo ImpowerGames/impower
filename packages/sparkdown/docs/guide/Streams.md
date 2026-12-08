@@ -58,7 +58,7 @@ layout phone {
 
 Here `RAFFLES [receive]:` makes an incoming bubble, `BUNNY [send]:` an outgoing one, and a line with any other variant, or none, a plain bubble. Without the last template those lines would add nothing. Every entry carries `#variant` and `#speaker` for its own line, whichever template made it, so `#variant=send { … }` and `#speaker=bunny { … }` in a style select it.
 
-A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `character_name` inside the entry, the line to the element named after its kind, and a click finishes the typing. Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `character_name` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A `text` given to a component's `slot` with another element between it and that element stays empty, so a template built from such a component puts an element named after the kind directly around the `text`, as in `dialogue.bubble { framed { dialogue { text } } }` ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
 
 Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`. After a clear, the line the clear is on becomes the first entry, after any entries the stream's `carry` keeps (see [Clearing at each run](#clearing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Screens & Navigation](./Screens.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
 
@@ -153,7 +153,9 @@ A run is every line a stream shows from one wait to the next. The game reads a r
 
 Pictures, sounds and directives written on a line happen when that line starts, not when it is read. Game logic between gathered lines runs before the first of them shows; to make a line wait for that logic, end the line before it with `>`.
 
-Each wait is one step: stepping back from a line after a run returns to the wait before it, and a save taken at a wait loads with the lines shown up to it. The preview on a line inside a run makes room for every gathered line and shows the lines up to the one you picked.
+An empty element beside the stream holds room the same way for the run's next line that writes to it. The line has to be one the stream takes: a line the stream has no template for goes elsewhere, so the run ends before it and nothing holds room for it. A reply strip therefore holds room for a `[send]` reply only when the stream also has a template for that variant, such as `dialogue.bubble.outgoing #variant=send { text }` beside `dialogue.bubble.incoming #variant=receive { text }`. From the start of the run, or from the moment it becomes empty during the run, the element takes the size that line's words will take, with nothing visible, so a reply strip under a thread is already as tall as a reply that wraps, and the messages above it do not move when the reply starts. When the line starts, its words show in the room already there and the element keeps its size. The element plays `@initial` and `@show` when the line starts, not when the room is held, and nothing inside it, such as a rule drawn in a reply strip, shows while the room is held. An element that still holds an earlier line's words gets no room until it is empty, for example when `#clear` empties it. Room is held for words only: a picture written to an element is placed when its line starts. A run that is not gathered holds no room, so with `advance = click` in a layout you opened, the element is written when its line starts; a line before it that ends with `>>` gathers the run through it, and then the element holds its room from that earlier line. In the built-in `exchange` layout the second speaker's name holds its room from the run's first line.
+
+Each wait is one step: stepping back from a line after a run returns to the wait before it, and a save taken at a wait loads with the lines shown up to it. The preview on a line inside a run makes room for every gathered line, holds the room an element beside the stream would hold there, and shows the lines up to the one you picked. A click during a run shows every line up to its wait and leaves no room held.
 
 ### Clearing at each run
 
@@ -249,7 +251,7 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
 - A click during a run shows the remaining lines at once, settled.
 - Under the reader's reduced-motion setting the entries above jump to their new place, and the new entry fades in without its slide.
-- The built-in `simultaneous` layout fills from the top.
+- The built-in `exchange` layout fills from the top.
 
 ## A cast keeps one entry per character
 

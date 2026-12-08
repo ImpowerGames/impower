@@ -44,6 +44,7 @@ import {
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
   HANDLER_ATTRIBUTE,
+  HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
@@ -150,6 +151,7 @@ import {
   type PageState,
 } from "../types/PageState";
 import type {
+  StreamAheadLine,
   StreamEntry,
   StreamRestart,
   StreamRunState,
@@ -537,6 +539,13 @@ export interface LineLabels {
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
 
+const aheadLine = (beat: Instructions): StreamAheadLine => {
+  const line: StreamAheadLine = { text: beat.text ?? {} };
+  if (beat.variant) line.variant = beat.variant;
+  if (beat.speaker?.character) line.speaker = beat.speaker.character;
+  return line;
+};
+
 export interface LineText extends LineLabels {
   text: TextState[];
 }
@@ -594,6 +603,7 @@ export interface UIState {
   page?: PageState;
   streams?: Record<string, StreamState>;
   streamRuns?: Record<string, StreamRunState>;
+  streamAhead?: Record<string, StreamAheadLine[]>;
   casts?: Record<string, CastState>;
 }
 
@@ -848,6 +858,7 @@ interface Presented {
   time?: number;
   lag?: number;
   complete: boolean;
+  held?: true;
 }
 
 interface PresentedText extends Presented {
@@ -1618,6 +1629,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.flushUIBatch();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
+    for (const room of this._heldRoom.values()) {
+      room.signature = "";
+    }
     this._game.vm.takeChanges();
     await Promise.all([
       this.text.change(
@@ -1760,6 +1774,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._root = undefined;
     this.page.forget();
     this.streams.forget();
+    this._heldRoom.clear();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
     this._events = {};
@@ -5686,6 +5701,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _streamElements = new WeakSet<Element>();
 
+  protected _heldRoom = new Map<Element, { target: string; signature: string }>();
+
+
   protected _groupTails = new WeakMap<ReactiveGroup, () => Element | null>();
 
   protected mountStream(
@@ -6959,6 +6977,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._refreshing = false;
       this._refreshAll = false;
     }
+    this.streams.hold();
     this.flushUIBatch();
   }
 
@@ -7287,6 +7306,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this.text.restoreOnto(target, elements);
     }
     this.streams.remounted(replaced);
+    this.streams.rewriteHeld(
+      (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
+    );
   }
 
   protected slotsOf(el: Element): Element[] {
@@ -8902,6 +8924,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    this.streams.hold();
   }
 
   getTravelTiming(
@@ -9284,7 +9307,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         shown = 0,
         subset = false,
+        held = false,
       ) {
+        if (!sequence) {
+          targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
+        }
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
         }
@@ -9301,6 +9328,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
+        const released = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
         for (const targetEl of writing) {
           if (sequence) {
             $.noteHidden(targetEl, false);
@@ -9312,6 +9340,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: null },
               attributes: {
                 text: sequence?.map((t) => t.text).join("") ?? null,
+                ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
                 ...$.presenceMark(targetEl, arrives),
               },
             });
@@ -9357,6 +9386,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               instant,
               ...(time != null ? { time } : {}),
               ...(shown > 0 ? { shown } : {}),
+              ...(held ? { held } : {}),
               ...(subset || leaving.length > 0 || $.namesWriteElements(target, writing)
                 ? { elements: writing.map((el) => el.id) }
                 : {}),
@@ -9368,6 +9398,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected hide(target: string, targetEl: Element, keepShown: boolean) {
+        if (!keepShown) {
+          $.noteContent("text", [targetEl], true);
+          $.streams.hold(targetEl);
+          if ($._heldRoom.has(targetEl)) {
+            return;
+          }
+        }
         $.updateElement(
           targetEl,
           keepShown
@@ -9781,7 +9818,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: null },
               ...presenceAttributes($.presenceMark(targetEl, arrives)),
             });
-          } else if ($.contentsOf(targetEl).size === 0) {
+          } else if ($.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
             $.updateElement(targetEl, {
               style: { display: "none" },
@@ -10463,6 +10500,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _presented?: { instant: boolean; time?: number; lag?: number };
 
+      protected _line?: StreamAheadLine;
+
       protected _loaded = false;
 
       protected _resumed = false;
@@ -10484,6 +10523,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loaded(): void {
         this._loaded = true;
         this._reveals.clear();
+        this._line = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
           if (stream.next !== undefined) {
             continue;
@@ -10527,6 +10567,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const states = $._state.streams ?? {};
         const live: Record<string, StreamState> = {};
         const runs = new Map<string, StreamRunState>();
+        const aheads = new Map<string, StreamAheadLine[]>();
+        this._line = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
           const closed = own.some((event) => event.control === LayoutVerb.close);
@@ -10547,6 +10589,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               member &&
               (!previous || Boolean(previous.ends) || previous.lines % RUN_LINE_LIMIT === 0));
           const carry = clears ? settings.carry : undefined;
+          const kept =
+            repeated || instructions.hold
+              ? ownEntry($._state.streamAhead, layout)
+              : lane?.ahead.map(aheadLine);
+          if (kept && kept.length > 0) {
+            aheads.set(layout, kept);
+          }
           if (repeated || instructions.hold) {
             if (previous) {
               runs.set(layout, previous);
@@ -10590,6 +10639,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $._state.streamRuns = Object.fromEntries(runs);
         } else {
           delete $._state.streamRuns;
+        }
+        if (aheads.size > 0) {
+          $._state.streamAhead = Object.fromEntries(aheads);
+        } else {
+          delete $._state.streamAhead;
         }
       }
 
@@ -10733,6 +10787,117 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._mounted.clear();
       }
 
+      rewriteHeld(affected: (el: Element) => boolean): void {
+        for (const [el, room] of $._heldRoom) {
+          if (affected(el)) {
+            room.signature = "";
+          }
+        }
+        this.hold();
+      }
+
+      hold(settled?: Element): void {
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
+        for (const [layout, ahead] of Object.entries($._state.streamAhead ?? {})) {
+          const mounted = $._mountedLayouts.get(layout);
+          const root = mounted?.element;
+          if (!root || !$.attached(root)) {
+            continue;
+          }
+          const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;
+          const others = host
+            ? [...$._mountedLayouts]
+                .filter(([name, other]) => name !== layout && $.isWithin(other.element, host))
+                .map(([, other]) => other.element)
+            : [];
+          const owns = (el: Element) =>
+            $.isWithin(el, root) ||
+            (host !== undefined &&
+              $.isWithin(el, host) &&
+              !others.some((other) => $.isWithin(el, other)));
+          const claimed = new Set<Element>();
+          const lines = this._line ? [this._line, ...ahead] : ahead;
+          const first = lines.length - ahead.length;
+          for (const [index, { text, ...line }] of lines.entries()) {
+            for (const [target, events] of Object.entries(text)) {
+              if (target.startsWith("choice ")) {
+                continue;
+              }
+              for (const el of $.lineTargets(target, line)) {
+                if (claimed.has(el) || !owns(el)) {
+                  continue;
+                }
+                claimed.add(el);
+                if (
+                  index >= first &&
+                  $.contentsOf(el).size === 0 &&
+                  (el === settled || (!$._leaving.has(el) && !$._presence.get(el)?.leave))
+                ) {
+                  plan.set(el, { target, events });
+                }
+              }
+            }
+          }
+        }
+        const held = $._heldRoom;
+        for (const [el, room] of [...held]) {
+          const next = plan.get(el);
+          if (next && $.attached(el) && room.signature === JSON.stringify(next)) {
+            plan.delete(el);
+            continue;
+          }
+          held.delete(el);
+          if (!next && $.attached(el)) {
+            $.updateElement(el, {
+              ...($.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
+              attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
+            });
+            $.flushUIBatch();
+            void $.emitSettled(
+              WriteTextMessage.type.request({
+                target: room.target,
+                instructions: [],
+                instant: true,
+                elements: [el.id],
+              }),
+            );
+          }
+        }
+        for (const [el, next] of plan) {
+          held.set(el, { target: next.target, signature: JSON.stringify(next) });
+          $.noteHidden(el, true);
+          $.updateElement(el, {
+            style: { display: null },
+            attributes: {
+              text: next.events.map((event) => event.text).join(""),
+              [HELD_ROOM_ATTRIBUTE]: "",
+              [PRESENCE_ATTRIBUTE]: null,
+            },
+          });
+          $.flushUIBatch();
+          void $.emitSettled(
+            WriteTextMessage.type.request({
+              target: next.target,
+              instructions: [],
+              instant: true,
+              elements: [el.id],
+            }),
+          );
+          void $.emitSettled(
+            WriteTextMessage.type.request({
+              target: next.target,
+              instructions: next.events,
+              instant: false,
+              held: true,
+              elements: [el.id],
+            }),
+          );
+        }
+      }
+
       waits(el: Element): boolean {
         if (!$.insideStream(el)) {
           return true;
@@ -10825,11 +10990,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       show(instant: boolean, time?: number): void {
         this._presented = { instant, time, lag: $._game.settledStoryLag() };
         this.sync(this._presented, undefined, !instant, true);
+        this.hold();
       }
 
       restore(): void {
         this._presented = { instant: true };
         this.sync(this._presented, 0);
+        this.hold();
       }
 
       protected sync(
@@ -10948,7 +11115,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (i >= started) {
             view.reserved = true;
             this.restate(view, "hidden", mount.bottom);
-            this.write(mount, i, entry, { complete: true });
+            this.write(mount, i, entry, { complete: false, held: true });
             continue;
           }
           const reveal = this._reveals.get(this.revealKey(mount, i));
@@ -11264,6 +11431,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             instant,
             fresh ? reveal.time : $.replayTime(reveal),
             instant ? 0 : (entry.shown?.[target] ?? 0),
+            false,
+            reveal.held === true,
           );
         }
         return wrote;

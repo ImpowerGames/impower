@@ -7,15 +7,13 @@ import {
   parseLiteral,
   readPlaceKey,
   placeKey,
+  startSettingKey,
   storeKey,
   visitsKey,
   SEED_KEY,
   type StartingValues,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
-import {
-  startPlanKey,
-  valueOfLiteral,
-} from "@impower/sparkdown/src/program/startingValues";
+import { valueOfLiteral } from "@impower/sparkdown/src/program/startingValues";
 import {
   URI,
   compileSrc,
@@ -315,11 +313,10 @@ describe("a value is a literal", () => {
 
   test("plans that start a story differently have different keys", () => {
     const plan = (value: unknown) =>
-      startPlanKey({
+      startSettingKey({
         from: "s",
         seed: 0,
-        stores: [[["x"], value as any]],
-        counts: [],
+        values: [{ key: "store:x", value: value as any }],
       });
     const keys = [Infinity, -Infinity, NaN, null, 0, -0].map(plan);
     expect(new Set(keys).size).toBe(keys.length);

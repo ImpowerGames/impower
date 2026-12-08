@@ -28,6 +28,12 @@ export interface StreamState {
   styles?: Record<number, Record<string, Record<string, string>>>;
 }
 
+export interface StreamAheadLine {
+  text: Record<string, TextInstruction[]>;
+  variant?: string;
+  speaker?: string;
+}
+
 export interface StreamRunState {
   lines: number;
   ends?: true;

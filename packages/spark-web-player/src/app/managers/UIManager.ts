@@ -4,7 +4,7 @@ import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messag
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
-import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
+import PresencePlayer, { moves } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
@@ -249,12 +249,23 @@ const STYLE_SCOPE = "spark-web-player #game";
 
 const PLAYER_ELEMENT = "spark-web-player";
 
+const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
+  [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
+    (name) =>
+      name !== PRESENCE_ATTRIBUTE &&
+      name !== "class" &&
+      name !== "id" &&
+      !(created && name in created) &&
+      el.hasAttribute(name),
+  );
+
 
 const WRITTEN_STATE = [
   "__sdId",
   "__sdRev",
   "__sdCreate",
   "__sdAttrs",
+  "__sdUpdatedAttrs",
   "__sdUpdatedContent",
   "__sdImg",
   "__sdImgRev",
@@ -1713,6 +1724,14 @@ export default class UIManager extends Manager {
     if (!overlay) {
       return;
     }
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
+    this.markShowing(overlay, params);
+    if (transitions) {
+      this.finishMoves(transitions);
+    }
+  }
+
+  protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
     const counts = params.reset || !overlay.__sdShowing ? new Map<string, number>() : overlay.__sdShowing;
     overlay.__sdShowing = counts;
     for (const [name, change] of Object.entries(params.changes)) {
@@ -1847,11 +1866,15 @@ export default class UIManager extends Manager {
       this._beatMarks.fired(params);
     }
     const layouts = this.measureLayouts(params, ops);
+    const transitions = this.reducesMotion() ? this.styleTransitions() : undefined;
     for (const op of ops) {
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBeatMessage(op, decision);
       }
+    }
+    if (transitions) {
+      this.finishMoves(transitions);
     }
     this._beatApplied = true;
     this.settleClears();
@@ -1865,6 +1888,18 @@ export default class UIManager extends Manager {
     this._layoutMotion.play(layouts);
     if (before) {
       this.veilMade(params, before);
+    }
+  }
+
+  protected styleTransitions(): Set<globalThis.Animation> {
+    return new Set(this.overlayAnimations((animation) => "transitionProperty" in animation));
+  }
+
+  protected finishMoves(before: Set<globalThis.Animation>) {
+    for (const transition of this.styleTransitions()) {
+      if (!before.has(transition) && moves(transition)) {
+        transition.finish();
+      }
     }
   }
 
@@ -2302,6 +2337,8 @@ export default class UIManager extends Manager {
         touched.push(params.content ? existing : existing.parentElement);
       } else if ((existing as any).__sdUpdatedContent && params.content) {
         touched.push(existing);
+      } else if (updatedOnly(existing, params.attributes).length > 0) {
+        touched.push(existing.parentElement);
       }
       if (parent && existing.parentElement !== parent) {
         touched.push(existing.parentElement, parent);
@@ -2403,6 +2440,12 @@ export default class UIManager extends Manager {
         this._presence.settle(el);
         el.removeAttribute(PRESENCE_ATTRIBUTE);
       }
+      if (reused) {
+        for (const name of updatedOnly(el, params.attributes)) {
+          applyAttribute(el, name, null);
+        }
+      }
+      delete (el as any).__sdUpdatedAttrs;
       const sig = createSignature(this._themeKey, params);
       const changed = !reused || (el as any).__sdCreate !== sig;
       if (changed) {
@@ -2518,6 +2561,10 @@ export default class UIManager extends Manager {
         }
         if (params.attributes != undefined) {
           if (params.attributes) {
+            const updated: Set<string> = ((element as any).__sdUpdatedAttrs ??= new Set());
+            for (const name of Object.keys(params.attributes)) {
+              updated.add(name);
+            }
             applyAttributes(element, params.attributes);
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);
@@ -2674,13 +2721,18 @@ export default class UIManager extends Manager {
   }
 
   protected playedAnimations(): globalThis.Animation[] {
+    return this.overlayAnimations(scriptDriven);
+  }
+
+  protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
     const overlay = this.app.overlay;
-    if (!overlay) {
+    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
+    if (!overlay || typeof doc?.getAnimations !== "function") {
       return [];
     }
-    return overlay.ownerDocument.getAnimations().filter((animation) => {
+    return doc.getAnimations().filter((animation) => {
       const target = (animation.effect as KeyframeEffect | null)?.target;
-      return scriptDriven(animation) && target != null && overlay.contains(target);
+      return keep(animation) && target != null && overlay.contains(target);
     });
   }
 
@@ -3075,7 +3127,7 @@ export default class UIManager extends Manager {
     decision?: WriteDecision,
     held = false,
   ) {
-    const targetEls = this.writeTargets(target, elements);
+    let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
@@ -3121,6 +3173,25 @@ export default class UIManager extends Manager {
         this.startHeldReveal(targetEls, startTime);
       }
       return;
+    }
+    const resumed =
+      decision === "rebuild" || held || instructions.length === 0
+        ? []
+        : targetEls.filter((el) => (el as any).__sdHeldReveal && holds(el));
+    if (resumed.length > 0) {
+      if (instant) {
+        for (const el of resumed) {
+          delete (el as any).__sdHeldReveal;
+          this.revealAtOnce(el);
+          (el as any).__sdTxtAtOnce = true;
+        }
+      } else {
+        this.startHeldReveal(resumed, startTime);
+      }
+      targetEls = targetEls.filter((el) => !resumed.includes(el));
+      if (targetEls.length === 0) {
+        return;
+      }
     }
     for (const el of targetEls) {
       if (

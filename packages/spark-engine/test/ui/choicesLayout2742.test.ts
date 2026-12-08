@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
+import { clickToContinue } from "./harness/reactiveDrivers";
 
 const DEFS = `define MARA as character with
   name = "MARA"
@@ -54,11 +55,6 @@ async function play(source: string, opts?: Parameters<typeof createHarness>[2]) 
   h.game.start();
   await settle(h);
   return h;
-}
-
-async function click(h: Harness) {
-  h.game.clickedToContinue();
-  await settle(h);
 }
 
 const written = (h: Harness): string[] =>
@@ -119,7 +115,7 @@ ${QUESTION}`);
     expect(beat(h).kind).toBe("dialogue");
     expect(mounted(h)).toEqual(["dialogue"]);
 
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
     expect(mounted(h)).toEqual(["dialogue", "choices"]);
     expect(shownText(h, "dialogue")).toBe("Stay or go?");
@@ -242,7 +238,7 @@ ${QUESTION}`,
   end
 end
 `);
-    await click(h);
+    await clickToContinue(h);
     expect(mounted(h)).toEqual(["dialogue", "choices"]);
     await pickFirst(h);
     expect(mounted(h)).not.toContain("choices");
@@ -266,7 +262,7 @@ end
   end
 end
 `);
-    await click(h);
+    await clickToContinue(h);
     expect(written(h)).toEqual(["Stay.", "Go.", "Wait."]);
     await pickFirst(h);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
@@ -300,7 +296,7 @@ scene porch
   end
 end
 `);
-    await click(h);
+    await clickToContinue(h);
     await pickFirst(h);
     expect(beat(h).choices).toEqual(["choice 0"]);
     expect(mounted(h)).toContain("choices");
@@ -325,20 +321,20 @@ scene start
   end
 end
 `);
-    await click(h);
+    await clickToContinue(h);
     await pickFirst(h);
     expect(Object.keys(beat(h).image ?? {})).toEqual(["backdrop"]);
     expect(mounted(h)).not.toContain("choices");
     expect(findAll(h, "choice")).toEqual([]);
     expect(pressable(h)).toEqual([]);
-    await click(h);
+    await clickToContinue(h);
     expect(shownText(h, "dialogue")).toBe("Stayed.");
     expect(findAll(h, "choice")).toEqual([]);
   });
 
   test("stepping back across a pick shows the menu again with its buttons pressable", async () => {
     const h = await play(QUESTION);
-    await click(h);
+    await clickToContinue(h);
     await pickFirst(h);
     expect(shownText(h, "dialogue")).toBe("Stayed.");
     const back = await h.game.rollBack("beat");
@@ -464,7 +460,7 @@ ${QUESTION.replace("    + [Go.]", "    + [Wait.]\n      MARA: Waited.\n    + [Go
   end
 end
 `);
-    await click(h);
+    await clickToContinue(h);
     expect(mounted(h)).toEqual(["dialogue", "choices"]);
     await pickFirst(h);
     expect(mounted(h)).toEqual(["action"]);
@@ -480,7 +476,7 @@ end
 scene start
   [[open picker]]
 ${MENU}`);
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).choices).toHaveLength(2);
     expect(mounted(h)).toEqual(["picker", "dialogue"]);
     expect(findAll(h, "choice")).toHaveLength(2);
@@ -495,7 +491,7 @@ ${MENU}`);
 }
 
 ${QUESTION}`);
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).choices).toHaveLength(2);
     expect(mounted(h)).toEqual([]);
     expect(findAll(h, "choice")).toHaveLength(2);
@@ -504,7 +500,7 @@ ${QUESTION}`);
 
   test("a checkpoint taken at a menu restores the open choices layout", async () => {
     const original = await play(QUESTION);
-    await click(original);
+    await clickToContinue(original);
     expect(mounted(original)).toEqual(["dialogue", "choices"]);
     const checkpoint = original.game.save();
 
@@ -520,7 +516,7 @@ ${QUESTION}`);
 
   test("a save taken at a menu resumes with the question in its box and the options in choices", async () => {
     const original = await play(QUESTION);
-    await click(original);
+    await clickToContinue(original);
     const saved = original.game.saveHere()!.data;
 
     const h = createHarness(`${DEFS}\n${QUESTION}`, 0, {
