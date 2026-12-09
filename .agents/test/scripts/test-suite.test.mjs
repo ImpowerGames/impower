@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import os from "node:os";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { withReservationClock } from "./fixtures/reservation-clock.mjs";
 import { processIdentity } from "../../../scripts/test-suite-process.mjs";
 
 process.env.IMPOWER_TEST_POOL = "writer";
@@ -996,16 +997,18 @@ console.log("PASS: a guard whose owner is gone is recovered and a live or unread
   fs.writeFileSync(guardFile, abandoned);
   let crossed = false;
   const count = recoveredGuards().length;
-  assert.throws(() => acquire("generation race", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 50,
-    identify: pid => {
-      if (pid !== deadOwner.pid) return processIdentity(pid);
-      if (!crossed) {
-        crossed = true;
-        fs.renameSync(guardFile, oldGeneration);
-        fs.writeFileSync(guardFile, peerGuard);
-      }
-      return null;
-    } }), error => error.guardHeld === true);
+  await withReservationClock(async () => {
+    assert.throws(() => acquire("generation race", { root: lockRoot, slots: 1, memory: plenty, census: () => [], guardWaitMs: 50,
+      identify: pid => {
+        if (pid !== deadOwner.pid) return processIdentity(pid);
+        if (!crossed) {
+          crossed = true;
+          fs.renameSync(guardFile, oldGeneration);
+          fs.writeFileSync(guardFile, peerGuard);
+        }
+        return null;
+      } }), error => error.guardHeld === true);
+  });
   assert.equal(crossed, true, "the original guard was replaced during its owner's lookup");
   assert.equal(fs.readFileSync(guardFile, "utf8"), peerGuard, "the live successor guard survives recovery");
   assert.equal(recoveredGuards().length, count, "a recovery archive never holds the replacement guard");
