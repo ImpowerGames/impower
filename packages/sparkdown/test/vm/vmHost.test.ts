@@ -200,14 +200,14 @@ describe("the host's clock, offset and log", () => {
     const printed = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       const { vm } = vmOf(
-        script('store logged = log("init")', 'store info = { [os.date("%H")] = 1 }', "scene start", "  Hello.", "end"),
+        script('store logged = log("init")', 'store info = { [os.date("%b")] = 1 }', "scene start", "  Hello.", "end"),
         {},
         host,
       );
       expect(lines).toEqual(["init"]);
-      expect(vm.applySaveValues([{ key: "store:info.23", value: 2 }]).skipped).toEqual([]);
-      expect(vm.global("info")).toEqual({ ok: true, value: { "23": 2 } });
-      expect(vm.saveValues().values.some((value) => value.key === "store:info.23")).toBe(true);
+      expect(vm.applySaveValues([{ key: "store:info.May", value: 2 }]).skipped).toEqual([]);
+      expect(vm.global("info")).toEqual({ ok: true, value: { May: 2 } });
+      expect(vm.saveValues().values.some((value) => value.key === "store:info.May")).toBe(true);
       expect(lines).toEqual(["init"]);
       expect(printed).not.toHaveBeenCalled();
     } finally {
