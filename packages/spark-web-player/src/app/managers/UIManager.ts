@@ -2028,13 +2028,14 @@ export default class UIManager extends Manager {
     if (gated) {
       this._hold.gate();
     }
+    let moves = false;
     this._applying += 1;
     try {
-      this.applyBeatOps(params, ops, plan);
+      moves = this.applyBeatOps(params, ops, plan);
     } finally {
       this._applying -= 1;
       if (gated) {
-        this.armFire(params, now);
+        this.armFire(params, now || !moves);
       } else if (!before) {
         this._beatMarks.fired(params);
       }
@@ -2099,7 +2100,7 @@ export default class UIManager extends Manager {
     view.requestAnimationFrame(frame);
   }
 
-  protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>) {
+  protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     const layouts = this.measureLayouts(params, ops);
     for (const op of ops) {
       const decision = plan.get(op);
@@ -2116,7 +2117,7 @@ export default class UIManager extends Manager {
       this.sweepReconcile();
     }
     this.holdFollowedPlaces();
-    this._layoutMotion.play(layouts);
+    return this._layoutMotion.play(layouts);
   }
 
   protected applyBeatMessage(message: IMessage, decision?: WriteDecision) {

@@ -562,7 +562,11 @@ async function readsAfterFire(text: string) {
       moved += 1;
     }
   };
-  const watch = watchLayoutReads((_el, read) => note(read), [...CLIENT_GETTERS, "scrollTop"]);
+  const watch = watchLayoutReads((_el, read) => {
+    if (window.event?.type !== "scroll") {
+      note(read);
+    }
+  }, [...CLIENT_GETTERS, "scrollTop"]);
   try {
     const landed = () => entriesOf().some((el) => textOf(el) === text && watch.style(el).visibility === "visible");
     for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {

@@ -29,8 +29,11 @@ async function setup() {
     flushPendingBeat: (force?: boolean) => void;
     onDispose: () => void;
     _waitingBeats: unknown[];
+    applyBeatOps: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
     _beatMarks: { fired: (params: unknown) => void; dropped: (params: unknown) => void };
   };
+  let moves = true;
+  internals.applyBeatOps = () => moves;
   const fired: unknown[] = [];
   internals._beatMarks.fired = (params: unknown) => {
     fired.push(params);
@@ -52,7 +55,16 @@ async function setup() {
   const pend = (params: unknown) => {
     (overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
   };
-  return { ui: internals, fired, dropped, frame, pend };
+  return {
+    ui: internals,
+    fired,
+    dropped,
+    frame,
+    pend,
+    still: () => {
+      moves = false;
+    },
+  };
 }
 
 describe("an animation started while a beat is prepared waits for the beat to fire (I-3292)", () => {
@@ -152,6 +164,18 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([first]);
     t.frame(1020);
     expect(t.fired).toEqual([first, second]);
+  });
+
+  test("a beat that starts no layout motion fires at the end of the task that prepares it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    t.still();
+    const timers = vi.getTimerCount();
+    const params = { messages: [] };
+    t.ui.applyBeat(params, [], new Map());
+    expect(t.fired).toEqual([params]);
+    expect(t.ui.busy()).toBe(false);
+    expect(vi.getTimerCount()).toBe(timers);
   });
 
   test("a message outside any beat fires a prepared beat before it runs", async () => {
