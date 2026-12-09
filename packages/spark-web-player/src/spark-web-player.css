@@ -140,13 +140,17 @@ spark-web-player .synth-inspector canvas {
   color: var(--accent, LinkText);
 }
 
+spark-web-player .synth-tracks {
+  --synth-track-gutter: 3.625rem;
+}
+
 spark-web-player .synth-track-plots {
   gap: 2px;
 }
 
 spark-web-player .synth-track {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
+  grid-template-columns: calc(var(--synth-track-gutter) - 0.375rem) minmax(0, 1fr);
   align-items: stretch;
   column-gap: 0.375rem;
 }
@@ -196,7 +200,7 @@ spark-web-player .synth-tracks[data-panning] * {
 
 spark-web-player .synth-time-axis {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: calc(var(--synth-track-gutter) - 0.375rem) minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-areas: "scales start view end";
   align-items: center;
   column-gap: 0.375rem;
@@ -468,7 +472,7 @@ spark-web-player .synth-keys[data-disabled] .synth-key {
 
 spark-web-player .synth-status {
   position: absolute;
-  inset: auto 0 0;
+  inset: auto 0 0 var(--synth-track-gutter);
   display: block;
   max-height: 100%;
   margin: 0;
@@ -482,7 +486,7 @@ spark-web-player .synth-status {
 }
 
 spark-web-player .synth-track-plots:not(:has(canvas)) .synth-status {
-  inset: 0;
+  inset: 0 0 0 var(--synth-track-gutter);
   display: flex;
   justify-content: safe center;
   background: none;
@@ -517,6 +521,11 @@ spark-web-player .synth-inspector-fields {
 
 spark-web-player .synth-inspector-fields * {
   touch-action: pan-y;
+}
+
+spark-web-player .synth-inspector-fields .synth-keys,
+spark-web-player .synth-inspector-fields .synth-keys * {
+  touch-action: none;
 }
 
 spark-web-player .synth-group {

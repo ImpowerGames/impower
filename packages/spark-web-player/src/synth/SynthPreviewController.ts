@@ -277,7 +277,11 @@ export class SynthPreviewController extends DefinitionPreviewController<SynthTar
       gain.gain.linearRampToValueAtTime(0, now + REPLACE_FADE);
       source.stop(now + REPLACE_FADE);
     } catch {
-      source.stop();
+      try {
+        source.stop();
+      } catch (error) {
+        console.warn("Could not stop the replaced audition", error);
+      }
       source.disconnect();
       gain.disconnect();
     }
@@ -296,10 +300,16 @@ export class SynthPreviewController extends DefinitionPreviewController<SynthTar
     const { notes } = this.noteRenders;
     let rendering = notes.get(frequency);
     if (!rendering) {
-      rendering = this.host.render(pitchedSynth(synth, frequency) as unknown as Synth, sampleRate).catch((error) => {
-        console.warn("Could not render the tried note", error);
-        return undefined;
-      });
+      const pending: Promise<RenderSynthResult | undefined> = this.host.render(pitchedSynth(synth, frequency) as unknown as Synth, sampleRate)
+        .catch((error) => {
+          console.warn("Could not render the tried note", error);
+          return undefined;
+        })
+        .then((audio) => {
+          if (!audio && notes.get(frequency) === pending) notes.delete(frequency);
+          return audio;
+        });
+      rendering = pending;
       notes.set(frequency, rendering);
       if (notes.size > NOTE_RENDER_LIMIT) notes.delete(notes.keys().next().value!);
     }

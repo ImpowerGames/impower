@@ -23,6 +23,7 @@ interface PitchRange {
 
 const ZOOM_STEP = 2;
 const PAN_STEP = 0.5;
+const LINE_PIXELS = 16;
 
 export function pitchRangeOf(pitch: ArrayLike<number>): PitchRange | undefined {
   let low = Infinity;
@@ -172,29 +173,34 @@ export function SynthTracks({
   const range = audio ? pitchRangeOf(audio.pitch) : undefined;
   const duration = audio ? audio.samples.length / audio.sampleRate : 0;
 
+  const plotBox = () => {
+    const plot = plotsRef.current?.querySelector(".synth-track-plot")?.getBoundingClientRect();
+    return { left: plot?.left ?? 0, width: Math.max(1, plot?.width ?? 1) };
+  };
+
   useEffect(() => {
     const plots = plotsRef.current;
     if (!plots) return;
     const onWheel = (event: WheelEvent) => {
       if (!audio || event.deltaY === 0) return;
       event.preventDefault();
-      const { left, width } = plots.getBoundingClientRect();
-      const anchor = Math.min(1, Math.max(0, (event.clientX - left) / Math.max(1, width)));
-      change((current) => zoomWindow(current, 2 ** (-event.deltaY / 240), anchor));
+      const { left, width } = plotBox();
+      const anchor = Math.min(1, Math.max(0, (event.clientX - left) / width));
+      const pixels = event.deltaY * (event.deltaMode === 1 ? LINE_PIXELS : event.deltaMode === 2 ? width : 1);
+      change((current) => zoomWindow(current, 2 ** (-pixels / 240), anchor));
     };
     plots.addEventListener("wheel", onWheel, { passive: false });
     return () => plots.removeEventListener("wheel", onWheel);
   }, [audio != null]);
 
-  const widthOf = () => Math.max(1, plotsRef.current?.getBoundingClientRect().width ?? 1);
-  const leftOf = () => plotsRef.current?.getBoundingClientRect().left ?? 0;
   const restart = () => {
     const state = gesture.current;
     state.origin = latest.current.window;
     const xs = Array.from(state.pointers.values());
     state.anchorX = xs.reduce((sum, x) => sum + x, 0) / Math.max(1, xs.length);
-    state.distance = xs.length >= 2 ? Math.abs(xs[0]! - xs[1]!) : undefined;
-    state.anchor = (state.anchorX - leftOf()) / widthOf();
+    state.distance = xs.length >= 2 ? Math.max(1, Math.abs(xs[0]! - xs[1]!)) : undefined;
+    const { left, width } = plotBox();
+    state.anchor = Math.min(1, Math.max(0, (state.anchorX - left) / width));
   };
   const end = (event: PointerEvent) => {
     const state = gesture.current;
@@ -223,6 +229,7 @@ export function SynthTracks({
           if (!audio || state.pointers.size >= 2) return;
           if (event.pointerType === "mouse" && event.button !== 0) return;
           if (state.pointers.size === 0 && !event.isPrimary) return;
+          if (!(event.target as Element).closest?.(".synth-track-plot")) return;
           if (!zoomed && event.pointerType !== "touch") return;
           state.pointers.set(event.pointerId, event.clientX);
           restart();
@@ -235,7 +242,7 @@ export function SynthTracks({
           state.pointers.set(event.pointerId, event.clientX);
           const xs = Array.from(state.pointers.values());
           const center = xs.reduce((sum, x) => sum + x, 0) / xs.length;
-          const shift = -(center - (state.anchorX ?? center)) / widthOf();
+          const shift = -(center - (state.anchorX ?? center)) / plotBox().width;
           if (xs.length >= 2 && state.distance) {
             const distance = Math.max(1, Math.abs(xs[0]! - xs[1]!));
             const pinched = zoomWindow(state.origin, distance / state.distance, state.anchor ?? 0.5);

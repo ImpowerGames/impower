@@ -6,7 +6,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { setField, type DefinitionChange } from "../src/inspector/fieldOperations";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
-import type { SynthPreviewState } from "../src/synth/SynthPreviewController";
+import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { repeatInterval } from "../src/synth/syllableCadence";
 import { columnExtrema, FULL_WINDOW, panWindow, zoomWindow } from "../src/synth/trackView";
 import { setup, uri } from "./synthFieldHarness";
@@ -139,16 +139,43 @@ describe("Wave, Volume and Pitch over one time window", () => {
     const { query, click } = mount();
     const figure = query(".synth-tracks");
     const plots = query(".synth-track-plots");
-    act(() => { plots.dispatchEvent(pointer("pointerdown")); });
+    const plot = query(".synth-track-plot");
+    act(() => { plot.dispatchEvent(pointer("pointerdown")); });
     expect(figure.hasAttribute("data-panning")).toBe(false);
     click("Zoom in");
     expect(figure.hasAttribute("data-zoomed")).toBe(true);
     for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      act(() => { plots.dispatchEvent(pointer("pointerdown", { x: 50 })); });
+      act(() => { plot.dispatchEvent(pointer("pointerdown", { x: 50 })); });
       expect(figure.hasAttribute("data-panning")).toBe(true);
       act(() => { plots.dispatchEvent(pointer(end, { x: 50 })); });
       expect(figure.hasAttribute("data-panning")).toBe(false);
     }
+    act(() => { query(".synth-track-label").dispatchEvent(pointer("pointerdown", { x: 10 })); });
+    expect(figure.hasAttribute("data-panning")).toBe(false);
+  });
+
+  it("anchors the wheel, drag and pinch on the plot column, not the label gutter", () => {
+    const { query, times, click } = mount();
+    const plots = query(".synth-track-plots");
+    const plot = query(".synth-track-plot");
+    const box = (left: number, width: number) => () => ({ left, width, top: 0, height: 30, right: left + width, bottom: 30, x: left, y: 0, toJSON() {} }) as DOMRect;
+    plots.getBoundingClientRect = box(0, 400);
+    for (const element of container!.querySelectorAll<HTMLElement>(".synth-track-plot")) element.getBoundingClientRect = box(100, 300);
+    act(() => { plots.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -240, deltaMode: 0, clientX: 100 })); });
+    expect(query("output").textContent).toBe("2×");
+    expect(times()).toEqual(["0 ms", "50 ms"]);
+    act(() => { plots.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -15, deltaMode: 1, clientX: 400 })); });
+    expect(query("output").textContent).toBe("4×");
+    expect(times()).toEqual(["25 ms", "50 ms"]);
+    act(() => { plot.dispatchEvent(pointer("pointerdown", { x: 250 })); });
+    act(() => { plots.dispatchEvent(pointer("pointermove", { x: 175 })); });
+    act(() => { plots.dispatchEvent(pointer("pointerup", { x: 175, buttons: 0 })); });
+    expect(times()).toEqual(["31.3 ms", "56.3 ms"]);
+    while (!query<HTMLButtonElement>('[aria-label="Zoom out"]').disabled) click("Zoom out");
+    act(() => { plot.dispatchEvent(pointer("pointerdown", { id: 1, x: 250, kind: "touch" })); });
+    act(() => { plot.dispatchEvent(pointer("pointerdown", { id: 2, x: 250, y: 20, kind: "touch" })); });
+    act(() => { plots.dispatchEvent(pointer("pointermove", { id: 2, x: 290, y: 20, kind: "touch" })); });
+    expect(query("output").textContent).not.toBe("1×");
   });
 });
 
@@ -257,6 +284,68 @@ describe("hold Play to repeat at the dialogue syllable spacing", () => {
 });
 
 describe("the preview controller for tried notes", () => {
+  it("fades a replaced note out over 5 ms, retries a note whose render failed and survives a source that cannot stop", async () => {
+    const ramps: number[][] = [];
+    const stops: unknown[][] = [];
+    let broken = false;
+    const context = {
+      state: "running",
+      sampleRate: 48_000,
+      currentTime: 2,
+      resume: async () => {},
+      createBuffer: () => ({ copyToChannel() {} }),
+      createBufferSource: () => ({
+        context,
+        start() {},
+        stop: (...args: unknown[]) => {
+          if (broken) throw new Error("InvalidStateError");
+          stops.push(args);
+        },
+        connect: () => ({ connect() {} }),
+        disconnect() {},
+      }),
+      createGain: () => ({
+        gain: {
+          value: 0.5,
+          cancelScheduledValues() {},
+          setValueAtTime() {},
+          linearRampToValueAtTime: (value: number, at: number) => {
+            if (broken) throw new Error("InvalidStateError");
+            ramps.push([value, at]);
+          },
+        },
+        disconnect() {},
+      }),
+      destination: {},
+    };
+    const failing = new Set([277.18]);
+    const rendered: number[] = [];
+    const controller = new SynthPreviewController({
+      lookup: async () => ({ uri, version: 1, name: "coin", parent: "synth", declarationId: 1, range, synth: { envelope: voice, pitch: { frequency: 440 } } }),
+      eligible: () => true,
+      render: async (synth, sampleRate) => {
+        const frequency = synth.pitch.frequency;
+        rendered.push(frequency);
+        if (failing.delete(frequency)) throw new Error("worker hiccup");
+        return { samples: Float32Array.of(0, 1), sampleRate, envelope: [0, 1], pitch: [frequency, frequency] };
+      },
+      context: () => context as unknown as AudioContext,
+      sampleRate: () => 48_000,
+      change() {},
+    });
+    await controller.select({ uri, line: 4 });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await controller.playNote(277.18)).toBe(false);
+    expect(await controller.playNote(277.18)).toBe(true);
+    expect(rendered.filter((frequency) => frequency === 277.18)).toHaveLength(2);
+    expect(await controller.playNote(293.66)).toBe(true);
+    expect(ramps).toEqual([[0, 2.005]]);
+    expect(stops).toEqual([[2.005]]);
+    broken = true;
+    expect(await controller.playNote(311.13)).toBe(true);
+    warn.mockRestore();
+  });
+
   it("renders the tried pitch, plays it without touching the source, and replaces a rapid retrigger", async () => {
     const { controller, render: renderSynth, played, applied, stop, state } = setup();
     await controller.select({ uri, line: 4 });
