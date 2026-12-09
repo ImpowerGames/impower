@@ -10,6 +10,7 @@ import {
   ConstValue,
   JUMP_DECISION,
   Op,
+  TABLE_SPREAD,
   flagsOf,
 } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -522,7 +523,10 @@ describe("one instruction at a time", () => {
     ]);
   });
 
-  it("MakeTable spreads a multiple value in the last pair over the keys that follow", () => {
+  it.each([
+    ["with the spread flag spreads a multiple value in the last pair over the keys that follow", TABLE_SPREAD, "MakeTable 2 spread", "{1=10,2=20,3=30}"],
+    ["without the spread flag keeps the first of a multiple value in the last pair", 0, "MakeTable 2", "{1=10,2=20}"],
+  ])("MakeTable %s", (_name, flags, instruction, made) => {
     const steps = traceHandWritten((e) => {
       e.emit(Op.Int, 1);
       e.emit(Op.Int, 10);
@@ -530,12 +534,12 @@ describe("one instruction at a time", () => {
       e.emit(Op.Int, 20);
       e.emit(Op.Int, 30);
       e.emit(Op.Pack, 2);
-      e.emit(Op.MakeTable, 2);
+      e.emit(Op.MakeTable, 2, 0, flags);
     });
-    const { before, after } = around(steps, "MakeTable 2");
+    const { before, after } = around(steps, instruction);
     expect([before.stack, after.stack]).toEqual([
       ["1", "10", "2", "(20,30)"],
-      ["{1=10,2=20,3=30}"],
+      [made],
     ]);
   });
 
@@ -1099,7 +1103,7 @@ describe("the constructs a compile builds", () => {
     const table = root.flowNamed("start")!.arrays.chunks[0]!;
     const makes = [...reader.instructions(table)].filter(({ op }) => op === Op.MakeTable);
     expect(makes.map(({ offset }) => describeInstruction(table, offset, root.table))).toEqual([
-      `MakeTable ${pairs}`,
+      `MakeTable ${pairs} spread`,
     ]);
     expect(storyBeats(new ProgramStory(root)).beats.map((b) => b.text)).toEqual([
       `Size ${pairs} last ${pairs}.\n`,

@@ -79,6 +79,8 @@ function writerAccountingChecks() {
     const other = withMain(red, [{ ...ownMerge, mergeCommit: "a".repeat(40), evidence: "PR #2400 reads back merged" }]);
     assert.deepEqual([other.main?.action, other.main?.owned], ["hold-merges", false], "a red main on another run's merge is no action for this run, which holds its merges");
     assert.match(other.main.reason, /do not wait on the maintainer/);
+    assert.match(other.main.reason, /hold only this run's merges, which the gate refuses unless one is a repair; dispatch, answer writers and decide checkpoints as on a green main, pause no writer for it/, "another run's red holds the merges and nothing before them");
+    assert.equal(run.mainVerdict([{ id: 1, headSha: redSha, status: "completed", conclusion: "failure", createdAt: "2026-11-04T10:00:00Z" }]).createdAt, "2026-11-04T10:00:00Z", "the verdict carries when the decided run was created, which is when its commit reached main");
     assert.ok(!other.remaining.some((line) => /main is red/.test(line)), "another run's red adds no remaining work");
     assert.equal(withMain({ verdict: "none", reason: "no completed, uncancelled push run of Test Suite on main" }, [ownMerge]).main, undefined, "a pending run on newer main is no action");
     assert.equal(withMain({ verdict: "green", head: redSha, run: 2 }, [ownMerge]).main, undefined, "a green main is no action");

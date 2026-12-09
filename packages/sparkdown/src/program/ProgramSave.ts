@@ -1107,7 +1107,10 @@ class FormPlacer {
     } else if (Array.isArray(a)) {
       const [written, layout, unwritten = 0] = a;
       const offset = codeOffset(chunk, this.root.table.strings, { written, unwritten });
-      if (layoutOf(chunk) === layout && written <= codeWords(chunk)) {
+      if (
+        layoutOf(chunk) === layout &&
+        written <= writtenOffset(chunk, this.root.table.strings, codeWords(chunk)).written
+      ) {
         position = { sequence, entry, offset };
       } else {
         position = { sequence, entry: entry + 1, offset: 0 };

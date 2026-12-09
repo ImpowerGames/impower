@@ -799,7 +799,7 @@ export function mainVerdict(runs) {
   const decided = sorted.find((r) => String(r.status).toLowerCase() === "completed" && !["cancelled", "skipped"].includes(String(r.conclusion).toLowerCase()));
   if (!decided) return { verdict: "none", reason: sorted.length ? `no completed, uncancelled push run of ${MAIN_WORKFLOW} on ${MAIN_BRANCH}` : `no push run of ${MAIN_WORKFLOW} on ${MAIN_BRANCH}` };
   const green = GREEN_RUN.has(String(decided.conclusion).toUpperCase());
-  return { verdict: green ? "green" : "red", head: decided.headSha ?? null, run: decided.id ?? null, conclusion: decided.conclusion ?? null, url: decided.url ?? null };
+  return { verdict: green ? "green" : "red", head: decided.headSha ?? null, run: decided.id ?? null, conclusion: decided.conclusion ?? null, url: decided.url ?? null, createdAt: decided.createdAt ?? null };
 }
 const firstLine = (error) => String(error.stderr || error.message).trim().split("\n")[0];
 export function failedJobsOf(client, run) {
@@ -825,7 +825,7 @@ export function redMain(record, mainCi, snapshot = null) {
   const run = `${MAIN_WORKFLOW} push run ${mainCi.run} on ${mainCi.head}${mainCi.url ? ` (${mainCi.url})` : ""}, failing jobs: ${jobs}`;
   const fix = merge ? repairCandidates(snapshot, mainCi.failedJobs) : [];
   const named = fix.length ? `; open PRs in this run whose checks pass every failing job, to confirm with the gate: ${fix.map((f) => `#${f.pr} for #${f.ticket}`).join(", ")}` : "; no open PR in this run passes every failing job yet";
-  if (!merge) return { action: "hold-merges", owned: false, run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, failedJobs: mainCi.failedJobs ?? null, reason: `${MAIN_BRANCH} is red at a commit this run did not merge (${run}); hold this run's merges except a repair the gate admits, and do not wait on the maintainer: the coordinator whose run merged it owns the fix` };
+  if (!merge) return { action: "hold-merges", owned: false, run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, failedJobs: mainCi.failedJobs ?? null, reason: `${MAIN_BRANCH} is red at a commit this run did not merge (${run}); hold only this run's merges, which the gate refuses unless one is a repair; dispatch, answer writers and decide checkpoints as on a green ${MAIN_BRANCH}, pause no writer for it and do not wait on the maintainer: the coordinator whose run merged it owns the fix` };
   return { action: "repair-main", owned: true, run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, failedJobs: mainCi.failedJobs ?? null, merge: { operation: merge.id, ticket: merge.ticket ?? null, pr: merge.pr ?? null }, fix, reason: `${MAIN_BRANCH} is red at ${short9(mainCi.head)}, this run's merge of PR #${merge.pr} for #${merge.ticket} (${run}); before any ticket action, find or dispatch the fix (an open ticket or PR that repairs the failing jobs, a revert of that merge, or a new ticket), merge it as soon as it is reviewed and green, and message every other coordinator on the machine${named}` };
 }
 const short9 = (sha) => String(sha ?? "none").slice(0, 9);
