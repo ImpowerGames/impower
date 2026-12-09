@@ -1381,4 +1381,68 @@ await check("an upper slot rolls back its owned publication when the pool marker
   }
 });
 
+for (const freeMb of [8192, 1024]) await check(`unit reports its slow first memory sample at expiry (${freeMb} MB)`, async () => {
+  const root = path.join(scratch, `late-unit-memory-${freeMb}`), config = options(root);
+  const holder = acquire("owner", config), clock = boundaryClock(80, 0);
+  try {
+    await assert.rejects(waitForUnit(holder, { ...config, deadline: clock.deadline,
+      memory: () => { clock.expire(); return freeMb; },
+      census: () => assert.fail("expired memory sample must skip census"),
+    }), freeMb === 8192 ? /Unit admission deadline elapsed during resource sampling/ : /Free memory 1024 MB/);
+  } finally { clock.restore(); holder.release(); }
+});
+
+await check("bounded classification skips uptime after the owner observation reaches expiry", async () => {
+  const root = path.join(scratch, "late-classification-uptime"), config = options(root);
+  fs.mkdirSync(root);
+  const slot = path.join(root, "reservation.json"), pid = 800001;
+  const bytes = JSON.stringify({ version: 2, token: "peer", owner: { pid, start: "gone" }, run: "before reboot", phase: "running", heldUptime: 50 });
+  fs.writeFileSync(slot, bytes);
+  const clock = boundaryClock(80, 0);
+  let samples = 0;
+  try {
+    await assert.rejects(acquireWaiting("late uptime", { ...config, waitMs: 80,
+      identify: value => { if (value === pid) clock.expire(); return config.identify(value); },
+      uptime: () => { samples++; return 30; },
+    }), /observed reservation for before reboot in slot 1/);
+    assert.equal(samples, 0);
+    assert.equal(fs.readFileSync(slot, "utf8"), bytes);
+  } finally { clock.restore(); }
+});
+
+for (const operation of ["publication authentication", "guard removal"]) {
+  await check(`completed owned work prevents a late retry of ${operation}`, async () => {
+    const root = path.join(scratch, `late-owned-${operation}`), config = options(root);
+    const slot = path.join(root, "reservation.json"), guard = path.join(root, "guard.json");
+    const auth = operation === "publication authentication", holder = auth ? null : acquire("owner", config);
+    const rename = fs.renameSync, stat = fs.lstatSync, unlink = fs.unlinkSync;
+    let published = false, attempts = 0;
+    try {
+      await withReservationClock(async advance => {
+        fs.renameSync = (from, to) => {
+          const result = rename(from, to);
+          if (to === slot) published = true;
+          return result;
+        };
+        fs.lstatSync = (file, ...args) => {
+          if (auth && file === slot && published && attempts++ === 0) { advance(79); throw fault("EBUSY"); }
+          return stat(file, ...args);
+        };
+        fs.unlinkSync = file => {
+          if (!auth && file === guard && attempts++ === 0) { advance(14999); throw fault("EBUSY"); }
+          return unlink(file);
+        };
+        if (auth) await assert.rejects(acquireWaiting("owner", { ...config, waitMs: 80 }), /EBUSY/);
+        else assert.throws(() => holder.release(), /EBUSY/);
+        assert.equal(attempts, 1);
+        assert.equal(fs.existsSync(slot), auth);
+        assert.equal(fs.existsSync(guard), !auth);
+      });
+    } finally {
+      fs.renameSync = rename; fs.lstatSync = stat; fs.unlinkSync = unlink;
+      if (fs.existsSync(guard)) fs.unlinkSync(guard);
+    }
+  });
+}
+
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));

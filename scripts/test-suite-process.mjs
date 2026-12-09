@@ -61,7 +61,7 @@ export function atomic(file, value, { admissionRoot, deadline: callerDeadline, w
       try { fs.closeSync(fd); }
       catch (error) { throw Object.assign(error, { reservationRetryUnsafe: true }); }
     }
-    const deadline = Date.now() + 1000;
+    const retry = cutoff(Date.now() + 1000);
     for (;;) {
       work?.check();
       try { fs.renameSync(temp, file); published = true; return identity; }
@@ -81,8 +81,7 @@ export function atomic(file, value, { admissionRoot, deadline: callerDeadline, w
           }
           throw admissionFailure(admissionRoot, error, callerDeadline, work);
         }
-        if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code) || Date.now() >= deadline) throw error;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+        if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code) || !waitForFileRetry(retry, 20)) throw error;
       }
     }
   } finally {
@@ -114,6 +113,7 @@ const sameFile = (current, identity) => current.isFile() && identity?.isFile() &
   && (process.platform === "win32" || current.dev === identity.dev);
 
 function publishedIdentity(file, expected, token, deadline) {
+  const retry = cutoff(deadline);
   for (;;) {
     try {
       const current = fs.lstatSync(file, { bigint: true });
@@ -122,8 +122,7 @@ function publishedIdentity(file, expected, token, deadline) {
         || !sameFile(fs.lstatSync(file, { bigint: true }), current)) throw new Error("Reservation ownership changed");
       return current;
     } catch (error) {
-      if (!transientFileError(error) || error.code === "ENOENT" || Date.now() >= deadline) throw error;
-      Atomics.wait(sleeper, 0, 0, 10);
+      if (!transientFileError(error) || error.code === "ENOENT" || !waitForFileRetry(retry)) throw error;
     }
   }
 }
@@ -135,7 +134,7 @@ function stillOwned(file, identity) {
 
 function removeGuard(file, identity, waitMs = guardWaitMs) {
   if (!identity) throw new Error(`Reservation guard identity unavailable at ${file}; preserve it for inspection`);
-  const deadline = Date.now() + waitMs;
+  const retry = cutoff(Date.now() + waitMs);
   for (;;) {
     try { unlinkOwned(file, identity); return; }
     catch (error) {
@@ -145,8 +144,7 @@ function removeGuard(file, identity, waitMs = guardWaitMs) {
         catch (inspection) { if (inspection.code === "ENOENT") return;throw inspection; }
         if (!sameFile(current, identity)) throw new Error(`Private reservation file ownership changed at ${file}; preserve it for inspection`);
       }
-      if (!transientFileError(error) || Date.now() >= deadline) throw error;
-      Atomics.wait(sleeper, 0, 0, 10);
+      if (!transientFileError(error) || !waitForFileRetry(retry)) throw error;
     }
   }
 }
@@ -174,6 +172,12 @@ function cutoff(deadline = Infinity, onExpiry = admissionExpiry) {
     },
     limit(otherDeadline) { return cutoff(Math.min(deadline, otherDeadline), onExpiry); },
   };
+}
+
+function waitForFileRetry(retry, delay = 10) {
+  if (retry.expired()) return false;
+  Atomics.wait(sleeper, 0, 0, guardRetryDelay(delay, retry));
+  return !retry.expired();
 }
 
 function waitBudget(deadline, began = Date.now()) {
@@ -342,7 +346,7 @@ export function reservationState(record, identify = processIdentity, { uptime = 
     if (same(original, current)) return "running";
   }
   if (record.version === 2) {
-    const preBoot = () => Number.isFinite(record.heldUptime) && uptime() < record.heldUptime;
+    const preBoot = () => Number.isFinite(record.heldUptime) && observe(uptime) < record.heldUptime;
     try {
       const expected = boundSupervision(record);
       if (!expected) return record.phase === "reserved" && !record.child && !record.root || preBoot() ? "interrupted" : "unknown";
@@ -488,12 +492,12 @@ function publishOwned(root, file, checkCutoff, deadline) {
 const leftCreating = new Set();
 let exitRetry = false;
 function removeCreating(temp, retryMs = 1000) {
-  const deadline = Date.now() + retryMs;
+  const retry = cutoff(Date.now() + retryMs);
   for (;;) {
     try { fs.unlinkSync(temp); leftCreating.delete(temp); return; }
     catch (error) {
       if (error.code === "ENOENT") { leftCreating.delete(temp); return; }
-      if (!["EPERM", "EBUSY", "EACCES"].includes(error.code) || Date.now() >= deadline) {
+      if (!["EPERM", "EBUSY", "EACCES"].includes(error.code) || !waitForFileRetry(retry)) {
         if (!exitRetry) {
           exitRetry = true;
           process.once("exit", () => { for (const file of [...leftCreating]) removeCreating(file, 0); });
@@ -501,7 +505,6 @@ function removeCreating(temp, retryMs = 1000) {
         leftCreating.add(temp);
         return;
       }
-      Atomics.wait(sleeper, 0, 0, 10);
     }
   }
 }
@@ -1067,10 +1070,12 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
   const { work, retry } = waitBudget(deadline);
   let blocker;
   const unitExpiry = () => blocker ?? new Error("Unit admission deadline elapsed during resource sampling");
+  const memoryBlocker = freeMb => new Error(`Free memory ${freeMb} MB is below the ${floorMb} MB floor`);
   for (;;) {
     (blocker ? retry : work).check(unitExpiry);
     const freeMb = memory();
     if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
+    work.check(() => freeMb < floorMb ? memoryBlocker(freeMb) : unitExpiry());
     let foreign;
     try {
       foreign = guarded(root, (_file, checkCutoff) => {
@@ -1104,8 +1109,7 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
       work.check(unitExpiry);
       return { freeMb };
     }
-    const message = freeMb < floorMb ? `Free memory ${freeMb} MB is below the ${floorMb} MB floor` : `Vitest processes still present: ${foreign.join(", ")}`;
-    blocker = new Error(message);
+    blocker = freeMb < floorMb ? memoryBlocker(freeMb) : new Error(`Vitest processes still present: ${foreign.join(", ")}`);
     retry.check(() => blocker);
     onWait({ waiting: freeMb < floorMb ? "memory" : "vitest processes", freeMb, floorMb, ...(foreign.length ? { pids: foreign } : {}) });
     await pause(pollMs, retry);
