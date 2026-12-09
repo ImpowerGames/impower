@@ -1,5 +1,6 @@
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import type {
+  Beat,
   Diagnostic,
   RunResult as VmRunResult,
   SnapshotId,
@@ -384,10 +385,28 @@ const traceStep = (trace: LevelZeroTrace, address: ProgramAddress) => {
   trace.last = chunk;
 };
 
+const RELEASE_BATCH = 64;
+
 export class SearchStates {
   protected readonly _held = new Map<SnapshotId, number>();
 
+  protected readonly _releasing: SnapshotId[] = [];
+
   constructor(protected readonly _vm: Vm) {}
+
+  protected release(state: SearchState): void {
+    this._releasing.push(state);
+    if (this._releasing.length >= Math.max(RELEASE_BATCH, this._held.size)) {
+      this.flush();
+    }
+  }
+
+  protected flush(): void {
+    for (const state of this._releasing) {
+      this._vm.releaseSnapshot(state);
+    }
+    this._releasing.length = 0;
+  }
 
   fork(): { state: SearchState; key: string } {
     const state = this._vm.capture("delta");
@@ -412,13 +431,13 @@ export class SearchStates {
       return;
     }
     this._held.delete(state);
-    this._vm.releaseSnapshot(state);
+    this.release(state);
   }
 
   settle(state: SearchState): void {
     if (this._held.get(state) === 0) {
       this._held.delete(state);
-      this._vm.releaseSnapshot(state);
+      this.release(state);
     }
   }
 
@@ -435,6 +454,7 @@ export class SearchStates {
   }
 
   releaseAll(): void {
+    this.flush();
     for (const state of this._held.keys()) {
       this._vm.releaseSnapshot(state);
     }
@@ -873,11 +893,19 @@ const planRouteFaithful = (
     const defer = (forced: number, notTaken: NotTaken) => {
       const key = notTakenKey(notTaken);
       if (forced > level.index) {
+        const replaced = level.notTaken.get(key);
+        if (replaced) {
+          states.drop(replaced.state);
+        }
         level.notTaken.delete(key);
         level.notTaken.set(key, notTaken);
         return;
       }
       const visit = ++visits;
+      const superseded = joining.get(key);
+      if (superseded) {
+        states.drop(superseded.notTaken.state);
+      }
       joining.set(key, { visit, notTaken });
       queue.push(() => {
         const latest = joining.get(key);
@@ -1008,7 +1036,9 @@ const planRouteFaithful = (
       if (store && budget.trace && level === levelZero && !found.length) {
         const trace = budget.trace;
         budget.trace = undefined;
-        const snapshots = [...level.notTaken.values()].map((notTaken) => notTaken.state);
+        const snapshots = budget.cut
+          ? []
+          : [...level.notTaken.values()].map((notTaken) => notTaken.state);
         states.hand(snapshots);
         store.keep({
           key,
@@ -1239,7 +1269,8 @@ const runUntilDecisionOrBranch = (
     }
     if (work >= turnEnd) {
       const fork = states.fork();
-      branches.push({ ...nodeAt(fork.state, mark(), pendingVerdicts()), continued: true });
+      const sliced = nodeAt(fork.state, mark(), pendingVerdicts());
+      branches.push(standingPassed ? sliced : { ...sliced, continued: true });
       terminal = true;
       break;
     }
@@ -1252,7 +1283,7 @@ const runUntilDecisionOrBranch = (
       }
     }
 
-    const allowed = Math.max(
+    const limit = Math.max(
       1,
       work < 0
         ? budget.stepsRemaining
@@ -1260,19 +1291,17 @@ const runUntilDecisionOrBranch = (
             budget.stepsRemaining,
             faithfulBudget.steps - work,
             faithfulBudget.total - budget.decided,
-            turnEnd - work,
           ),
     );
-    const limit = Math.max(1, budget.stepsRemaining);
     const run = runSearch(vm, {
-      steps: allowed,
+      steps: Math.min(limit, Math.max(1, turnEnd - work)) + 1,
       limit,
       target,
       within: search.within,
       tunnelAtBase: search.tunnelAtBase,
     });
     const overran = overranBy(run, limit);
-    for (const error of searchErrorsOf(run, overran)) {
+    for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {
       noteSearchError(search.raisedErrors, error);
     }
     const addresses = searchedAddresses(run, limit, overran);
@@ -1558,8 +1587,13 @@ export const runAhead = (vm: Vm, options: RunAheadOptions = {}): RunAhead => {
     firstError
       ? { kind: "error", message: firstError.message, at: firstError.address }
       : null;
+  const shows = (beat: Beat | null): boolean =>
+    beat !== null && (beat.text !== "" || beat.display.length > 0);
   for (;;) {
-    const allowed = Math.max(1, maxSteps - spent);
+    if (spent >= maxSteps) {
+      return { kind: "unknown" };
+    }
+    const allowed = maxSteps - spent;
     const run = vm.run({
       steps: allowed,
       callbackSteps: allowed,
@@ -1576,7 +1610,7 @@ export const runAhead = (vm: Vm, options: RunAheadOptions = {}): RunAhead => {
     firstError ??= run.diagnostics.find((d) => d.severity === "error") ?? null;
     const stop = run.stop;
     if (stop.kind === "beat") {
-      if (stop.beat.text || stop.beat.display.length > 0) {
+      if (shows(stop.beat)) {
         return { kind: "beat" };
       }
       const stopped = failed();
@@ -1598,6 +1632,9 @@ export const runAhead = (vm: Vm, options: RunAheadOptions = {}): RunAhead => {
       );
     }
     if (stop.kind === "ended") {
+      if (shows(stop.last)) {
+        return { kind: "beat" };
+      }
       if (stop.ending === "error") {
         return failed() ?? { kind: "error", message: null, at: null };
       }
@@ -1607,9 +1644,6 @@ export const runAhead = (vm: Vm, options: RunAheadOptions = {}): RunAhead => {
     const stopped = failed();
     if (stopped) {
       return stopped;
-    }
-    if (spent >= maxSteps) {
-      return { kind: "unknown" };
     }
   }
 };

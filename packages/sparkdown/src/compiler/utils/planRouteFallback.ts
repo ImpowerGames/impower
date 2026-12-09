@@ -290,14 +290,14 @@ const runUntilDecisionOrBranch = (
 
     const limit = Math.max(1, budget.stepsRemaining);
     const run = runSearch(vm, {
-      steps: limit,
+      steps: limit + 1,
       limit,
       target,
       within: search.within,
       tunnelAtBase: search.tunnelAtBase,
     });
     const overran = overranBy(run, limit);
-    for (const error of searchErrorsOf(run, overran)) {
+    for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {
       noteSearchError(search.raisedErrors, error);
     }
     const addresses = searchedAddresses(run, limit, overran);

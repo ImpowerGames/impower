@@ -5,6 +5,7 @@ import {
   runAhead,
   showsBeatAhead,
 } from "../../src/compiler/utils/planRoute";
+import type { RunOptions, Vm } from "../../src/vm";
 
 const URI = "inmemory:///main.sd";
 
@@ -83,6 +84,30 @@ describe("running ahead from a line answers how the run ends", () => {
     const ahead = runAhead(vm, { callDepthLimit: 50 });
     expect(ahead).toMatchObject({ kind: "error", message: callDepthExceededMessage(50) });
     expect(lineOf(root, (ahead as { at: number | null }).at)).not.toBeNull();
+  });
+
+  test("a run of lines that show nothing is not known past the step limit", () => {
+    let runs = 0;
+    const vm = {
+      run: (options: RunOptions) => {
+        runs += 1;
+        if (runs > 100) {
+          throw new Error("ran on past the step limit");
+        }
+        return {
+          stop: { kind: "beat", beat: { text: "", styledText: "", tags: [], display: [] } },
+          standing: { previous: null },
+          steps: Math.min(10, options.steps ?? 10),
+          diagnostics: [],
+          breaks: [],
+          conditions: [],
+          executed: [],
+          beatAddresses: [],
+        };
+      },
+    } as unknown as Vm;
+    expect(runAhead(vm, { maxSteps: 50 })).toEqual({ kind: "unknown" });
+    expect(runs).toBe(5);
   });
 
   test("a run the step limit cuts off is not known", () => {
