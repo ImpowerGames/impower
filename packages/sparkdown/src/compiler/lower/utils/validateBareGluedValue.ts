@@ -46,8 +46,19 @@ function skipSpaces(node: SyntaxNode | null, forward: boolean, ctx: LowerContext
   return at;
 }
 
+function closesWithMark(span: SyntaxNode): boolean {
+  for (let end = span.lastChild; end; end = end.lastChild) {
+    if (end.name === "SpanCloseMark") return true;
+  }
+  return false;
+}
+
+function isSignedValue(node: SyntaxNode): boolean {
+  return node.name === "Strikethrough" && !closesWithMark(node);
+}
+
 function isValuePart(node: SyntaxNode, ctx: LowerContext): boolean {
-  if (node.name === "Word") return true;
+  if (node.name === "Word" || isSignedValue(node)) return true;
   return node.name === "Punctuation" && !isSpace(node, ctx) && !isMark(node, "|", ctx);
 }
 

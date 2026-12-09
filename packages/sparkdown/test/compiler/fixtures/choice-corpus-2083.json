@@ -993,11 +993,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  \\ _u_ <-{ -><>\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "_u_ <--"
+    "_u_ <-"
    ],
    "runs": [
     {
-     "out": "_u_ <--\nBody.\n",
+     "out": "_u_ <-\nBody.\n",
      "errs": []
     }
    ],
@@ -1005,7 +1005,7 @@
    "diags": [
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "6fdc3ffa"
+   "scopes": "96087551"
   },
   {
    "id": "plain-choice-60",
@@ -8382,11 +8382,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x <-{\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<--"
+    "<-"
    ],
    "runs": [
     {
-     "out": "<--\nBody.\n",
+     "out": "<-\nBody.\n",
      "errs": []
     }
    ],
@@ -8394,7 +8394,7 @@
    "diags": [
     "1@4:19-4:20 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "743e20f6"
+   "scopes": "c146e52b"
   },
   {
    "id": "plain-choice-513",
@@ -29449,11 +29449,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* c */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true*"
+    "Go *far* true"
    ],
    "runs": [
     {
-     "out": "Go *far true*\nBody.\n",
+     "out": "Go *far* true\nBody.\n",
      "errs": []
     }
    ],
@@ -29462,7 +29462,7 @@
     "1@4:14-4:35 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "f268b30f"
+   "scopes": "4751eadb"
   },
   {
    "id": "plain-escape-run-5",
@@ -29584,11 +29584,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* -> next */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true*"
+    "Go *far* true"
    ],
    "runs": [
     {
-     "out": "Go *far true* Next.\n",
+     "out": "Go *far* true Next.\n",
      "errs": []
     }
    ],
@@ -29597,7 +29597,7 @@
     "1@4:14-4:20 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "da107c6b"
+   "scopes": "2e98ad1b"
   },
   {
    "id": "plain-escape-run-12",
@@ -29833,11 +29833,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* c away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true*"
+    "Go *far* true"
    ],
    "runs": [
     {
-     "out": "Go *far true*\nBody.\n",
+     "out": "Go *far* true\nBody.\n",
      "errs": []
     }
    ],
@@ -29846,7 +29846,7 @@
     "1@4:14-4:32 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "e5f36782"
+   "scopes": "3cb7c11e"
   },
   {
    "id": "plain-escape-run-26",
@@ -29967,11 +29967,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\// c away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true*"
+    "Go *far* true"
    ],
    "runs": [
     {
-     "out": "Go *far true*\nBody.\n",
+     "out": "Go *far* true\nBody.\n",
      "errs": []
     }
    ],
@@ -29980,7 +29980,7 @@
     "1@4:14-4:32 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "e5f36782"
+   "scopes": "3cb7c11e"
   },
   {
    "id": "plain-escape-run-33",
@@ -30101,11 +30101,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/*\\/* c */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true*"
+    "Go *far* true"
    ],
    "runs": [
     {
-     "out": "Go *far true*\nBody.\n",
+     "out": "Go *far* true\nBody.\n",
      "errs": []
     }
    ],
@@ -30114,7 +30114,7 @@
     "1@4:14-4:38 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "8605db88"
+   "scopes": "2f607e42"
   },
   {
    "id": "plain-escape-run-40",
@@ -30235,11 +30235,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far {x \\/* > */ away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far true*"
+    "Go *far* true"
    ],
    "runs": [
     {
-     "out": "Go *far true*\nBody.\n",
+     "out": "Go *far* true\nBody.\n",
      "errs": []
     }
    ],
@@ -30248,7 +30248,7 @@
     "1@4:14-4:35 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:17-4:18 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '\\\\'\"}"
    ],
-   "scopes": "7ac3b62a"
+   "scopes": "e17d00d4"
   },
   {
    "id": "plain-escape-run-47",
