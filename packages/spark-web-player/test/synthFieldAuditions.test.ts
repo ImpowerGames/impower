@@ -152,8 +152,10 @@ describe("inspector release auditions", () => {
     await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
     type(text().replace("  delay = {", "  pitch = { frequency = 880 }\n  delay = {"));
     controller.invalidate(uri, [{ text: text() }], 2);
+    render.mockClear();
     controller.draftValues({ "envelope.attack": 0.03 });
     await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(render).not.toHaveBeenCalled();
     expect(state()?.draft).toMatchObject({ stale: true, audio: undefined });
     await controller.play();
     expect(played).toHaveLength(0);

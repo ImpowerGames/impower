@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
 import { gateRenders, setup, uri } from "./synthFieldHarness";
+import { parentHost } from "./synthHeldDraftHost";
 
 function playDisabled(state: SynthPreviewState, controller: SynthPreviewController) {
   const container = document.createElement("div");
@@ -12,62 +13,9 @@ function playDisabled(state: SynthPreviewState, controller: SynthPreviewControll
   return [...container.querySelectorAll("button")].find((button) => button.textContent === "Play")!.disabled;
 }
 
-function dependencySetup() {
-  const main = "file:///main.sd";
-  const palette = "file:///palette.sd";
-  let paletteVersion = 1;
-  let blocked: Promise<void> | undefined;
-  let unblock!: () => void;
-  let state: SynthPreviewState | null = null;
-  const played: Float32Array[] = [];
-  const context = {
-    state: "running",
-    sampleRate: 48_000,
-    createBuffer: () => ({ copyToChannel: (samples: Float32Array) => played.push(samples) }),
-    createBufferSource: () => ({ start() {}, stop() {}, connect: () => ({ connect() {} }), disconnect() {} }),
-    createGain: () => ({ gain: { value: 1 }, disconnect() {} }),
-    destination: {},
-  };
-  const controller = new SynthPreviewController({
-    lookup: async () => {
-      await blocked;
-      return {
-        uri: main,
-        version: 1,
-        name: "coin",
-        parent: "plink",
-        declarationId: 1,
-        range: { start: { line: 0, character: 0 }, end: { line: 2, character: 3 } },
-        projectRevision: paletteVersion,
-        scripts: { [main]: 1, [palette]: paletteVersion },
-        synth: { pitch: { frequency: paletteVersion * 440 }, envelope: { attack: 0.01 } },
-      };
-    },
-    eligible: () => true,
-    sourceVersion: (script) => script === palette ? paletteVersion : 1,
-    render: async (synth, sampleRate) => ({
-      samples: Float32Array.of(synth.envelope.attack, synth.pitch.frequency),
-      sampleRate,
-      envelope: [0, 1],
-      pitch: [440, 880],
-    }),
-    context: () => context as unknown as AudioContext,
-    change: (next) => { state = next; },
-  });
-  return {
-    main,
-    controller,
-    played,
-    state: () => state,
-    holdLookup: () => { blocked = new Promise<void>((resolve) => { unblock = resolve; }); },
-    releaseLookup: () => { unblock(); blocked = undefined; },
-    editPalette: () => controller.invalidate(palette, [{ text: "  pitch = { frequency = 880 }" }], ++paletteVersion),
-  };
-}
-
 describe("a held synth draft across script edits", () => {
   it("stops playing the held draft when a parent script changes during a lookup of the same synth", async () => {
-    const { main, controller, played, state, holdLookup, releaseLookup, editPalette } = dependencySetup();
+    const { main, controller, played, state, holdLookup, releaseLookup, editPalette } = parentHost();
     const point = { uri: main, line: 1 };
     await controller.select(point);
     controller.draftValues({ "envelope.attack": 0.02 }, true);

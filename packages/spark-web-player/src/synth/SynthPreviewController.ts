@@ -213,7 +213,8 @@ export class SynthPreviewController {
     this.state = state;
     const draft = this.draftRecord;
     if (draft && (!state || draft.key !== targetKey(state.target) ||
-        (draft.committed && state.target.version > draft.version && (state.audio || !state.target.synth)))) {
+        (draft.committed && (state.target.version > draft.version || (state.target !== draft.target && !this.matchesSource(draft.target) && this.matchesSource(state.target))) &&
+          (state.audio || !state.target.synth)))) {
       this.draftRecord = undefined;
     }
     const held = this.draftRecord;
@@ -360,11 +361,7 @@ export class SynthPreviewController {
     const sourceVersion = this.host.sourceVersion;
     if (!sourceVersion) return true;
     const own = sourceVersion(target.uri);
-    if (own != null && own !== target.version) return false;
-    return Object.entries(target.scripts ?? {}).every(([uri, version]) => {
-      const now = sourceVersion(uri);
-      return now == null || now === version;
-    });
+    return (own == null || own === target.version) && this.dependenciesCurrent(target);
   }
 
   private playable(draft: DraftRecord) {
