@@ -184,7 +184,7 @@ end
     expect(shown(h)).toBe("l100");
     expect(coordinator(h)._instructions.auto).toBe(true);
     expect(coordinator(h)._instructions.gatherEnds).toBe(true);
-    await press(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("l101");
     expect(entries(h)).toHaveLength(110);
     expect(reserved(h)).toBe(9);
@@ -224,8 +224,7 @@ end
     }
     expect(shown(h)).toBe("l100");
     expect(coordinator(h)._instructions.auto).toBeUndefined();
-    await tick(h, 100);
-    await press(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("l101");
     expect(entries(h)).toEqual(["l100", "l101"]);
     expect(carried(h)).toEqual(["l100"]);
