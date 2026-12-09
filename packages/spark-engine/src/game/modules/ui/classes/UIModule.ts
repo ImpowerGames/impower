@@ -8082,8 +8082,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           phase: "leave",
           removes: true,
           start: () =>
-            (joining ?? Promise.resolve()).then(() =>
-              this._retiring.has(retiring) ? this.animateElements(effects) : [],
+            (joining ?? Promise.resolve()).then((joined) =>
+              this._retiring.has(retiring)
+                ? this.animateElements(effects).then((played) => (moved(played) ? played : joined))
+                : joined,
             ),
           finish: () => this.retire(retiring),
           settle: () => this.retire(retiring),
@@ -10866,13 +10868,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ...(turns && !clears ? { unturned: true as const } : {}),
             });
           }
+          const reserves = lane !== undefined && !(turns && !clears);
           nodes.forEach((node, index) => {
             const id = streamKey(layout, index);
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
             const ahead = repeat
               ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
-              : lane
+              : lane && reserves
                 ? lane.ahead.flatMap((next, position) => {
                     const entry = this.entryFor(node, next, { layout, index });
                     return entry &&
@@ -10887,7 +10890,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               stream,
               node,
               instructions,
-              { repeat, carry, closed, holdsOwn: (lane?.ahead.length ?? 0) > 0 },
+              { repeat, carry, closed, holdsOwn: reserves && (lane?.ahead.length ?? 0) > 0 },
               ahead,
               { layout, index },
             );
@@ -11738,20 +11741,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       end(): void {
+        const sparkle = $._game.program?.sparkle;
         let joined = false;
-        for (const stream of Object.values($._state.streams ?? {})) {
-          const after = stream.after;
-          if (!after) {
+        for (const [id, stream] of Object.entries($._state.streams ?? {})) {
+          const split = id.lastIndexOf("/");
+          const at = { layout: id.slice(0, split), index: Number(id.slice(split + 1)) };
+          const node = layoutStreams(sparkle, at.layout)[at.index];
+          if (!stream.after || !node) {
             continue;
           }
-          const started = stream.entries
-            .slice(0, stream.entries.length - (stream.reserved ?? 0))
-            .filter((entry) => entry.id !== after.id);
-          stream.entries = [...started, after];
-          stream.current = stream.entries.length;
-          stream.joined = after;
-          delete stream.after;
-          delete stream.reserved;
+          const settings = streamSettings($._game, at.layout);
+          const previous = this.runOf(at.layout);
+          const turns =
+            settings.clear === "run" &&
+            (!previous || Boolean(previous.ends) || Boolean(previous.unturned));
+          this.recordStream(
+            stream,
+            node,
+            {} as Instructions,
+            { repeat: false, carry: turns ? settings.carry : undefined, closed: false, holdsOwn: false },
+            [],
+            at,
+          );
           joined = true;
         }
         if (joined) {

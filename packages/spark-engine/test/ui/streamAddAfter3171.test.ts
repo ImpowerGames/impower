@@ -992,3 +992,85 @@ SAM [send]: Got it. >
     expect(viewTexts(h)).toEqual(["one", "Got it."]);
   });
 });
+
+describe("`#add=after` with a page that has not turned, the story's end under `clear = run`, and a plain close (I-3171)", () => {
+  test("with `clear = run` a run that starts on an `#add=after` line holds no room on the old page", async () => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: doors locked >
+SAM [send]: Anything?
+MIA [receive]: maybe
+MIA [receive]: later >
+`,
+      ),
+    );
+    await finishThenPress(h);
+    await tickUntil(h, "Anything?");
+    expect(entries(h)).toEqual(["doors locked"]);
+    expect(reserved(h)).toEqual([]);
+    await tickUntil(h, "maybe");
+    expect(started(h)).toEqual(["Anything?", "maybe"]);
+    expect(reserved(h)).toEqual(["later"]);
+  });
+
+  test.each([
+    ["no `carry`", "", ["Got it."], []],
+    ["`carry = 1`", "\n  carry = 1", ["doors locked", "Got it."], ["doors locked"]],
+  ] as const)("with `clear = run` and %s the story's end joins the entry to a fresh page", async (_, carry, expected, kept) => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run${carry}`,
+        `
+MIA [receive]: slight problem
+MIA [receive]: doors locked
+SAM [send]: Got it. >
+`,
+      ),
+    );
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    expect(h.game.ending).not.toBeNull();
+    expect(entries(h)).toEqual(expected);
+    expect(carried(h)).toEqual(kept);
+  });
+
+  test("a close with no `@hide` and no `using` starts the next line after the entry's arrival", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+[[open notes]]
+It is late. >>
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]] Sam puts the phone away.
+`,
+        `${MOVING_NO_LAYOUT}\nlayout notes {\n  action { text }\n}\n`,
+        "",
+      ),
+      "Got it.",
+    );
+    const clock = { now: 1000 };
+    h.game.context.system.now = () => clock.now;
+    await pressHeld(h);
+    const shows = h
+      .heldPresence()
+      .filter((message: any) =>
+        message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
+      );
+    expect(shows).toHaveLength(1);
+    expect(liveWrites(h, "Sam puts the phone away.")).toEqual([]);
+    clock.now = 1600;
+    await releaseAll(h);
+    await settleHeld(h);
+    const notes: string[] = ui(h).findIds("action");
+    expect(presenceSent(h, "show", notes)).toEqual([]);
+    const [write] = liveWrites(h, "Sam puts the phone away.");
+    expect(write?.params.time).toBeGreaterThanOrEqual(1600);
+  });
+});
