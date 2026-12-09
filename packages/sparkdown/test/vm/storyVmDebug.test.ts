@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Argument, ValueRef } from "../../src/vm";
 import { testCompiler, testVm } from "../engineUnderTest";
+import { programSession } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const STORY = script(
@@ -26,6 +27,15 @@ const tableOf = (vm: ReturnType<typeof vmOf>["vm"], name: string): number => {
   if (value.kind !== "table") throw new Error(`${name} is not a table`);
   return value.table;
 };
+
+const functionNamesOf = (vm: ReturnType<typeof vmOf>["vm"], wanted: readonly string[]) =>
+  Object.fromEntries(
+    vm.variables({ kind: "globals" })!.flatMap((variable) =>
+      wanted.includes(variable.name) && variable.value.kind === "function"
+        ? [[variable.name, vm.functionName(variable.value.function)]]
+        : [],
+    ),
+  );
 
 describe("the story VM's debug operations over ProgramStory", () => {
   test("stops after an instruction at a breakpoint and reports what it hit", () => {
@@ -111,10 +121,12 @@ describe("the story VM's debug operations over ProgramStory", () => {
         "end",
         "",
         "scene side",
-        "  = spot",
-        "  Spot.",
-        "  = __spot",
-        "  Hidden spot.",
+        "  branch spot",
+        "    Spot.",
+        "  end",
+        "  branch __spot",
+        "    Hidden spot.",
+        "  end",
         "end",
         "",
         "scene __secret",
@@ -297,5 +309,110 @@ describe("the story VM's debug operations over ProgramStory", () => {
       ),
     );
     expect(names).toEqual({ fn: null, cap: null, anon: null });
+  });
+
+  test("gives no name to a function, closure or flow reference an update removed", () => {
+    const initial = script(
+      "store fn = nil",
+      "store cap = nil",
+      "store where = nil",
+      "store spot = nil",
+      "store mark = nil",
+      "scene start",
+      "  & fn = helper",
+      "  & cap = makeCap(5)",
+      "  & where = -> side",
+      "  & spot = -> side.spot",
+      "  & mark = -> side.mark",
+      "  Beat 1.",
+      "  Beat 2.",
+      "end",
+      "",
+      "scene side",
+      "  branch spot",
+      "    Spot.",
+      "  end",
+      "  label mark",
+      "  Mark.",
+      "end",
+      "",
+      "function helper()",
+      "  return 1",
+      "end",
+      "",
+      "function makeCap(k)",
+      "  local function inner()",
+      "    return k",
+      "  end",
+      "  return inner",
+      "end",
+    );
+    const session = programSession(initial);
+    const { vm } = testVm(session.root);
+    vm.run();
+    const wanted = ["fn", "cap", "where", "spot", "mark"];
+    expect(functionNamesOf(vm, wanted)).toEqual({
+      fn: "helper",
+      cap: "makeCap.inner",
+      where: "-> side",
+      spot: "-> side.spot",
+      mark: "-> side.mark",
+    });
+    const snapshot = vm.capture("keyframe");
+    vm.setProgramRoot(
+      session.edit(
+        initial,
+        script(
+          "store fn = nil",
+          "store cap = nil",
+          "store where = nil",
+          "store spot = nil",
+          "store mark = nil",
+          "scene start",
+          "  Beat 1.",
+          "  Beat 2.",
+          "end",
+        ),
+      ),
+    );
+    expect(vm.restore(snapshot).ok).toBe(true);
+    expect(functionNamesOf(vm, wanted)).toEqual({ fn: null, cap: null, where: null, spot: null, mark: null });
+  });
+
+  test("gives no name to a function of a run file an update stopped running", () => {
+    const main = (text: string, version: number) => ({
+      uri: "file:///C:/proj/main.sd",
+      type: "script",
+      name: "main",
+      ext: "sd",
+      text,
+      version,
+      languageId: "sparkdown",
+    });
+    const compiler = testCompiler();
+    compiler.configure({
+      files: [
+        main(script("store g = nil", "store c = nil", "scene start", '  run "helper"', "  Beat 1.", "  Beat 2.", "end"), 1),
+        {
+          uri: "file:///C:/proj/helper.luau",
+          type: "script",
+          name: "helper",
+          ext: "luau",
+          text: script("function greet()", "  return 1", "end", "local k = 10", "local function cap()", "  return k", "end", "g = greet", "c = cap"),
+          version: 1,
+          languageId: "sparkdown",
+        },
+      ] as never,
+    });
+    const { vm } = testVm(compiler.compile({ textDocument: { uri: "file:///C:/proj/main.sd" } }).program.chunks!);
+    vm.run();
+    expect(functionNamesOf(vm, ["g", "c"])).toEqual({ g: "helper.greet", c: "helper.cap" });
+    const snapshot = vm.capture("keyframe");
+    compiler.updateFile({
+      file: main(script("store g = nil", "store c = nil", "scene start", "  Beat 1.", "  Beat 2.", "end"), 2),
+    } as never);
+    vm.setProgramRoot(compiler.compile({ textDocument: { uri: "file:///C:/proj/main.sd" } }).program.chunks!);
+    expect(vm.restore(snapshot).ok).toBe(true);
+    expect(functionNamesOf(vm, ["g", "c"])).toEqual({ g: null, c: null });
   });
 });

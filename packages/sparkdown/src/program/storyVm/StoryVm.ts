@@ -966,7 +966,8 @@ export class StoryVm implements Vm {
   functionName(fn: number): string | null {
     return this.operate(() => {
       const target = this._refs.storyFunction(fn);
-      const runs = target instanceof ObjectValue ? target.value?.get("__closure_fn") : target;
+      const closure = target instanceof ObjectValue;
+      const runs = closure ? target.value?.get("__closure_fn") : target;
       if (runs instanceof SymbolValue) {
         if (!this._story.NamesSymbol(runs.ref)) {
           return null;
@@ -975,7 +976,10 @@ export class StoryVm implements Vm {
         if (label.split(".").includes(ANONYMOUS_FUNCTION_LABEL)) {
           return null;
         }
-        return this.namesFunction(runs) ? label : `-> ${label}`;
+        if (this.namesFunction(runs)) {
+          return label;
+        }
+        return closure ? null : `-> ${label}`;
       }
       return target ? stdLibMarkerName(target) : null;
     });

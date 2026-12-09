@@ -1571,7 +1571,8 @@ export class ProgramStory implements StoryEngine {
   }
 
   NamesSymbol(ref: SymbolRef): boolean {
-    return this.symbolIn(ref) !== undefined;
+    const symbol = this.symbolIn(ref);
+    return symbol !== undefined && this.root.place(symbol) !== undefined;
   }
 
   flowName(flow: number): string {
