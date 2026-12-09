@@ -251,6 +251,8 @@ const HELD_REVEAL_MS = 3_600_000;
 
 const PREPARED_FRAME_MS = 1000 / 60;
 
+const PREPARED_FIRE_LIMIT_MS = 100;
+
 const UNENDED_SPEECH = 1e9;
 
 interface Speech {
@@ -2046,11 +2048,13 @@ export default class UIManager extends Manager {
   }
 
   protected armFire(params: BeatParams, now: boolean) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const fire = () => {
       if (this._unfired !== fire) {
         return;
       }
       this._unfired = undefined;
+      clearTimeout(timer);
       this._beatMarks.fired(params);
       this._hold.open();
     };
@@ -2060,6 +2064,12 @@ export default class UIManager extends Manager {
       fire();
       return;
     }
+    const fireAndDrain = () => {
+      if (this._unfired === fire) {
+        fire();
+        this.drainWaiting();
+      }
+    };
     const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
     const frame = (time: number) => {
       if (this._unfired !== fire) {
@@ -2069,9 +2079,9 @@ export default class UIManager extends Manager {
         view.requestAnimationFrame(frame);
         return;
       }
-      fire();
-      this.drainWaiting();
+      fireAndDrain();
     };
+    timer = setTimeout(fireAndDrain, PREPARED_FIRE_LIMIT_MS);
     view.requestAnimationFrame(frame);
   }
 
