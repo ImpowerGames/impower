@@ -1,0 +1,122 @@
+import type {
+  AuditionDefinitionParams,
+  DefinitionAuditionOutcome,
+  DefinitionFieldPoint,
+  DefinitionPreviewPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import type { DefinitionSelectionResult } from "./DefinitionPreviewController";
+import type { DefinitionInspector } from "./DefinitionInspector";
+
+export interface DefinitionSelection {
+  type?: string;
+  result: DefinitionSelectionResult;
+}
+
+export class DefinitionInspectorSet {
+  constructor(private readonly inspectors: ReadonlyMap<string, DefinitionInspector>) {}
+
+  get(type: string) {
+    return this.inspectors.get(type);
+  }
+
+  private get all() {
+    return [...this.inspectors.values()];
+  }
+
+  private clearOthers(type: string) {
+    for (const [other, inspector] of this.inspectors) {
+      if (other !== type && inspector.showing) inspector.clear();
+    }
+  }
+
+  get showing() {
+    return this.all.some((inspector) => inspector.showing);
+  }
+
+  get explicitSelections() {
+    return this.all.flatMap((inspector) => inspector.explicitSelections);
+  }
+
+  selectionAmong(points: readonly DefinitionPreviewPoint[]): { type: string; point: DefinitionPreviewPoint } | undefined {
+    for (const [type, inspector] of this.inspectors) {
+      const point = inspector.selection;
+      if (point && points.includes(point)) return { type, point };
+    }
+    return undefined;
+  }
+
+  selectionOf(type: string) {
+    return this.inspectors.get(type)?.selection;
+  }
+
+  async select(
+    point: DefinitionPreviewPoint | undefined,
+    explicit = false,
+    admit?: (point: DefinitionPreviewPoint) => void,
+    type?: string,
+  ): Promise<DefinitionSelection> {
+    if (explicit && point) {
+      const inspector = type == null ? undefined : this.inspectors.get(type);
+      if (!inspector || type == null) return { result: undefined };
+      const result = await inspector.select(point, true, (admitted) => {
+        this.clearOthers(type);
+        admit?.(admitted);
+      });
+      return { type, result };
+    }
+    if (!point) {
+      this.clear();
+      return { result: false };
+    }
+    for (const [claim, inspector] of this.inspectors) {
+      const result = await inspector.select(point, false, admit);
+      if (result === undefined) return { type: claim, result };
+      if (result !== false) {
+        this.clearOthers(claim);
+        return { type: claim, result };
+      }
+    }
+    return { result: false };
+  }
+
+  async compiled(scripts: Readonly<Record<string, number>>, sources?: Readonly<Record<string, number>>) {
+    await Promise.all(this.all.map((inspector) => inspector.compiled(scripts, sources)));
+  }
+
+  invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number) {
+    return this.all.map((inspector) => inspector.invalidate(uri, changes, version)).some(Boolean);
+  }
+
+  move(point: DefinitionPreviewPoint, edited = false) {
+    for (const inspector of this.all) inspector.move(point, edited);
+  }
+
+  remove(uri: string) {
+    for (const inspector of this.all) inspector.remove(uri);
+  }
+
+  clear() {
+    for (const inspector of this.all) inspector.clear();
+  }
+
+  setAudio(enabled: boolean) {
+    for (const inspector of this.all) inspector.setAudio(enabled);
+  }
+
+  draftField({ type, ...field }: DefinitionFieldPoint & { value: number | null }) {
+    this.inspectors.get(type)?.draftField(field);
+  }
+
+  auditionField({ type, ...params }: AuditionDefinitionParams): Promise<DefinitionAuditionOutcome> {
+    return this.inspectors.get(type)?.auditionField(params) ?? Promise.resolve("rejected");
+  }
+
+  blur = () => {
+    for (const inspector of this.all) inspector.blur();
+  };
+
+  focus = () => {
+    for (const inspector of this.all) inspector.focus();
+  };
+}

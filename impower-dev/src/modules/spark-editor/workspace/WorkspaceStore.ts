@@ -10,13 +10,13 @@ import type { GameState as PreviewGameState } from "@impower/spark-editor-protoc
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import {
-  advanceQueuedSynthPoints,
-  currentQueuedSynthPoints,
-  queueSynthPoint,
-  SynthSourceGenerations,
-  type QueuedSynthPoint,
-  type SynthPreviewPoint,
-} from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+  advanceQueuedDefinitionPoints,
+  currentQueuedDefinitionPoints,
+  queueDefinitionPoint,
+  DefinitionSourceGenerations,
+  type QueuedDefinitionPoint,
+  type TypedDefinitionPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { DidCreateFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidCreateFilesMessage";
@@ -305,8 +305,8 @@ class WorkspaceStore {
 
   readonly previewLine = signal<PreviewLineSnapshot | null>(null);
 
-  readonly requestedSynthPreviews = signal<readonly QueuedSynthPoint[]>([]);
-  readonly previewInspectingSynth = signal(false);
+  readonly requestedDefinitionPreviews = signal<readonly QueuedDefinitionPoint<TypedDefinitionPoint>[]>([]);
+  readonly previewInspectingDefinition = signal(false);
 
   readonly previewShownBeatDescription = signal<ShownBeatDescription>(null);
 
@@ -341,16 +341,16 @@ class WorkspaceStore {
 
 const workspace = new WorkspaceStore();
 
-const synthSourceGenerations = new SynthSourceGenerations();
+const definitionSourceGenerations = new DefinitionSourceGenerations();
 
-export const requestSynthPreview = (point: SynthPreviewPoint) => {
-  workspace.requestedSynthPreviews.value = queueSynthPoint(workspace.requestedSynthPreviews.peek(), point, synthSourceGenerations);
+export const requestDefinitionPreview = (point: TypedDefinitionPoint) => {
+  workspace.requestedDefinitionPreviews.value = queueDefinitionPoint(workspace.requestedDefinitionPreviews.peek(), point, definitionSourceGenerations);
 };
 
-export const takeRequestedSynthPreviews = () => {
-  const requested = workspace.requestedSynthPreviews.peek();
-  if (requested.length) workspace.requestedSynthPreviews.value = [];
-  return currentQueuedSynthPoints(requested, synthSourceGenerations);
+export const takeRequestedDefinitionPreviews = () => {
+  const requested = workspace.requestedDefinitionPreviews.peek();
+  if (requested.length) workspace.requestedDefinitionPreviews.value = [];
+  return currentQueuedDefinitionPoints(requested, definitionSourceGenerations);
 };
 
 const openSynthSources = new Set<string>();
@@ -364,7 +364,7 @@ export const advanceRequestedSynthPreviews = (message: unknown) => {
   }
   if (DidCloseTextDocumentMessage.type.isNotification(message)) {
     openSynthSources.delete(message.params.textDocument.uri);
-    synthSourceGenerations.replace(message.params.textDocument.uri);
+    definitionSourceGenerations.replace(message.params.textDocument.uri);
     return;
   }
   const closed = (uri: string) => !openSynthSources.has(uri);
@@ -377,12 +377,12 @@ export const advanceRequestedSynthPreviews = (message: unknown) => {
         : DidChangeWatchedFilesMessage.type.isNotification(message)
           ? message.params.changes.filter(({ type, uri }) => type === deletedChange || closed(uri)).map(({ uri }) => uri)
           : [];
-  synthSourceGenerations.replace(...replaced);
+  definitionSourceGenerations.replace(...replaced);
   if (!DidChangeTextDocumentMessage.type.isNotification(message)) return;
   const { textDocument, contentChanges } = message.params;
-  const requested = workspace.requestedSynthPreviews.peek();
+  const requested = workspace.requestedDefinitionPreviews.peek();
   if (!requested.some(({ point }) => point.uri === textDocument.uri)) return;
-  workspace.requestedSynthPreviews.value = advanceQueuedSynthPoints(requested, textDocument, contentChanges);
+  workspace.requestedDefinitionPreviews.value = advanceQueuedDefinitionPoints(requested, textDocument, contentChanges);
 };
 
 if (typeof window !== "undefined") {

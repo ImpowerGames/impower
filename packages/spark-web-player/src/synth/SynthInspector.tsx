@@ -1,36 +1,29 @@
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
-import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { EnvelopePoints } from "./EnvelopePoints";
 import { POINTS_PATH } from "./envelopePointOperations";
-import { calculatedNote, recordAt, sourceOf, useChange } from "./fieldSources";
-import { sameSynthDeclaration, type SynthCommit, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
-import {
-  effectChain,
-  moveEffect,
-  REORDERABLE_EFFECTS,
-  resetField,
-  setField,
-  switchModulator,
-  valueAt,
-  type SynthDraftValues,
-} from "./synthFieldOperations";
+import { calculatedNote, recordAt, sourceOf, useChange } from "../inspector/fieldSources";
+import { sameDefinitionDeclaration, type DefinitionDeclarationIdentity } from "../inspector/DefinitionPreviewController";
+import { resetField, setField, valueAt, type DraftValues } from "../inspector/fieldOperations";
+import type { SynthCommit, SynthPreviewState } from "./SynthPreviewController";
+import { effectChain, moveEffect, REORDERABLE_EFFECTS, switchModulator } from "./synthFieldOperations";
 import { synthParameterPlot } from "./synthParameterPlot";
 import { WavePlot } from "./WavePlot";
 
 export interface SynthEditor {
   beginGesture(paths: readonly string[]): void;
-  draftValues(values: SynthDraftValues, begin?: boolean): void;
+  draftValues(values: DraftValues, begin?: boolean): void;
   cancelDraft(): void;
   commit(change: SynthCommit): Promise<boolean>;
-  restorable(group: string): SynthDraftValues | undefined;
+  restorable(group: string): DraftValues | undefined;
 }
 
 interface HeldSynth {
-  declaration: SynthDeclarationIdentity;
+  declaration: DefinitionDeclarationIdentity;
   synth?: Record<string, unknown>;
-  fields?: SynthFieldSources;
+  fields?: FieldSources;
   audio?: SynthPreviewState["audio"];
 }
 
@@ -249,7 +242,7 @@ interface FieldProps {
   spec: FieldSpec;
   base: unknown;
   shown: unknown;
-  source?: SynthFieldSource;
+  source?: FieldSource;
   editable: boolean;
   editor: SynthEditor;
 }
@@ -440,7 +433,7 @@ export function SynthInspector({
   const [pointsOpen, setPointsOpen] = useState(true);
   const { target, draft } = state;
   const fresh = draft?.stale ? undefined : draft?.audio ?? state.audio;
-  if (sameSynthDeclaration(held.current.declaration, target)) {
+  if (sameDefinitionDeclaration(held.current.declaration, target)) {
     held.current = { ...held.current, declaration: target };
   } else {
     held.current = { declaration: target };
@@ -644,7 +637,7 @@ export function SynthInspector({
               type="button"
               class="synth-reset-all"
               disabled={!editable || !anyLocal}
-              onClick={() => void edit.commit(resetField(""))}
+              onClick={() => void edit.commit(resetField("", "Reset synth"))}
             >
               <ResetIcon />
               Reset synth to defaults

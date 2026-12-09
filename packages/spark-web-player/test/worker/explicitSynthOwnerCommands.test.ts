@@ -1,5 +1,5 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview, type SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview, type DefinitionPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
@@ -14,7 +14,7 @@ const child = "file:///library/voices/percussion.sd";
 const dock = "scene start\n  We wait.\n  We sail.\nend\ndefine reed as synth with\n  pitch = { frequency = 320 }\nend\n";
 const voices = "define flute as reed with\n  volume = 0.7\nend\n";
 const start = { file: owner, line: 1 };
-const flute: SynthPreviewPoint = { uri: child, line: 1, sourceVersion: 1 };
+const flute: DefinitionPreviewPoint = { uri: child, line: 1, sourceVersion: 1 };
 
 const openLibrary = async () => {
   const player = await createPlayerHarness({
@@ -34,8 +34,8 @@ const openLibrary = async () => {
   versions.set(owner, 1);
   versions.set(child, 1);
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter),
-    synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter),
+    sourceVersion: adapter.sourceVersion.bind(adapter),
     sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: async ({ textDocument }: { textDocument: { uri: string } }) => {
       compiled.push(textDocument.uri);
@@ -43,7 +43,7 @@ const openLibrary = async () => {
     },
   });
   player.controller.registerProtocolHandlers();
-  sendProtocolMessage(ConfigureSynthPreview.notification({
+  sendProtocolMessage(ConfigureDefinitionPreview.notification({
     visible: true, followsCursor: false, playInspectorAudio: true, caret: { uri: owner, line: start.line },
   }));
   await settle();
@@ -54,8 +54,8 @@ const openLibrary = async () => {
     await player.page.sendRequest(UpdateCompilerDocumentMessage.type, params);
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
   };
-  const command = vi.spyOn(player.controller, "editSynthInPreview");
-  const pitch = () => player.controller._synth.state?.audio?.pitch[0];
+  const command = vi.spyOn(player.controller, "editDefinitionInPreview");
+  const pitch = () => player.controller._inspectors.get("synth").state?.audio?.pitch[0];
   const remove = async (uri: string) => {
     Reflect.get(adapter, "markProjectLoaded").call(adapter);
     (Reflect.get(adapter, "_watchedFiles") as Map<string, unknown>).set(uri, { uri, type: "script", version: versions.get(uri) });
@@ -69,22 +69,22 @@ it("admits the command after its own edit reaches the player before the compiler
   const { player, compile, compiled, command, pitch, versions } = await openLibrary();
   const inspection = holdInspection(player);
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...flute }));
     await inspection.reached;
     const range = { start: { line: 3, character: 0 }, end: { line: 3, character: 0 } };
     const params = { textDocument: { uri: child, version: 2 }, contentChanges: [{ range, text: "define spare as synth with\nend\n" }] };
     versions.set(child, 2);
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
     await settle();
-    expect(player.controller._synth.commands[0]).toMatchObject({ state: "pending", parked: "source", point: { line: 1, sourceVersion: 2 } });
+    expect(player.controller._inspectors.get("synth").commands[0]).toMatchObject({ state: "pending", parked: "source", point: { line: 1, sourceVersion: 2 } });
     await player.page.sendRequest(UpdateCompilerDocumentMessage.type, params);
     inspection.release();
     await settle();
-    expect(player.controller._synth.commands[0]?.state).toBe("pending");
+    expect(player.controller._inspectors.get("synth").commands[0]?.state).toBe("pending");
     await compile(owner);
     await command.mock.results[0]?.value;
     await vi.waitFor(() => expect(pitch()).toBe(320));
-    expect(player.controller._synth.state?.target).toMatchObject({ name: "flute", version: 2 });
+    expect(player.controller._inspectors.get("synth").state?.target).toMatchObject({ name: "flute", version: 2 });
     expect(compiled).toEqual([]);
   } finally {
     inspection.restore();
@@ -96,7 +96,7 @@ it("opens the child after its parent changes while the Edit Synth reply is outst
   const { player, compile, compiled, edit, command, pitch } = await openLibrary();
   const inspection = holdInspection(player);
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...flute }));
     await inspection.reached;
     expect(inspection.responses[0]?.target?.scripts).toMatchObject({ [owner]: 1, [child]: 1 });
     await edit(owner, dock.replace("320", "690"));
@@ -105,7 +105,7 @@ it("opens the child after its parent changes while the Edit Synth reply is outst
     await vi.waitFor(() => expect(pitch()).toBe(690));
     expect(command).toHaveBeenCalledTimes(1);
     expect(compiled).toEqual([owner]);
-    expect(player.controller._synth.state?.target.name).toBe("flute");
+    expect(player.controller._inspectors.get("synth").state?.target.name).toBe("flute");
     await compile(owner);
     expect(pitch()).toBe(690);
   } finally {
@@ -119,7 +119,7 @@ it("compiles the owner Edit Synth asked for when a child-only compile arrives fi
   await edit(owner, dock.replace("320", "690"));
   const inspection = holdInspection(player);
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...flute }));
     await inspection.reached;
     expect(inspection.responses[0]).toMatchObject({ target: null, compileUri: owner });
     const params = await player.page.sendRequest(CompileProgramMessage.type, { textDocument: { uri: child }, startFrom: start });
@@ -132,7 +132,7 @@ it("compiles the owner Edit Synth asked for when a child-only compile arrives fi
     await vi.waitFor(() => expect(pitch()).toBe(690));
     expect(command).toHaveBeenCalledTimes(1);
     expect(compiled).toContain(owner);
-    expect(player.controller._synth.state?.target.name).toBe("flute");
+    expect(player.controller._inspectors.get("synth").state?.target.name).toBe("flute");
   } finally {
     inspection.restore();
     player.dispose();
@@ -142,12 +142,12 @@ it("compiles the owner Edit Synth asked for when a child-only compile arrives fi
 it("retires the inspected synth when its script is deleted", async () => {
   const { player, command, pitch, remove } = await openLibrary();
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...flute }));
     await command.mock.results[0]?.value;
     await vi.waitFor(() => expect(pitch()).toBe(320));
     await remove(child);
-    expect(player.controller._synth.state).toBeNull();
-    expect(player.controller.getGameState().inspectingSynth).not.toBe(true);
+    expect(player.controller._inspectors.get("synth").state).toBeNull();
+    expect(player.controller.getGameState().inspectingDefinition).not.toBe(true);
   } finally {
     player.dispose();
   }
@@ -156,18 +156,18 @@ it("retires the inspected synth when its script is deleted", async () => {
 it("keeps another script's outstanding Edit Synth when the inspected script is deleted", async () => {
   const { player, command, pitch, remove } = await openLibrary();
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(flute));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...flute }));
     await command.mock.results[0]?.value;
     await vi.waitFor(() => expect(pitch()).toBe(320));
     const inspection = holdInspection(player);
     try {
-      sendProtocolMessage(EditSynthInPreview.notification({ uri: owner, line: 5, sourceVersion: 1 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: owner, line: 5, sourceVersion: 1 }));
       await inspection.reached;
       expect(inspection.responses[0]?.target?.name).toBe("reed");
       await remove(child);
       inspection.release();
       await command.mock.results[1]?.value;
-      await vi.waitFor(() => expect(player.controller._synth.state?.target.name).toBe("reed"));
+      await vi.waitFor(() => expect(player.controller._inspectors.get("synth").state?.target.name).toBe("reed"));
       expect(pitch()).toBe(320);
     } finally {
       inspection.restore();

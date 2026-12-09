@@ -1,6 +1,7 @@
-import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/utils/synthInspection";
 import { describe, expect, it, vi } from "vitest";
-import { resolveSynthAudition, waitForVersion, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
+import { waitForVersion } from "../src/inspector/resolveDefinitionAt";
+import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
 import { sharedRenders } from "../src/synth/sharedRenders";
 import { coin, gateRenders, setup, story, uri } from "./synthFieldHarness";
 

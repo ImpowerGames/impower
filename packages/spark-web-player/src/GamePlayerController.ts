@@ -18,16 +18,20 @@ import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import {
   ChangePreviewAudioPreference,
-  ApplySynthEdit,
-  AuditionSynth,
-  ConfigureSynthPreview,
-  DraftSynthField,
-  EditSynthInPreview,
-  type SynthPreviewPoint,
-} from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { caretAfter, SynthPreviewController, type SynthPreviewState } from "./synth/SynthPreviewController";
-import { RenderSynthMessage } from "./main/workers/messages/RenderSynthMessage";
-import { sharedRenders } from "./synth/sharedRenders";
+  ApplyDefinitionEdit,
+  AuditionDefinition,
+  ConfigureDefinitionPreview,
+  DraftDefinitionField,
+  EditDefinitionInPreview,
+  type DefinitionPreviewPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import { caretAfter } from "./inspector/DefinitionPreviewController";
+import type { DefinitionInspector, DefinitionPanelProps } from "./inspector/DefinitionInspector";
+import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
+import { definitionInspectorRegistrations } from "./inspector/inspectorRegistry";
+import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { ComponentType } from "preact";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
   PreviewCompletionMessage,
@@ -300,15 +304,22 @@ interface WorkerPlay {
   save?: string;
 }
 
-interface InstalledPreviewBeat extends SynthPreviewPoint {
+interface InstalledPreviewBeat extends DefinitionPreviewPoint {
   app: Application;
   program: SparkProgram;
   confirmed: boolean;
 }
 
+export interface InspectorPreview {
+  type: string;
+  state: unknown;
+  inspector: DefinitionInspector;
+  Panel: ComponentType<DefinitionPanelProps<never, DefinitionInspector>>;
+}
+
 type PreviewOutputIntent =
-  | { kind: "beat"; destination?: SynthPreviewPoint; carry?: InstalledPreviewBeat }
-  | { kind: "synth"; point: SynthPreviewPoint }
+  | { kind: "beat"; destination?: DefinitionPreviewPoint; carry?: InstalledPreviewBeat }
+  | { kind: "inspector"; type: string; point: DefinitionPreviewPoint }
   | { kind: "hidden" };
 
 export interface PlayerBarView {
@@ -556,19 +567,18 @@ export class GamePlayerController {
 
   protected readonly _placeholders: boolean;
 
-  private _synthVisible = false;
-  private _synthFollowsCursor = false;
-  private _synthCaret?: SynthPreviewPoint;
-  private _pendingSynthCaret?: SynthPreviewPoint;
+  private _inspectorVisible = false;
+  private _inspectorFollowsCursor = false;
+  private _inspectorCaret?: DefinitionPreviewPoint;
+  private _pendingInspectorCaret?: DefinitionPreviewPoint;
   private _previewBeat?: InstalledPreviewBeat;
   private _previewOutputApp?: Application;
   private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
-  private _synthWasShowing = false;
+  private _inspectorShowing?: string;
+  private _inspectorPreview?: InspectorPreview;
   private _playInspectorAudio = true;
-  private _synthConfigured = false;
-  private readonly _synth: SynthPreviewController;
-  private readonly _renderSynth = sharedRenders((synth, sampleRate) =>
-    workspace?.gameLink?.request(RenderSynthMessage, { synth, sampleRate }) ?? Promise.resolve(undefined));
+  private _inspectorConfigured = false;
+  private readonly _inspectors: DefinitionInspectorSet;
 
   constructor(
     host: HTMLElement,
@@ -577,7 +587,7 @@ export class GamePlayerController {
       resizable?: boolean;
       hosted?: boolean;
       placeholders?: boolean;
-      onSynthPreview?: (state: SynthPreviewState | null) => void;
+      onInspectorPreview?: (preview: InspectorPreview | null) => void;
     } = {},
   ) {
     this.host = host;
@@ -585,47 +595,57 @@ export class GamePlayerController {
     this._resizable = options.resizable ?? true;
     this._hosted = options.hosted ?? false;
     this._placeholders = options.placeholders ?? false;
-    this._synth = new SynthPreviewController({
-      lookup: (point) => workspace?.inspectSynth?.(point) ?? Promise.resolve(null),
-      sourceVersion: (uri) => workspace?.synthSourceVersion?.(uri),
-      sourceGeneration: (uri) => workspace?.sourceGeneration?.(uri),
-      render: (synth, sampleRate) => this._renderSynth(synth, sampleRate),
-      context: async () => {
-        await this.ensureAudioContext();
-        return this._audioContext;
-      },
-      sampleRate: () => this._audioContext?.sampleRate,
-      eligible: () => this.synthPreviewEligible(),
-      edit: (params) => workspace?.editSynth?.(params) ??
-        Promise.resolve({ refused: "The script is not available." }),
-      apply: (params) => this.requestHost(ApplySynthEdit, params),
-      audition: (edit) => workspace?.auditionSynth?.(edit, this._renderSynth) ?? Promise.resolve({ outcome: "rejected" as const }),
-      resume: (point, explicit) => {
-        if (explicit) void this.editSynthInPreview(point);
-        else if (this._synthFollowsCursor) this.followSynthCaret(point);
-      },
-      change: (state) => {
-        if (state) this.cancelLanding();
-        options.onSynthPreview?.(state);
-        const showing = state != null;
-        if (this._synthWasShowing !== showing) {
-          this._synthWasShowing = showing;
-          this.publishGameState();
-        }
-      },
-    });
+    this._inspectors = new DefinitionInspectorSet(new Map(definitionInspectorRegistrations().map((registration) => {
+      const { type } = registration;
+      const inspector: DefinitionInspector = registration.create({
+        type,
+        lookup: <T extends DefinitionTarget>(point: DefinitionPreviewPoint) =>
+          (workspace?.inspectDefinition?.(type, point) ?? Promise.resolve(null)) as Promise<DefinitionLookupResult<T>>,
+        sourceVersion: (uri) => workspace?.sourceVersion?.(uri),
+        sourceGeneration: (uri) => workspace?.sourceGeneration?.(uri),
+        eligible: () => this.inspectorPreviewEligible(),
+        resume: (point, explicit) => {
+          if (explicit) void this.editDefinitionInPreview(type, point);
+          else if (this._inspectorFollowsCursor) this.followInspectorCaret(point);
+        },
+        change: (state) => {
+          if (state) this.cancelLanding();
+          if (state) this._inspectorPreview = { type, state, inspector, Panel: registration.Panel };
+          else if (this._inspectorPreview?.type === type) this._inspectorPreview = undefined;
+          options.onInspectorPreview?.(this._inspectorPreview ?? null);
+          const showing = this._inspectorPreview?.type;
+          if (this._inspectorShowing !== showing) {
+            this._inspectorShowing = showing;
+            this.publishGameState();
+          }
+        },
+        edit: (params) => workspace?.editDefinition?.(type, params) ??
+          Promise.resolve({ refused: "The script is not available." }),
+        apply: (params) => this.requestHost(ApplyDefinitionEdit, params),
+        settle: <T extends DefinitionTarget, R>(edit: DefinitionSettleEdit, preparation: DefinitionPreparation<T, R>) =>
+          workspace?.settleDefinition?.(type, edit, preparation) ??
+            Promise.resolve<DefinitionSettlement<T, R>>({ outcome: "rejected" }),
+        request: (method, params) => workspace?.gameLink?.request(method, params) ?? Promise.resolve(undefined),
+        audioContext: async () => {
+          await this.ensureAudioContext();
+          return this._audioContext;
+        },
+        sampleRate: () => this._audioContext?.sampleRate,
+      });
+      return [type, inspector] as const;
+    })));
   }
 
-  private synthPreviewEligible() {
-    return this._mounted && this._synthVisible && !this.playing &&
+  private inspectorPreviewEligible() {
+    return this._mounted && this._inspectorVisible && !this.playing &&
       !this._startingPlay && document.visibilityState !== "hidden";
   }
 
-  private synthPoint(point = this._options?.startFrom): SynthPreviewPoint | undefined {
+  private inspectorPoint(point = this._options?.startFrom): DefinitionPreviewPoint | undefined {
     return point ? { uri: point.file, line: point.line } : undefined;
   }
 
-  private showSynthPosition(point: SynthPreviewPoint) {
+  private showInspectedPosition(point: DefinitionPreviewPoint) {
     this._options ??= {};
     this._options.startFrom = { file: point.uri, line: point.line };
     this._previewPosition = point;
@@ -633,49 +653,46 @@ export class GamePlayerController {
     this.publishGameState();
   }
 
-  playSynth = () => { void this._synth.play(); };
-
-  get synthEditor() {
-    return this._synth;
-  }
-
-  backFromSynth = () => {
-    const point = this._synthFollowsCursor && (this._synthCaret ?? this.synthPoint());
-    if (point && this.synthPreviewEligible()) {
-      this.followSynthCaret(point);
+  backFromInspector = () => {
+    const point = this._inspectorFollowsCursor && (this._inspectorCaret ?? this.inspectorPoint());
+    if (point && this.inspectorPreviewEligible()) {
+      this.followInspectorCaret(point);
     } else {
-      this._synth.clear();
+      this._inspectors.clear();
       this.restoreHeldPreviewOutput();
     }
   };
 
-  private async inspectStoppedSynth(point: SynthPreviewPoint, explicit = false, onAdmit?: () => void) {
+  private async inspectStoppedDefinition(point: DefinitionPreviewPoint, explicit = false, onAdmit?: () => void, type?: string) {
     let intent = explicit ? undefined : this.prepareBeatDestination(point);
-    const inspecting = await this._synth.select(point, explicit, explicit ? (admitted) => {
+    const selection = await this._inspectors.select(point, explicit, explicit && type != null ? (admitted) => {
       onAdmit?.();
-      intent = this.setPreviewOutputIntent({ kind: "synth", point: admitted });
-    } : undefined);
+      intent = this.setPreviewOutputIntent({ kind: "inspector", type, point: admitted });
+    } : undefined, type);
+    const inspecting = selection.result;
     if (intent !== this._previewOutputIntent || inspecting === undefined) return;
     if (explicit && inspecting === false) this.restoreHeldPreviewOutput();
-    if (!explicit && inspecting !== false) this.setPreviewOutputIntent({ kind: "synth", point });
+    if (!explicit && inspecting !== false && selection.type != null) {
+      this.setPreviewOutputIntent({ kind: "inspector", type: selection.type, point });
+    }
     return inspecting;
   }
 
-  private async editSynthInPreview(point: SynthPreviewPoint) {
-    if (!this.synthPreviewEligible()) return;
-    const inspecting = await this.inspectStoppedSynth(point, true, () => {
+  private async editDefinitionInPreview(type: string, point: DefinitionPreviewPoint) {
+    if (!this.inspectorPreviewEligible()) return;
+    const inspecting = await this.inspectStoppedDefinition(point, true, () => {
       const held = this._previewBeat;
       if (held) {
         this._options ??= {};
         this._options.startFrom = { file: held.uri, line: held.line };
       }
-    });
-    if (typeof inspecting === "object" && this._synth.selection === inspecting.point) {
+    }, type);
+    if (typeof inspecting === "object" && this._inspectors.selectionOf(type) === inspecting.point) {
       await workspace?.compileTextDocument({ textDocument: { uri: inspecting.compileUri } });
     }
   }
 
-  private followSynthCaret(point: SynthPreviewPoint) {
+  private followInspectorCaret(point: DefinitionPreviewPoint) {
     const caret = { line: point.line, character: point.character ?? 0 };
     void this.handleSelectedCompilerDocument(SelectedCompilerDocumentMessage.type.notification({
       textDocument: { uri: point.uri },
@@ -690,7 +707,7 @@ export class GamePlayerController {
   };
 
   private refreshPreviewAudioMenu() {
-    if (!this._synthConfigured) return;
+    if (!this._inspectorConfigured) return;
     this.updateBarView({ previewAudio: { beat: this._playAudio, inspector: this._playInspectorAudio } });
   }
 
@@ -706,8 +723,8 @@ export class GamePlayerController {
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("pointerdown", this.handleUserInteraction, true);
     window.addEventListener("keydown", this.handleUserInteraction, true);
-    window.addEventListener("blur", this._synth.blur);
-    window.addEventListener("focus", this._synth.focus);
+    window.addEventListener("blur", this._inspectors.blur);
+    window.addEventListener("focus", this._inspectors.focus);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
     if (this._resizable) {
       this.refs.toolbar?.addEventListener(
@@ -743,7 +760,7 @@ export class GamePlayerController {
     this._disposed = true;
     this.setPreviewOutputApp(undefined);
     this.setPreviewOutputIntent({ kind: "hidden" });
-    this._synth.clear();
+    this._inspectors.clear();
     window.clearTimeout(this._completionStatusTimer);
     this._completionStatusTimer = undefined;
     this.cancelLanding();
@@ -768,8 +785,8 @@ export class GamePlayerController {
     window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("pointerdown", this.handleUserInteraction, true);
     window.removeEventListener("keydown", this.handleUserInteraction, true);
-    window.removeEventListener("blur", this._synth.blur);
-    window.removeEventListener("focus", this._synth.focus);
+    window.removeEventListener("blur", this._inspectors.blur);
+    window.removeEventListener("focus", this._inspectors.focus);
     document.removeEventListener(
       "visibilitychange",
       this.handleVisibilityChange,
@@ -879,7 +896,7 @@ export class GamePlayerController {
       position: this._previewPosition,
       shownBeatDescription: this._displayedBeatDescription,
       shownBeatFinished: this._shownBeatFinished,
-      ...(this._synthWasShowing ? { inspectingSynth: true } : {}),
+      ...(this._inspectorShowing ? { inspectingDefinition: true } : {}),
       completion: this._completionStatus
         ? { request: this._completionRequest, status: this._completionStatus }
         : null,
@@ -1808,20 +1825,20 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(GameStateMessage.type, (m) => GameStateMessage.type.response(m.id, this.getGameState()), this.host);
-    p.onNotification(ConfigureSynthPreview, ({ params }) => {
-      const previousVisible = this._synthVisible;
-      const previousFollow = this._synthFollowsCursor;
-      this._synthVisible = params.visible;
-      this._synthFollowsCursor = params.followsCursor;
-      this._synthConfigured = true;
+    p.onNotification(ConfigureDefinitionPreview, ({ params }) => {
+      const previousVisible = this._inspectorVisible;
+      const previousFollow = this._inspectorFollowsCursor;
+      this._inspectorVisible = params.visible;
+      this._inspectorFollowsCursor = params.followsCursor;
+      this._inspectorConfigured = true;
       this._playInspectorAudio = params.playInspectorAudio;
-      this._synth.setAudio(params.playInspectorAudio);
+      this._inspectors.setAudio(params.playInspectorAudio);
       this.refreshPreviewAudioMenu();
       if (!this.previewOutputVisible()) {
         this.setPreviewOutputIntent({ kind: "hidden" });
-        this._synth.clear();
+        this._inspectors.clear();
       } else if (!params.followsCursor && previousFollow) {
-        this._synth.clear();
+        this._inspectors.clear();
         this.restoreHeldPreviewOutput();
       } else if (params.followsCursor && (!previousVisible || !previousFollow)) {
         this.resumePreviewOutput(params.caret);
@@ -1829,36 +1846,36 @@ export class GamePlayerController {
         this.restoreHeldPreviewOutput();
       }
     });
-    p.onNotification(EditSynthInPreview, ({ params }) => this.editSynthInPreview(params));
-    p.onNotification(DraftSynthField, ({ params }) => this._synth.draftField(params));
+    p.onNotification(EditDefinitionInPreview, ({ params: { type, ...point } }) => this.editDefinitionInPreview(type, point));
+    p.onNotification(DraftDefinitionField, ({ params }) => this._inspectors.draftField(params));
     p.onRequest(
-      AuditionSynth,
-      async (message) => AuditionSynth.response(message.id, { outcome: await this._synth.auditionField(message.params) }),
+      AuditionDefinition,
+      async (message) => AuditionDefinition.response(message.id, { outcome: await this._inspectors.auditionField(message.params) }),
       this.host,
     );
     p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
-      const caret = this._synthCaret;
+      const caret = this._inspectorCaret;
       if (caret?.uri === params.textDocument.uri) {
         const moved = caretAfter(caret, params.contentChanges);
-        if (moved.line !== caret.line || moved.character !== caret.character) this._synthCaret = { ...caret, ...moved };
+        if (moved.line !== caret.line || moved.character !== caret.character) this._inspectorCaret = { ...caret, ...moved };
       }
-      if (this._synth.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
+      if (this._inspectors.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
         this.restoreHeldPreviewOutput();
       }
     });
     p.onNotification(DidSelectTextDocumentMessage.type, (m) => {
       if (m.params.userEvent) {
-        if (this._synthFollowsCursor) {
-          this._synthCaret = {
+        if (this._inspectorFollowsCursor) {
+          this._inspectorCaret = {
             uri: m.params.textDocument.uri,
             line: (m.params.caret ?? m.params.selectedRange.start).line,
             character: (m.params.caret ?? m.params.selectedRange.start).character,
           };
-          this._pendingSynthCaret = this._synthCaret;
-          if (this.synthPreviewEligible() && !this.isCurrentPreviewBeat(this._synthCaret)) {
-            this.prepareBeatDestination(this._synthCaret);
+          this._pendingInspectorCaret = this._inspectorCaret;
+          if (this.inspectorPreviewEligible() && !this.isCurrentPreviewBeat(this._inspectorCaret)) {
+            this.prepareBeatDestination(this._inspectorCaret);
           }
-          this._synth.move(this._synthCaret, m.params.docChanged);
+          this._inspectors.move(this._inspectorCaret, m.params.docChanged);
         }
         this._selectionVersion++;
         this._previewPosition = null;
@@ -1891,17 +1908,17 @@ export class GamePlayerController {
         file: textDocument.uri,
         line: selectedRange.start.line,
       };
-      const expected = this._pendingSynthCaret;
-      if (this._synthFollowsCursor && expected &&
+      const expected = this._pendingInspectorCaret;
+      if (this._inspectorFollowsCursor && expected &&
           (expected.uri !== startFrom.file || expected.line !== startFrom.line)) return;
-      this._pendingSynthCaret = undefined;
-      const desired: SynthPreviewPoint = {
+      this._pendingInspectorCaret = undefined;
+      const desired: DefinitionPreviewPoint = {
         uri: startFrom.file,
         line: startFrom.line,
         character: expected?.character ?? selectedRange.start.character,
       };
-      this._synthCaret = desired;
-      const follow = this._synthFollowsCursor && this.synthPreviewEligible();
+      this._inspectorCaret = desired;
+      const follow = this._inspectorFollowsCursor && this.inspectorPreviewEligible();
       if (follow && !docChanged && !programOutdated && this.isCurrentPreviewBeat(desired)) {
         this._previewPosition = desired;
         this.publishGameState();
@@ -1919,21 +1936,21 @@ export class GamePlayerController {
       this._options.startFrom = startFrom;
       this._previewPosition = null;
       this.publishGameState();
-      let inspectingSynth = false;
-      let synthCompileUri: string | undefined;
+      let inspectingDefinition = false;
+      let definitionCompileUri: string | undefined;
       if (follow) {
-        const result = await this.inspectStoppedSynth(desired);
-        if (result === undefined || landing !== this._landings || desired !== this._synthCaret) return;
-        inspectingSynth = typeof result === "object" ? result.showing : result;
-        synthCompileUri = typeof result === "object" ? result.compileUri : undefined;
-        if (inspectingSynth) this.showSynthPosition(desired);
+        const result = await this.inspectStoppedDefinition(desired);
+        if (result === undefined || landing !== this._landings || desired !== this._inspectorCaret) return;
+        inspectingDefinition = typeof result === "object" ? result.showing : result;
+        definitionCompileUri = typeof result === "object" ? result.compileUri : undefined;
+        if (inspectingDefinition) this.showInspectedPosition(desired);
       }
       const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
-      if (!this.playing && (needsProgram || (synthCompileUri && !programOutdated))) {
-        await workspace?.compileTextDocument(synthCompileUri ? { textDocument: { uri: synthCompileUri } } : { textDocument });
+      if (!this.playing && (needsProgram || (definitionCompileUri && !programOutdated))) {
+        await workspace?.compileTextDocument(definitionCompileUri ? { textDocument: { uri: definitionCompileUri } } : { textDocument });
         return;
       }
-      if (this._program && !this.playing && !inspectingSynth) {
+      if (this._program && !this.playing && !inspectingDefinition) {
         if (!programOutdated && !this.completionPreviewHoldsScreen()) {
           await this.updatePreview(
             this._program,
@@ -1956,12 +1973,12 @@ export class GamePlayerController {
     message: RemovedCompilerFileMessage.Notification,
   ) => {
     const { textDocument } = message.params;
-    if (this._synthCaret?.uri === textDocument.uri) this._synthCaret = undefined;
-    if (this._pendingSynthCaret?.uri === textDocument.uri) this._pendingSynthCaret = undefined;
+    if (this._inspectorCaret?.uri === textDocument.uri) this._inspectorCaret = undefined;
+    if (this._pendingInspectorCaret?.uri === textDocument.uri) this._pendingInspectorCaret = undefined;
     if (this._previewBeat?.uri === textDocument.uri) this._previewBeat = undefined;
     const intent = this._previewOutputIntent;
-    const destination = intent.kind === "synth" ? intent.point : intent.kind === "beat" ? intent.destination : undefined;
-    this._synth.remove(textDocument.uri);
+    const destination = intent.kind === "inspector" ? intent.point : intent.kind === "beat" ? intent.destination : undefined;
+    this._inspectors.remove(textDocument.uri);
     this._options ??= {};
     if (this._options.startFrom?.file === textDocument.uri) {
       this._options.startFrom = undefined;
@@ -2284,20 +2301,21 @@ export class GamePlayerController {
     message: CompiledProgramMessage.Notification,
   ) => {
     const { program, sources } = message.params;
-    if (!this.synthPreviewEligible()) return this.loadProgram(program);
-    const explicit = this._synth.explicitSelections;
-    const caret = !explicit.length && this._synthFollowsCursor
-      ? this._synthCaret ?? this.synthPoint(this._options?.startFrom ?? program.startFrom)
+    if (!this.inspectorPreviewEligible()) return this.loadProgram(program);
+    const explicit = this._inspectors.explicitSelections;
+    const caret = !explicit.length && this._inspectorFollowsCursor
+      ? this._inspectorCaret ?? this.inspectorPoint(this._options?.startFrom ?? program.startFrom)
       : undefined;
     const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
     if (!points.length) return this.loadProgram(program);
     const accepted = this.acceptProgram(program);
-    if (!caret) await this._synth.compiled(program.scripts, sources);
-    const shown = caret ?? (this._synth.selection && points.includes(this._synth.selection) ? this._synth.selection : undefined);
-    const refreshed = shown ? await this.inspectStoppedSynth(shown, !caret) : undefined;
+    if (!caret) await this._inspectors.compiled(program.scripts, sources);
+    const selected = caret ? undefined : this._inspectors.selectionAmong(points);
+    const shown = caret ?? selected?.point;
+    const refreshed = shown ? await this.inspectStoppedDefinition(shown, !caret, undefined, selected?.type) : undefined;
     if (accepted) await this.loadNewestProgram(program);
     if (typeof refreshed === "object" && refreshed.compileUri !== program.uri &&
-        this._synth.selection === refreshed.point) {
+        this._inspectors.selectionAmong([refreshed.point])) {
       await workspace?.compileTextDocument({ textDocument: { uri: refreshed.compileUri } });
     }
   };
@@ -2536,10 +2554,10 @@ export class GamePlayerController {
   };
 
   private previewOutputVisible() {
-    return (!this._synthConfigured || this._synthVisible) && document.visibilityState !== "hidden";
+    return (!this._inspectorConfigured || this._inspectorVisible) && document.visibilityState !== "hidden";
   }
 
-  private isCurrentPreviewBeat(point: SynthPreviewPoint): boolean {
+  private isCurrentPreviewBeat(point: DefinitionPreviewPoint): boolean {
     const beat = this._previewBeat;
     const intent = this._previewOutputIntent;
     return intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.program === this._program &&
@@ -2564,7 +2582,7 @@ export class GamePlayerController {
     return intent;
   }
 
-  private prepareBeatDestination(destination: SynthPreviewPoint) {
+  private prepareBeatDestination(destination: DefinitionPreviewPoint) {
     const current = this._previewOutputIntent;
     const beat = this._previewBeat;
     const carry = current.kind === "beat" &&
@@ -2600,12 +2618,12 @@ export class GamePlayerController {
     }
   }
 
-  private resumePreviewOutput(caret?: SynthPreviewPoint) {
-    const point = this._synthFollowsCursor && (caret ?? this._synthCaret ?? this.synthPoint());
-    if (point && this.synthPreviewEligible()) {
-      this._synthCaret = point;
-      this._pendingSynthCaret = undefined;
-      this.followSynthCaret(point);
+  private resumePreviewOutput(caret?: DefinitionPreviewPoint) {
+    const point = this._inspectorFollowsCursor && (caret ?? this._inspectorCaret ?? this.inspectorPoint());
+    if (point && this.inspectorPreviewEligible()) {
+      this._inspectorCaret = point;
+      this._pendingInspectorCaret = undefined;
+      this.followInspectorCaret(point);
     } else if (this.previewOutputVisible()) {
       this.restoreHeldPreviewOutput();
     }
@@ -2615,7 +2633,7 @@ export class GamePlayerController {
     const app = this._previewOutputApp;
     if (document.visibilityState === "hidden") {
       this.setPreviewOutputIntent({ kind: "hidden" });
-      this._synth.clear();
+      this._inspectors.clear();
       app?.audio?.pausePlayers();
     } else {
       this.resumePreviewOutput();
@@ -3406,7 +3424,7 @@ export class GamePlayerController {
     this._startingPlay = true;
     this.setPreviewOutputApp(undefined);
     this.setPreviewOutputIntent({ kind: "beat" });
-    this._synth.clear();
+    this._inspectors.clear();
     try {
       await this.detachWorkerPreview();
       if (!current()) {
@@ -3733,26 +3751,26 @@ export class GamePlayerController {
             selected.range.start.line,
           )
         : undefined;
-    const caret = this._synthCaret;
-    if (caret && reason !== "restart" && this._synthFollowsCursor &&
-        this.synthPreviewEligible() && options?.select !== false) {
-      const showedSynth = await this.inspectStoppedSynth(caret);
-      if (showedSynth === undefined || overtaken() || caret !== this._synthCaret) return;
-      if (showedSynth === true || (typeof showedSynth === "object" && showedSynth.showing)) {
-        this._pendingSynthCaret = undefined;
-        this.showSynthPosition(caret);
+    const caret = this._inspectorCaret;
+    if (caret && reason !== "restart" && this._inspectorFollowsCursor &&
+        this.inspectorPreviewEligible() && options?.select !== false) {
+      const showedDefinition = await this.inspectStoppedDefinition(caret);
+      if (showedDefinition === undefined || overtaken() || caret !== this._inspectorCaret) return;
+      if (showedDefinition === true || (typeof showedDefinition === "object" && showedDefinition.showing)) {
+        this._pendingInspectorCaret = undefined;
+        this.showInspectedPosition(caret);
       }
-      if (typeof showedSynth === "object") {
-        this._pendingSynthCaret = undefined;
+      if (typeof showedDefinition === "object") {
+        this._pendingInspectorCaret = undefined;
         this._options ??= {};
         this._options.startFrom = { file: caret.uri, line: caret.line };
-        await workspace?.compileTextDocument({ textDocument: { uri: showedSynth.compileUri } });
+        await workspace?.compileTextDocument({ textDocument: { uri: showedDefinition.compileUri } });
         return;
       }
-      if (showedSynth) return;
+      if (showedDefinition) return;
     }
     if (selected && workspace && options?.select !== false) {
-      this._pendingSynthCaret = undefined;
+      this._pendingInspectorCaret = undefined;
       await workspace.selectTextDocument({
         textDocument: { uri: selected.uri },
         selectedRange: selected.range,

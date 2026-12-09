@@ -1,7 +1,8 @@
 import type { PreviewLine } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { declares } from "@impower/sparkdown/src/compiler/utils/declarationOnly";
-import { asSynthDeclaration, defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
+import { asSynthDeclaration } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import type { Tree } from "@lezer/common";
 
 const SETUP = new Set(["FrontMatter", "Include"]);

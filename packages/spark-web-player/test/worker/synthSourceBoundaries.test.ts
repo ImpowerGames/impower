@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidCloseTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidCloseTextDocumentMessage";
 import { DidOpenTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidOpenTextDocumentMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
@@ -35,8 +35,8 @@ async function setup() {
     getFileLanguageId: async () => "sparkdown", getFileSrc: async (id: string) => id,
   });
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter), sourceGeneration: adapter.sourceGeneration.bind(adapter),
-    synthSourceVersion: adapter.synthSourceVersion.bind(adapter), compileTextDocument: adapter.compileTextDocument.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter), sourceGeneration: adapter.sourceGeneration.bind(adapter),
+    sourceVersion: adapter.sourceVersion.bind(adapter), compileTextDocument: adapter.compileTextDocument.bind(adapter),
   });
   const apply = [...Reflect.get(wire, "_listeners")].at(-1) as (event: { data: unknown }) => Promise<void>;
   const open = async (version: number, hz: number) => {
@@ -52,9 +52,9 @@ async function setup() {
   player.controller.registerProtocolHandlers();
   await compile();
   await player.select(1, root);
-  sendProtocolMessage(ConfigureSynthPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
-  const press = (version: number) => sendProtocolMessage(EditSynthInPreview.notification({ uri, line: 1, sourceVersion: version }));
-  const pitch = () => player.controller._synth.state?.audio?.pitch?.[0];
+  sendProtocolMessage(ConfigureDefinitionPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
+  const press = (version: number) => sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri, line: 1, sourceVersion: version }));
+  const pitch = () => player.controller._inspectors.get("synth").state?.audio?.pitch?.[0];
   const ready = (hz: number) => vi.waitFor(() => expect(pitch()).toBe(hz), { timeout: 4000 });
   const dispose = async () => { await settle(120); player.dispose(); };
   return { player, adapter, apply, compile, open, close, press, pitch, ready, dispose };
@@ -72,8 +72,8 @@ it("records the loaded file's revision when a watched creation finishes after th
     release.release();
     await creating;
     const program = await f.compile();
-    expect([f.adapter.synthSourceVersion(uri), program?.scripts[uri]]).toEqual([1, 1]);
-    expect(await f.adapter.inspectSynth({ uri, line: 1, sourceVersion: 1 })).toBeTruthy();
+    expect([f.adapter.sourceVersion(uri), program?.scripts[uri]]).toEqual([1, 1]);
+    expect(await f.adapter.inspectDefinition("synth", { uri, line: 1, sourceVersion: 1 })).toBeTruthy();
   } finally { release.release(); await f.dispose(); }
 }, 20000);
 
@@ -85,7 +85,7 @@ it("inspects a closed successor at the revision its ordered deletion and creatio
       { uri, type: FileChangeType.Deleted }, { uri, type: FileChangeType.Created },
     ] }) });
     const program = await f.compile();
-    expect([f.adapter.synthSourceVersion(uri), program?.scripts[uri]]).toEqual([3, 3]);
+    expect([f.adapter.sourceVersion(uri), program?.scripts[uri]]).toEqual([3, 3]);
     f.press(3);
     await f.ready(880);
   } finally { await f.dispose(); }
@@ -98,7 +98,7 @@ it("does not publish a refresh that ran against a script closed and reopened bef
     await f.compile();
     f.press(2);
     await f.ready(770);
-    const synth = f.player.controller._synth;
+    const synth = f.player.controller._inspectors.get("synth");
     const held = holdInspection(f.player);
     try {
       const refreshing = synth.select(synth.selection, true);
@@ -125,7 +125,7 @@ it("retires a pending command when its script is closed, even if the revision re
     try {
       f.press(2);
       await held.reached;
-      const record = f.player.controller._synth.commands[0]!;
+      const record = f.player.controller._inspectors.get("synth").commands[0]!;
       await f.close();
       await f.open(1, 330);
       await f.adapter.changeTextDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ text: source(880) }] });
