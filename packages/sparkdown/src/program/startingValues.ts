@@ -1,7 +1,7 @@
 import { tableFromPairs } from "../runtime/evaluation";
 import { VariableAssignment } from "../runtime/VariableAssignment";
 import type { InkObject } from "../runtime/Object";
-import type { VmContext } from "../runtime/VmContext";
+import { VmContext } from "../runtime/VmContext";
 import { stdLibMarkerMapName } from "../runtime/StdLibMarker";
 import {
   AbstractValue,
@@ -168,14 +168,25 @@ const scriptUris = (root: ProgramRoot): string[] => {
   return [...uris];
 };
 
-const storeTargetsOf = (root: ProgramRoot): Map<string, string[]> => {
+const listingContext = (host: VmContext["host"]): VmContext =>
+  new VmContext({
+    log: () => {},
+    unixTime: () => host.unixTime(),
+    clock: () => host.clock(),
+    localOffset: (unixTime) => host.localOffset(unixTime),
+    progress: () => {},
+  });
+
+const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
+  const root = story.root;
   const kept = targetsOf(root);
   if (kept.stores) {
     return kept.stores;
   }
   const targets = new Map<string, string[]>();
   const constants = root.tables?.constantNames ?? new Set<string>();
-  const variables = SurfaceStory.seeded(root, {}, 0, () => {}).state.variablesState;
+  const context = listingContext(story.context.host);
+  const variables = SurfaceStory.seeded(root, { context }, 0, () => {}).state.variablesState;
   for (const uri of scriptUris(root)) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
       for (const name of globalsDeclaredBy(root, chunk)) {
@@ -242,7 +253,7 @@ const countTargetsOf = (story: ProgramStory): Map<string, number> => {
 export const startingValueTargets = (
   story: ProgramStory,
 ): { stores: Map<string, string[]>; counts: Map<string, number> } => ({
-  stores: storeTargetsOf(story.root),
+  stores: storeTargetsOf(story),
   counts: countTargetsOf(story),
 });
 

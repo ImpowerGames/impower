@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { fixedHost } from "../engineUnderTest";
 import { scanOf, sourcesUnder } from "../repositoryScan";
 import { script, vmOf } from "./storyVmHarness";
@@ -188,6 +188,31 @@ describe("the host's clock, offset and log", () => {
     const host = fixedHost({ log: (_level, text) => lines.push(text) });
     expect(vmOf(CLOCK, {}, host).vm.call("shout", ["heard"])).toMatchObject({ ok: true });
     expect(lines).toEqual(["heard"]);
+  });
+
+  test("listing the stores a save can set reads the VM's host and logs nothing", () => {
+    const lines: string[] = [];
+    const host = fixedHost({
+      log: (_level, text) => lines.push(text),
+      unixTime: () => 1_779_287_445,
+      localOffset: () => 9 * 3600,
+    });
+    const printed = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const { vm } = vmOf(
+        script('store logged = log("init")', 'store info = { [os.date("%H")] = 1 }', "scene start", "  Hello.", "end"),
+        {},
+        host,
+      );
+      expect(lines).toEqual(["init"]);
+      expect(vm.applySaveValues([{ key: "store:info.23", value: 2 }]).skipped).toEqual([]);
+      expect(vm.global("info")).toEqual({ ok: true, value: { "23": 2 } });
+      expect(vm.saveValues().values.some((value) => value.key === "store:info.23")).toBe(true);
+      expect(lines).toEqual(["init"]);
+      expect(printed).not.toHaveBeenCalled();
+    } finally {
+      printed.mockRestore();
+    }
   });
 
   test("a story with no seed takes its seed from the host's time", () => {
