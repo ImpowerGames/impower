@@ -3,7 +3,9 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DEFS = (bubble = "") => `define MIA as character with
+const DRAFT_HIDE = "style draft {\n  @hide { opacity = 0 }\n}";
+
+const DEFS = (bubble = "", draftStyle = DRAFT_HIDE) => `define MIA as character with
   name = "MIA"
 end
 
@@ -26,9 +28,7 @@ layout phone {
   }
 }
 
-style draft {
-  @hide { opacity = 0 }
-}
+${draftStyle}
 ${bubble}
 `;
 
@@ -135,8 +135,8 @@ async function tickUntil(h: Harness, line: string) {
   }
 }
 
-const script = (settings: string, lines: string, bubble = "") =>
-  `${DEFS(bubble)}\n${block(settings)}\nscene start\n  [[open phone]]\n${lines
+const script = (settings: string, lines: string, bubble = "", draftStyle?: string) =>
+  `${DEFS(bubble, draftStyle)}\n${block(settings)}\nscene start\n  [[open phone]]\n${lines
     .trim()
     .split("\n")
     .map((line) => `  ${line.trim()}`)
@@ -696,5 +696,299 @@ MIA [receive]: next >
     expect(started(h)[0]).toBe("Got it.");
     expect(started(h)).not.toContain("one");
     expect(viewTexts(h)[0]).toBe("Got it.");
+  });
+});
+
+const MOVING_NO_LAYOUT = `style bubble {
+  transition-property = opacity, translate
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+}
+`;
+
+const presenceSent = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
+  sent(h).filter(
+    (m) =>
+      m?.method === "ui/presence" &&
+      m.params.effects.some((effect: any) => effect.presence === presence && ids.includes(effect.element)),
+  );
+
+const streamWrites = (h: Harness, text: string) => {
+  const drafts = new Set(draftIds(h));
+  return liveWrites(h, text).filter((m) => !(m.params?.elements ?? []).some((id: string) => drafts.has(id)));
+};
+
+const CONTINUED = `
+SAM [send]: first >
+SAM [send]: on my .. >
+SAM [send]: .. way >
+MIA [receive]: three
+`;
+
+describe("`#add=after` state across repeats, clears, settles and the story's end (I-3171)", () => {
+  test("a click that finishes a continued line keeps the `#add=after` entry before it", async () => {
+    const h = await play(script(AUTO, CONTINUED));
+    await finishThenPress(h);
+    await tickUntil(h, "on my");
+    await finishThenPress(h);
+    await tickUntil(h, "on my way");
+    expect(started(h)).toEqual(["first"]);
+    await press(h);
+    expect(started(h)).toEqual(["first"]);
+    await finishThenPress(h);
+    await tickUntil(h, "three");
+    expect(started(h)).toEqual(["first", "on my way", "three"]);
+  });
+
+  test("with `clear = run` a click that finishes a continued line keeps the stream's place", async () => {
+    const h = await play(script(`${AUTO}\n  clear = run`, CONTINUED));
+    await finishThenPress(h);
+    await tickUntil(h, "on my");
+    await finishThenPress(h);
+    await tickUntil(h, "on my way");
+    await press(h);
+    expect(stream(h).current).toBeGreaterThanOrEqual(0);
+    await finishThenPress(h);
+    await tickUntil(h, "three");
+    expect(started(h)).toEqual(["on my way", "three"]);
+  });
+
+  test("a step back onto a continued line keeps the `#add=after` entry before it", async () => {
+    const h = await play(script(AUTO, CONTINUED));
+    await finishThenPress(h);
+    await tickUntil(h, "on my");
+    await finishThenPress(h);
+    await tickUntil(h, "on my way");
+    await finishThenPress(h);
+    await tickUntil(h, "three");
+    const back = await h.game.rollBack("beat");
+    expect(back.moved).toBe(true);
+    await flushMicrotasks(10);
+    expect(shown(h)).toBe("on my way");
+    expect(started(h)).toEqual(["first"]);
+  });
+
+  test("with no leave and no layout move, the entry arrives before the next line's entry", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: reply >
+MIA [receive]: three >
+`,
+        MOVING_NO_LAYOUT,
+        "",
+      ),
+      "reply",
+    );
+    await pressHeld(h);
+    expect(shown(h)).toBe("three");
+    expect(presenceOf(h, "show", rootIdsOf(h, "reply"))).toHaveLength(1);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toEqual([]);
+    await releaseAll(h);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toHaveLength(1);
+  });
+
+  test("a click during a longer run writes the joined entry's words", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: two
+MIA [receive]: three
+MIA [receive]: four >
+`,
+      ),
+    );
+    await tick(h, 10);
+    expect(shown(h)).toBe("one");
+    await press(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 0);
+    }
+    expect(shown(h)).toBe("four");
+    expect(started(h)).toEqual(["one", "two", "three", "four"]);
+    expect(streamWrites(h, "two").length).toBeGreaterThan(0);
+  });
+
+  test("a click that settles a close while the entry arrives sends no hide for the removed layout", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    await pressHeld(h);
+    const shows = h
+      .heldPresence()
+      .filter((message: any) =>
+        message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
+      );
+    expect(shows).toHaveLength(1);
+    await pressHeld(h);
+    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toBe(true);
+    for (const message of shows) {
+      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
+    }
+    await flushMicrotasks(100);
+    expect(presenceSent(h, "hide", [layout])).toEqual([]);
+  });
+
+  test("a click that settles a clear while the old page leaves sends no arrival for the joined entry", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run\n  carry = 1`,
+        `
+MIA [receive]: one
+MIA [receive]: two
+SAM [send]: reply >
+MIA [receive]: three >
+`,
+        MOVING,
+      ),
+      "reply",
+    );
+    await pressHeld(h);
+    expect(shown(h)).toBe("three");
+    expect(mountOf(h).awaitingLeave).toBe(true);
+    await press(h, 20);
+    await flushMicrotasks(50);
+    expect(presenceSent(h, "show", rootIdsOf(h, "reply"))).toEqual([]);
+    expect(started(h)).toEqual(["two", "reply", "three"]);
+  });
+
+  test("restoring the text of the beat with no words leaves the `#clear` draft hidden", async () => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it. > >
+MIA [receive]: later
+`,
+      ),
+    );
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    expect(shown(h)).toBe("");
+    expect(draftIds(h).every((id) => lastSent(h, id, "style", "display") === "none")).toBe(true);
+    h.reset();
+    await ui(h).text.restore("dialogue");
+    await flushMicrotasks(20);
+    expect(draftIds(h).every((id) => [undefined, "none"].includes(lastSent(h, id, "style", "display") as any))).toBe(
+      true,
+    );
+    expect(ui(h).heldTextElements().size).toBe(0);
+  });
+
+  test("a `#clear` text element in a cast's entry counts as empty during a beat with no words", async () => {
+    const source = `define SAM as character with
+  name = "SAM"
+end
+
+layout stage {
+  cast.actors {
+    template.actor {
+      dialogue #clear { text }
+    }
+  }
+}
+
+scene start
+  [[open stage]]
+  SAM: Got it. > >
+  SAM: Later.
+end
+`;
+    const h = await play(source);
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    expect(shown(h)).toBe("");
+    const mount = ui(h).casts._mounted.get("stage/0")?.[0];
+    const ids: string[] = [...mount.views.values()].flatMap((view: any) =>
+      ui(h)
+        .entryTargets(ui(h).collectNodes(view.group), "dialogue")
+        .map((el: any) => el.id),
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.every((id) => lastSent(h, id, "style", "display") === "none")).toBe(true);
+  });
+
+  test("with `clear = run` the page stays while an `#add=after` line that starts a run is on screen", async () => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: doors locked >
+SAM [send]: Anything you can do about it? >
+MIA [receive]: maybe
+`,
+      ),
+    );
+    expect(entries(h)).toEqual(["doors locked"]);
+    await finishThenPress(h);
+    await tickUntil(h, "Anything you can do about it?");
+    expect(entries(h)).toEqual(["doors locked"]);
+    await finishThenPress(h);
+    await tickUntil(h, "maybe");
+    expect(started(h)).toEqual(["Anything you can do about it?", "maybe"]);
+  });
+
+  test("with `clear = run` the page stays through a continued `#add=after` line", async () => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: on my .. >
+SAM [send]: .. way >
+MIA [receive]: three
+`,
+      ),
+    );
+    await tickUntil(h, "on my");
+    expect(entries(h)).toEqual(["one"]);
+    await finishThenPress(h);
+    await tickUntil(h, "on my way");
+    expect(entries(h)).toEqual(["one"]);
+    await finishThenPress(h);
+    await tickUntil(h, "three");
+    expect(started(h)).toEqual(["on my way", "three"]);
+  });
+
+  test("an `#add=after` line at the end of the story joins when the story ends", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+`,
+      ),
+    );
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    expect(h.game.ending).not.toBeNull();
+    expect(entries(h)).toEqual(["one", "Got it."]);
+    expect(viewTexts(h)).toEqual(["one", "Got it."]);
   });
 });
