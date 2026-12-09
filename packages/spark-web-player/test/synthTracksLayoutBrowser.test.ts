@@ -58,4 +58,32 @@ describe("synth inspector tracks and keyboard", () => {
       await browser.close();
     }
   }, 60_000);
+
+  it("keeps all 24 keys inside a phone-width keyboard when the host gives touch buttons a minimum size", async () => {
+    const browser = await chromium.launch();
+    try {
+      const context = await browser.newContext({ viewport: { width: 360, height: 900 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      const host = "@layer base { @media (pointer: coarse) { button { min-width: 44px; min-height: 44px; } } }";
+      const markup = renderToString(h(SynthInspector, { state: states["ready"]!, onPlay() {}, onBack() {}, onTryNote() {} }));
+      await page.setContent(`<!doctype html><html><head><style>${host}</style><style>${css}</style></head><body style="margin:0">
+        <spark-web-player style="display:block;position:relative;width:340px;height:900px">${markup}</spark-web-player>
+        </body></html>`);
+      const measured = await page.evaluate(() => {
+        const keys = document.querySelector(".synth-keys")!.getBoundingClientRect();
+        const rects = Array.from(document.querySelectorAll(".synth-key"), (key) => key.getBoundingClientRect());
+        const blacks = Array.from(document.querySelectorAll(".synth-key-black"), (key) => key.getBoundingClientRect().width);
+        const whites = Array.from(document.querySelectorAll(".synth-key-white"), (key) => key.getBoundingClientRect().width);
+        return {
+          coarse: matchMedia("(pointer: coarse)").matches,
+          count: rects.length,
+          inside: rects.every((rect) => rect.left >= keys.left - 0.5 && rect.right <= keys.right + 0.5),
+          narrowerBlacks: Math.max(...blacks) < Math.min(...whites),
+        };
+      });
+      expect(measured).toEqual({ coarse: true, count: 24, inside: true, narrowerBlacks: true });
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });
