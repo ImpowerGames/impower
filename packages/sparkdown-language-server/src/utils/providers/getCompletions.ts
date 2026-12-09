@@ -71,6 +71,7 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
+import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
@@ -1982,12 +1983,29 @@ const completionsAt = (
     }
   }
 
-  const layoutProps = getLayoutPropCompletions(
-    leftStack,
-    read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
-    document.getLineText(position.line).slice(position.character),
+  const propPlace = addPropPlace(leftStack, read);
+  const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
+  const propLineAfter = document.getLineText(position.line).slice(position.character);
+  const addValues = getAddValueCompletions(
+    propPlace,
+    propLineBefore,
+    propLineAfter,
     documentCursorOffset,
     (from, to) => document.range(from, to),
+  );
+  if (addValues.length > 0) {
+    for (const value of addValues) {
+      completions.set(value.label, value);
+    }
+    return buildCompletions();
+  }
+  const layoutProps = getLayoutPropCompletions(
+    leftStack,
+    propLineBefore,
+    propLineAfter,
+    documentCursorOffset,
+    (from, to) => document.range(from, to),
+    propPlace,
   );
   if (layoutProps.length > 0) {
     for (const prop of layoutProps) {

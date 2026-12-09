@@ -1,0 +1,656 @@
+import { describe, expect, test } from "vitest";
+import type { Instructions } from "../../src/game/core/types/Instructions";
+import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
+
+const DEFS = (bubble = "") => `define MIA as character with
+  name = "MIA"
+end
+
+define SAM as character with
+  name = "SAM"
+end
+
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+    }
+  }
+}
+
+style draft {
+  @hide { opacity = 0 }
+}
+${bubble}
+`;
+
+const block = (lines: string) => `stream phone {\n${lines}\n}\n`;
+
+const AUTO = "  advance = auto\n  pause = 0.2s";
+
+type Harness = ReturnType<typeof createHarness>;
+
+const lineText = (beat: Instructions | undefined): string =>
+  (beat?.text?.["dialogue"] ?? []).map((event) => event.text).join("");
+
+const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
+
+const stream = (h: Harness): any => (h.game.module.ui as any)._state.streams?.["phone/0"];
+
+const textOf = (entry: any): string => (entry.text["dialogue"] ?? []).map((event: any) => event.text).join("");
+
+const entries = (h: Harness): string[] => h.game.module.ui.streams.entries("phone").map(textOf);
+
+const started = (h: Harness): string[] => {
+  const all = entries(h);
+  return all.slice(0, all.length - (stream(h)?.reserved ?? 0));
+};
+
+const reserved = (h: Harness): string[] => {
+  const all = entries(h);
+  return all.slice(all.length - (stream(h)?.reserved ?? 0));
+};
+
+const carried = (h: Harness): string[] =>
+  h.game.module.ui.streams
+    .entries("phone")
+    .filter((entry) => entry.carried)
+    .map(textOf);
+
+const mountOf = (h: Harness): any => (h.game.module.ui as any).streams._mounted.get("phone/0")?.[0];
+
+const ui = (h: Harness): any => h.game.module.ui as any;
+
+const viewTexts = (h: Harness): string[] => {
+  const all = h.game.module.ui.streams.entries("phone");
+  return mountOf(h).entries.map((_: unknown, index: number) => (all[index] ? textOf(all[index]) : ""));
+};
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((message) =>
+    ["ui/beat", "ui/batch"].includes(message?.method) ? wire(message.params.messages) : [message],
+  );
+
+const sent = (h: Harness): any[] => wire(h.messages);
+
+const lastSent = (h: Harness, id: string, field: "style" | "attributes", key: string) => {
+  let value: unknown;
+  for (const m of sent(h)) {
+    if (
+      (m?.method === "ui/create" || m?.method === "ui/update") &&
+      m.params?.element === id &&
+      m.params[field] &&
+      key in m.params[field]
+    ) {
+      value = m.params[field][key];
+    }
+  }
+  return value;
+};
+
+const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
+
+const draftText = (h: Harness): string | undefined => {
+  const ids = new Set(draftIds(h));
+  let text: string | undefined;
+  for (const m of sent(h)) {
+    if (m?.method === "ui/write-text" && !m.params?.held && (m.params?.elements ?? []).some((id: string) => ids.has(id))) {
+      text = (m.params.instructions ?? []).map((i: any) => i.text).join("");
+    }
+  }
+  return text;
+};
+
+async function play(source: string) {
+  const h = createHarness(source, 0, { autoOpenAll: false });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  await flushMicrotasks(10);
+  for (let i = 0; i < 10 && !shown(h); i += 1) {
+    await tick(h, 0);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    await tick(h, 0);
+  }
+  return h;
+}
+
+async function tickUntil(h: Harness, line: string) {
+  for (let elapsed = 0; elapsed < 20000 && shown(h) !== line; elapsed += 50) {
+    await tick(h, 50);
+  }
+  expect(shown(h)).toBe(line);
+  for (let i = 0; i < 5; i += 1) {
+    await tick(h, 0);
+  }
+}
+
+const script = (settings: string, lines: string, bubble = "") =>
+  `${DEFS(bubble)}\n${block(settings)}\nscene start\n  [[open phone]]\n${lines
+    .trim()
+    .split("\n")
+    .map((line) => `  ${line.trim()}`)
+    .join("\n")}\nend\n`;
+
+const REPLY = `
+MIA [receive]: slight problem
+MIA [receive]: doors locked
+SAM [send]: Anything you can do about it? >
+MIA [receive]: maybe
+MIA [receive]: could try picking it
+SAM [send]: Got it. > >
+MIA [receive]: later
+`;
+
+describe("a stream template with `#add=after` (I-3171)", () => {
+  test("the stream holds no entry and no room for the line while it is current, the draft shows it, and the entry joins with its variant and speaker when the next beat starts", async () => {
+    const h = await play(script(AUTO, REPLY));
+    await tickUntil(h, "Anything you can do about it?");
+    expect(entries(h)).toEqual(["slight problem", "doors locked"]);
+    expect(viewTexts(h)).toEqual(["slight problem", "doors locked"]);
+    await typed(h);
+    expect(entries(h)).toEqual(["slight problem", "doors locked"]);
+    expect(viewTexts(h)).toEqual(["slight problem", "doors locked"]);
+    expect(draftText(h)).toBe("Anything you can do about it?");
+    await press(h);
+    await tickUntil(h, "maybe");
+    expect(started(h)).toEqual(["slight problem", "doors locked", "Anything you can do about it?", "maybe"]);
+    const entry = h.game.module.ui.streams.entries("phone")[2]!;
+    expect({ text: textOf(entry), variant: entry.variant, speaker: entry.speaker }).toEqual({
+      text: "Anything you can do about it?",
+      variant: "send",
+      speaker: "SAM",
+    });
+    expect(entry.shown).toBeUndefined();
+  });
+
+  test("with `clear = run` the entry is the new page's first entry with no `carry`, and leaves at the clear after that", async () => {
+    const h = await play(script(`${AUTO}\n  clear = run`, REPLY));
+    await tickUntil(h, "Anything you can do about it?");
+    await finishThenPress(h);
+    await tickUntil(h, "maybe");
+    expect(started(h)).toEqual(["Anything you can do about it?", "maybe"]);
+    expect(carried(h)).toEqual([]);
+    expect(reserved(h)).toEqual(["could try picking it"]);
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    expect(shown(h)).toBe("");
+    expect(entries(h)).toEqual(["Got it."]);
+    expect(carried(h)).toEqual([]);
+    await finishThenPress(h);
+    await tickUntil(h, "later");
+    expect(entries(h)).toEqual(["later"]);
+  });
+
+  test("with `carry = 1` the entry is kept through the next clear and is `@carried`", async () => {
+    const h = await play(script(`${AUTO}\n  clear = run\n  carry = 1`, REPLY));
+    await tickUntil(h, "Anything you can do about it?");
+    await finishThenPress(h);
+    await tickUntil(h, "maybe");
+    expect(started(h)).toEqual(["doors locked", "Anything you can do about it?", "maybe"]);
+    expect(carried(h)).toEqual(["doors locked"]);
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    expect(entries(h)).toEqual(["could try picking it", "Got it."]);
+    await finishThenPress(h);
+    await tickUntil(h, "later");
+    expect(entries(h)).toEqual(["Got it.", "later"]);
+    expect(carried(h)).toEqual(["Got it."]);
+    for (let i = 0; i < 20; i += 1) {
+      await tick(h, 50);
+    }
+    const kept = mountOf(h).entries[0];
+    const roots = ui(h).collectNodes(kept.group);
+    expect(roots.every((root: any) => lastSent(h, root.id, "attributes", "data-carried") === "")).toBe(true);
+  });
+
+  test.each(["top", "bottom"])(
+    "with `clear = never` and `stack = %s` the entry joins after the entries already shown and before the next line's entry",
+    async (stack) => {
+      const h = await play(script(`${AUTO}\n  stack = ${stack}`, REPLY));
+      await tickUntil(h, "Anything you can do about it?");
+      await finishThenPress(h);
+      await tickUntil(h, "maybe");
+      expect(started(h)).toEqual(["slight problem", "doors locked", "Anything you can do about it?", "maybe"]);
+      expect(viewTexts(h)).toEqual([
+        "slight problem",
+        "doors locked",
+        "Anything you can do about it?",
+        "maybe",
+        "could try picking it",
+      ]);
+      const children = (mountOf(h).element.children as any[]).map((child) => child.id);
+      const order = mountOf(h).entries.map((view: any) => children.indexOf(ui(h).collectNodes(view.group)[0].id));
+      expect(order).toEqual([...order].sort((a: number, b: number) => a - b));
+    },
+  );
+
+  test("a run the entry joins part-way through holds room for it from the run's start", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: two
+MIA [receive]: three
+`,
+      ),
+    );
+    expect(shown(h)).toBe("one");
+    expect(started(h)).toEqual(["one"]);
+    expect(reserved(h)).toEqual(["two", "three"]);
+    const room = mountOf(h).entries[1];
+    await tickUntil(h, "two");
+    expect(started(h)).toEqual(["one"]);
+    expect(reserved(h)).toEqual(["two", "three"]);
+    expect(mountOf(h).entries[1]).toBe(room);
+    expect(room.reserved).toBe(true);
+    await tickUntil(h, "three");
+    expect(started(h)).toEqual(["one", "two", "three"]);
+    expect(mountOf(h).entries[1]).toBe(room);
+    expect(room.reserved).toBe(false);
+  });
+
+  test("a run that ends on the line holds no room for its entry, which joins the next run", async () => {
+    const h = await play(script(AUTO, REPLY));
+    expect(reserved(h)).toEqual(["doors locked"]);
+    await tickUntil(h, "doors locked");
+    await tickUntil(h, "Anything you can do about it?");
+    expect(reserved(h)).toEqual([]);
+    await finishThenPress(h);
+    await tickUntil(h, "maybe");
+    expect(reserved(h)).toEqual(["could try picking it"]);
+  });
+
+  test("`> >`: the first click adds the reply's entry, adds none for the beat with no words, empties the draft and waits; the second click moves on", async () => {
+    const h = await play(script(`${AUTO}\n  clear = run`, REPLY));
+    await tickUntil(h, "Anything you can do about it?");
+    await finishThenPress(h);
+    await tickUntil(h, "Got it.");
+    expect(draftText(h)).toBe("Got it.");
+    await finishThenPress(h);
+    for (let i = 0; i < 20; i += 1) {
+      await tick(h, 50);
+    }
+    expect(shown(h)).toBe("");
+    expect(entries(h)).toEqual(["Got it."]);
+    expect(viewTexts(h)).toEqual(["Got it."]);
+    expect(draftIds(h).every((id) => lastSent(h, id, "style", "display") === "none")).toBe(true);
+    const hides = sent(h).filter(
+      (m) =>
+        m?.method === "ui/presence" &&
+        m.params.effects.some((effect: any) => effect.presence === "hide" && draftIds(h).includes(effect.element)),
+    );
+    expect(hides).toHaveLength(2);
+    expect(coordinator(h)._finishedExecution).toBe(true);
+    expect(shown(h)).toBe("");
+    await press(h);
+    await tickUntil(h, "later");
+  });
+
+  test("a beat with no words adds no entry to a stream with no `#add=after` template", async () => {
+    const source = `define MIA as character with
+  name = "MIA"
+end
+
+layout phone {
+  stream.thread {
+    template.dialogue.bubble { text }
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA: hello > >
+  MIA: again
+end
+`;
+    const h = await play(source);
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    expect(shown(h)).toBe("");
+    expect(entries(h)).toEqual(["hello"]);
+    await finishThenPress(h);
+    await tickUntil(h, "again");
+    expect(entries(h)).toEqual(["hello", "again"]);
+  });
+
+  test("a click during a run leaves every entry that would have joined by the run's end in place", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: two
+MIA [receive]: three >
+MIA [receive]: four
+`,
+      ),
+    );
+    await tick(h, 10);
+    expect(shown(h)).toBe("one");
+    await press(h);
+    expect(shown(h)).toBe("three");
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0);
+    }
+    expect(started(h)).toEqual(["one", "two", "three"]);
+    expect(reserved(h)).toEqual([]);
+    expect(mountOf(h).entries.map((view: any) => Boolean(view.reserved))).toEqual([false, false, false]);
+  });
+});
+
+describe("a checkpoint, a step back and the preview with `#add=after` entries (I-3171)", () => {
+  const SOURCE = script(`${AUTO}\n  clear = run`, REPLY);
+
+  test("a save taken on the line after a reply loads with the reply's entry", async () => {
+    const h = await play(SOURCE);
+    await tickUntil(h, "Anything you can do about it?");
+    await finishThenPress(h);
+    await tickUntil(h, "maybe");
+    const saved = h.game.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await loaded.ready;
+    loaded.game.context.system.previewing = undefined;
+    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
+    loaded.game.start();
+    await flushMicrotasks(10);
+    expect(shown(loaded)).toBe("maybe");
+    expect(started(loaded)).toEqual(["Anything you can do about it?", "maybe"]);
+  });
+
+  test("a save taken on a reply loads with no entry for it, and the entry joins when the story moves on", async () => {
+    const h = await play(SOURCE);
+    await tickUntil(h, "Anything you can do about it?");
+    await typed(h);
+    const saved = h.game.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await loaded.ready;
+    loaded.game.context.system.previewing = undefined;
+    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
+    loaded.game.start();
+    await flushMicrotasks(10);
+    expect(shown(loaded)).toBe("Anything you can do about it?");
+    expect(entries(loaded)).toEqual(["slight problem", "doors locked"]);
+    await finishThenPress(loaded);
+    await tickUntil(loaded, "maybe");
+    expect(started(loaded)).toEqual(["Anything you can do about it?", "maybe"]);
+  });
+
+  test("a save taken between the two waits of `> >` loads with the reply's entry, and the next click moves on", async () => {
+    const h = await play(SOURCE);
+    await tickUntil(h, "Anything you can do about it?");
+    await finishThenPress(h);
+    await tickUntil(h, "Got it.");
+    await finishThenPress(h);
+    expect(shown(h)).toBe("");
+    const saved = h.game.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await loaded.ready;
+    loaded.game.context.system.previewing = undefined;
+    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
+    loaded.game.start();
+    await flushMicrotasks(10);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(loaded, 0);
+    }
+    expect(shown(loaded)).toBe("");
+    expect(entries(loaded)).toEqual(["Got it."]);
+    await finishThenPress(loaded);
+    await tickUntil(loaded, "later");
+    expect(entries(loaded)).toEqual(["later"]);
+  });
+
+  test("a step back onto a reply shows no entry for it", async () => {
+    const h = await play(SOURCE);
+    await tickUntil(h, "Anything you can do about it?");
+    await finishThenPress(h);
+    await tickUntil(h, "maybe");
+    const back = await h.game.rollBack("beat");
+    expect(back.moved).toBe(true);
+    await flushMicrotasks(10);
+    expect(shown(h)).toBe("Anything you can do about it?");
+    expect(entries(h)).toEqual(["slight problem", "doors locked"]);
+  });
+
+  test.each([
+    ["MIA [receive]: maybe", ["Anything you can do about it?", "maybe", "could try picking it"]],
+    ["SAM [send]: Anything you can do about it? >", ["slight problem", "doors locked"]],
+  ] as const)("the preview on `%s` shows the entries of the lines that had ended", async (text, expected) => {
+    const line = SOURCE.split("\n").findIndex((row) => row.includes(text));
+    const h = createHarness(SOURCE, line, { reactive: true, autoOpenAll: false, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await flushMicrotasks(10);
+    await h.preview(line);
+    await flushMicrotasks(30);
+    expect(entries(h)).toEqual(expected);
+    if (text.startsWith("SAM")) {
+      expect(viewTexts(h)).toEqual(["slight problem", "doors locked"]);
+      expect(draftText(h)).toBe("Anything you can do about it?");
+    }
+  });
+});
+
+const MOVING = `style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+`;
+
+const presenceOf = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
+  h.heldPresence().filter((message: any) =>
+    message.params.effects.some((effect: any) => effect.presence === presence && ids.includes(effect.element)),
+  );
+
+const liveWrites = (h: Harness, text: string) =>
+  sent(h).filter(
+    (m) =>
+      m?.method === "ui/write-text" &&
+      !m.params?.held &&
+      (m.params?.instructions ?? []).map((i: any) => i.text).join("") === text,
+  );
+
+const rootIdsOf = (h: Harness, text: string): string[] => {
+  const all = h.game.module.ui.streams.entries("phone");
+  return mountOf(h).entries.flatMap((view: any, index: number) =>
+    all[index] && textOf(all[index]) === text ? ui(h).collectNodes(view.group).map((root: any) => root.id) : [],
+  );
+};
+
+async function startHeld(source: string, until: string) {
+  const h = createHarness(source, 0, {
+    autoOpenAll: false,
+    holdPresence: true,
+    holdLayout: true,
+    beforeConnect(game) {
+      game.context.system.previewing = undefined;
+      game.context.system.composeBeats = true;
+    },
+  });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.start();
+  for (let i = 0; i < 200 && !(shown(h) === until && coordinator(h)._finishedExecution); i += 1) {
+    h.releasePresence();
+    h.releaseLayout();
+    await tick(h, 100, 20);
+  }
+  expect(shown(h)).toBe(until);
+  expect(coordinator(h)._finishedExecution).toBe(true);
+  for (let i = 0; i < 5; i += 1) {
+    h.releasePresence();
+    h.releaseLayout();
+    await tick(h, 0, 20);
+  }
+  h.reset();
+  return h;
+}
+
+async function pressHeld(h: Harness) {
+  await press(h, 20);
+  for (let i = 0; i < 5; i += 1) {
+    await tick(h, 0, 20);
+  }
+}
+
+async function settleHeld(h: Harness) {
+  for (let i = 0; i < 10; i += 1) {
+    await releaseAll(h);
+    await tick(h, 100, 20);
+  }
+}
+
+async function releaseAll(h: Harness) {
+  h.releasePresence();
+  h.releaseLayout();
+  await flushMicrotasks(100);
+}
+
+describe("the order of an `#add=after` entry's arrival with a renderer that reports motion (I-3171)", () => {
+  test("at a clear the leaving entries' motion ends, then the carried entries move and the entry arrives together, then the next line starts", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run\n  carry = 1`,
+        `
+MIA [receive]: one
+MIA [receive]: two
+SAM [send]: reply >
+MIA [receive]: three >
+`,
+        MOVING,
+      ),
+      "reply",
+    );
+    const leaving = rootIdsOf(h, "one");
+    expect(leaving).toHaveLength(1);
+    await pressHeld(h);
+    expect(shown(h)).toBe("three");
+    expect(presenceOf(h, "hide", leaving)).toHaveLength(1);
+    expect(presenceOf(h, "hide", draftIds(h))).toHaveLength(1);
+    expect(h.heldPresence().filter((m: any) => m.params.effects.some((e: any) => e.presence === "show"))).toEqual([]);
+    expect(liveWrites(h, "three")).toEqual([]);
+
+    await releaseAll(h);
+    const arriving = rootIdsOf(h, "reply");
+    expect(arriving).toHaveLength(1);
+    expect(presenceOf(h, "show", arriving)).toHaveLength(1);
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toEqual([]);
+    expect(liveWrites(h, "three")).toEqual([]);
+
+    await settleHeld(h);
+    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+    expect(entries(h)).toEqual(["two", "reply", "three"]);
+  });
+
+  test("with `clear = never` the entry arrives before the next line's entry and the next line starts after both", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: reply >
+MIA [receive]: three >
+`,
+        MOVING,
+      ),
+      "reply",
+    );
+    await pressHeld(h);
+    expect(shown(h)).toBe("three");
+    const arriving = rootIdsOf(h, "reply");
+    expect(presenceOf(h, "hide", draftIds(h))).toHaveLength(1);
+    expect(presenceOf(h, "show", arriving)).toEqual([]);
+    await releaseAll(h);
+    expect(presenceOf(h, "show", arriving)).toHaveLength(1);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toEqual([]);
+    expect(liveWrites(h, "three")).toEqual([]);
+    await releaseAll(h);
+    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toHaveLength(1);
+    await settleHeld(h);
+    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+  });
+
+  test("a reply followed by `[[close phone]]`: the entry joins and its arrival ends before the layout's close starts", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    await pressHeld(h);
+    const arriving = h
+      .heldPresence()
+      .flatMap((message: any) => message.params.effects)
+      .filter((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element))
+      .map((effect: any) => effect.element);
+    expect(arriving).toHaveLength(1);
+    expect(presenceOf(h, "show", arriving)).toHaveLength(1);
+    expect(presenceOf(h, "hide", [layout])).toEqual([]);
+    const shows = presenceOf(h, "show", arriving);
+    for (const message of shows) {
+      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
+    }
+    await flushMicrotasks(100);
+    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
+    for (let i = 0; i < 10; i += 1) {
+      await releaseAll(h);
+      await tick(h, 100, 20);
+    }
+    expect(ui(h)._mountedLayouts.has("phone")).toBe(false);
+  });
+
+  test("a reply followed by `[[clear phone]]`: the earlier entries leave and the entry is on the fresh page", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[clear phone]]
+MIA [receive]: next >
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const leaving = rootIdsOf(h, "one");
+    await pressHeld(h);
+    expect(presenceOf(h, "hide", leaving)).toHaveLength(1);
+    for (let i = 0; i < 10; i += 1) {
+      await releaseAll(h);
+      await tick(h, 100, 20);
+    }
+    expect(started(h)[0]).toBe("Got it.");
+    expect(started(h)).not.toContain("one");
+    expect(viewTexts(h)[0]).toBe("Got it.");
+  });
+});

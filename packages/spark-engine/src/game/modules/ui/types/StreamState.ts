@@ -26,6 +26,8 @@ export interface StreamState {
   key?: string;
   beat?: number;
   absorbed?: StreamEntry[];
+  after?: StreamEntry;
+  joined?: StreamEntry;
   styles?: Record<number, Record<string, Record<string, string>>>;
 }
 

@@ -10,6 +10,7 @@ import {
   type Position,
   type Range,
 } from "vscode-languageserver";
+import { ADD_PROP_DOCUMENTATION, type AddPropPlace } from "./addPropHelp";
 import { STYLE_IMAGE_DOCUMENTATION } from "./styleImageHelp";
 
 const PROPS_GUIDE =
@@ -32,8 +33,9 @@ const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
 
-const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true }[] = [
+const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; streamTemplate?: true }[] = [
   { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
+  { name: "add", documentation: ADD_PROP_DOCUMENTATION, streamTemplate: true },
   {
     name: "variant",
     documentation: [
@@ -57,6 +59,7 @@ export const getLayoutPropCompletions = (
   lineAfterCursor: string,
   cursor: number,
   range: (from: number, to: number) => Range,
+  place: AddPropPlace = "elsewhere",
 ): CompletionItem[] => {
   const typed = PROP_AFTER_HEAD.exec(lineBeforeCursor)?.[1];
   const inLayout = leftStack.some((node) => node.name === "LuauLayout");
@@ -68,7 +71,12 @@ export const getLayoutPropCompletions = (
     return [];
   }
   const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
-  return LAYOUT_PROPS.filter((prop) => (prop.anyBody || inLayout) && prop.name.startsWith(typed)).map((prop) => ({
+  return LAYOUT_PROPS.filter(
+    (prop) =>
+      (prop.anyBody || inLayout) &&
+      (!prop.streamTemplate || place === "stream-template") &&
+      prop.name.startsWith(typed),
+  ).map((prop) => ({
     label: prop.name,
     kind: CompletionItemKind.Property,
     labelDetails: { description: "prop" },

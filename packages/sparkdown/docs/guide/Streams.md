@@ -259,6 +259,112 @@ The thread has the height of all three bubbles from the start. "slight problem" 
 - A click during a run shows the remaining lines at once, settled.
 - The built-in `exchange` layout fills from the top.
 
+### Adding an entry when its line ends
+
+A template with `#add=after` adds its entry when its line ends instead of when it starts. While the line is on screen it shows wherever else an element is named for it, such as a reply strip under a thread, and when the story moves on its entry joins the stream, so a reply typed in the strip joins the thread when it is sent:
+
+```sparkdown
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+      continue_indicator "▶"
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  clear = run
+  stack = bottom
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+style draft {
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  MIA [receive]: could try picking it
+  SAM [send]: Got it. > >
+  [[close phone]]
+  Sam puts the phone away.
+end
+```
+
+SAM's question types in the draft, and the thread holds nothing for it. A click on it empties the draft, fades the two messages, and the question's bubble arrives at the place above the bottom slot, where "maybe" then arrives.
+
+A line ends when the story moves on from it: when the next beat starts, whether that beat is another line, a directive such as `[[close phone]]`, or the end of the scene. A line that has finished typing and waits at a `>` has not ended.
+
+- The entry holds the whole line as it was shown, with its `#variant` and `#speaker`. Nothing is typed again.
+- The entry takes its place in line order and belongs to the run in which it joins. With `clear = run` it joins the new page as its first entry, the page's box is sized with it included, and it leaves at the clear after that unless `carry` keeps it. With `clear = never` it joins after the entries already shown.
+- A run holds no room for the line it ends on, since that line's entry joins the next run. When the line is followed by more lines of the same run, as when it does not end with `>` in a stream that advances by itself, the entry joins part-way through the run, and the run's box holds room for it from the start.
+- It arrives at its own place by `@initial` and `@show`, as any entry does, whether or not its transition names `layout`.
+- At a clear, the leaving entries play `@hide` and are removed; then the box moves to its new size, the carried entries move and the entry arrives, together; then the next line starts. Without a clear, the entry arrives and then the next line starts.
+- It is `@latest` only while no newer entry exists, and `@carried` when a clear keeps it, as any entry is.
+
+The join comes before whatever takes the stream away. When the next beat closes the stream's layout, the entry joins, its arrival plays, and then the layout closes: a reply written `SAM [send]: Got it. >` and followed by `[[close phone]]` shows the click, the draft leaving the strip, the bubble arriving in the thread, and then the phone closing. When the next beat clears the stream with `[[clear phone]]`, the entry joins the fresh page.
+
+A reply written with a second wait, `SAM [send]: Got it. > >`, as in the example, waits twice: after the first click the reply is a bubble on a fresh page, the strip is empty and the arrow waits in it, and the second click moves on. The part between the two `>` is a beat with no words, and two rules make that ending clean:
+
+- A beat with no words adds no entry to a stream, for any template, with or without `#add=after`. It still ends the line before it.
+- An element marked `#clear` counts as empty during a beat that writes no words to it, so it leaves by its `@hide` as it does when `#clear` empties it. The rule drawn inside the draft therefore fades out at that click as it does at any send.
+
+The preview on a line, a step back and a loaded save show an `#add=after` entry for every line that has ended by that point, settled, and none for the line shown. A click during a run leaves every entry that would have joined by the run's end in place.
+
+`#add` takes one value, `after`; without it the entry is added when its line starts. `#add` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies, and any other value gets "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts".
+
+#### A visible backlog
+
+An ordinary box and a stream whose templates carry `#add=after` make a backlog: the box shows the line being read, and the stream above it keeps every line that has been read, each added as the story moves past it:
+
+```sparkdown
+layout main {
+  backlog {
+    stream.history {
+      template.dialogue.said #add=after {
+        character_name { text }
+        dialogue { text }
+      }
+      template.action.narrated #add=after { text }
+    }
+  }
+  box {
+    character_name { text }
+    dialogue { text }
+    action { text }
+  }
+}
+
+style history {
+  overflow-y = auto
+  pointer-events = auto
+}
+```
+
+The line in the box is never in the backlog at the same time, so the backlog holds only what the reader has already passed.
+
 ## A cast keeps one entry per character
 
 A stream keeps one copy of a template for each line; a `cast` keeps one for each character. Each copy is an entry, and it belongs to its character for as long as it stays:
