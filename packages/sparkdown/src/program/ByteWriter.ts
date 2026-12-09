@@ -7,7 +7,7 @@ import {
   QUIET_NAN_LOW_WORD,
 } from "./byteLayout";
 import { PackedProgramError } from "./PackedProgramError";
-import { TEXT_ALIGNMENT, TEXT_BYTES_PER_UNIT, encodeText } from "./packedText";
+import { BYTE_STRING, TEXT_ALIGNMENT, TEXT_BYTES_PER_UNIT, encodeText } from "./packedText";
 
 const INITIAL_CAPACITY = 4096;
 
@@ -107,6 +107,12 @@ export class ByteWriter {
     const written = encodeText(text, this._bytes.subarray(at));
     this._length = at + written;
     this.setU32(size, written);
+    this.align(TEXT_ALIGNMENT);
+  }
+
+  byteString(bytes: Uint8Array): void {
+    this.u32((bytes.length | BYTE_STRING) >>> 0);
+    this.bytes(bytes);
     this.align(TEXT_ALIGNMENT);
   }
 

@@ -54,7 +54,7 @@ export class StructPropertyDefinition extends ParsedObject {
       const entries = expression.entries;
       if (
         entries.length > 0 &&
-        entries.every((entry, i) => entry.key === String(i + 1))
+        entries.every((entry, i) => entry.key === i + 1)
       ) {
         const items: unknown[] = [];
         for (const entry of entries) {
@@ -68,14 +68,15 @@ export class StructPropertyDefinition extends ParsedObject {
       }
       const value: Record<string, unknown> = {};
       for (const entry of entries) {
-        if (typeof entry.key !== "string") {
+        const key = typeof entry.key === "number" ? String(entry.key) : entry.key;
+        if (typeof key !== "string") {
           return undefined;
         }
         const field = this.ValueOf(entry.value, false);
         if (field === undefined) {
           return undefined;
         }
-        setStructField(value, entry.key, field);
+        setStructField(value, key, field);
       }
       return value;
     }

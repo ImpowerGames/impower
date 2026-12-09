@@ -1,59 +1,70 @@
+import { LuauByteWriter, luauBytesText, textBytes } from "../../program/luauBytes";
+
 export function stringLiteralValue(text: string, raw: boolean): string {
+  return luauBytesText(stringLiteralBytes(text, raw));
+}
+
+export function stringLiteralBytes(text: string, raw: boolean): Uint8Array {
   const body = stripQuotes(text.trim());
-  if (!raw) return processLuauEscapes(body);
+  if (!raw) return luauEscapedBytes(body);
   const value = body.replace(/\r\n|\r/g, "\n");
-  return value.startsWith("\n") ? value.slice(1) : value;
+  return textBytes(value.startsWith("\n") ? value.slice(1) : value);
 }
 
 export function processLuauEscapes(s: string): string {
-  let out = "";
+  return luauBytesText(luauEscapedBytes(s));
+}
+
+export function luauEscapedBytes(s: string): Uint8Array {
+  const out = new LuauByteWriter();
   let i = 0;
   while (i < s.length) {
     const c = s[i]!;
     if (c !== "\\") {
-      out += c;
-      i++;
+      const point = s.codePointAt(i)!;
+      out.codePoint(point);
+      i += point > 0xffff ? 2 : 1;
       continue;
     }
     if (i + 1 >= s.length) {
-      out += "\\";
+      out.text("\\");
       break;
     }
     const next = s[i + 1]!;
     switch (next) {
       case "a":
-        out += "\x07";
+        out.byte(0x07);
         i += 2;
         break;
       case "b":
-        out += "\b";
+        out.byte(0x08);
         i += 2;
         break;
       case "f":
-        out += "\f";
+        out.byte(0x0c);
         i += 2;
         break;
       case "n":
-        out += "\n";
+        out.byte(0x0a);
         i += 2;
         break;
       case "r":
-        out += "\r";
+        out.byte(0x0d);
         i += 2;
         break;
       case "t":
-        out += "\t";
+        out.byte(0x09);
         i += 2;
         break;
       case "v":
-        out += "\v";
+        out.byte(0x0b);
         i += 2;
         break;
       case "'":
       case '"':
       case "\\":
       case "{":
-        out += next;
+        out.text(next);
         i += 2;
         break;
       case "z": {
@@ -64,10 +75,10 @@ export function processLuauEscapes(s: string): string {
       case "x": {
         const hex = s.slice(i + 2, i + 4);
         if (/^[0-9a-fA-F]{2}$/.test(hex)) {
-          out += String.fromCharCode(parseInt(hex, 16));
+          out.byte(parseInt(hex, 16));
           i += 4;
         } else {
-          out += next;
+          out.text(next);
           i += 2;
         }
         break;
@@ -76,16 +87,16 @@ export function processLuauEscapes(s: string): string {
         const m = s.slice(i + 2).match(/^\{([0-9a-fA-F]+)\}/);
         if (m) {
           const code = parseInt(m[1]!, 16);
-          out += code > 0x10ffff ? "�" : String.fromCodePoint(code);
+          out.codePoint(code > 0x10ffff ? 0xfffd : code);
           i += 2 + m[0]!.length;
         } else {
-          out += next;
+          out.text(next);
           i += 2;
         }
         break;
       }
       case "\n":
-        out += "\n";
+        out.byte(0x0a);
         i += 2;
         break;
       default: {
@@ -94,18 +105,18 @@ export function processLuauEscapes(s: string): string {
           if (m) {
             const code = parseInt(m[0]!, 10);
             if (code <= 255) {
-              out += String.fromCharCode(code);
+              out.byte(code);
               i += 1 + m[0]!.length;
               break;
             }
           }
         }
-        out += next;
+        out.text(next);
         i += 2;
       }
     }
   }
-  return out;
+  return out.finish();
 }
 
 export function stripQuotes(text: string): string {

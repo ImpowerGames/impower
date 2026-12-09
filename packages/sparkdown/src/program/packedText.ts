@@ -10,6 +10,8 @@ export const TEXT_BYTES_PER_UNIT = 3;
 
 export const TEXT_ALIGNMENT = 4;
 
+export const BYTE_STRING = 0x80000000;
+
 export const encodeText = (text: string, into: Uint8Array): number =>
   text.isWellFormed()
     ? encoder.encodeInto(text, into).written

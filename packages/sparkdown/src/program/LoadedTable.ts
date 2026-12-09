@@ -1,7 +1,9 @@
+import { byteStringKey, luauBytesText } from "./luauBytes";
+import type { PackedString } from "./packedProgram";
 import type { ProgramTableExtent, ProgramTableSnapshot } from "./ProgramTable";
 
 export interface TableGrowth {
-  readonly strings: readonly string[];
+  readonly strings: readonly PackedString[];
   readonly numbers: readonly number[];
   readonly symbols: readonly string[];
   readonly countIds: readonly number[];
@@ -11,6 +13,8 @@ type TableLists = Pick<
   ProgramTableSnapshot,
   | "strings"
   | "stringIds"
+  | "byteStrings"
+  | "byteStringIds"
   | "numbers"
   | "numberIds"
   | "symbols"
@@ -21,6 +25,8 @@ type TableLists = Pick<
 const emptyLists = (): TableLists => ({
   strings: [],
   stringIds: new Map(),
+  byteStrings: new Map(),
+  byteStringIds: new Map(),
   numbers: [],
   numberIds: new Map(),
   symbols: [],
@@ -31,6 +37,9 @@ const emptyLists = (): TableLists => ({
 const copiedLists = (table: ProgramTableSnapshot): TableLists => ({
   ...emptyLists(),
   strings: table.strings.slice(0, table.extent.strings),
+  byteStrings: new Map(
+    [...table.byteStrings].filter(([id]) => id < table.extent.strings),
+  ),
   numbers: table.numbers.slice(0, table.extent.numbers),
   symbols: table.symbols.slice(0, table.extent.symbols),
   countIds: table.countIds.slice(0, table.extent.symbols),
@@ -56,11 +65,38 @@ const firstIds = <T>(
   }
 };
 
+const extendStrings = (
+  lists: TableLists,
+  added: readonly PackedString[],
+): void => {
+  for (const item of added) {
+    if (typeof item === "string") {
+      lists.strings.push(item);
+    } else {
+      lists.byteStrings.set(lists.strings.length, item);
+      lists.strings.push(luauBytesText(item));
+    }
+  }
+};
+
+const firstStringIds = (lists: TableLists, from: number): void => {
+  for (let id = from; id < lists.strings.length; id += 1) {
+    const bytes = lists.byteStrings.get(id);
+    const key = bytes ? byteStringKey(bytes) : lists.strings[id]!;
+    const ids = bytes ? lists.byteStringIds : lists.stringIds;
+    if (!ids.has(key)) {
+      ids.set(key, id);
+    }
+  }
+};
+
 const notNegativeZero = (value: number): boolean => !Object.is(value, -0);
 
 export class LoadedTable implements ProgramTableSnapshot {
   readonly strings: string[];
   readonly stringIds: Map<string, number>;
+  readonly byteStrings: Map<number, Uint8Array>;
+  readonly byteStringIds: Map<string, number>;
   readonly numbers: number[];
   readonly numberIds: Map<number, number>;
   readonly symbols: string[];
@@ -75,6 +111,8 @@ export class LoadedTable implements ProgramTableSnapshot {
   ) {
     this.strings = lists.strings;
     this.stringIds = lists.stringIds;
+    this.byteStrings = lists.byteStrings;
+    this.byteStringIds = lists.byteStringIds;
     this.numbers = lists.numbers;
     this.numberIds = lists.numberIds;
     this.symbols = lists.symbols;
@@ -96,11 +134,11 @@ export class LoadedTable implements ProgramTableSnapshot {
     const { extent } = was;
     const appends = was instanceof LoadedTable && was.endsAtItsExtent();
     const lists = appends ? was : copiedLists(was);
-    extend(lists.strings, growth.strings);
+    extendStrings(lists, growth.strings);
     extend(lists.numbers, growth.numbers);
     extend(lists.symbols, growth.symbols);
     extend(lists.countIds, growth.countIds);
-    firstIds(lists.strings, appends ? extent.strings : 0, lists.stringIds);
+    firstStringIds(lists, appends ? extent.strings : 0);
     firstIds(
       lists.numbers,
       appends ? extent.numbers : 0,

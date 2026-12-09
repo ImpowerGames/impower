@@ -50,8 +50,10 @@ import type {
   ListSection,
   PackedHeader,
   PackedSections,
+  PackedString,
   PackedUpdate,
 } from "./packedProgram";
+import { byteStringKey } from "./luauBytes";
 import { decodePacked, isPackedProgram } from "./packedProgramCodec";
 
 export const loadProgram = (bytes: Uint8Array): ProgramRoot => {
@@ -302,7 +304,7 @@ class ProgramLoad {
       symbols: this.appended("symbols", this._sections.symbols, extent.symbols),
       countIds: this.appended("countIds", this._sections.countIds, extent.symbols),
     };
-    this.checkTexts("strings", growth.strings, was.stringIds, extent.strings);
+    this.checkStrings(growth.strings);
     this.checkNumbers(growth.numbers);
     this.checkTexts("symbols", growth.symbols, was.symbolIds, extent.symbols);
     if (growth.symbols.length !== growth.countIds.length) {
@@ -328,6 +330,30 @@ class ProgramLoad {
       );
     }
     return growth;
+  }
+
+  protected checkStrings(added: readonly PackedString[]): void {
+    const { stringIds, byteStringIds, extent } = this._was.table;
+    this.checkTexts(
+      "strings",
+      added.filter((item): item is string => typeof item === "string"),
+      stringIds,
+      extent.strings,
+    );
+    const seen = new Set<string>();
+    for (const item of added) {
+      if (typeof item === "string") {
+        continue;
+      }
+      const key = byteStringKey(item);
+      if (seen.has(key) || (byteStringIds.get(key) ?? extent.strings) < extent.strings) {
+        this.refuse(
+          "malformed",
+          `holds the byte string ${JSON.stringify(key)} twice among its strings, and a table holds an entry once.`,
+        );
+      }
+      seen.add(key);
+    }
   }
 
   protected checkTexts(

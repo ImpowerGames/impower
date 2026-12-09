@@ -103,6 +103,7 @@ import {
   SET_GLOBAL,
   SET_INITIALIZE,
   SET_VARARGS,
+  TABLE_SPREAD,
   auxOf,
   flagsOf,
   opOf,
@@ -2208,11 +2209,32 @@ export class ProgramStory implements StoryEngine {
       case Op.MakeTable: {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
-        const table = tableFromPairs(between, 0);
+        const table = tableFromPairs(between, 0, (flags & TABLE_SPREAD) !== 0);
         if (this._imagesOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }
         state.PushEvaluationStack(table);
+        break;
+      }
+      case Op.MakeClosure: {
+        const stack = state.evaluationStack;
+        const captured = stack.splice(stack.length - arg, arg);
+        const fn = state.PopEvaluationStack() as AbstractValue;
+        const cells = new Map<string, AbstractValue>();
+        captured.forEach((cell, index) => cells.set(String(index), cell as AbstractValue));
+        const upvals = new ObjectValue(cells);
+        const closure = new ObjectValue(
+          new Map<string, AbstractValue>([
+            ["__closure_fn", fn],
+            ["__closure_upvals", upvals],
+            ["__closure_user_arity", new IntValue(auxOf(w0))],
+          ]),
+        );
+        if (this._imagesOn) {
+          this._tracker.made(upvals);
+          this._tracker.made(closure);
+        }
+        state.PushEvaluationStack(closure);
         break;
       }
       case Op.Dup:

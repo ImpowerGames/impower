@@ -4,6 +4,7 @@ import { Text } from "../Text";
 import { asOrNull } from "../../../../../runtime/TypeAssertion";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
+import { joinBytes, textBytes } from "../../../../../program/luauBytes";
 
 export class StringExpression extends Expression {
   get isSingleString() {
@@ -43,14 +44,20 @@ export class StringExpression extends Expression {
   // when the capture closes.
   public override EmitExpression(emitter: ProgramEmitter): void {
     if (this.content.every((c) => c instanceof Text)) {
+      const parts = this.content as Text[];
       let text = "";
-      for (const c of this.content as Text[]) {
+      for (const c of parts) {
         if (c.isCompilerNamed) {
           emitter.recordRead(c.text);
         }
         text += c.text;
       }
-      emitter.emit(Op.Str, emitter.string(text));
+      emitter.emit(
+        Op.Str,
+        parts.some((c) => c.bytes)
+          ? emitter.bytes(joinBytes(parts.map((c) => c.bytes ?? textBytes(c.text))))
+          : emitter.string(text),
+      );
       return;
     }
     emitter.emit(Op.BeginString);

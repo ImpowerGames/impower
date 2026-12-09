@@ -282,7 +282,7 @@ function expressionToContextValue(expr: Expression | null): unknown {
     }
     let isArray = true;
     for (let i = 0; i < entries.length; i += 1) {
-      if (entries[i]!.key !== String(i + 1)) {
+      if (entries[i]!.key !== i + 1) {
         isArray = false;
         break;
       }
@@ -298,10 +298,11 @@ function expressionToContextValue(expr: Expression | null): unknown {
     }
     const obj: Record<string, unknown> = {};
     for (const entry of entries) {
-      if (typeof entry.key !== "string") return undefined;
+      const key = typeof entry.key === "number" ? String(entry.key) : entry.key;
+      if (typeof key !== "string") return undefined;
       const value = expressionToContextValue(entry.value);
       if (value === undefined) return undefined;
-      setStructField(obj, entry.key, value);
+      setStructField(obj, key, value);
     }
     return obj;
   }
@@ -313,7 +314,7 @@ function isMapTable(expr: Expression): boolean {
     expr instanceof ObjectExpression &&
     !(
       expr.entries.length > 0 &&
-      expr.entries.every((entry, i) => entry.key === String(i + 1))
+      expr.entries.every((entry, i) => entry.key === i + 1)
     )
   );
 }
@@ -344,7 +345,7 @@ export function contextValueToExpression(value: unknown): Expression {
     return new ObjectExpression(
       value.map(
         (v, i) =>
-          new ObjectExpressionEntry(String(i + 1), contextValueToExpression(v)),
+          new ObjectExpressionEntry(i + 1, contextValueToExpression(v)),
       ),
     );
   }
@@ -430,7 +431,7 @@ export function lowerLuauDefine(
     for (const prop of properties) {
       if (!prop.key && prop.name === KEYFRAMES_KEY && isMapTable(prop.expr)) {
         prop.expr = new ObjectExpression([
-          new ObjectExpressionEntry("1", prop.expr),
+          new ObjectExpressionEntry(1, prop.expr),
         ]);
       }
     }
@@ -477,7 +478,7 @@ export function lowerLuauDefine(
           names.map(
             (n, i) =>
               new ObjectExpressionEntry(
-                String(i + 1),
+                i + 1,
                 new StringExpression([new Text(n)]),
               ),
           ),
