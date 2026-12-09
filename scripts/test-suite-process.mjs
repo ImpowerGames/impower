@@ -112,8 +112,8 @@ function readAdmissionRecord(file) {
   }
 }
 
-function observeAdmissionRecord(file, observe) {
-  try { return observe(() => readAdmissionRecord(file)); }
+function observePresent(action, observe) {
+  try { return observe(action); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
 }
 
@@ -570,13 +570,18 @@ function judge(root, file, identify, admitting, deadline, work) {
     text = observe(() => fs.readFileSync(fd, "utf8"));
   } catch (error) {
     if (admitting && process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw admissionFailure(root, error, deadline, work);
-    return error.code === "ENOENT" ? null : { identity, abandoned: false };
+    if (error.code === "ENOENT") return null;
+    if (error === observationExpired || transientFileError(error)) return { identity, abandoned: false };
+    throw error;
   } finally { if (fd !== undefined) fs.closeSync(fd); }
   let owner;
   try { owner = JSON.parse(text)?.owner; } catch { return { identity, abandoned: false }; }
   if (!validIdentity(owner)) return { identity, abandoned: false };
   try { return { identity, owner, abandoned: !same(owner, observe(() => identify(owner.pid))) }; }
-  catch { return { identity, owner, abandoned: false }; }
+  catch (error) {
+    if (error === observationExpired) return { identity, owner, abandoned: false };
+    throw error;
+  }
 }
 
 function setAside(root, file, identity, prefix, admitting, recovery, cleanupDeadline) {
@@ -725,7 +730,7 @@ function scanReservations(root, slots, lookup, uptime, refuse, observe = observe
   const complete = partialObservation(() => {
     for (let index = 1; index <= slots; index++) {
       const file = slotFile(root, index);
-      if (!observe(() => fs.existsSync(file))) continue;
+      if (!observePresent(() => fs.lstatSync(file, { bigint: true }), observe)) continue;
       const record = observe(() => readAdmissionRecord(file));
       const slot = { index, file, record };
       pending = slot;
@@ -799,7 +804,7 @@ function waitingQueue(root, identify, holders, work, waiting) {
     for (const name of work.observe(() => fs.readdirSync(root))) {
       if (!waitingName.test(name)) continue;
       const file = path.join(root, name);
-      const row = observeAdmissionRecord(file, work.observe);
+      const row = observePresent(() => readAdmissionRecord(file), work.observe);
       if (typeof row?.token !== "string" || name !== `waiting-${row.token}.json` || !row.owner?.pid || !row.owner.start || !pools.includes(row.pool) || !Number.isFinite(Date.parse(row.arrivedAt))) continue;
       const samePath = waiting?.token === row.token;
       if (samePath && JSON.stringify(row) === JSON.stringify(waiting.row)) continue;
@@ -871,7 +876,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     if (waiting && owner && !hasWaitingRow(waiting)) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
     const mine = waiting && owner ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence } : null;
     const candidates = [...others, ...(mine ? [mine] : [])].sort(byArrival);
-    const position = queueObserved ? (mine ? candidates.indexOf(mine) + 1 : candidates.length + 1) : null;
+    const position = queueObserved && mine ? candidates.indexOf(mine) + 1 : null;
     const poolHolders = name => summaries.filter(holder => holder.pool === name).length;
     const blocked = (waitable, message) => {
       if (work.expired()) removeWaitingRow(root, waiting);
@@ -1126,15 +1131,20 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
         const { observe } = work;
         const lookup = memoized(identify, observe);
         const records = [reservation.record];
+        let unknownPeer;
         checkCutoff();
         const observed = partialObservation(() => {
           for (const file of slotFiles(root, slots)) {
             if (file === reservation.file) continue;
-            const record = observeAdmissionRecord(file, observe);
-            if (record && reservationState(record, lookup, { uptime, observe }) === "running") records.push(record);
+            const record = observePresent(() => readAdmissionRecord(file), observe);
+            if (record === undefined) continue;
+            const state = reservationState(record, lookup, { uptime, observe });
+            if (state === "running") records.push(record);
+            else if (state === "unknown") unknownPeer ??= file;
           }
           return censusWithOwners(records, lookup, census, observe);
         });
+        if (unknownPeer && !observed?.length) throw new Error(`Existing suite unknown; inspect ${unknownPeer} before starting this unit`);
         if (observed === null) throw unitDeadline();
         return observed;
       }, { work, retry: retry.limit(Date.now() + guardWaitMs), identify });

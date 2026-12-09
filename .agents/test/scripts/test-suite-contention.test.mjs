@@ -121,18 +121,16 @@ for (const reason of ["memory", "vitest processes"]) {
   await check(`an admitted unit does not resample ${reason} at expiry`, async () => {
     const root = path.join(scratch, `unit-${reason}-expiry`), config = options(root);
     const reservation = acquire("unit", config);
-    const now = Date.now, timer = globalThis.setTimeout;
-    let clock = now(), samples = 0;
-    const cutoff = clock + 80;
-    Date.now = () => clock;
-    globalThis.setTimeout = (callback, delay, ...args) => { clock += delay;return timer(callback, 0, ...args); };
     try {
-      await assert.rejects(waitForUnit(reservation, { ...config, deadline: cutoff,
-        memory: () => reason === "memory" && ++samples === 1 ? 1000 : 8192,
-        census: () => reason === "vitest processes" && ++samples === 1 ? [800001] : [],
-      }), reason === "memory" ? /below the/ : /still present/);
-      assert.equal(samples, 1);
-    } finally { Date.now = now;globalThis.setTimeout = timer;reservation.release(); }
+      await withReservationClock(async () => {
+        let samples = 0;
+        await assert.rejects(waitForUnit(reservation, { ...config, deadline: Date.now() + 80,
+          memory: () => reason === "memory" && ++samples === 1 ? 1000 : 8192,
+          census: () => reason === "vitest processes" && ++samples === 1 ? [800001] : [],
+        }), reason === "memory" ? /below the/ : /still present/);
+        assert.equal(samples, 1);
+      });
+    } finally { reservation.release(); }
   });
 }
 
@@ -155,6 +153,48 @@ await check("zero-wait admission attempts a live guard once and succeeds when fr
   const reservation = await acquireWaiting("free", config);
   reservation.release();
 });
+
+await check("zero-wait memory refusal does not invent a queue position", async () => {
+  const root = path.join(scratch, "zero-wait-memory");
+  await assert.rejects(acquireWaiting("no queue", { ...options(root), memory: () => 1024 }), error => {
+    assert.match(error.message, /Free memory 1024 MB is below the 3072 MB required for admission/);
+    assert.match(error.message, /holders: none/);
+    assert.doesNotMatch(error.message, /queue position/);
+    return true;
+  });
+  assert.deepEqual(fs.readdirSync(root), []);
+});
+
+for (const observation of ["read", "identity"]) await check(`a hard guard ${observation} error remains visible`, () => withReservationClock(async () => {
+  const root = path.join(scratch, `hard-guard-${observation}`), config = options(root);
+  const guard = path.join(root, "guard.json"), guardOwner = { pid: 800001, start: "live guard" };
+  const bytes = JSON.stringify({ owner: guardOwner }), refused = fault("EIO");
+  fs.mkdirSync(root);
+  fs.writeFileSync(guard, bytes);
+  const open = fs.openSync, readFile = fs.readFileSync;
+  let guardFd, attempts = 0;
+  fs.openSync = (file, ...args) => {
+    const fd = open(file, ...args);
+    if (file === guard && observation === "read") guardFd = fd;
+    return fd;
+  };
+  fs.readFileSync = (file, ...args) => {
+    if (file === guardFd) { attempts++; throw refused; }
+    return readFile(file, ...args);
+  };
+  try {
+    await assert.rejects(acquireWaiting("waiter", { ...config, waitMs: 80,
+      identify: pid => {
+        if (pid !== guardOwner.pid) return config.identify(pid);
+        if (observation === "identity") { attempts++; throw refused; }
+        return guardOwner;
+      },
+      census: () => assert.fail("failed guard inspection must prevent census"),
+    }), error => error.cause === refused && /EIO/.test(error.message));
+    assert.equal(attempts, 1);
+    assert.equal(readFile(guard, "utf8"), bytes);
+  } finally { fs.openSync = open; fs.readFileSync = readFile; }
+}));
 
 await check("release leaves the owned slot when a retirement retry would reach expiry", () => {
   const root = path.join(scratch, "retirement-expiry"), config = options(root);
@@ -438,6 +478,50 @@ for (const observation of ["read", "identity"]) await check(`a failed waiting-ro
     assert.deepEqual(fs.readdirSync(root), ["waiting-older.json"]);
     assert.equal(readFile(file, "utf8"), bytes);
   } finally { fs.readFileSync = readFile; }
+});
+
+await check("an inconclusive slot check cannot grant admission over a live lease", async () => {
+  const root = path.join(scratch, "failed-occupied-slot"), config = options(root);
+  const holder = acquire("live holder", config);
+  acquire("settle marker", config).release();
+  const exists = fs.existsSync, lstat = fs.lstatSync, readFile = fs.readFileSync, bytes = readFile(holder.file), refused = fault("EIO");
+  let censuses = 0;
+  fs.existsSync = file => file === holder.file ? false : exists(file);
+  fs.lstatSync = (file, ...args) => {
+    if (file === holder.file) throw refused;
+    return lstat(file, ...args);
+  };
+  fs.readFileSync = (file, ...args) => {
+    if (file === holder.file) throw refused;
+    return readFile(file, ...args);
+  };
+  try {
+    await assert.rejects(acquireWaiting("newcomer", { ...config, waitMs: 80,
+      census: () => { censuses++; return []; },
+    }), error => error === refused);
+    assert.deepEqual(readFile(holder.file), bytes);
+    assert.equal(censuses, 0);
+  } finally {
+    fs.existsSync = exists; fs.lstatSync = lstat; fs.readFileSync = readFile;
+    if (exists(holder.file) && read(holder.file).token === holder.record.token) holder.release();
+  }
+});
+
+await check("a supervised peer with unknown identity prevents unit execution", async () => {
+  const root = path.join(scratch, "unknown-supervised-peer"), config = options(root);
+  const holder = acquire("unit owner", config), peer = acquire("supervised peer", { ...config, supervised: true });
+  const peerOwner = { pid: 800001, start: "supervised peer" }, refused = fault("EIO");
+  peer.update({ owner: peerOwner });
+  const bytes = fs.readFileSync(peer.file);
+  let censuses = 0;
+  try {
+    await assert.rejects(waitForUnit(holder, { ...config, deadline: Date.now() + 500,
+      identify: pid => { if (pid === peerOwner.pid) throw refused; return config.identify(pid); },
+      census: () => { censuses++; return []; },
+    }), /Existing suite unknown.*reservation-2\.json/);
+    assert.equal(censuses, 1);
+    assert.deepEqual(fs.readFileSync(peer.file), bytes);
+  } finally { peer.release(); holder.release(); }
 });
 
 for (const purpose of ["release", "probe cleanup", "manual recovery"]) {
