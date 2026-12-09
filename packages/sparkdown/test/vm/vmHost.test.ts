@@ -226,6 +226,19 @@ describe("the host's clock, offset and log", () => {
     }
   });
 
+  test("two VMs over one program list the stores their own hosts declare", () => {
+    const at = (unixTime: number) => fixedHost({ unixTime: () => unixTime, localOffset: () => 9 * 3600 });
+    const { vm: may } = vmOf(script('store info = { [os.date("%b")] = 1 }', "scene start", "  Hello.", "end"), {}, at(1_779_287_445));
+    expect(may.saveValues().values.map((value) => value.key)).toContain("store:info.May");
+    const created = may.sibling(at(1_767_225_600));
+    expect(created.ok).toBe(true);
+    const january = created.vm;
+    expect(january.applySaveValues([{ key: "store:info.Jan", value: 2 }]).skipped).toEqual([]);
+    expect(january.global("info")).toEqual({ ok: true, value: { Jan: 2 } });
+    expect(january.saveValues().values.map((value) => value.key)).toContain("store:info.Jan");
+    expect(may.saveValues().values.map((value) => value.key)).toContain("store:info.May");
+  });
+
   test("a story with no seed takes its seed from the host's time", () => {
     const roll = script("scene start", "  Hello.", "end", "", "function roll()", "  return math.random(1, 1000000)", "end");
     const rolled = (unixTime: number): unknown =>

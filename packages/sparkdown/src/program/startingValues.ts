@@ -221,7 +221,9 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
       }
     }
   }
-  kept.stores = targets;
+  if (context.ambientReads === 0) {
+    kept.stores = targets;
+  }
   return targets;
 };
 
