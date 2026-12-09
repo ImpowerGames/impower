@@ -125,6 +125,25 @@ describe("inspector release auditions", () => {
     expect(played[0]![1]).toBe(880);
   });
 
+  it("plays nothing from a held draft after an edit until the new version renders it", async () => {
+    const { controller, render, played, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    gateRenders(render);
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    type(text().replace("  delay = {", "  pitch = { frequency = 880 }\n  delay = {"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    expect(state()?.draft?.audio).toBeUndefined();
+    await controller.play();
+    expect(played).toHaveLength(0);
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    await controller.play();
+    expect(played).toHaveLength(1);
+    expect(played[0]![0]).toBeCloseTo(0.02);
+    expect(played[0]![1]).toBe(880);
+  });
+
   it("does not play a release that was undone before its acknowledgement arrived", async () => {
     let undo = () => {};
     const { controller, start, text, type } = setup(undefined, { duringApply: () => undo() });
