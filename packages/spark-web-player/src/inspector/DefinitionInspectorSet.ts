@@ -24,9 +24,9 @@ export class DefinitionInspectorSet {
     return [...this.inspectors.values()];
   }
 
-  private releaseOthers(type: string, retireBefore?: number) {
+  private releaseOthers(type: string, retireBefore?: number, keep: readonly string[] = []) {
     for (const [other, inspector] of this.inspectors) {
-      if (other === type) continue;
+      if (other === type || keep.includes(other)) continue;
       if (retireBefore != null) inspector.retireCommandsBefore(retireBefore);
       inspector.release();
     }
@@ -75,20 +75,22 @@ export class DefinitionInspectorSet {
       this.clear();
       return { result: false };
     }
-    let deferred: { type: string; result: DefinitionSelectionResult } | undefined;
+    const deferred: { type: string; result: DefinitionSelectionResult }[] = [];
     for (const [claim, inspector] of this.inspectors) {
       const result = await inspector.select(point, false, admit);
       if (result === undefined) return { type: claim, result };
       if (result === false) continue;
       if (typeof result === "object" && !result.showing) {
-        deferred ??= { type: claim, result };
+        deferred.push({ type: claim, result });
         continue;
       }
       this.releaseOthers(claim, Number.POSITIVE_INFINITY);
       return { type: claim, result };
     }
-    if (deferred) this.releaseOthers(deferred.type, Number.POSITIVE_INFINITY);
-    return deferred ?? { result: false };
+    if (!deferred.length) return { result: false };
+    const chosen = deferred.find(({ type }) => this.inspectors.get(type)?.showing) ?? deferred[0]!;
+    this.releaseOthers(chosen.type, Number.POSITIVE_INFINITY, deferred.map(({ type }) => type));
+    return chosen;
   }
 
   async compiled(scripts: Readonly<Record<string, number>>, sources?: Readonly<Record<string, number>>) {

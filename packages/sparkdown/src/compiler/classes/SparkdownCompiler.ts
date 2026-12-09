@@ -324,7 +324,8 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { defineDeclarationAt, mapDeclarationStart } from "../utils/definitionDeclarationAt";
+import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } from "../utils/definitionDeclarationAt";
+import { definitionInspection } from "../utils/definitionInspections";
 import { asSynthDeclaration, declarationKind, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import { defineNodeAt, planDefinitionEdits, definitionFieldSources, type DefinitionEditResult } from "../utils/definitionFieldSources";
@@ -1212,7 +1213,7 @@ export class SparkdownCompiler {
     this._definitionDeclarationIds.set(uri, mapped);
   }
 
-  definitionDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
+  protected definitionDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
     const known = this._definitionDeclarationIds.get(uri) ?? [];
     const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
     if (entry || !allocate) return entry?.id;
@@ -1270,15 +1271,26 @@ export class SparkdownCompiler {
     );
   }
 
-  protected _definitionInspections = new Map<string, DefinitionInspection>([
-    [SYNTH_TYPE, { noun: "synth", inspect: (point, programs, resolve) => this.inspectSynth(point, programs, resolve) }],
-  ]);
+  protected readonly _synthInspection: DefinitionInspection = {
+    noun: "synth",
+    inspect: (point, { programs, resolve }) => this.inspectSynth(point, programs, resolve),
+  };
 
-  registerDefinitionInspection(type: string, inspection: DefinitionInspection): () => void {
-    this._definitionInspections.set(type, inspection);
-    return () => {
-      if (this._definitionInspections.get(type) === inspection) this._definitionInspections.delete(type);
-    };
+  protected inspectionFor(type: string): DefinitionInspection | undefined {
+    return type === SYNTH_TYPE ? this._synthInspection : definitionInspection(type);
+  }
+
+  protected currentPrograms(uri: string, programs: Iterable<SparkProgram>): SparkProgram[] {
+    const document = this.documents.get(uri);
+    if (!document) return [];
+    return Array.from(programs).filter((candidate) =>
+      Object.hasOwn(candidate.scripts, uri) &&
+      candidate.filesEpoch === this._filesEpoch &&
+      candidate.scripts[uri] === document.version &&
+      Object.entries(candidate.scripts).every(([script, version]) =>
+        this.documents.get(script)?.version === version,
+      ),
+    );
   }
 
   inspectDefinition(
@@ -1286,9 +1298,17 @@ export class SparkdownCompiler {
     programs: Iterable<SparkProgram>,
     resolve: TypedDefinitionResolver,
   ): InspectDefinitionResponse {
-    const inspection = this._definitionInspections.get(type);
+    const inspection = this.inspectionFor(type);
     if (!inspection) return { target: null };
-    return inspection.inspect(point, programs, (program, binding) => resolve(type, program, binding));
+    const choices = Array.from(programs);
+    return inspection.inspect(point, {
+      documents: this.documents,
+      programs: choices,
+      resolve: (program, binding) => resolve(type, program, binding),
+      currentPrograms: (uri) => this.currentPrograms(uri, choices),
+      declarationError: (declaration, document, program) => this.defineError(declaration, document, program)?.message,
+      declarationId: (uri, start, allocate) => this.definitionDeclarationId(uri, start, allocate),
+    });
   }
 
   inspectSynth(
@@ -1323,14 +1343,9 @@ export class SparkdownCompiler {
     if (!tree) return { target: null };
     const selection = defineDeclarationAt(document, tree, line);
     if (!selection) return { target: null };
+    if (selection.parent && selection.parent !== SYNTH_TYPE && definitionInspection(selection.parent)) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
-    const current = owners.filter((candidate) =>
-      candidate.filesEpoch === this._filesEpoch &&
-      candidate.scripts[uri] === document.version &&
-      Object.entries(candidate.scripts).every(([script, version]) =>
-        this.documents.get(script)?.version === version,
-      ),
-    );
+    const current = this.currentPrograms(uri, owners);
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
     const resolving = owners.find(defines);
@@ -1404,7 +1419,7 @@ export class SparkdownCompiler {
   }
 
   editDefinition({ type, uri, version, line, name, operations }: EditDefinitionParams): DefinitionEditResult {
-    const inspection = this._definitionInspections.get(type);
+    const inspection = this.inspectionFor(type);
     if (!inspection) return { refused: "This definition cannot be edited from the preview." };
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
@@ -1419,7 +1434,7 @@ export class SparkdownCompiler {
     return planDefinitionEdits(document, define, operations, inspection.noun);
   }
 
-  private defineError(declaration: SynthDeclaration, document: SparkdownDocument, program?: SparkProgram) {
+  private defineError(declaration: DefinitionDeclaration, document: SparkdownDocument, program?: SparkProgram) {
     const start = document.offsetAt(declaration.range.start);
     const end = document.offsetAt(declaration.range.end);
     const syntax = this.documents.annotations(document.uri).validations.iter(start);

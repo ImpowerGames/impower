@@ -28,7 +28,8 @@ import {
 import { caretAfter } from "./inspector/DefinitionPreviewController";
 import type { DefinitionInspector, DefinitionPanelProps } from "./inspector/DefinitionInspector";
 import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
-import { definitionInspectorRegistrations } from "./inspector/inspectorRegistry";
+import { definitionInspectorRegistrations, type AnyDefinitionInspectorRegistration } from "./inspector/inspectorRegistry";
+import { builtinInspectors } from "./builtinInspectors";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
 import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import type { ComponentType } from "preact";
@@ -595,7 +596,11 @@ export class GamePlayerController {
     this._resizable = options.resizable ?? true;
     this._hosted = options.hosted ?? false;
     this._placeholders = options.placeholders ?? false;
-    this._inspectors = new DefinitionInspectorSet(new Map(definitionInspectorRegistrations().map((registration) => {
+    const registrations = new Map<string, AnyDefinitionInspectorRegistration>();
+    for (const registration of [...builtinInspectors, ...definitionInspectorRegistrations()]) {
+      registrations.set(registration.type, registration);
+    }
+    this._inspectors = new DefinitionInspectorSet(new Map([...registrations.values()].map((registration) => {
       const { type } = registration;
       const inspector: DefinitionInspector = registration.create({
         type,

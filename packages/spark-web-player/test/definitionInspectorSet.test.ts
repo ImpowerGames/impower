@@ -79,6 +79,19 @@ describe("routing between registered definition types", () => {
     expect(await selecting).toEqual({ type: "synth", result: { compileUri: uri, showing: false, point: at(8) } });
   });
 
+  it("keeps the showing type when every type asks to compile first", async () => {
+    const f = setup(["synth", "layout"]);
+    const caret = f.set.select(at(8));
+    await f.answer("synth:8", null);
+    await f.answer("layout:8", target("panel", 8));
+    await caret;
+    const again = f.set.select(at(9));
+    await f.answer("synth:9", { target: null, compileUri: uri });
+    await f.answer("layout:9", { target: null, compileUri: uri });
+    expect(await again).toEqual({ type: "layout", result: { compileUri: uri, showing: false, point: at(9) } });
+    expect(f.showing()).toEqual(["layout"]);
+  });
+
   it("drops a caret lookup that is still running when another type admits an explicit request", async () => {
     const f = setup(["synth", "layout"]);
     const following = f.set.select(at(3));
