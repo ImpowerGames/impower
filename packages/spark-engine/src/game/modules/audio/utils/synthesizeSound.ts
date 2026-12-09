@@ -257,6 +257,38 @@ export const lerp = (
   return a * (1 - t) + b * t;
 };
 
+interface EnvelopePointStop {
+  at: number;
+  level: number;
+}
+
+export const envelopePointStops = (
+  points: readonly Partial<Record<"time" | "level", unknown>>[] | undefined,
+  sampleRate = 1,
+  speed = 1,
+): EnvelopePointStop[] | undefined =>
+  Array.isArray(points) && points.length
+    ? points
+        .filter((p): p is { time: number; level: number } =>
+          Number.isFinite(p?.time) && Number.isFinite(p?.level))
+        .map((p) => ({ at: (Math.max(0, p.time) * sampleRate) / speed, level: clamp(p.level, 0, 1) }))
+        .sort((a, b) => a.at - b.at)
+    : undefined;
+
+export const envelopePointIndex = (stops: readonly EnvelopePointStop[], at: number, from = 0) => {
+  let index = from;
+  while (index + 1 < stops.length && stops[index + 1]!.at <= at) index++;
+  return index;
+};
+
+export const envelopePointLevel = (stops: readonly EnvelopePointStop[], index: number, at: number) => {
+  const point = stops[index]!;
+  const next = stops[index + 1];
+  return next && at > point.at
+    ? lerp((at - point.at) / (next.at - point.at), point.level, next.level, false)
+    : point.level;
+};
+
 export const unlerp = (value: number, min: number, max: number) => {
   return (value - min) / (max - min);
 };
@@ -1153,17 +1185,7 @@ export const fillSoundBuffer = (
   const env_sustain_duration = synth.envelope.sustain;
   const env_release_duration = synth.envelope.release;
   const env_sustain_level = synth.envelope.level;
-  const authoredPoints = synth.envelope.points;
-  const points =
-    Array.isArray(authoredPoints) && authoredPoints.length
-      ? authoredPoints
-          .filter((p) => Number.isFinite(p?.time) && Number.isFinite(p?.level))
-          .map((p) => ({
-            sample: (Math.max(0, p.time) * sampleRate) / speed,
-            level: clamp(p.level, 0, 1),
-          }))
-          .sort((a, b) => a.sample - b.sample)
-      : undefined;
+  const points = envelopePointStops(synth.envelope.points, sampleRate, speed);
   let pointIndex = 0;
   const bandpass = synth.bandpass;
   if (bandpass?.on) {
@@ -1594,23 +1616,8 @@ export const fillSoundBuffer = (
     );
 
     if (points?.length) {
-      while (
-        pointIndex + 1 < points.length &&
-        points[pointIndex + 1]!.sample <= localIndex
-      ) {
-        pointIndex++;
-      }
-      const point = points[pointIndex]!;
-      const next = points[pointIndex + 1];
-      envelopeVolume *=
-        next && localIndex > point.sample
-          ? lerp(
-              (localIndex - point.sample) / (next.sample - point.sample),
-              point.level,
-              next.level,
-              false,
-            )
-          : point.level;
+      pointIndex = envelopePointIndex(points, localIndex, pointIndex);
+      envelopeVolume *= envelopePointLevel(points, pointIndex, localIndex);
     }
     sampleValue *= Math.max(0, envelopeVolume);
     if (volumeBuffer) {

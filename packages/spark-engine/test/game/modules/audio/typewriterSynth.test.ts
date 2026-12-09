@@ -233,3 +233,17 @@ it("lets authors edit a rolled envelope without changing the preset or another r
   expect(second.envelope.points![0]!.level).toBe(1);
   expect(roll().envelope.points![0]!.level).toBe(1);
 });
+
+it("places envelope points at a tone's speed the way the sample loop has always measured them", () => {
+  const synth = sine();
+  synth.envelope.points = [
+    { time: 0, level: 1 },
+    { time: 0.06875, level: 1 },
+    { time: 0.06875, level: 0 },
+    { time: 0.09, level: 0 },
+  ];
+  const volume = new SynthBuffer(synth, [{ pitch: 440, speed: 1.25 }], 48000).volumeBuffer;
+  expect((0.06875 * 48000) / 1.25).toBeGreaterThan(2640);
+  expect(volume[2640]).toBe(1);
+  expect(volume[2641]).toBe(0);
+});

@@ -70,19 +70,7 @@ function staticKey(key: AstExpr, ctx: LowerContext): string | null {
   ) {
     return null;
   }
+  if (key instanceof AstExprConstantString) return key.value;
   const range = rangeOf(key.location, ctx);
-  const raw = ctx.read(range.from, range.to).trim();
-  if (key instanceof AstExprConstantNumber) return raw;
-  if (raw.length >= 2) {
-    const first = raw[0];
-    const last = raw[raw.length - 1];
-    if (
-      (first === '"' && last === '"') ||
-      (first === "'" && last === "'") ||
-      (first === "`" && last === "`")
-    ) {
-      return raw.slice(1, -1);
-    }
-  }
-  return raw;
+  return ctx.read(range.from, range.to).trim();
 }
