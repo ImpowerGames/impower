@@ -1108,7 +1108,6 @@
     "test/compiler/oneLineParts870.test.ts": 1.1,
     "test/compiler/optionColonOnly2573.test.ts": 3.8,
     "test/compiler/pathLocationLineOwnership.test.ts": 19.6,
-    "test/compiler/perfProfile.test.ts": 14.5,
     "test/compiler/playCutsceneDirective.test.ts": 4.4,
     "test/compiler/playRefusal1751.test.ts": 3.9,
     "test/compiler/playerSvgAttributes.test.ts": 1.2,

@@ -306,49 +306,75 @@ describe("asset usage, asked once for the whole project (#1033)", () => {
     error.mockRestore();
   });
 
-  it("sorts 2,000 things by Uses and by Story order, and searches them, without blocking a keystroke", async () => {
+  it("sorts 2,000 things by Uses and by Story order, and searches them, in bounded work", async () => {
     const many = Array.from({ length: 2000 }, (_, i) => `${IMAGES}/thing_${String(i).padStart(4, "0")}.png`);
     workspace.assetListing.value = {
       projectId: PROJECT,
       files: Object.fromEntries(many.map((path) => [path, { modified: 1, size: 1, src: `/src/${path}` }])),
       folders: [IMAGES],
     };
+    const rawUses = Object.fromEntries(
+      many.map((path, i) => [
+        path,
+        Array.from({ length: i % 5 }, (_, n) => ({ ...use(n % 2 ? "main.sd" : "Scripts/chapter.sd", i + n), path: n % 2 ? "main.sd" : "Scripts/chapter.sd" })),
+      ]),
+    );
+    let usageReads = 0;
+    const trackedUses = new Proxy(rawUses, {
+      get(target, key, receiver) {
+        if (typeof key === "string") usageReads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
     workspace.assetUsage.value = {
       projectId: PROJECT,
       version: 1,
-      uses: Object.fromEntries(
-        many.map((path, i) => [
-          path,
-          Array.from({ length: i % 5 }, (_, n) => ({ ...use(n % 2 ? "main.sd" : "Scripts/chapter.sd", i + n), path: n % 2 ? "main.sd" : "Scripts/chapter.sd" })),
-        ]),
-      ),
+      uses: trackedUses,
       order: ["main.sd", "Scripts/chapter.sd"],
     };
     const searched = (query: string, sort: string) =>
       assetSearch({ listing: workspace.assetListing.value!, query, sort, endings: assetEndings.peek(), usage: workspace.assetUsage.value });
-    rows("uses-asc");
-    searched("thing", "uses-asc");
-    const timed = (run: () => unknown) => {
-      const started = performance.now();
-      run();
-      return performance.now() - started;
+    const countSortCompares = (run: () => void) => {
+      const origSort = Array.prototype.sort;
+      let compares = 0;
+      Array.prototype.sort = function (compareFn?: (a: unknown, b: unknown) => number) {
+        if (!compareFn) return origSort.call(this);
+        return origSort.call(this, (a: unknown, b: unknown) => {
+          compares++;
+          return compareFn(a, b);
+        });
+      };
+      try {
+        run();
+      } finally {
+        Array.prototype.sort = origSort;
+      }
+      return compares;
     };
     let unused: ReturnType<typeof rows> = [];
     let story: ReturnType<typeof rows> = [];
     let hits: ReturnType<typeof searched> = [];
-    const sorting = timed(() => {
+    usageReads = 0;
+    const sortCompares = countSortCompares(() => {
       unused = rows("uses-asc");
       story = rows("story-asc");
     });
-    const searching = timed(() => {
+    const sortUsageReads = usageReads;
+    usageReads = 0;
+    const searchCompares = countSortCompares(() => {
       hits = searched("thing_1", "uses-asc");
       searched("thing_19", "story-asc");
     });
+    const searchUsageReads = usageReads;
     expect(unused[0]!.uses).toBe(0);
     expect(story.at(-1)!.uses).toBe(0);
     expect(hits[0]!.rows).toHaveLength(1000);
     expect(hits[0]!.rows[0]!.uses).toBe(0);
-    expect(sorting).toBeLessThan(250);
-    expect(searching).toBeLessThan(250);
+    expect(sortUsageReads).toBeGreaterThanOrEqual(4000);
+    expect(sortUsageReads).toBeLessThanOrEqual(8000);
+    expect(searchUsageReads).toBeGreaterThanOrEqual(1000);
+    expect(searchUsageReads).toBeLessThanOrEqual(8000);
+    expect(sortCompares).toBeLessThan(100_000);
+    expect(searchCompares).toBeLessThan(100_000);
   });
 });
