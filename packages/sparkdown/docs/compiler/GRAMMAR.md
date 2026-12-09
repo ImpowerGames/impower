@@ -1502,7 +1502,7 @@ The `[` of a suppression opens only where a `]` or a `/*` follows on its line (`
 
 A `{` that no `}` closes on the line takes the rest of its region inside a span as it does outside one (`CHOICE_START_OPEN_INTERPOLATION`), so a span around one runs to the region's end: `+ Go *far {x ] *y* away* now` is bold from `far` to the line's end.
 
-**Choice lines without a comment read as on main except in these cases.** The maintainer accepted A to D when choice text became scopes (#2083). Each is highlighted as it now reads. `choiceCorpus2083.test.ts` holds a corpus that records each line's choice text, output, diagnostics and VS Code scopes. These are main's except in the cases below, which are pinned to the new reading. Every other line, styled spans and glue around a unit included, is recorded with main's scopes. `ChoiceLineDifferences2083.test.ts` names one example of each case and tests the highlighting of spans, glue and brackets against the reading.
+**Choice lines without a comment read as on main except in these cases.** The maintainer accepted A to D when choice text became scopes (#2083). Each is highlighted as it now reads. `choiceCorpus2083.test.ts` holds a corpus that records each line's choice text, output, diagnostics and VS Code scopes, as the line reads under the styling rules of §11.8 and the cases below. `ChoiceLineDifferences2083.test.ts` names one example of each case and tests the highlighting of spans, glue and brackets against the reading.
 
 | Case | Example | Main read | Now |
 | --- | --- | --- | --- |

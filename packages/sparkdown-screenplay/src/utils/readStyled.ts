@@ -3,7 +3,7 @@ import {
   collectDisplaySpans,
   writeStyledRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
-import { SCAN_CLOSE, SCAN_OPEN } from "../../../sparkdown/src/display/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN, isStyleCode, stripStyleCodes } from "../../../sparkdown/src/display/displayStyle";
 import { isPrintedTag } from "./styleText";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
@@ -77,5 +77,10 @@ export const readStyled = (
     pos = cut.to;
   }
   out += writeStyledRange(spans, pos, range.to, ctx, cursor, at);
+  const printed = stripStyleCodes(out);
+  if (printed.length < out.length && printed.trim() === "" && !out.includes(SCAN_OPEN)) {
+    const kept = [...out].flatMap((char, index) => (isStyleCode(char) ? [] : [index]));
+    return at ? { styled: printed, at: kept.map((index) => at[index]!) } : { styled: printed };
+  }
   return at ? { styled: out, at } : { styled: out };
 };
