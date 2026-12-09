@@ -60,11 +60,11 @@ export class DefinitionInspectorSet {
     admit?: (point: DefinitionPreviewPoint) => void,
     type?: string,
   ): Promise<DefinitionSelection> {
-    const run = ++this.selecting;
     if (explicit && point) {
       const inspector = type == null ? undefined : this.inspectors.get(type);
       if (!inspector || type == null) return { result: undefined };
       const result = await inspector.select(point, true, (admitted, sequence) => {
+        ++this.selecting;
         this.releaseOthers(type, sequence);
         admit?.(admitted);
       });
@@ -74,6 +74,7 @@ export class DefinitionInspectorSet {
       this.clear();
       return { result: false };
     }
+    const run = ++this.selecting;
     for (const inspector of this.all) {
       inspector.retireCommandsBefore(Number.POSITIVE_INFINITY);
       inspector.supersede();
@@ -115,6 +116,7 @@ export class DefinitionInspectorSet {
   }
 
   clear() {
+    ++this.selecting;
     for (const inspector of this.all) inspector.clear();
   }
 

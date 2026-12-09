@@ -753,6 +753,8 @@ export class DefinitionPreviewController<
 
   supersede() {
     ++this.request;
+    this.replacingTarget = false;
+    this.interrupted = false;
   }
 
   release() {
@@ -964,7 +966,14 @@ export class DefinitionPreviewController<
       if (command.parked === "window") this.attempt(command);
     }
     const point = this.point;
-    if (!this.interrupted || !point || (!this.explicit && (this.pendingCommands.length || othersPending))) return;
+    if (!this.interrupted || !point) return;
+    if (!this.explicit && (this.pendingCommands.length || othersPending)) {
+      if (othersPending) {
+        this.interrupted = false;
+        this.replacingTarget = false;
+      }
+      return;
+    }
     if (this.host.resume) this.host.resume(point, this.explicit);
     else void this.select(point, this.explicit);
   }

@@ -36,6 +36,35 @@ const registerStub = () => unregister.push(registerDefinitionInspection("stub", 
   },
 }));
 
+const retype = (from: string, to: string) => {
+  registerStub();
+  const f = open(`define base as ${from} with\n  level = 1\nend\ndefine voice as base with\n  volume = 0.5\nend\n`);
+  const stale = f.compiler.compile({ textDocument: { uri } }).program;
+  const range = { start: { line: 3, character: 15 }, end: { line: 3, character: 15 + from.length } };
+  expect(f.compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ range, text: to }] })).toBe(true);
+  return { ...f, stale };
+};
+
+describe("synth inspection after a parent is retyped", () => {
+  it("resolves a child once its parent becomes a synth, ignoring an older program", () => {
+    const f = retype("stub", "synth");
+    const fresh = f.compiler.compile({ textDocument: { uri } }).program;
+    expect(f.compiler.inspectDefinition({ type: "synth", uri, line: 6 }, [f.stale, fresh], resolve).target)
+      .toMatchObject({ name: "voice", parent: "base" });
+  });
+
+  it("asks for a compile when only an older program says the parent was another type", () => {
+    const f = retype("stub", "synth");
+    expect(f.compiler.inspectDefinition({ type: "synth", uri, line: 6 }, [f.stale], resolve)).toEqual({ target: null, compileUri: uri });
+  });
+
+  it("declines a child once its parent becomes another registered type, ignoring an older program", () => {
+    const f = retype("synth", "stub");
+    const fresh = f.compiler.compile({ textDocument: { uri } }).program;
+    expect(f.compiler.inspectDefinition({ type: "synth", uri, line: 6 }, [f.stale, fresh], resolve)).toEqual({ target: null });
+  });
+});
+
 describe("synth inspection beside a registered type", () => {
   it("declines a declaration whose parent is a registered type", () => {
     registerStub();

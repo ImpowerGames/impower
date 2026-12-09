@@ -1361,8 +1361,8 @@ export class SparkdownCompiler {
     const selection = defineDeclarationAt(document, tree, line);
     if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
-    if (this.reachesOtherDefinitionType(selection.parent, owners)) return { target: null };
     const current = this.currentPrograms(uri, owners);
+    if (this.reachesOtherDefinitionType(selection.parent, current)) return { target: null };
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
     const resolving = owners.find(defines);
