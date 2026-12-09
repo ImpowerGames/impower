@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { enterStart } from "../../src/compiler/utils/planRoute";
 import { START_FLOW_NAME } from "../../src/program/ProgramSymbols";
 import { startStoryAt } from "../../src/program/startingValues";
+import { testVm } from "../engineUnderTest";
 import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
@@ -18,9 +19,17 @@ describe("Builtins (ported from inkjs)", () => {
 
   test("count.turns() reads 0 after a route enters the story at its start", () => {
     const ctx = makeRuntimeStoryFromFile("builtins", "count-turns");
-    runToEnd(ctx.story);
-    enterStart(ctx.story, START_FLOW_NAME);
-    expect(runToEnd(ctx.story)).toBe("0\n");
+    const { vm } = testVm(ctx.root);
+    const texts = () => {
+      const out: string[] = [];
+      for (let run = vm.run(); run.stop.kind === "beat"; run = vm.run()) {
+        out.push(run.stop.beat.text.trim());
+      }
+      return out;
+    };
+    expect(texts()).toEqual(["0"]);
+    enterStart(vm, START_FLOW_NAME);
+    expect(texts()).toEqual(["0"]);
   });
 
   test("count.turns() reads 0 after a start plan places the story at its start", () => {

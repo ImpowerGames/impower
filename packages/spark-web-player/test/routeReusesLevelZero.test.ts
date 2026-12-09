@@ -103,7 +103,7 @@ function watchSearches() {
   const searches: { steps: number; resumed: boolean }[] = [];
   const planRoute = Game.planRoute.bind(Game);
   vi.spyOn(Game, "planRoute").mockImplementation(((...args: unknown[]) => {
-    const story = args[0] as { stepCount: number };
+    const story = (args[0] as { story: { stepCount: number } }).story;
     const options = args[4] as { resumeFrom?: unknown } | undefined;
     const before = story.stepCount;
     const route = planRoute(...(args as Parameters<typeof Game.planRoute>));
@@ -275,8 +275,8 @@ describe("a route search after an earlier one's level zero", () => {
     const plan = (game: Game, target: number, levelZeroStore?: LevelZeroStore) => {
       const before = game.story.stepCount;
       const route = Game.planRoute(
-        game.story,
-        game.program,
+        game.vm,
+        game.program.chunks!,
         game.routeStartOf(target),
         target,
         { levelZeroStore, maxSteps: 5_000 },

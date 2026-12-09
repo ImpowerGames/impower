@@ -16,7 +16,7 @@ export const UNDEFINED_KIND = -1;
 
 export type SequenceKind = SymbolKindValue | typeof UNDEFINED_KIND;
 
-export const START_FLOW_NAME = "start";
+export { START_FLOW_NAME } from "../compiler/types/ProgramAddress";
 
 export const ANONYMOUS_FUNCTION_LABEL = "<anonymous>";
 

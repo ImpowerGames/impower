@@ -77,8 +77,8 @@ const routeCheckpoint = (s: Story, line: number): string => {
   sim.setStartFrom({ file: MAIN_URI, line });
   const to = sim.startAddress!;
   const route = Game.planRoute(
-    sim.story,
-    program as any,
+    sim.vm,
+    (program as any).chunks,
     sim.routeStartOf(to),
     to,
   );

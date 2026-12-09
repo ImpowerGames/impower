@@ -59,8 +59,8 @@ const previewLastBeat = (program: unknown, beats: number, limit?: number) => {
   game.setStartFrom({ file: URI, line: beats + 1 });
   const toPath = anyGame.startAddress!;
   const route = Game.planRoute(
-    game.story,
-    program as any,
+    game.vm,
+    (program as any).chunks,
     anyGame.routeStartOf(toPath),
     toPath,
   );
@@ -115,8 +115,8 @@ describe("no clock governs execution", () => {
     game.setStartFrom({ file: URI, line: beats + 1 });
     const toPath = anyGame.startAddress!;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       anyGame.routeStartOf(toPath),
       toPath,
     );
