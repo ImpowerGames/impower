@@ -35,6 +35,9 @@ const ascii = (text: string): Uint8Array => Uint8Array.from(text, (unit) => unit
 const text = (value: string): Uint8Array =>
   joined(u32(value.length), ascii(value), zeros(value.length, 4));
 
+const byteString = (...bytes: number[]): Uint8Array =>
+  joined(u32(bytes.length + 0x80000000), Uint8Array.from(bytes), zeros(bytes.length, 4));
+
 interface KeyedEntry {
   key: number;
   body: Uint8Array;
@@ -89,7 +92,7 @@ const MAP = 6;
 
 const MAIN = "file:///main.sd";
 
-const VERSION = 3;
+const VERSION = 4;
 const GENERATION = 1;
 const ROOT = 9;
 const SINCE = 5;
@@ -140,7 +143,7 @@ const program = (flags: number): Uint8Array =>
       u32(flags),
     ),
     [
-      joined(u32(0, 2), text("hi"), text("there")),
+      joined(u32(0, 3), text("hi"), text("there"), byteString(0xff, 0xe9)),
       joined(u32(0, 1), f64(1.5)),
       joined(
         u32(0, 5),
@@ -230,7 +233,7 @@ const UPDATE = file(
     u32(TABLES_AND_LUAU_ENTRY),
   ),
   [
-    joined(u32(2, 1), text("yo")),
+    joined(u32(3, 1), text("yo")),
     undefined,
     undefined,
     undefined,
@@ -255,7 +258,7 @@ const definitionsOf = (root: ReturnType<typeof loadProgram>) =>
 
 describe("a packed program written out by hand from section 11 of the format's description", () => {
   test("loads as the program its bytes spell out, with the parts the file does not hold rebuilt from its rows and chunks", () => {
-    expect(PROGRAM).toHaveLength(1264);
+    expect(PROGRAM).toHaveLength(1272);
     const root = loadProgram(PROGRAM);
     const { parts } = root;
     expect({
@@ -263,6 +266,7 @@ describe("a packed program written out by hand from section 11 of the format's d
       since: root.since,
       generation: root.generation,
       strings: parts.table.strings,
+      byteStrings: [...parts.table.byteStrings],
       numbers: parts.table.numbers,
       symbols: parts.table.symbols,
       countIds: parts.table.countIds,
@@ -281,7 +285,8 @@ describe("a packed program written out by hand from section 11 of the format's d
       id: ROOT,
       since: SINCE,
       generation: GENERATION,
-      strings: ["hi", "there"],
+      strings: ["hi", "there", "\u00ff\u00e9"],
+      byteStrings: [[2, Uint8Array.from([0xff, 0xe9])]],
       numbers: [1.5],
       symbols: ["spare", "start.here", "other", "start", "start.side"],
       countIds: [NONE, 0, 1, 2, 3],
@@ -408,7 +413,7 @@ describe("a packed program written out by hand from section 11 of the format's d
       id: NEXT_ROOT,
       since: NEXT_SINCE,
       generation: GENERATION,
-      strings: ["hi", "there", "yo"],
+      strings: ["hi", "there", "\u00ff\u00e9", "yo"],
       labels: [[HERE, "Here"]],
       constantNames: ["LIMIT", "FLOOR"],
       runFiles: [[SIDE, { uri: "file:///run.luau", label: "run" }]],

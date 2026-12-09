@@ -30,6 +30,7 @@ import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../runtime/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/LuauUnitNodes";
+import { ClosureExpression } from "./Expression/ClosureExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";
 
@@ -556,6 +557,7 @@ export class Story extends FlowBase {
             if (
               prop.expression &&
               !(prop.expression instanceof ObjectExpression) &&
+              !(prop.expression instanceof ClosureExpression) &&
               !(prop.expression instanceof VariableReference)
             ) {
               const variableIdentifier = new Identifier(
