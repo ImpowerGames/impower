@@ -15,6 +15,7 @@ import { validateExecutionShape, executionCommands, startExecutionService, execu
 import { installFingerprint, installChanges } from "./reviewed-install.mjs";
 import { removeProbeCheckouts, snapshotReviewerDirectory } from "./reviewer-probe-cleanup.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../repos.mjs";
+import { extensionAdmission } from "./checkpoint-blocks.mjs";
 import { sessionDir } from "../skills/drive-web-editor/session-dir.mjs";
 import { useWorktreeTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 
@@ -1261,6 +1262,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   const reviewerRow = { ...(selection.resolved ? { reviewerEffort: selection.reviewerEffort, reviewerResolved: resolvedRow(selection) } : {}), ...(sameVendor ? { sameVendor } : {}) };
   const reviewRoundLimit = config.reviewRoundLimit ?? 3;
   let finalCorrections = validateReviewRecovery(config);
+  if (reviewRoundLimit > 3) extensionAdmission(config, listComments(thread, "1970-01-01T00:00:00Z", cwd).filter((comment) => onThread(comment, thread)));
   if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1 || config.maxSteps > 30) throw new Error("maxSteps must be 1..30");
   validateSlotWait(config.slotWaitSeconds);
   const slotWaitSeconds = config.slotWaitSeconds ?? 0;
