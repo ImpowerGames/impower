@@ -144,6 +144,42 @@ describe("inspector release auditions", () => {
     expect(played[0]![1]).toBe(880);
   });
 
+  it("renders a held draft moved between an edit and its lookup against the new version only", async () => {
+    const { controller, render, played, state, type, text } = setup();
+    await controller.select({ uri, line: 4 });
+    gateRenders(render);
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    type(text().replace("  delay = {", "  pitch = { frequency = 880 }\n  delay = {"));
+    controller.invalidate(uri, [{ text: text() }], 2);
+    controller.draftValues({ "envelope.attack": 0.021 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(state()?.draft).toMatchObject({ stale: true, audio: undefined });
+    await controller.play();
+    expect(played).toHaveLength(0);
+    await controller.select({ uri, line: 4 });
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    expect(state()?.draft?.stale).toBe(false);
+    await controller.play();
+    expect(played).toHaveLength(1);
+    expect(played[0]![0]).toBeCloseTo(0.021);
+    expect(played[0]![1]).toBe(880);
+  });
+
+  it("keeps a held draft playable when the caret moves within its synth", async () => {
+    const { controller, render, played, state } = setup();
+    await controller.select({ uri, line: 4 });
+    gateRenders(render);
+    controller.draftValues({ "envelope.attack": 0.02 }, true);
+    await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
+    controller.move({ uri, line: 5 });
+    expect(state()?.draft).toMatchObject({ stale: false });
+    expect(state()?.draft?.audio).toBeDefined();
+    await controller.play();
+    expect(played).toHaveLength(1);
+    expect(played[0]![0]).toBeCloseTo(0.02);
+  });
+
   it("does not play a release that was undone before its acknowledgement arrived", async () => {
     let undo = () => {};
     const { controller, start, text, type } = setup(undefined, { duringApply: () => undo() });

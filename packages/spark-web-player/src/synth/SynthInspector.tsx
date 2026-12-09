@@ -439,7 +439,7 @@ export function SynthInspector({
   const followed = useRef<{ line?: number; property?: string }>();
   const [pointsOpen, setPointsOpen] = useState(true);
   const { target, draft } = state;
-  const fresh = draft?.audio ?? state.audio;
+  const fresh = draft?.stale ? undefined : draft?.audio ?? state.audio;
   if (sameSynthDeclaration(held.current.declaration, target)) {
     held.current = { ...held.current, declaration: target };
   } else {
