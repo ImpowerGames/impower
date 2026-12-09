@@ -103,7 +103,7 @@ const castLayout = (portrait: string) => `layout main {
   backdrop { image }
   stage {
     cast {
-      actor {
+      template.actor {
         ${portrait} { image }
       }
     }

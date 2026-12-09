@@ -13,7 +13,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -161,7 +161,7 @@ ${frame ? SHELL : ""}
 layout phone${frame ? " in shell" : ""} {
   thread {
     stream {
-      dialogue.bubble {
+      template.dialogue.bubble {
         if expanded then
           text.first
         else

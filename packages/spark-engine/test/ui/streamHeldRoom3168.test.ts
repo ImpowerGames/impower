@@ -5,8 +5,8 @@ import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./har
 const LAYOUT = `layout phone {
   handset {
     stream.thread {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
     compose {
       dialogue.draft #variant=send #clear {
@@ -210,8 +210,8 @@ const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[eas
   character_name.duel_name #variant=west { text }
   character_name.duel_name #variant=east { text }
   stream {
-    dialogue #variant=west { text }
-    dialogue #variant=east { text }
+    template.dialogue #variant=west { text }
+    template.dialogue #variant=east { text }
   }
 }
 

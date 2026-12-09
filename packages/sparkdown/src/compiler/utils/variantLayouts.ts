@@ -2,7 +2,7 @@ import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
 import type { SparkRange } from "../types/SparkRange";
 import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
-import { chooseTemplate, isTemplated } from "./layoutStreams";
+import { chooseTemplate, elementNames, isTemplated, type TemplateLabelOf } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -33,27 +33,32 @@ const writtenLabel = (node: ElementNode, key: keyof LineLabels): string | null |
 export const limitsLine = (node: ElementNode): boolean =>
   limitsVariant(node) || Object.hasOwn(node.props ?? {}, "speaker");
 
-export const elementNames = (node: ElementNode): string[] =>
-  [node.tag, node.name, ...(node.classes ?? [])].filter(
-    (name): name is string => typeof name === "string" && name !== "",
-  );
+export { elementNames };
 
 export interface ShowsLineOptions {
   boundShows?: boolean;
   anySpeaker?: boolean;
+  labelOf?: TemplateLabelOf;
 }
 
 export function showsLine(
   element: LayoutTreeElement,
   kind: string,
   line: LineLabels,
-  { boundShows = false, anySpeaker = false }: ShowsLineOptions = {},
+  { boundShows = false, anySpeaker = false, labelOf }: ShowsLineOptions = {},
 ): boolean {
-  if (element.call || element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
+  if (element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
     return false;
   }
   if (element.template) {
-    return chooseTemplate(element.template.owner, [kind], line.variant) === element.template.index;
+    const { owner, index, components, slots } = element.template;
+    const templateLabel: TemplateLabelOf =
+      labelOf ??
+      ((template, key) => {
+        const label = writtenLabel(template, key);
+        return label === null ? (boundShows ? line[key] : undefined) : label;
+      });
+    return chooseTemplate(owner, [kind], line, { anySpeaker, components, caller: slots, labelOf: templateLabel }) === index;
   }
   const shows = (key: keyof LineLabels) => {
     const label = writtenLabel(element.node, key);
@@ -112,7 +117,27 @@ export const holdsLine = (
   kind: string,
   line: LineLabels,
   branch?: LayoutTreeBranch,
-): boolean => receivesLine(sparkle, layoutName, kind, line, {}, branch);
+  labelOf?: TemplateLabelOf,
+): boolean => receivesLine(sparkle, layoutName, kind, line, labelOf ? { labelOf } : {}, branch);
+
+export const claimsVariantLine = (
+  sparkle: Sparkle | undefined,
+  layoutName: string,
+  kind: string,
+  line: LineLabels,
+  branch?: LayoutTreeBranch,
+  labelOf?: TemplateLabelOf,
+): boolean =>
+  line.variant !== undefined &&
+  receivesLine(
+    sparkle,
+    layoutName,
+    kind,
+    line,
+    labelOf ? { labelOf } : {},
+    branch,
+    (element) => elementVariant(variantCarrier(element)) === line.variant,
+  );
 
 export const holdsElement = (
   sparkle: Sparkle | undefined,
@@ -124,7 +149,6 @@ export const holdsElement = (
     sparkle,
     layoutName,
     (element) =>
-      !element.call &&
       (!outsideCasts || !element.cast) &&
       elementNames(element.node).some((name) => names.has(name)),
     "some",
@@ -153,6 +177,7 @@ const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
   "mask",
   "stream",
   "cast",
+  "template",
 ]);
 
 const limitsBySparkle = new WeakMap<object, Map<string, VariantLimit[]>>();

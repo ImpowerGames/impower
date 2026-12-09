@@ -38,8 +38,8 @@ const REPLY = "Anything you can do about it? Because I would rather not wait out
 const EXAMPLE = `layout phone {
   handset {
     stream.thread {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
     compose {
       dialogue.draft #variant=send #clear {

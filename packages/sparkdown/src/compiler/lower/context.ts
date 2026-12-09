@@ -20,6 +20,7 @@ export interface LowerContext {
   chunkFrom?: number;
   sparkleOwner?: string;
   sparkleInScreen?: boolean;
+  sparkleTemplateOwner?: string;
   config?: CompilationConfig;
   hoistedKnots?: ParsedObject[];
   sparkleLoopVars?: string[];

@@ -586,6 +586,10 @@ exports[`style > authored style block content payload 1`] = `
       },
       "$name": "exchange_line",
       "$type": "style",
+      "> dialogue": {
+        "margin": "0",
+        "width": "auto",
+      },
       "@latest": {
         "opacity": "1",
       },
@@ -4008,6 +4012,10 @@ exports[`style > style + variables construction stream 1`] = `
             },
             "$name": "exchange_line",
             "$type": "style",
+            "> dialogue": {
+              "margin": "0",
+              "width": "auto",
+            },
             "@latest": {
               "opacity": "1",
             },

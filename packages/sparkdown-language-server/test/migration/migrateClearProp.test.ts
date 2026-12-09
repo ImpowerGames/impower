@@ -252,7 +252,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
       "  title { text }",
       "  thread {",
       "    stream {",
-      "      caption { caption_background }",
+      "      template.caption { caption_background }",
       "    }",
       "  }",
       "}",
@@ -261,7 +261,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     const migrated = migrateClearProp(source);
     expect(migrated.text).toContain("    caption #clear\n");
     expect(migrated.text).toContain("title.big { title_background }");
-    expect(migrated.text).toContain("      caption { caption_background }");
+    expect(migrated.text).toContain("      template.caption { caption_background }");
     expect(migrated.migrated).toBe(3);
   });
 

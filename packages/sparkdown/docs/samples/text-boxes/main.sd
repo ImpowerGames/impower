@@ -17,7 +17,7 @@ end
 layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait #clear { image }
       }
     }
@@ -49,8 +49,8 @@ layout exchange in textbox {
     character_name #variant=right { text }
   }
   stream.lines {
-    dialogue.line #variant=left { text }
-    dialogue.line #variant=right { text }
+    template.dialogue.line #variant=left { text }
+    template.dialogue.line #variant=right { text }
   }
 }
 
@@ -61,12 +61,12 @@ stream exchange {
 layout phone {
   handset {
     stream.thread {
-      dialogue.bubble.incoming.typing #variant=receive {
+      template.dialogue.bubble.incoming.typing #variant=receive {
         dots "• • •"
         text
       }
-      dialogue.bubble.incoming #variant=earlier { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=earlier { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }
