@@ -310,7 +310,11 @@ const queue = async (run, { pool = "writer", ...options }) => {
 };
 
 const underUnit = async (reservation, { waitMs = 0, ...dependencies }, unit) => {
-  await waitForUnit(reservation, { ...dependencies, deadline: waitMs > 0 ? Date.now() + waitMs : undefined, onWait: reportWait });
+  try {
+    await waitForUnit(reservation, { ...dependencies, deadline: waitMs > 0 ? Date.now() + waitMs : undefined, onWait: reportWait });
+  } catch (error) {
+    throw Object.assign(error, { unitAdmissionRefused: true });
+  }
   return unit();
 };
 
@@ -455,7 +459,7 @@ export async function execute({ directory, packageRoot, retry = [], waitMs = 0, 
     if (journalError && childAttempted && !semanticRefusal) return finish();
     failureInFlight = error;
     Object.assign(error, { observedAttempts, unpersistedAttempts });
-    if (!semanticRefusal && !childAttempted && (journalError || error.code)) error.notRun = true;
+    if (!semanticRefusal && !childAttempted && (journalError || error.code || error.unitAdmissionRefused)) error.notRun = true;
     throw error;
   } finally {
     try {

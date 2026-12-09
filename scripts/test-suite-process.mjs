@@ -95,7 +95,9 @@ export function atomic(file, value, { admissionRoot, deadline: callerDeadline, w
         removeGuard(temp, identity, cleanupDeadline);
       } catch (error) {
         if (admissionRoot || !failure) throw Object.assign(error, { reservationRetryUnsafe: true });
-        if (Object.isExtensible(failure)) failure.temporaryCleanupError = error.message;
+        const detail = `Could not retire the private publication file at ${temp}: ${error.message}`;
+        if (Object.isExtensible(failure)) failure.message += `; ${detail}`;
+        else console.error(detail);
       }
     }
   }
@@ -616,6 +618,7 @@ export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
   const inspect = allowMissing => {
     const directories = new Map();
     for (let current = path.resolve(root); ; current = path.dirname(current)) {
+      work.check();
       let stat;
       try { stat = fs.lstatSync(current, { bigint: true }); }
       catch (error) { if (!allowMissing || error.code !== "ENOENT") throw error; }
@@ -635,6 +638,7 @@ export function withProbeCleanupGuard(action, { root = machineRoot } = {}) {
       if (!current || current.ino !== original.ino || current.dev !== original.dev || current.birthtimeNs !== original.birthtimeNs)
         throw new Error(`Cleanup reservation store changed at ${directory}; preserve reviewer scratch`);
     }
+    checkCutoff();
     const waiting = fs.readdirSync(root).filter(name => waitingName.test(name)).sort().map(name => path.join(root, name));
     checkCutoff();
     const value = action([...slotFiles(root), ...waiting]);
@@ -970,7 +974,10 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
           if (previousError) work.check(() => previousError);
           try {
             verifyOwned(work.deadline);
-            reconcileAdmission(root, { admissionRoot: root, deadline: work.deadline, work });
+            reconcileAdmission(root, { admissionRoot: root, deadline: work.deadline, work }, action => {
+              checkCutoff();
+              return action();
+            });
             if (!["reserved", "exited"].includes(record.phase)) throw new Error("Child exit unconfirmed; preserve reservation");
             checkCutoff();
             fs.unlinkSync(file);
@@ -1091,7 +1098,8 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
     (blocker ? retry : work).check(unitExpiry);
     const freeMb = memory();
     if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
-    work.check(() => freeMb < floorMb ? memoryBlocker(freeMb) : unitExpiry());
+    const lowMemory = freeMb < floorMb ? memoryBlocker(freeMb) : null;
+    work.check(() => lowMemory ?? unitExpiry());
     let foreign;
     try {
       foreign = guarded(root, (_file, checkCutoff) => {
@@ -1113,11 +1121,11 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
         return observed;
       }, { work, retry: retry.limit(Date.now() + guardWaitMs), identify });
     } catch (error) {
-      if (error.guardDeadlineExpired && blocker && !error.guardCleanupError) throw blocker;
+      if (error.guardDeadlineExpired && !error.guardCleanupError && (lowMemory || blocker)) throw lowMemory ?? blocker;
       if (!error.guardHeld && !error.reservationFilesBusy) throw error;
-      retry.check(() => error);
+      retry.check(() => lowMemory ?? error);
       onWait({ waiting: error.guardHeld ? "guard" : "reservation files", detail: error.message });
-      blocker = error;
+      blocker = lowMemory ?? error;
       await pause(guardRetryDelay(Math.min(pollMs, guardPollMs), retry), retry);
       continue;
     }
@@ -1125,7 +1133,7 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
       work.check(unitExpiry);
       return { freeMb };
     }
-    blocker = freeMb < floorMb ? memoryBlocker(freeMb) : new Error(`Vitest processes still present: ${foreign.join(", ")}`);
+    blocker = lowMemory ?? new Error(`Vitest processes still present: ${foreign.join(", ")}`);
     retry.check(() => blocker);
     onWait({ waiting: freeMb < floorMb ? "memory" : "vitest processes", freeMb, floorMb, ...(foreign.length ? { pids: foreign } : {}) });
     await pause(pollMs, retry);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { withReservationClock } from "./fixtures/reservation-clock.mjs";
 import { acquire, acquireWaiting, atomic, processIdentity, read, recoverReservations, waitForUnit, withProbeCleanupGuard } from "../../../scripts/test-suite-process.mjs";
@@ -1521,5 +1521,102 @@ await check("exhausted ordinary publication retires its private file and keeps t
     assert.deepEqual(fs.readdirSync(root), ["progress.json"]);
   } finally { fs.renameSync = rename; }
 }));
+
+await check("a measured unit memory blocker survives time spent entering the guard", async () => {
+  const root = path.join(scratch, "unit-memory-before-guard"), config = options(root), holder = acquire("owner", config);
+  const clock = boundaryClock(80, 0);
+  clock.after("mkdirSync", file => file === root);
+  try {
+    await assert.rejects(waitForUnit(holder, { ...config, deadline: clock.deadline, memory: () => 1024,
+      census: () => assert.fail("the expired unit must skip census"),
+    }), /Free memory 1024 MB/);
+  } finally { clock.restore(); holder.release(); }
+});
+
+for (const boundary of ["ownership", "marker"]) await check(`release stops new reconciliation reads after ${boundary} uses its deadline`, () => {
+  const root = path.join(scratch, `release-observation-${boundary}`), config = options(root), holder = acquire("owner", config);
+  const marker = path.join(root, "last-admitted.json"), bytes = fs.readFileSync(holder.file);
+  const clock = boundaryClock(15000, 0), readFile = fs.readFileSync;
+  let reads = [], expired = false;
+  fs.readFileSync = (file, ...args) => {
+    const value = readFile(file, ...args);
+    if (file === holder.file || file === marker) {
+      if (expired) reads.push(file);
+      if (file === (boundary === "ownership" ? holder.file : marker)) { expired = true; clock.expire(); }
+    }
+    return value;
+  };
+  try {
+    assert.throws(() => holder.release(), /guard wait expired/);
+    assert.deepEqual(reads, []);
+    assert.deepEqual(readFile(holder.file), bytes);
+  } finally { fs.readFileSync = readFile; clock.restore(); holder.release(); }
+});
+
+await check("probe cleanup stops ancestor observations and listing when inspection uses the deadline", () => {
+  const root = path.join(scratch, "probe-inspection-expiry");
+  fs.mkdirSync(root);
+  const clock = boundaryClock(15000, 0), lstat = fs.lstatSync, readdir = fs.readdirSync;
+  let rootReads = 0, expired = false, lateReads = 0;
+  fs.lstatSync = (file, ...args) => {
+    const result = lstat(file, ...args);
+    if (expired && file === path.dirname(root)) lateReads++;
+    if (file === root && ++rootReads === 2) { expired = true; clock.expire(); }
+    return result;
+  };
+  fs.readdirSync = (file, ...args) => {
+    if (expired && file === root) lateReads++;
+    return readdir(file, ...args);
+  };
+  try {
+    assert.throws(() => withProbeCleanupGuard(() => assert.fail("expired cleanup must skip callback"), { root }), /guard wait expired/);
+    assert.equal(lateReads, 0);
+    assert.deepEqual(readdir(root), []);
+  } finally { fs.lstatSync = lstat; fs.readdirSync = readdir; clock.restore(); }
+});
+
+await check("failed ordinary publication reports its retained temporary file beside the original error", () => withReservationClock(advance => {
+  const root = path.join(scratch, "ordinary-publication-retained"), file = path.join(root, "progress.json");
+  fs.mkdirSync(root);
+  fs.writeFileSync(file, "original");
+  const rename = fs.renameSync, unlink = fs.unlinkSync, refused = fault("EBUSY");
+  let temp;
+  fs.renameSync = (from, to) => {
+    if (to === file) { temp = from; advance(1000); throw refused; }
+    return rename(from, to);
+  };
+  fs.unlinkSync = target => { if (target === temp) throw fault("EPERM"); return unlink(target); };
+  try {
+    assert.throws(() => atomic(file, { progress: 1 }), error => error === refused
+      && error.message.includes(temp) && error.message.includes("EPERM"));
+    assert.equal(fs.readFileSync(file, "utf8"), "original");
+    assert.equal(read(temp).progress, 1);
+  } finally { fs.renameSync = rename; fs.unlinkSync = unlink; if (temp && fs.existsSync(temp)) unlink(temp); }
+}));
+
+await check("durable discovery unit refusal keeps exit 75 and releases its reservation", async () => {
+  const { execute, notRunExit } = await import("../../../scripts/test-suite.mjs");
+  const { prepareRuntime } = await import("./fixtures/test-suite-coordinator-adapter.mjs");
+  const packageRoot = path.join(scratch, "durable-discovery-refusal");
+  fs.mkdirSync(packageRoot);
+  execFileSync("git", ["init", "--quiet", packageRoot], { windowsHide: true });
+  fs.writeFileSync(path.join(packageRoot, "package.json"), "{}");
+  const directory = path.join(packageRoot, ".git", "run");
+  const root = path.join(packageRoot, ".git", "reservation");
+  await withReservationClock(async advance => {
+    let readings = 0;
+    const stderr = [];
+    await assert.rejects(execute({ ...options(root), directory, packageRoot, prepareRuntime, waitMs: 80,
+      fingerprint: () => "unchanged", memory: () => { if (++readings === 2) advance(80); return 8192; },
+      ownedChild: () => assert.fail("expired discovery must not start"),
+    }), error => notRunExit(error, line => stderr.push(line)) === 75);
+    assert.match(stderr[0], /^test-suite: not run: Unit admission deadline/);
+    assert.equal(readings, 2);
+    const journal = read(path.join(directory, "run.json"));
+    assert.equal(journal.active, false);
+    assert.deepEqual(journal.attempts, []);
+    assert.equal(fs.existsSync(path.join(root, "reservation.json")), false);
+  });
+});
 
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
