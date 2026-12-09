@@ -152,7 +152,7 @@ describe("inspector release auditions", () => {
     await vi.waitFor(() => expect(state()?.draft?.audio).toBeDefined());
     type(text().replace("  delay = {", "  pitch = { frequency = 880 }\n  delay = {"));
     controller.invalidate(uri, [{ text: text() }], 2);
-    controller.draftValues({ "envelope.attack": 0.021 });
+    controller.draftValues({ "envelope.attack": 0.03 });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(state()?.draft).toMatchObject({ stale: true, audio: undefined });
     await controller.play();
@@ -162,7 +162,7 @@ describe("inspector release auditions", () => {
     expect(state()?.draft?.stale).toBe(false);
     await controller.play();
     expect(played).toHaveLength(1);
-    expect(played[0]![0]).toBeCloseTo(0.021);
+    expect(played[0]![0]).toBeCloseTo(0.03, 5);
     expect(played[0]![1]).toBe(880);
   });
 

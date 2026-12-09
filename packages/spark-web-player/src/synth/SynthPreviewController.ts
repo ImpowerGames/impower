@@ -123,7 +123,17 @@ interface DraftRecord extends SynthDraft {
   render: number;
   version: number;
   staleOf?: NonNullable<InspectSynthResult>;
+  awaiting?: boolean;
+  builtFrom?: NonNullable<InspectSynthResult>;
+  staleUntil?: Record<string, number | undefined>;
 }
+
+const reflects = (target: NonNullable<InspectSynthResult>, versions: Record<string, number | undefined>) =>
+  Object.entries(versions).every(([uri, version]) => {
+    if (version == null) return true;
+    const seen = uri === target.uri ? target.version : target.scripts?.[uri];
+    return seen == null || seen >= version;
+  });
 
 
 export type SynthSelectionResult = boolean | { compileUri: string; showing: boolean; point: SynthPreviewPoint } | undefined;
@@ -217,12 +227,13 @@ export class SynthPreviewController {
       this.draftRecord = undefined;
     }
     const held = this.draftRecord;
-    if (state?.target.synth && held?.staleOf && held.staleOf !== state.target) {
-      this.renderDraft(held.key, held.values, state.target);
+    if (state?.target.synth && held && !held.committed && held.builtFrom && state.target !== held.builtFrom &&
+        (held.staleOf != null ? reflects(state.target, held.staleUntil ?? {}) : targetId(state.target) !== targetId(held.builtFrom))) {
+      this.renderDraft(held.key, held.values, state.target, true);
     }
     const current = this.draftRecord;
     this.host.change(state && current && state.target.synth
-      ? { ...state, draft: { values: current.values, synth: current.synth, audio: current.audio, committed: current.committed, stale: current.staleOf != null } }
+      ? { ...state, draft: { values: current.values, synth: current.synth, audio: current.audio, committed: current.committed, stale: current.staleOf != null || current.awaiting === true } }
       : state);
     if (this.landed.length) this.landed = this.landed.filter((settled) => !settled());
   }
@@ -355,19 +366,22 @@ export class SynthPreviewController {
     this.refresh();
   }
 
-  private renderDraft(key: string, values: SynthDraftValues, target: NonNullable<InspectSynthResult>) {
+  private renderDraft(key: string, values: SynthDraftValues, target: NonNullable<InspectSynthResult>, rebuilt = false) {
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
     const synth = applySynthValues(target.synth!, target.inherited, { ...this.pendingValues(key, target), ...values });
     const render = ++this.draftRenders;
     const staleOf = previous?.staleOf === target ? target : undefined;
+    const outdated = rebuilt || previous?.staleOf != null || previous?.awaiting === true;
     this.draftRecord = {
-      key, values, synth, audio: previous?.staleOf ? undefined : previous?.audio, committed: false, render, version: target.version, staleOf,
+      key, values, synth, audio: outdated ? undefined : previous?.audio, committed: false, render, version: target.version,
+      staleOf, awaiting: outdated && !staleOf ? true : undefined, builtFrom: target,
     };
     if (staleOf) return;
     const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
     void this.host.render(synth as unknown as Synth, rate).then((audio) => {
       if (this.draftRecord?.render !== render || !audio) return;
       this.draftRecord.audio = audio;
+      this.draftRecord.awaiting = undefined;
       this.refresh();
     }, (error) => console.warn("Could not render the synth draft", error));
   }
@@ -901,16 +915,22 @@ export class SynthPreviewController {
       }
     }
     const scripts = this.state?.target.scripts;
-    if (uri && this.point?.uri !== uri &&
-        (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) return false;
-    ++this.request;
-    if (!this.auditioning) this.cancelAudio(!uri);
     const draft = this.draftRecord;
-    if (uri && this.state && draft && !draft.committed) {
+    if (uri && this.state && draft && !draft.committed &&
+        (this.point?.uri === uri || this.state.target.uri === uri || (scripts != null && Object.hasOwn(scripts, uri)))) {
       draft.audio = undefined;
+      draft.awaiting = undefined;
       draft.render = ++this.draftRenders;
       draft.staleOf = this.state.target;
+      draft.staleUntil = { ...draft.staleUntil, [uri]: version };
     }
+    if (uri && this.point?.uri !== uri &&
+        (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) {
+      if (draft?.staleOf) this.refresh();
+      return false;
+    }
+    ++this.request;
+    if (!this.auditioning) this.cancelAudio(!uri);
     if (this.state) this.show({ ...this.state, audio: undefined, message: undefined });
     return false;
   }
@@ -1001,7 +1021,7 @@ export class SynthPreviewController {
     if (!state?.target.synth) return;
     this.cancelAudio();
     if (draft) {
-      if (!draft.staleOf) await this.start(draft.synth, draft.audio);
+      if (!draft.staleOf && !draft.awaiting) await this.start(draft.synth, draft.audio);
       return;
     }
     if (state.audio) await this.start(state.target.synth, state.audio);
