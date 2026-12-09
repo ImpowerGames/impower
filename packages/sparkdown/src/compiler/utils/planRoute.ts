@@ -1,18 +1,18 @@
-import type { Simulator,SimulatorSnapshot } from "../../runtime/Simulator";
-import { ErrorType } from "../../runtime/Error";
-import type { ProgramStory as Story } from "../../program/ProgramStory";
-import { StepLimitExceeded } from "../../runtime/StoryException";
-import { imageDigest, type ProgramImage } from "../../program/ProgramImages";
-import type { ProgramRoot, SequenceRow } from "../../program/ProgramRoot";
-import { chunkOfAddress } from "../../program/ProgramChunk";
-import { TOP_LEVEL_START, type ProgramAddress } from "../types/ProgramAddress";
-import { START_FLOW_NAME } from "../../program/ProgramSymbols";
-import { planRouteFallback } from "./planRouteFallback";
-import { startStoryAt } from "../../program/startingValues";
+import type { ProgramRoot } from "../../program/ProgramRoot";
+import type {
+  Diagnostic,
+  RunResult as VmRunResult,
+  SnapshotId,
+  Stop,
+  Verdict,
+  Vm,
+} from "../../vm";
 import {
-  startSettingKey,
-  type StartSetting,
-} from "../../program/startingValueLiterals";
+  chunkOfAddress,
+  START_FLOW_NAME,
+  type ProgramAddress,
+} from "../types/ProgramAddress";
+import { planRouteFallback } from "./planRouteFallback";
 import {
   gateWinsMenu,
   NO_PINS,
@@ -40,7 +40,7 @@ export interface RouteChoice {
   sources?: string[];
 }
 
-export type SearchState = string | ProgramImage;
+export type SearchState = SnapshotId;
 
 interface Trail<T> {
   readonly prev: Trail<T> | null;
@@ -88,6 +88,7 @@ export interface SearchNode {
   metPins: readonly string[];
   route: number;
   work: number;
+  continued?: true;
 }
 
 let lastRoute = 0;
@@ -294,19 +295,20 @@ export interface SearchOptions {
 
   stayWithinKnot?: boolean;
 
-  functions?: string[];
-
   pins?: PinnedOptions;
 
   callerResetsStory?: boolean;
 
   resumeFrom?: RouteResumePoint;
 
-  start?: StartSetting;
-
-  stateImages?: boolean;
+  start?: RouteStart;
 
   levelZeroStore?: LevelZeroStore;
+}
+
+export interface RouteStart {
+  readonly key: string;
+  readonly enter: (vm: Vm) => void;
 }
 
 export interface LevelZeroStore {
@@ -323,6 +325,7 @@ export interface LevelZeroWork {
   readonly ends: ReadonlySet<number>;
   readonly pins: string;
   readonly queue: readonly (SearchNode | (() => SearchNode | null))[];
+  readonly snapshots: readonly SnapshotId[];
   readonly pinsMet: readonly string[];
   readonly cut: SearchCutReason | null;
   readonly stepsRemaining: number;
@@ -354,13 +357,11 @@ const levelZeroKey = (
   JSON.stringify([
     from,
     options?.stayWithinKnot !== false,
-    options?.functions ?? [],
-    options?.stateImages !== false,
     maxSteps,
     maxNodes,
     faithfulBudget.steps,
     faithfulBudget.total,
-    startSettingKey(options?.start),
+    options?.start?.key ?? null,
     options?.pins?.key ?? "",
   ]);
 
@@ -383,101 +384,141 @@ const traceStep = (trace: LevelZeroTrace, address: ProgramAddress) => {
   trace.last = chunk;
 };
 
-export interface StoryPositions {
-  previous(): ProgramAddress | undefined;
-  knot(): string | undefined;
-  stackHolds(knot: string | undefined): boolean;
-  errorAddress(
-    raised: { path?: string | null; address?: number } | null | undefined,
-  ): ProgramAddress | null;
+export class SearchStates {
+  protected readonly _held = new Map<SnapshotId, number>();
+
+  constructor(protected readonly _vm: Vm) {}
+
+  fork(): { state: SearchState; key: string } {
+    const state = this._vm.capture("delta");
+    this._held.set(state, 0);
+    return { state, key: this._vm.snapshotDigest(state) ?? String(state) };
+  }
+
+  hold(state: SearchState): void {
+    const holders = this._held.get(state);
+    if (holders !== undefined) {
+      this._held.set(state, holders + 1);
+    }
+  }
+
+  drop(state: SearchState): void {
+    const holders = this._held.get(state);
+    if (holders === undefined) {
+      return;
+    }
+    if (holders > 1) {
+      this._held.set(state, holders - 1);
+      return;
+    }
+    this._held.delete(state);
+    this._vm.releaseSnapshot(state);
+  }
+
+  settle(state: SearchState): void {
+    if (this._held.get(state) === 0) {
+      this._held.delete(state);
+      this._vm.releaseSnapshot(state);
+    }
+  }
+
+  hand(states: Iterable<SearchState>): void {
+    for (const state of states) {
+      this._held.delete(state);
+    }
+  }
+
+  restore(state: SearchState): void {
+    if (!this._vm.restore(state).ok) {
+      throw new Error("A search node's snapshot names a position the program does not hold.");
+    }
+  }
+
+  releaseAll(): void {
+    for (const state of this._held.keys()) {
+      this._vm.releaseSnapshot(state);
+    }
+    this._held.clear();
+  }
 }
 
-const chunkScenes = new WeakMap<
-  ProgramRoot,
-  Map<number, string | undefined>
->();
+export const verdictOf = (override: RouteOverride): Verdict =>
+  override.kind === "condition"
+    ? { kind: "condition", site: override.site, value: override.value }
+    : { kind: "choice", site: override.site, choice: Number(override.value) };
 
-const sceneOfAddress = (
-  root: ProgramRoot,
-  address: number,
-): string | undefined => {
-  if (address < 0) {
-    return undefined;
-  }
-  let scenes = chunkScenes.get(root);
-  if (!scenes) {
-    scenes = new Map();
-    chunkScenes.set(root, scenes);
-  }
-  const id = chunkOfAddress(address);
-  if (!scenes.has(id)) {
-    scenes.set(id, root.sceneAt(address));
-  }
-  return scenes.get(id);
-};
+export const routeVerdicts = (
+  decisions: readonly RouteOverride[],
+  fromDecision = 0,
+): Verdict[] =>
+  (fromDecision > 0 ? decisions.slice(fromDecision) : decisions).map(verdictOf);
 
-export const storyPositions = (story: Story): StoryPositions => {
-  let lastSequence: SequenceRow | null = null;
-  let lastScene: string | undefined;
-  return {
-    previous: () => {
-      const address = story.previousAddress;
-      return address >= 0 ? address : (story.endedAt ?? undefined);
-    },
-    knot: () => {
-      const sequence = story.state.position?.sequence ?? null;
-      if (!sequence) {
-        return undefined;
-      }
-      if (sequence !== lastSequence) {
-        lastSequence = sequence;
-        lastScene = story.root.sceneOf(sequence);
-      }
-      return lastScene;
-    },
-    stackHolds: (knot) =>
-      story
-        .stackAddresses()
-        .some((address) => sceneOfAddress(story.root, address) === knot),
-    errorAddress: (raised) => {
-      if (raised?.address !== undefined) {
-        return raised.address;
-      }
-      const address = story.previousAddress;
-      return address >= 0 ? address : null;
-    },
-  };
-};
-
-interface StatePort {
-  fork(): { state: SearchState; key: string };
-  restore(state: SearchState): void;
+export interface SearchRunOptions {
+  readonly steps: number;
+  readonly limit: number;
+  readonly target: ProgramAddress | null;
+  readonly within: string | undefined;
+  readonly tunnelAtBase: "error" | "end";
 }
 
-const statePort = (story: Story, images: boolean): StatePort => {
-  if (images) {
-    const program = story;
-    return {
-      fork: () => {
-        const image = program.capture();
-        return { state: image, key: imageDigest(image) };
-      },
-      restore: (state) => {
-        if (typeof state === "string") {
-          story.state.LoadJson(state);
-        } else if (!program.restore(state)) {
-          throw new Error("A search node's image names a position the program does not hold.");
-        }
-      },
-    };
-  }
-  return {
-    fork: () => {
-      const json = story.state.toJson();
-      return { state: json, key: extendSeq("", json) };
-    },
-    restore: (state) => story.state.LoadJson(state as string),
+export const runSearch = (vm: Vm, options: SearchRunOptions): VmRunResult =>
+  vm.run({
+    steps: options.steps,
+    callbackSteps: options.limit,
+    history: "skip",
+    tunnelAtBase: options.tunnelAtBase,
+    recordExecuted: true,
+    decisions: "pause",
+    stopAtBeats: false,
+    ...(options.target !== null ? { breakpoints: [options.target] } : {}),
+    ...(options.within !== undefined ? { within: options.within } : {}),
+  });
+
+export const overranBy = (run: VmRunResult, limit: number): boolean =>
+  run.steps > limit;
+
+export const searchedAddresses = (
+  run: VmRunResult,
+  limit: number,
+  overran: boolean,
+): readonly ProgramAddress[] =>
+  overran ? run.executed.slice(0, limit) : run.executed;
+
+export const searchedSteps = (
+  run: VmRunResult,
+  limit: number,
+  overran: boolean,
+): number => (overran ? limit + 1 : run.steps);
+
+export const searchErrorsOf = (
+  run: VmRunResult,
+  overran: boolean,
+): readonly Diagnostic[] => {
+  const ended = run.stop.kind === "ended" && run.stop.ending === "error";
+  const diagnostics =
+    overran && ended ? run.diagnostics.slice(0, -1) : run.diagnostics;
+  return diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+};
+
+export const searchWithin = (
+  from: string,
+  options: SearchOptions | undefined,
+): string | undefined =>
+  options?.stayWithinKnot !== false ? from.split(".")[0] || undefined : undefined;
+
+export const noteSearchError = (
+  raised: Set<string>,
+  diagnostic: Diagnostic,
+): void => {
+  const error: SearchError = {
+    message: diagnostic.message,
+    address: diagnostic.address,
   };
+  const key = `${error.address} ${error.message}`;
+  if (!raised.has(key)) {
+    raised.add(key);
+    lastSearchStats.errors.push(error);
+  }
 };
 
 export interface RunResult {
@@ -544,6 +585,7 @@ type QueueEntry = SearchNode | (() => SearchNode | null);
 interface NotTaken {
   site: ProgramAddress;
   route: number;
+  state: SearchState;
   node: () => SearchNode;
 }
 
@@ -676,8 +718,19 @@ export interface SearchError {
   address: ProgramAddress | null;
 }
 
+interface FaithfulSearch {
+  readonly vm: Vm;
+  readonly states: SearchStates;
+  readonly budget: SearchBudget;
+  readonly target: ProgramAddress | null;
+  readonly within: string | undefined;
+  readonly tunnelAtBase: "error" | "end";
+  readonly raisedErrors: Set<string>;
+}
+
 const planRouteFaithful = (
-  story: Story,
+  vm: Vm,
+  root: ProgramRoot,
   from: string,
   to: ProgramAddress,
   options?: SearchOptions,
@@ -711,8 +764,6 @@ const planRouteFaithful = (
     decided: charge?.decided ?? 0,
   };
   const pinned = options?.pins ?? NO_PINS;
-  const fromKnotName = from.split(".")[0] || undefined;
-  const positions = storyPositions(story);
 
   const store =
     options?.resumeFrom || !isBfs ? undefined : options?.levelZeroStore;
@@ -734,45 +785,25 @@ const planRouteFaithful = (
   let nodeErrored = reuse?.nodeErrored ?? false;
   const startingSteps = budget.stepsRemaining;
 
-  const port = statePort(story, options?.stateImages !== false);
-  const prevOnError = story.onError;
-  const prevOnExecute = story.onExecute;
-  const prevOnMakeChoice = story.onMakeChoice;
-  const prevOnEvaluateCondition = story.onEvaluateCondition;
-  const beatImages = story as unknown as { keepBeatImages?: boolean };
-  const prevKeepBeatImages = beatImages.keepBeatImages;
-  if (prevKeepBeatImages !== undefined) {
-    beatImages.keepBeatImages = false;
-  }
+  const states = new SearchStates(vm);
+  const search: FaithfulSearch = {
+    vm,
+    states,
+    budget,
+    target: to,
+    within: searchWithin(from, options),
+    tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
+    raisedErrors: new Set<string>(
+      reuse?.errors.map((e) => `${e.address} ${e.message}`),
+    ),
+  };
 
   try {
-    story.endsTunnelAtBase = story.startsAwayFromStoryStart(from);
     const start = reuse
       ? null
       : options?.resumeFrom
         ? makeResumeNode(options.resumeFrom)
-        : makeStartNode(story, from, port, options?.start);
-
-    const raisedErrors = new Set<string>(
-      reuse?.errors.map((e) => `${e.address} ${e.message}`),
-    );
-    story.onError = (message, type, _source, raised) => {
-      if (type !== ErrorType.Error) {
-        return;
-      }
-      const error: SearchError = {
-        message: raised?.message ?? message,
-        address: positions.errorAddress(raised),
-      };
-      const key = `${error.address} ${error.message}`;
-      if (!raisedErrors.has(key)) {
-        raisedErrors.add(key);
-        lastSearchStats.errors.push(error);
-      }
-    };
-    story.onExecute = null;
-    story.onMakeChoice = NOOP;
-    story.onEvaluateCondition = NOOP;
+        : makeStartNode(vm, states, from, options?.start);
 
     let level = newLevel(0);
     const levelZero = level;
@@ -874,12 +905,15 @@ const planRouteFaithful = (
           entry = queue.pop();
         }
         const node = typeof entry === "function" ? entry() : entry;
+        if (!node) {
+          continue;
+        }
         if (
-          !node ||
           candidates.some((c) =>
             pinAware ? prunes(c, node) : beatenBy(node, c.plan),
           )
         ) {
+          states.drop(node.state);
           continue;
         }
         if (pinAware && node.left > tier) {
@@ -895,15 +929,8 @@ const planRouteFaithful = (
         lastSearchStats.nodesExpanded += 1;
         try {
           const result = runUntilDecisionOrBranch(
-            story,
-            port,
+            search,
             node,
-            positions,
-            fromKnotName,
-            to,
-            options?.stayWithinKnot !== false,
-            options?.functions || [],
-            budget,
             level,
             defer,
             pinned,
@@ -968,7 +995,7 @@ const planRouteFaithful = (
         queue = [
           options?.resumeFrom
             ? makeResumeNode(options.resumeFrom)
-            : makeStartNode(story, from, port, options?.start),
+            : makeStartNode(vm, states, from, options?.start),
         ];
         head = 0;
         continue;
@@ -981,6 +1008,8 @@ const planRouteFaithful = (
       if (store && budget.trace && level === levelZero && !found.length) {
         const trace = budget.trace;
         budget.trace = undefined;
+        const snapshots = [...level.notTaken.values()].map((notTaken) => notTaken.state);
+        states.hand(snapshots);
         store.keep({
           key,
           from,
@@ -990,6 +1019,7 @@ const planRouteFaithful = (
           ends: trace.ends,
           pins: pinned.key,
           queue: [...next],
+          snapshots,
           pinsMet: [...pinsMet],
           cut: budget.cut,
           stepsRemaining: budget.stepsRemaining,
@@ -1021,18 +1051,11 @@ const planRouteFaithful = (
       : (budget.cut ?? (nodeErrored ? "errored" : "exhausted"));
   } finally {
     try {
-      if (!routePlan || !options?.callerResetsStory) {
-        resetStory(story);
-      } else {
-        story.CancelAsyncContinue();
-      }
+      states.releaseAll();
     } finally {
-      story.onError = prevOnError;
-      story.onExecute = prevOnExecute;
-      story.onMakeChoice = prevOnMakeChoice;
-      story.onEvaluateCondition = prevOnEvaluateCondition;
-      if (prevKeepBeatImages !== undefined) {
-        beatImages.keepBeatImages = prevKeepBeatImages;
+      vm.setDecisions([]);
+      if (!routePlan || !options?.callerResetsStory) {
+        vm.reset();
       }
     }
   }
@@ -1041,59 +1064,53 @@ const planRouteFaithful = (
 };
 
 export const planRoute = (
-  story: Story,
+  vm: Vm,
+  root: ProgramRoot,
   from: string,
   to: ProgramAddress,
   options?: SearchOptions,
 ): RoutePlan | null => {
-  const route = searchRoute(story, from, to, options);
+  const route = searchRoute(vm, root, from, to, options);
   const pins = options?.pins?.key;
   return route && pins ? { ...route, pins } : route;
 };
 
 const searchRoute = (
-  story: Story,
+  vm: Vm,
+  root: ProgramRoot,
   from: string,
   to: ProgramAddress,
   options?: SearchOptions,
 ): RoutePlan | null => {
   if (options?.resumeFrom && !options.resumeFrom.charge) {
-    const route = planRouteFallback(story, from, to, options);
+    const route = planRouteFallback(vm, root, from, to, options);
     return route ? { ...route, fallback: true } : null;
   }
-  const faithful = planRouteFaithful(story, from, to, options);
+  const faithful = planRouteFaithful(vm, root, from, to, options);
   if (faithful || options?.resumeFrom) {
     return faithful;
   }
-  const route = planRouteFallback(story, from, to, options);
+  const route = planRouteFallback(vm, root, from, to, options);
   return route ? { ...route, fallback: true } : null;
 };
 
 const runUntilDecisionOrBranch = (
-  story: Story,
-  port: StatePort,
+  search: FaithfulSearch,
   node: SearchNode,
-  positions: StoryPositions,
-  fromKnotName: string | undefined,
-  target: ProgramAddress | null,
-  stayWithinKnot: boolean,
-  functions: string[],
-  budget: SearchBudget,
   level: Level,
   defer: (forced: number, notTaken: NotTaken) => void,
   pinned: PinnedOptions,
   meetPin: (key: string, left: number) => void,
 ): RunResult => {
-  port.restore(node.state);
-  story.state.ResetErrors();
-  story.endedAt = null;
+  const { vm, states, budget, target } = search;
+  states.restore(node.state);
+  states.drop(node.state);
+  vm.setDecisions(node.overrides.map(verdictOf));
 
-  const prevPauseBeforeEvaluatingConditions =
-    story.pauseBeforeEvaluatingConditions;
-  const prevSimulator = story.simulator;
-
-  const simulator = buildRouteSimulator(node.overrides);
-  story.simulator = simulator;
+  const handed: RouteOverride[] = [...node.overrides];
+  const pendingVerdicts = (): RouteOverride[] =>
+    handed.slice(vm.decisionCursors().taken);
+  let awaitingChoice = node.overrides.some((o) => o.kind === "choice");
 
   const runDecisions: RouteOverride[] = [];
   const runConditions: { selected: boolean }[] = [];
@@ -1158,6 +1175,7 @@ const runUntilDecisionOrBranch = (
     if (choice) {
       choices = extendTrail(choices, [choice]);
     }
+    states.hold(state);
     return {
       state,
       seq: stepsEncountered[at.steps - 1]?.seq ?? node.seq,
@@ -1173,7 +1191,6 @@ const runUntilDecisionOrBranch = (
       work: add?.kind === "condition" && add.departs ? 0 : at.work,
     };
   };
-  let pending = node.overrides;
   let putBack: RouteStep | undefined;
   if (budget.trace) {
     budget.trace.last = -1;
@@ -1183,240 +1200,248 @@ const runUntilDecisionOrBranch = (
       ? Infinity
       : (Math.floor(work / RUN_TURN_STEPS) + 1) * RUN_TURN_STEPS;
 
-  try {
-    while (true) {
-      if (stepBudgetExhausted(budget) || work >= faithfulBudget.steps) {
-        terminal = true;
-        break;
+  const passed = (previous: ProgramAddress | undefined): boolean => {
+    charge(1);
+    if (previous !== undefined) {
+      if (budget.trace) {
+        traceStep(budget.trace, previous);
       }
-      if (work >= turnEnd) {
-        branches.push(nodeAt(port.fork().state, mark(), pending));
-        terminal = true;
-        break;
+      if (
+        stepsEncountered.length === 0 ||
+        previous !== stepsEncountered.at(-1)?.address
+      ) {
+        seq = extendSeq(seq, previous);
+        const again = putBack?.address === previous ? putBack : undefined;
+        stepsEncountered.push(
+          level.index === 0
+            ? {
+                decision: decisionCount() - 1,
+                address: previous,
+                seq,
+                spentSteps: again?.spentSteps ?? spentSteps(budget),
+                spentNodes: again?.spentNodes ?? spentNodes(budget),
+                spentWork: again?.spentWork ?? work,
+                spentDecided: again?.spentDecided ?? budget.decided,
+              }
+            : { decision: decisionCount() - 1, address: previous, seq },
+        );
       }
-      charge(1);
+      putBack = undefined;
+    }
+    return previous !== undefined && previous === target;
+  };
 
-      const previous = positions.previous();
-
-      if (previous !== undefined) {
-        if (budget.trace) {
-          traceStep(budget.trace, previous);
-        }
-        if (
-          stepsEncountered.length === 0 ||
-          previous !== stepsEncountered.at(-1)?.address
-        ) {
-          seq = extendSeq(seq, previous);
-          const again = putBack?.address === previous ? putBack : undefined;
-          stepsEncountered.push(
-            level.index === 0
-              ? {
-                  decision: decisionCount() - 1,
-                  address: previous,
-                  seq,
-                  spentSteps: again?.spentSteps ?? spentSteps(budget),
-                  spentNodes: again?.spentNodes ?? spentNodes(budget),
-                  spentWork: again?.spentWork ?? work,
-                  spentDecided: again?.spentDecided ?? budget.decided,
-                }
-              : { decision: decisionCount() - 1, address: previous, seq },
-          );
-        }
-        putBack = undefined;
-      }
-
-      if (previous !== undefined && previous === target) {
+  let standingPassed = !node.continued;
+  while (true) {
+    if (stepBudgetExhausted(budget) || work >= faithfulBudget.steps) {
+      terminal = true;
+      break;
+    }
+    if (work >= turnEnd) {
+      const fork = states.fork();
+      branches.push({ ...nodeAt(fork.state, mark(), pendingVerdicts()), continued: true });
+      terminal = true;
+      break;
+    }
+    if (standingPassed) {
+      standingPassed = false;
+      if (passed(vm.standing().previous ?? undefined)) {
         hitTarget = true;
         terminal = true;
         break;
       }
+    }
 
-      if (!story.canContinue && story.currentChoices.length > 0) {
-        const site = previous ?? TOP_LEVEL_START;
-        if (simulator.willForceChoice(site)) {
-          const forcedSourcePath = simulator?.forceChoice(site);
-          const forced = story.currentChoices.find(
-            (choice) => choice.sourcePath === forcedSourcePath,
-          );
-          if (forced) {
-            story.ChooseChoice(forced);
-          }
-        } else {
-          stepsEncountered.pop();
-          decide();
-          const fork = port.fork();
-          const forkState = fork.state;
-          if (!claimForkSite(budget, site, fork.key)) {
-            terminal = true;
-            break;
-          }
-          const options = story.currentChoices.map((c) => c.text);
-          const sources = story.currentChoices.map((c) => c.sourcePath);
-          const at = mark();
-          const forkChoice = (
-            selected: number,
-            leftAt = left,
-            met = metPins,
-          ) => {
-            const ov: ChoiceOverride = {
-              kind: "choice",
-              site,
-              value: sources[selected]!,
-            };
-            return nodeAt(
-              forkState,
-              at,
-              [ov],
-              ov,
-              { options, selected, sources },
-              leftAt,
-              met,
-            );
-          };
-          const counts =
-            pinned.offers.size > 0
-              ? pinnedOfferCounts(flattenTrail(node.choices), pinned)
-              : null;
-          const pinnedHere = counts
-            ? pinnedAtMenu(pinned, sources, counts)
-            : [];
-          if (pinnedHere.length > 0) {
-            const taken = pinnedHere[0]!;
-            const source = sources[taken]!;
-            const meeting = pinnedOfferKey(source, (counts!.get(source) ?? 0) + 1);
-            meetPin(meeting, left);
-            const met = [...metPins, meeting];
-            for (let i = 0; i < sources.length; i++) {
-              branches.push(forkChoice(i, i === taken ? left : left + 1, met));
-            }
-            break;
-          }
-          for (let i = 0; i < story.currentChoices.length; i++) {
-            branches.push(forkChoice(i));
-          }
-          break;
-        }
-      }
-
-      if (!story.canContinue) {
-        if (budget.trace && budget.trace.last >= 0) {
-          budget.trace.ends.add(budget.trace.last);
-        }
-        terminal = true;
-        break;
-      }
-
-      if (stayWithinKnot && exitedKnot(story, positions, fromKnotName, functions)) {
-        terminal = true;
-        break;
-      }
-
-      story.pauseBeforeEvaluatingConditions = true;
-
-      const stepsBefore = story.stepCount;
-      const allowed = Math.max(
-        0,
-        work < 0
-          ? budget.stepsRemaining
-          : Math.min(
-              budget.stepsRemaining,
-              faithfulBudget.steps - work,
-              faithfulBudget.total - budget.decided,
-            ),
-      );
-      story.stepLimit = stepsBefore + 1 + allowed;
-      let stopped = false;
-      try {
-        story.ContinueAsync();
-      } catch (e) {
-        if (!(e instanceof StepLimitExceeded)) {
-          throw e;
-        }
-        stopped = true;
-      } finally {
-        story.stepLimit = null;
-        charge(Math.max(0, story.stepCount - stepsBefore - 1));
-      }
-      if (stopped) {
-        terminal = true;
-        break;
-      }
-      pending = [];
-
-      if (story.pausedBeforeCondition !== null) {
-        decide();
-        const site = story.pausedBeforeCondition;
-        const natural = story.pausedConditionValue;
-        putBack = stepsEncountered.pop();
-        seq = stepsEncountered.at(-1)?.seq ?? node.seq;
-
-        const fork = port.fork();
-        if (!claimForkSite(budget, site, fork.key)) {
-          terminal = true;
-          break;
-        }
-
-        let gate: string | null = null;
-        if (pinned.sites.has(site)) {
-          const counts = pinnedOfferCounts(flattenTrail(node.choices), pinned);
-          const count = counts.get(String(site)) ?? 0;
-          if (
-            pinsNextOffer(pinned, String(site), count) &&
-            gateWinsMenu(
-              pinned,
-              story.state.generatedChoices.map((c) => c.sourcePath),
-              counts,
-            )
-          ) {
-            gate = pinnedOfferKey(String(site), count + 1);
-            meetPin(gate, left);
-          }
-        }
-        const gateMet = gate ? [...metPins, gate] : metPins;
-        if (natural !== null) {
-          const at = mark();
-          const other: ConditionOverride = {
-            kind: "condition",
-            site,
-            value: !natural,
-            departs: true,
-          };
-          const otherLeft = gate && natural ? left + 1 : left;
-          defer(node.forced + 1, {
-            site,
-            route: node.route,
-            node: () =>
-              nodeAt(fork.state, at, [other], other, undefined, otherLeft, gateMet),
-          });
-          const ov: ConditionOverride = {
-            kind: "condition",
-            site,
-            value: natural,
-          };
-          runDecisions.push(ov);
-          runConditions.push({ selected: natural });
-          simulator.add(ov);
-          pending = [ov];
-          metPins = gateMet;
-          if (gate && !natural) {
-            left += 1;
-          }
-          continue;
-        }
-
-        const at = mark();
-        for (const value of [true, false]) {
-          const ov: ConditionOverride = { kind: "condition", site, value, open: true };
-          branches.push(
-            nodeAt(fork.state, at, [ov], ov, undefined, gate && !value ? left + 1 : left, gateMet),
-          );
-        }
+    const allowed = Math.max(
+      1,
+      work < 0
+        ? budget.stepsRemaining
+        : Math.min(
+            budget.stepsRemaining,
+            faithfulBudget.steps - work,
+            faithfulBudget.total - budget.decided,
+            turnEnd - work,
+          ),
+    );
+    const limit = Math.max(1, budget.stepsRemaining);
+    const run = runSearch(vm, {
+      steps: allowed,
+      limit,
+      target,
+      within: search.within,
+      tunnelAtBase: search.tunnelAtBase,
+    });
+    const overran = overranBy(run, limit);
+    for (const error of searchErrorsOf(run, overran)) {
+      noteSearchError(search.raisedErrors, error);
+    }
+    const addresses = searchedAddresses(run, limit, overran);
+    for (const address of addresses) {
+      if (passed(address)) {
+        hitTarget = true;
         break;
       }
     }
-  } finally {
-    story.pauseBeforeEvaluatingConditions = prevPauseBeforeEvaluatingConditions;
-    story.simulator = prevSimulator;
+    if (hitTarget) {
+      terminal = true;
+      break;
+    }
+    charge(Math.max(0, searchedSteps(run, limit, overran) - addresses.length));
+    if (overran) {
+      terminal = true;
+      break;
+    }
+    const stop: Stop = run.stop;
+
+    if (stop.kind === "chose") {
+      awaitingChoice = false;
+      continue;
+    }
+
+    if (stop.kind === "choices") {
+      if (awaitingChoice) {
+        terminal = true;
+        break;
+      }
+      const site = stop.site;
+      stepsEncountered.pop();
+      decide();
+      const fork = states.fork();
+      const forkState = fork.state;
+      if (!claimForkSite(budget, site, fork.key)) {
+        states.settle(forkState);
+        terminal = true;
+        break;
+      }
+      const options = stop.choices.map((c) => c.text);
+      const sources = stop.choices.map((c) => String(c.address));
+      const at = mark();
+      const forkChoice = (selected: number, leftAt = left, met = metPins) => {
+        const ov: ChoiceOverride = {
+          kind: "choice",
+          site,
+          value: sources[selected]!,
+        };
+        return nodeAt(
+          forkState,
+          at,
+          [ov],
+          ov,
+          { options, selected, sources },
+          leftAt,
+          met,
+        );
+      };
+      const counts =
+        pinned.offers.size > 0
+          ? pinnedOfferCounts(flattenTrail(node.choices), pinned)
+          : null;
+      const pinnedHere = counts ? pinnedAtMenu(pinned, sources, counts) : [];
+      if (pinnedHere.length > 0) {
+        const taken = pinnedHere[0]!;
+        const source = sources[taken]!;
+        const meeting = pinnedOfferKey(source, (counts!.get(source) ?? 0) + 1);
+        meetPin(meeting, left);
+        const met = [...metPins, meeting];
+        for (let i = 0; i < sources.length; i++) {
+          branches.push(forkChoice(i, i === taken ? left : left + 1, met));
+        }
+        break;
+      }
+      for (let i = 0; i < sources.length; i++) {
+        branches.push(forkChoice(i));
+      }
+      states.settle(forkState);
+      break;
+    }
+
+    if (stop.kind === "ended") {
+      if (budget.trace && budget.trace.last >= 0) {
+        budget.trace.ends.add(budget.trace.last);
+      }
+      terminal = true;
+      break;
+    }
+
+    if (stop.kind === "left") {
+      terminal = true;
+      break;
+    }
+
+    if (stop.kind === "decision") {
+      decide();
+      const site = stop.site;
+      const natural = stop.value;
+      putBack = stepsEncountered.pop();
+      seq = stepsEncountered.at(-1)?.seq ?? node.seq;
+
+      const fork = states.fork();
+      if (!claimForkSite(budget, site, fork.key)) {
+        states.settle(fork.state);
+        terminal = true;
+        break;
+      }
+
+      let gate: string | null = null;
+      if (pinned.sites.has(site)) {
+        const counts = pinnedOfferCounts(flattenTrail(node.choices), pinned);
+        const count = counts.get(String(site)) ?? 0;
+        if (
+          pinsNextOffer(pinned, String(site), count) &&
+          gateWinsMenu(pinned, stop.raised.map(String), counts)
+        ) {
+          gate = pinnedOfferKey(String(site), count + 1);
+          meetPin(gate, left);
+        }
+      }
+      const gateMet = gate ? [...metPins, gate] : metPins;
+      if (natural !== null) {
+        const at = mark();
+        const other: ConditionOverride = {
+          kind: "condition",
+          site,
+          value: !natural,
+          departs: true,
+        };
+        const otherLeft = gate && natural ? left + 1 : left;
+        states.hold(fork.state);
+        defer(node.forced + 1, {
+          site,
+          route: node.route,
+          state: fork.state,
+          node: () => {
+            const deferred = nodeAt(fork.state, at, [other], other, undefined, otherLeft, gateMet);
+            states.drop(fork.state);
+            return deferred;
+          },
+        });
+        const ov: ConditionOverride = {
+          kind: "condition",
+          site,
+          value: natural,
+        };
+        runDecisions.push(ov);
+        runConditions.push({ selected: natural });
+        handed.push(ov);
+        vm.extendDecisions([verdictOf(ov)]);
+        metPins = gateMet;
+        if (gate && !natural) {
+          left += 1;
+        }
+        standingPassed = true;
+        continue;
+      }
+
+      const at = mark();
+      for (const value of [true, false]) {
+        const ov: ConditionOverride = { kind: "condition", site, value, open: true };
+        branches.push(
+          nodeAt(fork.state, at, [ov], ov, undefined, gate && !value ? left + 1 : left, gateMet),
+        );
+      }
+      states.settle(fork.state);
+      break;
+    }
   }
 
   const route = (all: Mark) => ({
@@ -1441,19 +1466,17 @@ const runUntilDecisionOrBranch = (
   };
 };
 
-const resetStory = (story: Story) => {
-  story.ResetState();
-};
-
 const makeStartNode = (
-  story: Story,
+  vm: Vm,
+  states: SearchStates,
   from: string,
-  port: StatePort,
-  start?: StartSetting,
+  start?: RouteStart,
 ): SearchNode => {
-  enterStart(story, from, start);
+  enterStart(vm, from, start);
+  const { state } = states.fork();
+  states.hold(state);
   return {
-    state: port.fork().state,
+    state,
     seq: "",
     steps: null,
     decisions: null,
@@ -1468,17 +1491,19 @@ const makeStartNode = (
   };
 };
 
-export const enterStart = (story: Story, from: string, start?: StartSetting) => {
-  story.endsTunnelAtBase = story.startsAwayFromStoryStart(from);
+export const enterStart = (vm: Vm, from: string, start?: RouteStart): void => {
   if (start) {
-    startStoryAt(story, { ...start, from });
+    start.enter(vm);
     return;
   }
-  if (!story.stateIsPristine) {
-    resetStory(story);
+  if (!vm.standing().untouched) {
+    vm.reset();
   }
   if (from !== START_FLOW_NAME) {
-    story.ChoosePathString(from);
+    const started = vm.start({ kind: "flow", name: from });
+    if (!started.ok) {
+      throw new Error(`Path not found: '${from}'`);
+    }
   }
 };
 
@@ -1502,123 +1527,10 @@ const makeResumeNode = (resumeFrom: RouteResumePoint): SearchNode => {
   };
 };
 
-export const exitedKnot = (
-  _story: Story,
-  positions: StoryPositions,
-  knotName: string | undefined,
-  functions: string[],
-): boolean => {
-  const curKnot = positions.knot();
-
-  if (curKnot === knotName) {
-    return false;
-  }
-
-  if (curKnot === undefined) {
-    return false;
-  }
-
-  if (functions.includes(curKnot)) {
-    return false;
-  }
-
-  return !positions.stackHolds(knotName);
-};
-
-export interface RouteSimulator extends Simulator {
-  add(override: RouteOverride): void;
-  decisionsTaken(): number;
-}
-
-export const buildRouteSimulator = (
-  decisions: RouteOverride[],
-  fromDecision = 0,
-): RouteSimulator => {
-  const condQueues = new Map<ProgramAddress, boolean[]>();
-  const conditionPointers = new Map<ProgramAddress, number>();
-  const choiceQueues = new Map<ProgramAddress, string[]>();
-  const choicePointers = new Map<ProgramAddress, number>();
-
-  const pending = fromDecision > 0 ? decisions.slice(fromDecision) : decisions;
-  let decisionsTaken = Math.max(fromDecision, 0);
-
-  const add = (s: RouteOverride) => {
-    if (s.kind === "condition") {
-      const q = condQueues.get(s.site) ?? [];
-      q.push(s.value);
-      condQueues.set(s.site, q);
-    } else {
-      const q = choiceQueues.get(s.site) ?? [];
-      q.push(s.value);
-      choiceQueues.set(s.site, q);
-    }
-  };
-
-  for (const s of pending) {
-    add(s);
-  }
-
-  const nextFrom = <T>(
-    queues: Map<ProgramAddress, T[]>,
-    pointers: Map<ProgramAddress, number>,
-    key: ProgramAddress,
-  ): T | null => {
-    const q = queues.get(key);
-    if (!q || q.length === 0) {
-      return null;
-    }
-    const i = pointers.get(key) ?? 0;
-    if (i >= q.length) {
-      return null;
-    }
-    const v = q[i];
-    pointers.set(key, i + 1);
-    decisionsTaken += 1;
-    return v ?? null;
-  };
-
-  const saveSnapshot = (): SimulatorSnapshot => ({
-    conditionPointer: Object.fromEntries(conditionPointers),
-    choicePointer: Object.fromEntries(choicePointers),
-  });
-
-  const willForceCondition = (site: ProgramAddress) => {
-    const q = condQueues.get(site);
-    if (!q) {
-      return false;
-    }
-    const i = conditionPointers.get(site) ?? 0;
-    return i < q.length;
-  };
-
-  const willForceChoice = (site: ProgramAddress) => {
-    const q = choiceQueues.get(site);
-    if (!q) {
-      return false;
-    }
-    const i = choicePointers.get(site) ?? 0;
-    return i < q.length;
-  };
-
-  return {
-    forceCondition: (site: ProgramAddress): boolean | null =>
-      nextFrom(condQueues, conditionPointers, site),
-    forceChoice: (site: ProgramAddress): string | null =>
-      nextFrom(choiceQueues, choicePointers, site),
-    willForceCondition,
-    willForceChoice,
-    saveSnapshot,
-    add,
-    decisionsTaken: () => decisionsTaken,
-  };
-};
-
 const now = () =>
   typeof performance !== "undefined" && performance.now
     ? performance.now()
     : Date.now();
-
-const NOOP = () => {};
 
 export type RunAhead =
   | { kind: "beat" }
@@ -1626,85 +1538,78 @@ export type RunAhead =
   | { kind: "error"; message: string | null; at: number | null }
   | { kind: "unknown" };
 
-export const showsBeatAhead = (
-  story: Story,
-  maxSteps = DEFAULT_MAX_STEPS,
-): boolean => runAhead(story, maxSteps).kind === "beat";
+export interface RunAheadOptions {
+  readonly maxSteps?: number;
+  readonly callDepthLimit?: number;
+  readonly tunnelAtBase?: "error" | "end";
+}
+
+export const showsBeatAhead = (vm: Vm, options?: RunAheadOptions): boolean =>
+  runAhead(vm, options).kind === "beat";
 
 export const callDepthExceededMessage = (limit: number): string =>
   `Calls nested more than ${limit} deep: stack overflow, possible infinite recursion`;
 
-const CALL_DEPTH_REACHED = new Error("call depth reached");
-
-export const runAhead = (
-  story: Story,
-  maxSteps = DEFAULT_MAX_STEPS,
-  callDepthLimit?: number,
-): RunAhead => {
-  const prevOnError = story.onError;
-  const prevOnExecute = story.onExecute;
-  const prevOnMakeChoice = story.onMakeChoice;
-  const prevOnEvaluateCondition = story.onEvaluateCondition;
-  const beatImages = story as unknown as { keepBeatImages?: boolean };
-  const prevKeepBeatImages = beatImages.keepBeatImages;
-  if (prevKeepBeatImages !== undefined) {
-    beatImages.keepBeatImages = false;
-  }
-  let error: { message: string; at: number | null } | null = null;
-  story.onError = (message, type, _source, raised) => {
-    if (type === ErrorType.Error && !error) {
-      const at = raised?.address ?? story.previousAddress;
-      error = { message: raised?.message ?? message, at: at >= 0 ? at : null };
-    }
-  };
-  story.onExecute =
-    callDepthLimit === undefined
-      ? null
-      : (address) => {
-          if (!error && story.state.callstackDepth > callDepthLimit) {
-            error = { message: callDepthExceededMessage(callDepthLimit), at: address };
-            throw CALL_DEPTH_REACHED;
-          }
-        };
-  story.onMakeChoice = NOOP;
-  story.onEvaluateCondition = NOOP;
-  story.stepLimit = story.stepCount + maxSteps;
+export const runAhead = (vm: Vm, options: RunAheadOptions = {}): RunAhead => {
+  const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
+  let spent = 0;
+  let firstError: Diagnostic | null = null;
   const failed = (): RunAhead | null =>
-    error ? { kind: "error", ...error } : null;
-  try {
-    story.state.ResetErrors();
-    while (story.canContinue) {
-      story.Continue();
-      if (story.continueShowedSomething) {
+    firstError
+      ? { kind: "error", message: firstError.message, at: firstError.address }
+      : null;
+  for (;;) {
+    const allowed = Math.max(1, maxSteps - spent);
+    const run = vm.run({
+      steps: allowed,
+      callbackSteps: allowed,
+      history: "skip",
+      tunnelAtBase: options.tunnelAtBase ?? "error",
+      ...(options.callDepthLimit !== undefined
+        ? { callDepth: options.callDepthLimit }
+        : {}),
+    });
+    spent += run.steps;
+    if (overranBy(run, allowed)) {
+      return { kind: "unknown" };
+    }
+    firstError ??= run.diagnostics.find((d) => d.severity === "error") ?? null;
+    const stop = run.stop;
+    if (stop.kind === "beat") {
+      if (stop.beat.text || stop.beat.display.length > 0) {
         return { kind: "beat" };
       }
       const stopped = failed();
       if (stopped) {
         return stopped;
       }
+      continue;
     }
-    if (story.currentChoices.length > 0) {
+    if (stop.kind === "choices" || stop.kind === "chose") {
       return { kind: "beat" };
     }
-    const ending = story.ending;
-    if (ending === "error") {
-      return failed() ?? { kind: "error", message: null, at: null };
+    if (stop.kind === "depthLimit") {
+      return (
+        failed() ?? {
+          kind: "error",
+          message: callDepthExceededMessage(options.callDepthLimit!),
+          at: run.standing.previous,
+        }
+      );
     }
-    const at =
-      ending === "fin" && story.endedAt !== null
-        ? story.endedAt
-        : story.previousAddress;
-    return { kind: ending ?? "out", at: at >= 0 ? at : null };
-  } catch (e) {
-    return (!(e instanceof StepLimitExceeded) && failed()) || { kind: "unknown" };
-  } finally {
-    story.stepLimit = null;
-    story.onError = prevOnError;
-    story.onExecute = prevOnExecute;
-    story.onMakeChoice = prevOnMakeChoice;
-    story.onEvaluateCondition = prevOnEvaluateCondition;
-    if (prevKeepBeatImages !== undefined) {
-      beatImages.keepBeatImages = prevKeepBeatImages;
+    if (stop.kind === "ended") {
+      if (stop.ending === "error") {
+        return failed() ?? { kind: "error", message: null, at: null };
+      }
+      const at = stop.address ?? run.standing.previous;
+      return { kind: stop.ending ?? "out", at };
+    }
+    const stopped = failed();
+    if (stopped) {
+      return stopped;
+    }
+    if (spent >= maxSteps) {
+      return { kind: "unknown" };
     }
   }
 };

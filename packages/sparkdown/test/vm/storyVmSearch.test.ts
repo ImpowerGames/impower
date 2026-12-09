@@ -19,6 +19,25 @@ const STORY = script(
   "end",
 );
 
+const LINES = script(
+  "store n = 0",
+  "scene start",
+  "  One.",
+  "  Two.",
+  "  if n > 0 then",
+  "    Positive.",
+  "  else",
+  "    Zero.",
+  "  end",
+  "  Three.",
+  "  Four.",
+  "  choose",
+  "    * Go",
+  "      Went.",
+  "  end",
+  "end",
+);
+
 const ifSite = (vm: ReturnType<typeof vmOf>["vm"]): number => {
   const stop = vm.run({ decisions: "pause" }).stop;
   if (stop.kind !== "decision") throw new Error(`stopped at ${stop.kind}`);
@@ -43,6 +62,36 @@ describe("the story VM's search operations over ProgramStory", () => {
       conditions: [{ site, taken: 1 }],
       choices: [],
     });
+  });
+
+  test("crosses finished lines without stopping at beats, and still stops at a decision, a breakpoint, the step limit and a menu", () => {
+    const probe = vmOf(LINES).vm;
+    expect(probe.run({ decisions: "pause" }).stop.kind).toBe("beat");
+    let fourth = probe.run({ recordExecuted: true });
+    while (fourth.stop.kind !== "beat" || fourth.stop.beat.text.trim() !== "Four.") {
+      fourth = probe.run({ recordExecuted: true });
+    }
+    const target = fourth.executed[0]!;
+
+    const { vm } = vmOf(LINES);
+    const decision = vm.run({ stopAtBeats: false, decisions: "pause" });
+    expect(decision.stop).toMatchObject({ kind: "decision", on: "jump", value: false });
+    if (decision.stop.kind !== "decision") throw new Error("no decision");
+    vm.extendDecisions([{ kind: "condition", site: decision.stop.site, value: false }]);
+
+    const hit = vm.run({ stopAtBeats: false, decisions: "pause", breakpoints: [target] });
+    expect(hit.stop.kind).toBe("breakpoint");
+    expect(hit.conditions).toContainEqual({ site: decision.stop.site, value: false });
+    expect(vm.standing()).toMatchObject({ status: "paused", previous: target });
+
+    const limited = vm.run({ stopAtBeats: false, steps: 1 });
+    expect(limited.stop.kind).toBe("stepLimit");
+    expect(limited.steps).toBe(1);
+
+    const menu = vm.run({ stopAtBeats: false });
+    expect(menu.stop.kind).toBe("choices");
+    if (menu.stop.kind !== "choices") throw new Error("no menu");
+    expect(menu.stop.choices.map((choice) => choice.text)).toEqual(["Go"]);
   });
 
   test("pauses only before a site with no condition verdict waiting", () => {

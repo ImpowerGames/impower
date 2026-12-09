@@ -58,7 +58,7 @@ function retainedBySimulation(beats: number) {
   const anyGame = game as any;
   game.setStartFrom({ file: URI, line: beats + 1 });
   const to = anyGame.startAddress as number;
-  const route = Game.planRoute(game.story, program as any, anyGame.routeStartOf(to), to);
+  const route = Game.planRoute(game.vm, (program as any).chunks, anyGame.routeStartOf(to), to);
   expect(route).toBeTruthy();
   const before = liveHeap();
   game.patchAndSimulateRoute(route!);

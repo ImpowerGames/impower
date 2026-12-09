@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
+import { testCompiler, testVm } from "../engineUnderTest";
 import {
   planRoute,
   lastSearchStats,
 } from "../../src/compiler/utils/planRoute";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import type { Vm } from "../../src/vm";
 
 const URI = "inmemory:///main.sd";
 
@@ -31,9 +32,8 @@ function compile(src: string) {
     );
   }
   return {
-    story: testStory(result.program.chunks),
+    vm: testVm(result.program.chunks).vm,
     root: result.program.chunks!,
-    program: result.program,
   };
 }
 
@@ -44,15 +44,9 @@ function addressesForLine(root: ProgramRoot, line: number): number[] {
     : [];
 }
 
-function plan(
-  story: TestStory,
-  fromPath: string,
-  to: number,
-  functions: string[],
-) {
-  return planRoute(story, fromPath, to, {
+function plan(vm: Vm, root: ProgramRoot, fromPath: string, to: number) {
+  return planRoute(vm, root, fromPath, to, {
     stayWithinKnot: true,
-    functions,
   });
 }
 
@@ -85,47 +79,42 @@ end
 `;
 
   test("route to a line after a tunnel return is found", () => {
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
     const addresses = addressesForLine(root, 5);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "A", addresses[0]!, functions);
+    const result = plan(vm, root, "A", addresses[0]!);
     expect(result).not.toBeNull();
   });
 
   test("route to a line after a thread is found", () => {
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
     const addresses = addressesForLine(root, 7);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "A", addresses[0]!, functions);
+    const result = plan(vm, root, "A", addresses[0]!);
     expect(result).not.toBeNull();
   });
 
   test("route to the last line of the scene is found", () => {
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
     const addresses = addressesForLine(root, 8);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "A", addresses[0]!, functions);
+    const result = plan(vm, root, "A", addresses[0]!);
     expect(result).not.toBeNull();
   });
 
   test("route inside a tunnel callee is planned from the callee scene", () => {
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
     const addresses = addressesForLine(root, 12);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "B", addresses[0]!, functions);
+    const result = plan(vm, root, "B", addresses[0]!);
     expect(result).not.toBeNull();
   });
 
   test("route inside a thread callee is planned from the callee scene", () => {
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
     const addresses = addressesForLine(root, 17);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "C", addresses[0]!, functions);
+    const result = plan(vm, root, "C", addresses[0]!);
     expect(result).not.toBeNull();
   });
 });
@@ -158,25 +147,23 @@ end
 `;
 
   test("unreachable target in a scene with a one-way exit reports exhausted quickly", () => {
-    const { story, root, program } = compile(FIXTURE_ONEWAY);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE_ONEWAY);
 
     const addresses = addressesForLine(root, 17);
     expect(addresses.length).toBeGreaterThan(0);
     expect(root.sceneAt(addresses[0]!)).toBe("B");
 
-    const result = plan(story, "A", addresses[0]!, functions);
+    const result = plan(vm, root, "A", addresses[0]!);
     expect(result).toBeNull();
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.stepsUsed).toBeLessThan(30);
   });
 
   test("reachable target before the one-way exit is found", () => {
-    const { story, root, program } = compile(FIXTURE_ONEWAY);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE_ONEWAY);
     const addresses = addressesForLine(root, 3);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "A", addresses[0]!, functions);
+    const result = plan(vm, root, "A", addresses[0]!);
     expect(result).not.toBeNull();
   });
 });
@@ -199,14 +186,13 @@ scene start
   -> X
 end
 `;
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
 
     const addresses = addressesForLine(root, 8);
     expect(addresses.length).toBeGreaterThan(0);
     expect(root.sceneAt(addresses[0]!)).toBe("Y");
 
-    const result = plan(story, "X", addresses[0]!, functions);
+    const result = plan(vm, root, "X", addresses[0]!);
     expect(result).toBeNull();
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.stepsUsed).toBeLessThan(30);
@@ -231,11 +217,10 @@ scene start
   -> main
 end
 `;
-    const { story, root, program } = compile(FIXTURE);
-    const functions = Object.keys(program.functionLocations || {});
+    const { vm, root } = compile(FIXTURE);
     const addresses = addressesForLine(root, 5);
     expect(addresses.length).toBeGreaterThan(0);
-    const result = plan(story, "main", addresses[0]!, functions);
+    const result = plan(vm, root, "main", addresses[0]!);
     expect(result).not.toBeNull();
   });
 });

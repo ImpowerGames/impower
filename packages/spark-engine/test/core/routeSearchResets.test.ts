@@ -71,7 +71,7 @@ function planTo(game: Game, program: any, line: number) {
   game.setStartFrom({ file: URI, line });
   const toPath = game.startAddress!;
   const fromPath = game.routeStartOf(toPath);
-  return Game.planRoute(game.story, program, fromPath, toPath, {
+  return Game.planRoute(game.vm, program.chunks!, fromPath, toPath, {
     callerResetsStory: true,
   });
 }
@@ -93,8 +93,8 @@ describe("route search resets (#650)", () => {
   test("a search on a story that has been advanced evaluates the globals", () => {
     const program = compileSrc(SRC);
     const game = newGame(program);
-    game.story.ChoosePathString("start");
-    game.story.Continue();
+    expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    game.vm.run();
 
     const evaluations = countGlobalEvaluations(game);
     const route = planTo(game, program, TARGET_LINE);
@@ -106,8 +106,8 @@ describe("route search resets (#650)", () => {
   test("a search after a global is written from outside evaluates the globals", () => {
     const program = compileSrc(SRC);
     const game = newGame(program);
-    (game.story.variablesState as any)["score"] = 999;
-    expect((game.story.variablesState as any).$("score")).toBe(999);
+    expect(game.vm.setGlobal("score", 999).ok).toBe(true);
+    expect(game.vm.global("score")).toEqual({ ok: true, value: 999 });
 
     const evaluations = countGlobalEvaluations(game);
     const route = planTo(game, program, TARGET_LINE);
@@ -139,60 +139,40 @@ describe("route search resets (#650)", () => {
   test("a search that finds no route leaves the story reset", () => {
     const program = compileSrc(SRC);
     const game = newGame(program);
-    game.story.ChoosePathString("start");
-    game.story.Continue();
+    expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    game.vm.run();
+    expect(game.vm.standing().untouched).toBe(false);
 
-    const route = planRoute(game.story, "start", NO_SUCH_ADDRESS, {
+    const route = planRoute(game.vm, program.chunks!, "start", NO_SUCH_ADDRESS, {
       callerResetsStory: true,
     });
 
     expect(route).toBeNull();
-    expect(
-      (game.story.state as any)
-        .GetVisitCountEntries()
-        .find(([key]: [string, number]) => key === "start")?.[1] ?? 0,
-    ).toBe(0);
-    expect(game.story.canContinue).toBe(true);
+    expect(game.vm.standing()).toMatchObject({ untouched: true, status: "ready" });
   });
 
-  test("a search that throws leaves the story usable", () => {
+  test("a search whose VM fails mid-run leaves the VM usable", () => {
     const program = compileSrc(SRC);
     const game = newGame(program);
-    const story = game.story as any;
-    const hooks = {
-      onError: () => {},
-      onExecute: () => {},
-      onMakeChoice: () => {},
-      onEvaluateCondition: () => {},
-    };
-    Object.assign(story, hooks);
     game.setStartFrom({ file: URI, line: TARGET_LINE });
     const target = game.startAddress!;
-    const originalCancel = story.CancelAsyncContinue.bind(story);
-    let hooksDuringSearch: Record<string, unknown> | null = null;
-    story.CancelAsyncContinue = () => {
-      if (story.onExecute === hooks.onExecute) {
-        return originalCancel();
+    const story = game.story as any;
+    const original = story.ContinueAsync.bind(story);
+    let planted = 0;
+    story.ContinueAsync = (...args: unknown[]) => {
+      if (planted === 0) {
+        planted += 1;
+        throw new Error("planted failure inside the search");
       }
-      hooksDuringSearch = Object.fromEntries(
-        Object.keys(hooks).map((name) => [name, story[name]]),
-      );
-      story.CancelAsyncContinue = originalCancel;
-      originalCancel();
-      throw new Error("planted failure inside the search");
+      return original(...args);
     };
 
-    expect(() =>
-      planRoute(game.story, "start", target, {
-        callerResetsStory: true,
-      }),
-    ).toThrow("planted failure inside the search");
-    expect(hooksDuringSearch).not.toBeNull();
-    for (const [name, hook] of Object.entries(hooks)) {
-      expect(hooksDuringSearch![name]).not.toBe(hook);
-      expect(story[name]).toBe(hook);
-    }
-    game.story.ChoosePathString("start");
-    expect(game.story.Continue()?.trim()).toBe("First line here.");
+    planRoute(game.vm, program.chunks!, "start", target);
+    story.ContinueAsync = original;
+
+    expect(planted).toBe(1);
+    expect(game.vm.standing().untouched).toBe(true);
+    const run = game.vm.run();
+    expect(run.stop.kind === "beat" && run.stop.beat.text.trim()).toBe("First line here.");
   });
 });

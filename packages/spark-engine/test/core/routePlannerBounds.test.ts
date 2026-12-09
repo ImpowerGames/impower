@@ -71,8 +71,8 @@ describe("a long scene is not mistaken for an unreachable one", () => {
 
     const game = newGame(program);
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       newGame(program).routeStartOf(toPath),
       toPath,
     );
@@ -88,7 +88,7 @@ describe("the declared budget decides the verdict, and decides it the same way e
   const SCENE = longScene(300);
 
   const planWithBudget = (program: unknown, toPath: ProgramAddress, maxSteps: number) =>
-    planRoute(newGame(program).story, "start", toPath, {
+    planRoute(newGame(program).vm, (program as any).chunks, "start", toPath, {
       stayWithinKnot: true,
       maxSteps,
     });
@@ -134,7 +134,7 @@ describe("a budget of N permits N, not N minus one", () => {
     const toPath = targetPathForLine(program, 22);
     expect(toPath).not.toBe(TOP_LEVEL_START);
 
-    const route = planRoute(newGame(program).story, "start", toPath, {
+    const route = planRoute(newGame(program).vm, program.chunks!, "start", toPath, {
       stayWithinKnot: true,
       maxNodes: 1,
     });
@@ -145,7 +145,7 @@ describe("a budget of N permits N, not N minus one", () => {
   test("a budget of zero nodes explores nothing", () => {
     const program = compileSrc(longScene(20));
     const toPath = targetPathForLine(program, 22);
-    const route = planRoute(newGame(program).story, "start", toPath, {
+    const route = planRoute(newGame(program).vm, program.chunks!, "start", toPath, {
       stayWithinKnot: true,
       maxNodes: 0,
     });
@@ -184,7 +184,8 @@ end
   ])("%s ends the search instead of hanging", (_name, src) => {
     const program = compileSrc(src);
     const route = planRoute(
-      newGame(program).story,
+      newGame(program).vm,
+      program.chunks!,
       "start",
       NO_SUCH_ADDRESS,
       {
@@ -225,7 +226,7 @@ end
 
   const searchForMissingTarget = (src: string) => {
     const program = compileSrc(src);
-    planRoute(newGame(program).story, "start", NO_SUCH_ADDRESS, {
+    planRoute(newGame(program).vm, program.chunks!, "start", NO_SUCH_ADDRESS, {
       stayWithinKnot: true,
       maxSteps: 400_000,
       maxNodes: 10_000,
@@ -276,8 +277,8 @@ end
 
     const planTo = (toPath: ProgramAddress) =>
       Game.planRoute(
-        newGame(program).story,
-        program as any,
+        newGame(program).vm,
+        (program as any).chunks,
         newGame(program).routeStartOf(toPath),
         toPath,
       );
@@ -298,8 +299,8 @@ end
     const toPath = targetPathForLine(program, 11);
     expect(toPath).not.toBe(TOP_LEVEL_START);
     const route = Game.planRoute(
-      newGame(program).story,
-      program as any,
+      newGame(program).vm,
+      (program as any).chunks,
       newGame(program).routeStartOf(toPath),
       toPath,
     );

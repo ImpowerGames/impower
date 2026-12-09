@@ -97,7 +97,7 @@ describe("the planner says how its search ended", () => {
   test("a search that reaches the target reports that it found it", () => {
     const program = compileSrc(plainScene(40));
     const toPath = startAddressForLine(program, 38);
-    const route = Game.planRoute(newGame(program).story, program, "start", toPath);
+    const route = Game.planRoute(newGame(program).vm, program.chunks!, "start", toPath);
     expect(route).not.toBeNull();
     expect(lastSearchStats.endReason).toBe("found");
     expect(lastSearchStats.exhaustedBudget).toBe(false);
@@ -107,7 +107,7 @@ describe("the planner says how its search ended", () => {
     const program = compileSrc(UNREACHABLE_TAIL);
     const toPath = startAddressForLine(program, 3);
     expect(programLocator(program).locationOf(toPath)).toBeDefined();
-    const route = Game.planRoute(newGame(program).story, program, "start", toPath);
+    const route = Game.planRoute(newGame(program).vm, program.chunks!, "start", toPath);
     expect(route).toBeNull();
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.exhaustedBudget).toBe(false);
@@ -116,7 +116,8 @@ describe("the planner says how its search ended", () => {
   test("a search stopped by a ceiling names the ceiling that stopped it", () => {
     const program = compileSrc(ENDLESS_LOOP);
     const route = planRoute(
-      newGame(program).story,
+      newGame(program).vm,
+      program.chunks!,
       "start",
       NO_SUCH_ADDRESS,
       {
@@ -134,7 +135,8 @@ describe("the planner says how its search ended", () => {
   test("the wall-clock backstop is reported apart from the work ceilings", () => {
     const program = compileSrc(ENDLESS_LOOP);
     const route = planRoute(
-      newGame(program).story,
+      newGame(program).vm,
+      program.chunks!,
       "start",
       NO_SUCH_ADDRESS,
       {
@@ -155,16 +157,15 @@ describe("a search that broke does not claim to have looked everywhere", () => {
     const program = compileSrc(plainScene(10));
     const toPath = startAddressForLine(program, 8);
     const game: any = newGame(program);
-    const story = game.story;
-    story.ContinueAsync = () => {
+    game.story.ContinueAsync = () => {
       throw new Error("simulated internal engine fault");
     };
-    return { program, story, toPath };
+    return { program, vm: game.vm, toPath };
   };
 
   test("a search whose every node throws is reported as errored, not exhausted", () => {
-    const { story, toPath } = makeThrowingSearch();
-    const route = planRoute(story, "start", toPath, {
+    const { program, vm, toPath } = makeThrowingSearch();
+    const route = planRoute(vm, program.chunks!, "start", toPath, {
       stayWithinKnot: true,
       searchTimeout: Number.MAX_SAFE_INTEGER,
     });
@@ -174,8 +175,8 @@ describe("a search that broke does not claim to have looked everywhere", () => {
   }, 120_000);
 
   test("and the author is not told their script has no path", () => {
-    const { program, story, toPath } = makeThrowingSearch();
-    planRoute(story, "start", toPath, {
+    const { program, vm, toPath } = makeThrowingSearch();
+    planRoute(vm, program.chunks!, "start", toPath, {
       stayWithinKnot: true,
       searchTimeout: Number.MAX_SAFE_INTEGER,
     });
@@ -188,7 +189,7 @@ describe("a search that broke does not claim to have looked everywhere", () => {
   test("an intact search over the same fixture still reports exhausted", () => {
     const program = compileSrc(UNREACHABLE_TAIL);
     const toPath = startAddressForLine(program, 3);
-    planRoute(newGame(program).story, "start", toPath, {
+    planRoute(newGame(program).vm, program.chunks!, "start", toPath, {
       stayWithinKnot: true,
       searchTimeout: Number.MAX_SAFE_INTEGER,
     });
@@ -199,7 +200,7 @@ describe("a search that broke does not claim to have looked everywhere", () => {
 describe("the planner's verdict becomes the reason shown to the author", () => {
   test("a ceiling of any kind is reported as having run out of time", () => {
     const program = compileSrc(ENDLESS_LOOP);
-    planRoute(newGame(program).story, "start", NO_SUCH_ADDRESS, {
+    planRoute(newGame(program).vm, program.chunks!, "start", NO_SUCH_ADDRESS, {
       stayWithinKnot: true,
       maxSteps: 5_000,
       maxNodes: 500,
@@ -212,7 +213,7 @@ describe("the planner's verdict becomes the reason shown to the author", () => {
 
   test("a target that is not in the story is unroutable, whatever ended the search", () => {
     const program = compileSrc(ENDLESS_LOOP);
-    planRoute(newGame(program).story, "start", NO_SUCH_ADDRESS, {
+    planRoute(newGame(program).vm, program.chunks!, "start", NO_SUCH_ADDRESS, {
       stayWithinKnot: true,
       maxSteps: 5_000,
       maxNodes: 500,
@@ -231,7 +232,7 @@ describe("the planner's verdict becomes the reason shown to the author", () => {
   test("an exhausted search is reported as exhausted", () => {
     const program = compileSrc(UNREACHABLE_TAIL);
     const toPath = startAddressForLine(program, 3);
-    Game.planRoute(newGame(program).story, program, "start", toPath);
+    Game.planRoute(newGame(program).vm, program.chunks!, "start", toPath);
     expect(newGame(program).describeFailedRouteSearch(toPath)).toBe("exhausted");
   }, 120_000);
 });
@@ -269,7 +270,7 @@ describe("a game that simulates for itself records the same reason", () => {
     const program = compileSrc(plainScene(10));
     const game: any = newGame(program);
     const toPath = startAddressForLine(program, 4);
-    const route = Game.planRoute(game.story, program, "start", toPath);
+    const route = Game.planRoute(game.vm, program.chunks!, "start", toPath);
     expect(route).not.toBeNull();
 
     game.simulateRoute({ ...route, to: NO_SUCH_ADDRESS }, 0);
@@ -282,7 +283,7 @@ describe("a game that simulates for itself records the same reason", () => {
     const program = compileSrc(plainScene(10));
     const game: any = newGame(program);
     const toPath = startAddressForLine(program, 4);
-    const route = Game.planRoute(game.story, program, "start", toPath);
+    const route = Game.planRoute(game.vm, program.chunks!, "start", toPath);
 
     game.simulateRoute(route, 0);
 

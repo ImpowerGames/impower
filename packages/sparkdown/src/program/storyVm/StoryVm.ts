@@ -1678,6 +1678,7 @@ export class StoryVm implements Vm {
       options.callbackSteps === undefined ? null : Math.max(0, Math.floor(options.callbackSteps));
     const breakpoints = new Set(options.breakpoints ?? []);
     const checkWatches = options.watches === "check" && this._watches.size > 0;
+    const stopAtBeats = options.stopAtBeats ?? true;
     const executed: ProgramAddress[] = [];
     const beatAddresses: ProgramAddress[] = [];
     const stepLog: ProgramAddress[] = [];
@@ -1747,7 +1748,7 @@ export class StoryVm implements Vm {
         }
         if (!state.canContinue) {
           stop = state.generatedChoices.length > 0 ? this.menuStop() : this.endedStop();
-        } else if (story.asyncContinueComplete) {
+        } else if (story.asyncContinueComplete && stopAtBeats) {
           stop = { kind: "beat", beat: this.beat() };
         } else if (breaks.length > 0) {
           stop = { kind: "breakpoint" };

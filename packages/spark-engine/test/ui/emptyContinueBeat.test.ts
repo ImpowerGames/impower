@@ -147,8 +147,8 @@ describe("a route replay", () => {
     game.setStartFrom({ file: URI, line });
     const toPath = game.startAddress!;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       game.routeStartOf(toPath),
       toPath,
     )!;

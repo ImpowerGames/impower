@@ -39,7 +39,7 @@ const routeTo = (text: string, line: number) => {
   const anyGame = game as any;
   game.setStartFrom({ file: URI, line }, "last");
   const to = anyGame.startAddress as number;
-  const route = Game.planRoute(game.story, program as any, anyGame.routeStartOf(to), to);
+  const route = Game.planRoute(game.vm, (program as any).chunks, anyGame.routeStartOf(to), to);
   expect(route).toBeTruthy();
   game.patchAndSimulateRoute(route!);
   expect(anyGame._simulation).toBe("success");
