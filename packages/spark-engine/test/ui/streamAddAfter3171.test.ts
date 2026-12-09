@@ -1572,14 +1572,19 @@ SAM [send]: Got it. >
     expect(presenceOf(h, "hide", old)).toHaveLength(1);
     const back = await h.game.rollBack("beat");
     expect(back.moved).toBe(true);
+    const matches = () => {
+      const roots = mountOf(h).entries.flatMap((view: any) => ui(h).collectNodes(view.group).map((root: any) => root.id));
+      const children = (mountOf(h).element.children as any[]).map((child: any) => child.id);
+      expect(mountOf(h).awaitingLeave).toBeFalsy();
+      expect(children).toEqual(roots);
+      expect(renderedTexts(h)).toEqual(entries(h));
+    };
+    matches();
     answer(h, hides(h));
     for (let i = 0; i < 10; i += 1) {
       await tick(h, 0, 20);
     }
-    const roots = mountOf(h).entries.flatMap((view: any) => ui(h).collectNodes(view.group).map((root: any) => root.id));
-    const children = (mountOf(h).element.children as any[]).map((child: any) => child.id);
-    expect(children).toEqual(roots);
-    expect(renderedTexts(h)).toEqual(entries(h));
+    matches();
   });
 
   test("a settle while the story's end turns the page shows the entry at once as the stream's latest", async () => {
@@ -1600,14 +1605,20 @@ SAM [send]: Got it. >
     await pressHeld(h);
     expect(presenceOf(h, "hide", old)).toHaveLength(1);
     ui(h).setMotion(false);
-    answer(h, hides(h));
-    await flushMicrotasks(100);
+    expect(mountOf(h).awaitingLeave).toBeFalsy();
     expect(renderedTexts(h)).toEqual(["two", "Got it."]);
+    await flushMicrotasks(10);
     expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
     const latest = ui(h).collectNodes(mountOf(h).entries.at(-1).group)[0].id;
     expect(lastSent(h, latest, "attributes", "data-latest")).toBe("");
     expect(lastSent(h, kept[0]!, "attributes", "data-latest")).toBe(null);
     expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBe("");
+    const children = () => (mountOf(h).element.children as any[]).map((child: any) => child.id);
+    const before = children();
+    answer(h, hides(h));
+    await flushMicrotasks(100);
+    expect(children()).toEqual(before);
+    expect(renderedTexts(h)).toEqual(["two", "Got it."]);
   });
 
   test("a continued `#add=after` line whose continuation is another template's holds room on the run's earlier beats", async () => {
@@ -1718,5 +1729,59 @@ animation fade {
     h.releaseLayout();
     await flushMicrotasks(100);
     expect(sent(h).filter((m) => m?.method === "ui/animate")).toHaveLength(animations);
+  });
+});
+
+describe("a close's join without composed beats after review round 3's last reviewer (I-3171)", () => {
+  const source = `${DEFS(
+    `${MOVING}
+animation fade {
+  keyframes {
+    {
+      opacity = "1"
+    }
+    {
+      opacity = "0"
+    }
+  }
+  timing {
+    duration = 0.2
+  }
+}
+`,
+  )}\nstream phone {\n${AUTO}\n  clear = run\n  carry = 1\n}\n\nscene start\n  [[open phone]]\n  MIA [receive]: one\n  MIA [receive]: two\n  SAM [send]: Got it. >\n  [[close phone using fade]] Sam puts the phone away.\n  Sam leaves.\nend\n`;
+
+  test("a step back while a close with no `@hide` waits on its join keeps the reopened layout and plays no exit", async () => {
+    const h = await startHeld(source, "Got it.", false);
+    await pressHeld(h);
+    const back = await h.game.rollBack("beat");
+    expect(back.moved).toBe(true);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0, 20);
+    }
+    expect(ui(h)._mountedLayouts.has("phone")).toBe(true);
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    const after = sent(h).length;
+    h.releasePresence();
+    h.releaseLayout();
+    await flushMicrotasks(100);
+    expect(ui(h)._mountedLayouts.has("phone")).toBe(true);
+    const later = sent(h).slice(after);
+    expect(later.filter((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toEqual([]);
+    expect(later.filter((m) => m?.method === "ui/animate")).toEqual([]);
+  });
+
+  test("a settle while a close with no `@hide` waits on its join removes the layout and plays no exit", async () => {
+    const h = await startHeld(source, "Got it.", false);
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    await pressHeld(h);
+    ui(h).setMotion(false);
+    h.releasePresence();
+    await flushMicrotasks(100);
+    expect(ui(h)._mountedLayouts.has("phone")).toBe(false);
+    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toBe(true);
+    h.releaseLayout();
+    await flushMicrotasks(100);
+    expect(sent(h).filter((m) => m?.method === "ui/animate")).toEqual([]);
   });
 });

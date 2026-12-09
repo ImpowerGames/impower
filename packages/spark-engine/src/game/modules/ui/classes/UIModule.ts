@@ -431,6 +431,11 @@ interface Leave {
   moves: boolean;
 }
 
+interface JoinLeave {
+  done: Promise<boolean>;
+  settles: (() => void)[];
+}
+
 interface PresenceRecord {
   presence: PresenceMotion;
   leave?: Leave;
@@ -8053,7 +8058,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
-    if (styled) {
+    if (styled || (joining && !this._compose)) {
       this._mountedLayouts.delete(name);
       this.retireElement(
         element,
@@ -9471,6 +9476,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           await this.writeElements(target, silent, null, true);
         }
         const elements = written.filter((el) => !silent.includes(el));
+        if (silent.length > 0 && elements.length === 0) {
+          return;
+        }
         const state = ownEntry($._state.text, target);
         const open = state ? elements.filter((el) => !$.limited(el)) : [];
         const limited = elements.filter((el) => $.limited(el));
@@ -10769,6 +10777,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loaded(): void {
         this._loaded = true;
         this._reveals.clear();
+        this._closing.clear();
         this._line = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
           if (stream.next !== undefined) {
@@ -11165,6 +11174,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       forget(): void {
         this._mounted.clear();
+        this._closing.clear();
       }
 
       rewriteHeld(affected: (el: Element) => boolean): void {
@@ -11374,6 +11384,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       restore(): void {
+        this._closing.clear();
         this._presented = { instant: true };
         this.sync(this._presented, 0);
         this.hold();
@@ -11807,8 +11818,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           el.children.forEach(collect);
         };
         const root = $._mountedLayouts.get(layout)?.element;
+        const settles: (() => void)[] = [];
         let collected = false;
-        let cleared: Promise<boolean> | undefined;
+        let cleared: JoinLeave | undefined;
         for (const [key, stream] of [...this._closing]) {
           const mounts = (this._mounted.get(key) ?? []).filter(
             (mount) => mount.at.layout === layout && $.attached(mount.element),
@@ -11820,7 +11832,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (root && !collected) {
             collected = true;
             collect(root);
-            cleared = this.leave(emptied, "text");
+            const done = this.leave(emptied, () => settles.forEach((settle) => settle()));
+            cleared = done ? { done, settles } : undefined;
           }
           for (const mount of mounts) {
             const shown = this.showJoin(mount, stream, cleared);
@@ -11832,7 +11845,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return arrivals.length > 0 ? Promise.all(arrivals) : undefined;
       }
 
-      protected leave(elements: Element[], kind?: ContentKind): Promise<boolean> | undefined {
+      protected leave(elements: Element[], settled: () => void): Promise<boolean> | undefined {
         if (elements.length === 0) {
           return undefined;
         }
@@ -11842,7 +11855,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           return undefined;
         }
-        const record = kind ? () => ({ leave: { kind, hide: () => undefined, moves: true } }) : undefined;
+        const record = () => ({ leave: { kind: "text" as const, hide: settled, moves: true } });
         return $.present(elements, "hide", record, null).then((ended) => {
           if (ended.size === 0) {
             return false;
@@ -11857,7 +11870,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected showJoin(
         mount: MountedStream,
         stream: StreamState,
-        cleared?: Promise<boolean>,
+        cleared?: JoinLeave,
       ): Promise<unknown> | undefined {
         const entry = stream.joined;
         if (!entry) {
@@ -11879,7 +11892,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           .flatMap((view) => $.collectNodes(view.group));
         const view = this.build(mount, entry);
         const roots = $.collectNodes(view.group);
-        const left = this.leave(leaving);
+        let done = false;
+        const settle = () => {
+          if (done) {
+            return;
+          }
+          done = true;
+          mount.awaitingLeave = false;
+          if (!$.attached(mount.element)) {
+            return;
+          }
+          for (const root of roots) {
+            $.destroyElement(root);
+          }
+          const shown = new Set(($._state.streams?.[mount.key]?.entries ?? []).map((e) => e.id));
+          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
+            const group = $.collectNodes(mount.entries[i]!.group);
+            if (shown.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
+              for (const root of group) {
+                $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+              }
+              continue;
+            }
+            for (const root of group) {
+              $.destroyElement(root);
+            }
+            mount.entries.splice(i, 1);
+            mount.rendered.splice(i, 1);
+          }
+          this.render(mount, { instant: true });
+        };
+        const left = this.leave(leaving, settle);
+        cleared?.settles.push(settle);
         const waits = left !== undefined || cleared !== undefined;
         if (waits) {
           for (const root of roots) {
@@ -11922,29 +11966,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return arrive();
         }
         mount.awaitingLeave = true;
-        return Promise.all([left, cleared]).then((ended) => {
-          mount.awaitingLeave = false;
-          if (!ended.includes(false)) {
-            return arrive();
-          }
-          if (!$.attached(mount.element)) {
+        return Promise.all([left, cleared?.done]).then((ended) => {
+          if (done) {
             return undefined;
           }
-          for (const root of roots) {
-            $.destroyElement(root);
+          if (ended.includes(false)) {
+            settle();
+            return undefined;
           }
-          const shown = new Set(($._state.streams?.[mount.key]?.entries ?? []).map((e) => e.id));
-          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-            if (!shown.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
-              for (const root of $.collectNodes(mount.entries[i]!.group)) {
-                $.destroyElement(root);
-              }
-              mount.entries.splice(i, 1);
-              mount.rendered.splice(i, 1);
-            }
-          }
-          this.render(mount, { instant: true });
-          return undefined;
+          done = true;
+          mount.awaitingLeave = false;
+          return arrive();
         });
       }
 
