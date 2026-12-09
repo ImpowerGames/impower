@@ -135,6 +135,9 @@ const reflects = (target: NonNullable<InspectSynthResult>, versions: Record<stri
     return seen == null || seen >= version;
   });
 
+const stillStale = (draft: DraftRecord, target: NonNullable<InspectSynthResult>) =>
+  draft.staleOf != null && (target === draft.staleOf || !reflects(target, draft.staleUntil ?? {}));
+
 
 export type SynthSelectionResult = boolean | { compileUri: string; showing: boolean; point: SynthPreviewPoint } | undefined;
 
@@ -228,7 +231,7 @@ export class SynthPreviewController {
     }
     const held = this.draftRecord;
     if (state?.target.synth && held && !held.committed && held.builtFrom && state.target !== held.builtFrom &&
-        (held.staleOf != null ? reflects(state.target, held.staleUntil ?? {}) : targetId(state.target) !== targetId(held.builtFrom))) {
+        (held.staleOf != null ? !stillStale(held, state.target) : targetId(state.target) !== targetId(held.builtFrom))) {
       this.renderDraft(held.key, held.values, state.target, true);
     }
     const current = this.draftRecord;
@@ -370,13 +373,14 @@ export class SynthPreviewController {
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
     const synth = applySynthValues(target.synth!, target.inherited, { ...this.pendingValues(key, target), ...values });
     const render = ++this.draftRenders;
-    const staleOf = previous?.staleOf === target ? target : undefined;
+    const stale = previous != null && stillStale(previous, target);
     const outdated = rebuilt || previous?.staleOf != null || previous?.awaiting === true;
     this.draftRecord = {
       key, values, synth, audio: outdated ? undefined : previous?.audio, committed: false, render, version: target.version,
-      staleOf, awaiting: outdated && !staleOf ? true : undefined, builtFrom: target,
+      staleOf: stale ? previous.staleOf : undefined, staleUntil: stale ? previous.staleUntil : undefined,
+      awaiting: outdated && !stale ? true : undefined, builtFrom: target,
     };
-    if (staleOf) return;
+    if (stale) return;
     const rate = this.host.sampleRate?.() ?? SAMPLE_RATE;
     void this.host.render(synth as unknown as Synth, rate).then((audio) => {
       if (this.draftRecord?.render !== render || !audio) return;
@@ -926,7 +930,10 @@ export class SynthPreviewController {
     }
     if (uri && this.point?.uri !== uri &&
         (this.replacingTarget || !scripts || !Object.hasOwn(scripts, uri))) {
-      if (draft?.staleOf) this.refresh();
+      if (draft?.staleOf) {
+        if (!this.auditioning) this.cancelAudio();
+        this.refresh();
+      }
       return false;
     }
     ++this.request;
