@@ -569,7 +569,7 @@ function inspectAt(op) {
   } catch (error) {
     return `Cleanup ownership cannot be checked: ${error.message}. ${route}`;
   }
-  if (op.kind === "cmd-boundary") return (fromRepository || op.contextKnown) ? `Explicit CMD execution is refused in a known repository; use direct PowerShell/Bash or the guarded lifecycle. ${route}` : null;
+  if (op.kind === "cmd-boundary") return (fromRepository || op.contextKnown) ? "Explicit CMD execution is refused in a known repository. Use PowerShell or Git Bash for the intended operation." : null;
   const retry = op.kind === "npm-setup" ? "" : ` ${op.kind === "delete" ? literalCleanupRoute : route}`;
   const originalPaths = op.linkSpec ? [...(op.linkSpec.operands ?? []), op.linkSpec.directory, op.linkSpec.destination, op.linkSpec.target, op.linkSpec.name] : [...op.targets, ...(op.targets.redirects ?? [])];
   if ((fromRepository || op.contextKnown) && originalPaths.some(volumeLessRooted)) return `Windows rooted cleanup/setup path has no volume and cannot be verified; use a fully qualified path.${retry}`;

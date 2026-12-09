@@ -917,7 +917,11 @@ for (const [command, blocked] of [
     }
   }
   if (process.platform === "win32") {
-    assert.match(judge('cmd /c "npm install"', "powershell") ?? "", /Explicit CMD execution is refused.*direct PowerShell:/);
+    for (const shell of ["bash", "powershell", undefined]) {
+      const refusal = judge('cmd /c "npm install"', shell) ?? "";
+      assert.match(refusal, /Explicit CMD execution is refused.*direct Git Bash:.*direct PowerShell:/);
+      assert.doesNotMatch(refusal, /filer-worktree\.mjs remove|clean-worktrees --remove/, "CMD setup refusal only gives setup guidance");
+    }
     assert.match(judge("npm --prefix /unqualified ci", "bash") ?? "", /no volume.*npm ci/);
     const tree = slash(path.join(scratch, "writer 1"));
     const bashInstall = `cd "${tree}" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci > "${slash(log)}" 2>&1`;
