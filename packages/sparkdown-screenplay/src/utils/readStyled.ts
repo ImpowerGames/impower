@@ -1,9 +1,11 @@
 import type { SyntaxNode } from "@lezer/common";
 import {
+  type SpanCode,
   collectDisplaySpans,
   writeStyledRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
-import { SCAN_CLOSE, SCAN_OPEN, isStyleCode, stripStyleCodes } from "../../../sparkdown/src/display/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN, isStyleCode, stripStyleCodes, tagCode } from "../../../sparkdown/src/display/displayStyle";
+import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
@@ -16,6 +18,57 @@ export interface StyledReading {
   styled: string;
   at?: number[];
 }
+
+interface OpenTag {
+  name: string;
+  content: string;
+}
+
+const suppressionRestores = (
+  node: SyntaxNode,
+  range: { from: number; to: number },
+  read: (from: number, to: number) => string,
+  hidden: (child: SyntaxNode) => boolean,
+): SpanCode[] => {
+  const restores: SpanCode[] = [];
+  let open: OpenTag[] = [];
+  let beforeSuppression: OpenTag[] | undefined;
+  const visit = (parent: SyntaxNode) => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child.to <= range.from || child.from >= range.to) continue;
+      if (child.name === "ChoiceSuppression") beforeSuppression = [...open];
+      if (child.name === "ChoiceInnerText" && beforeSuppression) {
+        const restored = beforeSuppression;
+        const codes = [
+          ...open
+            .filter((entry) => !restored.includes(entry))
+            .reverse()
+            .map((entry) => tagCode(`/${entry.name}`)),
+          ...restored.filter((entry) => !open.includes(entry)).map((entry) => tagCode(entry.content)),
+        ];
+        for (const code of codes) restores.push({ at: child.from, code, closes: true, depth: -1 });
+        open = restored;
+        beforeSuppression = undefined;
+      }
+      if (child.name === "TextCommand") {
+        const content = read(child.from + 1, child.to - 1);
+        if (child.from >= range.from && child.to <= range.to && isPrintedTag(content)) {
+          const tag = readStoryTag(content);
+          if (!tag.closes) {
+            open.push({ name: tag.name, content });
+          } else {
+            const index = open.findLastIndex((entry) => entry.name === tag.name);
+            if (index >= 0) open = open.filter((_, at) => at !== index);
+          }
+        }
+      } else if (!hidden(child)) {
+        visit(child);
+      }
+    }
+  };
+  visit(node);
+  return restores;
+};
 
 export const readStyled = (
   node: SyntaxNode,
@@ -37,6 +90,8 @@ export const readStyled = (
     ctx,
     (child) => !printedTag(child) && (hidden(child) || SHOWN_AS_SOURCE.has(child.name)),
   );
+  spans.codes.push(...suppressionRestores(node, range, read, hidden));
+  spans.codes.sort((a, b) => a.at - b.at || Number(b.closes) - Number(a.closes));
   const cuts: { from: number; to: number; text?: StyledReading }[] = [];
   const visit = (parent: SyntaxNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {

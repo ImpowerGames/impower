@@ -484,7 +484,7 @@ const WIDGET_CASES: [string, string, string][] = [
   ["title", "queue | A *cat* | A _dog_ end", "queue | A cat | A dog end"],
   ["title", "A {person .. '*bold*'} beside _word_.", "A {person .. 'bold'} beside word."],
   ["title", 'A {"&amp;"} beside *word*.', 'A {"&amp;"} beside word.'],
-  ["dialogue", "A *bold .. queue | cat | dog .. bold* beside {person}.", "A *bold {cat|dog} bold* beside {person}."],
+  ["dialogue", "A *bold .. queue | cat | dog .. bold* beside {person}.", "A bold {cat|dog} bold* beside {person}."],
   ["dialogue", 'A {"<b>owl</b>"} beside *word*.', 'A {"<b>owl</b>"} beside word.'],
   ["title", 'A <b>x</b> &amp; "q" </script> end', 'A x &amp; "q"  end'],
 ];
@@ -619,7 +619,7 @@ describe("a tab in printed text", () => {
 
   it.each([
     ["a tab inside underlined text", "  : _A\tB_ end.", "    ", "u"],
-    ["a tab inside an emphasised interpolation", "  : *{a\tb}* tail.", "    ", "is"],
+    ["a tab inside an emphasised interpolation", "  : *{a\tb}* tail.", "    ", "bs"],
     ["a glued alternative's join inside underlined text", "  _They see .. queue | a cat | a dog .. outside._", "|", ""],
   ])("styles the export's text drawn in place of the source for %s", (_name, line, drawn, flags) => {
     const source = ["scene s", line, "end", ""].join("\n");

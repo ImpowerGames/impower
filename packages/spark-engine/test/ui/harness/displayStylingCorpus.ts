@@ -376,6 +376,8 @@ export const CHOICE_CORPUS: string[] = [
   "Go <b>far</b> now",
   "Go [<b>far</b>] *now*",
   "Go *a <x>b* [c <i>d] e",
+  "<i>Go [c </i>d] e",
+  "Go [c <i>d] <b>e",
   ...["*", "**", "/", "_", "-", "^", "~~", "::", "`"].flatMap((mark) => [
     `Go ${mark}a [b${mark} c] d`,
     `Go ${mark}a [b] c${mark} d`,
