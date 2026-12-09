@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { chunkPartsOf } from "../../src/program/chunkParts";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import { firstDifference } from "./packedProgramHarness";
@@ -34,6 +35,9 @@ const ascii = (text: string): Uint8Array => Uint8Array.from(text, (unit) => unit
 const text = (value: string): Uint8Array =>
   joined(u32(value.length), ascii(value), zeros(value.length, 4));
 
+const byteString = (...bytes: number[]): Uint8Array =>
+  joined(u32(bytes.length + 0x80000000), Uint8Array.from(bytes), zeros(bytes.length, 4));
+
 interface KeyedEntry {
   key: number;
   body: Uint8Array;
@@ -47,7 +51,7 @@ const keyed = (removed: number[], records: KeyedEntry[]): Uint8Array =>
   );
 
 const HEADER_BYTES = 36;
-const SECTIONS = 14;
+const SECTIONS = 15;
 
 const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Array => {
   expect(header).toHaveLength(HEADER_BYTES);
@@ -88,7 +92,7 @@ const MAP = 6;
 
 const MAIN = "file:///main.sd";
 
-const VERSION = 2;
+const VERSION = 4;
 const GENERATION = 1;
 const ROOT = 9;
 const SINCE = 5;
@@ -139,7 +143,7 @@ const program = (flags: number): Uint8Array =>
       u32(flags),
     ),
     [
-      joined(u32(0, 2), text("hi"), text("there")),
+      joined(u32(0, 3), text("hi"), text("there"), byteString(0xff, 0xe9)),
       joined(u32(0, 1), f64(1.5)),
       joined(
         u32(0, 5),
@@ -208,6 +212,7 @@ const program = (flags: number): Uint8Array =>
             u32(LIST, 4, NIL, TRUE, FALSE, NUMBER),
             f64(2.5),
           ),
+      keyed([], [{ key: 6, body: joined(u32(0, 0, 1), text("c1"), u32(OTHER, 0, 0)) }]),
     ],
   );
 
@@ -228,7 +233,7 @@ const UPDATE = file(
     u32(TABLES_AND_LUAU_ENTRY),
   ),
   [
-    joined(u32(2, 1), text("yo")),
+    joined(u32(3, 1), text("yo")),
     undefined,
     undefined,
     undefined,
@@ -242,6 +247,7 @@ const UPDATE = file(
     undefined,
     joined(u32(2), text("LIMIT"), text("FLOOR")),
     undefined,
+    undefined,
   ],
 );
 
@@ -252,7 +258,7 @@ const definitionsOf = (root: ReturnType<typeof loadProgram>) =>
 
 describe("a packed program written out by hand from section 11 of the format's description", () => {
   test("loads as the program its bytes spell out, with the parts the file does not hold rebuilt from its rows and chunks", () => {
-    expect(PROGRAM).toHaveLength(1204);
+    expect(PROGRAM).toHaveLength(1272);
     const root = loadProgram(PROGRAM);
     const { parts } = root;
     expect({
@@ -260,6 +266,7 @@ describe("a packed program written out by hand from section 11 of the format's d
       since: root.since,
       generation: root.generation,
       strings: parts.table.strings,
+      byteStrings: [...parts.table.byteStrings],
       numbers: parts.table.numbers,
       symbols: parts.table.symbols,
       countIds: parts.table.countIds,
@@ -278,7 +285,8 @@ describe("a packed program written out by hand from section 11 of the format's d
       id: ROOT,
       since: SINCE,
       generation: GENERATION,
-      strings: ["hi", "there"],
+      strings: ["hi", "there", "\u00ff\u00e9"],
+      byteStrings: [[2, Uint8Array.from([0xff, 0xe9])]],
       numbers: [1.5],
       symbols: ["spare", "start.here", "other", "start", "start.side"],
       countIds: [NONE, 0, 1, 2, 3],
@@ -352,6 +360,15 @@ describe("a packed program written out by hand from section 11 of the format's d
       },
     ]);
     expect(root.initialization[0]).toBe(root.sequence(DECLARATIONS)!.arrays.chunks[0]);
+    expect(root.sequence(START_SEQUENCE)!.arrays.chunks.map((chunk) => chunkPartsOf(chunk))).toEqual([
+      {
+        functions: [],
+        alternators: [],
+        choices: [{ fingerprint: "c1", symbol: OTHER, block: 0 }],
+        heads: [],
+      },
+      undefined,
+    ]);
     expect(definitionsOf(root)).toEqual({
       chunk: [NONE, 6, NONE, NONE, NONE],
       offset: [NONE, 2, NONE, NONE, NONE],
@@ -379,7 +396,7 @@ describe("a packed program written out by hand from section 11 of the format's d
   });
 
   test("takes an update written out the same way, which is what the packer writes between the two", () => {
-    expect(UPDATE).toHaveLength(252);
+    expect(UPDATE).toHaveLength(260);
     const base = loadProgram(PROGRAM);
     const next = loadProgramUpdate(base, UPDATE);
     expect({
@@ -396,7 +413,7 @@ describe("a packed program written out by hand from section 11 of the format's d
       id: NEXT_ROOT,
       since: NEXT_SINCE,
       generation: GENERATION,
-      strings: ["hi", "there", "yo"],
+      strings: ["hi", "there", "\u00ff\u00e9", "yo"],
       labels: [[HERE, "Here"]],
       constantNames: ["LIMIT", "FLOOR"],
       runFiles: [[SIDE, { uri: "file:///run.luau", label: "run" }]],

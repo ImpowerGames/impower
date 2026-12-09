@@ -1,0 +1,7 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"L1.\n","styledText":"L1.\n","tags":[],"display":[{"target":"action","text":"L1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:1","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"L2.\n","styledText":"L2.\n","tags":[],"display":[{"target":"action","text":"L2."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:1","restsAfter":"main.sd:7:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"L3.\n","styledText":"L3.\n","tags":[],"display":[{"target":"action","text":"L3."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:9:1","previous":"main.sd:8:1","restsAfter":"main.sd:8:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"toSave","ok":true}
+{"op":"setProgram","ok":true,"declarations":"carried","diagnostics":[]}
+{"op":"loadSave","ok":false,"failure":{"kind":"unplaced","flow":"other","message":"The save cannot be placed in this program: in 'other', no beat it holds can be placed."}}

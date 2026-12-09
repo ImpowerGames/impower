@@ -1,0 +1,14 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"1.2.0","as":"at-two"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"loadSave","save":"at-two"},
+  {"op":"global","name":"n"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"}
+]

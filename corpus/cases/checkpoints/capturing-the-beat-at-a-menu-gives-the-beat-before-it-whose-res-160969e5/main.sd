@@ -1,0 +1,15 @@
+store picked = 0
+
+scene start
+  Before.
+  & picked = picked + 10
+  choose
+    * [Left]
+      & picked = picked + 1
+      Went left.
+    * [Right]
+      & picked = picked + 2
+      Went right.
+  end
+  After {picked}.
+end

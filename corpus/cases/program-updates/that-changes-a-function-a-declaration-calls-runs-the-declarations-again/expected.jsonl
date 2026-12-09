@@ -1,0 +1,5 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"One 0 2.\n","styledText":"One 0 2.\n","tags":[],"display":[{"target":"action","text":"One 0 2."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:10:1","previous":"main.sd:9:1","restsAfter":"main.sd:9:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"global","ok":true,"value":2}
+{"op":"setProgram","ok":true,"declarations":"rerun","diagnostics":[]}
+{"op":"global","ok":true,"value":7}

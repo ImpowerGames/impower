@@ -6,6 +6,8 @@ import {
   MAIN_FILE,
   MARKS_FILE,
   PORTABLE_PATH_PART,
+  SAVES_FOLDER,
+  STORED_SAVE_EXTENSION,
   STORY_FIELDS,
   TOP_LEVEL_POSITION,
   STEPS_FILE,
@@ -14,6 +16,7 @@ import {
   type CorpusCase,
   type Exemption,
   type Files,
+  type SkippedValueRecord,
   type Step,
   type StepRecord,
 } from "./caseFormat";
@@ -29,9 +32,11 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 
 
-const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER]);
+const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER, SAVES_FOLDER]);
 
 const POSITION_FIELDS = new Set(["site", "address", "at", "previous", "restsAfter", "declaration"]);
+
+const POSITION_LIST_FIELDS = new Set(["decisions"]);
 
 export interface CaseRef {
   readonly area: string;
@@ -157,22 +162,133 @@ const checkEdits = (
   }
 };
 
-const checkSaves = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+const checkSaves = (
+  id: string,
+  steps: readonly Step[],
+  expected: readonly StepRecord[],
+  stored: Files,
+): void => {
   const written = new Map<string, boolean>();
+  const loaded = new Set<string>();
   steps.forEach((step, index) => {
     if (step.op === "toSave") {
       if (written.has(step.as)) {
         throw new Error(`Step ${index + 1} of ${id} names its save ${step.as}, and an earlier step took that name.`);
       }
+      if (stored.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its save ${step.as}, and the case stores a save of that name.`);
+      }
       written.set(step.as, (expected[index] as { ok: boolean }).ok);
-    } else if (step.op === "loadSave") {
+    } else if (step.op === "loadSave" || step.op === "loadSaveValues") {
+      loaded.add(step.save);
+      if (stored.has(step.save)) {
+        return;
+      }
       const saved = written.get(step.save);
       if (saved === undefined) {
-        throw new Error(`Step ${index + 1} of ${id} loads the save ${step.save}, and no earlier step wrote it.`);
+        throw new Error(`Step ${index + 1} of ${id} loads the save ${step.save}, and no earlier step wrote it nor does the case store it.`);
       }
       if (!saved) {
         throw new Error(`Step ${index + 1} of ${id} loads the save ${step.save}, and the step that would have written it declined.`);
       }
+    }
+  });
+  for (const name of stored.keys()) {
+    if (!loaded.has(name)) {
+      throw new Error(`${id} stores the save ${name}, and no step loads it.`);
+    }
+  }
+};
+
+const checkSnapshots = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+  const named = new Set<string>();
+  const proposed = new Set<string>();
+  const take = (index: number, name: string, fresh: string): void => {
+    if (named.has(name)) {
+      return;
+    }
+    if (name !== fresh) {
+      throw new Error(`Step ${index + 1} of ${id} names a snapshot ${name}, which is neither the name the step gives nor one an earlier record gave.`);
+    }
+    named.add(name);
+  };
+  steps.forEach((step, index) => {
+    const record = expected[index]!;
+    if (step.op === "capture" || step.op === "captureBeat" || step.op === "history") {
+      if (proposed.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its snapshots ${step.as}, and an earlier step took that name.`);
+      }
+      proposed.add(step.as);
+    }
+    if ((step.op === "capture" || step.op === "captureBeat") && record.op === step.op) {
+      take(index, record.snapshot, step.as);
+    } else if (step.op === "history" && record.op === "history") {
+      record.beats.forEach((beat, at) => take(index, beat.snapshot, `${step.as}-${at + 1}`));
+    } else if ((step.op === "restore" || step.op === "releaseSnapshot") && !named.has(step.snapshot)) {
+      throw new Error(`Step ${index + 1} of ${id} names the snapshot ${step.snapshot}, and no earlier record gave that name.`);
+    }
+  });
+};
+
+const formsOf = (step: Step): string[] => {
+  const changes =
+    step.op === "applySaveValues" ? step.changes : step.op === "start" ? (step.preset?.values ?? []) : [];
+  return [
+    ...changes.flatMap((change) => ("form" in change ? [change.form] : [])),
+    ...(step.op === "placeSavedKey" ? [step.form] : []),
+  ];
+};
+
+const skippedOf = (record: StepRecord): readonly SkippedValueRecord[] =>
+  record.op === "applySaveValues" || (record.op === "start" && "skipped" in record) ? record.skipped : [];
+
+const checkForms = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+  const found = new Map<string, boolean>();
+  steps.forEach((step, index) => {
+    const forms = formsOf(step);
+    for (const form of forms) {
+      if (found.get(form) !== true) {
+        throw new Error(`Step ${index + 1} of ${id} names the form ${form}, and no earlier savedKey step found a key under that name.`);
+      }
+    }
+    for (const skipped of skippedOf(expected[index]!)) {
+      if ("form" in skipped && !forms.includes(skipped.form)) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} skips a change under the form ${skipped.form}, and step ${index + 1} makes no change under it.`);
+      }
+    }
+    if (step.op === "savedKey") {
+      if (found.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its form ${step.as}, and an earlier step took that name.`);
+      }
+      found.set(step.as, (expected[index] as { found: boolean }).found);
+    }
+  });
+};
+
+const checkSaveValues = (id: string, expected: readonly StepRecord[]): void => {
+  expected.forEach((record, index) => {
+    if (record.op !== "saveValues") {
+      return;
+    }
+    record.values.forEach((value, at) => {
+      const before = record.values[at - 1];
+      if (before && !(before.key < value.key)) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} lists the save value ${value.key} after ${before.key}, and a record lists save values once each in the order of their keys.`);
+      }
+    });
+  });
+};
+
+const checkStarts = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+  steps.forEach((step, index) => {
+    const record = expected[index]!;
+    if (step.op !== "start" || record.op !== "start" || !record.ok) {
+      return;
+    }
+    if ((step.preset !== undefined) !== "skipped" in record) {
+      throw new Error(
+        `${id}/${EXPECTED_FILE} line ${index + 1} ${step.preset ? "lacks" : "holds"} the diagnostics and skipped values of a start ${step.preset ? "with" : "without"} a preset.`,
+      );
     }
   });
 };
@@ -186,10 +302,18 @@ const checkPositions = (id: string, project: Files, expected: readonly StepRecor
       if (STORY_FIELDS.has(key)) {
         continue;
       }
-      if (POSITION_FIELDS.has(key) && typeof value === "string" && value !== TOP_LEVEL_POSITION) {
-        const file = value.slice(0, value.indexOf(":"));
-        if (!project.has(file)) {
-          throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} places ${key} at ${value}, and the project holds no ${file}.`);
+      const placed =
+        POSITION_FIELDS.has(key) && typeof value === "string"
+          ? [value]
+          : POSITION_LIST_FIELDS.has(key) && Array.isArray(value)
+            ? value.filter((entry): entry is string => typeof entry === "string")
+            : null;
+      if (placed) {
+        for (const position of placed.filter((entry) => entry !== TOP_LEVEL_POSITION)) {
+          const file = position.slice(0, position.indexOf(":"));
+          if (!project.has(file)) {
+            throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} places ${key} at ${position}, and the project holds no ${file}.`);
+          }
         }
       } else {
         visit(value, index);
@@ -256,6 +380,7 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   const id = caseIdOf(ref);
   const project = new Map<string, string>();
   const edits = new Map<string, Map<string, string>>();
+  const saves = new Map<string, string>();
   checkPaths(id, files);
   for (const [path, text] of files) {
     checkCorpusText(text, `${id}/${path}`);
@@ -270,6 +395,14 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
         edits.set(edit, new Map());
       }
       edits.get(edit)!.set(inside.join("/"), text);
+    } else if (first === SAVES_FOLDER) {
+      const [file, ...inside] = rest;
+      if (file === undefined || inside.length > 0 || !file.endsWith(STORED_SAVE_EXTENSION)) {
+        throw new Error(`${id}/${path} is not a stored save, a file ${SAVES_FOLDER}/<name>${STORED_SAVE_EXTENSION}.`);
+      }
+      const name = file.slice(0, -STORED_SAVE_EXTENSION.length);
+      checkName("stored save", name);
+      saves.set(name, text);
     } else if (RESERVED.has(first!)) {
       if (rest.length > 0) {
         throw new Error(`${id} names a file ${path} inside ${first}, which is a file.`);
@@ -305,7 +438,11 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
     }
   });
   checkEdits(id, steps, project, edits);
-  checkSaves(id, steps, expected);
+  checkSaves(id, steps, expected, saves);
+  checkSnapshots(id, steps, expected);
+  checkForms(id, steps, expected);
+  checkSaveValues(id, expected);
+  checkStarts(id, steps, expected);
   checkPositions(id, project, expected);
   return {
     area: ref.area,
@@ -313,6 +450,7 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
     marks,
     project: byPath(project),
     edits: byPath([...edits].map(([edit, inside]) => [edit, byPath(inside)])),
+    ...(saves.size > 0 ? { saves: byPath(saves) } : {}),
     steps,
     expected,
   };
@@ -324,6 +462,10 @@ export const caseFilesOf = (corpusCase: CorpusCase): Files =>
     ...[...corpusCase.edits].flatMap(([edit, files]) =>
       [...files].map(([path, text]): [string, string] => [`${EDITS_FOLDER}/${edit}/${path}`, text]),
     ),
+    ...[...(corpusCase.saves ?? [])].map(([name, text]): [string, string] => [
+      `${SAVES_FOLDER}/${name}${STORED_SAVE_EXTENSION}`,
+      text,
+    ]),
     [MARKS_FILE, `${JSON.stringify(corpusCase.marks, null, 2)}\n`],
     [STEPS_FILE, `[\n${corpusCase.steps.map((step) => `  ${JSON.stringify(step)}`).join(",\n")}\n]\n`],
     [EXPECTED_FILE, `${corpusCase.expected.map((record) => JSON.stringify(record)).join("\n")}\n`],

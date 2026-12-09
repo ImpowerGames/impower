@@ -133,7 +133,7 @@ export function buildOrderedDisplayCall(
     new ObjectExpressionEntry(
       "parts",
       new ObjectExpression(
-        parts.map((part, i) => new ObjectExpressionEntry(String(i + 1), part)),
+        parts.map((part, i) => new ObjectExpressionEntry(i + 1, part)),
       ),
     ),
   ];
@@ -224,7 +224,7 @@ function finishCall(
           tags.map(
             (content, i) =>
               new ObjectExpressionEntry(
-                String(i + 1),
+                i + 1,
                 new StringExpression(content),
               ),
           ),

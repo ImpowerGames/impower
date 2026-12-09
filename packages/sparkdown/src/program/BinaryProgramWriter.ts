@@ -27,6 +27,7 @@ import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
 import { writesNothing, writtenText } from "../display/displayStyle";
 import { heldObjectsOf } from "./programFlows";
+import { closureLayoutWords } from "./writtenOffsets";
 import type {
   EmittedObject,
   ProgramEmitter,
@@ -49,12 +50,14 @@ import {
   JUMP_DECISION,
   LEAVE_CONTINUE,
   LINE_START_CONTINUES,
+  NUM_FLOAT,
   Op,
   OP_NAMES,
   SET_DECLARE,
   SET_GLOBAL,
   SET_VARARGS,
   SET_ROOT_SLOTTED,
+  TABLE_SPREAD,
   auxOf,
   encodeWord0,
   flagsOf,
@@ -63,6 +66,7 @@ import {
 } from "./ProgramInstructions";
 import {
   anonymousSymbol,
+  internBytes,
   internNumber,
   internString,
   internSymbol,
@@ -183,6 +187,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _layout: string[] = [];
   protected _openMarks: string[] = [];
   protected _unwritten: number[] = [];
+  protected _closures: { at: number; words: number }[] = [];
   protected _firstLine = 0;
 
   protected _source = "";
@@ -285,6 +290,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._layout = [];
     this._openMarks = [];
     this._unwritten = [];
+    this._closures = [];
     this._firstLine = input.firstLine;
     this._sourceLines = undefined;
     this._source = input.source;
@@ -353,6 +359,11 @@ export class BinaryProgramWriter implements ProgramEmitter {
       }
     } else if (op === Op.LineStart && flags & LINE_START_CONTINUES) {
       this._unwritten.push(at);
+    } else if (op === Op.MakeTable) {
+      this._layout.push(`${op}:${flags & ~TABLE_SPREAD}:${aux}:${arg}`);
+    } else if (op === Op.MakeClosure) {
+      this.closureLayout(arg, aux);
+      this._closures.push({ at, words: closureLayoutWords(arg) - 2 });
     } else if (op === Op.CallValue) {
       this._layout.push(`${op}:${flags & ~CALL_METHOD}:${aux}:0`);
     } else if (op === Op.CallStd) {
@@ -369,6 +380,35 @@ export class BinaryProgramWriter implements ProgramEmitter {
     } else if (op === Op.EndScope) {
       this._scopes -= 1;
     }
+  }
+
+  tableKey(key: number): void {
+    const at = this._layout.length;
+    if (key === (key | 0) && !Object.is(key, -0)) {
+      this.emit(Op.Int, key);
+    } else {
+      this.emit(Op.Num, this.number(key), 0, Number.isInteger(key) ? 0 : NUM_FLOAT);
+    }
+    this._layout[at] = this.stringLayout(String(key));
+  }
+
+  protected stringLayout(text: string): string {
+    return `${Op.Str}:0:0:${JSON.stringify(writtenText(text, this._openMarks, this._source.length))}`;
+  }
+
+  protected closureLayout(captures: number, arity: number): void {
+    const pointers = this._layout.splice(this._layout.length - captures, captures);
+    const fn = this._layout.pop()!;
+    this._layout.push(this.stringLayout("__closure_fn"), fn, this.stringLayout("__closure_upvals"));
+    pointers.forEach((pointer, i) => {
+      this._layout.push(this.stringLayout(String(i)), pointer);
+    });
+    this._layout.push(
+      `${Op.MakeTable}:0:0:${captures}`,
+      this.stringLayout("__closure_user_arity"),
+      `${Op.Int}:0:0:${arity}`,
+      `${Op.MakeTable}:0:0:3`,
+    );
   }
 
   emitObject(obj: EmittedObject, lineStart?: number): void {
@@ -426,6 +466,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
 
   string(text: string): number {
     return internString(this.table, text);
+  }
+
+  bytes(value: Uint8Array): number {
+    return internBytes(this.table, value);
   }
 
   number(value: number): number {
@@ -1296,7 +1340,13 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   protected writtenOffset(offset: number): number {
-    return offset - 2 * this._unwritten.filter((at) => at < offset).length;
+    let written = offset - 2 * this._unwritten.filter((at) => at < offset).length;
+    for (const { at, words } of this._closures) {
+      if (at < offset) {
+        written += words;
+      }
+    }
+    return written;
   }
 
   protected describeArg(op: number, arg: number): string {
@@ -1544,8 +1594,11 @@ export const describeInstruction = (
       return `${name} ${symbol(arg)}/${aux}${flagText}`;
     case Op.Num:
       return `${name} ${numberText(table.numbers[arg]!)}${flags ? " float" : ""}`;
-    case Op.Int:
     case Op.MakeTable:
+      return `${name} ${arg}${flags & TABLE_SPREAD ? " spread" : ""}`;
+    case Op.MakeClosure:
+      return `${name} ${arg}/${aux}`;
+    case Op.Int:
     case Op.Pack:
     case Op.Unpack:
     case Op.EnterBlock:

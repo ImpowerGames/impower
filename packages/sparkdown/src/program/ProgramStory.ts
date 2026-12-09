@@ -103,6 +103,7 @@ import {
   SET_GLOBAL,
   SET_INITIALIZE,
   SET_VARARGS,
+  TABLE_SPREAD,
   auxOf,
   flagsOf,
   opOf,
@@ -1570,6 +1571,11 @@ export class ProgramStory implements StoryEngine {
     return symbol === undefined ? ref.label : this.root.shownLabelOf(symbol);
   }
 
+  NamesSymbol(ref: SymbolRef): boolean {
+    const symbol = this.symbolIn(ref);
+    return symbol !== undefined && this.root.place(symbol) !== undefined;
+  }
+
   flowName(flow: number): string {
     return flow < 0 ? "global decl" : this.root.labelOf(flow);
   }
@@ -1617,9 +1623,8 @@ export class ProgramStory implements StoryEngine {
       frames.push({
         type: element.type,
         symbol,
-        name: frame
-          ? this.root.shownLabelOf(frame.symbol)
-          : this.flowName(symbol),
+        name:
+          symbol < 0 ? this.flowName(symbol) : this.root.shownLabelOf(symbol),
         scope: frame ? this.root.labelOf(frame.symbol) : this.flowName(symbol),
         address,
         element,
@@ -2208,11 +2213,32 @@ export class ProgramStory implements StoryEngine {
       case Op.MakeTable: {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
-        const table = tableFromPairs(between, 0);
+        const table = tableFromPairs(between, 0, (flags & TABLE_SPREAD) !== 0);
         if (this._imagesOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }
         state.PushEvaluationStack(table);
+        break;
+      }
+      case Op.MakeClosure: {
+        const stack = state.evaluationStack;
+        const captured = stack.splice(stack.length - arg, arg);
+        const fn = state.PopEvaluationStack() as AbstractValue;
+        const cells = new Map<string, AbstractValue>();
+        captured.forEach((cell, index) => cells.set(String(index), cell as AbstractValue));
+        const upvals = new ObjectValue(cells);
+        const closure = new ObjectValue(
+          new Map<string, AbstractValue>([
+            ["__closure_fn", fn],
+            ["__closure_upvals", upvals],
+            ["__closure_user_arity", new IntValue(auxOf(w0))],
+          ]),
+        );
+        if (this._imagesOn) {
+          this._tracker.made(upvals);
+          this._tracker.made(closure);
+        }
+        state.PushEvaluationStack(closure);
         break;
       }
       case Op.Dup:

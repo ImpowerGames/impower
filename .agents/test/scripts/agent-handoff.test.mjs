@@ -13,6 +13,7 @@ import { readRepos, reviewThread } from "../../repos.mjs";
 import { validateCodexReviewer } from "../../scripts/native-reviewer.mjs";
 import { installReviewerHooks } from "../../scripts/reviewer-security.mjs";
 import { reserveReviewerSlot, releaseReviewerSlot, recoverReviewerSlot, processIdentity, reviewerSlotStatus } from "../../../scripts/reviewer-slots.mjs";
+const offline = { listComments: () => [] };
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-handoff-"));
 console.log(`Scratch repository: ${scratch}`);
@@ -20,7 +21,7 @@ const committed = readRepos();
 const pinRepos = (cutover) => { const file = path.join(scratch, `repos-${cutover ? "on" : "off"}.json`); fs.writeFileSync(file, JSON.stringify({ ...committed, cutover })); return readRepos(file); };
 const OFF = pinRepos(false), ON = pinRepos(true);
 const handoff = (file, options = {}) => actualHandoff(file, { repos: OFF, ...options });
-const runHandoff = (file) => handoff(file, {jobRoot:scratch,slotRoot:path.join(scratch,"serial-slots")});
+const runHandoff = (file, options = {}) => handoff(file, {jobRoot:scratch,slotRoot:path.join(scratch,"serial-slots"),...options});
 const worktree = path.join(scratch, "repo");
 fs.mkdirSync(worktree);
 const git = (...args) => execFileSync("git", args, { cwd: worktree, encoding: "utf8", windowsHide: true, env: { ...process.env, GIT_AUTHOR_NAME: "test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "test", GIT_COMMITTER_EMAIL: "test@example.invalid" } });
@@ -371,12 +372,16 @@ assert.ok(!fs.readFileSync(config.journal, "utf8").includes('"event":"launching"
 config.journal = path.join(scratch, "missing-extended-authorization.jsonl");
 config.reviewRoundLimit = 4;
 config.steps.first.round = 4;
-write(); await assert.rejects(runHandoff(file), /extendedReviewAuthorization/);
+write(); await assert.rejects(runHandoff(file, offline), /extendedReviewAuthorization/);
 assert.equal(fs.existsSync(config.journal), false, "an extension without explicit authorization must fail before launch");
 config.journal = path.join(scratch, "authorized-fourth-round.jsonl");
 config.extendedReviewAuthorization = "User explicitly requested a fourth review round.";
-write(); await assert.rejects(runHandoff(file), /posted comment IDs/, "an authorized fourth-round lens launches before its empty fixture report is rejected");
+write(); await assert.rejects(runHandoff(file, offline), /posted comment IDs/, "an authorized fourth-round lens launches before its empty fixture report is rejected");
 assert.ok(fs.readFileSync(config.journal, "utf8").includes('"event":"launching"'));
+config.journal = path.join(scratch, "uncovered-fourth-round.jsonl");
+const repairBlock = (thread) => [{ id: 7, created_at: "2026-12-08T00:00:00Z", issue_url: thread.issueUrl, body: `<!-- orchestrate-issues-checkpoint\n${JSON.stringify({ id: "rep00003", kind: "repair", round: 3 })}\n-->` }];
+write(); await assert.rejects(runHandoff(file, { listComments: repairBlock }), /Round 4 would launch .* the latest, rep00003 in comment 7, is repair after round 3, not an extension/);
+assert.equal(fs.existsSync(config.journal), false, "a coordinated fourth round without a published extension must fail before launch");
 delete config.reviewRoundLimit;
 delete config.extendedReviewAuthorization;
 config.steps.first.round = 3;
@@ -506,7 +511,7 @@ try {
     review:{...lifecycle.steps.review,round:4},
     implement:{...lifecycle.steps.implement,args:[lifecycleChild,"--model","writer-test"]},
   }};
-  fs.writeFileSync(file,JSON.stringify(extendedLifecycle)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(extendedLifecycle)); await runHandoff(file, offline);
   const extendedCompleted=fs.readFileSync(extendedLifecycle.journal,"utf8").trim().split("\n").map(JSON.parse).find(row=>row.event==="completed");
   assert.equal(extendedCompleted.completedRound,4,"an authorized fourth round records its configured limit");
   assert.equal(extendedCompleted.reviewedHead,extendedLifecycle.reviewedHead);
@@ -515,11 +520,11 @@ try {
   extendedLifecycle.completedReviewRound=extendedCompleted.completedRound;
   extendedLifecycle.reviewedHead=extendedCompleted.reviewedHead;
   extendedLifecycle.finalCorrections=extendedCompleted.finalCorrections;
-  fs.writeFileSync(file,JSON.stringify(extendedLifecycle)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(extendedLifecycle)); await runHandoff(file, offline);
   extendedLifecycle.first="implement";
   extendedLifecycle.journal=path.join(scratch,"corrected-fourth.jsonl");
   fs.writeFileSync(file,JSON.stringify(extendedLifecycle));
-  await assert.rejects(runHandoff(file),/no automatic review/);
+  await assert.rejects(runHandoff(file, offline),/no automatic review/);
   const extendedCorrected=fs.readFileSync(extendedLifecycle.journal,"utf8").trim().split("\n").map(JSON.parse);
   assert.equal(extendedCorrected.find(row=>row.event==="completed").finalCorrections,true,"a correction after the configured limit invalidates its review coverage");
   assert.equal(extendedCorrected.filter(row=>row.event==="launching").length,1,"a correction after an authorized fourth round cannot launch another review automatically");
@@ -529,13 +534,13 @@ try {
     "next-review":{...lifecycle.steps.review,round:6},
     implement:{...extendedLifecycle.steps.implement},
   }};
-  fs.writeFileSync(file,JSON.stringify(raisedCap)); await assert.doesNotReject(runHandoff(file), "both final-round lenses must run after the user raises the cap");
+  fs.writeFileSync(file,JSON.stringify(raisedCap)); await assert.doesNotReject(runHandoff(file, offline), "both final-round lenses must run after the user raises the cap");
   const raisedCompleted=fs.readFileSync(raisedCap.journal,"utf8").trim().split("\n").map(JSON.parse).filter(row=>row.event==="completed");
   assert.equal(raisedCompleted.length,2,"both lenses at the authorized final round must finish after the earlier cap was raised");
   assert.ok(raisedCompleted.every(row=>row.completedRound===6 && row.finalCorrections===false),"a validated later round supersedes the earlier final-correction flag");
   raisedCap.completedReviewRound=6; raisedCap.reviewedHead=raisedCompleted.at(-1).reviewedHead; raisedCap.finalCorrections=false;
   raisedCap.first="implement"; raisedCap.journal=path.join(scratch,"raised-cap-final-correction.jsonl");
-  fs.writeFileSync(file,JSON.stringify(raisedCap)); await assert.rejects(runHandoff(file),/no automatic review/);
+  fs.writeFileSync(file,JSON.stringify(raisedCap)); await assert.rejects(runHandoff(file, offline),/no automatic review/);
   const raisedCorrected=fs.readFileSync(raisedCap.journal,"utf8").trim().split("\n").map(JSON.parse);
   assert.equal(raisedCorrected.find(row=>row.event==="completed").finalCorrections,true);
   assert.equal(raisedCorrected.filter(row=>row.event==="launching").length,1,"actual corrections after round six still block another lens");
@@ -546,13 +551,13 @@ try {
     review:{...lifecycle.steps.review,round:1,reviewers},
   }});
   const corrected2 = betweenReviewers(2,"correction-between-reviewers.jsonl");
-  fs.writeFileSync(file,JSON.stringify(corrected2)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(corrected2)); await runHandoff(file, offline);
   const betweenCompleted=fs.readFileSync(corrected2.journal,"utf8").trim().split("\n").map(JSON.parse).filter(row=>row.event==="completed");
   assert.deepEqual(betweenCompleted.map(row=>row.completedRoundReviews),[1,1,2],"each validated reviewer of the round is counted");
   assert.ok(betweenCompleted.every(row=>row.completedRound===1),"a correction between planned reviewers stays in its round");
   assert.notEqual(betweenCompleted[2].reviewedHead,betweenCompleted[0].reviewedHead,"the second reviewer records the corrected head");
   const unplanned = betweenReviewers(1,"correction-after-last-reviewer.jsonl");
-  fs.writeFileSync(file,JSON.stringify(unplanned)); await assert.rejects(runHandoff(file),/same round requires the recorded reviewed head/);
+  fs.writeFileSync(file,JSON.stringify(unplanned)); await assert.rejects(runHandoff(file, offline),/same round requires the recorded reviewed head/);
   assert.equal(fs.readFileSync(unplanned.journal,"utf8").trim().split("\n").map(JSON.parse).filter(row=>row.event==="launching").length,2,"a correction after the last planned reviewer cannot launch another in its round");
 
   const retryChild = path.join(scratch, "retry-lifecycle.mjs");
@@ -567,7 +572,7 @@ try {
     fix:retryStep(null,null,"undirected","implement"),
     undirected:retryStep("undirected-1",undefined,"null"),
   }};
-  fs.writeFileSync(file,JSON.stringify(retried)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(retried)); await runHandoff(file, offline);
   const retriedRows=fs.readFileSync(retried.journal,"utf8").trim().split("\n").map(JSON.parse);
   const retriedCompleted=retriedRows.filter(row=>row.event==="completed");
   assert.deepEqual(retriedCompleted.map(row=>row.completedRoundReviews),[1,1,1,2],"a retry keeps its reviewer's place, leaving the other planned reviewer's place free");
@@ -583,7 +588,7 @@ try {
   git("commit","--allow-empty","-m","correction after the retry");
   const resumed = (overrides, journal) => ({ ...lifecycle, first:"undirected", maxSteps:1, completedReviewRound:1, reviewedHead:resumeAt.reviewedHead, completedRoundReviews:resumeAt.completedRoundReviews, completedRoundReviewers:resumeAt.completedRoundReviewers, plannedRoundReviewers:resumeAt.plannedRoundReviewers, finalCorrections:false, journal:path.join(scratch,journal), steps:{ undirected:retryStep("undirected-1",undefined,"null") }, ...overrides });
   const resumedPlan = resumed({}, "resumed-round.jsonl");
-  fs.writeFileSync(file,JSON.stringify(resumedPlan)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(resumedPlan)); await runHandoff(file, offline);
   assert.deepEqual(fs.readFileSync(resumedPlan.journal,"utf8").trim().split("\n").map(JSON.parse).find(row=>row.event==="completed").completedRoundReviewers,{"ax-1":2,"undirected-1":1},"a resumed plan completes the round's remaining planned reviewer");
   for (const limit of [3, 6]) {
     for (const changedHead of [false, true]) {
@@ -601,7 +606,7 @@ try {
         },
       }, `pending-limit-${limit}-${changedHead}.jsonl`);
       fs.writeFileSync(file, JSON.stringify(pending));
-      await assert.rejects(runHandoff(file), /no automatic review/);
+      await assert.rejects(runHandoff(file, offline), /no automatic review/);
       const rows = fs.readFileSync(pending.journal, "utf8").trim().split("\n").map(JSON.parse);
       const launches = rows.filter(row => row.event === "launching");
       const [launch] = launches;
@@ -622,7 +627,7 @@ try {
   }
   const refusedResume = async (overrides, steps, pattern, journal) => {
     const plan = resumed({ ...overrides, ...(steps ? { steps } : {}) }, journal);
-    fs.writeFileSync(file,JSON.stringify(plan)); await assert.rejects(runHandoff(file),pattern);
+    fs.writeFileSync(file,JSON.stringify(plan)); await assert.rejects(runHandoff(file, offline),pattern);
     assert.ok(!fs.existsSync(plan.journal) || !fs.readFileSync(plan.journal,"utf8").includes('"event":"launching"'), `${journal} must refuse before launch`);
   };
   await refusedResume({ completedRoundReviewers:undefined }, null, /Supply completedRoundReviewers from the journal as an object/, "resume-without-record.jsonl");
@@ -638,12 +643,12 @@ try {
   await refusedResume({}, { undirected:{ ...retryStep("undirected-1",undefined,"null"), reviewerId:undefined } }, /needs reviewerId/, "resume-missing-id.jsonl");
 
   const countFirst = { ...lifecycle, first:"review", maxSteps:1, completedReviewRound:0, reviewedHead:null, finalCorrections:false, journal:path.join(scratch,"count-form-first.jsonl"), steps:{ review:{ ...lifecycle.steps.review, round:1, reviewers:2 } } };
-  fs.writeFileSync(file,JSON.stringify(countFirst)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(countFirst)); await runHandoff(file, offline);
   const countRow = fs.readFileSync(countFirst.journal,"utf8").trim().split("\n").map(JSON.parse).find(row=>row.event==="completed");
   assert.equal(countRow.completedRoundReviewers,null); assert.equal(countRow.plannedRoundReviewers,null);
   const { completedRound, reviewedHead, completedRoundReviews, completedRoundReviewers, plannedRoundReviewers, finalCorrections } = countRow;
   const countResume = { ...countFirst, completedReviewRound:completedRound, reviewedHead, completedRoundReviews, completedRoundReviewers, plannedRoundReviewers, finalCorrections, journal:path.join(scratch,"count-form-resumed.jsonl") };
-  fs.writeFileSync(file,JSON.stringify(countResume)); await runHandoff(file);
+  fs.writeFileSync(file,JSON.stringify(countResume)); await runHandoff(file, offline);
   assert.equal(fs.readFileSync(countResume.journal,"utf8").trim().split("\n").map(JSON.parse).find(row=>row.event==="completed").completedRoundReviews,2,"the count-form round's second reviewer completes from the emitted journal state");
   for (const limit of [3, 6]) {
     const reviewedHead = git("rev-parse", "HEAD").trim();
@@ -655,7 +660,7 @@ try {
       journal: path.join(scratch, `count-pending-limit-${limit}.jsonl`),
       steps: { review: { ...countResume.steps.review, round: limit } },
     };
-    fs.writeFileSync(file, JSON.stringify(pending)); await runHandoff(file);
+    fs.writeFileSync(file, JSON.stringify(pending)); await runHandoff(file, offline);
     const completed = fs.readFileSync(pending.journal, "utf8").trim().split("\n").map(JSON.parse).find(row => row.event === "completed");
     assert.equal(completed.completedRoundReviews, 2, "count-only pending recovery advances its validated completion count");
     assert.equal(completed.completedRoundReviewers, null);
@@ -677,7 +682,7 @@ config.steps.second.args = [child, "second", "--model", "reviewer-test"];
 for (const badRound of [undefined, "3", 4]) {
   config.journal = path.join(scratch, `invalid-round-${badRound}.jsonl`);
   config.steps.second.round = badRound;
-  write(); await assert.rejects(runHandoff(file), /round must be 1..3/);
+  write(); await assert.rejects(runHandoff(file, offline), /round must be 1..3/);
   assert.equal(fs.existsSync(config.journal), false, "invalid future review must fail before an implementation launch");
 }
 console.log("PASS: sequential completion, replay refusal, distinct routes, declared transitions, coordinator lock and missing-review refusal");

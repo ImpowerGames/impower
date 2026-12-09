@@ -1,4 +1,7 @@
 import { describe, expect, test } from "vitest";
+import type { Argument, ValueRef } from "../../src/vm";
+import { testCompiler, testVm } from "../engineUnderTest";
+import { programSession } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const STORY = script(
@@ -24,6 +27,15 @@ const tableOf = (vm: ReturnType<typeof vmOf>["vm"], name: string): number => {
   if (value.kind !== "table") throw new Error(`${name} is not a table`);
   return value.table;
 };
+
+const functionNamesOf = (vm: ReturnType<typeof vmOf>["vm"], wanted: readonly string[]) =>
+  Object.fromEntries(
+    vm.variables({ kind: "globals" })!.flatMap((variable) =>
+      wanted.includes(variable.name) && variable.value.kind === "function"
+        ? [[variable.name, vm.functionName(variable.value.function)]]
+        : [],
+    ),
+  );
 
 describe("the story VM's debug operations over ProgramStory", () => {
   test("stops after an instruction at a breakpoint and reports what it hit", () => {
@@ -89,5 +101,355 @@ describe("the story VM's debug operations over ProgramStory", () => {
     expect(vm.setEntry(tableOf(vm, "sealed"), "a", 2)).toEqual({ ok: false, failure: { kind: "frozen" } });
     vm.reset(1);
     expect(vm.setEntry(bag, "coins", 1)).toEqual({ ok: false, failure: { kind: "staleTable" } });
+  });
+
+  test("names a function value as the author writes a reference to it", () => {
+    const { vm } = vmOf(
+      script(
+        "store where = -> side",
+        "store spot = -> side.spot",
+        "store secret = -> __secret",
+        "store hidden = -> side.__spot",
+        "store helped = helper",
+        "store private = __helper",
+        "store floor = math.floor",
+        "store text = tostring",
+        "store method = (\"\").sub",
+        "store list = {1, 2}",
+        "scene start",
+        "  Line.",
+        "end",
+        "",
+        "scene side",
+        "  branch spot",
+        "    Spot.",
+        "  end",
+        "  branch __spot",
+        "    Hidden spot.",
+        "  end",
+        "end",
+        "",
+        "scene __secret",
+        "  Secret.",
+        "end",
+        "",
+        "function helper()",
+        "  return 17",
+        "end",
+        "",
+        "function __helper()",
+        "  return 19",
+        "end",
+        "",
+        "function inline()",
+        "  return function(n) return n end",
+        "end",
+        "",
+        "function captured(k)",
+        "  return function() return k end",
+        "end",
+        "",
+        "function nested()",
+        "  function inner()",
+        "    return 1",
+        "  end",
+        "  return inner",
+        "end",
+        "",
+        "function localFunction()",
+        "  local function lf()",
+        "    return 2",
+        "  end",
+        "  return lf",
+        "end",
+        "",
+        "function field()",
+        "  local t = {}",
+        "  function t.m()",
+        "    return 3",
+        "  end",
+        "  return t.m",
+        "end",
+      ),
+    );
+    const globals = new Map(vm.variables({ kind: "globals" })!.map((variable) => [variable.name, variable.value]));
+    const nameOf = (ref: ValueRef | undefined): string | null => {
+      if (ref?.kind !== "function") throw new Error(`not a function: ${JSON.stringify(ref)}`);
+      return vm.functionName(ref.function);
+    };
+    const returned = (name: string, args: Argument[] = []): string | null => {
+      const called = vm.callTracked(name, args);
+      if (!called.ok) throw new Error(`${name} failed: ${called.failure.kind}`);
+      return nameOf(called.values[0]);
+    };
+    expect(
+      Object.fromEntries(
+        ["where", "spot", "secret", "hidden", "helped", "private", "floor", "text", "method"].map((name) => [
+          name,
+          nameOf(globals.get(name)),
+        ]),
+      ),
+    ).toEqual({
+      where: "-> side",
+      spot: "-> side.spot",
+      secret: "-> __secret",
+      hidden: "-> side.__spot",
+      helped: "helper",
+      private: "__helper",
+      floor: "math.floor",
+      text: "tostring",
+      method: "string.sub",
+    });
+    expect({
+      inline: returned("inline"),
+      captured: returned("captured", [{ kind: "value", value: 1 }]),
+      nested: returned("nested"),
+      localFunction: returned("localFunction"),
+      field: returned("field"),
+    }).toEqual({
+      inline: null,
+      captured: null,
+      nested: "nested.inner",
+      localFunction: "localFunction.lf",
+      field: null,
+    });
+    const list = globals.get("list");
+    expect(list?.kind === "table" ? vm.functionName(list.table) : "not a table").toBeNull();
+    const helped = globals.get("helped")!;
+    vm.reset(1);
+    expect(helped.kind === "function" ? vm.functionName(helped.function) : "not a function").toBeNull();
+  });
+
+  test("names a function a run file declares after the file", () => {
+    const files = [
+      {
+        uri: "file:///C:/proj/main.sd",
+        text: script("store g = nil", "store s = nil", "store c = nil", "scene start", '  run "helper"', "  Line.", "  done", "end"),
+      },
+      {
+        uri: "file:///C:/proj/helper.luau",
+        text: script(
+          "function greet()",
+          "  return 1",
+          "end",
+          "local function inner()",
+          "  return 2",
+          "end",
+          "local k = 10",
+          "local function cap()",
+          "  return k",
+          "end",
+          "g = greet",
+          "s = inner",
+          "c = cap",
+        ),
+      },
+    ];
+    const compiler = testCompiler();
+    compiler.configure({
+      files: files.map((file) => ({
+        uri: file.uri,
+        type: "script",
+        name: file.uri.split("/").pop()!.replace(/\.[^.]+$/, ""),
+        ext: file.uri.endsWith(".luau") ? "luau" : "sd",
+        text: file.text,
+        version: 1,
+        languageId: "sparkdown",
+      })) as never,
+    });
+    const { vm } = testVm(compiler.compile({ textDocument: { uri: files[0]!.uri } }).program.chunks!);
+    vm.run();
+    const names = Object.fromEntries(
+      vm.variables({ kind: "globals" })!.flatMap((variable) =>
+        ["g", "s", "c"].includes(variable.name) && variable.value.kind === "function"
+          ? [[variable.name, vm.functionName(variable.value.function)]]
+          : [],
+      ),
+    );
+    expect(names).toEqual({ g: "helper.greet", s: "helper.inner", c: "helper.cap" });
+  });
+
+  test("gives no name to a function a save carried after the program removed it", () => {
+    const { vm: saving } = vmOf(
+      script(
+        "store fn = helper",
+        "store cap = nil",
+        "store anon = nil",
+        "scene start",
+        "  & cap = makeCap(5)",
+        "  & anon = function() return 2 end",
+        "  Beat 1.",
+        "  Beat 2.",
+        "end",
+        "",
+        "function helper()",
+        "  return 1",
+        "end",
+        "",
+        "function makeCap(k)",
+        "  local function inner()",
+        "    return k",
+        "  end",
+        "  return inner",
+        "end",
+      ),
+    );
+    saving.run();
+    const saved = saving.toSave("");
+    if (!saved.ok) throw new Error(`toSave failed: ${saved.failure.kind}`);
+    const { vm } = vmOf(
+      script("store fn = nil", "store cap = nil", "store anon = nil", "scene start", "  Beat 1.", "  Beat 2.", "end"),
+    );
+    expect(vm.loadSave(saved.save).ok).toBe(true);
+    const names = Object.fromEntries(
+      vm.variables({ kind: "globals" })!.flatMap((variable) =>
+        ["fn", "cap", "anon"].includes(variable.name) && variable.value.kind === "function"
+          ? [[variable.name, vm.functionName(variable.value.function)]]
+          : [],
+      ),
+    );
+    expect(names).toEqual({ fn: null, cap: null, anon: null });
+  });
+
+  test("gives no name to a function, closure or flow reference an update removed", () => {
+    const initial = script(
+      "store fn = nil",
+      "store cap = nil",
+      "store where = nil",
+      "store spot = nil",
+      "store mark = nil",
+      "scene start",
+      "  & fn = helper",
+      "  & cap = makeCap(5)",
+      "  & where = -> side",
+      "  & spot = -> side.spot",
+      "  & mark = -> side.mark",
+      "  Beat 1.",
+      "  Beat 2.",
+      "end",
+      "",
+      "scene side",
+      "  branch spot",
+      "    Spot.",
+      "  end",
+      "  label mark",
+      "  Mark.",
+      "end",
+      "",
+      "function helper()",
+      "  return 1",
+      "end",
+      "",
+      "function makeCap(k)",
+      "  local function inner()",
+      "    return k",
+      "  end",
+      "  return inner",
+      "end",
+    );
+    const session = programSession(initial);
+    const { vm } = testVm(session.root);
+    vm.run();
+    const wanted = ["fn", "cap", "where", "spot", "mark"];
+    expect(functionNamesOf(vm, wanted)).toEqual({
+      fn: "helper",
+      cap: "makeCap.inner",
+      where: "-> side",
+      spot: "-> side.spot",
+      mark: "-> side.mark",
+    });
+    const snapshot = vm.capture("keyframe");
+    vm.setProgramRoot(
+      session.edit(
+        initial,
+        script(
+          "store fn = nil",
+          "store cap = nil",
+          "store where = nil",
+          "store spot = nil",
+          "store mark = nil",
+          "scene start",
+          "  Beat 1.",
+          "  Beat 2.",
+          "end",
+        ),
+      ),
+    );
+    expect(vm.restore(snapshot).ok).toBe(true);
+    expect(functionNamesOf(vm, wanted)).toEqual({ fn: null, cap: null, where: null, spot: null, mark: null });
+  });
+
+  test("returns a function or flow reference an update removed as a function from call and callTracked", () => {
+    const getters = ["function getFn()", "  return fn", "end", "", "function getWhere()", "  return where", "end"];
+    const kept = ["store fn = nil", "store where = nil", "scene start", "  Beat 1.", "  Beat 2.", "end", "", ...getters];
+    const initial = script(
+      "store fn = nil",
+      "store where = nil",
+      "scene start",
+      "  & fn = helper",
+      "  & where = -> side",
+      "  Beat 1.",
+      "  Beat 2.",
+      "end",
+      "",
+      "scene side",
+      "  Side.",
+      "end",
+      "",
+      "function helper()",
+      "  return 1",
+      "end",
+      "",
+      ...getters,
+    );
+    const session = programSession(initial);
+    const { vm } = testVm(session.root);
+    vm.run();
+    expect(vm.call("getWhere", [])).toMatchObject({ ok: true, values: ["-> side"] });
+    const snapshot = vm.capture("keyframe");
+    vm.setProgramRoot(session.edit(initial, script(...kept)));
+    expect(vm.restore(snapshot).ok).toBe(true);
+    const asFunction = { ok: true, values: [{ kind: "function", function: expect.any(Number) }] };
+    expect(vm.call("getFn", [])).toMatchObject({ ok: true, values: [null] });
+    expect(vm.callTracked("getFn", [])).toMatchObject(asFunction);
+    expect(vm.call("getWhere", [])).toMatchObject({ ok: true, values: [null] });
+    expect(vm.callTracked("getWhere", [])).toMatchObject(asFunction);
+  });
+
+  test("gives no name to a function of a run file an update stopped running", () => {
+    const main = (text: string, version: number) => ({
+      uri: "file:///C:/proj/main.sd",
+      type: "script",
+      name: "main",
+      ext: "sd",
+      text,
+      version,
+      languageId: "sparkdown",
+    });
+    const compiler = testCompiler();
+    compiler.configure({
+      files: [
+        main(script("store g = nil", "store c = nil", "scene start", '  run "helper"', "  Beat 1.", "  Beat 2.", "end"), 1),
+        {
+          uri: "file:///C:/proj/helper.luau",
+          type: "script",
+          name: "helper",
+          ext: "luau",
+          text: script("function greet()", "  return 1", "end", "local k = 10", "local function cap()", "  return k", "end", "g = greet", "c = cap"),
+          version: 1,
+          languageId: "sparkdown",
+        },
+      ] as never,
+    });
+    const { vm } = testVm(compiler.compile({ textDocument: { uri: "file:///C:/proj/main.sd" } }).program.chunks!);
+    vm.run();
+    expect(functionNamesOf(vm, ["g", "c"])).toEqual({ g: "helper.greet", c: "helper.cap" });
+    const snapshot = vm.capture("keyframe");
+    compiler.updateFile({
+      file: main(script("store g = nil", "store c = nil", "scene start", "  Beat 1.", "  Beat 2.", "end"), 2),
+    } as never);
+    vm.setProgramRoot(compiler.compile({ textDocument: { uri: "file:///C:/proj/main.sd" } }).program.chunks!);
+    expect(vm.restore(snapshot).ok).toBe(true);
+    expect(functionNamesOf(vm, ["g", "c"])).toEqual({ g: null, c: null });
   });
 });

@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
-import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
+import LayoutMotion, { namesLayoutTransition, type LayoutChanges } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
@@ -111,6 +111,18 @@ const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
 
 const SUBPIXEL_SLACK_PX = 0.5;
 
+const PAINT_ONLY_STYLES = new Set(["opacity", "visibility"]);
+
+const LAYOUT_NEUTRAL_METHODS = new Set<string>([
+  LayoutMotionMessage.method,
+  BeatMessage.method,
+  MotionBeginMessage.method,
+  MotionEndedMessage.method,
+  ObserveElementMessage.method,
+  UnobserveElementMessage.method,
+  StyleImagesMessage.method,
+]);
+
 const READER_SCROLL_SETTLE_MS = 200;
 
 const SCROLL_KEYS = new Map([
@@ -176,6 +188,30 @@ const HALTS_DRAWING_AHEAD = new Set([
 const INTERRUPTS_DRAWING_AHEAD = new Set(["ui/update", "ui/animate", "ui/presence", "ui/write-text"]);
 
 type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
+
+function showingMarks(counts: Map<string, number>, params: ShowingParams): [string, string | null][] {
+  for (const [name, change] of Object.entries(params.changes)) {
+    const count = (counts.get(name) ?? 0) + change;
+    if (count === 0) {
+      counts.delete(name);
+    } else {
+      counts.set(name, count);
+    }
+  }
+  const value = [...counts]
+    .filter(([, count]) => count > 0)
+    .map(([name]) => name)
+    .sort()
+    .join(" ");
+  const marks: [string, string | null][] = [[SHOWING_ATTRIBUTE, value || null]];
+  if (params.line) {
+    marks.push(
+      [LINE_VARIANT_ATTRIBUTE, params.line.variant || null],
+      [LINE_SPEAKER_ATTRIBUTE, params.line.speaker || null],
+    );
+  }
+  return marks;
+}
 
 interface Cutscene {
   element: HTMLElement;
@@ -1229,15 +1265,24 @@ export default class UIManager extends Manager {
     if (cached) {
       return cached;
     }
+    const found = this.findElement(id);
+    if (found) {
+      this._elements.set(id, found);
+    }
+    return found;
+  }
+
+  protected peekElement(id: string | null | undefined) {
+    return id ? (this._elements.get(id) ?? this.findElement(id)) : this.app.overlay;
+  }
+
+  protected findElement(id: string) {
     let found: HTMLElement | undefined;
     this.app.overlay?.querySelectorAll("*").forEach((node) => {
       if (!found && (node as any).__sdId === id) {
         found = node as HTMLElement;
       }
     });
-    if (found) {
-      this._elements.set(id, found);
-    }
     return found;
   }
 
@@ -1770,34 +1815,11 @@ export default class UIManager extends Manager {
   protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
     const counts = params.reset || !overlay.__sdShowing ? new Map<string, number>() : overlay.__sdShowing;
     overlay.__sdShowing = counts;
-    for (const [name, change] of Object.entries(params.changes)) {
-      const count = (counts.get(name) ?? 0) + change;
-      if (count === 0) {
-        counts.delete(name);
+    for (const [attribute, mark] of showingMarks(counts, params)) {
+      if (mark) {
+        overlay.setAttribute(attribute, mark);
       } else {
-        counts.set(name, count);
-      }
-    }
-    const value = [...counts]
-      .filter(([, count]) => count > 0)
-      .map(([name]) => name)
-      .sort()
-      .join(" ");
-    if (value) {
-      overlay.setAttribute(SHOWING_ATTRIBUTE, value);
-    } else {
-      overlay.removeAttribute(SHOWING_ATTRIBUTE);
-    }
-    if (params.line) {
-      for (const [attribute, mark] of [
-        [LINE_VARIANT_ATTRIBUTE, params.line.variant],
-        [LINE_SPEAKER_ATTRIBUTE, params.line.speaker],
-      ] as const) {
-        if (mark) {
-          overlay.setAttribute(attribute, mark);
-        } else {
-          overlay.removeAttribute(attribute);
-        }
+        overlay.removeAttribute(attribute);
       }
     }
   }
@@ -1863,14 +1885,124 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
+    let names: boolean | undefined;
+    const incoming = () =>
+      (names ??= ops.some((op) =>
+        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
+      ));
     return this._layoutMotion.measure(
       overlay,
-      () =>
-        ops.some((op) =>
-          namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-        ),
+      incoming,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
+      this.layoutChangesOf(params, ops, incoming),
     );
+  }
+
+  protected layoutChangesOf(
+    params: BeatParams,
+    ops: IMessage[],
+    incoming: () => boolean,
+  ): LayoutChanges | undefined {
+    const overlay = this.app.overlay as OverlayWithShowing | undefined;
+    const changed = new Set<Element>();
+    const add = (el: Element | null | undefined) => {
+      if (el) {
+        changed.add(el);
+      }
+    };
+    const made = new Set<string>();
+    const peek = (id: string | null | undefined) => (id && made.has(id) ? undefined : this.peekElement(id));
+    const points = new Map<Element, Element | null>();
+    const insert = (parent: Element, at: Element | null) => add(at ?? parent.lastElementChild ?? parent);
+    let showing = overlay?.__sdShowing;
+    const sheets = (el: Element | null | undefined) =>
+      el != null && (el.tagName === "STYLE" || el.querySelector("style") != null);
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      const p = (msg.params ?? {}) as any;
+      if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
+        (p.elements ? (p.elements as string[]).map((id) => peek(id)) : this.findTargetElements(p.target)).forEach(add);
+      } else if (UpdateElementMessage.type.isRequest(msg)) {
+        if (
+          p.content != undefined ||
+          p.attributes != undefined ||
+          Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
+        ) {
+          const element = peek(p.element);
+          if (element?.tagName === "STYLE" || (p.content != undefined && sheets(element))) {
+            return undefined;
+          }
+          add(element);
+        }
+      } else if (CreateElementMessage.type.isRequest(msg)) {
+        const existing = p.element ? this._elements.get(p.element) : undefined;
+        const type = String(p.type).toLowerCase();
+        if (type === "style" || existing?.tagName === "STYLE" || (existing && existing.tagName.toLowerCase() !== type && sheets(existing))) {
+          return undefined;
+        }
+        add(existing);
+        if (p.element && !existing) {
+          made.add(p.element);
+        }
+        const parent = peek(p.parent);
+        if (parent) {
+          const at = p.before
+            ? (peek(p.before) ?? null)
+            : points.has(parent)
+              ? points.get(parent)!
+              : (this._placeCursor.get(parent)?.nextElementSibling ?? (this._placeCursor.has(parent) ? null : parent.firstElementChild));
+          const placed = existing?.parentElement === parent && (p.before ? existing.nextElementSibling === at : existing === at);
+          if (!placed) {
+            insert(parent, at);
+            points.set(parent, at);
+          } else {
+            points.set(parent, existing!.nextElementSibling);
+          }
+        }
+      } else if (DestroyElementMessage.type.isRequest(msg)) {
+        const element = peek(p.element);
+        if (sheets(element)) {
+          return undefined;
+        }
+        add(element);
+      } else if (MoveElementMessage.type.isRequest(msg)) {
+        const element = peek(p.element);
+        add(element);
+        if (element?.parentElement) {
+          insert(element.parentElement, p.before ? (peek(p.before) ?? null) : null);
+        }
+      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
+        for (const effect of p.effects ?? []) {
+          add(peek(effect.element));
+        }
+      } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
+        const shown = (op as NotificationMessage).params as ShowingParams;
+        showing = new Map(shown.reset ? [] : (showing ?? []));
+        if (overlay && showingMarks(showing, shown).some(([attribute, value]) => overlay.getAttribute(attribute) !== value)) {
+          add(overlay);
+        }
+      } else if (msg.method.startsWith("ui/") && !LAYOUT_NEUTRAL_METHODS.has(msg.method)) {
+        return undefined;
+      }
+    }
+    for (const el of this._clearing) {
+      if (sheets(el)) {
+        return undefined;
+      }
+      add(el);
+    }
+    if (params.sweep && this._passBegun) {
+      for (const id of this._staleIds) {
+        const element = peek(id);
+        if (sheets(element)) {
+          return undefined;
+        }
+        add(element);
+      }
+      this._staleImageTargets.forEach(add);
+      this._staleTextTargets.forEach(add);
+    }
+    return incoming() ? undefined : { changed };
   }
 
   protected applyBeat(
