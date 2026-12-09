@@ -852,7 +852,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 ### A search goes on past finished lines
 
-**Decision:** a run with `stopAtBeats: false` does not stop when a line finishes, and the route planner's search runs pass it. The game's playback keeps the default, and so does `runAhead`, which reads each beat to tell whether a player would see it.
+**Decision:** a run with `stopAtBeats: false` does not stop when a line finishes, and the route planner's search runs pass it. The game's playback keeps the default, and so does `runAhead`, which reads each beat to tell whether a player would see it. A search run executes at most 16,385 instructions, so the planner checks its step budget and its clock between runs at least that often, and a run's `executed` list stays that short, however large the budget.
 
 **Reason:** a `beat` stop builds the line's plain text, styled text and tags and a copy of each display table, and a search reads none of them. Stopping at every line, a search of the benchmark fixture's 6061-step route made 759 runs and took about twice the time it took before the planner ran on this surface; going on past lines, it makes 3 runs and takes the time it took before.
 
