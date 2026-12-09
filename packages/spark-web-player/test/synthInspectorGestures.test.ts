@@ -5,7 +5,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { SynthEditor } from "../src/synth/SynthInspector";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import type { SynthPreviewState } from "../src/synth/SynthPreviewController";
-import type { SynthChange } from "../src/synth/synthFieldOperations";
+import type { DefinitionChange } from "../src/inspector/fieldOperations";
 
 const uri = "file:///main.sd";
 const range = { start: { line: 3, character: 0 }, end: { line: 5, character: 3 } };
@@ -47,7 +47,7 @@ function mount() {
     beginGesture: vi.fn(),
     draftValues: vi.fn(),
     cancelDraft: vi.fn(),
-    commit: vi.fn(async (_change: SynthChange) => true),
+    commit: vi.fn(async (_change: DefinitionChange) => true),
     restorable: () => undefined,
   } satisfies SynthEditor;
   container = document.createElement("div");

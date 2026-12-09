@@ -35,13 +35,13 @@ vi.mock("@impower/jsonrpc/src/browser/classes/Port1MessageConnection", () => ({
 }));
 
 const uri = "file://a/voices.sd";
-const point = { uri, line: 1, sourceVersion: 1 };
-const edits = () => f.wire.filter(m => m.method === "preview/editSynth").map(m => [m.connection, m.params]);
+const point = { type: "synth", uri, line: 1, sourceVersion: 1 };
+const edits = () => f.wire.filter(m => m.method === "preview/editDefinition").map(m => [m.connection, m.params]);
 async function setup() {
   const { default: PreviewGame } = await import("../../src/modules/spark-editor/components/preview-game/PreviewGame");
   const { Workspace } = await import("../../src/modules/spark-editor/workspace/Workspace");
   const { default: WorkspaceWindow } = await import("../../src/modules/spark-editor/workspace/WorkspaceWindow");
-  const { default: store, savedWorkspaceState, requestSynthPreview, takeRequestedSynthPreviews } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
+  const { default: store, savedWorkspaceState, requestDefinitionPreview, takeRequestedDefinitionPreviews } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
   const { WorkspaceConstants } = await import("../../src/modules/spark-editor/workspace/WorkspaceConstants");
   localStorage.clear();
   localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
@@ -56,10 +56,10 @@ async function setup() {
     await vi.waitFor(() => expect(f.replies[id]).toBeDefined(), { timeout: 12000 });
   };
   const unmount = () => act(async () => render(null, host));
-  return { store, requestSynthPreview, takeRequestedSynthPreviews, mount, unmount, cleanup: async () => {
+  return { store, requestDefinitionPreview, takeRequestedDefinitionPreviews, mount, unmount, cleanup: async () => {
     f.replies.forEach(reply => reply());
     await unmount();
-    host.remove(); f.win.dispose(); store.requestedSynthPreviews.value = [];
+    host.remove(); f.win.dispose(); store.requestedDefinitionPreviews.value = [];
   } };
 }
 
@@ -67,7 +67,7 @@ it("delivers the new mount's command to that mount when the first initialize rep
   const s = await setup();
   try {
     await s.mount(0); await s.unmount(); await s.mount(1);
-    await act(async () => s.requestSynthPreview(point));
+    await act(async () => s.requestDefinitionPreview(point));
     f.replies[0]!();
     await new Promise(resolve => setTimeout(resolve, 15));
     f.replies[1]!();
@@ -78,15 +78,15 @@ it("delivers the new mount's command to that mount when the first initialize rep
 
 it("forgets only the deleted script when its URI is reused before the preview's first initialization", async () => {
   const s = await setup();
-  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const kept = { type: "synth", uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
   try {
-    s.requestSynthPreview(point);
-    s.requestSynthPreview(kept);
+    s.requestDefinitionPreview(point);
+    s.requestDefinitionPreview(kept);
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Deleted }] }));
     f.files[uri] = { uri, text: "define oboe as synth with\n  volume = 1\nend\n", version: 1 };
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Created }] }));
-    const oboe = { uri, line: 0, sourceVersion: 1 };
-    s.requestSynthPreview(oboe);
+    const oboe = { type: "synth", uri, line: 0, sourceVersion: 1 };
+    s.requestDefinitionPreview(oboe);
     await s.mount(0);
     f.replies[0]!();
     await vi.waitFor(() => expect(edits().length).toBeGreaterThan(1));
@@ -97,35 +97,35 @@ it("forgets only the deleted script when its URI is reused before the preview's 
 it("keeps a queued point through a save of its open script and drops it once the script is closed or replaced while closed", async () => {
   const s = await setup();
   const voices = "file://a/voices.sd";
-  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
-  const queued = { uri: voices, line: 1, sourceVersion: 1 };
+  const kept = { type: "synth", uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const queued = { type: "synth", uri: voices, line: 1, sourceVersion: 1 };
   const changed = () => sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri: voices, type: FileChangeType.Changed }] }));
   try {
     sendProtocolMessage(DidOpenTextDocumentMessage.type.notification({ textDocument: { uri: voices, text: "", languageId: "sparkdown", version: 1 } }));
-    s.requestSynthPreview(queued);
+    s.requestDefinitionPreview(queued);
     changed();
-    expect(s.takeRequestedSynthPreviews()).toEqual([queued]);
-    s.requestSynthPreview(queued);
-    s.requestSynthPreview(kept);
+    expect(s.takeRequestedDefinitionPreviews()).toEqual([queued]);
+    s.requestDefinitionPreview(queued);
+    s.requestDefinitionPreview(kept);
     sendProtocolMessage(DidCloseTextDocumentMessage.type.notification({ textDocument: { uri: voices } }));
-    expect(s.takeRequestedSynthPreviews()).toEqual([kept]);
-    s.requestSynthPreview(queued);
-    s.requestSynthPreview(kept);
+    expect(s.takeRequestedDefinitionPreviews()).toEqual([kept]);
+    s.requestDefinitionPreview(queued);
+    s.requestDefinitionPreview(kept);
     changed();
-    expect(s.takeRequestedSynthPreviews()).toEqual([kept]);
+    expect(s.takeRequestedDefinitionPreviews()).toEqual([kept]);
   } finally { await s.cleanup(); }
 }, 30000);
 
 it("forgets a renamed script's queued command and delivers one made in the renamed script", async () => {
   const s = await setup();
   const renamed = "file://a/renamed.sd";
-  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const kept = { type: "synth", uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
   try {
-    s.requestSynthPreview(point);
-    s.requestSynthPreview(kept);
+    s.requestDefinitionPreview(point);
+    s.requestDefinitionPreview(kept);
     sendProtocolMessage(DidRenameFilesMessage.type.notification({ files: [{ oldUri: uri, newUri: renamed }] }));
-    const moved = { uri: renamed, line: 1, sourceVersion: 1 };
-    s.requestSynthPreview(moved);
+    const moved = { type: "synth", uri: renamed, line: 1, sourceVersion: 1 };
+    s.requestDefinitionPreview(moved);
     await s.mount(0);
     f.replies[0]!();
     await vi.waitFor(() => expect(edits().length).toBeGreaterThan(1));

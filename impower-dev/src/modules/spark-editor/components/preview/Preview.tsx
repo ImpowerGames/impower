@@ -81,7 +81,7 @@ export default function Preview(_props: PreviewProps) {
         <PreviewGame visible={!inStrip && playsGame(mode) && !workspace.debugSession.value.stopped} />
       </div>
       {stageMode === "screenplay" ? <PreviewScreenplay /> : null}
-      {inStrip ? null : <PreviewStatuses mode={mode} inline={workspace.previewInspectingSynth.value} />}
+      {inStrip ? null : <PreviewStatuses mode={mode} inline={workspace.previewInspectingDefinition.value} />}
     </>
   );
 

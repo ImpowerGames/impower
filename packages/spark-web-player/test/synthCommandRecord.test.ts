@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SynthPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import type { SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import type { DefinitionPreviewPoint } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import type { SynthLookupResult } from "@impower/sparkdown/src/compiler/utils/synthInspection";
 import type { RenderSynthResult } from "../src/main/workers/messages/RenderSynthMessage";
-import { SynthPreviewController, type SynthCommandView, type SynthSelectionResult } from "../src/synth/SynthPreviewController";
+import type { DefinitionCommandView, DefinitionSelectionResult } from "../src/inspector/DefinitionPreviewController";
+import { SynthPreviewController } from "../src/synth/SynthPreviewController";
 
 const MAIN = "file:///main.sd";
 const PALETTE = "file:///palette.sd";
 const audio: RenderSynthResult = { samples: Float32Array.of(0, 0.25, 0), sampleRate: 48_000, envelope: [0, 1, 0], pitch: [440, 440] };
-const target = (point: SynthPreviewPoint, name: string) => ({
+const target = (point: DefinitionPreviewPoint, name: string) => ({
   uri: point.uri,
   line: point.line,
   name,
@@ -21,7 +22,7 @@ const flush = async () => {
 };
 
 const open = () => {
-  const lookups: { point: SynthPreviewPoint; resolve: (result: SynthLookupResult) => void }[] = [];
+  const lookups: { point: DefinitionPreviewPoint; resolve: (result: SynthLookupResult) => void }[] = [];
   const versions = new Map([[MAIN, 1], [PALETTE, 1]]);
   const generations = new Map<string, number>();
   const resume = vi.fn();
@@ -37,7 +38,7 @@ const open = () => {
   });
   const order: number[] = [];
   const command = (line: number, uri = MAIN, sourceVersion = versions.get(uri)) => {
-    let outcome: SynthSelectionResult | "unsettled" = "unsettled";
+    let outcome: DefinitionSelectionResult | "unsettled" = "unsettled";
     const settled = controller.select({ uri, line, sourceVersion }, true).then((result) => {
       outcome = result;
       order.push(line);
@@ -68,7 +69,7 @@ const open = () => {
 };
 
 type Fixture = ReturnType<typeof open>;
-type Pending = { name: string; enter(f: Fixture, record: SynthCommandView): Promise<void> };
+type Pending = { name: string; enter(f: Fixture, record: DefinitionCommandView): Promise<void> };
 
 const states: Pending[] = [
   { name: "awaiting its lookup", async enter() {} },

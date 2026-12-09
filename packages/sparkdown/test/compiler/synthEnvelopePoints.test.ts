@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import {
   defineNodeAt,
-  planSynthEdits,
-  synthFieldSources,
-  synthNumberFields,
-  type SynthOperation,
-} from "../../src/compiler/utils/synthFieldSources";
+  planDefinitionEdits,
+  definitionFieldSources,
+  type FieldOperation,
+} from "../../src/compiler/utils/definitionFieldSources";
+import { synthNumberFields } from "../../src/compiler/utils/synthFieldSources";
 
 const uri = "file:///synth.sd";
 
@@ -22,9 +22,9 @@ const open = (text: string) => {
   return { document: registry.get(uri)!, tree: registry.tree(uri)! };
 };
 
-const edit = (text: string, operations: SynthOperation[], line = 0) => {
+const edit = (text: string, operations: FieldOperation[], line = 0) => {
   const { document, tree } = open(text);
-  const result = planSynthEdits(document, defineNodeAt(tree, document, line)!, operations);
+  const result = planDefinitionEdits(document, defineNodeAt(tree, document, line)!, operations, "synth");
   if ("refused" in result) return result;
   const edits = [...result.edits].sort((a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start));
   let out = text;
@@ -39,7 +39,7 @@ const pointLine = (time: string, level: string) => `      { time = ${time}, leve
 describe("envelope point records", () => {
   it("maps each of Typewriter's ten points to its own time and level literals", () => {
     const { document, tree } = open(typewriter);
-    const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+    const sources = definitionFieldSources(document, defineNodeAt(tree, document, 0)!);
     expect(sources["envelope.points"]).toMatchObject({ kind: "list" });
     const pairs = Array.from({ length: 10 }, (_, index) => [
       document.getText(sources[`envelope.points.${index}.time`]!.range),
@@ -152,7 +152,7 @@ end
       count: 1,
     });
     const { document, tree } = open((result as { text: string }).text);
-    const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+    const sources = definitionFieldSources(document, defineNodeAt(tree, document, 0)!);
     expect(sources["envelope.points.0.time"]).toMatchObject({ kind: "literal", value: 0.0451234567891234 });
     expect(sources[`envelope.points.0.label${bell}`]).toMatchObject({ kind: "literal", value: `a"b${bell}` });
   });
@@ -163,7 +163,7 @@ end
   envelope = { points = { { time = 0, level = 1 }, ${tail} } }
 end
 `);
-      const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+      const sources = definitionFieldSources(document, defineNodeAt(tree, document, 0)!);
       expect(sources["envelope.points"]).toMatchObject({ kind: "expression" });
       expect(sources["envelope.points.0"]).toBeUndefined();
     }

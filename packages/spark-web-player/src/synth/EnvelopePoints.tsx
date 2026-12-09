@@ -1,5 +1,5 @@
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
-import type { SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import type { FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   addEnvelopePoint,
@@ -11,10 +11,10 @@ import {
   type EnvelopePoint,
   type PointKey,
 } from "./envelopePointOperations";
-import { calculatedNote, sourceOf, useChange } from "./fieldSources";
-import { RecordList, type RecordColumn } from "./RecordList";
+import { calculatedNote, sourceOf, useChange } from "../inspector/fieldSources";
+import { RecordList, type RecordColumn } from "../inspector/RecordList";
 import type { SynthEditor } from "./SynthInspector";
-import { valueAt, type SynthChange } from "./synthFieldOperations";
+import { valueAt, type DefinitionChange } from "../inspector/fieldOperations";
 
 interface PointColumn extends RecordColumn {
   key: PointKey;
@@ -107,7 +107,7 @@ type Landed =
   | { kind: "set"; index: number; key: PointKey; value: number };
 
 interface PointCommit {
-  change: SynthChange;
+  change: DefinitionChange;
   focus?: { index?: number };
   landed?: Landed;
 }
@@ -149,7 +149,7 @@ export function EnvelopePoints({
   onToggle,
 }: {
   shown: Record<string, unknown>;
-  fields: SynthFieldSources | undefined;
+  fields: FieldSources | undefined;
   editable: boolean;
   editor: SynthEditor;
   active?: number;

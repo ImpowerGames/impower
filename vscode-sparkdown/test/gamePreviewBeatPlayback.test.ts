@@ -188,7 +188,7 @@ describe("the Game Preview's beat playback settings", () => {
     state.activeTextEditor = caretAt(8);
     state.settings[FOLLOWS_CURSOR] = true;
     preview.manager.notifyConfiguredWorkspace();
-    expect(preview.posted.findLast((message) => message.method === "preview/configureSynth")?.params)
+    expect(preview.posted.findLast((message) => message.method === "preview/configureInspector")?.params)
       .toMatchObject({ followsCursor: true, caret: { uri, line: 8 } });
   });
 
