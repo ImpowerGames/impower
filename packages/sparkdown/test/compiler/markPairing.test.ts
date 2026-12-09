@@ -297,6 +297,15 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
   });
 
+  test.each([
+    ["It is \\-5 degrees", "It is -5 degrees"],
+    ["A :\\-) smile", "A :-) smile"],
+    ["INT.\\/EXT. INTERCUT", "INT./EXT. INTERCUT"],
+    ["Visit http:\\//example.com now", "Visit http://example.com now"],
+  ])("an escaped mark shows as itself and opens no span: %s", async (line, reading) => {
+    expect(await readings(line)).toEqual(both(reading));
+  });
+
   test("a run of exactly the opener's length closes it", async () => {
     expect(await readings("A **a* b** c")).toEqual(both("A [bold: a* b] c"));
   });

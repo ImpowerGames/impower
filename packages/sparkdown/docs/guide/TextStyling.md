@@ -28,7 +28,7 @@ end
 
 ## 23.2 Where a mark opens and closes
 
-A mark opens a span where no letter or digit stands right before it and a word, not a space, follows it. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine: `"*qualms*"`, `/Moonlight/.` and `_BANG_!` are all styled.
+A mark opens a span where no letter or digit stands right before it and a word or number, not a space, follows it. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine: `"*qualms*"`, `/Moonlight/.` and `_BANG_!` are all styled.
 
 These stay as plain text:
 
@@ -50,7 +50,7 @@ end
 
 A span of one mark does not open inside another of the same mark, so the first closing mark closes it: `*a *b* c*` shows `a *b` in bold and then ` c*`.
 
-To show a mark as itself where it would open a span, write a `\` before it: `:\-)` keeps its dash, and `INT.\/EXT.` keeps its slash. A web address such as `http://example.com` needs one too (`http:\//example.com`), since the `//` there opens an italic span.
+To show a mark as itself where it would open a span, write a `\` before it: `:\-)` keeps its dash, `It is \-5 degrees` keeps its minus sign rather than striking through `5 degrees`, and `INT.\/EXT.` keeps its slash. A web address such as `http://example.com` needs one too (`http:\//example.com`), since the `//` there opens an italic span.
 
 ## 23.3 Tags
 
