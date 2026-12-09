@@ -450,21 +450,24 @@ function guarded(root, action, { work, retry = work, recovery = retry,
     try { identity = publishOwned(root, guard, checkAttempt, cleanupDeadline); break; }
     catch (error) {
       if (error === contention || error.guardDeadlineExpired) throw error;
-      let owner;
+      let owner, ownerFailure;
       if (error.code === "EEXIST" && recovery) {
         try {
           const held = judge(root, guard, identify, admitting, cleanupDeadline, recovery);
           owner = held?.owner;
+          ownerFailure = held?.ownerFailure;
           if (held?.abandoned && recoverAbandonedGuard(root, guard, identify, admitting, recovery, cleanupDeadline) && !recovery.expired()) continue;
         }
         catch (recoveryError) { error = recoveryError; }
       }
-      if (error.reservationRetryUnsafe) throw error;
+      if (error.reservationRetryUnsafe || error.guardOwnerLookupFailed) throw error;
       if (error.reservationFilesBusy) {
         contention = error;
       } else if (error.code === "EEXIST") {
         const holder = owner ? `; recorded guard owner PID ${owner.pid}, start ${owner.start}` : "";
-        contention = Object.assign(new Error(`Reservation transaction unavailable at ${guard}: ${error.message}${holder}`), { guardHeld: true });
+        const inspection = ownerFailure ? `; owner inspection failed: ${ownerFailure.message}` : "";
+        contention = Object.assign(new Error(`Reservation transaction unavailable at ${guard}: ${error.message}${holder}${inspection}`,
+          { cause: ownerFailure }), { guardHeld: true });
       } else if (transientFileError(error)) {
         contention = admissionFailure(root, error, cleanupDeadline, work);
         if (!contention.reservationFilesBusy) throw contention;
@@ -563,9 +566,15 @@ const claimDepth = 4;
 
 function recoveryFailure(root, error, admitting, deadline, work) {
   if (!admitting || process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code)) return error;
-  const failure = admissionFailure(root, error, deadline, work);
-  if (failure !== error) failure.cause ??= error;
-  return failure;
+  try {
+    const failure = admissionFailure(root, error, deadline, work);
+    if (failure !== error) failure.cause ??= error;
+    return failure;
+  } catch (probeError) {
+    throw Object.assign(new AggregateError([error, probeError],
+      `Recovery and writability probe failed at ${root}: ${error.message}; ${probeError.message}`, { cause: error }),
+      { reservationRetryUnsafe: true });
+  }
 }
 
 function judge(root, file, identify, admitting, deadline, work) {
@@ -586,7 +595,9 @@ function judge(root, file, identify, admitting, deadline, work) {
   try { return { identity, owner, abandoned: !same(owner, observe(() => identify(owner.pid))) }; }
   catch (error) {
     if (error === observationExpired) return { identity, owner, abandoned: false };
-    throw error;
+    if (typeof error?.code !== "string") return { identity, owner, abandoned: false, ownerFailure: error };
+    throw Object.assign(new Error(`Reservation transaction unavailable at ${file}: ${error.message}`, { cause: error }),
+      { guardOwnerLookupFailed: true });
   }
 }
 

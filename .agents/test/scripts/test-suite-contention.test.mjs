@@ -165,10 +165,10 @@ await check("zero-wait memory refusal does not invent a queue position", async (
   assert.deepEqual(fs.readdirSync(root), []);
 });
 
-for (const observation of ["read", "identity"]) await check(`a hard guard ${observation} error remains visible`, () => withReservationClock(async () => {
-  const root = path.join(scratch, `hard-guard-${observation}`), config = options(root);
+for (const [observation, code] of [["read", "EIO"], ["identity", "EIO"], ["identity", "EACCES"]]) await check(`a hard guard ${observation} error remains visible (${code})`, () => withReservationClock(async () => {
+  const root = path.join(scratch, `hard-guard-${observation}-${code}`), config = options(root);
   const guard = path.join(root, "guard.json"), guardOwner = { pid: 800001, start: "live guard" };
-  const bytes = JSON.stringify({ owner: guardOwner }), refused = fault("EIO");
+  const bytes = JSON.stringify({ owner: guardOwner }), refused = fault(code);
   fs.mkdirSync(root);
   fs.writeFileSync(guard, bytes);
   const open = fs.openSync, readFile = fs.readFileSync;
@@ -190,10 +190,25 @@ for (const observation of ["read", "identity"]) await check(`a hard guard ${obse
         return guardOwner;
       },
       census: () => assert.fail("failed guard inspection must prevent census"),
-    }), error => error.cause === refused && /EIO/.test(error.message));
+    }), error => error.cause === refused && error.message.includes(code));
     assert.equal(attempts, 1);
     assert.equal(readFile(guard, "utf8"), bytes);
   } finally { fs.openSync = open; fs.readFileSync = readFile; }
+}));
+
+await check("an unavailable process table keeps the guard held and retains the cause", () => withReservationClock(async () => {
+  const root = path.join(scratch, "unavailable-guard-owner"), config = options(root);
+  const guard = path.join(root, "guard.json"), guardOwner = { pid: 800001, start: "held guard" };
+  const bytes = JSON.stringify({ owner: guardOwner }), unavailable = new Error("process table unreadable");
+  fs.mkdirSync(root);
+  fs.writeFileSync(guard, bytes);
+  try {
+    assert.throws(() => acquire("unavailable identity", { ...config,
+      identify: pid => { if (pid === guardOwner.pid) throw unavailable; return config.identify(pid); },
+    }), error => error.guardHeld === true && error.cause === unavailable && /process table unreadable/.test(error.message));
+    assert.deepEqual(fs.readdirSync(root), ["guard.json"]);
+    assert.equal(fs.readFileSync(guard, "utf8"), bytes);
+  } finally { fs.unlinkSync(guard); }
 }));
 
 await check("release leaves the owned slot when a retirement retry would reach expiry", () => {
@@ -734,6 +749,42 @@ await check("failed claim cleanup keeps the original guard recovery error", () =
     assert.deepEqual(read(claim).owner, owner);
   } finally { fs.renameSync = rename; fs.unlinkSync = unlink; }
 }));
+
+if (process.platform === "win32") for (const failClaim of [false, true]) {
+  await check(`failed sharing-probe cleanup preserves the rename cause (claim cleanup fails: ${failClaim})`, () => withReservationClock(async () => {
+    const root = path.join(scratch, `sharing-probe-cleanup-${failClaim}`), config = options(root);
+    fs.mkdirSync(root);
+    const guard = path.join(root, "guard.json"), claim = path.join(root, "guard-recovery.json");
+    const bytes = JSON.stringify({ owner: { pid: 800001, start: "abandoned guard" } });
+    fs.writeFileSync(guard, bytes);
+    const rename = fs.renameSync, unlink = fs.unlinkSync;
+    const sharing = fault("EBUSY"), probeCleanup = fault("EIO"), claimCleanup = fault("EPERM");
+    let attempts = 0, probe;
+    fs.renameSync = (from, to) => {
+      if (from === guard) { attempts++; throw sharing; }
+      return rename(from, to);
+    };
+    fs.unlinkSync = file => {
+      if (path.basename(file).startsWith("write-probe-")) { probe = file; throw probeCleanup; }
+      if (failClaim && file === claim) throw claimCleanup;
+      return unlink(file);
+    };
+    try {
+      await assert.rejects(acquireWaiting("probe cleanup", { ...config, waitMs: 80 }), error => {
+        assert.equal(error.reservationRetryUnsafe, true);
+        const failedProbe = failClaim ? error.cause : error;
+        assert.equal(failedProbe.cause, sharing);
+        assert.deepEqual(failedProbe.errors, [sharing, probeCleanup]);
+        if (failClaim) assert.deepEqual(error.errors, [failedProbe, claimCleanup]);
+        return true;
+      });
+      assert.equal(attempts, 1);
+      assert.equal(fs.readFileSync(guard, "utf8"), bytes);
+      assert.equal(fs.existsSync(claim), failClaim);
+      assert.ok(fs.existsSync(probe));
+    } finally { fs.renameSync = rename; fs.unlinkSync = unlink; }
+  }));
+}
 
 await check("cleanup and release preserve replacement guard and reservation owners", () => withReservationClock(async () => {
   const root = path.join(scratch, "cleanup-replacement");fs.mkdirSync(root);
