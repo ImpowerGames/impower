@@ -10,9 +10,10 @@ import {
   type AbstractValue,
   NullValue,
   ObjectValue,
-  type SymbolValue,
+  SymbolValue,
   VariablePointerValue,
 } from "../../runtime/Value";
+import { stdLibMarkerName } from "../../runtime/StdLibMarker";
 import type { VariableBinding } from "../../runtime/VariablesState";
 import type {
   Argument,
@@ -115,7 +116,7 @@ import {
   placeStatement,
   statementSave,
 } from "../ProgramSave";
-import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
+import { ANONYMOUS_FUNCTION_LABEL, SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
 import {
   applyStartPreset,
   bindStartArguments,
@@ -960,6 +961,28 @@ export class StoryVm implements Vm {
 
   variables(scope: VariableScope): readonly Variable[] | null {
     return this.operate(() => variablesOf(this._story, scope, this._refs));
+  }
+
+  functionName(fn: number): string | null {
+    return this.operate(() => {
+      const target = this._refs.storyFunction(fn);
+      const closure = target instanceof ObjectValue;
+      const runs = closure ? target.value?.get("__closure_fn") : target;
+      if (runs instanceof SymbolValue) {
+        if (!this._story.NamesSymbol(runs.ref)) {
+          return null;
+        }
+        const label = this._story.FunctionLabel(runs.ref);
+        if (label.split(".").includes(ANONYMOUS_FUNCTION_LABEL)) {
+          return null;
+        }
+        if (this.namesFunction(runs)) {
+          return label;
+        }
+        return closure ? null : `-> ${label}`;
+      }
+      return target ? stdLibMarkerName(target) : null;
+    });
   }
 
   setVariable(
