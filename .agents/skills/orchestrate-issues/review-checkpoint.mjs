@@ -228,8 +228,8 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
   if (range && !range.ancestor) blockers.push(`the reviewed head ${state.reviewedHead} is not an ancestor of ${pull.head}; the history was rewritten`);
   const decisions = restore(comments, { trusted, record, pr });
   const violations = audit(state, decisions);
-  const uncovered = uncoveredRounds(state, decisions);
-  const rest = violations.filter((v) => !uncovered.some((u) => u.text === v));
+  const ratifiable = uncoveredRounds(state, decisions).filter((u) => u.round > FIRST_CHECKPOINT_ROUND && u.round <= MAX_REVIEW_ROUNDS);
+  const rest = violations.filter((v) => !ratifiable.some((u) => u.text === v));
   const extension = decisions.filter((d) => d.trusted && d.kind === "extend").at(-1);
   return {
     pr, head: pull.head, branch: pull.branch, completedRound: state.completedRound, startedRound: state.startedRound, limit: Math.max(FIRST_CHECKPOINT_ROUND, extension?.limit ?? 0),
@@ -238,7 +238,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     decisions: decisions.map(({ id, kind, round, head, comment, trusted: t, malformed }) => ({ id, kind, round, head, comment, trusted: t, ...(malformed && { malformed }) })),
     inForce: inForceOf(decisions),
     audit: violations, blockers: floor ? [...blockers, floor] : blockers, due: !floor && !blockers.length && !violations.length, acceptanceDue: !blockers.length && !violations.length,
-    ratifiable: uncovered.length ? { rounds: [...new Set(uncovered.map((u) => u.round))].sort((a, b) => a - b), due: !floor && !blockers.length && !rest.length, acceptanceDue: !blockers.length && !rest.length } : null,
+    ratifiable: ratifiable.length ? { rounds: [...new Set(ratifiable.map((u) => u.round))].sort((a, b) => a - b), due: !floor && !blockers.length && !rest.length, acceptanceDue: !blockers.length && !rest.length } : null,
   };
 }
 

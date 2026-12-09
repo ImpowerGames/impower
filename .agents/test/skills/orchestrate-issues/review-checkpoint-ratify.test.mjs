@@ -38,6 +38,13 @@ assert.ok(violations.some((v) => /round-6\/plan\.json sets reviewRoundLimit 6/.t
 assert.equal(violations.length, 4, violations.join("\n"));
 assert.deepEqual([...new Set(rc.uncoveredRounds(state, restored).map((u) => u.round))], [6, 7], "the uncovered launches and their plans name rounds 6 and 7");
 
+const evidenceOf = (roundState) => rc.checkpointEvidence({ pr: 500, state: { ...roundState, completedRound: 7, reviewedHead: head, plannedReviewers: ["undirected"], reports: [], blockers: [], roundsSeen: [1, 2, 3, 4, 5, 6, 7] }, pull: { state: "OPEN", head, branch: "fix/42-thing", checks: [] }, comments, git: { range: () => null }, trusted: ["local_coord"], ci: false });
+assert.deepEqual(evidenceOf(state).ratifiable, { rounds: [6, 7], due: true, acceptanceDue: true }, "the evidence offers rounds 6 and 7 for ratification");
+const lowPlan = { ...state, plans: [...state.plans, { file: "implement/plan.json", round: 0, limit: 6, authorization: "the writer's own words" }] };
+const low = evidenceOf(lowPlan);
+assert.deepEqual(low.ratifiable, { rounds: [6, 7], due: false, acceptanceDue: false }, "a plan with no review round past 3 is never offered for ratification, and its violation still holds the checkpoint");
+assert.ok(low.audit.some((v) => /implement\/plan\.json sets reviewRoundLimit 6/.test(v)), low.audit.join("\n"));
+
 const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "review-checkpoint-ratify-")));
 console.log(`scratch: ${tmp}`);
 try {
