@@ -350,6 +350,50 @@ MIA [receive]: four
     expect(reserved(h)).toEqual([]);
     expect(mountOf(h).entries.map((view: any) => Boolean(view.reserved))).toEqual([false, false, false]);
   });
+
+  test("a line that continues the pending line keeps it pending, and its one entry holds both parts", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: on my .. >
+SAM [send]: .. way >
+MIA [receive]: three
+`,
+      ),
+    );
+    await tickUntil(h, "on my");
+    await finishThenPress(h);
+    await tickUntil(h, "on my way");
+    expect(entries(h)).toEqual(["one"]);
+    await finishThenPress(h);
+    await tickUntil(h, "three");
+    expect(started(h)).toEqual(["one", "on my way", "three"]);
+    const ids = h.game.module.ui.streams.entries("phone").map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test("two `#add=after` lines in a row each join when the line after them starts", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: first >
+SAM [send]: second >
+MIA [receive]: three
+`,
+      ),
+    );
+    await tickUntil(h, "first");
+    await finishThenPress(h);
+    await tickUntil(h, "second");
+    expect(started(h)).toEqual(["one", "first"]);
+    await finishThenPress(h);
+    await tickUntil(h, "three");
+    expect(started(h)).toEqual(["one", "first", "second", "three"]);
+  });
 });
 
 describe("a checkpoint, a step back and the preview with `#add=after` entries (I-3171)", () => {
