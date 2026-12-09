@@ -10840,7 +10840,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             };
           });
           const adds = taken.some((line) => line.adds || line.joins);
-          const member = adds || taken.some((line) => line.entry !== undefined);
+          const entered = taken.some((line) => line.entry !== undefined);
+          const member = adds || entered;
           const previous = this.runOf(layout);
           const repeated = nodes.some(
             (_, index) => states[streamKey(layout, index)]?.beat === beat,
@@ -10848,7 +10849,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const settings = streamSettings($._game, layout);
           const turns =
             settings.clear === "run" &&
-            (!previous || Boolean(previous.ends) || Boolean(previous.unturned));
+            (!previous || Boolean(previous.ends) || Boolean(previous.unturned) || !entered);
           const clears = restarted || (turns && adds);
           const carry = clears ? settings.carry : undefined;
           const kept =
@@ -11747,10 +11748,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return false;
         }
         const settings = streamSettings($._game, at.layout);
-        const previous = this.runOf(at.layout);
-        const turns =
-          settings.clear === "run" &&
-          (!previous || Boolean(previous.ends) || Boolean(previous.unturned));
+        const turns = settings.clear === "run";
         this.recordStream(
           stream,
           node,
@@ -11803,12 +11801,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const moving = $.moving();
         const kept = new Map(stream.entries.map((shown) => [shown.id, shown]));
         const stays: StreamEntryView[] = [];
+        const carried: StreamEntryView[] = [];
         const leaving = mount.entries.flatMap((view, index) => {
           const id = Number(mount.rendered[index]?.split(":", 2)[1]);
           const shown = kept.get(id);
           if (shown && shown.id !== entry.id) {
             if (shown.carried) {
-              this.mark(view, "data-carried", "");
+              carried.push(view);
             }
             stays.push(view);
             return [];
@@ -11822,12 +11821,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           mount.rendered.length,
           ...stream.entries.map((shown) => this.signatureOf(stream, shown)),
         );
-        this.write(mount, mount.entries.length - 1, entry, { complete: true });
-        if (mount.latest) {
-          this.mark(mount.latest, "data-latest", null);
-        }
-        this.mark(view, "data-latest", "");
-        mount.latest = view;
         const roots = $.collectNodes(view.group);
         const waits = leaving.length > 0 && moving;
         for (const root of roots) {
@@ -11836,13 +11829,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             ...(moving && $.styled("show") ? { attributes: $.presenceMark(root, true) } : {}),
           });
         }
+        this.write(mount, mount.entries.length - 1, entry, { complete: true });
+        if (mount.latest) {
+          this.mark(mount.latest, "data-latest", null);
+        }
+        this.mark(view, "data-latest", "");
+        mount.latest = view;
         const arrive = () => {
           for (const root of leaving) {
             $.destroyElement(root);
           }
+          for (const stay of carried) {
+            this.mark(stay, "data-carried", "");
+          }
           if (waits) {
             for (const root of roots) {
               $.updateElement(root, { style: { display: null } });
+            }
+            if ($.transitionsLayout()) {
+              $.flushUIBatch();
+              void $.emitSettled(LayoutMotionMessage.type.request({}));
             }
           }
           return moving && $.styled("show") ? $.present(roots, "show", undefined, null) : undefined;
@@ -11851,7 +11857,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           leaving.length > 0 && moving && $.styled("hide")
             ? $.present(leaving, "hide", undefined, null)
             : undefined;
-        return left ? left.then(arrive) : arrive();
+        return left
+          ? left.then((ended) => (ended.size > 0 ? arrive() : undefined))
+          : arrive();
       }
 
       retime(from: number, to: number): void {

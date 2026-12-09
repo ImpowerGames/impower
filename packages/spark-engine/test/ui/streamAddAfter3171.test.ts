@@ -1182,3 +1182,148 @@ Sam puts the phone away.
     expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
   });
 });
+
+describe("the close and story-end joins after review round 2 (I-3171)", () => {
+  const answer = (h: Harness, messages: any[]) => {
+    for (const message of messages) {
+      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
+    }
+  };
+  const outgoingShows = (h: Harness) =>
+    sent(h).filter(
+      (m) =>
+        m?.method === "ui/presence" &&
+        m.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
+    );
+
+  test("a click that settles a `clear = run` close while the old page hides sends nothing for the removed elements afterwards", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const old = rootIdsOf(h, "one");
+    await pressHeld(h);
+    const leaves = presenceOf(h, "hide", old);
+    expect(leaves).toHaveLength(1);
+    await pressHeld(h);
+    const before = sent(h).length;
+    answer(h, leaves);
+    await flushMicrotasks(100);
+    const after = sent(h).slice(before);
+    expect(after.filter((m) => m?.method === "ui/presence")).toEqual([]);
+    expect(after.filter((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toEqual([]);
+  });
+
+  test.each([
+    ["a close", "[[close phone]]\nSam puts the phone away."],
+    ["the story's end", ""],
+    ["narration", "Sam sighs.\nMIA [receive]: later >"],
+  ])("with `clear = run` a reply with no `>` that joins at %s joins a fresh page", async (_, after) => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it.
+${after}
+`,
+      ),
+    );
+    await tickUntil(h, "Got it.");
+    const old: string[] = rootIdsOf(h, "one");
+    expect(old).toHaveLength(1);
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    if (after.startsWith("[[close")) {
+      expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
+    } else {
+      expect(h.game.module.ui.streams.entries("phone").map(textOf)).toEqual(["Got it."]);
+    }
+  });
+
+  test("with `clear = run` the story's end hides the new entry and marks its initial look before writing its words", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    const bubble = mountOf(h).entries.at(-1);
+    const ids: string[] = ui(h).collectNodes(bubble.group).map((root: any) => root.id);
+    const messages = sent(h);
+    const hidden = messages.findIndex(
+      (m) =>
+        (m?.method === "ui/create" || m?.method === "ui/update") &&
+        ids.includes(m.params?.element) &&
+        m.params?.style?.display === "none",
+    );
+    const written = messages.findIndex(
+      (m) => m?.method === "ui/write-text" && !m.params?.held && (m.params?.elements ?? []).some((id: string) => ids.includes(id) || id.startsWith(ids[0]!)),
+    );
+    expect(hidden).toBeGreaterThan(-1);
+    expect(written).toBeGreaterThan(hidden);
+  });
+
+  test("a close that opens a text layout on the same beat still empties the `#clear` draft by its `@hide`", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]] [[open notes]] Sam puts the phone away.
+`,
+        `${MOVING}\nlayout notes {\n  action { text }\n}\n`,
+      ),
+      "Got it.",
+    );
+    const drafts: string[] = draftIds(h);
+    expect(drafts.length).toBeGreaterThan(0);
+    await pressHeld(h);
+    expect(presenceOf(h, "hide", drafts)).toHaveLength(1);
+  });
+
+  test("with `carry = 1` the story's end marks the carried entry once the old page has left", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run\n  carry = 1`,
+        `
+MIA [receive]: one
+MIA [receive]: two
+SAM [send]: Got it. >
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const old = rootIdsOf(h, "one");
+    const kept = rootIdsOf(h, "two");
+    await pressHeld(h);
+    const leaves = presenceOf(h, "hide", old);
+    expect(leaves).toHaveLength(1);
+    expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBeUndefined();
+    expect(outgoingShows(h)).toEqual([]);
+    answer(h, leaves);
+    await flushMicrotasks(100);
+    expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBe("");
+    expect(outgoingShows(h)).toHaveLength(1);
+  });
+});

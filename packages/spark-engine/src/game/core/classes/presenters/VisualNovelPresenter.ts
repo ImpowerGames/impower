@@ -82,20 +82,24 @@ export class VisualNovelPresenter implements Presenter {
     const stage = this._options.stage;
     const textOnly = Boolean(this._options.textOnly);
 
+    const clears = !extended || Boolean(instructions.text);
+    const targets = Object.keys(instructions.text ?? {});
+    if (clears) {
+      game.module.ui.text.change(
+        "line clear",
+        transientLayers.filter(
+          (target) => !targets.includes(target) || !holdsWords(instructions.text?.[target]),
+        ),
+      );
+    }
+
     const layoutsFirst = stage && !textOnly && opensTextLayout(game, instructions);
     if (layoutsFirst) {
       applyLayoutDirectives(game, instructions, instant);
     }
 
-    if (!extended || instructions.text) {
-      const written = Object.keys(instructions.text ?? {});
-      game.module.ui.text.change(
-        "line clear",
-        transientLayers.filter(
-          (target) => !written.includes(target) || !holdsWords(instructions.text?.[target]),
-        ),
-      );
-      game.module.ui.text.change("line replace", written);
+    if (clears) {
+      game.module.ui.text.change("line replace", targets);
     }
     if (stage && !textOnly) {
       clearStage(game, instructions, transientLayers);
