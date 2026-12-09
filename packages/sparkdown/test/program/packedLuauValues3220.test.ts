@@ -234,7 +234,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
   });
 
   it("keeps a define table's number, string and byte keys when it holds a struct reference", () => {
-    const root = compiled(
+    const { program } = compileScript(
       [
         "define unit with",
         "  power = 0",
@@ -249,31 +249,44 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
         "  slots = { [10] = sword }",
         '  mixed = { ["1"] = "a", [1] = sword }',
         '  marked = { ["\\xff"] = sword }',
+        '  tagged = { sword, note = "\\xfe" }',
+        "  only = { sword }",
         "end",
         "",
         "scene start",
         "  local label = unit.hero.gear.label",
         "  local slot = unit.hero.slots[10]",
-        '  local mark = unit.hero.marked["\\xff"]',
-        "  Gear {label} {slot ~= nil} {mark ~= nil} {#unit.hero.gear}.",
+        "  local note = unit.hero.tagged.note",
+        "  Gear {label} {slot ~= nil} {#unit.hero.gear} {#note} {string.byte(note)}.",
         "end",
         "",
       ].join("\n"),
     );
+    expect(errorsOf(program)).toEqual([]);
+    const root = program.chunks!;
     const sword = ['Str "$type"', 'Str ""', 'Str "$name"', 'Str "sword"', "MakeTable 2"];
     const ops = everyInstruction(root).join("\n");
     expect(ops).toContain(["Int 1", ...sword, 'Str "label"', 'Str "main"', "MakeTable 2"].join("\n"));
     expect(ops).toContain(["Int 10", ...sword, "MakeTable 1"].join("\n"));
     expect(ops).toContain(['Str "1"', 'Str "a"', "Int 1", ...sword, "MakeTable 2"].join("\n"));
     expect(ops).toContain(['Str "ÿ"', ...sword, "MakeTable 1"].join("\n"));
-    expect(packedBytes(root).map((b) => [...b].join(","))).toContain("255");
+    expect(ops).toContain(["Int 1", ...sword, 'Str "note"', 'Str "þ"', "MakeTable 2"].join("\n"));
+    expect(ops).toContain(["Int 1", ...sword, "MakeTable 1 spread"].join("\n"));
+    const bytes = packedBytes(root).map((b) => [...b].join(","));
+    expect(bytes).toContain("255");
+    expect(bytes).toContain("254");
+    expect(bytes).not.toContain([0xc3, 0xbf].join(","));
+    expect(bytes).not.toContain([0xc3, 0xbe].join(","));
     const ref = { $type: "", $name: "sword" };
-    expect(root.tables?.structDefinitions["unit"]?.["hero"]).toMatchObject({
+    const hero = {
       gear: { "1": ref, label: "main" },
       slots: { "10": ref },
       marked: { "ÿ": ref },
-    });
-    expect(shown(root)).toEqual(["Gear main true true 1.\n"]);
+      tagged: { "1": ref, note: "þ" },
+    };
+    expect(root.tables?.structDefinitions["unit"]?.["hero"]).toMatchObject(hero);
+    expect(program.context?.["unit"]?.["hero"]).toMatchObject(hero);
+    expect(shown(root)).toEqual(["Gear main true 1 1 254.\n"]);
   });
 
   it("tells two constants apart by their bytes", () => {
