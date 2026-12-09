@@ -2052,19 +2052,24 @@ export default class UIManager extends Manager {
 
   protected armFire(params: BeatParams, now: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = () => {
+      if (this._unfired !== unfired) {
+        return false;
+      }
+      this._unfired = undefined;
+      clearTimeout(timer);
+      return true;
+    };
     const drop = () => {
-      if (this._unfired === unfired) {
-        this._unfired = undefined;
-        clearTimeout(timer);
+      if (settled()) {
+        this._beatMarks.dropped(params);
       }
     };
     const fire = () => {
-      if (this._unfired !== unfired) {
-        return;
+      if (settled()) {
+        this._beatMarks.fired(params);
+        this._hold.open();
       }
-      drop();
-      this._beatMarks.fired(params);
-      this._hold.open();
     };
     const unfired = { fire, drop };
     this._unfired = unfired;

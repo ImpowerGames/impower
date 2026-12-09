@@ -29,11 +29,15 @@ async function setup() {
     flushPendingBeat: (force?: boolean) => void;
     onDispose: () => void;
     _waitingBeats: unknown[];
-    _beatMarks: { fired: (params: unknown) => void };
+    _beatMarks: { fired: (params: unknown) => void; dropped: (params: unknown) => void };
   };
   const fired: unknown[] = [];
   internals._beatMarks.fired = (params: unknown) => {
     fired.push(params);
+  };
+  const dropped: unknown[] = [];
+  internals._beatMarks.dropped = (params: unknown) => {
+    dropped.push(params);
   };
   cleanups.push(restore, () => {
     win.requestAnimationFrame = request;
@@ -48,7 +52,7 @@ async function setup() {
   const pend = (params: unknown) => {
     (overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
   };
-  return { ui: internals, fired, frame, pend };
+  return { ui: internals, fired, dropped, frame, pend };
 }
 
 describe("an animation started while a beat is prepared waits for the beat to fire (I-3292)", () => {
@@ -183,13 +187,15 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(applied).toEqual([second]);
   });
 
-  test("disposing the manager drops a prepared beat and its timer", async () => {
+  test("disposing the manager drops a prepared beat, its marks and its timer", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const timers = vi.getTimerCount();
-    t.ui.applyBeat({ messages: [] }, [], new Map());
+    const params = { messages: [] };
+    t.ui.applyBeat(params, [], new Map());
     expect(vi.getTimerCount()).toBe(timers + 1);
     t.ui.onDispose();
+    expect(t.dropped).toEqual([params]);
     expect(vi.getTimerCount()).toBeLessThanOrEqual(timers);
     vi.advanceTimersByTime(1000);
     t.frame(2000);
