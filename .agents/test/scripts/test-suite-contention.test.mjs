@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { withReservationClock } from "./fixtures/reservation-clock.mjs";
-import { acquire, acquireWaiting, processIdentity, read, recoverReservations, waitForUnit, withProbeCleanupGuard } from "../../../scripts/test-suite-process.mjs";
+import { acquire, acquireWaiting, atomic, processIdentity, read, recoverReservations, waitForUnit, withProbeCleanupGuard } from "../../../scripts/test-suite-process.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-bounded-contention-"));
 console.log(`Bounded contention scratch: ${scratch}`);
@@ -1157,7 +1157,7 @@ await check("expired admission does not create a store after its memory observat
   try {
     await assert.rejects(acquireWaiting("late store", { ...config, waitMs: 80,
       memory: () => { clock.expire(); return 8192; },
-    }), /expired/);
+    }), /expired|deadline elapsed/);
     assert.equal(fs.existsSync(root), false);
   } finally { clock.restore(); }
 });
@@ -1444,5 +1444,82 @@ for (const operation of ["publication authentication", "guard removal"]) {
     }
   });
 }
+
+for (const freeMb of [1024, 8192]) await check(`initial admission keeps the diagnostic from a late first memory sample (${freeMb} MB)`, async () => {
+  const root = path.join(scratch, `initial-memory-${freeMb}`), clock = boundaryClock(80, 0);
+  try {
+    await assert.rejects(acquireWaiting("late memory", { ...options(root), waitMs: 80,
+      memory: () => { clock.expire(); return freeMb; },
+      census: () => assert.fail("late memory must skip census"),
+    }), freeMb < 3072 ? /Free memory 1024 MB.*base admission floor/ : /Admission deadline elapsed during memory sampling/);
+    assert.equal(fs.existsSync(root), false);
+  } finally { clock.restore(); }
+});
+
+await check("an elapsed guard cleanup handoff cannot restart the release deadline", () => {
+  const root = path.join(scratch, "guard-cleanup-handoff"), holder = acquire("owned", options(root));
+  const guard = path.join(root, "guard.json"), unlink = fs.unlinkSync, now = Date.now;
+  const start = now();
+  let retiring = false, readings = 0, attempts = 0;
+  Date.now = () => start + (retiring ? (++readings === 1 ? 14990 : 15020) : 0);
+  fs.unlinkSync = file => {
+    if (file === guard && ++attempts === 1) throw fault("EBUSY");
+    const result = unlink(file);
+    if (file === holder.file) retiring = true;
+    return result;
+  };
+  try {
+    assert.throws(() => holder.release(), /EBUSY/);
+    assert.equal(attempts, 1);
+    assert.equal(fs.existsSync(holder.file), false);
+    assert.equal(fs.existsSync(guard), true);
+  } finally {
+    fs.unlinkSync = unlink; Date.now = now;
+    if (fs.existsSync(guard)) unlink(guard);
+  }
+});
+
+await check("a bounded admission leaves remaining deferred temporary files for another transaction", async () => {
+  const root = path.join(scratch, "deferred-cleanup-budget"), config = { ...options(root), guardWaitMs: 0 };
+  const unlink = fs.unlinkSync, files = new Set(), sampled = [];
+  const holders = [];
+  fs.unlinkSync = file => {
+    if (path.dirname(file) === root && path.basename(file).startsWith("creating-")) { files.add(file); throw fault("EBUSY"); }
+    return unlink(file);
+  };
+  try {
+    for (const run of ["first", "second"]) holders.push(acquire(run, config));
+    assert.equal(files.size, 2);
+    const clock = boundaryClock(80, 0);
+    fs.unlinkSync = file => {
+      if (files.has(file)) { sampled.push(file); clock.expire(); }
+      return unlink(file);
+    };
+    try {
+      await assert.rejects(acquireWaiting("expired sweep", { ...config, waitMs: 80 }), /expired/);
+      assert.equal(sampled.length, 1);
+      assert.equal([...files].filter(file => fs.existsSync(file)).length, 1);
+    } finally { clock.restore(); }
+  } finally {
+    fs.unlinkSync = unlink;
+    for (const holder of holders) holder.release();
+  }
+});
+
+await check("exhausted ordinary publication retires its private file and keeps the original error", () => withReservationClock(advance => {
+  const root = path.join(scratch, "ordinary-publication-cleanup"), file = path.join(root, "progress.json");
+  fs.mkdirSync(root);
+  fs.writeFileSync(file, "original");
+  const rename = fs.renameSync, refused = fault("EBUSY");
+  fs.renameSync = (from, to) => {
+    if (to === file) { advance(1000); throw refused; }
+    return rename(from, to);
+  };
+  try {
+    assert.throws(() => atomic(file, { progress: 1 }), error => error === refused);
+    assert.equal(fs.readFileSync(file, "utf8"), "original");
+    assert.deepEqual(fs.readdirSync(root), ["progress.json"]);
+  } finally { fs.renameSync = rename; }
+}));
 
 assert.equal(cases.length, 0, cases.map(value => value.name).join("; "));
