@@ -162,6 +162,21 @@ function removeGuard(file, identity, deadline = Date.now() + guardWaitMs) {
 const storeDenied = (root, error) => new Error(`Reservation store not writable at ${root} (${error.code}); this process cannot take the machine-wide Vitest reservation, so it cannot run Vitest here`);
 const transientFileError = error => ["EEXIST", "ENOENT", "EPERM", "EACCES", "EBUSY"].includes(error.code);
 const admissionExpiry = () => Object.assign(new Error("Reservation files busy; admission wait expired before publication"), { reservationFilesBusy: true, admissionDeadlineExpired: true });
+const ordinaryAdmissionExpiry = error => (error.admissionDeadlineExpired || error.guardDeadlineExpired)
+  && !error.guardCleanupError && !error.reservationRetryUnsafe;
+
+function sampleAdmissionMemory(memory, floorMb, describeLowMemory) {
+  const freeMb = memory();
+  if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
+  const lowMemory = freeMb < floorMb ? describeLowMemory(freeMb) : null;
+  return {
+    freeMb, lowMemory,
+    expiry(error, previous) {
+      return ordinaryAdmissionExpiry(error) ? lowMemory ?? previous ?? error : error;
+    },
+  };
+}
+
 const observationExpired = Symbol("admission observation expired");
 const observeImmediately = action => action();
 
@@ -825,20 +840,19 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
   if (!pools.includes(pool)) throw new Error(`Unknown test pool ${JSON.stringify(pool)}; the pools are writer and reviewer`);
   const work = budget?.work ?? cutoff();
   work.check();
-  const freeMb = memory();
-  if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
-  work.check(() => freeMb < floorMb
-    ? Object.assign(new Error(`Free memory ${freeMb} MB is below the ${floorMb} MB base admission floor`), {
+  const sample = sampleAdmissionMemory(memory, floorMb, freeMb =>
+    Object.assign(new Error(`Free memory ${freeMb} MB is below the ${floorMb} MB base admission floor`), {
       admissionDeadlineExpired: true, waitable: "memory", freeMb, requiredMb: floorMb, position: null,
-    })
-    : Object.assign(new Error("Admission deadline elapsed during memory sampling"), { admissionDeadlineExpired: true }));
+    }));
+  const { freeMb } = sample;
+  work.check(() => sample.expiry(Object.assign(new Error("Admission deadline elapsed during memory sampling"), { admissionDeadlineExpired: true })));
   const began = Date.now();
   const retry = (budget?.retry ?? work).limit(began + admitWaitMs);
   const bounded = Number.isFinite(work.deadline);
   const recovery = bounded ? work : admitWaitMs > 0 ? retry : null;
   const publication = { admissionRoot: root, deadline: bounded ? work.deadline : began + (admitWaitMs || waitMs), work };
   let published = false, admissionFile;
-  return guarded(root, () => {
+  const reserve = () => guarded(root, () => {
     try {
     const { observe } = work;
     const reconciled = partialObservation(() => reconcileAdmission(root, publication, observe));
@@ -998,6 +1012,8 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       throw published ? error : admissionFailure(root, error, publication.deadline, work);
     }
   }, { work, retry, recovery, identify, admitting: true, cleanupDeadline: publication.deadline });
+  try { return reserve(); }
+  catch (error) { throw sample.expiry(error); }
 }
 
 export function releaseKeeping(reservation, cause) {
@@ -1069,9 +1085,9 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
     }
     try { return acquire(run, { ...options, admitWaitMs: 0, waiting, budget }); }
     catch (error) {
-      if (error.guardDeadlineExpired && !error.guardCleanupError) error = admissionExpiry();
-      if (error.admissionDeadlineExpired && previousError && !error.guardCleanupError && !error.reservationRetryUnsafe) error = previousError;
-      const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? (error.admissionDeadlineExpired ? "deadline" : null);
+      if (ordinaryAdmissionExpiry(error)) error = previousError ?? (error.guardDeadlineExpired ? admissionExpiry() : error);
+      const reason = error.guardCleanupError || error.reservationRetryUnsafe ? null
+        : error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? (error.admissionDeadlineExpired ? "deadline" : null);
       if (!reason || retry.expired()) {
         if (hasWaitingRow(waiting)) withdraw(options.root ?? machineRoot, waiting, options.identify ?? processIdentity, retry);
         throw reason ? expired(error, Date.now() - began, blockedError) : error;
@@ -1092,14 +1108,14 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
   floorMb = admissionFloorMb, root = machineRoot, slots = admissionSlots, identify = processIdentity, uptime = os.uptime, onWait = () => {} } = {}) {
   const { work, retry } = waitBudget(deadline);
   let blocker;
-  const unitExpiry = () => blocker ?? new Error("Unit admission deadline elapsed during resource sampling");
+  const unitDeadline = () => Object.assign(new Error("Unit admission deadline elapsed during resource sampling"), { admissionDeadlineExpired: true });
+  const unitExpiry = () => blocker ?? unitDeadline();
   const memoryBlocker = freeMb => new Error(`Free memory ${freeMb} MB is below the ${floorMb} MB floor`);
   for (;;) {
     (blocker ? retry : work).check(unitExpiry);
-    const freeMb = memory();
-    if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
-    const lowMemory = freeMb < floorMb ? memoryBlocker(freeMb) : null;
-    work.check(() => lowMemory ?? unitExpiry());
+    const sample = sampleAdmissionMemory(memory, floorMb, memoryBlocker);
+    const { freeMb, lowMemory } = sample;
+    work.check(() => sample.expiry(unitDeadline(), blocker));
     let foreign;
     try {
       foreign = guarded(root, (_file, checkCutoff) => {
@@ -1117,11 +1133,12 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
           }
           return censusWithOwners(records, lookup, census, observe);
         });
-        if (observed === null) throw unitExpiry();
+        if (observed === null) throw unitDeadline();
         return observed;
       }, { work, retry: retry.limit(Date.now() + guardWaitMs), identify });
     } catch (error) {
-      if (error.guardDeadlineExpired && !error.guardCleanupError && (lowMemory || blocker)) throw lowMemory ?? blocker;
+      if (ordinaryAdmissionExpiry(error)) throw sample.expiry(error, blocker);
+      if (error.guardCleanupError || error.reservationRetryUnsafe) throw error;
       if (!error.guardHeld && !error.reservationFilesBusy) throw error;
       retry.check(() => lowMemory ?? error);
       onWait({ waiting: error.guardHeld ? "guard" : "reservation files", detail: error.message });

@@ -1381,17 +1381,6 @@ await check("an upper slot rolls back its owned publication when the pool marker
   }
 });
 
-for (const freeMb of [8192, 1024]) await check(`unit reports its slow first memory sample at expiry (${freeMb} MB)`, async () => {
-  const root = path.join(scratch, `late-unit-memory-${freeMb}`), config = options(root);
-  const holder = acquire("owner", config), clock = boundaryClock(80, 0);
-  try {
-    await assert.rejects(waitForUnit(holder, { ...config, deadline: clock.deadline,
-      memory: () => { clock.expire(); return freeMb; },
-      census: () => assert.fail("expired memory sample must skip census"),
-    }), freeMb === 8192 ? /Unit admission deadline elapsed during resource sampling/ : /Free memory 1024 MB/);
-  } finally { clock.restore(); holder.release(); }
-});
-
 await check("bounded classification skips uptime after the owner observation reaches expiry", async () => {
   const root = path.join(scratch, "late-classification-uptime"), config = options(root);
   fs.mkdirSync(root);
@@ -1445,16 +1434,65 @@ for (const operation of ["publication authentication", "guard removal"]) {
   });
 }
 
-for (const freeMb of [1024, 8192]) await check(`initial admission keeps the diagnostic from a late first memory sample (${freeMb} MB)`, async () => {
-  const root = path.join(scratch, `initial-memory-${freeMb}`), clock = boundaryClock(80, 0);
-  try {
-    await assert.rejects(acquireWaiting("late memory", { ...options(root), waitMs: 80,
-      memory: () => { clock.expire(); return freeMb; },
-      census: () => assert.fail("late memory must skip census"),
-    }), freeMb < 3072 ? /Free memory 1024 MB.*base admission floor/ : /Admission deadline elapsed during memory sampling/);
-    assert.equal(fs.existsSync(root), false);
-  } finally { clock.restore(); }
-});
+for (const mode of ["initial", "unit"]) {
+  for (const boundary of ["sample", "guard setup", "peer read", "hard store error"]) {
+    for (const freeMb of boundary === "hard store error" ? [1024] : [1024, 8192]) {
+      await check(`${mode} admission preserves the observed refusal at ${boundary} (${freeMb} MB)`, async () => {
+        const root = path.join(scratch, `sampled-blocker-${mode}-${boundary}-${freeMb}`);
+        const config = options(root);
+        const holder = mode === "unit" ? acquire("owner", config) : null;
+        const peer = boundary === "peer read" ? acquire("peer", config) : null;
+        const records = [holder, peer].filter(Boolean).map(lease => [lease.file, fs.readFileSync(lease.file)]);
+        const expectedFiles = fs.existsSync(root) ? fs.readdirSync(root) : [];
+        const clock = boundaryClock(80, 0);
+        const mkdir = fs.mkdirSync, readFile = fs.readFileSync;
+        let samples = 0, peerReads = 0;
+        fs.mkdirSync = (file, ...args) => {
+          if (file === root) {
+            assert.ok(Date.now() < clock.deadline, "store setup began after expiry");
+            if (boundary === "hard store error") { clock.expire(); throw fault("EIO"); }
+          }
+          const result = mkdir(file, ...args);
+          if (file === root && boundary === "guard setup") clock.expire();
+          return result;
+        };
+        fs.readFileSync = (file, ...args) => {
+          if (file !== peer?.file) return readFile(file, ...args);
+          assert.ok(Date.now() < clock.deadline, "a second peer read began after expiry");
+          peerReads++;
+          const result = readFile(file, ...args);
+          clock.expire();
+          return result;
+        };
+        try {
+          const attempt = {
+            ...config,
+            memory: () => { samples++; if (boundary === "sample") clock.expire(); return freeMb; },
+            census: () => assert.fail("expiry must prevent census"),
+            identify: pid => {
+              assert.ok(Date.now() < clock.deadline, "identity observation began after expiry");
+              return config.identify(pid);
+            },
+          };
+          const result = holder
+            ? waitForUnit(holder, { ...attempt, deadline: clock.deadline })
+            : acquireWaiting("new caller", { ...attempt, waitMs: 80 });
+          if (boundary === "hard store error") await assert.rejects(result, { code: "EIO", message: /injected transient EIO/ });
+          else if (freeMb < 3072) await assert.rejects(result, /Free memory 1024 MB.*3072 MB/);
+          else await assert.rejects(result, error => /deadline elapsed|wait expired/.test(error.message) && !/Free memory/.test(error.message));
+          assert.equal(samples, 1);
+          assert.equal(peerReads, Number(Boolean(peer)));
+        } finally {
+          clock.restore(); fs.mkdirSync = mkdir; fs.readFileSync = readFile;
+          try {
+            for (const [file, bytes] of records) assert.deepEqual(fs.readFileSync(file), bytes);
+            assert.deepEqual(fs.existsSync(root) ? fs.readdirSync(root) : [], expectedFiles);
+          } finally { peer?.release(); holder?.release(); }
+        }
+      });
+    }
+  }
+}
 
 await check("an elapsed guard cleanup handoff cannot restart the release deadline", () => {
   const root = path.join(scratch, "guard-cleanup-handoff"), holder = acquire("owned", options(root));
@@ -1521,17 +1559,6 @@ await check("exhausted ordinary publication retires its private file and keeps t
     assert.deepEqual(fs.readdirSync(root), ["progress.json"]);
   } finally { fs.renameSync = rename; }
 }));
-
-await check("a measured unit memory blocker survives time spent entering the guard", async () => {
-  const root = path.join(scratch, "unit-memory-before-guard"), config = options(root), holder = acquire("owner", config);
-  const clock = boundaryClock(80, 0);
-  clock.after("mkdirSync", file => file === root);
-  try {
-    await assert.rejects(waitForUnit(holder, { ...config, deadline: clock.deadline, memory: () => 1024,
-      census: () => assert.fail("the expired unit must skip census"),
-    }), /Free memory 1024 MB/);
-  } finally { clock.restore(); holder.release(); }
-});
 
 for (const boundary of ["ownership", "marker"]) await check(`release stops new reconciliation reads after ${boundary} uses its deadline`, () => {
   const root = path.join(scratch, `release-observation-${boundary}`), config = options(root), holder = acquire("owner", config);
