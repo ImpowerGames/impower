@@ -1,8 +1,8 @@
 import { compile } from "@tailwindcss/node";
-import { chromium } from "playwright";
+import { chromium, type Browser } from "playwright";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { browserAvailable } from "./browserAvailable";
 import { WHEEL_ROW, WheelSheet, type WheelOption } from "../src/components/wheel-picker/WheelPicker";
 
@@ -18,6 +18,22 @@ const OPTIONS: WheelOption[] = [
 ];
 
 let host: HTMLDivElement | undefined;
+let browser: Browser | undefined;
+let compiler: Awaited<ReturnType<typeof compile>> | undefined;
+
+beforeAll(async () => {
+  if (!browserAvailable) {
+    return;
+  }
+  [browser, compiler] = await Promise.all([
+    chromium.launch(),
+    compile('@import "./src/style.css";', { base: PACKAGE, onDependency: () => {} }),
+  ]);
+}, 60_000);
+
+afterAll(async () => {
+  await browser?.close();
+});
 
 afterEach(async () => {
   if (host) {
@@ -68,24 +84,23 @@ const markupOf = async (pictureBottom: number | null, chrome = 0) => {
   return markup;
 };
 
-const stylesFor = async (markup: string) => {
-  const compiler = await compile('@import "./src/style.css";', { base: PACKAGE, onDependency: () => {} });
+const stylesFor = (markup: string) => {
   const candidates = [...markup.matchAll(/class="([^"]*)"/g)].flatMap((match) =>
     match[1]!.replace(/&amp;/g, "&").split(/\s+/),
   );
-  return compiler.build(candidates);
+  return compiler!.build(candidates);
 };
 
 const measure = async (markup: string, coarse = false) => {
-  const css = await stylesFor(markup);
-  const browser = await chromium.launch();
+  const css = stylesFor(markup);
+  const context = await browser!.newContext({
+    viewport: { width: PANEL_WIDTH, height: PANEL_HEIGHT },
+    reducedMotion: "reduce",
+    hasTouch: coarse,
+    isMobile: coarse,
+  });
   try {
-    const page = await browser.newPage({
-      viewport: { width: PANEL_WIDTH, height: PANEL_HEIGHT },
-      reducedMotion: "reduce",
-      hasTouch: coarse,
-      isMobile: coarse,
-    });
+    const page = await context.newPage();
     await page.setContent(
       `<!doctype html><html data-theme="charcoal"><head><style>${css}</style></head><body style="margin:0">${markup}</body></html>`,
     );
@@ -109,7 +124,7 @@ const measure = async (markup: string, coarse = false) => {
       };
     });
   } finally {
-    await browser.close();
+    await context.close();
   }
 };
 
