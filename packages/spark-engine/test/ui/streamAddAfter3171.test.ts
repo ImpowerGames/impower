@@ -1120,6 +1120,38 @@ Sam puts the phone away.
     expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
   });
 
+  test("with `clear = run` the story's end turns the page: the old entries leave, then the entry arrives", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const old = rootIdsOf(h, "one");
+    expect(old).toHaveLength(1);
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    const arrivals = () =>
+      h
+        .heldPresence()
+        .filter((message: any) =>
+          message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
+        );
+    const leaves = presenceOf(h, "hide", old);
+    expect(leaves).toHaveLength(1);
+    expect(arrivals()).toEqual([]);
+    answer(h, leaves);
+    await flushMicrotasks(100);
+    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
+    expect(arrivals()).toHaveLength(1);
+    expect(viewTexts(h)).toEqual(["Got it."]);
+  });
+
   test("with `clear = never` a close adds the entry after the shown ones and closes after its arrival", async () => {
     const h = await startHeld(
       script(

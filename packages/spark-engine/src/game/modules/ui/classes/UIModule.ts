@@ -11763,12 +11763,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       end(): void {
-        let joined = false;
         for (const [id, stream] of Object.entries($._state.streams ?? {})) {
-          joined = this.joinPending(stream, streamAt(id)) || joined;
-        }
-        if (joined) {
-          this.sync({ instant: !$.moving() }, undefined, true);
+          if (this.joinPending(stream, streamAt(id)) && !$.context?.system?.simulating) {
+            for (const mount of (this._mounted.get(id) ?? []).filter((m) => $.attached(m.element))) {
+              void this.showJoin(mount, stream);
+            }
+          }
         }
       }
 
@@ -11777,69 +11777,81 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return undefined;
         }
         const arrivals: Promise<unknown>[] = [];
-        const moving = $.moving();
         for (const [key, stream] of [...this._closing]) {
-          const entry = stream.joined;
           const mounts = (this._mounted.get(key) ?? []).filter(
             (mount) => mount.at.layout === layout && $.attached(mount.element),
           );
-          if (!entry || mounts.length === 0) {
+          if (mounts.length === 0) {
             continue;
           }
           this._closing.delete(key);
-          const kept = new Map(stream.entries.map((joinedEntry) => [joinedEntry.id, joinedEntry]));
           for (const mount of mounts) {
-            const leaving = stream.restart
-              ? mount.entries.flatMap((view, index) => {
-                  const id = Number(mount.rendered[index]?.split(":", 2)[1]);
-                  if (kept.has(id)) {
-                    if (kept.get(id)!.carried) {
-                      this.mark(view, "data-carried", "");
-                    }
-                    return [];
-                  }
-                  return $.collectNodes(view.group);
-                })
-              : [];
-            const view = this.build(mount, entry);
-            mount.entries.push(view);
-            mount.rendered.push(this.signatureOf(stream, entry));
-            this.write(mount, mount.entries.length - 1, entry, { complete: true });
-            if (mount.latest) {
-              this.mark(mount.latest, "data-latest", null);
-            }
-            this.mark(view, "data-latest", "");
-            mount.latest = view;
-            const roots = $.collectNodes(view.group);
-            const waits = leaving.length > 0 && moving;
-            for (const root of roots) {
-              $.updateElement(root, {
-                ...(waits ? { style: { display: "none" } } : {}),
-                ...(moving && $.styled("show") ? { attributes: $.presenceMark(root, true) } : {}),
-              });
-            }
-            const arrive = () => {
-              for (const root of leaving) {
-                $.destroyElement(root);
-              }
-              if (waits) {
-                for (const root of roots) {
-                  $.updateElement(root, { style: { display: null } });
-                }
-              }
-              return moving && $.styled("show") ? $.present(roots, "show", undefined, null) : undefined;
-            };
-            const left =
-              leaving.length > 0 && moving && $.styled("hide")
-                ? $.present(leaving, "hide", undefined, null)
-                : undefined;
-            const shown = left ? left.then(arrive) : arrive();
+            const shown = this.showJoin(mount, stream);
             if (shown) {
               arrivals.push(shown);
             }
           }
         }
         return arrivals.length > 0 ? Promise.all(arrivals) : undefined;
+      }
+
+      protected showJoin(mount: MountedStream, stream: StreamState): Promise<unknown> | undefined {
+        const entry = stream.joined;
+        if (!entry) {
+          return undefined;
+        }
+        const moving = $.moving();
+        const kept = new Map(stream.entries.map((shown) => [shown.id, shown]));
+        const stays: StreamEntryView[] = [];
+        const leaving = mount.entries.flatMap((view, index) => {
+          const id = Number(mount.rendered[index]?.split(":", 2)[1]);
+          const shown = kept.get(id);
+          if (shown && shown.id !== entry.id) {
+            if (shown.carried) {
+              this.mark(view, "data-carried", "");
+            }
+            stays.push(view);
+            return [];
+          }
+          return $.collectNodes(view.group);
+        });
+        const view = this.build(mount, entry);
+        mount.entries.splice(0, mount.entries.length, ...stays, view);
+        mount.rendered.splice(
+          0,
+          mount.rendered.length,
+          ...stream.entries.map((shown) => this.signatureOf(stream, shown)),
+        );
+        this.write(mount, mount.entries.length - 1, entry, { complete: true });
+        if (mount.latest) {
+          this.mark(mount.latest, "data-latest", null);
+        }
+        this.mark(view, "data-latest", "");
+        mount.latest = view;
+        const roots = $.collectNodes(view.group);
+        const waits = leaving.length > 0 && moving;
+        for (const root of roots) {
+          $.updateElement(root, {
+            ...(waits ? { style: { display: "none" } } : {}),
+            ...(moving && $.styled("show") ? { attributes: $.presenceMark(root, true) } : {}),
+          });
+        }
+        const arrive = () => {
+          for (const root of leaving) {
+            $.destroyElement(root);
+          }
+          if (waits) {
+            for (const root of roots) {
+              $.updateElement(root, { style: { display: null } });
+            }
+          }
+          return moving && $.styled("show") ? $.present(roots, "show", undefined, null) : undefined;
+        };
+        const left =
+          leaving.length > 0 && moving && $.styled("hide")
+            ? $.present(leaving, "hide", undefined, null)
+            : undefined;
+        return left ? left.then(arrive) : arrive();
       }
 
       retime(from: number, to: number): void {
