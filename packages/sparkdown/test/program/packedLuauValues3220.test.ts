@@ -252,8 +252,10 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
         "end",
         "",
         "scene start",
-        "  local label = hero.gear.label",
-        "  Label {label}.",
+        "  local label = unit.hero.gear.label",
+        "  local slot = unit.hero.slots[10]",
+        '  local mark = unit.hero.marked["\\xff"]',
+        "  Gear {label} {slot ~= nil} {mark ~= nil} {#unit.hero.gear}.",
         "end",
         "",
       ].join("\n"),
@@ -271,7 +273,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
       slots: { "10": ref },
       marked: { "ÿ": ref },
     });
-    expect(shown(root)).toEqual(["Label main.\n"]);
+    expect(shown(root)).toEqual(["Gear main true true 1.\n"]);
   });
 
   it("tells two constants apart by their bytes", () => {
