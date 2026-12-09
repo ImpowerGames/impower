@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import {
   type SpanCode,
   collectDisplaySpans,
@@ -59,19 +59,39 @@ export const withTagsRestored = (reading: StyledReading, before: readonly OpenTa
     : { styled: reading.styled + codes };
 };
 
+const LINE_ENDS = new Set(["Break", "Carry", "Chain"]);
+
 export const openTagsBefore = (
-  node: SyntaxNode,
+  tree: Tree,
+  lineStart: number,
+  at: number,
   read: (from: number, to: number) => string,
-  opaque: (child: SyntaxNode) => boolean,
+  opaque: (node: SyntaxNodeRef) => boolean,
 ): OpenTag[] => {
   let open: OpenTag[] = [];
-  const visit = (parent: SyntaxNode) => {
-    for (let child = parent.firstChild; child && child.from < node.from; child = child.nextSibling) {
-      if (child.name === "TextCommand") open = applyTag(open, read(child.from + 1, child.to - 1));
-      else if (!opaque(child)) visit(child);
-    }
-  };
-  if (node.parent) visit(node.parent);
+  let beforeSuppression: OpenTag[] | undefined;
+  tree.iterate({
+    from: lineStart,
+    to: at,
+    enter: (node) => {
+      if (node.from < lineStart) return undefined;
+      if (node.from >= at) return false;
+      if (opaque(node)) return false;
+      if (LINE_ENDS.has(node.name)) {
+        open = [];
+        beforeSuppression = undefined;
+      } else if (node.name === "ChoiceSuppression") {
+        beforeSuppression = open;
+      } else if (node.name === "ChoiceInnerText" && beforeSuppression) {
+        open = beforeSuppression;
+        beforeSuppression = undefined;
+      } else if (node.name === "TextCommand") {
+        if (node.to <= at) open = applyTag(open, read(node.from + 1, node.to - 1));
+        return false;
+      }
+      return undefined;
+    },
+  });
   return open;
 };
 

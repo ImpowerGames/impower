@@ -233,9 +233,40 @@ function readsBackAsSpan(
     inside(first) &&
     !(mark === "-" && first === ">") &&
     !(mark === "/" && first === "*") &&
+    !closesEarly(tokens, marks, open, close ?? tokens.length, spanMarks) &&
     (close === undefined ||
       (inside(textBeside(tokens, marks, close, -1, open)) && outside(after) && !(mark === "-" && after === ">")))
   );
+}
+
+function closesEarly(
+  tokens: WrittenToken[],
+  marks: (string | undefined)[],
+  open: number,
+  close: number,
+  spanMarks: string,
+): boolean {
+  const mark = spanMarks[0]!;
+  const isMark = (at: number) => {
+    const token = tokens[at];
+    return token?.kind === "text" && token.text === mark;
+  };
+  for (let at = open + 1; at < close; at++) {
+    if (!isMark(at) || isMark(at - 1)) continue;
+    let end = at;
+    while (end < close && isMark(end)) end++;
+    const before = textBeside(tokens, marks, at, -1, open);
+    const following = end < close ? textBeside(tokens, marks, end - 1, 1) : undefined;
+    const closes =
+      end - at === spanMarks.length &&
+      typeof before === "string" &&
+      !/\s/.test(before) &&
+      !(mark === "*" && before === "/") &&
+      !(following && (WORD_CHARACTER.test(following) || following === mark || (mark === "-" && following === ">")));
+    if (closes) return true;
+    at = end;
+  }
+  return false;
 }
 
 export function writtenText(
@@ -252,7 +283,11 @@ export function writtenText(
   const settle = (entry: OpenEntry, close: number | undefined) => {
     if (entry.at === undefined || !entry.marks) return;
     const nested = entries.some((other) => other !== entry && !other.raw && other.marks[0] === entry.marks[0]);
-    if (nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks, carried !== undefined)) entry.marks = "";
+    if (nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks, carried !== undefined)) {
+      entry.marks = "";
+      marks[entry.at] = undefined;
+      if (close !== undefined) marks[close] = undefined;
+    }
     written.set(entry.at, entry.marks || `<${entry.content}>`);
   };
   tokens.forEach((token, at) => {

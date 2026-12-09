@@ -86,7 +86,7 @@ describe("each choice region's span rules are the display span rules with the re
     "%sSPAN_END ends a span where display text does or before the whitespace that ends the region's text",
     (_name, region) => {
       expect(variables["SPAN_END"]).toBe(
-        "(?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})",
+        "(?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{WS}}*{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})",
       );
       expect(variables[`${region.variable}SPAN_END`]).toBe(
         `(?:{{SPAN_END}}|{{WS}}*{{${region.variable}TEXT_END}})`,

@@ -387,7 +387,7 @@ variables:
   # Scoped rule, and its parent's end is not tried while it is open, so no
   # order or Switch split can stop it there; its own end stops before each of
   # them.
-  SPAN_END: (?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})
+  SPAN_END: (?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{WS}}*{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})
   SPAN_END_MARK: (?:{{BREAK_MARK}}|{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}|[-][>]|{{LINE_COMMENT_MARK}}|{{BLOCK_COMMENT_RUNS_ON}}|{{CHOICE_OPEN_BRACE}})
   # lookaround: where a styled span's text ends in an alternator's arm: where
   # SPAN_END says, and where the arm itself ends. A one-line alternator's arm

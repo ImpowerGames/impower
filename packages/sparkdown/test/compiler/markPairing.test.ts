@@ -338,6 +338,17 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
   });
 
+  test("a line at a block's own indent that begins with a doubled slash and text ends the block, as a comment does not", async () => {
+    const source = `${VALUES}scene start\n  NOVA:\n    Hello.\n  //italic// now\nend\n`;
+    expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
+  });
+
+  test("a span closes before the glue that ends its line, with the space before it", async () => {
+    expect(await readings("A _hello ..")).toEqual(both("A [underline: hello] .."));
+    expect(await readings("A -hello ..")).toEqual(both("A [strike: hello] .."));
+    expect(await readings("A _hello..")).toEqual(both("A [underline: hello].."));
+  });
+
   test.each([
     ["It is \\-5 degrees", "It is -5 degrees"],
     ["A :\\-) smile", "A :-) smile"],

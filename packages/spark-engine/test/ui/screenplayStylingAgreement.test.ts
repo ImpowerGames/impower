@@ -131,6 +131,29 @@ describe("the screenplay prints a glued alternator's arms", () => {
       printedAction("A <b>x .. cycle | one | two .. after"),
     );
   });
+
+  test("a tag opened before a beat break or a chain is not open in the alternator after it", () => {
+    expect(printedAction("A <b>First > Second .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>First > Second .. cycle | one | two .. after"),
+    );
+    expect(printedAction("A <b>First \\ Second .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>First \\ Second .. cycle | one | two .. after"),
+    );
+  });
+
+  test("in choice text a tag opened before a suppression, a span or a comment is open again after an arm that closes it", () => {
+    const printedChoice = (text: string) =>
+      show(
+        printedCells(
+          printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
+        ),
+      );
+    for (const before of ["a [b] c", "*a*", "a /* c */"]) {
+      expect(printedChoice(`Go <b>${before} .. cycle | one</b> | two .. after`)).toBe(
+        printedChoice(`Go <b>${before} .. cycle | one | two .. after`),
+      );
+    }
+  });
 });
 
 describe("the screenplay prints choice text as the grammar reads it", () => {

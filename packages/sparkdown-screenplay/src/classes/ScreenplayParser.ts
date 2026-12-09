@@ -300,7 +300,8 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     const readGlued = (block: SyntaxNode, source: number[]): Reading => {
       const arms: { arm?: { reading: Reading; ranges: number[] }; read: boolean }[] = [];
       const content = block.getChild(`${block.name}_content`);
-      const before = openTagsBefore(block, read, (child) => GLUED_ALTERNATOR_BLOCKS.has(child.name));
+      const lineStart = script.lastIndexOf("\n", block.from - 1) + 1;
+      const before = openTagsBefore(tree, lineStart, block.from, read, (node) => GLUED_ALTERNATOR_BLOCKS.has(node.name));
       for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
         if (child.name === ALTERNATOR_SEPARATOR) {
           arms.push({ read: false });
