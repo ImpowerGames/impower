@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
-import LayoutMotion, { namesLayoutTransition } from "../../../../spark-dom/src/classes/LayoutMotion";
+import LayoutMotion, { namesLayoutTransition, type LayoutChanges } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
@@ -110,6 +110,19 @@ const FOLLOW_END_SLACK_PX = 4;
 const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
 
 const SUBPIXEL_SLACK_PX = 0.5;
+
+const PAINT_ONLY_STYLES = new Set(["opacity", "visibility"]);
+
+const LAYOUT_NEUTRAL_METHODS = new Set<string>([
+  LayoutMotionMessage.method,
+  BeatMessage.method,
+  ShowingMessage.method,
+  MotionBeginMessage.method,
+  MotionEndedMessage.method,
+  ObserveElementMessage.method,
+  UnobserveElementMessage.method,
+  StyleImagesMessage.method,
+]);
 
 const READER_SCROLL_SETTLE_MS = 200;
 
@@ -1863,14 +1876,52 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
+    let names: boolean | undefined;
+    const incoming = () =>
+      (names ??= ops.some((op) =>
+        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
+      ));
     return this._layoutMotion.measure(
       overlay,
-      () =>
-        ops.some((op) =>
-          namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-        ),
+      incoming,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
+      this.layoutChangesOf(ops, incoming),
     );
+  }
+
+  protected layoutChangesOf(ops: IMessage[], incoming: () => boolean): LayoutChanges | undefined {
+    const changed = new Set<Element>();
+    const add = (el: Element | null | undefined) => {
+      if (el) {
+        changed.add(el);
+      }
+    };
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      const params = (msg.params ?? {}) as any;
+      if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
+        this.writeTargets(params.target, params.elements).forEach(add);
+      } else if (UpdateElementMessage.type.isRequest(msg)) {
+        if (
+          params.content != undefined ||
+          params.attributes != undefined ||
+          Object.keys(params.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
+        ) {
+          add(this.getElement(params.element));
+        }
+      } else if (CreateElementMessage.type.isRequest(msg)) {
+        add(params.element ? this._elements.get(params.element) : undefined);
+      } else if (DestroyElementMessage.type.isRequest(msg) || MoveElementMessage.type.isRequest(msg)) {
+        add(this.getElement(params.element));
+      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
+        for (const effect of params.effects ?? []) {
+          add(this.getElement(effect.element));
+        }
+      } else if (msg.method.startsWith("ui/") && !LAYOUT_NEUTRAL_METHODS.has(msg.method)) {
+        return undefined;
+      }
+    }
+    return incoming() ? undefined : { changed };
   }
 
   protected applyBeat(

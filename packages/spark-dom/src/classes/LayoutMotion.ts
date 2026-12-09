@@ -41,6 +41,8 @@ interface Motion {
   resize?: Animation;
   shift: LayoutPoint;
   changed: boolean;
+  anchor?: HTMLElement;
+  held?: boolean;
 }
 
 type TransitionStyle = Pick<
@@ -285,98 +287,123 @@ const translateFrames = (shift: LayoutPoint): Keyframe[] => {
   return [{ translate }, { translate }];
 };
 
-interface Reach {
+export interface LayoutChanges {
+  changed: ReadonlySet<Element>;
+}
+
+interface Edges {
   left: number;
   top: number;
   right: number;
   bottom: number;
 }
 
-const SCROLLING = /^(?:auto|scroll|overlay)$/;
+interface Timed {
+  timing?: LayoutTiming;
+  inside: boolean;
+  spill: Edges;
+}
 
-const reachAround = (left: number, top: number, width: number, height: number): Reach => ({
-  left: left - width / 2,
-  top: top - height / 2,
-  right: left + width * 1.5,
-  bottom: top + height * 1.5,
+interface Shelf {
+  list: HTMLElement;
+  still: HTMLElement[];
+  reference: HTMLElement;
+  before: LayoutBox;
+  timing?: LayoutTiming;
+  grouped: boolean;
+  placeless?: (el: HTMLElement) => boolean;
+}
+
+interface Group {
+  anchor: HTMLElement;
+  from: LayoutBox;
+  to: LayoutBox;
+  timing: LayoutTiming;
+  held: HTMLElement[];
+}
+
+interface Slide {
+  from: LayoutBox;
+  to: LayoutBox;
+  timing: LayoutTiming;
+}
+
+const SHELF_MIN = 8;
+
+const CLEAR = /^(?:transparent|rgba\(0, 0, 0, 0\))$/;
+
+const VISIBLE_OVERFLOW = /^(?:visible)?$/;
+
+const clips = (style: CSSStyleDeclaration) =>
+  !VISIBLE_OVERFLOW.test(style.overflowX ?? "") || !VISIBLE_OVERFLOW.test(style.overflowY ?? "");
+
+const drawsNothing = (style: CSSStyleDeclaration) =>
+  CLEAR.test(style.backgroundColor ?? "") &&
+  (style.backgroundImage ?? "none") === "none" &&
+  BORDERS.every(([width, line]) => UNDRAWN.test(style[line] ?? "none") || Number.parseFloat(style[width]) === 0) &&
+  (style.boxShadow ?? "none") === "none" &&
+  (style.outlineStyle ?? "none") === "none" &&
+  (style.clipPath ?? "none") === "none";
+
+const sameTiming = (a: LayoutTiming | undefined, b: LayoutTiming | undefined) =>
+  a === b ||
+  (a != null &&
+    b != null &&
+    a.duration === b.duration &&
+    a.delay === b.delay &&
+    a.easing === b.easing);
+
+const sameSize = (a: LayoutBox, b: LayoutBox) =>
+  !differs(a.width, b.width) &&
+  !differs(a.height, b.height) &&
+  changedInsets(a, b).length === 0;
+
+const childWithin = (list: Element, el: Element): Element | undefined => {
+  for (let node: Element | null = el; node && node !== list; node = node.parentElement) {
+    if (node.parentElement === list) {
+      return node;
+    }
+  }
+  return undefined;
+};
+
+const spillOf = (entry: Element, nodes: Element[]): Edges => {
+  const box = entry.getBoundingClientRect();
+  const spill = { left: 0, top: 0, right: 0, bottom: 0 };
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      continue;
+    }
+    spill.left = Math.max(spill.left, box.left - rect.left);
+    spill.top = Math.max(spill.top, box.top - rect.top);
+    spill.right = Math.max(spill.right, rect.right - box.right);
+    spill.bottom = Math.max(spill.bottom, rect.bottom - box.bottom);
+  }
+  return spill;
+};
+
+const viewOf = (list: HTMLElement, view: Window & typeof globalThis): Edges => {
+  if (!clips(view.getComputedStyle(list))) {
+    return { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+  }
+  const rect = list.getBoundingClientRect();
+  const x = list.offsetWidth > 0 ? rect.width / list.offsetWidth : 1;
+  const y = list.offsetHeight > 0 ? rect.height / list.offsetHeight : 1;
+  const left = rect.left + list.clientLeft * x;
+  const top = rect.top + list.clientTop * y;
+  return { left, top, right: left + list.clientWidth * x, bottom: top + list.clientHeight * y };
+};
+
+const sweptBy = (rect: Edges, shift: LayoutPoint, spill: Edges): Edges => ({
+  left: Math.min(rect.left, rect.left - shift.x) - spill.left,
+  top: Math.min(rect.top, rect.top - shift.y) - spill.top,
+  right: Math.max(rect.right, rect.right - shift.x) + spill.right,
+  bottom: Math.max(rect.bottom, rect.bottom - shift.y) + spill.bottom,
 });
 
-const CLIPPING = /^(?:hidden|clip)$/;
-
-const within = (inner: Reach | undefined, outer: Reach | undefined): Reach | undefined =>
-  inner && outer
-    ? {
-        left: Math.max(inner.left, outer.left),
-        top: Math.max(inner.top, outer.top),
-        right: Math.min(inner.right, outer.right),
-        bottom: Math.min(inner.bottom, outer.bottom),
-      }
-    : (inner ?? outer);
-
-const reachBelow = (
-  el: Element,
-  view: Window & typeof globalThis,
-  outer: Reach | undefined,
-): Reach | undefined => {
-  const style = view.getComputedStyle(el);
-  const x = style.overflowX ?? "";
-  const y = style.overflowY ?? "";
-  if (SCROLLING.test(x) || SCROLLING.test(y)) {
-    const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0
-      ? within(reachAround(rect.left, rect.top, rect.width, rect.height), outer)
-      : outer;
-  }
-  if (!outer || !(CLIPPING.test(x) || CLIPPING.test(y))) {
-    return outer;
-  }
-  const rect = el.getBoundingClientRect();
-  const inside =
-    rect.left >= outer.left &&
-    rect.right <= outer.right &&
-    rect.top >= outer.top &&
-    rect.bottom <= outer.bottom;
-  return inside ? undefined : outer;
-};
-
-const VISIBLE = /^(?:visible)?$/;
-
-const overlaps = (edges: Reach, reach: Reach) =>
-  edges.right >= reach.left &&
-  edges.left <= reach.right &&
-  edges.bottom >= reach.top &&
-  edges.top <= reach.bottom;
-
-const reaches = (el: Element, reach: Reach, view: Window & typeof globalThis) => {
-  const rect = el.getBoundingClientRect();
-  if ((rect.width === 0 && rect.height === 0) || overlaps(rect, reach)) {
-    return true;
-  }
-  const wide = el.scrollWidth > el.clientWidth;
-  const tall = el.scrollHeight > el.clientHeight;
-  if (!wide && !tall) {
-    return false;
-  }
-  const style = view.getComputedStyle(el);
-  const sized = el as Partial<HTMLElement>;
-  const scaleX = sized.offsetWidth ? rect.width / sized.offsetWidth : 1;
-  const scaleY = sized.offsetHeight ? rect.height / sized.offsetHeight : 1;
-  return overlaps(
-    {
-      left: rect.left,
-      top: rect.top,
-      right:
-        wide && VISIBLE.test(style.overflowX ?? "")
-          ? Math.max(rect.right, rect.left + el.scrollWidth * scaleX)
-          : rect.right,
-      bottom:
-        tall && VISIBLE.test(style.overflowY ?? "")
-          ? Math.max(rect.bottom, rect.top + el.scrollHeight * scaleY)
-          : rect.bottom,
-    },
-    reach,
-  );
-};
+const meets = (a: Edges, b: Edges) =>
+  a.right >= b.left && a.left <= b.right && a.bottom >= b.top && a.top <= b.bottom;
 
 const depthOf = (el: Element) => {
   let depth = 0;
@@ -395,6 +422,10 @@ export default class LayoutMotion {
 
   protected _waiters = new Set<Waiter>();
 
+  protected _shelves = new WeakMap<Map<HTMLElement, LayoutBox>, Shelf[]>();
+
+  protected _timed = new WeakMap<Element, Timed>();
+
   constructor(hold?: AnimationHold) {
     this._hold = hold;
   }
@@ -403,31 +434,45 @@ export default class LayoutMotion {
     root: HTMLElement,
     incoming?: () => boolean,
     placeless?: (el: HTMLElement) => boolean,
+    changes?: LayoutChanges,
   ): Map<HTMLElement, LayoutBox> | undefined {
     const view = root.ownerDocument.defaultView;
     if (!view || (!this.styled(root) && !incoming?.())) {
       this.settle();
       return undefined;
     }
+    if (!changes) {
+      this._timed = new WeakMap();
+    }
     const boxes = new Map<HTMLElement, LayoutBox>();
+    const shelves: Shelf[] = [];
     const pass = newPass();
-    const visit = (parent: Element, reach: Reach | undefined) => {
+    const visit = (parent: Element) => {
+      const shelf = changes && this.shelfOf(parent, changes, pass, root, view, placeless);
+      if (shelf) {
+        shelves.push(shelf);
+      }
+      const still = new Set<Element>(shelf?.still);
       for (const node of Array.from(parent.children)) {
-        if (reach && !reaches(node, reach, view)) {
+        if (still.has(node)) {
           continue;
         }
-        if (node instanceof view.HTMLElement && !placeless?.(node)) {
+        if (node instanceof view.HTMLElement) {
+          if (placeless?.(node)) {
+            continue;
+          }
           const box = this.boxOf(node, pass, root);
           if (box) {
             boxes.set(node, box);
           }
         }
         if (node.firstElementChild) {
-          visit(node, reachBelow(node, view, reach));
+          visit(node);
         }
       }
     };
-    visit(root, reachBelow(root, view, undefined));
+    visit(root);
+    this._shelves.set(boxes, shelves);
     return boxes;
   }
 
@@ -436,19 +481,46 @@ export default class LayoutMotion {
       return;
     }
     const targets = this.targetsOf(boxes);
+    const { groups, slides } = this.groupsOf(boxes);
+    const kept = new Set<HTMLElement>([...targets.keys(), ...slides.keys()]);
+    for (const [list, group] of groups) {
+      kept.add(list);
+      for (const el of group.held) {
+        kept.add(el);
+      }
+    }
     for (const el of Array.from(this._motions.keys())) {
-      if (!targets.has(el)) {
+      if (!kept.has(el)) {
         this.stop(el);
       }
     }
     const started: [HTMLElement, Motion][] = [];
+    for (const [list, group] of groups) {
+      const running = this._motions.get(list);
+      if (running?.anchor === group.anchor && sameBox(running.to, group.to)) {
+        continue;
+      }
+      this.stop(list);
+      const motion: Motion = {
+        from: group.from,
+        to: group.to,
+        depth: depthOf(list),
+        clock: this.animation(list, [], group.timing, "both", "add"),
+        shift: NO_SHIFT,
+        changed: true,
+        anchor: group.anchor,
+      };
+      motion.clock.currentTime = 0;
+      this._motions.set(list, motion);
+      started.push([list, motion]);
+    }
     const begin = (
       el: HTMLElement,
       to: LayoutBox,
       timing: LayoutTiming,
       changed: boolean,
+      from: LayoutBox = boxes.get(el)!,
     ) => {
-      const from = boxes.get(el)!;
       const motion: Motion = {
         from,
         to,
@@ -468,12 +540,35 @@ export default class LayoutMotion {
       started.push([el, motion]);
     };
     for (const [el, { to, timing }] of targets) {
-      const running = this._motions.get(el);
+      const motion = this._motions.get(el);
+      const running = motion?.held ? undefined : motion;
       if (running ? sameBox(running.to, to) : sameBox(boxes.get(el)!, to)) {
         continue;
       }
       this.stop(el);
       begin(el, to, timing, true);
+    }
+    for (const [el, { from, to, timing }] of slides) {
+      this.stop(el);
+      begin(el, to, timing, true, from);
+    }
+    for (const group of groups.values()) {
+      for (const el of group.held) {
+        if (!this._motions.has(el)) {
+          const motion: Motion = {
+            from: group.from,
+            to: group.from,
+            depth: depthOf(el),
+            clock: this.animation(el, [], group.timing, "both", "add"),
+            shift: NO_SHIFT,
+            changed: false,
+            held: true,
+          };
+          motion.clock.currentTime = 0;
+          this._motions.set(el, motion);
+          started.push([el, motion]);
+        }
+      }
     }
     if (started.length === 0) {
       this.release();
@@ -566,6 +661,173 @@ export default class LayoutMotion {
     return targets;
   }
 
+  protected shelfOf(
+    list: Element,
+    changes: LayoutChanges,
+    pass: PlacePass,
+    root: HTMLElement,
+    view: Window & typeof globalThis,
+    placeless?: (el: HTMLElement) => boolean,
+  ): Shelf | undefined {
+    if (!(list instanceof view.HTMLElement) || list.childElementCount < SHELF_MIN) {
+      return undefined;
+    }
+    for (let node: Element | null = list; node; node = node === root ? null : node.parentElement) {
+      if (changes.changed.has(node)) {
+        return undefined;
+      }
+    }
+    const style = view.getComputedStyle(list);
+    if (getLayoutTiming(style) || !this.alignedWithin(list, pass, view)) {
+      return undefined;
+    }
+    const grouped = drawsNothing(style) && !clips(style);
+    const touched = new Set<Element>();
+    for (const el of [...changes.changed, ...this._motions.keys()]) {
+      const child = el !== list && list.contains(el) ? childWithin(list, el) : undefined;
+      if (child) {
+        touched.add(child);
+        this._timed.delete(child);
+      }
+    }
+    const still: HTMLElement[] = [];
+    let ended = false;
+    for (const child of Array.from(list.children)) {
+      if (child instanceof view.HTMLElement && !touched.has(child) && !placeless?.(child)) {
+        if (ended) {
+          return undefined;
+        }
+        still.push(child);
+      } else if (still.length > 0) {
+        ended = true;
+      }
+    }
+    if (still.length < SHELF_MIN) {
+      return undefined;
+    }
+    const { timing } = this.timedOf(still[0]!, view);
+    for (const entry of still) {
+      const timed = this.timedOf(entry, view);
+      if (!sameTiming(timed.timing, timing) || (!timing && timed.inside)) {
+        return undefined;
+      }
+    }
+    for (let i = still.length - 1; i >= 0; i -= 1) {
+      const before = this.boxOf(still[i]!, pass, root);
+      if (before) {
+        return { list, still, reference: still[i]!, before, timing, grouped, placeless };
+      }
+    }
+    return undefined;
+  }
+
+  protected timedOf(entry: HTMLElement, view: Window & typeof globalThis): Timed {
+    let timed = this._timed.get(entry);
+    if (!timed) {
+      const nodes = Array.from(entry.querySelectorAll("*"));
+      timed = {
+        timing: getLayoutTiming(view.getComputedStyle(entry)),
+        inside: nodes.some((node) => getLayoutTiming(view.getComputedStyle(node)) != null),
+        spill: spillOf(entry, nodes),
+      };
+      this._timed.set(entry, timed);
+    }
+    return timed;
+  }
+
+  protected groupsOf(boxes: Map<HTMLElement, LayoutBox>): {
+    groups: Map<HTMLElement, Group>;
+    slides: Map<HTMLElement, Slide>;
+  } {
+    const groups = new Map<HTMLElement, Group>();
+    const slides = new Map<HTMLElement, Slide>();
+    const pass = newPass();
+    const resume = this.suspend();
+    try {
+      for (const { list, still, reference, before, timing, grouped, placeless } of this._shelves.get(boxes) ?? []) {
+        const view = list.ownerDocument.defaultView;
+        if (!timing || !view || !list.isConnected) {
+          continue;
+        }
+        const kept = still.every(
+          (entry, i) =>
+            entry.parentElement === list &&
+            (i === still.length - 1 || entry.nextElementSibling === still[i + 1]),
+        );
+        const was = boxes.get(list);
+        const now = kept ? this.boxOf(list, pass) : undefined;
+        const to = now ? this.boxOf(reference, pass) : undefined;
+        if (
+          !was ||
+          !now ||
+          !to ||
+          differs(was.width, now.width) ||
+          changedInsets(was, now).length > 0 ||
+          !sameSize(before, to)
+        ) {
+          continue;
+        }
+        const shift = { x: to.x - before.x, y: to.y - before.y };
+        if (!grouped) {
+          if (differs(shift.x, 0) || differs(shift.y, 0)) {
+            for (const entry of this.seenIn(list, still, still.indexOf(reference), shift, view)) {
+              const end = this.boxOf(entry, pass);
+              if (end) {
+                slides.set(entry, { from: { ...end, x: end.x - shift.x, y: end.y - shift.y }, to: end, timing });
+              }
+            }
+          }
+          continue;
+        }
+        const running = this._motions.get(list);
+        if (!running?.anchor && !differs(shift.x, 0) && !differs(shift.y, 0)) {
+          continue;
+        }
+        const resting = new Set<Element>(still);
+        const held = Array.from(list.children).filter(
+          (child): child is HTMLElement =>
+            child instanceof view.HTMLElement && !resting.has(child) && !placeless?.(child),
+        );
+        groups.set(list, { anchor: reference, from: before, to, timing, held });
+      }
+    } finally {
+      resume();
+    }
+    return { groups, slides };
+  }
+
+  protected seenIn(
+    list: HTMLElement,
+    still: HTMLElement[],
+    from: number,
+    shift: LayoutPoint,
+    view: Window & typeof globalThis,
+  ): HTMLElement[] {
+    const window = viewOf(list, view);
+    const seen: HTMLElement[] = [];
+    for (const step of [-1, 1]) {
+      let last: number | undefined;
+      for (let i = step < 0 ? from : from + 1; i >= 0 && i < still.length; i += step) {
+        const entry = still[i]!;
+        const rect = entry.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) {
+          continue;
+        }
+        const swept = sweptBy(rect, shift, this.timedOf(entry, view).spill);
+        if (meets(swept, window)) {
+          seen.push(entry);
+        } else if (
+          (step < 0 ? swept.bottom < window.top : swept.top > window.bottom) &&
+          (last == null || (step < 0 ? rect.top <= last : rect.top >= last))
+        ) {
+          break;
+        }
+        last = rect.top;
+      }
+    }
+    return seen;
+  }
+
   protected update(): boolean {
     const pass = newPass();
     const ordered = Array.from(this._motions).sort(
@@ -600,7 +862,12 @@ export default class LayoutMotion {
         write();
       }
       const view = el.ownerDocument.defaultView;
-      if (!el.isConnected || !view || !this.alignedWithin(el.parentElement, pass, view)) {
+      if (
+        !el.isConnected ||
+        !view ||
+        !this.alignedWithin(el.parentElement, pass, view) ||
+        (motion.anchor && motion.anchor.parentElement !== el)
+      ) {
         this.stop(el);
         continue;
       }
@@ -667,13 +934,16 @@ export default class LayoutMotion {
   ): LayoutPoint {
     const view = el.ownerDocument.defaultView;
     const scale = view ? this.scaleOf(el.parentElement, pass, view) : UNIT;
-    const shift = getLayoutShift(
-      motion.from,
-      motion.to,
-      this.placeOf(el, pass),
-      progress,
-      this.carried(el, pass),
-    );
+    const carried = this.carried(el, pass);
+    const shift = motion.held
+      ? { x: -carried.x, y: -carried.y }
+      : getLayoutShift(
+          motion.from,
+          motion.to,
+          this.placeOf(motion.anchor ?? el, pass),
+          progress,
+          carried,
+        );
     return { x: shift.x / scale.x, y: shift.y / scale.y };
   }
 

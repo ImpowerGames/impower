@@ -6,8 +6,9 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 
 interface Landing {
   measured: number;
+  measuredEntries: number;
   inThread: number;
-  moved: { index: number; animated: boolean; start: number; before: number; after: number }[];
+  moved: { index: number; start: number; before: number; after: number; seen: boolean }[];
 }
 
 const motionScript = () => {
@@ -109,10 +110,10 @@ const open = async (): Promise<Page> => {
   return page;
 };
 
-const land = async (count: number, css = ""): Promise<Landing> => {
+const land = async (count: number, css = "", change = ""): Promise<Landing> => {
   const page = await open();
   try {
-    return await page.evaluate(({ count, css }) => {
+    return await page.evaluate(({ count, css, change }) => {
       const w = window as any;
       const extra = document.createElement("style");
       extra.textContent = css;
@@ -122,14 +123,19 @@ const land = async (count: number, css = ""): Promise<Landing> => {
       for (let n = 1; n < count; n += 1) {
         stream.append(w.bubble(n));
       }
-      thread.scrollTop = thread.scrollHeight;
+      const scroller = getComputedStyle(stream).overflowY === "auto" ? stream : thread;
+      scroller.scrollTop = scroller.scrollHeight;
       const bubbles = Array.from(stream.children) as HTMLElement[];
-      const watched = [bubbles.length - 1, bubbles.length - 4, 0];
+      const watched = [bubbles.length - 1, bubbles.length - 4, Math.floor(bubbles.length / 2), 0];
       const before = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
       const motion = new w.LayoutMotion();
-      const boxes: Map<HTMLElement, unknown> = motion.measure(document.getElementById("root"), () => true);
+      const changed = new Set<Element>(change ? [bubbles[Number(change)]!] : []);
+      const boxes: Map<HTMLElement, unknown> = motion.measure(document.getElementById("root"), () => true, undefined, { changed });
+      if (change) {
+        bubbles[Number(change)]!.style.minHeight = "90px";
+      }
       stream.append(w.bubble(count));
-      thread.scrollTop = thread.scrollHeight;
+      scroller.scrollTop = scroller.scrollHeight;
       const after = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
       motion.play(boxes);
       for (const animation of document.getAnimations()) {
@@ -141,19 +147,24 @@ const land = async (count: number, css = ""): Promise<Landing> => {
       }
       const moved = watched.map((index, i) => ({
         index,
-        animated: bubbles[index]!.getAnimations().length > 0,
         start: bubbles[index]!.getBoundingClientRect().top,
+        seen: (() => {
+          const view = scroller.getBoundingClientRect();
+          const top = Math.min(before[i]!, after[i]!);
+          const bottom = Math.max(before[i]!, after[i]!) + bubbles[index]!.getBoundingClientRect().height;
+          return bottom >= view.top && top <= view.bottom;
+        })(),
         before: before[i]!,
         after: after[i]!,
       }));
-      return { measured: boxes.size, inThread: thread.querySelectorAll("*").length, moved };
-    }, { count, css });
+      return { measured: boxes.size, measuredEntries: bubbles.filter((bubble) => boxes.has(bubble)).length, inThread: thread.querySelectorAll("*").length, moved };
+    }, { count, css, change });
   } finally {
     await page.close();
   }
 };
 
-test("one landing measures the same number of elements at 100 and at 300 settled messages", async () => {
+test("one landing measures the same number of elements at 100 and at 300 settled messages, whose order is unchanged", async () => {
   const hundred = await land(100);
   const threeHundred = await land(300);
   expect(threeHundred.inThread, "the longer thread holds more elements").toBeGreaterThan(hundred.inThread * 2);
@@ -161,9 +172,7 @@ test("one landing measures the same number of elements at 100 and at 300 settled
     threeHundred.measured,
     `measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
   ).toBeLessThanOrEqual(hundred.measured + 2);
-  expect(hundred.measured, "a landing measures the entries around the visible thread, not the whole thread").toBeLessThan(
-    hundred.inThread / 2,
-  );
+  expect(hundred.measured, "a landing measures one reference entry of the thread, not the whole thread").toBeLessThan(10);
 }, 60_000);
 
 test("bubbles that clip more content than their box still measure the same number of elements at 100 and at 300", async () => {
@@ -174,18 +183,18 @@ test("bubbles that clip more content than their box still measure the same numbe
     threeHundred.measured,
     `measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
   ).toBeLessThanOrEqual(hundred.measured + 2);
-  expect(hundred.measured, "far clipped bubbles are skipped").toBeLessThan(hundred.inThread / 2);
+  expect(hundred.measured, "unchanged clipped bubbles are skipped").toBeLessThan(10);
 }, 60_000);
 
-test("bubbles that overflow sideways, or sit in a list that hides its overflow, still measure the same number of elements at 100 and at 300", async () => {
-  for (const css of [".text { width: 800px; }", ".stream { overflow: hidden; }"]) {
+test("bubbles that overflow sideways still measure the same number of elements at 100 and at 300", async () => {
+  for (const css of [".text { width: 800px; }"]) {
     const hundred = await land(100, css);
     const threeHundred = await land(300, css);
     expect(
       threeHundred.measured,
       `${css}: measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
     ).toBeLessThanOrEqual(hundred.measured + 2);
-    expect(hundred.measured, `${css}: far bubbles are skipped`).toBeLessThan(hundred.inThread / 2);
+    expect(hundred.measured, `${css}: unchanged bubbles are skipped`).toBeLessThan(10);
   }
 }, 120_000);
 
@@ -298,13 +307,43 @@ test("an element parked far outside a box that hides its overflow still slides i
   }
 }, 60_000);
 
-test("visible entries that slide up when a message lands still play their layout motion from where they were", async () => {
-  const { moved } = await land(300);
-  for (const entry of moved.slice(0, 2)) {
+const expectStartWhereTheyWere = (moved: Landing["moved"]) => {
+  for (const entry of moved) {
     expect(entry.after, `entry ${entry.index} moves up`).toBeLessThan(entry.before - 1);
-    expect(entry.animated, `entry ${entry.index} animates`).toBe(true);
     expect(Math.abs(entry.start - entry.before), `entry ${entry.index} starts at ${entry.start} against ${entry.before}`).toBeLessThan(0.6);
   }
-  const far = moved[2]!;
-  expect(far.animated, "the first entry, thousands of pixels above the visible thread, is not animated").toBe(false);
+};
+
+test("every entry that slides up when a message lands starts from where it was, the first one thousands of pixels above the view included", async () => {
+  expectStartWhereTheyWere((await land(300)).moved);
 }, 60_000);
+
+test("a beat that changes an entry in the middle of the thread measures every entry, and every entry starts from where it was", async () => {
+  const landing = await land(300, "", "150");
+  expect(landing.measuredEntries, "every entry is measured").toBe(299);
+  expectStartWhereTheyWere(landing.moved);
+}, 60_000);
+
+const expectSeenStartWhereTheyWere = (landing: Landing) => {
+  const seen = landing.moved.filter((entry) => entry.seen);
+  expect(seen.map((entry) => entry.index), "the last entries can be seen during the slide").toEqual(
+    landing.moved.slice(0, 2).map((entry) => entry.index),
+  );
+  expectStartWhereTheyWere(seen);
+};
+
+for (const [name, css] of [
+  ["a list that hides its overflow", ".stream { overflow: hidden; }"],
+  ["a list that is its own scroller", ".thread { height: auto; overflow: visible; } .stream { height: 240px; overflow-y: auto; }"],
+]) {
+  test(`${name} measures the same number of elements at 100 and at 300, and every entry that can be seen during the slide starts from where it was`, async () => {
+    const hundred = await land(100, css);
+    const threeHundred = await land(300, css);
+    expect(
+      threeHundred.measured,
+      `measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
+    ).toBeLessThanOrEqual(hundred.measured + 2);
+    expect(hundred.measured, "unchanged bubbles are skipped").toBeLessThan(10);
+    expectSeenStartWhereTheyWere(threeHundred);
+  }, 120_000);
+}
