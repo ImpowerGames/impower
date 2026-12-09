@@ -181,6 +181,31 @@ describe("the debugger reaches the story VM through its surface", () => {
     expect(game.getStackTrace(thread.id).stackFrames.map((frame) => frame.name)).toEqual(["other"]);
   });
 
+  test("keeps the frames' own names when a loaded story stands at the end of a function's body", () => {
+    const source = [
+      "function say()",
+      '  display({ text = "Hi." })',
+      "end",
+      "scene start",
+      "  if true",
+      "    & say()",
+      "  end",
+      "  After.",
+      "end",
+      "",
+    ].join("\n");
+    const game = gameOf(source);
+    game.start();
+    const loaded = gameOf(source);
+    expect(loaded.load(game.save())).toBe(true);
+    const vm = (loaded as unknown as { _vm: { standing(): { status: string; at: unknown } } })._vm;
+    expect(vm.standing()).toMatchObject({ status: "ready", at: null });
+    unreachableStory(loaded);
+    const thread = loaded.getThreads()[0]!;
+    expect(thread.name).toBe("say");
+    expect(loaded.getStackTrace(thread.id).stackFrames.map((frame) => frame.name)).toEqual(["say", "start"]);
+  });
+
   test("changes an entry of a table that Set Value wrote", () => {
     const { game } = pausedGame(SOURCE, 5);
     unreachableStory(game);

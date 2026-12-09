@@ -968,6 +968,9 @@ export class StoryVm implements Vm {
       const target = this._refs.storyFunction(fn);
       const runs = target instanceof ObjectValue ? target.value?.get("__closure_fn") : target;
       if (runs instanceof SymbolValue) {
+        if (!this._story.NamesSymbol(runs.ref)) {
+          return null;
+        }
         const label = this._story.FunctionLabel(runs.ref);
         if (label.split(".").includes(ANONYMOUS_FUNCTION_LABEL)) {
           return null;

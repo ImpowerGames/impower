@@ -256,4 +256,46 @@ describe("the story VM's debug operations over ProgramStory", () => {
     );
     expect(names).toEqual({ g: "helper.greet", s: "helper.inner", c: "helper.cap" });
   });
+
+  test("gives no name to a function a save carried after the program removed it", () => {
+    const { vm: saving } = vmOf(
+      script(
+        "store fn = helper",
+        "store cap = nil",
+        "store anon = nil",
+        "scene start",
+        "  & cap = makeCap(5)",
+        "  & anon = function() return 2 end",
+        "  Beat 1.",
+        "  Beat 2.",
+        "end",
+        "",
+        "function helper()",
+        "  return 1",
+        "end",
+        "",
+        "function makeCap(k)",
+        "  local function inner()",
+        "    return k",
+        "  end",
+        "  return inner",
+        "end",
+      ),
+    );
+    saving.run();
+    const saved = saving.toSave("");
+    if (!saved.ok) throw new Error(`toSave failed: ${saved.failure.kind}`);
+    const { vm } = vmOf(
+      script("store fn = nil", "store cap = nil", "store anon = nil", "scene start", "  Beat 1.", "  Beat 2.", "end"),
+    );
+    expect(vm.loadSave(saved.save).ok).toBe(true);
+    const names = Object.fromEntries(
+      vm.variables({ kind: "globals" })!.flatMap((variable) =>
+        ["fn", "cap", "anon"].includes(variable.name) && variable.value.kind === "function"
+          ? [[variable.name, vm.functionName(variable.value.function)]]
+          : [],
+      ),
+    );
+    expect(names).toEqual({ fn: null, cap: null, anon: null });
+  });
 });

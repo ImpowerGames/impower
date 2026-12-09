@@ -4936,12 +4936,13 @@ export class Game<T extends M = {}> {
       return null;
     }
     const top = frames.at(-1);
+    const { status } = this._vm.standing();
     if (
       !top ||
       frames.length !== 1 ||
       top.address !== null ||
       thread !== this.currentThread() ||
-      this._vm.standing().at !== null
+      (status !== "stopped" && status !== "choosing")
     ) {
       return [...frames];
     }

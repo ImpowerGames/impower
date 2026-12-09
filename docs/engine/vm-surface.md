@@ -542,6 +542,7 @@ The name to show for a function value, written as the author writes a reference 
 - A function of the program is its qualified name, such as `helper`, or `outer.inner` for a function or `local function` declared inside another, unless a part of that name holds a `$`: only a name the compiler generated does (see [Generated names](binary-program.md#generated-names)), as for a function written inline or declared as a table's field (`function t.m()`), and such a function has no name.
 - A function a `run` file declares is qualified by the file's name in place of the wrapper the compiler makes for the file, so `greet` in `helper.luau` is `helper.greet`, as `tostring` of the function gives it.
 - A library function is the name the library gives it, such as `math.floor` or `tostring`. A string method reached through a string, as `("x").sub`, is the string library's, `string.sub`.
+- A function value that names nothing in the program, as one a save or an update carried after its function was removed, has no name.
 
 - **Returns:** the name, or `null` for a function with no name and for a stale id.
 
