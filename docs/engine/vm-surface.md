@@ -534,6 +534,18 @@ The variables of `{ kind: "globals" }`, every global, or of `{ kind: "frame", th
 
 - **Returns:** the variables, or `null` when there is no such frame.
 
+#### `functionName(fn)`
+
+The name to show for a function value, written as the author writes a reference to it. A closure is named by the function it runs.
+
+- A reference to a scene, branch or label is `-> ` followed by its qualified name, as `call` returns one.
+- A function of the program is its qualified name, such as `helper`, or `outer.inner` for a function or `local function` declared inside another, unless a part of that name holds a `$`: only a name the compiler generated does (see [Generated names](binary-program.md#generated-names)), as for a function written inline or declared as a table's field (`function t.m()`), and such a function has no name.
+- A function a `run` file declares is qualified by the file's name in place of the wrapper the compiler makes for the file, so `greet` in `helper.luau` is `helper.greet`, as `tostring` of the function gives it.
+- A library function is the name the library gives it, such as `math.floor` or `tostring`. A string method reached through a string, as `("x").sub`, is the string library's, `string.sub`.
+- A function value that names nothing the program defines, as one a save or an update carried after its function, scene, branch, label or `run` file was removed, has no name. Neither has a closure whose function is no longer a function of the program.
+
+- **Returns:** the name, or `null` for a function with no name and for a stale id.
+
 #### `setVariable(scope, name, value)`
 
 Assigns a global, or the innermost local of that name in a frame.
@@ -819,6 +831,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 **Reason:** which define an instance was made from is the VM's knowledge. Worked out outside the VM, from the field names a VM accepts and the globals a declaration reads, it comes out wrong whenever two defines declare the same fields in different orders and the instance comes from a function call or a conditional.
 
 **Alternative:** an operation that returns an instance's store fields in order, which puts the engine's schema for stored fields into every VM. Working the define out outside the VM, as above.
+
+### A function value is shown by name
+
+**Decision:** `functionName` names a function value as the author writes a reference to it, and the debugger shows a function value, and holds it in the evaluation context, by that name. Maintainer request I-3263 chose this for I-3018.
+
+**Reason:** a function value crosses as an id, so without this read a paused author would see only that a variable holds a function, where `store where = -> start` showed `-> start` before the debugger moved onto the surface. A VM knows the names of its own functions, and which ones the compiler generated is in the program's names.
+
+**Alternative:** showing every function value as `function`, which keeps the surface as it was and loses what the author wrote.
 
 ### Open points other slices settle
 

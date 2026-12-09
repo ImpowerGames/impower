@@ -1570,6 +1570,11 @@ export class ProgramStory implements StoryEngine {
     return symbol === undefined ? ref.label : this.root.shownLabelOf(symbol);
   }
 
+  NamesSymbol(ref: SymbolRef): boolean {
+    const symbol = this.symbolIn(ref);
+    return symbol !== undefined && this.root.place(symbol) !== undefined;
+  }
+
   flowName(flow: number): string {
     return flow < 0 ? "global decl" : this.root.labelOf(flow);
   }
