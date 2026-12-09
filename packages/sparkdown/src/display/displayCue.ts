@@ -29,7 +29,7 @@ export const DISPLAY_CUE_PLAYED_COPIES = [
   "parenthetical_played",
 ] as const satisfies readonly (keyof DisplayCue)[];
 
-export const DISPLAY_CUE_PLAYED_FIELDS = [
+const DISPLAY_CUE_PLAYED_FIELDS = [
   ...DISPLAY_CUE_PLAYED_COPIES,
   "directives",
 ] as const satisfies readonly (keyof DisplayCue)[];

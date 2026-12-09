@@ -69,7 +69,12 @@ export interface InterpreterConfig {}
 export interface InterpreterState {
   buffer?: Instructions[];
   box?: ShownBox;
-  routing?: { target: string; character?: DisplayCue; group?: string };
+  routing?: {
+    target: string;
+    character?: DisplayCue;
+    cueText?: Record<string, TextInstruction[]>;
+    group?: string;
+  };
 }
 
 export interface Cue {
@@ -342,7 +347,8 @@ export class InterpreterModule extends Module<
       !cue.speaker &&
       !namedByAlias &&
       typeof characterObj?.name === "string" &&
-      characterObj.name
+      characterObj.name &&
+      writtenName !== characterObj.name
         ? scanned(characterObj.name)
         : undefined;
     const namePlayed =
@@ -427,11 +433,14 @@ export class InterpreterModule extends Module<
     extend?: { spaces: string },
     source?: ScriptLocation,
     onward = false,
-  ): void {
+    inheritedCueText?: Record<string, TextInstruction[]>,
+  ): Record<string, TextInstruction[]> | undefined {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
     const box = this._state.box;
-    const ownCue = writtenCue ? this.resolveCue(writtenCue) : undefined;
+    const lineCue = writtenCue ? this.resolveCue(writtenCue) : undefined;
+    const ownCue = inheritedCueText ? undefined : lineCue;
+    const carriedCueText = inheritedCueText ?? box?.cueText;
     const speaks = Boolean(ownCue?.name || ownCue?.character);
     const directives = ownCue?.directives ?? "";
     let boxContent = content;
@@ -451,7 +460,7 @@ export class InterpreterModule extends Module<
       };
     }
     const boxTarget = box?.target ?? "";
-    const typedBy = box?.cue ? boxCue : ownCue;
+    const typedBy = box?.cue ? boxCue : lineCue;
     const boxInstructions =
       box && (boxContent || pause || lifted)
         ? this.parse(boxContent, boxTarget, {
@@ -468,7 +477,7 @@ export class InterpreterModule extends Module<
           (box.cue && speaks)),
     );
     const textTarget = carries ? boxTarget : target || defaultTarget;
-    const cue = carries ? boxCue : ownCue;
+    const cue = carries ? boxCue : lineCue;
     const options: InstructionOptions = {};
     let characterNameInstructions: Instructions | undefined = undefined;
     let characterParentheticalInstructions: Instructions | undefined =
@@ -488,7 +497,7 @@ export class InterpreterModule extends Module<
           characterNameInstructions = this.parse(directives + namePlayed, "character_name", options);
         }
       } else {
-        const shownName = box?.cueText?.["character_name"];
+        const shownName = carriedCueText?.["character_name"];
         if (cue.name && shownName) {
           characterNameInstructions = {
             text: { character_name: shownEvents(shownName) },
@@ -504,7 +513,7 @@ export class InterpreterModule extends Module<
           }
         }
       }
-      const shownParenthetical = box?.cueText?.["character_parenthetical"];
+      const shownParenthetical = carriedCueText?.["character_parenthetical"];
       if (parentheticalPlayed) {
         characterParentheticalInstructions = this.parse(
           parentheticalPlayed,
@@ -517,6 +526,14 @@ export class InterpreterModule extends Module<
           end: 0,
         };
       }
+    }
+    const cueText: Record<string, TextInstruction[]> = {};
+    for (const [cueTarget, instructions] of [
+      [CUE_TARGETS[0], characterNameInstructions],
+      [CUE_TARGETS[1], characterParentheticalInstructions],
+    ] as const) {
+      const events = instructions?.text?.[cueTarget];
+      if (events?.length) cueText[cueTarget] = shownEvents(events);
     }
     if (content || pause) {
       const contentInstructions =
@@ -620,14 +637,6 @@ export class InterpreterModule extends Module<
         this._state.box = { target: textTarget, text: shown };
         if (cue) {
           this._state.box.cue = shownCue(cue);
-          const cueText: Record<string, TextInstruction[]> = {};
-          for (const [cueTarget, instructions] of [
-            [CUE_TARGETS[0], characterNameInstructions],
-            [CUE_TARGETS[1], characterParentheticalInstructions],
-          ] as const) {
-            const events = instructions?.text?.[cueTarget];
-            if (events?.length) cueText[cueTarget] = shownEvents(events);
-          }
           this._state.box.cueText = cueText;
         }
       } else if (contentInstructions.text) {
@@ -658,6 +667,7 @@ export class InterpreterModule extends Module<
         this.merge(lastTextbox, choiceInstructions);
       }
     }
+    return cue ? cueText : undefined;
   }
 
   queue(
@@ -746,7 +756,7 @@ export class InterpreterModule extends Module<
     }
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
-    this.appendBeat(
+    const cueText = this.appendBeat(
       routing.target,
       routing.character,
       content,
@@ -762,7 +772,11 @@ export class InterpreterModule extends Module<
         : undefined,
       source,
       onward,
+      inherits ? (remembered!.cueText ?? {}) : undefined,
     );
+    if (tables.length > 0 && this._state.routing?.character && cueText) {
+      this._state.routing.cueText = cueText;
+    }
   }
 
   shouldFlush(): boolean {

@@ -347,6 +347,35 @@ describe("a cue shows and plays the same on every beat of its line (#3195)", () 
     expect(shown(beats[0]!, "character_name")).toBe("STRANGER");
   });
 
+  test("a glued line's later beats show a script cue table's name and parenthetical without playing them again", async () => {
+    const { errors, beats } = await textBeatsOf([
+      '  & display({ target = "dialogue", cue = { name = "MIA [[show portrait first]]", parenthetical = "([[show portrait second]] whispering)" }, text = "First.", glue = true })',
+      "  .. Second. > Third. >",
+    ]);
+    expect(errors).toEqual([]);
+    expect(beats.map(portraits)).toEqual([["first", "second"], []]);
+    expect(shown(beats[1]!, "character_name")).toBe(shown(beats[0]!, "character_name"));
+    expect(cueParentheticals(beats)).toEqual(["(whispering)", "(whispering)"]);
+  });
+
+  test.each([["  MIA [[show portrait first]] HART: First. >"], ["  MIA HART [[show portrait first]]: First. >"]])(
+    "`%s` plays its directive where it stands in a typed name",
+    async (line) => {
+      const harness = createHarness(
+        [...DEFS, "define character_name as typewriter with", "  letter_pause = 0.05", "end", "", "scene start", line, "  done", "end", ""].join("\n"),
+      );
+      await harness.ready;
+      harness.jumpToFlow("start");
+      await flushMicrotasks(10);
+      let beat = harness.nextBeat();
+      while (beat && !beat.text) beat = harness.nextBeat();
+      expect(harness.errors).toEqual([]);
+      const portrait = Object.values(beat?.image ?? {}).flat().find((event) => event.assets?.includes("first"));
+      expect(portrait?.after ?? 0).toBeGreaterThan(0);
+      expect(beat?.speaker?.character).toBe("hart");
+    },
+  );
+
   test("a continued box with only leading directives does not replay the name it carries on", async () => {
     const { errors, beats } = await textBeatsOf([
       '  & display({ target = "dialogue", cue = { name = "MIA HART [[show portrait first]]" }, text = "First.", pause = true, extend = true })',
