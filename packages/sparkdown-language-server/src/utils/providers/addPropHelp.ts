@@ -46,7 +46,7 @@ export const addPropPlace = (
 
 const VALUE_AFTER_PROP = /#add\s*=\s*"?([A-Za-z]*)$/;
 
-const STREAM_BODIES = new Set(["LuauLayout", "LuauComponent"]);
+const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
 const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
 
