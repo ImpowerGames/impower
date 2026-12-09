@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 interface Landing {
   measured: number;
   measuredEntries: number;
+  movingLast: number;
   inThread: number;
   moved: { index: number; start: number; before: number; after: number; seen: boolean }[];
 }
@@ -110,10 +111,10 @@ const open = async (): Promise<Page> => {
   return page;
 };
 
-const land = async (count: number, css = "", change = ""): Promise<Landing> => {
+const land = async (count: number, css = "", change = "", beat = ""): Promise<Landing> => {
   const page = await open();
   try {
-    return await page.evaluate(({ count, css, change }) => {
+    return await page.evaluate(({ count, css, change, beat }) => {
       const w = window as any;
       const extra = document.createElement("style");
       extra.textContent = css;
@@ -134,8 +135,12 @@ const land = async (count: number, css = "", change = ""): Promise<Landing> => {
       if (change) {
         bubbles[Number(change)]!.style.minHeight = "90px";
       }
-      stream.append(w.bubble(count));
-      scroller.scrollTop = scroller.scrollHeight;
+      if (beat) {
+        new Function("thread", "stream", "bubble", beat)(thread, stream, w.bubble(count));
+      } else {
+        stream.append(w.bubble(count));
+        scroller.scrollTop = scroller.scrollHeight;
+      }
       const after = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
       motion.play(boxes);
       for (const animation of document.getAnimations()) {
@@ -157,8 +162,8 @@ const land = async (count: number, css = "", change = ""): Promise<Landing> => {
         before: before[i]!,
         after: after[i]!,
       }));
-      return { measured: boxes.size, measuredEntries: bubbles.filter((bubble) => boxes.has(bubble)).length, inThread: thread.querySelectorAll("*").length, moved };
-    }, { count, css, change });
+      return { measured: boxes.size, measuredEntries: bubbles.filter((bubble) => boxes.has(bubble)).length, movingLast: motion.moving(bubbles[bubbles.length - 1]).length, inThread: thread.querySelectorAll("*").length, moved };
+    }, { count, css, change, beat });
   } finally {
     await page.close();
   }
@@ -347,3 +352,84 @@ for (const [name, css] of [
     expectSeenStartWhereTheyWere(threeHundred);
   }, 120_000);
 }
+
+const expectSeenWhereTheyWere = (landing: Landing) => {
+  const seen = landing.moved.filter((entry) => entry.seen);
+  expect(seen.length, "some watched entry can be seen during the beat").toBeGreaterThan(0);
+  expect(
+    seen.some((entry) => Math.abs(entry.after - entry.before) > 1),
+    "some watched entry that can be seen moves",
+  ).toBe(true);
+  for (const entry of seen) {
+    expect(Math.abs(entry.start - entry.before), `entry ${entry.index} starts at ${entry.start} against ${entry.before}`).toBeLessThan(0.6);
+  }
+};
+
+test("an unchanged entry carried by the list's group motion reports itself moving", async () => {
+  expect((await land(300)).movingLast).toBeGreaterThan(0);
+}, 60_000);
+
+test("a list that wraps its entries onto rows measures every entry, and every entry that can be seen starts from where it was", async () => {
+  const landing = await land(300, ".stream { flex-direction: row; flex-wrap: wrap; } .bubble { width: 150px; }");
+  expect(landing.measuredEntries, "every entry is measured").toBe(299);
+  for (const entry of landing.moved.filter((moved) => moved.seen)) {
+    expect(Math.abs(entry.start - entry.before), `entry ${entry.index} starts at ${entry.start} against ${entry.before}`).toBeLessThan(0.6);
+  }
+}, 60_000);
+
+test("a scroller laid out in reverse slides the entries that can be seen from where they were", async () => {
+  const landing = await land(
+    300,
+    ".thread { height: auto; overflow: visible; } .stream { flex-direction: column-reverse; height: 240px; overflow-y: auto; }",
+    "",
+    "stream.prepend(bubble); stream.scrollTop = 0;",
+  );
+  expect(landing.measured, "unchanged bubbles are skipped").toBeLessThan(10);
+  expectSeenWhereTheyWere(landing);
+}, 60_000);
+
+test("a list whose width changes in the beat still slides the entries that can be seen from where they were", async () => {
+  const landing = await land(300, "", "", "stream.append(bubble); thread.style.paddingRight = '120px'; thread.scrollTop = thread.scrollHeight;");
+  expect(landing.measured, "unchanged bubbles are skipped").toBeLessThan(10);
+  expectSeenWhereTheyWere(landing);
+}, 60_000);
+
+test("a beat that changes the list drops the layout timings recorded for its entries", async () => {
+  const page = await open();
+  try {
+    const animated = await page.evaluate(() => {
+      const w = window as any;
+      const extra = document.createElement("style");
+      extra.textContent = ".stream.still .bubble { transition-property: opacity; }";
+      document.head.append(extra);
+      const thread = document.querySelector<HTMLElement>(".thread")!;
+      const stream = document.querySelector<HTMLElement>(".stream")!;
+      for (let n = 1; n < 40; n += 1) {
+        stream.append(w.bubble(n));
+      }
+      thread.scrollTop = thread.scrollHeight;
+      const root = document.getElementById("root")!;
+      const motion = new w.LayoutMotion();
+      const beat = (changed: Element[], apply: () => void) => {
+        const boxes = motion.measure(root, () => true, undefined, { changed: new Set(changed) });
+        apply();
+        motion.play(boxes);
+        const count = document.getAnimations().filter((a) => !(a instanceof CSSTransition)).length;
+        motion.settle();
+        return count;
+      };
+      const first = beat([], () => {
+        thread.scrollTop -= 60;
+      });
+      beat([stream], () => stream.classList.add("still"));
+      const third = beat([], () => {
+        thread.scrollTop -= 60;
+      });
+      return { first, third };
+    });
+    expect(animated.first, "the bubbles slide while they name a layout transition").toBeGreaterThan(0);
+    expect(animated.third, "no bubble slides once the list's class takes their layout transition away").toBe(0);
+  } finally {
+    await page.close();
+  }
+}, 60_000);

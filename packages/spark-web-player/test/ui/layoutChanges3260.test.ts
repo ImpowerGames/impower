@@ -1,0 +1,102 @@
+import { afterEach, describe, expect, test } from "vitest";
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
+import { MoveElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
+import { SetThemeMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import { ShowingMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
+import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { AudioClock } from "../../src/app/AudioClock";
+import UIManager from "../../src/app/managers/UIManager";
+
+const makePage = () => {
+  const overlay = document.createElement("div");
+  const list = document.createElement("div");
+  list.className = "list";
+  (list as any).__sdId = "list";
+  for (let i = 0; i < 20; i += 1) {
+    const entry = document.createElement("div");
+    entry.className = "entry";
+    (entry as any).__sdId = `e${i}`;
+    const text = document.createElement("div");
+    text.className = "text";
+    entry.append(text);
+    list.append(entry);
+  }
+  overlay.append(list);
+  document.body.appendChild(overlay);
+  const ui = new UIManager({ overlay, audioClock: new AudioClock(0, () => 0), emit: () => {} } as any) as any;
+  const entry = (i: number) => list.children[i] as HTMLElement;
+  const changes = (ops: IMessage[], params: Record<string, unknown> = {}) => {
+    let seen: { changed: ReadonlySet<Element> } | undefined;
+    ui._layoutMotion = {
+      measure: (...args: unknown[]) => {
+        seen = args[3] as typeof seen;
+        return undefined;
+      },
+      settle: () => {},
+    };
+    ui.measureLayouts({ messages: ops, time: 0, ...params }, ops);
+    return seen;
+  };
+  const touches = (result: { changed: ReadonlySet<Element> } | undefined, el: Element) =>
+    [...(result?.changed ?? [])].some((changed) => changed === el || el.contains(changed));
+  return { overlay, list, ui, entry, changes, touches };
+};
+
+const create = (element: string, parent: string, before?: string) =>
+  CreateElementMessage.type.request({ element, parent, before, type: "div", name: "badge", breakpoints: {} }) as IMessage;
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+describe("the player's prediction of what a beat changes (I-3260)", () => {
+  test("an element created inside an entry changes that entry", () => {
+    const page = makePage();
+    const result = page.changes([create("badge", "e5")]);
+    expect(page.touches(result, page.entry(5)), "entry 5").toBe(true);
+    expect(page.touches(result, page.entry(6)), "entry 6").toBe(false);
+  });
+
+  test("an entry created in the middle of a list names the entry it goes before", () => {
+    const page = makePage();
+    const result = page.changes([create("new", "list", "e10")]);
+    expect(result?.changed.has(page.entry(10))).toBe(true);
+    expect(result?.changed.has(page.list), "the list itself").toBe(false);
+  });
+
+  test("an entry moved into the middle of a list names itself and the entry it goes before", () => {
+    const page = makePage();
+    const result = page.changes([MoveElementMessage.type.request({ element: "e0", before: "e10" }) as IMessage]);
+    expect(result?.changed.has(page.entry(0))).toBe(true);
+    expect(result?.changed.has(page.entry(10))).toBe(true);
+  });
+
+  test("a showing message changes the overlay only when it changes the overlay's state attributes", () => {
+    const page = makePage();
+    const show = ShowingMessage.type.notification({ changes: { menu: 1 } }) as IMessage;
+    expect(page.changes([show])?.changed.has(page.overlay), "a new name").toBe(true);
+    page.ui.applyShowing({ changes: { menu: 1 } });
+    const again = ShowingMessage.type.notification({ changes: {} }) as IMessage;
+    expect(page.changes([again])?.changed.has(page.overlay), "nothing new").toBe(false);
+  });
+
+  test("elements a sweep or a pending clear removes count as changed", () => {
+    const page = makePage();
+    page.ui._passBegun = true;
+    page.ui._staleIds.add("e3");
+    page.ui._clearing.add(page.entry(4));
+    const swept = page.changes([], { sweep: true });
+    expect(swept?.changed.has(page.entry(3)), "the stale entry").toBe(true);
+    expect(swept?.changed.has(page.entry(4)), "the cleared entry").toBe(true);
+    expect(page.changes([])?.changed.has(page.entry(3)), "no sweep in this beat").toBe(false);
+  });
+
+  test("an opacity update changes nothing, and an unknown ui op makes the changes unknown", () => {
+    const page = makePage();
+    const fade = UpdateElementMessage.type.request({ element: "e2", style: { opacity: 0.5 } } as any) as IMessage;
+    expect(page.changes([fade])?.changed.size).toBe(0);
+    const theme = SetThemeMessage.type.request({ variables: [], breakpoints: {} } as any) as IMessage;
+    expect(page.changes([theme])).toBeUndefined();
+  });
+});

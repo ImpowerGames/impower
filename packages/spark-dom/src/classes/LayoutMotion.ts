@@ -42,6 +42,7 @@ interface Motion {
   shift: LayoutPoint;
   changed: boolean;
   anchor?: HTMLElement;
+  run?: ReadonlySet<Element>;
   held?: boolean;
 }
 
@@ -302,6 +303,8 @@ interface Timed {
   timing?: LayoutTiming;
   inside: boolean;
   spill: Edges;
+  inline: boolean;
+  placed: boolean;
 }
 
 interface Shelf {
@@ -311,6 +314,7 @@ interface Shelf {
   before: LayoutBox;
   timing?: LayoutTiming;
   grouped: boolean;
+  seen: Map<HTMLElement, LayoutBox>;
   placeless?: (el: HTMLElement) => boolean;
 }
 
@@ -320,6 +324,7 @@ interface Group {
   to: LayoutBox;
   timing: LayoutTiming;
   held: HTMLElement[];
+  run: ReadonlySet<Element>;
 }
 
 interface Slide {
@@ -334,8 +339,23 @@ const CLEAR = /^(?:transparent|rgba\(0, 0, 0, 0\))$/;
 
 const VISIBLE_OVERFLOW = /^(?:visible)?$/;
 
-const clips = (style: CSSStyleDeclaration) =>
-  !VISIBLE_OVERFLOW.test(style.overflowX ?? "") || !VISIBLE_OVERFLOW.test(style.overflowY ?? "");
+const clipsX = (style: CSSStyleDeclaration) => !VISIBLE_OVERFLOW.test(style.overflowX ?? "");
+
+const clipsY = (style: CSSStyleDeclaration) => !VISIBLE_OVERFLOW.test(style.overflowY ?? "");
+
+const BLOCK_FLOW = /^(?:block|flow-root|list-item)$/;
+
+const FLEX = /^(?:inline-)?flex$/;
+
+const SPREAD = /space-/;
+
+const flowsInOneLine = (style: CSSStyleDeclaration) =>
+  (style.columnCount ?? "auto") === "auto" &&
+  (style.columnWidth ?? "auto") === "auto" &&
+  (BLOCK_FLOW.test(style.display ?? "") ||
+    (FLEX.test(style.display ?? "") &&
+      (style.flexWrap ?? "nowrap") === "nowrap" &&
+      !SPREAD.test(style.justifyContent ?? "")));
 
 const drawsNothing = (style: CSSStyleDeclaration) =>
   CLEAR.test(style.backgroundColor ?? "") &&
@@ -384,15 +404,15 @@ const spillOf = (entry: Element, nodes: Element[]): Edges => {
 };
 
 const viewOf = (list: HTMLElement, view: Window & typeof globalThis): Edges => {
-  if (!clips(view.getComputedStyle(list))) {
-    return { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
-  }
+  const style = view.getComputedStyle(list);
   const rect = list.getBoundingClientRect();
   const x = list.offsetWidth > 0 ? rect.width / list.offsetWidth : 1;
   const y = list.offsetHeight > 0 ? rect.height / list.offsetHeight : 1;
   const left = rect.left + list.clientLeft * x;
   const top = rect.top + list.clientTop * y;
-  return { left, top, right: left + list.clientWidth * x, bottom: top + list.clientHeight * y };
+  const [l, r] = clipsX(style) ? [left, left + list.clientWidth * x] : [0, view.innerWidth];
+  const [t, b] = clipsY(style) ? [top, top + list.clientHeight * y] : [0, view.innerHeight];
+  return { left: l, top: t, right: r, bottom: b };
 };
 
 const sweptBy = (rect: Edges, shift: LayoutPoint, spill: Edges): Edges => ({
@@ -404,6 +424,11 @@ const sweptBy = (rect: Edges, shift: LayoutPoint, spill: Edges): Edges => ({
 
 const meets = (a: Edges, b: Edges) =>
   a.right >= b.left && a.left <= b.right && a.bottom >= b.top && a.top <= b.bottom;
+
+const carries = (el: Element, motion: Motion, root: Element) =>
+  el === root ||
+  root.contains(el) ||
+  (motion.run != null && el.contains(root) && motion.run.has(childWithin(el, root) ?? root));
 
 const depthOf = (el: Element) => {
   let depth = 0;
@@ -509,6 +534,7 @@ export default class LayoutMotion {
         shift: NO_SHIFT,
         changed: true,
         anchor: group.anchor,
+        run: group.run,
       };
       motion.clock.currentTime = 0;
       this._motions.set(list, motion);
@@ -594,7 +620,7 @@ export default class LayoutMotion {
     return Array.from(this._motions)
       .filter(
         ([el, motion]) =>
-          motion.changed && (el === root || root.contains(el)) && !this.ended(motion),
+          motion.changed && carries(el, motion, root) && !this.ended(motion),
       )
       .map(([el]) => el);
   }
@@ -603,7 +629,7 @@ export default class LayoutMotion {
     const pending = new Map(
       Array.from(this._motions).filter(
         ([el, motion]) =>
-          motion.changed && (el === root || root.contains(el)) && !this.ended(motion),
+          motion.changed && carries(el, motion, root) && !this.ended(motion),
       ),
     );
     if (pending.size === 0) {
@@ -674,14 +700,18 @@ export default class LayoutMotion {
     }
     for (let node: Element | null = list; node; node = node === root ? null : node.parentElement) {
       if (changes.changed.has(node)) {
+        for (const child of Array.from(list.children)) {
+          this._timed.delete(child);
+        }
         return undefined;
       }
     }
     const style = view.getComputedStyle(list);
-    if (getLayoutTiming(style) || !this.alignedWithin(list, pass, view)) {
+    if (getLayoutTiming(style) || !flowsInOneLine(style) || !this.alignedWithin(list, pass, view)) {
       return undefined;
     }
-    const grouped = drawsNothing(style) && !clips(style);
+    const block = BLOCK_FLOW.test(style.display ?? "");
+    const grouped = drawsNothing(style) && !clipsX(style) && !clipsY(style);
     const touched = new Set<Element>();
     for (const el of [...changes.changed, ...this._motions.keys()]) {
       const child = el !== list && list.contains(el) ? childWithin(list, el) : undefined;
@@ -708,14 +738,28 @@ export default class LayoutMotion {
     const { timing } = this.timedOf(still[0]!, view);
     for (const entry of still) {
       const timed = this.timedOf(entry, view);
-      if (!sameTiming(timed.timing, timing) || (!timing && timed.inside)) {
+      if (
+        !sameTiming(timed.timing, timing) ||
+        (!timing && timed.inside) ||
+        timed.placed ||
+        (block && timed.inline)
+      ) {
         return undefined;
       }
     }
     for (let i = still.length - 1; i >= 0; i -= 1) {
       const before = this.boxOf(still[i]!, pass, root);
       if (before) {
-        return { list, still, reference: still[i]!, before, timing, grouped, placeless };
+        const seen = new Map<HTMLElement, LayoutBox>();
+        if (timing) {
+          for (const entry of this.seenIn(list, still, i, NO_SHIFT, view)) {
+            const box = entry === still[i] ? before : this.boxOf(entry, pass, root);
+            if (box) {
+              seen.set(entry, box);
+            }
+          }
+        }
+        return { list, still, reference: still[i]!, before, timing, grouped, seen, placeless };
       }
     }
     return undefined;
@@ -725,10 +769,15 @@ export default class LayoutMotion {
     let timed = this._timed.get(entry);
     if (!timed) {
       const nodes = Array.from(entry.querySelectorAll("*"));
+      const style = view.getComputedStyle(entry);
+      const display = style.display ?? "";
+      const position = style.position ?? "static";
       timed = {
-        timing: getLayoutTiming(view.getComputedStyle(entry)),
+        timing: getLayoutTiming(style),
         inside: nodes.some((node) => getLayoutTiming(view.getComputedStyle(node)) != null),
         spill: spillOf(entry, nodes),
+        inline: display.startsWith("inline") || display === "contents",
+        placed: (position !== "static" && position !== "relative") || (style.cssFloat ?? "none") !== "none",
       };
       this._timed.set(entry, timed);
     }
@@ -744,11 +793,19 @@ export default class LayoutMotion {
     const pass = newPass();
     const resume = this.suspend();
     try {
-      for (const { list, still, reference, before, timing, grouped, placeless } of this._shelves.get(boxes) ?? []) {
+      for (const shelf of this._shelves.get(boxes) ?? []) {
+        const { list, still, reference, before, timing, grouped, seen, placeless } = shelf;
         const view = list.ownerDocument.defaultView;
         if (!timing || !view || !list.isConnected) {
           continue;
         }
+        const slide = (entry: HTMLElement, from: LayoutBox | undefined, shift: LayoutPoint) => {
+          const end = this.boxOf(entry, pass);
+          const start = from ?? (end && { ...end, x: end.x - shift.x, y: end.y - shift.y });
+          if (end && start && !sameBox(start, end)) {
+            slides.set(entry, { from: start, to: end, timing });
+          }
+        };
         const kept = still.every(
           (entry, i) =>
             entry.parentElement === list &&
@@ -765,16 +822,18 @@ export default class LayoutMotion {
           changedInsets(was, now).length > 0 ||
           !sameSize(before, to)
         ) {
+          for (const [entry, from] of seen) {
+            if (entry.parentElement === list) {
+              slide(entry, from, NO_SHIFT);
+            }
+          }
           continue;
         }
         const shift = { x: to.x - before.x, y: to.y - before.y };
         if (!grouped) {
           if (differs(shift.x, 0) || differs(shift.y, 0)) {
             for (const entry of this.seenIn(list, still, still.indexOf(reference), shift, view)) {
-              const end = this.boxOf(entry, pass);
-              if (end) {
-                slides.set(entry, { from: { ...end, x: end.x - shift.x, y: end.y - shift.y }, to: end, timing });
-              }
+              slide(entry, seen.get(entry), shift);
             }
           }
           continue;
@@ -788,7 +847,7 @@ export default class LayoutMotion {
           (child): child is HTMLElement =>
             child instanceof view.HTMLElement && !resting.has(child) && !placeless?.(child),
         );
-        groups.set(list, { anchor: reference, from: before, to, timing, held });
+        groups.set(list, { anchor: reference, from: before, to, timing, held, run: resting });
       }
     } finally {
       resume();
@@ -817,8 +876,8 @@ export default class LayoutMotion {
         if (meets(swept, window)) {
           seen.push(entry);
         } else if (
-          (step < 0 ? swept.bottom < window.top : swept.top > window.bottom) &&
-          (last == null || (step < 0 ? rect.top <= last : rect.top >= last))
+          last != null &&
+          (step < 0 ? swept.bottom < window.top && rect.top <= last : swept.top > window.bottom && rect.top >= last)
         ) {
           break;
         }
@@ -895,7 +954,7 @@ export default class LayoutMotion {
         if (
           this._motions.get(el) !== motion ||
           this.ended(motion) ||
-          !(el === waiter.root || waiter.root.contains(el))
+          !carries(el, motion, waiter.root)
         ) {
           waiter.pending.delete(el);
         }

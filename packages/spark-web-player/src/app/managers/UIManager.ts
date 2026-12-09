@@ -116,7 +116,6 @@ const PAINT_ONLY_STYLES = new Set(["opacity", "visibility"]);
 const LAYOUT_NEUTRAL_METHODS = new Set<string>([
   LayoutMotionMessage.method,
   BeatMessage.method,
-  ShowingMessage.method,
   MotionBeginMessage.method,
   MotionEndedMessage.method,
   ObserveElementMessage.method,
@@ -189,6 +188,30 @@ const HALTS_DRAWING_AHEAD = new Set([
 const INTERRUPTS_DRAWING_AHEAD = new Set(["ui/update", "ui/animate", "ui/presence", "ui/write-text"]);
 
 type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
+
+function showingMarks(counts: Map<string, number>, params: ShowingParams): [string, string | null][] {
+  for (const [name, change] of Object.entries(params.changes)) {
+    const count = (counts.get(name) ?? 0) + change;
+    if (count === 0) {
+      counts.delete(name);
+    } else {
+      counts.set(name, count);
+    }
+  }
+  const value = [...counts]
+    .filter(([, count]) => count > 0)
+    .map(([name]) => name)
+    .sort()
+    .join(" ");
+  const marks: [string, string | null][] = [[SHOWING_ATTRIBUTE, value || null]];
+  if (params.line) {
+    marks.push(
+      [LINE_VARIANT_ATTRIBUTE, params.line.variant || null],
+      [LINE_SPEAKER_ATTRIBUTE, params.line.speaker || null],
+    );
+  }
+  return marks;
+}
 
 interface Cutscene {
   element: HTMLElement;
@@ -1783,34 +1806,11 @@ export default class UIManager extends Manager {
   protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
     const counts = params.reset || !overlay.__sdShowing ? new Map<string, number>() : overlay.__sdShowing;
     overlay.__sdShowing = counts;
-    for (const [name, change] of Object.entries(params.changes)) {
-      const count = (counts.get(name) ?? 0) + change;
-      if (count === 0) {
-        counts.delete(name);
+    for (const [attribute, mark] of showingMarks(counts, params)) {
+      if (mark) {
+        overlay.setAttribute(attribute, mark);
       } else {
-        counts.set(name, count);
-      }
-    }
-    const value = [...counts]
-      .filter(([, count]) => count > 0)
-      .map(([name]) => name)
-      .sort()
-      .join(" ");
-    if (value) {
-      overlay.setAttribute(SHOWING_ATTRIBUTE, value);
-    } else {
-      overlay.removeAttribute(SHOWING_ATTRIBUTE);
-    }
-    if (params.line) {
-      for (const [attribute, mark] of [
-        [LINE_VARIANT_ATTRIBUTE, params.line.variant],
-        [LINE_SPEAKER_ATTRIBUTE, params.line.speaker],
-      ] as const) {
-        if (mark) {
-          overlay.setAttribute(attribute, mark);
-        } else {
-          overlay.removeAttribute(attribute);
-        }
+        overlay.removeAttribute(attribute);
       }
     }
   }
@@ -1885,41 +1885,86 @@ export default class UIManager extends Manager {
       overlay,
       incoming,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
-      this.layoutChangesOf(ops, incoming),
+      this.layoutChangesOf(params, ops, incoming),
     );
   }
 
-  protected layoutChangesOf(ops: IMessage[], incoming: () => boolean): LayoutChanges | undefined {
+  protected layoutChangesOf(
+    params: BeatParams,
+    ops: IMessage[],
+    incoming: () => boolean,
+  ): LayoutChanges | undefined {
+    const overlay = this.app.overlay as OverlayWithShowing | undefined;
     const changed = new Set<Element>();
     const add = (el: Element | null | undefined) => {
       if (el) {
         changed.add(el);
       }
     };
+    const points = new Map<Element, Element | null>();
+    const insert = (parent: Element, at: Element | null) => {
+      add(at ?? parent.lastElementChild ?? parent);
+      points.set(parent, at);
+    };
+    let showing = overlay?.__sdShowing;
     for (const op of ops) {
       const msg = op as RequestMessage;
-      const params = (msg.params ?? {}) as any;
+      const p = (msg.params ?? {}) as any;
       if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
-        this.writeTargets(params.target, params.elements).forEach(add);
+        this.writeTargets(p.target, p.elements).forEach(add);
       } else if (UpdateElementMessage.type.isRequest(msg)) {
         if (
-          params.content != undefined ||
-          params.attributes != undefined ||
-          Object.keys(params.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
+          p.content != undefined ||
+          p.attributes != undefined ||
+          Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
         ) {
-          add(this.getElement(params.element));
+          add(this.getElement(p.element));
         }
       } else if (CreateElementMessage.type.isRequest(msg)) {
-        add(params.element ? this._elements.get(params.element) : undefined);
-      } else if (DestroyElementMessage.type.isRequest(msg) || MoveElementMessage.type.isRequest(msg)) {
-        add(this.getElement(params.element));
+        const existing = p.element ? this._elements.get(p.element) : undefined;
+        add(existing);
+        const parent = this.getElement(p.parent);
+        if (parent) {
+          const at = p.before
+            ? (this.getElement(p.before) ?? null)
+            : points.has(parent)
+              ? points.get(parent)!
+              : (this._placeCursor.get(parent)?.nextElementSibling ?? (this._placeCursor.has(parent) ? null : parent.firstElementChild));
+          if (!existing || existing.parentElement !== parent || existing.nextElementSibling !== at) {
+            insert(parent, at);
+          }
+        }
+      } else if (DestroyElementMessage.type.isRequest(msg)) {
+        add(this.getElement(p.element));
+      } else if (MoveElementMessage.type.isRequest(msg)) {
+        const element = this.getElement(p.element);
+        add(element);
+        if (element?.parentElement) {
+          insert(element.parentElement, p.before ? (this.getElement(p.before) ?? null) : null);
+        }
       } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
-        for (const effect of params.effects ?? []) {
+        for (const effect of p.effects ?? []) {
           add(this.getElement(effect.element));
+        }
+      } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
+        const shown = (op as NotificationMessage).params as ShowingParams;
+        showing = new Map(shown.reset ? [] : (showing ?? []));
+        if (overlay && showingMarks(showing, shown).some(([attribute, value]) => overlay.getAttribute(attribute) !== value)) {
+          add(overlay);
         }
       } else if (msg.method.startsWith("ui/") && !LAYOUT_NEUTRAL_METHODS.has(msg.method)) {
         return undefined;
       }
+    }
+    for (const el of this._clearing) {
+      add(el);
+    }
+    if (params.sweep && this._passBegun) {
+      for (const id of this._staleIds) {
+        add(this.getElement(id));
+      }
+      this._staleImageTargets.forEach(add);
+      this._staleTextTargets.forEach(add);
     }
     return incoming() ? undefined : { changed };
   }
