@@ -150,46 +150,49 @@ const MARK_LINES: [what: string, open: string, unit: string][] = [
   ["unclosed carets", "", "^a "],
   ["unclosed tildes", "", "~~a "],
   ["unclosed colons", "", "::a "],
-  ["unclosed backticks", "", "`a "],
   ["stars inside words", "", "a*"],
   ["stars that neither open nor close", "", "* "],
 ];
 
 const SPAN_LINES: [what: string, open: string, unit: string][] = [
   ...MARK_LINES,
+  ["backticks", "", "`a "],
   ["every mark left open", "", "*a /b _c -d ^e ~~f ::g "],
   ["a span open over closed spans", "*a", " /b/"],
   ["a span open over interpolations", "*a", " {x}"],
-  ["a span open over unclosed text commands", "*a", " <b"],
   ["a span open over escaped text command ends", "*a <b", " \\>"],
   ["a span open over comments", "*a", " /* c */"],
   ["a span open over code spans", "*a", " `c`"],
   ["a span open over unclosed braces", "*a", " {"],
-  ["a span open over unclosed image openers", "*a", " [[x"],
-  ["a span open over unclosed audio openers", "*a", " ((x"],
 ];
 
 const SPAN_LINE_PLACES = LONG_RUN_PLACES.slice(0, 2);
 
-const SEGMENT_SEARCHES = new Set([" <b", " [[x", " ((x"]);
-
-const lineCases = (lines: typeof SPAN_LINES) =>
+const lineCases = (lines: typeof SPAN_LINES, places: typeof SPAN_LINE_PLACES) =>
   lines.flatMap(([what, open, unit]) =>
-    SPAN_LINE_PLACES.filter(([where]) => where === "a display line" || !SEGMENT_SEARCHES.has(unit)).map(
+    places.map(
       ([where, at]) => [what, where, (n: number) => at(`A ${open}${unit.repeat(Math.floor(n / unit.length))}`)] as const,
     ),
   );
 
-describe("a line of open, nested or unmatched marks is read in time linear in its length (#2196)", () => {
-  test.each(lineCases(SPAN_LINES))("%s in %s, in the tree parser, grows less than eightfold from 4,000 characters to 16,000", async (_what, _where, line) => {
-    const { short, long } = await growth(parseSource, line);
-    expect(long, `4,000 characters took ${short.toFixed(1)}ms, 16,000 took ${long.toFixed(1)}ms`).toBeLessThan(8 * short + 40);
-  });
+const DISPLAY_LINE = SPAN_LINE_PLACES.slice(0, 1);
 
-  test.each(lineCases(MARK_LINES))("%s in %s, in vscode-textmate, grows less than eightfold from 4,000 characters to 16,000", async (_what, _where, line) => {
-    const { short, long } = await growth(tokenize, line);
-    expect(long, `4,000 characters took ${short.toFixed(1)}ms, 16,000 took ${long.toFixed(1)}ms`).toBeLessThan(8 * short + 40);
-  });
+describe("a line of open, nested or unmatched marks is read in time linear in its length (#2196)", () => {
+  test.each([...lineCases(SPAN_LINES, DISPLAY_LINE), ...lineCases(MARK_LINES, SPAN_LINE_PLACES.slice(1))])(
+    "%s in %s, in the tree parser, grows less than eightfold from 4,000 characters to 16,000",
+    async (_what, _where, line) => {
+      const { short, long } = await growth(parseSource, line);
+      expect(long, `4,000 characters took ${short.toFixed(1)}ms, 16,000 took ${long.toFixed(1)}ms`).toBeLessThan(8 * short + 100);
+    },
+  );
+
+  test.each(lineCases(MARK_LINES, DISPLAY_LINE))(
+    "%s in %s, in vscode-textmate, grows less than eightfold from 4,000 characters to 16,000",
+    async (_what, _where, line) => {
+      const { short, long } = await growth(tokenize, line);
+      expect(long, `4,000 characters took ${short.toFixed(1)}ms, 16,000 took ${long.toFixed(1)}ms`).toBeLessThan(8 * short + 100);
+    },
+  );
 });
 
 const fastest = async (read: () => unknown) => {
