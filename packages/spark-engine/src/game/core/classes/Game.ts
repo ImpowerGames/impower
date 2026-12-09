@@ -4951,8 +4951,10 @@ export class Game<T extends M = {}> {
       return [...frames];
     }
     const flow = this.root.position(chunkOfAddress(ran))?.sequence.flow ?? -1;
-    const label = flow < 0 ? "global decl" : this.root.labelOf(flow);
-    return [...frames.slice(0, -1), { ...top, name: label, scope: label }];
+    const root = this.root;
+    const scope = flow < 0 ? "global decl" : root.labelOf(flow);
+    const name = flow < 0 ? scope : root.shownLabelOf(flow);
+    return [...frames.slice(0, -1), { ...top, name, scope }];
   }
 
   protected _storyGlobals?: { root: unknown; names: Set<string> };

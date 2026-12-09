@@ -1622,9 +1622,8 @@ export class ProgramStory implements StoryEngine {
       frames.push({
         type: element.type,
         symbol,
-        name: frame
-          ? this.root.shownLabelOf(frame.symbol)
-          : this.flowName(symbol),
+        name:
+          symbol < 0 ? this.flowName(symbol) : this.root.shownLabelOf(symbol),
         scope: frame ? this.root.labelOf(frame.symbol) : this.flowName(symbol),
         address,
         element,
