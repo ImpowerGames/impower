@@ -4462,7 +4462,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       });
     } else {
       void (after ?? Promise.resolve())
-        .then(() => (released ? [] : this.animateElements(beside)))
+        .then(() => (released || !retiring.holders?.has("presence") ? [] : this.animateElements(beside)))
         .then(release);
     }
   }
@@ -10871,28 +10871,32 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
           const reserves = lane !== undefined && !(turns && !clears);
-          const continued = (next: Instructions | undefined) =>
-            Object.values(next?.extended ?? {}).some((count) => count > 0);
-          const endsAfter = (position: number) => {
-            let last = position;
-            while (lane && last + 1 < lane.ahead.length && continued(lane.ahead[last + 1])) {
-              last += 1;
-            }
-            return !lane || last >= lane.ahead.length - 1;
-          };
           nodes.forEach((node, index) => {
             const id = streamKey(layout, index);
+            const at = { layout, index };
             const stream = states[id] ?? { entries: [], current: 0 };
             const repeat = stream.beat === beat || Boolean(instructions.hold);
+            const endsAfter = (position: number, from: StreamEntry | undefined) => {
+              let last = position;
+              let entry = from;
+              while (lane && last + 1 < lane.ahead.length) {
+                const next = this.entryFor(node, lane.ahead[last + 1]!, at);
+                if (!this.continuesEntry(node, next, entry, at)) {
+                  break;
+                }
+                entry = next;
+                last += 1;
+              }
+              return !lane || last >= lane.ahead.length - 1;
+            };
             const ahead = repeat
               ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
               : lane && reserves
                 ? lane.ahead.flatMap((next, position) => {
-                    const entry = this.entryFor(node, next, { layout, index });
+                    const entry = this.entryFor(node, next, at);
                     return entry &&
                       !entry.shown &&
-                      (!endsAfter(position) ||
-                        !addsAfter(this.resolvedTemplate(node, entry, { layout, index })))
+                      (!endsAfter(position, entry) || !addsAfter(this.resolvedTemplate(node, entry, at)))
                       ? [entry]
                       : [];
                   })
@@ -10901,9 +10905,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               stream,
               node,
               instructions,
-              { repeat, carry, closed, holdsOwn: reserves && !endsAfter(-1) },
+              {
+                repeat,
+                carry,
+                closed,
+                holdsOwn: reserves && !endsAfter(-1, this.entryFor(node, instructions, at)),
+              },
               ahead,
-              { layout, index },
+              at,
             );
             stream.beat = beat;
             stream.key = key;
@@ -11797,7 +11806,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           el.children.forEach(collect);
         };
-        let first = true;
+        const root = $._mountedLayouts.get(layout)?.element;
+        let collected = false;
+        let cleared: Promise<boolean> | undefined;
         for (const [key, stream] of [...this._closing]) {
           const mounts = (this._mounted.get(key) ?? []).filter(
             (mount) => mount.at.layout === layout && $.attached(mount.element),
@@ -11806,15 +11817,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           this._closing.delete(key);
-          if (first) {
-            first = false;
-            const root = $._mountedLayouts.get(layout)?.element;
-            if (root) {
-              collect(root);
-            }
+          if (root && !collected) {
+            collected = true;
+            collect(root);
+            cleared = this.leave(emptied, "text");
           }
           for (const mount of mounts) {
-            const shown = this.showJoin(mount, stream, emptied.splice(0));
+            const shown = this.showJoin(mount, stream, cleared);
             if (shown) {
               arrivals.push(shown);
             }
@@ -11823,80 +11832,120 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return arrivals.length > 0 ? Promise.all(arrivals) : undefined;
       }
 
+      protected leave(elements: Element[], kind?: ContentKind): Promise<boolean> | undefined {
+        if (elements.length === 0) {
+          return undefined;
+        }
+        if (!$.moving() || !$.styled("hide")) {
+          for (const el of elements) {
+            $.destroyElement(el);
+          }
+          return undefined;
+        }
+        const record = kind ? () => ({ leave: { kind, hide: () => undefined, moves: true } }) : undefined;
+        return $.present(elements, "hide", record, null).then((ended) => {
+          if (ended.size === 0) {
+            return false;
+          }
+          for (const el of elements) {
+            $.destroyElement(el);
+          }
+          return true;
+        });
+      }
+
       protected showJoin(
         mount: MountedStream,
         stream: StreamState,
-        emptied: Element[] = [],
+        cleared?: Promise<boolean>,
       ): Promise<unknown> | undefined {
         const entry = stream.joined;
         if (!entry) {
           return undefined;
         }
+        const line = $.composingLine();
         const moving = $.moving();
         const kept = new Map(stream.entries.map((shown) => [shown.id, shown]));
-        const stays: StreamEntryView[] = [];
         const carried: StreamEntryView[] = [];
-        const leaving = mount.entries.flatMap((view, index) => {
-          const id = Number(mount.rendered[index]?.split(":", 2)[1]);
-          const shown = kept.get(id);
-          if (shown && shown.id !== entry.id) {
-            if (shown.carried) {
-              carried.push(view);
-            }
-            stays.push(view);
-            return [];
+        const stays = mount.entries.filter((view, index) => {
+          const shown = kept.get(Number(mount.rendered[index]?.split(":", 2)[1]));
+          if (shown?.carried && shown.id !== entry.id) {
+            carried.push(view);
           }
-          return $.collectNodes(view.group);
-        }).concat(emptied);
+          return shown !== undefined && shown.id !== entry.id;
+        });
+        const leaving = mount.entries
+          .filter((view) => !stays.includes(view))
+          .flatMap((view) => $.collectNodes(view.group));
         const view = this.build(mount, entry);
-        mount.entries.splice(0, mount.entries.length, ...stays, view);
-        mount.rendered.splice(
-          0,
-          mount.rendered.length,
-          ...stream.entries.map((shown) => this.signatureOf(stream, shown)),
-        );
         const roots = $.collectNodes(view.group);
-        const waits = leaving.length > 0 && moving;
-        for (const root of roots) {
-          $.updateElement(root, {
-            ...(waits ? { style: { display: "none" } } : {}),
-            ...(moving && $.styled("show") ? { attributes: $.presenceMark(root, true) } : {}),
-          });
-        }
-        this.write(mount, mount.entries.length - 1, entry, { complete: true });
-        const previous = mount.latest;
-        mount.latest = view;
-        const arrive = () => {
-          for (const root of leaving) {
-            $.destroyElement(root);
+        const left = this.leave(leaving);
+        const waits = left !== undefined || cleared !== undefined;
+        if (waits) {
+          for (const root of roots) {
+            $.updateElement(root, { style: { display: "none" } });
           }
+        }
+        const arrive = () => {
+          mount.entries.splice(0, mount.entries.length, ...stays, view);
+          mount.rendered.splice(
+            0,
+            mount.rendered.length,
+            ...stream.entries.map((shown) => this.signatureOf(stream, shown)),
+          );
+          const shows = moving && $.styled("show");
+          for (const root of roots) {
+            $.updateElement(root, {
+              ...(waits ? { style: { display: null } } : {}),
+              ...(shows ? { attributes: $.presenceMark(root, true) } : {}),
+            });
+          }
+          this.write(mount, mount.entries.length - 1, entry, { complete: true });
           for (const stay of carried) {
             this.mark(stay, "data-carried", "");
           }
-          if (previous && stays.includes(previous)) {
-            this.mark(previous, "data-latest", null);
+          if (mount.latest && stays.includes(mount.latest)) {
+            this.mark(mount.latest, "data-latest", null);
           }
           this.mark(view, "data-latest", "");
+          mount.latest = view;
           let moves: Promise<unknown> | undefined;
-          if (waits) {
-            for (const root of roots) {
-              $.updateElement(root, { style: { display: null } });
-            }
-            if ($.transitionsLayout()) {
-              $.flushUIBatch();
-              moves = $.emitSettled(LayoutMotionMessage.type.request({}));
+          if ((leaving.length > 0 || cleared) && moving && $.transitionsLayout()) {
+            $.flushUIBatch();
+            const moved = $.emitSettled(LayoutMotionMessage.type.request({}));
+            moves = line ? moved : undefined;
+          }
+          const showed = shows ? $.present(roots, "show", undefined, null) : undefined;
+          return moves || showed ? Promise.all([moves, showed]) : undefined;
+        };
+        if (!waits) {
+          return arrive();
+        }
+        mount.awaitingLeave = true;
+        return Promise.all([left, cleared]).then((ended) => {
+          mount.awaitingLeave = false;
+          if (!ended.includes(false)) {
+            return arrive();
+          }
+          if (!$.attached(mount.element)) {
+            return undefined;
+          }
+          for (const root of roots) {
+            $.destroyElement(root);
+          }
+          const shown = new Set(($._state.streams?.[mount.key]?.entries ?? []).map((e) => e.id));
+          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
+            if (!shown.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
+              for (const root of $.collectNodes(mount.entries[i]!.group)) {
+                $.destroyElement(root);
+              }
+              mount.entries.splice(i, 1);
+              mount.rendered.splice(i, 1);
             }
           }
-          const shows = moving && $.styled("show") ? $.present(roots, "show", undefined, null) : undefined;
-          return moves || shows ? Promise.all([moves, shows]) : undefined;
-        };
-        const left =
-          leaving.length > 0 && moving && $.styled("hide")
-            ? $.present(leaving, "hide", undefined, null)
-            : undefined;
-        return left
-          ? left.then((ended) => (ended.size > 0 ? arrive() : undefined))
-          : arrive();
+          this.render(mount, { instant: true });
+          return undefined;
+        });
       }
 
       retime(from: number, to: number): void {
