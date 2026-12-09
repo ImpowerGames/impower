@@ -1933,10 +1933,10 @@ export default class UIManager extends Manager {
           add(element);
         }
       } else if (CreateElementMessage.type.isRequest(msg)) {
-        if (String(p.type).toLowerCase() === "style") {
+        const existing = p.element ? this._elements.get(p.element) : undefined;
+        if (String(p.type).toLowerCase() === "style" || existing?.tagName === "STYLE") {
           return undefined;
         }
-        const existing = p.element ? this._elements.get(p.element) : undefined;
         add(existing);
         if (p.element && !existing) {
           made.add(p.element);

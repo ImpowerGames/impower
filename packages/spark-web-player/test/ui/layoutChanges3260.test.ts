@@ -144,6 +144,9 @@ describe("the player's prediction of what a beat changes (I-3260)", () => {
     expect(page.changes([made]), "created").toBeUndefined();
     expect(page.changes([rewritten]), "rewritten").toBeUndefined();
     expect(page.changes([removed]), "removed").toBeUndefined();
+    page.ui._elements.set("sheet", sheet);
+    const replaced = CreateElementMessage.type.request({ element: "sheet", parent: null, type: "div", name: "div", breakpoints: {} }) as IMessage;
+    expect(page.changes([replaced]), "replaced by another element with its id").toBeUndefined();
   });
 
   test("predicting a beat's changes leaves the player's element lookup as it was", () => {
