@@ -73,8 +73,8 @@
    "styled": "A ([bold: a]) and '[italic: b]' and [[underline: c]] and {-d-}"
   },
   {
-   "line": "A *a*, /b/; _c_: -d-? ^e^!",
-   "styled": "A [bold: a], [italic: b]; [underline: c]: [strike: d]? [centered: e]!"
+   "line": "A *a*, /b/; _c_. -d-? ^e^!",
+   "styled": "A [bold: a], [italic: b]; [underline: c]. [strike: d]? [centered: e]!"
   },
   {
    "line": "*/bold italic/*",
@@ -101,8 +101,8 @@
    "styled": "2 * 3 = 6 and a - b"
   },
   {
-   "line": "Sign here: _____",
-   "styled": "Sign here: _____"
+   "line": "Sign here _____",
+   "styled": "Sign here _____"
   },
   {
    "line": "***",

@@ -381,13 +381,14 @@ variables:
   CHOICE_TEXT_ESCAPED_BRACE: (?:[\\][{])
   # lookaround: where a styled span's text ends on its line. Rivals: Break,
   # Carry, Chain, Divert, SparkdownInlineComment, a SparkdownBlockComment left
-  # open on its line, Glue, the glued alternator blocks and their arms' bar,
-  # and Annotation, each of which ends the text a span reads. A span is a
+  # open on its line, Glue, the glued alternator blocks with their arms' bar
+  # and closing glue, and Annotation, each of which ends the text a span
+  # reads. A span is a
   # Scoped rule, and its parent's end is not tried while it is open, so no
   # order or Switch split can stop it there; its own end stops before each of
   # them.
   SPAN_END: (?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})
-  SPAN_END_MARK: (?:{{BREAK_MARK}}|{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}|[-][>]|{{LINE_COMMENT_MARK}}|{{BLOCK_COMMENT_RUNS_ON}}|[|])
+  SPAN_END_MARK: (?:{{BREAK_MARK}}|{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}|[-][>]|{{LINE_COMMENT_MARK}}|{{BLOCK_COMMENT_RUNS_ON}}|[|]|{{ALTERNATOR_GLUE}})
   # lookaround: the span copies and ChoiceSpanMarkText begin at a mark, which a
   # text segment leaves to them; the dash of an arrow is the region's end
   # (CHOICE_START_TEXT_END), which the region's end reads first.
