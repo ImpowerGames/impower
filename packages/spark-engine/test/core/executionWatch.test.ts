@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { EXECUTION_WATCH_STEPS } from "@impower/sparkdown/src/runtime/ExecutionWatch";
+import { PROGRESS_STEPS } from "@impower/sparkdown/src/runtime/VmContext";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 
-const STEP_LIMIT = EXECUTION_WATCH_STEPS * 16;
+const STEP_LIMIT = PROGRESS_STEPS * 16;
 
-const LEAST_CALLS = STEP_LIMIT / EXECUTION_WATCH_STEPS - 2;
+const LEAST_CALLS = STEP_LIMIT / PROGRESS_STEPS - 2;
 
 const LUAU_LOOP = [
   "function spin()",
@@ -101,7 +101,7 @@ describe("the execution watch (#679)", () => {
     expect(game.story).toBeInstanceOf(ProgramStory);
     expect(errors).toEqual([]);
     expect(steps).toBeGreaterThan(0);
-    expect(steps).toBeLessThan(EXECUTION_WATCH_STEPS);
+    expect(steps).toBeLessThan(PROGRESS_STEPS);
     expect(heard).toEqual([]);
   }, 120_000);
 });

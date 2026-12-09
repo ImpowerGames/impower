@@ -682,7 +682,7 @@ for (;;) {
 
 The game's saves, debugger, interface and route planner still drive the story itself until I-3017 to I-3020 move them onto this surface. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
-The adapter reaches its host for `progress` and for the seed that construction, `reset` and a replaced program take from `unixTime`. The script's `log`, its clock and its local-time reads still reach the process directly until I-3022 moves them behind the host.
+Each adapter VM holds a `VmContext` (`runtime/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and a table's printed identity counts from the VM's first table. A `ProgramStory` built without a context, as the benches build one, gets the process host of `runtime/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
 
 A snapshot captured while the story is `paused` restores into the same line, so the next run goes on with that line instead of beginning another.
 
@@ -764,7 +764,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** the VM calls `Host.progress` once in every 1,024 instructions, in every operation that runs the script, with the address it is at. `call`, `callTracked` and the declarations take no limit.
 
-**Reason:** it is `executionWatch.listener` given to the VM that owns it. Today one listener for the whole worker is called by every story in it every 1,024 steps and finds its story by object identity (`ProgramStory.ts:1935-1937`, `installPlayerWorker.ts:944-970`), and the compiler has to switch it off around its own compile. A function of the host belongs to one VM. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`).
+**Reason:** a function of the host belongs to one VM, so a worker running several stories hears each from its own host, with no listener shared by the worker that has to find its story by object identity or be switched off around a compile. A binding that runs for a second and returns still completes, which a step limit on a call could not allow, since a call cannot be picked up where it stopped. What to do about one that never returns is decided outside the VM, by whoever owns the thread it runs on: the web player's watchdog declares a hang after three seconds of busy notices (`WorkerWatchdog.ts:7-29`).
 
 **Alternative:** limits on calls and on the declarations, with the caller reading its clock between slices, which cannot tell a long call from a runaway one and ends both.
 

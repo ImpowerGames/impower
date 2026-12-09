@@ -274,6 +274,10 @@ export class CasePlayer {
     links: frame.links.map(({ name, frame: linked, scope }) => ({ name, frame: linked, scope })),
   });
 
+  get ambientReads(): number {
+    return this._vm?.counts.ambientReads ?? 0;
+  }
+
   protected get vm(): StoryVm {
     if (!this._vm) {
       throw new Error("A case's first step is createVm, and this one plays another step first.");

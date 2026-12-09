@@ -1,4 +1,3 @@
-import { ambientReads } from "../../src/runtime/AmbientReads";
 import type { Scalar, Value } from "../../src/vm";
 import { callingTestExternals, type TestExternals } from "../engineUnderTest";
 import type {
@@ -221,9 +220,9 @@ export class CorpusStory {
     if (!this._ownerRunning()) {
       this._playedOutsideItsTest = true;
     }
-    const before = ambientReads.count;
+    const before = this._player.ambientReads;
     const record = callingTestExternals(this._externals, () => this._player.play(step));
-    this._ambientReads += ambientReads.count - before;
+    this._ambientReads += this._player.ambientReads - before;
     this._steps.push(step);
     this._records.push(record);
     return record as RecordOf<Op>;

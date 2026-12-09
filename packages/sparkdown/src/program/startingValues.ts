@@ -1,6 +1,7 @@
 import { tableFromPairs } from "../runtime/evaluation";
 import { VariableAssignment } from "../runtime/VariableAssignment";
 import type { InkObject } from "../runtime/Object";
+import type { VmContext } from "../runtime/VmContext";
 import { stdLibMarkerMapName } from "../runtime/StdLibMarker";
 import {
   AbstractValue,
@@ -85,7 +86,7 @@ export const literalOfValue = (
   return undefined;
 };
 
-export const valueOfLiteral = (literal: Literal): AbstractValue => {
+export const valueOfLiteral = (literal: Literal, context: VmContext): AbstractValue => {
   if (literal === null) {
     return new NullValue();
   }
@@ -95,11 +96,11 @@ export const valueOfLiteral = (literal: Literal): AbstractValue => {
     for (const entry of literal.entries) {
       const key = "key" in entry ? entry.key : position++;
       pairs.push(
-        typeof key === "string" ? new StringValue(key) : valueOfLiteral(key),
-        valueOfLiteral(entry.value),
+        typeof key === "string" ? new StringValue(key) : valueOfLiteral(key, context),
+        valueOfLiteral(entry.value, context),
       );
     }
-    return tableFromPairs(pairs, 0);
+    return tableFromPairs(context, pairs, 0);
   }
   return Value.Create(literal)!;
 };
@@ -260,7 +261,7 @@ export const storeWritable = (story: ProgramStory, path: readonly string[]): boo
 
 export const writeStore = (story: ProgramStory, path: readonly string[], literal: Literal): void => {
   const variables = story.state.variablesState;
-  const value = valueOfLiteral(literal);
+  const value = valueOfLiteral(literal, story.context);
   if (path.length === 1) {
     variables.SetGlobal(path[0]!, value);
     return;
@@ -331,7 +332,7 @@ export const startStoryAt = (story: ProgramStory, setting: StartSetting): void =
   story.ChoosePathString(
     setting.from,
     true,
-    setting.args?.map((literal) => valueOfLiteral(literal)) ?? [],
+    setting.args?.map((literal) => valueOfLiteral(literal, story.context)) ?? [],
   );
 };
 
@@ -354,7 +355,7 @@ export const bindStartArguments = (
     : -1;
   const flowScope = owner >= 0 ? scopes?.[1 + owner] : undefined;
   params.forEach((name, i) => {
-    const value = valueOfLiteral(args[i] ?? null);
+    const value = valueOfLiteral(args[i] ?? null, story.context);
     if (flowScope) {
       flowScope.set(name, value);
     } else {

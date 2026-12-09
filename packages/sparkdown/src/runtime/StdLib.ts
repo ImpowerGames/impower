@@ -3,7 +3,7 @@ import { ControlCommand } from "./ControlCommand";
 import { getPluralCategory } from "./PluralRules";
 import { StepLimitExceeded, StoryException } from "./StoryException";
 import { drawStoryRandom } from "./StoryRandom";
-import { ambientReads } from "./AmbientReads";
+import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
 import { scanned, stripStyleCodes } from "../display/displayStyle";
 import { scannedTable } from "./displayTables";
@@ -112,16 +112,8 @@ function toUint64(n: number): bigint {
   return BigInt.asUintN(64, BigInt(Math.trunc(n)));
 }
 
-const pointerIdRegistry = new WeakMap<object, number>();
-let nextPointerId = 1;
-function luauPointerId(o: object): string {
-  ambientReads.count += 1;
-  let id = pointerIdRegistry.get(o);
-  if (id == null) {
-    id = nextPointerId++;
-    pointerIdRegistry.set(o, id);
-  }
-  return "0x" + id.toString(16).padStart(8, "0");
+function luauPointerId(context: VmContext, o: object): string {
+  return "0x" + context.printedId(o).toString(16).padStart(8, "0");
 }
 
 export function coerceString(v: any): string | null {
@@ -812,44 +804,91 @@ function dayOfYear(year: number, month: number, day: number): number {
   return d;
 }
 
-function getDateFieldsLocal(d: Date): DateFields {
-  const year = d.getFullYear();
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const jan = new Date(year, 0, 1).getTimezoneOffset();
-  const isdst = d.getTimezoneOffset() < jan;
+const SECONDS_PER_DAY = 86_400;
+
+function daysFromCivil(year: number, month: number, day: number): number {
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yearOfEra = y - era * 400;
+  const dayOfYearFromMarch =
+    Math.floor((153 * (month > 2 ? month - 3 : month + 9) + 2) / 5) + day - 1;
+  const dayOfEra =
+    yearOfEra * 365 +
+    Math.floor(yearOfEra / 4) -
+    Math.floor(yearOfEra / 100) +
+    dayOfYearFromMarch;
+  return era * 146_097 + dayOfEra - 719_468;
+}
+
+function civilFromDays(days: number): { year: number; month: number; day: number } {
+  const z = days + 719_468;
+  const era = Math.floor(z / 146_097);
+  const dayOfEra = z - era * 146_097;
+  const yearOfEra = Math.floor(
+    (dayOfEra -
+      Math.floor(dayOfEra / 1460) +
+      Math.floor(dayOfEra / 36_524) -
+      Math.floor(dayOfEra / 146_096)) /
+      365,
+  );
+  const dayOfYearFromMarch =
+    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const monthFromMarch = Math.floor((5 * dayOfYearFromMarch + 2) / 153);
+  const day = dayOfYearFromMarch - Math.floor((153 * monthFromMarch + 2) / 5) + 1;
+  const month = monthFromMarch < 10 ? monthFromMarch + 3 : monthFromMarch - 9;
+  return { year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day };
+}
+
+function dateFieldsAt(unixTime: number, isdst: boolean): DateFields {
+  const days = Math.floor(unixTime / SECONDS_PER_DAY);
+  const ofDay = unixTime - days * SECONDS_PER_DAY;
+  const { year, month, day } = civilFromDays(days);
+  const weekday = (((days + 4) % 7) + 7) % 7;
   return {
     year,
     month,
     day,
-    hour: d.getHours(),
-    min: d.getMinutes(),
-    sec: d.getSeconds(),
-    wday: d.getDay() + 1,
+    hour: Math.floor(ofDay / 3600),
+    min: Math.floor((ofDay % 3600) / 60),
+    sec: Math.floor(ofDay % 60),
+    wday: weekday + 1,
     yday: dayOfYear(year, month, day),
     isdst,
-    weekdayName: WEEKDAY_NAMES[d.getDay()]!,
-    monthName: MONTH_NAMES[d.getMonth()]!,
+    weekdayName: WEEKDAY_NAMES[weekday]!,
+    monthName: MONTH_NAMES[month - 1]!,
   };
 }
 
-function getDateFieldsUTC(d: Date): DateFields {
-  const year = d.getUTCFullYear();
-  const month = d.getUTCMonth() + 1;
-  const day = d.getUTCDate();
-  return {
-    year,
-    month,
-    day,
-    hour: d.getUTCHours(),
-    min: d.getUTCMinutes(),
-    sec: d.getUTCSeconds(),
-    wday: d.getUTCDay() + 1,
-    yday: dayOfYear(year, month, day),
-    isdst: false,
-    weekdayName: WEEKDAY_NAMES[d.getUTCDay()]!,
-    monthName: MONTH_NAMES[d.getUTCMonth()]!,
-  };
+function getDateFieldsLocal(context: VmContext, unixTime: number): DateFields {
+  const offset = context.host.localOffset(unixTime);
+  const local = dateFieldsAt(unixTime + offset, false);
+  const yearStart = daysFromCivil(local.year, 1, 1) * SECONDS_PER_DAY - offset;
+  return { ...local, isdst: offset > context.host.localOffset(yearStart) };
+}
+
+function getDateFieldsUTC(unixTime: number): DateFields {
+  return dateFieldsAt(unixTime, false);
+}
+
+const MAX_DATE_SECONDS = 8.64e12;
+
+function utcSeconds(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  min: number,
+  sec: number,
+): number {
+  const fullYear = year >= 0 && year <= 99 ? 1900 + year : year;
+  const monthIndex = month - 1;
+  const carriedYears = Math.floor(monthIndex / 12);
+  const days = daysFromCivil(
+    fullYear + carriedYears,
+    monthIndex - carriedYears * 12 + 1,
+    1,
+  ) + day - 1;
+  return days * SECONDS_PER_DAY + hour * 3600 + min * 60 + sec;
 }
 
 function pad2(n: number): string {
@@ -2173,7 +2212,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("math.random: wrong number of arguments");
       return 0;
     }
-    const next = drawStoryRandom(story.state);
+    const next = drawStoryRandom(story.context, story.state);
 
     if (args.length === 0) {
       return next / 0x100000000;
@@ -2282,7 +2321,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (typeof v === "object" && "value" in v) {
       const map = (v as any).value;
       if (map instanceof Map) {
-        return `table: ${luauPointerId(map)}`;
+        return `table: ${luauPointerId(story.context, map)}`;
       }
       const raw = (v as any).value;
       if (raw == null) return "nil";
@@ -2449,8 +2488,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const text = args
       .map((a) => luauAnyToDisplayString(story, a))
       .join(" ");
-    // eslint-disable-next-line no-console
-    console.log(text);
+    story.context.host.log("info", text);
   },
 
   setmetatable: (story, [t, mt]) => {
@@ -3923,16 +3961,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     ];
   },
 
-  "os.clock": () => {
-    ambientReads.count += 1;
-    return typeof performance !== "undefined" && performance.now
-      ? performance.now() / 1000
-      : Date.now() / 1000;
-  },
+  "os.clock": (story) => story.context.clock(),
   "os.time": (story, args) => {
     if (args.length === 0 || args[0] == null || args[0] instanceof NullValue) {
-      ambientReads.count += 1;
-      return Math.floor(Date.now() / 1000);
+      return Math.floor(story.context.unixTime());
     }
     const t = args[0];
     const map =
@@ -3966,9 +3998,9 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const hour = field("hour") ?? 12;
     const min = field("min") ?? 0;
     const sec = field("sec") ?? 0;
-    const ms = Date.UTC(year, month - 1, day, hour, min, sec);
-    if (!Number.isFinite(ms) || ms < 0) return null;
-    return Math.floor(ms / 1000);
+    const seconds = utcSeconds(year, month, day, hour, min, sec);
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DATE_SECONDS) return null;
+    return seconds;
   },
   "os.difftime": (_, [t2, t1]) => t2 - t1,
 
@@ -3982,17 +4014,14 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         ? coerceNumber(args[1])
         : null;
     if (timeArg != null && timeArg < 0) return null;
-    if (timeArg == null) {
-      ambientReads.count += 1;
-    }
-    const epochMs = timeArg != null ? Math.trunc(timeArg) * 1000 : Date.now();
+    const context: VmContext = story.context;
+    const unixTime = Math.floor(timeArg != null ? Math.trunc(timeArg) : context.unixTime());
     let utc = false;
     if (fmt.startsWith("!")) {
       utc = true;
       fmt = fmt.slice(1);
     }
-    const d = new Date(epochMs);
-    const fields = utc ? getDateFieldsUTC(d) : getDateFieldsLocal(d);
+    const fields = utc ? getDateFieldsUTC(unixTime) : getDateFieldsLocal(context, unixTime);
     if (fmt === "*t") {
       const map = new Map<string, AbstractValue>();
       map.set("year", new IntValue(fields.year));
