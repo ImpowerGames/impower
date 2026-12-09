@@ -23,8 +23,11 @@ export interface DefinitionInspector {
     explicit?: boolean,
     admit?: DefinitionAdmit,
   ): Promise<DefinitionSelectionResult>;
+  readonly commands: readonly unknown[];
   retireCommandsBefore(sequence: number): void;
+  supersede(): void;
   release(): void;
+  refocus(othersPending: boolean): void;
   compiled(scripts: Readonly<Record<string, number>>, sources?: Readonly<Record<string, number>>): Promise<void>;
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number): boolean;
   move(point: DefinitionPreviewPoint, edited?: boolean): void;

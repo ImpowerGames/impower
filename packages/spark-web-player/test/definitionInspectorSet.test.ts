@@ -28,6 +28,7 @@ function setup(types: readonly string[]) {
       pending.set(key, resolve);
     }),
     eligible: () => true,
+    resume: (point, explicit) => void set.select(point, explicit, undefined, explicit ? type : undefined),
     change: (state) => {
       shown.set(type, state?.target.name ?? null);
       if (state) set.shown(type);
@@ -52,13 +53,53 @@ describe("routing between registered definition types", () => {
     const first = f.set.select(at(3));
     await f.answer("synth:3", target("coin", 3));
     expect(await first).toEqual({ type: "synth", result: true });
-    const second = f.set.select(at(8));
+    const point = at(8);
+    const second = f.set.select(point);
     await f.answer("synth:8", null);
     await f.answer("layout:8", target("panel", 8));
     expect(await second).toEqual({ type: "layout", result: true });
     expect(f.showing()).toEqual(["layout"]);
     expect(f.controllers.get("synth")!.selection).toBeUndefined();
-    expect(f.set.selectionAmong([at(8)])).toBeUndefined();
+    expect(f.set.selectionAmong([point])).toEqual({ type: "layout", point });
+  });
+
+  it("keeps a newer caret selection when an older caret lookup on a later type finishes first", async () => {
+    const f = setup(["synth", "layout"]);
+    const older = f.set.select(at(8));
+    await f.answer("synth:8", null);
+    const newer = f.set.select(at(3));
+    await f.answer("layout:8", target("panel", 8));
+    expect(await older).toEqual({ type: "layout", result: undefined });
+    await f.answer("synth:3", target("coin", 3));
+    expect(await newer).toEqual({ type: "synth", result: true });
+    expect(f.showing()).toEqual(["synth"]);
+  });
+
+  it("keeps a newer explicit request of another type when an older caret lookup finishes", async () => {
+    const f = setup(["synth", "layout"]);
+    const following = f.set.select(at(3));
+    const explicit = f.set.select(at(8), true, undefined, "layout");
+    await f.answer("synth:3", target("coin", 3));
+    expect(await following).toEqual({ type: "synth", result: true });
+    expect(f.controllers.get("layout")!.commands.map(({ state }) => state)).toEqual(["pending"]);
+    await f.answer("layout:8", target("panel", 8));
+    expect(await explicit).toEqual({ type: "layout", result: true });
+    expect(f.showing()).toEqual(["layout"]);
+  });
+
+  it("does not resume another type's caret on focus while an explicit request is pending", async () => {
+    const f = setup(["synth", "layout"]);
+    void f.set.select(at(8));
+    await f.answer("synth:8", null);
+    const explicit = f.set.select(at(3), true, undefined, "synth");
+    f.set.blur();
+    await f.answer("layout:8", target("panel", 8));
+    await f.answer("synth:3", target("coin", 3));
+    expect(f.controllers.get("synth")!.commands.map(({ parked }) => parked)).toEqual(["window"]);
+    f.set.focus();
+    await f.answer("synth:3", target("coin", 3));
+    expect(await explicit).toEqual({ type: "synth", result: true });
+    expect(f.showing()).toEqual(["synth"]);
   });
 
   it("asks a later type before taking an earlier type's request to compile first", async () => {

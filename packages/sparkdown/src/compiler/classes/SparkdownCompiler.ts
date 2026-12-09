@@ -906,7 +906,7 @@ export class SparkdownCompiler {
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
   protected _previewUndo?: (() => void)[];
-  protected _definitionDeclarationIds = new Map<string, { line: number; character: number; id: number }[]>();
+  protected _definitionDeclarationIds = new Map<string, { type: string; line: number; character: number; id: number }[]>();
   protected _nextDefinitionDeclarationId = 0;
   protected _memoHost: StatementMemoHost = {
     enabled: true,
@@ -1208,18 +1208,35 @@ export class SparkdownCompiler {
       for (const change of contentChanges) {
         position = position && mapDeclarationStart(position, change);
       }
-      return position ? [{ ...position, id: entry.id }] : [];
+      return position ? [{ ...position, type: entry.type, id: entry.id }] : [];
     });
     this._definitionDeclarationIds.set(uri, mapped);
   }
 
-  protected definitionDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
+  protected definitionDeclarationId(
+    type: string,
+    uri: string,
+    start: { line: number; character: number },
+    allocate: boolean,
+  ) {
     const known = this._definitionDeclarationIds.get(uri) ?? [];
-    const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
+    const entry = known.find((candidate) =>
+      candidate.type === type && candidate.line === start.line && candidate.character === start.character);
     if (entry || !allocate) return entry?.id;
     const id = ++this._nextDefinitionDeclarationId;
-    this._definitionDeclarationIds.set(uri, [...known, { ...start, id }]);
+    this._definitionDeclarationIds.set(uri, [...known, { type, line: start.line, character: start.character, id }]);
     return id;
+  }
+
+  protected reachesOtherDefinitionType(parent: string | undefined, programs: readonly SparkProgram[]) {
+    const visited = new Set<string>();
+    for (let type = parent; type && type !== SYNTH_TYPE && !visited.has(type);) {
+      if (definitionInspection(type)) return true;
+      visited.add(type);
+      const current: string = type;
+      type = programs.map((program) => program.defineBindings?.get(current)?.parent).find((next) => next != null);
+    }
+    return false;
   }
 
   protected noteDocumentEdits(
@@ -1307,7 +1324,7 @@ export class SparkdownCompiler {
       resolve: (program, binding) => resolve(type, program, binding),
       currentPrograms: (uri) => this.currentPrograms(uri, choices),
       declarationError: (declaration, document, program) => this.defineError(declaration, document, program)?.message,
-      declarationId: (uri, start, allocate) => this.definitionDeclarationId(uri, start, allocate),
+      declarationId: (uri, start, allocate) => this.definitionDeclarationId(type, uri, start, allocate),
     });
   }
 
@@ -1319,14 +1336,14 @@ export class SparkdownCompiler {
     const response = this.resolveSynthTarget(params, programs, resolve);
     const { uri, line } = params;
     if (response.target) {
-      return { ...response, target: { ...response.target, declarationId: this.definitionDeclarationId(uri, response.target.range.start, true) } };
+      return { ...response, target: { ...response.target, declarationId: this.definitionDeclarationId(SYNTH_TYPE, uri, response.target.range.start, true) } };
     }
     if (response.rejected || response.compileUri) return response;
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
     const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
     if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
-    const declarationId = this.definitionDeclarationId(uri, found.range.start, false);
+    const declarationId = this.definitionDeclarationId(SYNTH_TYPE, uri, found.range.start, false);
     if (declarationId == null) return response;
     return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
   }
@@ -1343,8 +1360,8 @@ export class SparkdownCompiler {
     if (!tree) return { target: null };
     const selection = defineDeclarationAt(document, tree, line);
     if (!selection) return { target: null };
-    if (selection.parent && selection.parent !== SYNTH_TYPE && definitionInspection(selection.parent)) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
+    if (this.reachesOtherDefinitionType(selection.parent, owners)) return { target: null };
     const current = this.currentPrograms(uri, owners);
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];

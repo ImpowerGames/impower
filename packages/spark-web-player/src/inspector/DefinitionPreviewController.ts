@@ -751,6 +751,10 @@ export class DefinitionPreviewController<
     }
   }
 
+  supersede() {
+    ++this.request;
+  }
+
   release() {
     ++this.request;
     this.point = undefined;
@@ -952,16 +956,18 @@ export class DefinitionPreviewController<
     }
   };
 
-  focus = () => {
+  focus = () => this.refocus(false);
+
+  refocus(othersPending: boolean) {
     for (const command of [...this.pendingCommands]) {
       command.interrupted = false;
       if (command.parked === "window") this.attempt(command);
     }
     const point = this.point;
-    if (!this.interrupted || !point || (!this.explicit && this.pendingCommands.length)) return;
+    if (!this.interrupted || !point || (!this.explicit && (this.pendingCommands.length || othersPending))) return;
     if (this.host.resume) this.host.resume(point, this.explicit);
     else void this.select(point, this.explicit);
-  };
+  }
 
   clear() {
     void this.select(undefined);

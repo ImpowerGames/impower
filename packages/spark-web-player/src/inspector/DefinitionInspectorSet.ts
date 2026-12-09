@@ -14,6 +14,8 @@ export interface DefinitionSelection {
 }
 
 export class DefinitionInspectorSet {
+  private selecting = 0;
+
   constructor(private readonly inspectors: ReadonlyMap<string, DefinitionInspector>) {}
 
   get(type: string) {
@@ -34,10 +36,6 @@ export class DefinitionInspectorSet {
 
   shown(type: string) {
     this.releaseOthers(type);
-  }
-
-  get showing() {
-    return this.all.some((inspector) => inspector.showing);
   }
 
   get explicitSelections() {
@@ -62,6 +60,7 @@ export class DefinitionInspectorSet {
     admit?: (point: DefinitionPreviewPoint) => void,
     type?: string,
   ): Promise<DefinitionSelection> {
+    const run = ++this.selecting;
     if (explicit && point) {
       const inspector = type == null ? undefined : this.inspectors.get(type);
       if (!inspector || type == null) return { result: undefined };
@@ -75,8 +74,14 @@ export class DefinitionInspectorSet {
       this.clear();
       return { result: false };
     }
+    for (const inspector of this.all) {
+      inspector.retireCommandsBefore(Number.POSITIVE_INFINITY);
+      inspector.supersede();
+    }
     const deferred: { type: string; result: DefinitionSelectionResult }[] = [];
+    let asked = 0;
     for (const [claim, inspector] of this.inspectors) {
+      if (asked++ && run !== this.selecting) return { type: claim, result: undefined };
       const result = await inspector.select(point, false, admit);
       if (result === undefined) return { type: claim, result };
       if (result === false) continue;
@@ -84,12 +89,12 @@ export class DefinitionInspectorSet {
         deferred.push({ type: claim, result });
         continue;
       }
-      this.releaseOthers(claim, Number.POSITIVE_INFINITY);
+      if (run === this.selecting) this.releaseOthers(claim);
       return { type: claim, result };
     }
     if (!deferred.length) return { result: false };
     const chosen = deferred.find(({ type }) => this.inspectors.get(type)?.showing) ?? deferred[0]!;
-    this.releaseOthers(chosen.type, Number.POSITIVE_INFINITY, deferred.map(({ type }) => type));
+    if (run === this.selecting) this.releaseOthers(chosen.type, undefined, deferred.map(({ type }) => type));
     return chosen;
   }
 
@@ -130,6 +135,9 @@ export class DefinitionInspectorSet {
   };
 
   focus = () => {
-    for (const inspector of this.all) inspector.focus();
+    const inspectors = this.all;
+    const pending = inspectors.map((inspector) => inspector.commands.length > 0);
+    inspectors.forEach((inspector, index) =>
+      inspector.refocus(pending.some((has, other) => has && other !== index)));
   };
 }
