@@ -243,7 +243,7 @@ describe("`>>` in a stream (I-2747)", () => {
   });
 
   test.each(["", " >>"])(
-    "the hundredth line of an automatic run, written with %j, still waits for a click",
+    "the hundredth line of an automatic run, written with %j, goes on to the 101st with no click",
     async (mark) => {
       const lines = Array.from({ length: 101 }, (_, i) => {
         const n = i + 1;
@@ -255,8 +255,12 @@ describe("`>>` in a stream (I-2747)", () => {
         await tick(h, 100);
       }
       expect(shown(h)).toBe("line100");
-      await waits(h, 3000);
       expect(entries(h)).toHaveLength(100);
+      for (let i = 0; i < 200 && shown(h) !== "line101"; i += 1) {
+        await tick(h, 100);
+      }
+      expect(shown(h)).toBe("line101");
+      expect(entries(h)).toHaveLength(101);
     },
   );
 

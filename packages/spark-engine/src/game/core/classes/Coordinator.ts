@@ -181,6 +181,10 @@ export class Coordinator<G extends Game> {
     }
   }
 
+  endTurn(): void {
+    this._game.module.audio.endTurn(this._audioTriggerIds);
+  }
+
   release(): void {
     this._game.module.audio.releaseTriggers(this._audioTriggerIds);
     this._audioTriggerIds = [];
@@ -393,6 +397,7 @@ export class Coordinator<G extends Game> {
     }
     if (
       instructions.auto &&
+      !instructions.gatherEnds &&
       this._interacted &&
       !waitingForChoice &&
       (!instructions.onward ||
@@ -591,6 +596,7 @@ export class Coordinator<G extends Game> {
             },
           );
     this._audioTriggerIds.push(...audioTriggerIds);
+    game.module.audio.awaitStart(audioTriggerIds);
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
@@ -659,6 +665,7 @@ export class Coordinator<G extends Game> {
       if (sound) {
         game.module.audio.triggerAll(audioTriggerIds, at);
       }
+      game.module.audio.endTurn(audioTriggerIds);
       elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
     };
     const becomeReady = (): boolean => {

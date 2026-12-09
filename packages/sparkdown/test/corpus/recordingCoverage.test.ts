@@ -67,7 +67,7 @@ describe("the coverage of a test file by the corpus", () => {
       [recordable(tests.get("plays")!, "plays"), recordable(tests.get("plays again")!, "plays-again")],
       [],
     );
-    expect(problems).toEqual([`plays again records ${AREA}/plays-again, and the corpus holds no such case; record it with SPARKDOWN_CORPUS_RECORD=1.`]);
+    expect(problems).toEqual(["plays again records 1 case, and the corpus holds none recorded from it; record it with SPARKDOWN_CORPUS_RECORD=1."]);
   });
 
   test("a test with no story needs a line on the unrecorded list", () => {
@@ -111,14 +111,44 @@ describe("the coverage of a test file by the corpus", () => {
     writeCaseFrom("stopped", "stopped", context);
     const { file, tests } = fileOf({ plays: "pass", stopped: "pass" });
     expect(coverageProblems(corpusRoot, file, [recordable(tests.get("plays")!, "plays")], [line("stopped")])).toEqual([
-      `${AREA}/renamed was recorded from renamed, and ${PATH} holds no test of that name; delete the case.`,
-      `${AREA}/stopped was recorded from stopped, which no longer records it; delete the case.`,
+      `${AREA}/stopped recorded from stopped, which records no case now; delete them.`,
+      `${AREA}/renamed recorded from renamed, and ${PATH} holds no test of that name; delete them.`,
     ]);
   });
 
   test("a failed test is left to its own failure", () => {
     const { file, tests } = fileOf({ plays: "pass", renamed: "fail", stopped: "fail", broken: "fail" });
     expect(coverageProblems(corpusRoot, file, [recordable(tests.get("plays")!, "plays")], [])).toEqual([]);
+  });
+
+  test("counts a test's cases by the test they were recorded from, whatever names they took", () => {
+    const { file, tests } = fileOf({ plays: "pass", renamed: "skip", stopped: "skip" });
+    expect(coverageProblems(corpusRoot, file, [recordable(tests.get("plays")!, "plays-under-another-name")], [])).toEqual([]);
+  });
+
+  test("names a test that holds more cases than it records now", (context) => {
+    writeCaseFrom("plays-2", "plays", context);
+    const { file, tests } = fileOf({ plays: "pass", renamed: "skip", stopped: "skip" });
+    expect(coverageProblems(corpusRoot, file, [recordable(tests.get("plays")!, "plays")], [])).toEqual([
+      `plays records 1 case, and the corpus holds 2 recorded from it (${AREA}/plays, ${AREA}/plays-2); delete them and record it again.`,
+    ]);
+  });
+
+  test("names a test that holds some of the cases it records now, with how to record them all", () => {
+    const { file, tests } = fileOf({ plays: "pass", renamed: "skip", stopped: "skip" });
+    const plays = tests.get("plays")!;
+    expect(coverageProblems(corpusRoot, file, [recordable(plays, "plays"), recordable(plays, "plays-2"), recordable(plays, "plays-3")], [])).toEqual([
+      `plays records 3 cases, and the corpus holds 2 recorded from it (${AREA}/plays, ${AREA}/plays-2); delete them and record it again.`,
+    ]);
+  });
+
+  test("holds a test expected to fail, which records no case, to a line", () => {
+    const { file, tests } = fileOf({ plays: "skip", renamed: "skip", stopped: "skip", "fails on purpose": "pass" });
+    (tests.get("fails on purpose") as { fails?: boolean }).fails = true;
+    expect(coverageProblems(corpusRoot, file, [], [])).toEqual([
+      expect.stringMatching(/^fails on purpose has no case and no line in unrecorded\.jsonl: it plays no story/),
+    ]);
+    expect(coverageProblems(corpusRoot, file, [], [line("fails on purpose")])).toEqual([]);
   });
 
   test("a line for the whole of a file is refused where every test has a case or a line of its own", () => {
@@ -148,6 +178,15 @@ describe("the coverage of a program or compiler test file by the corpus", () => 
   test("a test that plays no story is a check of the compiler and needs no line", () => {
     const { file } = storyFileOf({ compiles: "pass" });
     expect(coverageProblems(corpusRoot, file, [], [], storyTests())).toEqual([]);
+  });
+
+  test("a test expected to fail, whose stories are never recorded, needs a line", () => {
+    const { file, tests } = storyFileOf({ "fails on purpose": "pass" });
+    (tests.get("fails on purpose") as { fails?: boolean }).fails = true;
+    expect(coverageProblems(corpusRoot, file, [], [], storyTests())).toEqual([
+      expect.stringMatching(/^fails on purpose has no case and no line in unrecorded\.jsonl: it plays no story/),
+    ]);
+    expect(coverageProblems(corpusRoot, file, [], [{ ...line("fails on purpose"), file: STORY_PATH }], storyTests())).toEqual([]);
   });
 
   test("a story that cannot be recorded still needs a line", () => {

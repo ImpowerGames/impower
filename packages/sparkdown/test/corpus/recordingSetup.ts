@@ -7,11 +7,14 @@ afterAll(async (suite) => {
   const file = suite as RunnerTestFile;
   const path = repoPathOf(file);
   const coverage = coverageOf(path);
-  if (coverage === null) {
-    return;
-  }
   const { recordingRequested, sharedRecording } = await import("./recordedTests");
   const recording = sharedRecording();
+  if (coverage === null) {
+    if (recording && recordingRequested) {
+      recording.announce((await recording.settle(true)).map(({ outcome }) => outcome));
+    }
+    return;
+  }
   const settled = recording ? await recording.settle(recordingRequested) : [];
   if (recording && recordingRequested) {
     recording.announce(settled.map(({ outcome }) => outcome));

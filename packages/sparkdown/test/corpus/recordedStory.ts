@@ -1,15 +1,25 @@
 import { getCurrentTest } from "vitest/suite";
 import { withTestExternals } from "../engineUnderTest";
-import { CaseExistsError } from "./caseFiles";
+import { CaseExistsError, casesRecordedFrom } from "./caseFiles";
 import { caseIdOf, type Files, type Layer } from "./caseFormat";
 import { areaOfTestFile, caseNameOfTest, titlesShareCaseName } from "./caseNames";
 import { CaseProgram } from "./CaseProgram";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { isCovered, repoPathOf } from "./coveredFolders";
 import { CorpusStory } from "./CorpusStory";
-import { recordCase, storyUnrecordableReason, type CaseIdentity, type RecordOutcome } from "./recordCase";
+import { loadOfficialLuauVm } from "../luau-conformance/officialLuauVm";
+import {
+  judgeCase,
+  storyUnrecordableReason,
+  writeJudgedCase,
+  type CaseIdentity,
+  type JudgedCase,
+  type LuauOracle,
+  type RecordOutcome,
+} from "./recordCase";
 import {
   passedFinally,
+  recordingRequested,
   shareRecording,
   testUnrecordableReason,
   titlesOf,
@@ -44,10 +54,21 @@ interface MadeStory {
 export class CaseRecorder {
   protected readonly _made: MadeStory[] = [];
 
-  constructor(readonly corpusRoot: string) {}
+  constructor(
+    readonly corpusRoot: string,
+    protected _oracle: LuauOracle | null = null,
+  ) {}
+
+  useOracle(oracle: LuauOracle): void {
+    this._oracle = oracle;
+  }
 
   track(context: RecordingContext, story: CorpusStory, layer: Layer): void {
     this._made.push({ test: context.task, story, layer });
+  }
+
+  tracks(layer: Layer): boolean {
+    return this._made.some((made) => made.layer === layer);
   }
 
   finish(): RecordOutcome[] {
@@ -70,29 +91,62 @@ export class CaseRecorder {
   protected *settling(write: boolean): Generator<SettledStory> {
     const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
     const ordinals = new Map<RecordedTest, number>();
-    const own = kept.map(({ test, story, layer }) => {
+    const stories = kept.map(({ test, story, layer }) => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;
       ordinals.set(test, ordinal);
       return { test, story, layer, ordinal, reason: testUnrecordableReason(test) ?? storyUnrecordableReason(story) };
     });
-    const firstRefused = new Map<RecordedTest, string>();
-    for (const { test, layer, ordinal, reason } of own) {
-      if (reason !== null && !firstRefused.has(test)) {
-        firstRefused.set(test, caseIdOf(identityOf(test, layer, ordinal, false)));
+    const heldByFile = new Map<string, Map<string, string[]>>();
+    const heldFrom = (test: RecordedTest): readonly string[] => {
+      const file = repoPathOf(test.file);
+      let held = heldByFile.get(file);
+      if (!held) {
+        held = casesRecordedFrom(this.corpusRoot, areaOfTestFile(test.file.filepath), file);
+        heldByFile.set(file, held);
+      }
+      return held.get(titlesOf(test).join(" > ")) ?? [];
+    };
+    const judgements = new Map<CorpusStory, { readonly id: string; readonly judged: JudgedCase }>();
+    let recording = new Set<RecordedTest>();
+    let identities: CaseIdentity[] = [];
+    for (;;) {
+      const firstRefused = new Map<RecordedTest, string>();
+      for (const { test, layer, ordinal, reason } of stories) {
+        if (reason !== null && !firstRefused.has(test)) {
+          firstRefused.set(test, caseIdOf(identityOf(test, layer, ordinal, false)));
+        }
+      }
+      for (const story of stories) {
+        const refused = firstRefused.get(story.test);
+        if (story.reason === null && refused !== undefined) {
+          story.reason = `another story its test made cannot be recorded: ${refused}`;
+        }
+      }
+      recording = new Set(stories.filter(({ reason }) => reason === null).map(({ test }) => test));
+      const sharesName = (test: RecordedTest): boolean =>
+        [...recording].some((other) => other !== test && titlesShareCaseName(test.name, other.name));
+      identities = stories.map(({ test, layer, ordinal, reason }) => identityOf(test, layer, ordinal, reason === null && sharesName(test)));
+      let refusedNow = false;
+      stories.forEach((story, index) => {
+        const identity = identities[index]!;
+        const id = caseIdOf(identity);
+        if (story.reason !== null || heldFrom(story.test).length > 0 || judgements.get(story.story)?.id === id) {
+          return;
+        }
+        const judged = judgeCase(this.corpusRoot, story.story, identity, this._oracle);
+        judgements.set(story.story, { id, judged });
+        if (judged.kind === "unrecordable") {
+          story.reason = judged.reason;
+          refusedNow = true;
+        }
+      });
+      if (!refusedNow) {
+        break;
       }
     }
-    const judged = own.map((story) => {
-      const refused = firstRefused.get(story.test);
-      return story.reason === null && refused !== undefined
-        ? { ...story, reason: `another story its test made cannot be recorded: ${refused}` }
-        : story;
-    });
-    const recording = new Set(judged.filter(({ reason }) => reason === null).map(({ test }) => test));
-    const sharesName = (test: RecordedTest): boolean =>
-      [...recording].some((other) => other !== test && titlesShareCaseName(test.name, other.name));
     const owners = new Map<string, RecordedTest>();
-    for (const { test, story, layer, ordinal, reason } of judged) {
-      const identity = identityOf(test, layer, ordinal, reason === null && sharesName(test));
+    for (const [index, { test, story, reason }] of stories.entries()) {
+      const identity = identities[index]!;
       const id = caseIdOf(identity);
       if (reason !== null) {
         yield { test, outcome: { kind: "unrecordable", id, reason } };
@@ -107,8 +161,24 @@ export class CaseRecorder {
         yield { test, outcome: { kind: "recordable", id } };
         continue;
       }
+      const held = heldFrom(test);
+      if (held.length > 0) {
+        yield {
+          test,
+          outcome: {
+            kind: "exists",
+            id,
+            reason: `the corpus already holds ${held.join(", ")} recorded from this test; delete them to record it again.`,
+          },
+        };
+        continue;
+      }
+      const judged = judgements.get(story)!.judged;
+      if (judged.kind === "unrecordable") {
+        throw new Error(`The case ${id} was judged unrecordable and still recorded.`);
+      }
       try {
-        yield { test, outcome: recordCase(this.corpusRoot, story, identity) };
+        yield { test, outcome: writeJudgedCase(this.corpusRoot, judged) };
       } catch (error) {
         if (!(error instanceof CaseExistsError)) {
           throw error;
@@ -135,13 +205,38 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
       console.warn(`corpus: ${outcome.id} was not recorded, because ${outcome.reason}.`);
     } else if (outcome.kind === "exists") {
       console.warn(`corpus: ${outcome.id} was not recorded: ${outcome.reason}`);
+    } else if (outcome.kind === "exempted") {
+      console.warn(`corpus: ${outcome.id} was recorded with what Luau does and exempted under ${outcome.exemption.ticket}: ${outcome.exemption.reason}`);
     }
   }
 };
 
 export const sharedRecorder = new CaseRecorder(CORPUS_ROOT);
 
-shareRecording({ settle: (write) => sharedRecorder.settleYielding(write), announce });
+shareRecording({
+  settle: async (write) => {
+    if (write && sharedRecorder.tracks("luau")) {
+      sharedRecorder.useOracle({
+        vm: await loadOfficialLuauVm(),
+        ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] || null,
+      });
+    }
+    return sharedRecorder.settleYielding(write);
+  },
+  announce,
+});
+
+const sharedTracks = (path: string, layer: Layer): boolean => {
+  if (!isCovered(path)) {
+    return recordingRequested && layer === "luau";
+  }
+  if (layer !== "story") {
+    throw new Error(
+      `${path} is in a covered folder, whose shared recording holds story-layer stories; a test there that records a ${layer}-layer story passes its own CaseRecorder.`,
+    );
+  }
+  return true;
+};
 
 export const recordedStory = (
   sources: Files,
@@ -152,14 +247,10 @@ export const recordedStory = (
   const program = new CaseProgram(
     new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
   );
-  if (recorder === sharedRecorder && !isCovered(repoPathOf(context.task.file))) {
-    throw new Error(
-      `${repoPathOf(context.task.file)} is outside the folders whose tests the corpus covers, so its stories pass their own recorder.`,
-    );
-  }
+  const tracking = recorder === sharedRecorder && !sharedTracks(repoPathOf(context.task.file), layer) ? null : recorder;
   const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
-  recorder?.track(context, story, layer);
-  if (recorder === sharedRecorder) {
+  tracking?.track(context, story, layer);
+  if (tracking === sharedRecorder) {
     context.onTestFinished(() => story.seal());
   }
   return { story, program };

@@ -1,0 +1,233 @@
+import { describe, expect, test } from "vitest";
+import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
+
+const story = (count: number, settings: string) => {
+  const lines = Array.from(
+    { length: count },
+    (_, i) => `  RAFFLES: l${i + 1}${i === count - 1 ? " >" : ""}`,
+  ).join("\n");
+  return `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0
+${settings}
+}
+
+scene start
+  [[open phone]]
+${lines}
+end
+`;
+};
+
+type Harness = ReturnType<typeof createHarness>;
+
+const shown = (h: Harness): string =>
+  (coordinator(h)?._instructions?.text?.["dialogue"] ?? [])
+    .map((event: any) => event.text)
+    .join("");
+
+const said = (entry: StreamEntry): string =>
+  (entry.text["dialogue"] ?? []).map((event) => event.text).join("");
+
+const entries = (h: Harness): string[] =>
+  (h.game.module.ui.streams.entries("phone") as StreamEntry[]).map(said);
+
+const carried = (h: Harness): string[] =>
+  (h.game.module.ui.streams.entries("phone") as StreamEntry[])
+    .filter((entry) => entry.carried)
+    .map(said);
+
+const reserved = (h: Harness): number =>
+  (h.game.module.ui as any)._state.streams?.["phone/0"]?.reserved ?? 0;
+
+async function play(source: string) {
+  const h = createHarness(source, 0, { autoOpenAll: false });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  await flushMicrotasks(10);
+  for (let i = 0; i < 10 && !shown(h); i += 1) {
+    await tick(h, 0);
+  }
+  return h;
+}
+
+interface Seen {
+  line: string;
+  entries: number;
+}
+
+async function walk(h: Harness, last: string): Promise<{ seen: Seen[]; clicks: string[] }> {
+  const seen: Seen[] = [];
+  const clicks: string[] = [];
+  for (let i = 0; i < 20000; i += 1) {
+    const line = shown(h);
+    const current = coordinator(h);
+    if (seen.at(-1)?.line !== line) {
+      seen.push({ line, entries: entries(h).length });
+    }
+    if (line === last && current._finishedExecution) {
+      break;
+    }
+    if (!current._instructions.auto && current._finishedExecution) {
+      clicks.push(line);
+      await press(h);
+      continue;
+    }
+    await tick(h, 200);
+  }
+  expect(seen.at(-1)?.line).toBe(last);
+  return { seen, clicks };
+}
+
+describe("a stream that advances by itself past its 100th line (I-3259)", () => {
+  test.each([
+    ["stack = bottom", "a bottom-stacking thread"],
+    ["", "a top-stacking thread"],
+  ])("%s: lines 101 to 110 follow line 100 with no click (%s)", async (settings) => {
+    const h = await play(story(110, settings));
+    const { seen, clicks } = await walk(h, "l110");
+    expect(clicks).toEqual([]);
+    expect(seen.map((s) => s.line)).toEqual(
+      Array.from({ length: 110 }, (_, i) => `l${i + 1}`),
+    );
+    expect(entries(h)).toEqual(Array.from({ length: 110 }, (_, i) => `l${i + 1}`));
+  });
+
+  test("a click in an endless loop shows the lines up to the end of the gathered part, and the stream goes on by itself", async () => {
+    const h = await play(`define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+}
+
+scene start
+  [[open phone]]
+  -> loop
+end
+
+scene loop
+  RAFFLES: tick
+  -> loop
+end
+`);
+    expect(shown(h)).toBe("tick");
+    expect(entries(h)).toHaveLength(100);
+    (h.game as any)._executionStepLimit = 3_000;
+    await finishThenPress(h);
+    expect(h.game.ending).toBeNull();
+    expect(entries(h)).toHaveLength(100);
+    expect(reserved(h)).toBe(0);
+    expect(coordinator(h)._instructions.auto).toBe(true);
+    for (let i = 0; i < 50 && entries(h).length === 100; i += 1) {
+      await tick(h, 200);
+    }
+    expect(h.game.ending).toBeNull();
+    expect(entries(h)).toHaveLength(200);
+  });
+
+  test("a click on the last line of a gathered part moves to the next line, as at a wait", async () => {
+    const lines = Array.from(
+      { length: 110 },
+      (_, i) => `  RAFFLES: l${i + 1}${i === 109 ? " >" : ""}`,
+    ).join("\n");
+    const h = await play(`define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 5s
+}
+
+scene start
+  [[open phone]]
+${lines}
+end
+`);
+    expect(shown(h)).toBe("l1");
+    await finishThenPress(h);
+    expect(shown(h)).toBe("l100");
+    expect(coordinator(h)._instructions.auto).toBe(true);
+    expect(coordinator(h)._instructions.gatherEnds).toBe(true);
+    await press(h);
+    expect(shown(h)).toBe("l101");
+    expect(entries(h)).toHaveLength(110);
+    expect(reserved(h)).toBe(9);
+  });
+});
+
+describe("a stream that waits for a click at its 100th line (I-3259)", () => {
+  test("with `clear = run`, the line after the 100th-line wait starts a fresh page", async () => {
+    const lines = Array.from({ length: 101 }, (_, i) =>
+      i < 100 ? `  RAFFLES: <speed=0>l${i + 1} >>` : "  RAFFLES: l101",
+    ).join("\n");
+    const h = await play(`define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = click
+  clear = run
+  carry = 1
+}
+
+scene start
+  [[open phone]]
+${lines}
+end
+`);
+    for (let i = 0; i < 400 && shown(h) !== "l100"; i += 1) {
+      await tick(h, 100);
+    }
+    expect(shown(h)).toBe("l100");
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
+    await tick(h, 100);
+    await press(h);
+    expect(shown(h)).toBe("l101");
+    expect(entries(h)).toEqual(["l100", "l101"]);
+    expect(carried(h)).toEqual(["l100"]);
+  });
+});

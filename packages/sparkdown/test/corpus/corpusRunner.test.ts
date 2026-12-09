@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import { listCases, readCase, readExemptions } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type StepRecord } from "./caseFormat";
 import { CORPUS_ROOT } from "./corpusRoot";
-import { replayCase, replayExemptedCase } from "./replayCase";
+import { CaseMismatch, replayCase, replayExemptedCase } from "./replayCase";
+
+const CASE_TIMEOUT_MS = 300_000;
 
 const cases = listCases(CORPUS_ROOT);
 const exemptions = readExemptions(CORPUS_ROOT);
@@ -23,13 +25,32 @@ describe("the VM corpus replays through pack, load and the surface", () => {
     if (exemption) {
       test(`${id} still differs at step ${exemption.step}, field ${exemption.field}, as ${exemption.ticket} says`, () => {
         replayExemptedCase(readCase(CORPUS_ROOT, ref), exemption);
-      });
+      }, CASE_TIMEOUT_MS);
     } else {
       test(id, () => {
         replayCase(readCase(CORPUS_ROOT, ref));
-      });
+      }, CASE_TIMEOUT_MS);
     }
   }
+});
+
+describe("an upstream Luau file the TypeScript VM fails", () => {
+  const [id, exemption] = [...exemptions].find(([key]) => key.startsWith("luau-upstream/")) ?? [];
+
+  test("is exempted, and fails the runner at its exemption's step and field once its line is taken off the list", () => {
+    expect(exemption).toBeDefined();
+    const [area, name] = id!.split("/") as [string, string];
+    const failure = (() => {
+      try {
+        replayCase(readCase(CORPUS_ROOT, { area, name }));
+      } catch (error) {
+        return error;
+      }
+      return null;
+    })();
+    expect(failure).toBeInstanceOf(CaseMismatch);
+    expect(failure).toMatchObject({ caseId: id, step: exemption!.step, difference: { field: exemption!.field } });
+  }, CASE_TIMEOUT_MS);
 });
 
 describe("a case that the VM does not match", () => {

@@ -228,8 +228,9 @@ export class CorpusStory {
   }
 
   ResetState(): void {
-    this.play({ op: "reset" });
+    const record = this.play({ op: "reset" });
     this.moved();
+    this.report(record.diagnostics);
   }
 
   EvaluateFunction(name: string, args: readonly unknown[] = [], returnTextOutput = false): unknown {
@@ -268,7 +269,10 @@ export class CorpusStory {
 
   protected play<Op extends StepOp>(step: StepOf<Op>): RecordOf<Op> {
     if (this._steps.length === 0 && step.op !== "createVm") {
-      this.play(Object.keys(this._options).length > 0 ? { op: "createVm", options: this._options } : { op: "createVm" });
+      const created = this.play(
+        Object.keys(this._options).length > 0 ? { op: "createVm", options: this._options } : { op: "createVm" },
+      );
+      this.report(created.diagnostics);
     }
     if (!this._ownerRunning()) {
       this._playedOutsideItsTest = true;
