@@ -108,6 +108,16 @@ describe("synth inspector while its definition is edited", () => {
     expect(after.status).toBe("");
   });
 
+  it("disables Play for a held draft an edit made stale, even with the new version's base audio", () => {
+    const base = ready(2);
+    const draft = { values: { volume: 0.7 }, synth: { ...base.target.synth, volume: 0.7 }, committed: false };
+    show({ ...base, draft: { ...draft, audio, stale: false } });
+    const play = () => Array.from(container!.querySelectorAll("button")).find((button) => button.textContent === "Play")!;
+    expect(play().disabled).toBe(false);
+    show({ ...base, draft: { ...draft, stale: true } });
+    expect(play().disabled).toBe(true);
+  });
+
   it("keeps the cards through a parent edit but not for another declaration on the same line", () => {
     const before = show(ready(1));
     const reparented = show({
