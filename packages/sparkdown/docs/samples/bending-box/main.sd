@@ -40,8 +40,8 @@ layout display in textbox {
 layout phone in textbox {
   thread {
     stream {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }

@@ -4,6 +4,7 @@ import { bootPlayer, flush } from "./playerBoot";
 interface EntrySample {
   text: string;
   classes: string[];
+  inner: string[];
   top: number;
   bottom: number;
   height: number;
@@ -72,7 +73,8 @@ const isLayoutMotion = (animation: Animation) =>
 const entriesOf = () =>
   Array.from(document.querySelector<HTMLElement>("#game-ui .stream")?.children ?? []) as HTMLElement[];
 
-const textOf = (entry: Element) => entry.querySelector(":scope > .text")?.textContent ?? "";
+const textOf = (entry: Element) =>
+  (entry.querySelector(":scope > .text") ?? entry.querySelector(".text"))?.textContent ?? "";
 
 function framesOf(animations: Animation[], redraw = () => {}): Sample[] {
   const end = Math.max(
@@ -184,6 +186,7 @@ function sample(): Sample {
       return {
         text: textOf(entry),
         classes: [...entry.classList],
+        inner: [...entry.querySelectorAll("*")].flatMap((el) => [...el.classList]),
         top: rect.top,
         bottom: rect.bottom,
         height: rect.height,

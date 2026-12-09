@@ -2212,6 +2212,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   },
                   "$name": "exchange_line",
                   "$type": "style",
+                  "> dialogue": {
+                    "margin": "0",
+                    "width": "auto",
+                  },
                   "@latest": {
                     "opacity": "1",
                   },

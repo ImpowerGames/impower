@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "the values of a save > skip a change under a key that names nothing or with a value of the wrong kind, and apply the rest"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "the values of a save > take a change to one field of a store's table"
+  }
+}

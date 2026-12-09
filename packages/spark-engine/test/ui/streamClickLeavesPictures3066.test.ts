@@ -39,7 +39,7 @@ layout dialogue in textbox {
 layout handset in textbox {
   thread {
     stream {
-      dialogue.bubble #variant=message { text }
+      template.dialogue.bubble #variant=message { text }
     }
   }
 }
@@ -141,7 +141,7 @@ ${story("[[show illustration script_picture]]")}`,
 layout main {
   stage {
     cast {
-      actor { portrait { image } }
+      template.actor { portrait { image } }
     }
   }
 }

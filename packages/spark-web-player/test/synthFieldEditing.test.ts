@@ -80,6 +80,22 @@ describe("synth field editing", () => {
     expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true, rate = 7, strength = 0.25 }\nend\n"));
   });
 
+  it("restores an arpeggio's tone list as a list when it is switched off and on again", async () => {
+    const arp = "define arp as synth with\n  arpeggio = { on = true, rate = 8, tones = { 1, 2 } }\nend\n";
+    const { controller, state, text } = setup(story + arp);
+    const target = () => state()!.target;
+    await controller.select({ uri, line: 3 });
+    expect(await controller.commit(switchModulator("arpeggio", false, target().inherited, target().fields))).toBe(true);
+    expect(text()).not.toContain("arpeggio");
+    await controller.select({ uri, line: 3 });
+    const restore = controller.restorable("arpeggio");
+    expect(restore).toEqual({ "arpeggio.rate": 8, "arpeggio.tones": [1, 2] });
+    expect(await controller.commit(switchModulator("arpeggio", true, target().inherited, target().fields, restore))).toBe(true);
+    expect(text()).toBe(story + arp);
+    await controller.select({ uri, line: 3 });
+    expect(target().synth).toMatchObject({ arpeggio: { on: true, rate: 8, tones: [1, 2] } });
+  });
+
   it("writes only on = false for a modulator its parent enables", async () => {
     const buzz = "define buzz as synth with\n  vibrato = { on = true, rate = 9 }\nend\n";
     const chirp = "define chirp as buzz with\n  volume = 0.3\nend\n";

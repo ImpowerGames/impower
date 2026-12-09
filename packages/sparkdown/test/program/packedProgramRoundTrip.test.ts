@@ -575,6 +575,7 @@ describe("the packed form of a program's values", () => {
       "initialization",
       "constantNames",
       "structDefinitions",
+      "chunkParts",
     ]);
     expect(compiled().header.base).toBe(NO_BASE);
   });

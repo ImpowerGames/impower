@@ -273,6 +273,7 @@ const LUAU_IF_KEYWORD = nodeNameSet(["LuauIfKeyword"]);
 const LAYOUT_NAMES = nodeNameSet(["LuauLayout"]);
 const ELEMENT_NAME_NODES = nodeNameSet([
   "LuauSparkleElementName",
+  "LuauSparkleEntryElementName",
   "BuiltinComponentName",
   "CustomComponentName",
 ]);

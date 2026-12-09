@@ -185,3 +185,21 @@ describe("the story VM's save operations over ProgramStory", () => {
     expect(vm.toSaveAt(-1, "", "beat")).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
   });
 });
+
+describe("a save's function value that names nothing in the loaded program", () => {
+  const SCENE = ["scene start", "  Beat 1.", "  Beat 2.", "end"];
+
+  test("call and callTracked return it as a function, not as a scene reference", () => {
+    const first = vmOf(script("store fn = helper", ...SCENE, "function helper()", "  return 1", "end")).vm;
+    first.run();
+    const saved = first.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const second = vmOf(script("store fn = nil", ...SCENE, "function get()", "  return fn", "end")).vm;
+    expect(second.loadSave(saved.save).ok).toBe(true);
+    expect(second.call("get", [])).toMatchObject({ ok: true, values: [null] });
+    expect(second.callTracked("get", [])).toMatchObject({
+      ok: true,
+      values: [{ kind: "function", function: expect.any(Number) }],
+    });
+  });
+});

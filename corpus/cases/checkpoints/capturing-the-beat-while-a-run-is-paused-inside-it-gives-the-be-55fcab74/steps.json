@@ -1,0 +1,9 @@
+[
+  {"op":"createVm"},
+  {"op":"run","options":{"steps":2}},
+  {"op":"captureBeat","kind":"keyframe","as":"paused"},
+  {"op":"run"},
+  {"op":"restore","snapshot":"paused"},
+  {"op":"standing"},
+  {"op":"run"}
+]

@@ -1,3 +1,4 @@
+import { droppedEntries } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
 export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number): void {
@@ -21,6 +22,12 @@ export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number
     const at = propSpan(record);
     if (at) {
       move(at);
+    }
+    for (const dropped of droppedEntries(record)) {
+      const span = propSpan(dropped);
+      if (span) {
+        move(span);
+      }
     }
     for (const key in record) {
       if (key !== "span") visit(record[key]);

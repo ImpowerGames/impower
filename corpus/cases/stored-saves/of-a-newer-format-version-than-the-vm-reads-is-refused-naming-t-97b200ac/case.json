@@ -1,0 +1,8 @@
+{
+  "area": "stored-saves",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/StoredSaves.test.ts",
+    "test": "a save of each format version that shipped > of a newer format version than the VM reads is refused, naming the version"
+  }
+}

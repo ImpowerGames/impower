@@ -56,7 +56,7 @@ layout radio {
     name: "a stream template in the layout",
     source: `layout phone {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }`,
     shownIn: "phone",
@@ -66,7 +66,7 @@ layout radio {
     name: "a stream template in the layout's screen body",
     source: `screen inbox {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
   slot
 }
@@ -77,36 +77,38 @@ layout phone in inbox {
     shownIn: "dialogue",
   },
   {
-    name: "a component as a stream template",
+    name: "a component inside a stream template",
     source: `component incoming {
-  dialogue #variant=receive { text }
+  dialogue { text }
 }
 
 layout phone {
   stream {
-    incoming
+    template #variant=receive { incoming }
   }
 }`,
-    shownIn: "dialogue",
+    shownIn: "phone",
+    entries: "stream",
   },
   {
     name: "an element nested inside a stream template",
     source: `layout phone {
   stream {
-    bubble {
-      dialogue #variant=receive { text }
+    template.bubble #variant=receive {
+      dialogue { text }
     }
   }
 }`,
-    shownIn: "dialogue",
+    shownIn: "phone",
+    entries: "stream",
   },
   {
     name: "a stream nested inside a stream template",
     source: `layout phone {
   stream {
-    bubble {
+    template.bubble {
       stream {
-        dialogue #variant=receive { text }
+        template.dialogue #variant=receive { text }
       }
     }
   }
@@ -117,9 +119,9 @@ layout phone {
     name: "a cast nested inside a stream template",
     source: `layout phone {
   stream {
-    bubble {
+    template.bubble {
       cast {
-        actor {
+        template.actor {
           dialogue #variant=receive { text }
         }
       }
@@ -132,13 +134,13 @@ layout phone {
     name: "a component used as a template that holds a stream",
     source: `component box {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }
 
 layout phone {
   stream {
-    box
+    template { box }
   }
 }`,
     shownIn: "dialogue",
@@ -147,7 +149,7 @@ layout phone {
     name: "a container carrying the kind as a class beside a real holder",
     source: `layout phone {
   stream.dialogue #variant=receive {
-    action { text }
+    template.action { text }
   }
   dialogue #variant=receive { text }
 }`,
@@ -157,7 +159,7 @@ layout phone {
     name: "a stream that carries the kind as a class",
     source: `layout phone {
   stream.dialogue #variant=receive {
-    action { text }
+    template.action { text }
   }
 }`,
     shownIn: "dialogue",
@@ -166,7 +168,7 @@ layout phone {
     name: "a cast that carries the kind as a class",
     source: `layout phone {
   cast.dialogue #variant=receive {
-    actor { text }
+    template.actor { text }
   }
 }`,
     shownIn: "dialogue",
@@ -175,7 +177,7 @@ layout phone {
     name: "a cast template in the layout",
     source: `layout phone {
   cast {
-    actor {
+    template.actor {
       dialogue #variant=receive { text }
     }
   }
@@ -245,10 +247,10 @@ const NOTE_CASES: [string, string, boolean][] = [
   ["an element in the layout", "layout note {\n  note { text }\n}", true],
   ["an element in the layout's screen body", "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", true],
   ["an element in a component", "component memo {\n  note { text }\n}\n\nlayout note {\n  memo\n}", true],
-  ["a stream template in the layout", "layout note {\n  stream {\n    note { text }\n  }\n}", true],
-  ["an element nested inside a stream template", "layout note {\n  stream {\n    memo {\n      note { text }\n    }\n  }\n}", true],
-  ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
-  ["a cast template in the layout", "layout note {\n  cast {\n    actor {\n      note { text }\n    }\n  }\n}", true],
+  ["a stream template in the layout", "layout note {\n  stream {\n    template.note { text }\n  }\n}", true],
+  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
+  ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    template.note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
+  ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
   ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
   ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],
   ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", true],
@@ -269,7 +271,7 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
     const sparkle = h.game.program?.sparkle;
     const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
     const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
-    const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE) >= 0);
+    const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
     const casts = layoutCasts(sparkle, "phone").length > 0;
     const opened = mounted(h);
     const shows = shownIn === "phone";

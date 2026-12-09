@@ -1,11 +1,13 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import {
+  AstExprCall,
   AstExprConstantBool,
   AstExprConstantNumber,
   AstExprConstantString,
   AstExprTable,
   AstExprUnary,
+  AstExprVarargs,
   TableItemKind,
   UnaryOp,
   type AstExpr,
@@ -14,6 +16,9 @@ import { readLuauExpressionAfter, readLuauTrivia } from "../typecheck/readLuauAs
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
 import { formatSynthNumber } from "./formatSynthNumber";
+import { isLuauName } from "./luauName";
+import { RESERVED } from "./luauReservedWords";
+import { luauNumberText, quoteLuauString } from "./luauLiteralText";
 import { asSynthDeclaration, defineDeclarationAt, readPropertyKey } from "./synthDeclarationAt";
 import type { SparkProgram } from "../types/SparkProgram";
 
@@ -21,10 +26,13 @@ export { formatSynthNumber };
 
 export type SynthFieldValue = number | string | boolean;
 
-export type SynthSetValue = SynthFieldValue | { readonly [key: string]: SynthFieldValue };
+export type SynthSetValue =
+  | SynthFieldValue
+  | readonly SynthSetValue[]
+  | { readonly [key: string]: SynthSetValue };
 
 export interface SynthFieldSource {
-  kind: "literal" | "expression" | "table";
+  kind: "literal" | "expression" | "table" | "list";
   range: Range;
   value?: SynthFieldValue;
 }
@@ -33,6 +41,7 @@ export type SynthFieldSources = Record<string, SynthFieldSource>;
 
 export type SynthOperation =
   | { kind: "set"; path: readonly string[]; value: SynthSetValue; step?: number }
+  | { kind: "insert"; path: readonly string[]; index: number; value: SynthSetValue }
   | { kind: "reset"; path: readonly string[] };
 
 export interface SynthTextEdit {
@@ -54,7 +63,7 @@ interface Entry {
 type Value =
   | { kind: "literal"; value: SynthFieldValue; text: string }
   | { kind: "expression" }
-  | { kind: "table"; open: number; close: number; entries: Entry[] };
+  | { kind: "table" | "list"; open: number; close: number; entries: Entry[] };
 
 interface Body {
   define: SyntaxNode;
@@ -86,6 +95,23 @@ function literalOf(expr: AstExpr): SynthFieldValue | undefined {
 function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to: number): Value {
   if (expr instanceof AstExprTable) {
     const entries: Entry[] = [];
+    if (expr.items.length && expr.items.every((item) => item.kind === TableItemKind.List)) {
+      const last = expr.items[expr.items.length - 1]!.value;
+      if (last instanceof AstExprCall || last instanceof AstExprVarargs) return { kind: "expression" };
+      expr.items.forEach((item, index) => {
+        const valueFrom = offsetOf(document, item.value.location.begin);
+        const valueTo = offsetOf(document, item.value.location.end);
+        entries.push({
+          key: String(index),
+          from: valueFrom,
+          to: valueTo,
+          valueFrom,
+          valueTo,
+          value: readValue(document, item.value, valueFrom, valueTo),
+        });
+      });
+      return { kind: "list", open: from, close: to - 1, entries };
+    }
     for (const item of expr.items) {
       if (item.kind === TableItemKind.List || !(item.key instanceof AstExprConstantString)) {
         return { kind: "expression" };
@@ -170,8 +196,8 @@ function collect(document: SparkdownDocument, entries: Entry[], prefix: string, 
     for (const shadowed of Object.keys(into)) {
       if (shadowed.startsWith(`${path}.`)) delete into[shadowed];
     }
-    if (entry.value.kind === "table") {
-      into[path] = { kind: "table", range };
+    if (entry.value.kind === "table" || entry.value.kind === "list") {
+      into[path] = { kind: entry.value.kind, range };
       collect(document, entry.value.entries, path, into);
     } else if (entry.value.kind === "literal") {
       into[path] = { kind: "literal", range, value: entry.value.value };
@@ -189,11 +215,29 @@ export function synthFieldSources(document: SparkdownDocument, define: SyntaxNod
 
 function valueText(value: SynthSetValue, step?: number, previous?: string): string {
   if (typeof value === "number") return formatSynthNumber(value, step, previous);
+  return writtenText(value);
+}
+
+function writtenText(value: SynthSetValue): string {
+  if (typeof value === "number") return luauNumberText(value);
   if (typeof value === "boolean") return String(value);
-  if (typeof value === "string") return JSON.stringify(value);
-  const entries = Object.entries(value).map(([key, item]) => `${key} = ${valueText(item)}`);
+  if (typeof value === "string") return quoteLuauString(value);
+  const entries = isList(value)
+    ? value.map(writtenText)
+    : Object.entries(value).map(([key, item]) => `${keyText(key)} = ${writtenText(item)}`);
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
+
+const keyText = (key: string) =>
+  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
+
+const isList = (value: SynthSetValue): value is readonly SynthSetValue[] => Array.isArray(value);
+
+const isContainer = (value: Value): value is Extract<Value, { entries: Entry[] }> =>
+  value.kind === "table" || value.kind === "list";
+
+const calculated = (document: SparkdownDocument, path: readonly string[], entry: Entry) =>
+  `${describe(path)} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
 
 function nestedText(path: readonly string[], value: string): string {
   return path.length === 0 ? value : `{ ${path[0]} = ${nestedText(path.slice(1), value)} }`;
@@ -226,9 +270,10 @@ function propertyIndent(text: string, body: Body) {
 function insertEntry(
   text: string,
   container: Located,
-  key: string,
+  key: string | undefined,
   value: string,
 ): Change[] {
+  const written = key === undefined ? value : `${key} = ${value}`;
   const last = container.entries[container.entries.length - 1];
   const body = container.body;
   if (body) {
@@ -238,31 +283,57 @@ function insertEntry(
     const eol = lineEnd(text, after);
     if (body.end !== undefined && body.end >= after && body.end < eol) {
       return [
-        { from: after, to: after, insert: `\n${indent}${key} = ${value}` },
+        { from: after, to: after, insert: `\n${indent}${written}` },
         { from: after, to: body.end, insert: `\n${indentAt(text, body.define.from)}` },
       ];
     }
-    return [{ from: eol, to: eol, insert: `\n${indent}${key} = ${value}` }];
+    return [{ from: eol, to: eol, insert: `\n${indent}${written}` }];
   }
   const open = container.open!;
   const close = container.close!;
   if (!last) {
-    if (/^\s*$/.test(text.slice(open + 1, close))) return [{ from: open, to: close + 1, insert: `{ ${key} = ${value} }` }];
-    return [{ from: open + 1, to: open + 1, insert: ` ${key} = ${value}` }];
+    if (/^\s*$/.test(text.slice(open + 1, close))) return [{ from: open, to: close + 1, insert: `{ ${written} }` }];
+    return [{ from: open + 1, to: open + 1, insert: ` ${written}` }];
   }
   const separator = separatorAfter(text, last.to, close);
   const afterSeparator = separator === undefined ? last.to : separator + 1;
   if (!text.slice(afterSeparator, close).includes("\n")) {
     if (separator !== undefined) {
       const after = afterTrailingComments(text, afterSeparator, close);
-      return [{ from: after, to: after, insert: ` ${key} = ${value}${text[separator]}` }];
+      return [{ from: after, to: after, insert: ` ${written}${text[separator]}` }];
     }
     const end = afterTrailingComments(text, last.to, close);
-    return [{ from: end, to: end, insert: `, ${key} = ${value}` }];
+    return [{ from: end, to: end, insert: `, ${written}` }];
   }
   const at = Math.min(lineEnd(text, afterTrailingComments(text, afterSeparator, close)), close);
-  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${key} = ${value}${separator === undefined ? "" : text[separator]}` };
+  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}${separator === undefined ? "" : text[separator]}` };
   return separator === undefined ? [{ from: last.to, to: last.to, insert: "," }, item] : [item];
+}
+
+function insertItem(text: string, list: Located, index: number, value: string): Change[] {
+  const before = list.entries[index];
+  if (!before) return insertEntry(text, list, undefined, value);
+  const previous = list.entries[index - 1];
+  const separator = separatorAfter(text, before.to, list.entries[index + 1]?.from ?? list.close!) ??
+    (previous ? separatorAfter(text, previous.to, before.from) : undefined);
+  const mark = separator === undefined ? "," : text[separator];
+  const at = leadingCommentsStart(text, previous ? previous.to : list.open! + 1, before.from);
+  const line = lineStart(text, at);
+  if (!/^[ \t]*$/.test(text.slice(line, at))) return [{ from: at, to: at, insert: `${value}${mark} ` }];
+  return [{ from: line, to: line, insert: `${indentAt(text, at)}${value}${mark}\n` }];
+}
+
+function leadingCommentsStart(text: string, from: number, entryFrom: number) {
+  let start = entryFrom;
+  const comments = commentsIn(text, from, entryFrom);
+  for (let index = comments.length - 1; index >= 0; index--) {
+    const comment = comments[index]!;
+    const gap = text.slice(comment.to, start);
+    if (!/^[ \t]*(\r?\n[ \t]*)?$/.test(gap)) break;
+    if (gap.includes("\n") && !/^[ \t]*$/.test(text.slice(lineStart(text, comment.from), comment.from))) break;
+    start = comment.from;
+  }
+  return start;
 }
 
 const commentsIn = (text: string, from: number, to: number) => readLuauTrivia(text, from, to).comments;
@@ -335,6 +406,7 @@ interface Located {
   open?: number;
   close?: number;
   body?: Body;
+  list?: boolean;
 }
 
 const lastIndexOfKey = (entries: Entry[], key: string) => {
@@ -352,23 +424,42 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<SynthOpera
     const entry = container.entries[lastIndexOfKey(container.entries, key)];
     const remaining = op.path.slice(depth + 1);
     if (!entry) {
+      if (container.list) return `${describe(op.path.slice(0, depth))} has no record ${Number(key) + 1}.`;
       const value = nestedText(remaining, valueText(op.value, op.step));
       return insertEntry(text, container, key, value);
     }
     if (remaining.length === 0) {
-      if (entry.value.kind !== "literal") {
-        return `${describe(op.path)} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
-      }
+      if (entry.value.kind !== "literal") return calculated(document, op.path, entry);
       const insert = valueText(op.value, op.step, entry.value.text);
       if (insert === entry.value.text) return [];
       return [{ from: entry.valueFrom, to: entry.valueTo, insert }];
     }
-    if (entry.value.kind !== "table") {
-      return `${describe(op.path.slice(0, depth + 1))} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
-    }
-    container = { entries: entry.value.entries, open: entry.value.open, close: entry.value.close };
+    if (!isContainer(entry.value)) return calculated(document, op.path.slice(0, depth + 1), entry);
+    container = {
+      entries: entry.value.entries,
+      open: entry.value.open,
+      close: entry.value.close,
+      list: entry.value.kind === "list",
+    };
   }
   return "Nothing to change.";
+}
+
+function planInsert(document: SparkdownDocument, body: Body, op: Extract<SynthOperation, { kind: "insert" }>): Change[] | string {
+  let entries = body.entries;
+  let found: Entry | undefined;
+  for (let depth = 0; depth < op.path.length; depth++) {
+    found = entries[lastIndexOfKey(entries, op.path[depth]!)];
+    if (!found) return `${describe(op.path)} is not written in this synth.`;
+    if (!isContainer(found.value)) return calculated(document, op.path.slice(0, depth + 1), found);
+    entries = found.value.entries;
+  }
+  const list = found?.value;
+  if (!list || !isContainer(list) || (list.kind === "table" && list.entries.length)) {
+    return `${describe(op.path)} is not a list.`;
+  }
+  const index = Math.max(0, Math.min(list.entries.length, op.index));
+  return insertItem(document.getText(), { entries: list.entries, open: list.open, close: list.close, list: true }, index, valueText(op.value));
 }
 
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
@@ -386,22 +477,20 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
     chain.push({ entries, key, close });
     const entry = entries[index]!;
     if (depth === path.length - 1) break;
-    if (entry.value.kind !== "table") {
-      return `${describe(path.slice(0, depth + 1))} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
-    }
+    if (!isContainer(entry.value)) return calculated(document, path.slice(0, depth + 1), entry);
     entries = entry.value.entries;
     close = entry.value.close;
   }
   let level = chain.length - 1;
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
-    if (parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
+    if (parent.close === undefined && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
-    if (table.kind !== "table") break;
+    if (!isContainer(table)) break;
     const inside = chain[level]!.entries;
     const between = commentsIn(text, table.open + 1, table.close)
       .some((comment) => inside.every((entry) => comment.to <= entry.from || comment.from >= entry.to));
-    if (between) break;
+    if (between && table.kind !== "list") break;
     level -= 1;
   }
   const { entries: siblings, key, close: scope } = chain[level]!;
@@ -416,7 +505,9 @@ export function planSynthEdits(
   const body = readBody(document, define);
   const changes: Change[] = [];
   for (const op of operations) {
-    const planned = op.kind === "set" ? planSet(document, body, op) : planReset(document, body, op.path);
+    const planned = op.kind === "set" ? planSet(document, body, op)
+      : op.kind === "insert" ? planInsert(document, body, op)
+      : planReset(document, body, op.path);
     if (typeof planned === "string") return { refused: planned };
     for (const change of Array.isArray(planned) ? planned : [planned]) {
       if (change.from === change.to && !change.insert) continue;
@@ -471,6 +562,10 @@ export type SynthNumberField =
 function schemaRange(schema: unknown, path: string): [number, number, number] | undefined {
   let entry = schema;
   for (const key of path.split(".")) {
+    if (Array.isArray(entry) && /^\d+$/.test(key)) {
+      entry = entry[0];
+      continue;
+    }
     if (entry == null || typeof entry !== "object" || Array.isArray(entry)) return undefined;
     entry = (entry as Record<string, unknown>)[key];
   }

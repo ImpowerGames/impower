@@ -342,6 +342,9 @@ const renameInFrame = (vm: VmDebug & VmValues, text: string): string[] => {
     vm.setVariable(scope, "name", parsed.value);
   }
   return locals.flatMap((local) => {
+    if (local.value.kind === "function") {
+      return [`${local.name}: ${vm.functionName(local.value.function) ?? "function"}`];
+    }
     if (local.value.kind !== "table") {
       return [local.name];
     }

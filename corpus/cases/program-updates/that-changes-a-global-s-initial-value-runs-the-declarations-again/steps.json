@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"setProgram","edit":"edit-1"},
+  {"op":"global","name":"n"}
+]

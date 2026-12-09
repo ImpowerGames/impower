@@ -18,7 +18,7 @@ end
 
 layout phone {
   stream.thread.messages #height=240px {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 

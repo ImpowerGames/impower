@@ -1,6 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
-import type { BodyNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/SparkleNode";
-import { isCast, isTemplated } from "./layoutStreams";
+import type { BodyNode, ComponentNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/SparkleNode";
+import { isCast, isTemplated, type TemplateCaller } from "./layoutStreams";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -8,6 +8,8 @@ export interface LayoutTreeTemplate {
   owner: StreamNode;
   index: number;
   choice: ElementNode;
+  components: Readonly<Record<string, ComponentNode | undefined>>;
+  slots: TemplateCaller | undefined;
 }
 
 export interface LayoutTreeElement {
@@ -15,7 +17,7 @@ export interface LayoutTreeElement {
   screen: boolean;
   cast: boolean;
   template?: LayoutTreeTemplate;
-  call?: true;
+  slots?: TemplateCaller;
 }
 
 export type LayoutTreeRegions = "some" | "every";
@@ -47,7 +49,7 @@ export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly
   }
 }
 
-function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
+export function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
   const fills = new Map<string, BodyNode[]>();
   const unnamed: BodyNode[] = [];
   for (const child of call.children) {
@@ -75,13 +77,13 @@ export function foldLayoutTree(
     return false;
   }
   const components = sparkle.components ?? {};
-  const seen = (node: ElementNode, where: Where, call?: true): boolean =>
+  const seen = (node: ElementNode, where: Where): boolean =>
     test({
       node,
       screen: where.screen,
       cast: where.cast,
       ...(where.template ? { template: where.template } : {}),
-      ...(call ? { call } : {}),
+      ...(where.slots ? { slots: where.slots } : {}),
     });
   const list = (nodes: readonly BodyNode[] | undefined, where: Where): boolean =>
     (nodes ?? []).some((node) => body(node, where));
@@ -130,15 +132,12 @@ export function foldLayoutTree(
       }
       const cast = isCast(node);
       return node.templates.some((template, index) =>
-        element(template, { ...where, cast, template: { owner: node, index, choice: template } }),
+        element(template, { ...where, cast, template: { owner: node, index, choice: template, components, slots: where.slots } }),
       );
     }
     const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
     if (!component) {
       return seen(node, where) || list(node.children, where);
-    }
-    if (where.template?.choice === node && seen(node, where, true)) {
-      return true;
     }
     if (where.stack.includes(node.tag)) {
       return false;

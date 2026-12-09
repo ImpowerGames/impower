@@ -84,7 +84,7 @@ layout phone in inbox {
     name: "a stream template",
     source: `layout phone {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }`,
   },
@@ -92,8 +92,8 @@ layout phone in inbox {
     name: "limited and unlimited stream templates",
     source: `layout phone {
   stream {
-    dialogue.bubble.incoming #variant=receive { text }
-    dialogue.bubble { text }
+    template.dialogue.bubble.incoming #variant=receive { text }
+    template.dialogue.bubble { text }
   }
 }`,
   },
@@ -101,7 +101,7 @@ layout phone in inbox {
     name: "a stream template in the layout's screen body",
     source: `screen inbox {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
   slot
 }
@@ -114,7 +114,7 @@ layout phone in inbox {
     name: "an element nested inside a stream template",
     source: `layout phone {
   stream {
-    bubble {
+    template.bubble {
       dialogue #variant=receive { text }
     }
   }
@@ -124,9 +124,9 @@ layout phone in inbox {
     name: "a stream nested inside a stream template",
     source: `layout phone {
   stream {
-    bubble {
+    template.bubble {
       stream {
-        dialogue #variant=receive { text }
+        template.dialogue #variant=receive { text }
       }
     }
   }
@@ -136,7 +136,7 @@ layout phone in inbox {
     name: "a stream that carries the kind as a class",
     source: `layout phone {
   stream.dialogue #variant=receive {
-    action { text }
+    template.action { text }
   }
 }`,
   },
@@ -144,7 +144,7 @@ layout phone in inbox {
     name: "a cast template",
     source: `layout phone {
   cast {
-    actor {
+    template.actor {
       dialogue #variant=receive { text }
     }
   }
@@ -178,7 +178,7 @@ layout phone {
     name: "a component whose slot is in a stream template",
     source: `component frame {
   stream {
-    bubble { slot }
+    template.bubble { slot }
   }
 }
 
@@ -192,7 +192,7 @@ layout phone {
     name: "a component whose slot is in a cast template",
     source: `component frame {
   cast {
-    actor { slot }
+    template.actor { slot }
   }
 }
 
@@ -320,7 +320,7 @@ layout phone {
     name: "a slot passed on into a stream template",
     source: `component inner {
   stream {
-    dialogue #variant=receive { slot }
+    template.dialogue #variant=receive { slot }
   }
 }
 
@@ -340,7 +340,7 @@ layout phone {
 
 layout phone {
   stream {
-    incoming
+    template { incoming }
   }
 }`,
   },
@@ -352,7 +352,7 @@ layout phone {
 
 layout phone {
   stream {
-    incoming.dialogue #variant=receive
+    template.dialogue #variant=receive { incoming }
   }
 }`,
   },
@@ -364,7 +364,7 @@ layout phone {
 
 layout phone {
   stream {
-    incoming.dialogue #variant=receive
+    template.dialogue #variant=receive { incoming }
   }
 }`,
   },
@@ -376,7 +376,7 @@ layout phone {
 
 layout phone {
   stream {
-    incoming.dialogue #variant=receive { text }
+    template.dialogue #variant=receive { incoming { text } }
   }
 }`,
   },
@@ -388,7 +388,7 @@ layout phone {
 
 component thread {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }
 
@@ -402,7 +402,7 @@ layout phone {
     name: "a component holding a stream, used twice",
     source: `component thread {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }
 
@@ -415,13 +415,13 @@ layout phone {
     name: "a component used as a template that holds a stream",
     source: `component box {
   stream {
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }
 
 layout phone {
   stream {
-    box
+    template { box }
   }
 }`,
   },
@@ -429,7 +429,7 @@ layout phone {
     name: "a stream in a component slot nested three deep",
     source: `component frame {
   stream {
-    bubble.dialogue #variant=receive { slot }
+    template.bubble.dialogue #variant=receive { slot }
   }
 }
 
@@ -510,7 +510,7 @@ layout phone {
 layout phone {
   if alt then
     stream {
-      dialogue #variant=receive { text }
+      template.dialogue #variant=receive { text }
     }
   end
 }`,
@@ -530,7 +530,7 @@ component incoming {
 
 layout phone {
   stream {
-    incoming.dialogue #variant=receive
+    template.dialogue #variant=receive { incoming }
   }
 }`,
     states: true,
@@ -704,7 +704,7 @@ component frame {
 
 layout phone {
   stream {
-    dialogue #variant=receive {
+    template.dialogue #variant=receive {
       frame { text }
     }
   }
@@ -875,12 +875,12 @@ end
 
 layout phone {
   stream {
-    action {
+    template.action {
       if payload.missing.value then
         decoration
       end
     }
-    dialogue #variant=receive { text }
+    template.dialogue #variant=receive { text }
   }
 }
 
