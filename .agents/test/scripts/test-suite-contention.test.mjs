@@ -648,6 +648,93 @@ await check("a guard replaced during recovery is never archived or removed", asy
   assert.equal(fs.readdirSync(root).some(name => name.startsWith("recovered-guard-")), false);
 });
 
+for (const kind of ["guard", "claim"]) {
+  for (const operation of ["lstatSync", "renameSync"]) {
+    for (const failure of ["EIO", "missing", "EBUSY"]) {
+      if (failure === "EBUSY" && process.platform !== "win32") continue;
+      await check(`abandoned ${kind} recovery distinguishes ${failure} at ${operation}`, () => withReservationClock(async () => {
+        const root = path.join(scratch, `recover-${kind}-${operation}-${failure}`), config = options(root);
+        fs.mkdirSync(root);
+        const guard = path.join(root, "guard.json");
+        const target = kind === "guard" ? guard : path.join(root, "guard-recovery.json");
+        const bytes = JSON.stringify({ owner: { pid: 800001, start: "abandoned guard" } });
+        const claimBytes = JSON.stringify({ owner: { pid: 800002, start: "abandoned claim" } });
+        fs.writeFileSync(guard, bytes);
+        if (kind === "claim") fs.writeFileSync(target, claimBytes);
+        const expected = fs.readFileSync(target, "utf8");
+        const initialGuard = fs.readFileSync(guard, "utf8");
+        const original = fs[operation], refused = fault(failure);
+        let attempts = 0, waits = 0;
+        fs[operation] = (file, ...args) => {
+          if (file === target && (failure === "EIO" || attempts === 0)) {
+            attempts++;
+            if (failure !== "missing") throw refused;
+            fs.unlinkSync(file);
+          }
+          return original(file, ...args);
+        };
+        const attempt = () => acquireWaiting("recover abandoned owner", { ...config, waitMs: 100, pollMs: 5,
+          onWait: row => {
+            waits++;
+            if (failure !== "EBUSY") return;
+            assert.equal(row.waiting, "reservation files");
+            assert.match(row.detail, /EBUSY/);
+            assert.equal(fs.readFileSync(target, "utf8"), expected);
+          },
+        });
+        let reservation;
+        try {
+          if (failure === "EIO") {
+            await assert.rejects(attempt(), error => error.cause === refused);
+            assert.equal(attempts, 1);
+            assert.equal(waits, 0);
+            assert.equal(fs.readFileSync(target, "utf8"), expected);
+            assert.equal(fs.readFileSync(guard, "utf8"), initialGuard);
+            assert.deepEqual(fs.readdirSync(root).sort(), kind === "guard" ? ["guard.json"] : ["guard-recovery.json", "guard.json"]);
+          } else {
+            reservation = await attempt();
+            assert.equal(attempts, 1);
+            assert.equal(waits, failure === "EBUSY" ? 1 : 0);
+          }
+        } finally {
+          fs[operation] = original;
+          reservation?.release();
+        }
+        if (failure === "EIO") (await attempt()).release();
+        const archives = fs.readdirSync(root).filter(name => name.startsWith(`recovered-${kind}-`));
+        assert.equal(archives.length, failure === "missing" ? 0 : 1);
+        if (archives.length) assert.equal(fs.readFileSync(path.join(root, archives[0]), "utf8"), expected);
+      }));
+    }
+  }
+}
+
+await check("failed claim cleanup keeps the original guard recovery error", () => withReservationClock(async () => {
+  const root = path.join(scratch, "recovery-and-cleanup-fail"), config = options(root);
+  fs.mkdirSync(root);
+  const guard = path.join(root, "guard.json"), claim = path.join(root, "guard-recovery.json");
+  const bytes = JSON.stringify({ owner: { pid: 800001, start: "abandoned guard" } });
+  fs.writeFileSync(guard, bytes);
+  const rename = fs.renameSync, unlink = fs.unlinkSync, recoveryError = fault("EIO"), cleanupError = fault("EBUSY");
+  let attempts = 0;
+  fs.renameSync = (from, to) => {
+    if (from === guard) { attempts++; throw recoveryError; }
+    return rename(from, to);
+  };
+  fs.unlinkSync = file => { if (file === claim) throw cleanupError; return unlink(file); };
+  try {
+    await assert.rejects(acquireWaiting("both failures", { ...config, waitMs: 100, pollMs: 5 }), error => {
+      assert.equal(error.reservationRetryUnsafe, true);
+      assert.equal(error.cause, recoveryError);
+      assert.deepEqual(error.errors, [recoveryError, cleanupError]);
+      return true;
+    });
+    assert.equal(attempts, 1);
+    assert.equal(fs.readFileSync(guard, "utf8"), bytes);
+    assert.deepEqual(read(claim).owner, owner);
+  } finally { fs.renameSync = rename; fs.unlinkSync = unlink; }
+}));
+
 await check("cleanup and release preserve replacement guard and reservation owners", () => withReservationClock(async () => {
   const root = path.join(scratch, "cleanup-replacement");fs.mkdirSync(root);
   const guard = path.join(root, "guard.json"), peer = { owner: { pid: 800002, start: "live" } };

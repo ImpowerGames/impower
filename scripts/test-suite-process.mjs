@@ -561,6 +561,13 @@ function sweepCreating(root, identify, work) {
 
 const claimDepth = 4;
 
+function recoveryFailure(root, error, admitting, deadline, work) {
+  if (!admitting || process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(error.code)) return error;
+  const failure = admissionFailure(root, error, deadline, work);
+  if (failure !== error) failure.cause ??= error;
+  return failure;
+}
+
 function judge(root, file, identify, admitting, deadline, work) {
   const { observe } = work;
   let fd, identity, text;
@@ -569,10 +576,9 @@ function judge(root, file, identify, admitting, deadline, work) {
     identity = observe(() => fs.fstatSync(fd, { bigint: true }));
     text = observe(() => fs.readFileSync(fd, "utf8"));
   } catch (error) {
-    if (admitting && process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw admissionFailure(root, error, deadline, work);
     if (error.code === "ENOENT") return null;
-    if (error === observationExpired || transientFileError(error)) return { identity, abandoned: false };
-    throw error;
+    if (error === observationExpired) return { identity, abandoned: false };
+    throw recoveryFailure(root, error, admitting, deadline, work);
   } finally { if (fd !== undefined) fs.closeSync(fd); }
   let owner;
   try { owner = JSON.parse(text)?.owner; } catch { return { identity, abandoned: false }; }
@@ -592,8 +598,9 @@ function setAside(root, file, identity, prefix, admitting, recovery, cleanupDead
     fs.renameSync(file, path.join(root, `${prefix}-${stamp}-${randomUUID().slice(0, 8)}.json`));
     return true;
   } catch (error) {
-    if (admitting && process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw admissionFailure(root, error, cleanupDeadline, recovery);
-    return error.code === "ENOENT";
+    if (error.code === "ENOENT") return true;
+    if (error === observationExpired) return false;
+    throw recoveryFailure(root, error, admitting, cleanupDeadline, recovery);
   }
 }
 
@@ -603,8 +610,10 @@ function withClaim(root, file, identify, admitting, action, recovery, cleanupDea
     if (recovery.expired()) return false;
     try { identity = publishOwned(root, file, () => recovery.check(), cleanupDeadline); }
     catch (error) {
-      if (admitting && process.platform === "win32" && ["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw admissionFailure(root, error, cleanupDeadline, recovery);
-      if (error.code !== "EEXIST" || attempt > 0 || depth >= claimDepth) return false;
+      if (error.reservationRetryUnsafe) throw error;
+      if (ordinaryAdmissionExpiry(error)) return false;
+      if (error.code !== "EEXIST") throw recoveryFailure(root, error, admitting, cleanupDeadline, recovery);
+      if (attempt > 0 || depth >= claimDepth) return false;
       const held = judge(root, file, identify, admitting, cleanupDeadline, recovery);
       if (held && !held.abandoned) return false;
       if (held) {
@@ -615,10 +624,16 @@ function withClaim(root, file, identify, admitting, action, recovery, cleanupDea
       }
     }
   }
+  let failure;
   try { return action(); }
+  catch (error) { failure = error; throw error; }
   finally {
     try { removeGuard(file, identity, cleanupDeadline); }
-    catch (error) { throw Object.assign(error, { reservationRetryUnsafe: true }); }
+    catch (error) {
+      const refusal = failure ? new AggregateError([failure, error],
+        `Recovery and claim cleanup failed at ${file}: ${failure.message}; ${error.message}`, { cause: failure }) : error;
+      throw Object.assign(refusal, { reservationRetryUnsafe: true });
+    }
   }
 }
 
