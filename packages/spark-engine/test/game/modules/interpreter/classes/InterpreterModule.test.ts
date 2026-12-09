@@ -4,15 +4,21 @@ import { preludeContext } from "../../../../harness/compilePrelude";
 import { InterpreterModule } from "../../../../../src/game/modules/interpreter/classes/InterpreterModule";
 import {
   SPAN_CLOSE,
-  SPAN_END,
   scanned,
   spanOpen,
   tagCode,
 } from "@impower/sparkdown/src/display/displayStyle";
+import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
 import { LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
 import { FLAG_TAGS, VALUE_TAGS } from "../../../../../src/game/modules/ui/utils/parseRichText";
 
 const TARGET = "textbox";
+
+const opens = (mark: string) => tagCode(markTags(mark)!.open);
+
+const closes = (mark: string) => tagCode(markTags(mark)!.close);
+
+const span = (mark: string, text: string) => opens(mark) + text + closes(mark);
 
 const PRELUDE = preludeContext() as Record<string, any>;
 
@@ -35,10 +41,11 @@ const createModule = (overlay: Record<string, unknown> = {}) => {
 };
 
 const EMPHASIS: [key: string, value: string, name: string][] = [
-  ["font_style", "italic", "italic"],
-  ["text_decoration", "underline", "underline"],
-  ["font_weight", "bold", "bold"],
-  ["text_align", "center", "centered"],
+  ["text-style", "italic", "italic"],
+  ["text-decoration-line", "underline", "underline"],
+  ["text-decoration-line", "line-through", "strike"],
+  ["text-weight", "700", "bold"],
+  ["text-align", "center", "centered"],
 ];
 
 const emphasisOf = (style: Record<string, unknown> | undefined): string[] => {
@@ -123,16 +130,15 @@ describe("InterpreterModule text tags", () => {
     });
   });
 
-  describe("spans the compiler read from the grammar", () => {
-    const span = (mark: string, text: string, close = SPAN_CLOSE) =>
-      spanOpen(mark) + text + close;
-
+  describe("the tags the compiler writes for a span's marks", () => {
     const cases: [mark: string, emphasis: string[]][] = [
-      ["*", ["italic"]],
+      ["*", ["bold"]],
+      ["**", ["bold"]],
+      ["/", ["italic"]],
       ["_", ["underline"]],
       ["__", ["underline"]],
+      ["-", ["strike"]],
       ["^", ["centered"]],
-      ["**", ["bold"]],
     ];
 
     for (const [mark, emphasis] of cases) {
@@ -144,7 +150,7 @@ describe("InterpreterModule text tags", () => {
     }
 
     it("combines nested spans", () => {
-      const result = render(`A ${span("**", span("*", "word"))} here.`);
+      const result = render(`A ${span("*", span("/", "word"))} here.`);
       expect(result.text).toBe("A word here.");
       expect(result.emphasized).toEqual([
         { text: "word", emphasis: ["bold", "italic"] },
@@ -159,20 +165,53 @@ describe("InterpreterModule text tags", () => {
     });
 
     it("styles a span that runs to the end of its line", () => {
-      const result = render(`A ${span("*", "rest of line", SPAN_END)}`);
+      const result = render(`A ${opens("*")}rest of line`);
       expect(result.text).toBe("A rest of line");
       expect(result.emphasized).toEqual([
-        { text: "rest of line", emphasis: ["italic"] },
+        { text: "rest of line", emphasis: ["bold"] },
       ]);
     });
 
-    it("keeps a span open across a line break inside it", () => {
-      const result = render(`${span("*", "one\ntwo")} three`);
-      expect(result.text).toBe("one\ntwo three");
-      expect(result.emphasized.map((s) => s.text.trim())).toEqual([
-        "one",
-        "two",
+    it("writes each span as the tag it stands for", () => {
+      expect(
+        ["*", "***", "/", "//", "_", "___", "-", "^", "~~", "~~~", "::", ":::"].map((mark) => markTags(mark)),
+      ).toEqual([
+        { open: "b=1", close: "/b" },
+        { open: "b=3", close: "/b" },
+        { open: "i=1", close: "/i" },
+        { open: "i=2", close: "/i" },
+        { open: "u=1", close: "/u" },
+        { open: "u=3", close: "/u" },
+        { open: "s", close: "/s" },
+        { open: "align=center", close: "/align" },
+        { open: "wavy=1", close: "/wavy" },
+        { open: "wavy=2", close: "/wavy" },
+        { open: "shaky=1", close: "/shaky" },
+        { open: "shaky=2", close: "/shaky" },
       ]);
+    });
+  });
+
+  describe("a line break ends every tag", () => {
+    it("ends a look tag's style", () => {
+      const result = render(`${tagCode("b")}one\ntwo three`);
+      expect(result.text).toBe("one\ntwo three");
+      expect(result.emphasized).toEqual([{ text: "one", emphasis: ["bold"] }]);
+    });
+
+    it("ends a span's style", () => {
+      const result = render(`${opens("/")}one\ntwo`);
+      expect(result.emphasized).toEqual([{ text: "one", emphasis: ["italic"] }]);
+    });
+
+    it("ends a speed tag's typing speed", () => {
+      const slowed = typedTimes(`${tagCode("speed=0.5")}ab\ncd`);
+      const plain = typedTimes("ab\ncd");
+      expect(slowed.at(-1)! - slowed.at(-2)!).toBeCloseTo(plain.at(-1)! - plain.at(-2)!);
+    });
+
+    it("ends hidden text", () => {
+      expect(render(`A${tagCode("!")}secret\nB`).text).toBe("A\nB");
     });
   });
 
@@ -186,7 +225,7 @@ describe("InterpreterModule text tags", () => {
     });
 
     it("keeps the style of a span over a mark character inside it", () => {
-      const result = render(`A ${spanOpen("*")}a *b* c${SPAN_CLOSE} d`);
+      const result = render(`A ${span("/", "a *b* c")} d`);
       expect(result.text).toBe("A a *b* c d");
       expect(result.emphasized).toEqual([
         { text: "a *b* c", emphasis: ["italic"] },
@@ -209,23 +248,27 @@ describe("InterpreterModule text tags", () => {
     it("styles a marked value within the value", () => {
       const result = render(`Value ${scanned("*b*")} here`);
       expect(result.text).toBe("Value b here");
-      expect(result.emphasized).toEqual([{ text: "b", emphasis: ["italic"] }]);
+      expect(result.emphasized).toEqual([{ text: "b", emphasis: ["bold"] }]);
     });
 
     it("ends a value's unclosed mark with the value", () => {
       const result = render(`${scanned("*a")} b`);
       expect(result.text).toBe("a b");
-      expect(result.emphasized).toEqual([{ text: "a", emphasis: ["italic"] }]);
+      expect(result.emphasized).toEqual([{ text: "a", emphasis: ["bold"] }]);
     });
 
     it("cannot close a span written in the script", () => {
-      const result = render(
-        `${spanOpen("*")}far ${scanned("a* b")} away${SPAN_END}`,
-      );
+      const result = render(`${opens("*")}far ${scanned("a* b")} away`);
       expect(result.text).toBe("far a b away");
       expect(result.emphasized).toEqual([
-        { text: "far a b away", emphasis: ["italic"] },
+        { text: "far a b away", emphasis: ["bold"] },
       ]);
+    });
+
+    it("leaves a slash and a dash in a value as text", () => {
+      const result = render(`${scanned("and/or 2024-01-01 /a/ -b-")} end`);
+      expect(result.text).toBe("and/or 2024-01-01 /a/ -b- end");
+      expect(result.emphasized).toEqual([]);
     });
   });
 
@@ -247,7 +290,7 @@ describe("InterpreterModule text tags", () => {
     });
 
     it("is styled by its codes", () => {
-      expect(choiceText(`A ${spanOpen("*")}word${SPAN_CLOSE} here.`)).toEqual({
+      expect(choiceText(`A ${span("*", "word")} here.`)).toEqual({
         text: "A word here.",
         styled: "word",
       });
@@ -354,7 +397,7 @@ describe("InterpreterModule text tags", () => {
       ["color", "red", { "text-color": "red" }],
       ["mark", "amber_60", { "background-color": "amber_60" }],
       ["size", "2rem", { "text-size": "2rem" }],
-      ["align", "center", { text_align: "center" }],
+      ["align", "center", { "text-align": "center" }],
       ["alpha", "#80", { filter: `opacity(${0x80 / 255})` }],
       ["font-weight", "300", { "text-weight": "300" }],
       ["line-height", "2", { "text-leading": "2" }],
@@ -414,9 +457,15 @@ describe("InterpreterModule text tags", () => {
       ]);
     });
 
-    it("leaves marks' styles as they are", () => {
-      const result = render(`A ${tagCode("b")}${spanOpen("*")}word${SPAN_CLOSE}${tagCode("/b")} here.`);
-      expect(result.emphasized).toEqual([{ text: "word", emphasis: ["italic"] }]);
+    it("closes the latest of a name whether a tag or a span opened it", () => {
+      const result = render(`A ${tagCode("b")}a ${span("*", "b")} c${tagCode("/b")} d`);
+      expect(result.emphasized).toEqual([{ text: "a b c", emphasis: ["bold"] }]);
+    });
+
+    it("styles a span and the tag it stands for alike", () => {
+      expect(looks(`A ${span("*", "word")} here.`)).toEqual(looks(`A ${tagCode("b=1")}word${tagCode("/b")} here.`));
+      expect(looks(`A ${span("-", "word")} here.`)).toEqual(looks(`A ${tagCode("s")}word${tagCode("/s")} here.`));
+      expect(looks(`A ${span("^", "word")} here.`)).toEqual(looks(`A ${tagCode("align=center")}word${tagCode("/align")} here.`));
     });
   });
 
@@ -531,7 +580,7 @@ describe("a style boundary inside zero-delay text", () => {
 
   it.each([
     ["a raw span", `${zero}... a${spanOpen("`")}b${SPAN_CLOSE}c`],
-    ["a centred span", `${zero}... a${spanOpen("^")}b${SPAN_CLOSE}c`],
+    ["a centred span", `${zero}... a${span("^", "b")}c`],
     ["a look tag", `${zero}... a${tagCode("b")}b${tagCode("/b")}c`],
     ["a look tag with a value", `${zero}... a${tagCode("color=red")}b${tagCode("/color")}c`],
     ["an unknown tag", `${zero}... a${tagCode("b2")}b${tagCode("/b2")}c`],
@@ -566,13 +615,58 @@ describe("bold and italic stress", () => {
     return { end: instructions.end, audio: JSON.stringify(instructions.audio ?? {}) };
   };
 
-  it("stresses a `***` span like a `**` span holding a `*` span", () => {
-    const tripled = voice(`Oh ${spanOpen("***")}my god${SPAN_CLOSE} now.`);
-    const nested = voice(
-      `Oh ${spanOpen("**")}${spanOpen("*")}my god${SPAN_CLOSE}${SPAN_CLOSE} now.`,
-    );
-    expect(tripled.audio).not.toBe("{}");
-    expect(tripled).toEqual(nested);
+  const plain = () => voice("Oh my god now.");
+
+  it.each([
+    ["*", "b=1"],
+    ["***", "b=3"],
+    ["/", "i=1"],
+    ["//", "i=2"],
+    ["_", "u=1"],
+    ["___", "u=3"],
+  ])("stresses a `%s` span as `<%s>`", (mark, tag) => {
+    const marked = voice(`Oh ${span(mark, "my god")} now.`);
+    const tagged = voice(`Oh ${tagCode(tag)}my god${tagCode(`/${tag[0]}`)} now.`);
+    expect(marked.audio).not.toBe(plain().audio);
+    expect(marked).toEqual(tagged);
+  });
+
+  it("stresses a span more with each mark", () => {
+    expect(voice(`Oh ${span("***", "my god")} now.`)).not.toEqual(voice(`Oh ${span("*", "my god")} now.`));
+  });
+
+  it.each(["b", "i", "u"])("stresses nothing for a bare <%s>", (tag) => {
+    expect(voice(`Oh ${tagCode(tag)}my god${tagCode(`/${tag}`)} now.`)).toEqual(plain());
+    expect(voice(`Oh ${tagCode(`${tag}=0`)}my god${tagCode(`/${tag}`)} now.`)).toEqual(plain());
+  });
+
+  it("stresses nothing for a tag whose strength is not a number, as for a bare one", () => {
+    expect(voice(`Oh ${tagCode("b=abc")}my god${tagCode("/b")} now.`)).toEqual(plain());
+    expect(voice(`Oh ${tagCode("b=-1")}my god${tagCode("/b")} now.`)).toEqual(plain());
+  });
+});
+
+describe("wavy and shaky speed", () => {
+  it.each([
+    ["~~", "wavy"],
+    ["~~~", "wavy=2"],
+    ["::", "shaky"],
+    [":::", "shaky=2"],
+  ])("types a `%s` span as `<%s>`", (mark, tag) => {
+    const name = tag.split("=")[0]!;
+    expect(typedTimes(`a${span(mark, "bcd")}e`)).toEqual(typedTimes(`a${tagCode(tag)}bcd${tagCode(`/${name}`)}e`));
+  });
+
+  it("divides the typing speed by the tag's strength", () => {
+    const once = typedTimes(`a${tagCode("wavy")}bcd${tagCode("/wavy")}`);
+    const twice = typedTimes(`a${tagCode("wavy=2")}bcd${tagCode("/wavy")}`);
+    expect(twice.at(-1)! - twice[1]!).toBeCloseTo(2 * (once.at(-1)! - once[1]!));
+  });
+
+  it("types at the bare tag's speed for a strength that is not more than 0", () => {
+    const bare = typedTimes(`a${tagCode("shaky")}bcd${tagCode("/shaky")}`);
+    expect(typedTimes(`a${tagCode("shaky=0")}bcd${tagCode("/shaky")}`)).toEqual(bare);
+    expect(typedTimes(`a${tagCode("shaky=x")}bcd${tagCode("/shaky")}`)).toEqual(bare);
   });
 });
 

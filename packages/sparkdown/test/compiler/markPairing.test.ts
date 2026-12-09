@@ -6,10 +6,7 @@ import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
 
 interface CorpusLine {
   line: string;
-  from: string;
   styled: string;
-  commonmark?: string;
-  reason?: string;
 }
 
 const LINES = (CORPUS as { lines: CorpusLine[] }).lines;
@@ -18,6 +15,7 @@ const SCOPE_STYLES: [scope: string, style: string][] = [
   ["markup.other.bold.sd", "bold"],
   ["markup.other.italic.sd", "italic"],
   ["markup.other.underline.sd", "underline"],
+  ["markup.other.strikethrough.sd", "strike"],
   ["constant.character.escape.centered.sd", "centered"],
   ["markup.emphasis.tilde.sd", "wavy"],
   ["markup.emphasis.colon.sd", "shaky"],
@@ -242,11 +240,15 @@ describe("a backtick run is raw only where a run of its own length closes it", (
 
   test("a code span holding braces inside a styled span leaves the styled span read", async () => {
     expect(await readings("A *a `far {x -- c} away` b* c")).toEqual(
-      both("A [italic: a ][italic raw: far {x -- c} away][italic:  b] c"),
+      both("A [bold: a ][bold raw: far {x -- c} away][bold:  b] c"),
     );
     expect(await choiceReadings("Go *a `far {x -- c} away` b* now")).toEqual(
-      both("Go [italic: a ][italic raw: far {x -- c} away][italic:  b] now"),
+      both("Go [bold: a ][bold raw: far {x -- c} away][bold:  b] now"),
     );
+  });
+
+  test("a code span holds a beat break, a comment opener and a bar as its text", async () => {
+    expect(await readings("A `a > b // c | d` e")).toEqual(both("A [raw: a > b // c | d] e"));
   });
 
   test("in choice text a raw span holding a bracketed interpolation inside a suppression is raw", async () => {
@@ -255,44 +257,51 @@ describe("a backtick run is raw only where a run of its own length closes it", (
   });
 });
 
-describe("styling marks pair by CommonMark's rules in both grammar engines", () => {
-  test("an unclosed mark is literal text", async () => {
-    expect(await readings("Go *far away")).toEqual({ tree: "Go *far away", vscode: "Go *far away" });
+describe("a styling mark commits to its span on its line in both grammar engines", () => {
+  test("a mark with text after it and no closer styles the rest of the line", async () => {
+    expect(await readings("Go *far away")).toEqual(both("Go [bold: far away]"));
   });
 
-  test("strong emphasis inside strong emphasis is bold", async () => {
-    expect(await readings("A ****x**** y")).toEqual({ tree: "A [bold: x] y", vscode: "A [bold: x] y" });
+  test("a span closes before a beat break and leaves its closer after the break as text", async () => {
+    expect(await readings("*First > second*")).toEqual(both("[bold: First] > second*"));
+    expect(await readings("*First >> second*")).toEqual(both("[bold: First] >> second*"));
   });
 
-  test("the first span to close wins and the marks it leaves are literal", async () => {
-    expect(await readings("A *a _b* c_ d")).toEqual({ tree: "A [italic: a _b] c_ d", vscode: "A [italic: a _b] c_ d" });
+  test("a span closes before a chain mark", async () => {
+    expect(await readings("A *x \\ y* z")).toEqual(both("A [bold: x] \\ y* z"));
   });
 
-  test("an underscore inside a word never underlines", async () => {
-    expect(await readings("snake_case_name")).toEqual({ tree: "snake_case_name", vscode: "snake_case_name" });
+  test("a span closes before a line comment, a tag, an arrow and an alternator's bar", async () => {
+    expect(await readings("A *a // comment")).toEqual(both("A [bold: a] // comment"));
+    expect(await readings("A *a # tag")).toEqual(both("A [bold: a] # tag"));
+    expect(await readings("A *a -> next")).toEqual(both("A [bold: a] -> next"));
+    expect(await readings("x .. |*a|b| .. y")).toEqual(both("x .. |[bold: a]|b| .. y"));
   });
 
-  test.each(["A a___b_ c", "A a____b_ c", "A a____b____ c", "A a_____b_ c"])(
-    "an underscore run inside a word opens nothing at any of its marks: %s",
-    async (line) => {
-      expect(await readings(line)).toEqual(both(line));
-    },
-  );
-
-  test("a run of more than 64 of one mark closes no span", async () => {
-    const run = "*".repeat(70);
-    expect(await readings(`A *x${run} y`)).toEqual(both(`A *x${run} y`));
-    expect(await readings(`A _x${"_".repeat(70)} y`)).toEqual(both(`A _x${"_".repeat(70)} y`));
+  test("a mark opens no span where nothing but whitespace or the span's end follows it", async () => {
+    expect(await readings("A * b")).toEqual(both("A * b"));
+    expect(await readings("A *")).toEqual(both("A *"));
+    expect(await readings("A *> b")).toEqual(both("A *> b"));
   });
 
-  test("every line read differently from CommonMark says how CommonMark reads it and why", () => {
-    for (const entry of LINES) {
-      expect(entry.commonmark === undefined, entry.line).toBe(entry.reason === undefined);
-      if (entry.commonmark !== undefined) expect(entry.commonmark, entry.line).not.toBe(entry.styled);
-    }
+  test("a dash opens only alone, so an em-dash and an arrow stay text", async () => {
+    expect(await readings("Wait -- no --stop")).toEqual(both("Wait -- no --stop"));
   });
 
-  test.each(LINES.map((entry) => [`${entry.from}: ${entry.line}`, entry] as const))("%s", async (_name, entry) => {
-    expect(await readings(entry.line)).toEqual({ tree: entry.styled, vscode: entry.styled });
+  test("a slash before a star opens a block comment and no span", async () => {
+    expect(await readings("A /* c */ b")).toEqual(both("A b"));
+  });
+
+  test("a block display line may begin with a doubled slash that opens a span", async () => {
+    const source = `${VALUES}scene start\n  :\n    //italic// now\n    Next.\nend\n`;
+    expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
+  });
+
+  test("a run of exactly the opener's length closes it", async () => {
+    expect(await readings("A **a* b** c")).toEqual(both("A [bold: a* b] c"));
+  });
+
+  test.each(LINES.map((entry) => [entry.line, entry] as const))("%s", async (_name, entry) => {
+    expect(await readings(entry.line)).toEqual(both(entry.styled));
   });
 });

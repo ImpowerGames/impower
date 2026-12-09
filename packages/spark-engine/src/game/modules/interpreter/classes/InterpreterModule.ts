@@ -3,25 +3,25 @@ import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import {
   SCAN_CLOSE,
   SCAN_OPEN,
-  SCANNED_MARKS,
   SPAN_CLOSE,
-  SPAN_END,
   isStyleCode,
   readSpanOpen,
   readTagCode,
   scanned,
-  spanStyle,
   stripStyleCodes,
   stripTagCodes,
   writtenText,
   trimStyled,
 } from "@impower/sparkdown/src/display/displayStyle";
 import {
+  EFFECT_TAGS,
   LOOK_TAGS,
   readStoryTag,
   readTextCommandAt,
+  storyTagLevel,
 } from "@impower/sparkdown/src/display/storyTags";
-import { FLAG_TAGS, VALUE_TAGS } from "../../ui/utils/parseRichText";
+import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
+import { FLAG_TAGS, VALUE_TAGS, mergeStyles } from "../../ui/utils/parseRichText";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { Module } from "../../../core/classes/Module";
 import type {
@@ -93,13 +93,25 @@ export interface InterpreterMessageMap extends Record<string, any> {}
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
 
 const lookStyle = (name: string, argument = ""): Record<string, string> =>
-  name === "align"
-    ? { text_align: argument }
-    : name === "alpha"
-      ? { filter: `opacity(${VALUE_TAGS["alpha"]!(argument)["opacity"]})` }
-      : name === "sub" || name === "sup"
-        ? { "vertical-align": name === "sub" ? "sub" : "super" }
-        : (VALUE_TAGS[name]?.(argument) ?? FLAG_TAGS[name] ?? {});
+  name === "alpha"
+    ? { filter: `opacity(${VALUE_TAGS["alpha"]!(argument)["opacity"]})` }
+    : name === "sub" || name === "sup"
+      ? { "vertical-align": name === "sub" ? "sub" : "super" }
+      : (VALUE_TAGS[name]?.(argument) ?? FLAG_TAGS[name] ?? {});
+
+const SCANNED_MARKS: readonly string[] = ["^", "*", "_", "~~", "::"];
+
+interface ActiveLook {
+  name: string;
+  style: Record<string, string>;
+  level?: number;
+}
+
+interface ActiveEffect {
+  name: string;
+  level: number;
+  letters: number;
+}
 
 const sameLook = (
   a: Record<string, string> | undefined,
@@ -1072,20 +1084,30 @@ export class InterpreterModule extends Module<
     let raw = false;
     let currChunk: Chunk | undefined = undefined;
 
-    const activeMarks: [string][] = [];
-    const spanMarks: [string][] = [];
+    const activeMarks: string[] = [];
+    const spanMarks: string[] = [];
     let scanDepth = 0;
     let spanRaw = false;
-    const lastMark = (test: (mark: string) => boolean) =>
-      activeMarks.findLast(([m]) => test(m)) ??
-      spanMarks.findLast(([m]) => test(m));
     let alignModifier = "";
     let speedModifier = 1;
     let pitchModifier: number | undefined = undefined;
-    const looks: { name: string; style: Record<string, string> }[] = [];
+    const looks: ActiveLook[] = [];
+    const effects: ActiveEffect[] = [];
     let look: Record<string, string> | undefined = undefined;
-    const wavyIndexMap = new Map<[string], number>();
-    const shakyIndexMap = new Map<[string], number>();
+    const levelOf = (name: string): number =>
+      looks.findLast((entry) => entry.name === name)?.level ?? 0;
+    const effectOf = (name: string): ActiveEffect | undefined =>
+      effects.findLast((entry) => entry.name === name);
+    const resetTags = () => {
+      looks.length = 0;
+      effects.length = 0;
+      activeMarks.length = 0;
+      look = undefined;
+      alignModifier = "";
+      speedModifier = 1;
+      pitchModifier = undefined;
+      hidden = false;
+    };
 
     const startNewPhrase = () => {
       consecutiveLettersLength = 0;
@@ -1123,7 +1145,6 @@ export class InterpreterModule extends Module<
       const voicedMatcher = this.getMatcher(typewriter?.voiced);
       const yelledMatcher = this.getMatcher(typewriter?.yelled);
 
-      activeMarks.length = 0;
       consecutiveLettersLength = 0;
       word = "";
       dashLength = 0;
@@ -1132,12 +1153,9 @@ export class InterpreterModule extends Module<
       phraseUnpauseLength = 0;
       currChunk = undefined;
       escaped = false;
-      hidden = false;
 
       const lookOf = () =>
-        looks.length
-          ? Object.assign({}, ...looks.map((entry) => entry.style))
-          : undefined;
+        looks.length ? mergeStyles(looks.map((entry) => entry.style)) : undefined;
 
       const actOnTag = (content: string) => {
         const tag = readStoryTag(content);
@@ -1148,6 +1166,16 @@ export class InterpreterModule extends Module<
             looks.splice(index, 1);
             look = lookOf();
           }
+          const effect = effects.findLastIndex((entry) => entry.name === tag.name);
+          if (effect >= 0) {
+            effects.splice(effect, 1);
+          }
+        } else if (EFFECT_TAGS.includes(tag.name)) {
+          effects.push({
+            name: tag.name,
+            level: storyTagLevel(tag)?.level ?? 1,
+            letters: 0,
+          });
         } else if (tag.name === "speed") {
           speedModifier = getNumberValue(tag.argument, 1);
         } else if (tag.name === "pitch" || tag.name === "p") {
@@ -1186,8 +1214,28 @@ export class InterpreterModule extends Module<
           }
           currChunk = undefined;
         } else if (LOOK_TAGS.includes(tag.name)) {
-          looks.push({ name: tag.name, style: lookStyle(tag.name, tag.argument) });
+          const level = storyTagLevel(tag)?.level;
+          looks.push({
+            name: tag.name,
+            style: lookStyle(tag.name, level === undefined ? tag.argument : ""),
+            ...(level !== undefined ? { level } : {}),
+          });
           look = lookOf();
+        }
+      };
+
+      const openMark = (mark: string) => {
+        const tags = markTags(mark);
+        if (!tags) return;
+        activeMarks.push(mark);
+        actOnTag(tags.open);
+      };
+
+      const closeMarks = (count: number) => {
+        for (let n = 0; n < count; n += 1) {
+          const mark = activeMarks.pop();
+          const tags = mark ? markTags(mark) : undefined;
+          if (tags) actOnTag(tags.close);
         }
       };
 
@@ -1207,15 +1255,15 @@ export class InterpreterModule extends Module<
             i = opened ? opened.next : i + 1;
             if (char === SCAN_OPEN || char === SCAN_CLOSE) {
               scanDepth = Math.max(0, scanDepth + (char === SCAN_OPEN ? 1 : -1));
-              activeMarks.length = 0;
+              closeMarks(activeMarks.length);
               raw = false;
               escaped = false;
             } else if (opened) {
-              spanMarks.push([opened.mark]);
-            } else if (char === SPAN_CLOSE || char === SPAN_END) {
+              spanMarks.push(opened.mark);
+            } else if (char === SPAN_CLOSE) {
               spanMarks.pop();
             }
-            spanRaw = spanMarks.some(([m]) => m.startsWith("`"));
+            spanRaw = spanMarks.some((m) => m.startsWith("`"));
             continue;
           }
           const scanning = scanDepth > 0;
@@ -1341,24 +1389,23 @@ export class InterpreterModule extends Module<
                   currentMarker += chars[i];
                   i += 1;
                 }
-                const lastMatchingMark =
-                  activeMarks.findLast(
-                    ([activeMarker]) => activeMarker === currentMarker,
-                  ) ||
-                  activeMarks.findLast(
-                    ([activeMarker]) =>
-                      activeMarker.slice(0, styleMarker.length) ===
-                      currentMarker.slice(0, styleMarker.length),
-                  );
-                if (lastMatchingMark) {
-                  while (activeMarks.at(-1) !== lastMatchingMark) {
-                    activeMarks.pop();
-                  }
-                  activeMarks.pop();
-                  const [lastMatchingMarker] = lastMatchingMark;
-                  i = startIndex + lastMatchingMarker.length;
+                const exact = activeMarks.findLastIndex(
+                  (activeMarker) => activeMarker === currentMarker,
+                );
+                const matching =
+                  exact >= 0
+                    ? exact
+                    : activeMarks.findLastIndex(
+                        (activeMarker) =>
+                          activeMarker.slice(0, styleMarker.length) ===
+                          currentMarker.slice(0, styleMarker.length),
+                      );
+                if (matching >= 0) {
+                  const matchingMarker = activeMarks[matching]!;
+                  closeMarks(activeMarks.length - matching);
+                  i = startIndex + matchingMarker.length;
                 } else {
-                  activeMarks.push([currentMarker]);
+                  openMark(currentMarker);
                 }
                 continue;
               }
@@ -1374,42 +1421,13 @@ export class InterpreterModule extends Module<
             continue;
           }
 
-          const style = spanStyle(
-            [...activeMarks, ...spanMarks].map(([m]) => m),
-          );
-          const activeWavyMark = style.wavy
-            ? lastMark((m) => spanStyle([m]).wavy)
-            : undefined;
-          const activeShakyMark = style.shaky
-            ? lastMark((m) => spanStyle([m]).shaky)
-            : undefined;
-          const isCentered = style.centered;
-          const isUnderlined = style.underline;
-          const isItalicized = style.italic;
-          const isBolded = style.bold;
           const voiced = Boolean(voicedMatcher?.test(char));
-
-          if (activeWavyMark) {
-            const wavyIndex = wavyIndexMap.get(activeWavyMark);
-            if (wavyIndex != null) {
-              wavyIndexMap.set(activeWavyMark, wavyIndex + 1);
-            } else {
-              wavyIndexMap.set(activeWavyMark, 1);
-            }
-          }
-          const wavy = activeWavyMark ? wavyIndexMap.get(activeWavyMark) : 0;
-
-          if (activeShakyMark) {
-            const shakyIndex = shakyIndexMap.get(activeShakyMark);
-            if (shakyIndex != null) {
-              shakyIndexMap.set(activeShakyMark, shakyIndex + 1);
-            } else {
-              shakyIndexMap.set(activeShakyMark, 1);
-            }
-          }
-          const shaky = activeShakyMark
-            ? shakyIndexMap.get(activeShakyMark)
-            : 0;
+          const activeWavy = effectOf("wavy");
+          const activeShaky = effectOf("shaky");
+          if (activeWavy) activeWavy.letters += 1;
+          if (activeShaky) activeShaky.letters += 1;
+          const wavy = activeWavy?.letters ?? 0;
+          const shaky = activeShaky?.letters ?? 0;
 
           if (this.isWhitespace(char)) {
             word = "";
@@ -1451,33 +1469,27 @@ export class InterpreterModule extends Module<
             phraseUnpauseLength += 1;
           }
           const yelled = isYelled ? 1 : 0;
-          const centered =
-            alignModifier === "center"
-              ? 1
-              : isCentered
-                ? 1
-                : 0;
-          const italicized = isItalicized ? 1 : 0;
-          const bolded = isBolded ? 2 : 0;
-          const underlined = isUnderlined ? 1 : 0;
+          const centered = alignModifier === "center" ? 1 : 0;
+          const italicized = levelOf("i");
+          const bolded = levelOf("b");
+          const underlined = levelOf("u");
           const pitch = pitchModifier;
 
           const charIndex = phraseUnpauseLength - 1;
           const voicedSyllable = charIndex % syllableLength === 0;
-          const speedWavy = activeWavyMark ? activeWavyMark[0].length - 1 : 1;
-          const speedShaky = activeShakyMark
-            ? activeShakyMark[0].length - 1
-            : 1;
-          const speed = speedModifier / speedWavy / speedShaky;
+          const speed =
+            speedModifier /
+            (activeWavy?.level ?? 1) /
+            (activeShaky?.level ?? 1);
           const isEmDashPause = isEmDashBoundary;
           const isPhrasePause = isPhraseBoundary;
           const isStressPause = Boolean(
             character &&
             spaceLength === 1 &&
             currChunk &&
-            ((currChunk.bolded && !isBolded) ||
-              (currChunk.italicized && !isItalicized) ||
-              (currChunk.underlined && !isUnderlined) ||
+            ((currChunk.bolded && !bolded) ||
+              (currChunk.italicized && !italicized) ||
+              (currChunk.underlined && !underlined) ||
               (currChunk.tilde && !tilde)),
           );
           const duration: number =
@@ -1577,12 +1589,11 @@ export class InterpreterModule extends Module<
     const lines = trimStyled(content ?? "").split("\n");
     for (let l = 0; l < lines.length; l += 1) {
       const line = trimStyled(lines[l]!, { end: false });
+      resetTags();
       if (stripTagCodes(line).match(this.PARENTHETICAL_REGEX)) {
         alignModifier = "center";
         speedModifier = 0;
         processLine(line, textTarget);
-        alignModifier = "";
-        speedModifier = 1;
         continue;
       }
       const linePhrases = processLine(line, textTarget);
@@ -1697,25 +1708,13 @@ export class InterpreterModule extends Module<
             if (fadeDuration) {
               event.over = fadeDuration;
             }
-            if (c.underlined) {
-              event.style ??= {};
-              event.style["text_decoration"] = "underline";
-            }
-            if (c.italicized) {
-              event.style ??= {};
-              event.style["font_style"] = "italic";
-            }
-            if (c.bolded) {
-              event.style ??= {};
-              event.style["font_weight"] = "bold";
-            }
             if (c.centered) {
               event.style ??= {};
-              event.style["text_align"] = "center";
+              event.style["text-align"] = "center";
             }
             if (c.raw) {
               event.style ??= {};
-              event.style["white_space"] = "pre";
+              event.style["white-space"] = "pre";
             }
             if (c.look) {
               event.style = { ...event.style, ...c.look };

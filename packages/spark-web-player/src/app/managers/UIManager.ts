@@ -2952,10 +2952,10 @@ export default class UIManager extends Manager {
       const text = e.text;
       const isNewline = text === "\n";
       const isSpace = text === " " || text === "\t" || text === "\n";
-      const textAlign = e.style?.text_align;
+      const textAlign = e.style?.["text-align"];
       const alignStyle = textAlign
         ? {
-            text_align: textAlign,
+            "text-align": textAlign,
           }
         : undefined;
       if (textAlign !== prevTextAlign) {

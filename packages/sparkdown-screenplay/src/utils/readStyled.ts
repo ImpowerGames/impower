@@ -4,6 +4,7 @@ import {
   writeStyledRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
 import { SCAN_CLOSE, SCAN_OPEN } from "../../../sparkdown/src/display/displayStyle";
+import { isPrintedTag } from "./styleText";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
 
@@ -27,12 +28,14 @@ export const readStyled = (
   const ctx = { read };
   const hidden = (child: SyntaxNode) =>
     skipped(child) || UNPRINTED.has(child.name) || ESCAPE_MARKS.has(child.name);
+  const printedTag = (child: SyntaxNode) =>
+    child.name === "TextCommand" && isPrintedTag(read(child.from + 1, child.to - 1));
   const spans = collectDisplaySpans(
     node,
     range.from,
     range.to,
     ctx,
-    (child) => hidden(child) || SHOWN_AS_SOURCE.has(child.name),
+    (child) => !printedTag(child) && (hidden(child) || SHOWN_AS_SOURCE.has(child.name)),
   );
   const cuts: { from: number; to: number; text?: StyledReading }[] = [];
   const visit = (parent: SyntaxNode) => {

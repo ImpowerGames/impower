@@ -2,7 +2,6 @@ import {
   SCAN_CLOSE,
   SCAN_OPEN,
   SPAN_CLOSE,
-  SPAN_END,
   TAG,
   readSpanOpen,
   readTagCode,
@@ -22,6 +21,10 @@ export const DELIVERY_TAGS: readonly string[] = [
   "!",
   "/!",
 ];
+
+export const EFFECT_TAGS: readonly string[] = ["wavy", "shaky"];
+
+const STRESS_TAGS: readonly string[] = ["b", "i", "u"];
 
 export const LOOK_TAGS: readonly string[] = [
   "b",
@@ -62,7 +65,7 @@ export interface StoryTag {
 const knownName = (name: string): string | undefined =>
   DELIVERY_TAGS.includes(name)
     ? name
-    : LOOK_TAGS.includes(name.toLowerCase())
+    : LOOK_TAGS.includes(name.toLowerCase()) || EFFECT_TAGS.includes(name.toLowerCase())
       ? name.toLowerCase()
       : undefined;
 
@@ -79,7 +82,32 @@ export function readStoryTag(content: string): StoryTag {
   return { name: written, known: false, closes: false, ...argument };
 }
 
-const LOOKS_BEFORE_TAG_CODES = [...LOOK_TAGS, "noparse"];
+interface TagLevel {
+  level: number;
+  problem?: string;
+}
+
+const levelOf = (tag: StoryTag, fallback: number, least: number, inclusive: boolean): TagLevel => {
+  const written = tag.argument?.trim() ?? "";
+  if (written === "") return { level: fallback };
+  const level = Number(written);
+  const valid = Number.isFinite(level) && (inclusive ? level >= least : level > least);
+  if (valid) return { level };
+  const bound = inclusive ? `a number of at least ${least}` : `a number greater than ${least}`;
+  return {
+    level: fallback,
+    problem: `\`<${tag.name}>\` takes ${bound}, not \`${written}\`; the player uses ${fallback}`,
+  };
+};
+
+export function storyTagLevel(tag: StoryTag): TagLevel | undefined {
+  if (tag.closes) return undefined;
+  if (STRESS_TAGS.includes(tag.name)) return levelOf(tag, 0, 0, true);
+  if (EFFECT_TAGS.includes(tag.name)) return levelOf(tag, 1, 0, false);
+  return undefined;
+}
+
+const LOOKS_BEFORE_TAG_CODES = [...LOOK_TAGS, ...EFFECT_TAGS, "noparse"];
 
 export function codeWrittenTags(text: string): string {
   if (!text.includes("<")) return text;
@@ -97,7 +125,7 @@ export function codeWrittenTags(text: string): string {
     }
     if (c === SCAN_OPEN || c === SCAN_CLOSE) {
       scans = Math.max(0, scans + (c === SCAN_OPEN ? 1 : -1));
-    } else if (c === SPAN_CLOSE || c === SPAN_END) {
+    } else if (c === SPAN_CLOSE) {
       spans.pop();
     }
     const literal = scans > 0 || spans.some((mark) => mark.startsWith("`"));
@@ -169,7 +197,7 @@ export function equalsInColonTags(text: string): string {
       scans = Math.max(0, scans + (c === SCAN_OPEN ? 1 : -1));
       raw = false;
       escaped = false;
-    } else if (c === SPAN_CLOSE || c === SPAN_END) {
+    } else if (c === SPAN_CLOSE) {
       spans.pop();
     }
     const scanning = scans > 0;

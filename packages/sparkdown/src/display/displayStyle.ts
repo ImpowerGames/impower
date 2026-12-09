@@ -1,9 +1,8 @@
-export const SCANNED_MARKS: readonly string[] = ["^", "*", "_", "~~", "::"];
+import { tagMarks } from "./shorthandTags";
 
 const SCAN_OPEN_POINT = 0xe000;
 const SCAN_CLOSE_POINT = 0xe001;
 const SPAN_CLOSE_POINT = 0xe002;
-const SPAN_END_POINT = 0xe003;
 const TAG_POINT = 0xe004;
 const SPAN_KIND_BASE = 0xe010;
 const LENGTH_DIGIT_BASE = 0xe020;
@@ -14,10 +13,9 @@ const TAG_BYTES = 256;
 export const SCAN_OPEN = String.fromCharCode(SCAN_OPEN_POINT);
 export const SCAN_CLOSE = String.fromCharCode(SCAN_CLOSE_POINT);
 export const SPAN_CLOSE = String.fromCharCode(SPAN_CLOSE_POINT);
-export const SPAN_END = String.fromCharCode(SPAN_END_POINT);
 export const TAG = String.fromCharCode(TAG_POINT);
 
-const SPAN_MARK_CHARACTERS = ["*", "_", "^", "~", ":", "`"];
+const SPAN_MARK_CHARACTERS = ["`"];
 
 const range = (from: number, count: number) =>
   `${String.fromCharCode(from)}-${String.fromCharCode(from + count - 1)}`;
@@ -105,30 +103,6 @@ export function readSpanOpen(
   return { mark: character.repeat(length), next };
 }
 
-export interface SpanStyle {
-  bold: boolean;
-  italic: boolean;
-  underline: boolean;
-  centered: boolean;
-  wavy: boolean;
-  shaky: boolean;
-  raw: boolean;
-}
-
-export function spanStyle(marks: readonly string[]): SpanStyle {
-  const has = (test: (mark: string) => boolean) => marks.some(test);
-  const boldItalic = has((m) => m.startsWith("***"));
-  return {
-    bold: boldItalic || has((m) => m === "**"),
-    italic: boldItalic || has((m) => m === "*"),
-    underline: has((m) => m.startsWith("_")),
-    centered: has((m) => m.startsWith("^")),
-    wavy: has((m) => m.startsWith("~~")),
-    shaky: has((m) => m.startsWith("::")),
-    raw: has((m) => m.startsWith("`")),
-  };
-}
-
 export function isStyleCode(character: string): boolean {
   return character.length === 1 && STYLE_CODE.test(character);
 }
@@ -142,7 +116,21 @@ export function stripStyleCodes(text: string): string {
 }
 
 export function writesNothing(text: string): boolean {
-  return text.length > 0 && [...text].every((c) => c === SCAN_OPEN || c === SCAN_CLOSE || c === SPAN_END);
+  return text.length > 0 && [...text].every((c) => c === SCAN_OPEN || c === SCAN_CLOSE);
+}
+
+const openTagEntry = (name: string) => `${TAG}${name}${TAG}`;
+
+function writtenTag(content: string, open: string[]): string {
+  if (content.startsWith("/")) {
+    const entry = open.findLastIndex((opened) => opened.startsWith(openTagEntry(content.slice(1))));
+    const marks = entry >= 0 ? open.splice(entry, 1)[0]!.slice(content.length + 1) : "";
+    return marks || `<${content}>`;
+  }
+  const name = /^[^\s=]*/.exec(content)![0];
+  const shorthand = tagMarks(content);
+  open.push(openTagEntry(name) + (shorthand?.marks ?? ""));
+  return shorthand?.marks ?? `<${content}>`;
 }
 
 export function writtenText(
@@ -156,7 +144,7 @@ export function writtenText(
     const c = text[i]!;
     const tag = readTagCode(text, i);
     if (tag) {
-      out += `<${tag.content}>`;
+      out += writtenTag(tag.content, open);
       i = tag.next;
       continue;
     }
@@ -168,9 +156,8 @@ export function writtenText(
       continue;
     }
     if (c === SPAN_CLOSE) {
-      out += open.pop() ?? "";
-    } else if (c === SPAN_END) {
-      open.pop();
+      const span = open.findLastIndex((entry) => !entry.startsWith(TAG));
+      out += span >= 0 ? open.splice(span, 1)[0]! : "";
     } else if (!isStyleCode(c)) {
       out += c;
     }
@@ -184,7 +171,7 @@ export function trimStyledBounds(
   { start = true, end = true }: { start?: boolean; end?: boolean } = {},
 ): { from: number; to: number } {
   const visible = (c: string) =>
-    c !== SCAN_OPEN && c !== SCAN_CLOSE && c !== SPAN_END && !/\s/.test(c);
+    c !== SCAN_OPEN && c !== SCAN_CLOSE && !/\s/.test(c);
   let from = 0;
   let to = text.length;
   if (start) {

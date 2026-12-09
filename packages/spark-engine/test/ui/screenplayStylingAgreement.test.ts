@@ -46,6 +46,7 @@ const printedCells = (lines: PageLine[]): Cell[] => {
         run.bold ? "bold" : "",
         run.italic ? "italic" : "",
         run.underline ? "underline" : "",
+        run.strike ? "strike" : "",
         run.align === "center" ? "centered" : "",
       ]
         .filter(Boolean)

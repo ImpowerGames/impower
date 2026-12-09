@@ -35,15 +35,10 @@ import {
   buildUnjoinedWarning,
   separateTags,
 } from "../utils/displayCall";
-import {
-  collectDisplaySpans,
-  readStyledSource,
-  trimEndBeforeSpanEnds,
-} from "../utils/displaySpans";
+import { collectDisplaySpans, readStyledSource } from "../utils/displaySpans";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import {
   SPAN_CLOSE,
-  SPAN_END,
   readSpanOpen,
   stripStyleCodes,
 } from "../../../display/displayStyle";
@@ -433,7 +428,7 @@ function processDisplayBody(
     }
     const last = segments[segments.length - 1];
     if (last && last.kind === "text") {
-      last.raw = trimEndBeforeSpanEnds(last.raw);
+      last.raw = last.raw.trimEnd();
     } else if (last?.kind === "load") {
       segments[segments.length - 1] = {
         kind: "text",
@@ -737,11 +732,7 @@ function applyDisplayEscapes(raw: string): string {
     const opened = readSpanOpen(input, i);
     if (opened?.mark[0] === "`") {
       let close = opened.next;
-      while (
-        close < input.length &&
-        input[close] !== SPAN_CLOSE &&
-        input[close] !== SPAN_END
-      ) {
+      while (close < input.length && input[close] !== SPAN_CLOSE) {
         close++;
       }
       out += input.slice(i, close + 1);

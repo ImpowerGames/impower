@@ -130,87 +130,6 @@ const CHOICE_CLOSE_SEARCHES: [string, string, "begin" | "match", string][] = [
   ["unclosed braces in a styled span", "ChoiceStartSpanText", "match", "Go" + " {".repeat(40000) + " now"],
 ];
 
-const SPAN_RULES = ["Raw", "Bold", "Italic", "Underline", "Centered", "EmphasisTilde", "EmphasisColon"].flatMap(
-  (span) => ["", "ChoiceStart", "ChoiceOnly", "ChoiceInner"].map((region) => `${region}${span}`),
-);
-
-const SPAN_CLOSE_SEARCHES: [string, string][] = [
-  ["unclosed stars", "*a ".repeat(500)],
-  ["unclosed double stars", "**a ".repeat(400)],
-  ["unclosed triple stars", "***a ".repeat(300)],
-  ["one star before plain text", "*a" + " b".repeat(800)],
-  ["unclosed underscores", "_a ".repeat(500)],
-  ["unclosed double underscores", "__a ".repeat(400)],
-  ["unclosed carets", "^a ".repeat(500)],
-  ["unclosed tildes", "~~a ".repeat(400)],
-  ["unclosed colons", "::a ".repeat(400)],
-  ["unclosed backticks", "`a ".repeat(500)],
-  ["stars inside words", "a*".repeat(800)],
-  ["double stars inside words", "a**".repeat(500)],
-  ["stars that neither open nor close", "* ".repeat(800)],
-  ["every mark left open", "*a _b ^c ~~d ::e ".repeat(100)],
-  ["a bold span open over closed italics", "**a" + " *b*".repeat(400)],
-  ["an italic span open over closed bolds", "*a" + " **b**".repeat(250)],
-  ["an underline open over closed underlines", "_a" + " _b_".repeat(400)],
-  ["an italic span open over interpolations", "*a" + " {x}".repeat(400)],
-  ["an italic span open over unclosed text commands", "*a" + " <b".repeat(500)],
-  ["an italic span open over escaped text command ends", "*a <b" + " \\>".repeat(500)],
-  ["an italic span open over comments", "*a" + " /* c */".repeat(200)],
-  ["an italic span open over code spans", "*a" + " `c`".repeat(400)],
-  ["an italic span open over unclosed braces", "*a" + " {".repeat(800)],
-  ["a tilde span open over other tilde runs", "~~a" + " ~b~".repeat(400)],
-  ["a backtick run open over other backtick runs", "`a" + " ``b".repeat(400)],
-  ["a long star run before a word", "*".repeat(8000) + "x"],
-  ["a long underscore run before a word", "_".repeat(8000) + "x"],
-  ["a long caret run before a word", "^".repeat(8000) + "x"],
-  ["a long tilde run before a word", "~".repeat(8000) + "x"],
-  ["a long colon run before a word", ":".repeat(8000) + "x"],
-  ["a long backtick run before a word", "`".repeat(8000) + "x"],
-];
-
-const closedSpan = "*" + "word ".repeat(4000) + "end*";
-const plainSpanPattern = /^\*(?:[a-z]+ )+[a-z]+\*$/u;
-
-function expectBoundedSpanSearch(rule: string, search: () => void) {
-  const samples = Array.from({ length: 3 }, () => {
-    const start = performance.now();
-    search();
-    const searched = performance.now();
-    let matches = 0;
-    for (let i = 0; i < 128; i++) {
-      if (plainSpanPattern.test(closedSpan)) matches++;
-    }
-    const controlMs = performance.now() - searched;
-    expect(matches).toBe(128);
-    const searchMs = searched - start;
-    return { searchMs, controlMs, ratio: searchMs / controlMs };
-  });
-  samples.sort((a, b) => a.ratio - b.ratio);
-  const { searchMs, controlMs, ratio } = samples[1]!;
-  expect(ratio, `${rule} took ${searchMs.toFixed(1)} ms, 128 closed spans took ${controlMs.toFixed(2)} ms (median pair)`)
-    .toBeLessThan(128);
-}
-
-describe("searching for a missing span closer stays within the closed-span control budget (#2196)", () => {
-  test.each(SPAN_RULES.flatMap((rule) => SPAN_CLOSE_SEARCHES.map(([what, line]) => [rule, what, line] as const)))(
-    "%s on %s",
-    (rule, _what, line) => {
-      const source = grammar.repository?.[rule]?.match;
-      expect(source, `${rule}.match exists`).toBeTruthy();
-      const re = new RegExp(source, "muy");
-      re.lastIndex = 0;
-      re.exec("warm");
-      expectBoundedSpanSearch(rule, () => {
-        for (let i = 0; i < line.length; i++) {
-          if (!"*_^~:`".includes(line[i]!)) continue;
-          re.lastIndex = i;
-          re.exec(line);
-        }
-      });
-    },
-  );
-});
-
 const LONG_RUN_PLACES: [string, (run: string) => string][] = [
   ["a display line", (run) => `scene start\n  ${run}\nend\n`],
   ["choice start text", (run) => `scene start\n  choose\n    + ${run}\n      done\n  end\nend\n`],
@@ -218,9 +137,60 @@ const LONG_RUN_PLACES: [string, (run: string) => string][] = [
   ["choice inner text", (run) => `scene start\n  choose\n    + [a] ${run}\n      done\n  end\nend\n`],
 ];
 
-const LONG_RUNS = ["*", "_", "^", "~", ":"].flatMap((mark) =>
+const LONG_RUNS = ["*", "/", "_", "-", "^", "~", ":", "`"].flatMap((mark) =>
   LONG_RUN_PLACES.map(([where, at]) => [mark, where, (n: number) => at(`A ${mark.repeat(n)}x`)] as const),
 );
+
+const MARK_LINES: [what: string, open: string, unit: string][] = [
+  ["unclosed stars", "", "*a "],
+  ["unclosed double stars", "", "**a "],
+  ["unclosed slashes", "", "/a "],
+  ["unclosed underscores", "", "_a "],
+  ["unclosed dashes", "", "-a "],
+  ["unclosed carets", "", "^a "],
+  ["unclosed tildes", "", "~~a "],
+  ["unclosed colons", "", "::a "],
+  ["unclosed backticks", "", "`a "],
+  ["stars inside words", "", "a*"],
+  ["stars that neither open nor close", "", "* "],
+];
+
+const SPAN_LINES: [what: string, open: string, unit: string][] = [
+  ...MARK_LINES,
+  ["every mark left open", "", "*a /b _c -d ^e ~~f ::g "],
+  ["a span open over closed spans", "*a", " /b/"],
+  ["a span open over interpolations", "*a", " {x}"],
+  ["a span open over unclosed text commands", "*a", " <b"],
+  ["a span open over escaped text command ends", "*a <b", " \\>"],
+  ["a span open over comments", "*a", " /* c */"],
+  ["a span open over code spans", "*a", " `c`"],
+  ["a span open over unclosed braces", "*a", " {"],
+  ["a span open over unclosed image openers", "*a", " [[x"],
+  ["a span open over unclosed audio openers", "*a", " ((x"],
+];
+
+const SPAN_LINE_PLACES = LONG_RUN_PLACES.slice(0, 2);
+
+const SEGMENT_SEARCHES = new Set([" <b", " [[x", " ((x"]);
+
+const lineCases = (lines: typeof SPAN_LINES) =>
+  lines.flatMap(([what, open, unit]) =>
+    SPAN_LINE_PLACES.filter(([where]) => where === "a display line" || !SEGMENT_SEARCHES.has(unit)).map(
+      ([where, at]) => [what, where, (n: number) => at(`A ${open}${unit.repeat(Math.floor(n / unit.length))}`)] as const,
+    ),
+  );
+
+describe("a line of open, nested or unmatched marks is read in time linear in its length (#2196)", () => {
+  test.each(lineCases(SPAN_LINES))("%s in %s, in the tree parser, grows less than eightfold from 4,000 characters to 16,000", async (_what, _where, line) => {
+    const { short, long } = await growth(parseSource, line);
+    expect(long, `4,000 characters took ${short.toFixed(1)}ms, 16,000 took ${long.toFixed(1)}ms`).toBeLessThan(8 * short + 40);
+  });
+
+  test.each(lineCases(MARK_LINES))("%s in %s, in vscode-textmate, grows less than eightfold from 4,000 characters to 16,000", async (_what, _where, line) => {
+    const { short, long } = await growth(tokenize, line);
+    expect(long, `4,000 characters took ${short.toFixed(1)}ms, 16,000 took ${long.toFixed(1)}ms`).toBeLessThan(8 * short + 40);
+  });
+});
 
 const fastest = async (read: () => unknown) => {
   let best = Infinity;
@@ -339,27 +309,6 @@ describe("building a parser compiles no pattern before it is used (#2196)", () =
     } finally {
       constructors.mockRestore();
     }
-  });
-});
-
-describe("matching a span over unclosed doubled openers stays within the closed-span control budget (I-2444)", () => {
-  test.each(
-    ["Italic", "ChoiceStartItalic", "ChoiceOnlyItalic", "ChoiceInnerItalic"].flatMap((rule) =>
-      [
-        ["image openers", "[[x "],
-        ["audio openers", "((x "],
-      ].map(([what, unit]) => [rule, what, unit] as const),
-    ),
-  )("%s over 4,000 %s", (rule, _what, unit) => {
-    const re = new RegExp(rulePattern(rule), "muy");
-    const line = "*a " + unit!.repeat(4000) + "z*";
-    re.exec("*warm*");
-    let matched: string | undefined;
-    expectBoundedSpanSearch(rule, () => {
-      re.lastIndex = 0;
-      matched = re.exec(line)?.[0];
-    });
-    expect(matched).toBe(line);
   });
 });
 

@@ -5,8 +5,8 @@ const SOURCE = readGrammarSource();
 const repository = SOURCE.repository as Record<string, any>;
 const variables = SOURCE.variables as Record<string, string>;
 
-const SPANS = ["Raw", "Bold", "Italic", "Underline", "Centered", "EmphasisTilde", "EmphasisColon"];
-const SPAN_CONTENTS = ["SpanContent", "RawContent"];
+const SPANS = ["Raw", "Bold", "Italic", "Underline", "Strikethrough", "Centered", "EmphasisTilde", "EmphasisColon"];
+const SPAN_CONTENTS = ["SpanContent", "SpanRest", "RawContent"];
 
 interface Region {
   rule: string;
@@ -60,7 +60,7 @@ describe("each choice region's span rules are the display span rules with the re
   );
 
   test.each(REGIONS.map((region) => [region.rule, region] as const))(
-    "%s's span variables are the display span variables with the region's names",
+    "%s's span rules read the display span variables and no region copy of one but their end",
     (_name, region) => {
       const used = new Set<string>();
       const visit = (value: unknown) => {
@@ -77,17 +77,17 @@ describe("each choice region's span rules are the display span rules with the re
           name !== `${region.variable}SPAN_END` &&
           variables[name.slice(region.variable.length)] !== undefined,
       );
-      expect(copies.length).toBeGreaterThan(0);
-      for (const copy of copies) {
-        expect(asDisplay(variables[copy], region), copy).toBe(variables[copy.slice(region.variable.length)]);
-      }
+      expect(used.has(`${region.variable}SPAN_END`)).toBe(true);
+      expect(copies).toEqual([]);
     },
   );
 
   test.each(REGIONS.map((region) => [region.variable, region] as const))(
     "%sSPAN_END ends a span where display text does or before the whitespace that ends the region's text",
     (_name, region) => {
-      expect(variables["SPAN_END"]).toBe("(?:{{EOL}}|{{DISPLAY_CHAIN_END}})");
+      expect(variables["SPAN_END"]).toBe(
+        "(?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})",
+      );
       expect(variables[`${region.variable}SPAN_END`]).toBe(
         `(?:{{SPAN_END}}|{{WS}}*{{${region.variable}TEXT_END}})`,
       );

@@ -112,3 +112,31 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
     expect(strings.map((s) => writtenText(s))).toContain("A <b>word</b> here.");
   });
 });
+
+describe("a stress or effect tag's strength out of range gets a warning and its default (#3274)", () => {
+  const strengthWarnings = (body: string) => {
+    const source = `scene main\n  ${body}\nend\n`;
+    return (compile(source).diagnostics?.[URI] ?? [])
+      .filter((d: any) => String(d.message?.value ?? d.message).includes("takes a number"))
+      .map((d: any) => ({ message: String(d.message?.value ?? d.message), severity: d.severity }));
+  };
+
+  test.each([
+    ["<u=abc>", "`<u>` takes a number of at least 0, not `abc`; the player uses 0"],
+    ["<b=-1>", "`<b>` takes a number of at least 0, not `-1`; the player uses 0"],
+    ["<i=Infinity>", "`<i>` takes a number of at least 0, not `Infinity`; the player uses 0"],
+    ["<wavy=0>", "`<wavy>` takes a number greater than 0, not `0`; the player uses 1"],
+    ["<shaky=-2>", "`<shaky>` takes a number greater than 0, not `-2`; the player uses 1"],
+    ["<shaky=x>", "`<shaky>` takes a number greater than 0, not `x`; the player uses 1"],
+  ])("%s", (tag, message) => {
+    expect(strengthWarnings(`A ${tag}word here.`)).toEqual([{ message, severity: 2 }]);
+  });
+
+  test.each(["<b>", "<b=0>", "<i=2>", "<u=1.5>", "<wavy>", "<wavy=2>", "<shaky=0.5>"])(
+    "%s takes its strength without a warning",
+    (tag) => {
+      expect(strengthWarnings(`A ${tag}word here.`)).toEqual([]);
+      expect(tagWarnings(`A ${tag}word here.`)).toEqual([]);
+    },
+  );
+});

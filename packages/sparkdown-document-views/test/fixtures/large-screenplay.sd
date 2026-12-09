@@ -1,6 +1,6 @@
 ---
 title:
-  **_RAFFLES & BUNNY_**
+  *_RAFFLES & BUNNY_*
   ~
   Episode 01-A
   "The Ides of March"
@@ -13,10 +13,10 @@ source:
   Based on the novel by
   E. W. Hornung
 notes:
-  *Inspired by*
-  *the life & works of*
-  *Oscar Wilde &*
-  *George Cecil Ives*
+  /Inspired by/
+  /the life & works of/
+  /Oscar Wilde &/
+  /George Cecil Ives/
 date: May 30th, 2026
 contact:
   Impower Games Co.
@@ -61,7 +61,7 @@ scene TEASER
   Her hands fly in from the side.   Clamp the gun.   Pry.   Twist.   Wrench.
 
   ((stop music mus_i_group)) ((stop music temp_sfx_gallery)) ((sfx_guns_firing))
-  **BA-BANG.**
+  *BA-BANG.*
 
   Overhead,  a CHAIN snaps.
 
@@ -116,7 +116,7 @@ scene TEASER
 
   Two words make it through\:
 
-  \    **The Phantom**((fade music mus_a_group to 0 over 5))
+  \    *The Phantom*((fade music mus_a_group to 0 over 5))
 
   %: SMASH BACK TO:
 
@@ -174,7 +174,7 @@ scene TEASER
 
   The hands tremble.
 
-  *Shake.*
+  /Shake./
 
   Ball into fists.
 
@@ -208,7 +208,7 @@ scene TEASER
   [[show backdrop colorscript_031]]
   On his desk,  a clock reads\:
 
-  \   **3:00AM**
+  \   *3:00AM*
 
   [[show backdrop colorscript_030]]
   ((m_todo_sfx_shingle_clattering_breaks)) MORE CLATTERING.   Back at the window.
@@ -287,7 +287,7 @@ scene ACT_ONE
 
   ## Setup
 
-  ^: ***5 YEARS LATER...***
+  ^: */5 YEARS LATER.../*
 
   [[show backdrop closeup_printer_sketch]]
 
@@ -356,7 +356,7 @@ scene ACT_ONE
   ((play environmental sfx_phone_ringtone loop))
   A RINGTONE cuts him off.   He glances at the caller ID\:
 
-  \    **Maria Manders**
+  \    *Maria Manders*
 
   Bunny holds up a finger and pivots away.
 
@@ -393,7 +393,7 @@ scene ACT_ONE
   MRS. MANDERS (49, bubbly, affectionate) carries on,  chipper\:
 
   MRS. MANDERS:
-    So your Tita called the ~~other day~ ~~ >
+    So your Tita called the \~~other day~ ~~ >
     Jason passed the NCLEX -- First try! >
     Did you see?   
     I sent it on your socials.
@@ -405,8 +405,8 @@ scene ACT_ONE
 
   MRS. MANDERS:
     (sing-song)
-    ~~*Alam mo yun~*~~   
-    Even if medical school didn't work out,  there's always ~~nursing~... ~~
+    ~~/Alam mo yun~/~~   
+    Even if medical school didn't work out,  there's always \~~nursing~... ~~
 
   Bunny sighs and pulls the phone from his ear --
 
@@ -417,7 +417,7 @@ scene ACT_ONE
 
   Without looking up,  the attendant ((sfx_gum_pop))::pops:: his gum and points to the sign above his head\:
 
-  \    **"_NO REFUNDS_"**
+  \    *"_NO REFUNDS_"*
 
   // todo bunny_resigned
   BUNNY:
@@ -427,12 +427,12 @@ scene ACT_ONE
   Bunny stuffs the ripped pages in his bag and returns the phone to his ear.
 
   MRS. MANDERS:
-    ...not as <p=1>*exciting* <p=0>as making movies...
+    ...not as <p=1>/exciting/ <p=0>as making movies...
 
   He trudges to the shop entrance.
 
   MRS. MANDERS:
-    ...*pero* good benefits,  
+    .../pero/ good benefits,  
     job security...
 
   Opens the door.
@@ -480,16 +480,16 @@ scene ACT_ONE
 
   His other hand flips through a familiar LEATHER POCKET NOTEBOOK\:
 
-  \    **_March 15th_**   \
-  \    **[X] Final edits**  \
-  \    **[X] Print pitch packet**   \
-  \    **[ ] Get changed**  \
-  \    **[ ] _PITCH MEETING:_ 7PM**   \
+  \    *_March 15th_*   \
+  \    *[X] Final edits*  \
+  \    *[X] Print pitch packet*   \
+  \    *[ ] Get changed*  \
+  \    *[ ] _PITCH MEETING:_ 7PM*   \
 
-  \    **_To-Do:_**   \
-  \    **[ ] Call mom**   \
-  \    **[ ] Research**   \
-  \    **[ ] PAY RENT**
+  \    *_To-Do:_*   \
+  \    *[ ] Call mom*   \
+  \    *[ ] Research*   \
+  \    *[ ] PAY RENT*
 
   Struggling to keep the jacket in place,  he fishes out a pen and ((sfx_helmet_click)) uncaps it with his teeth --
 
@@ -498,14 +498,14 @@ scene ACT_ONE
     Ma, I'll take care of it,  
     trust me.
 
-  He ((sfx_pencil_scribble_checkmark)) crosses off **"Call mom"**.
+  He ((sfx_pencil_scribble_checkmark)) crosses off *"Call mom"*.
 
   BUNNY:
     I just need to--
 
   Bunny ((sfx_shoes_stopping)) stops mid-stride.
 
-  CLOSEUP - **[ ] PAY RENT**
+  CLOSEUP - *[ ] PAY RENT*
 
   [[show backdrop bg_bunnys_ext_apartment_note]]
 
@@ -524,7 +524,7 @@ scene ACT_ONE
 
   He reads the message scrawled across the top\:
 
-  \    **"No money.   No entry.   No more second chances."**
+  \    *"No money.   No entry.   No more second chances."*
 
   // todo eyes should face downward and be more angry
   BUNNY:
@@ -534,7 +534,7 @@ scene ACT_ONE
     Seriously???
 
   MRS. MANDERS:
-    ...*ano yun*...?   ...bad connection...
+    .../ano yun/...?   ...bad connection...
 
   BUNNY:
     Sorry,  it's just...
@@ -569,8 +569,8 @@ scene ACT_ONE
 
   MRS. MANDERS:
     (delighted)
-    *Ay*, thank the Lord~! >
-    What did I say,  *ha*?   
+    /Ay/, thank the Lord~! >
+    What did I say,  /ha/?   
     And you were so worried!
 
   Bunny spots his one and only suit hanging from the shower curtain that separates his bathroom/toilet from his kitchen/bedroom.
@@ -591,14 +591,14 @@ scene ACT_ONE
 
   MRS. MANDERS:
     And a nice tie.  Nothing too bright. >
-    *Ano kasi*...   you don't want them thinking you're--
+    /Ano kasi/...   you don't want them thinking you're--
 
   Bunny [[animate stage with shake]] ((sfx_bang_kick)) kicks the wall under his window.
 
   He hisses and kneels,  clutching his foot.
 
   MRS. MANDERS:
-    *Anak*?
+    /Anak/?
 
   BUNNY:
     (straightening painfully)
@@ -606,7 +606,7 @@ scene ACT_ONE
 
   MRS. MANDERS:
     (proudly)
-    *Ooo~ ang anak ko ay magiging* ~~movie star~!~~
+    /Ooo~ ang anak ko ay magiging/ ~~movie star~!~~
 
   // todo fix crosseyed bunny
   BUNNY:
@@ -651,7 +651,7 @@ scene ACT_ONE
     Look,  I gotta go.
 
   MRS. MANDERS:
-    *Sige, sige*...   
+    /Sige, sige/...   
     One more thing!
 
   Bunny starts to pedal --
@@ -666,7 +666,7 @@ scene ACT_ONE
 
   MRS. MANDERS [<]:
     (hopefully)
-    *Kasi* your birthday's that weekend so I was thinking--
+    /Kasi/ your birthday's that weekend so I was thinking--
 
   BUNNY [>]:
     (too loud)
@@ -697,7 +697,7 @@ scene ACT_ONE
 
   MRS. MANDERS:
     (trying to stay cheerful)
-    *Oo naman syempre*!  I understand.
+    /Oo naman syempre/!  I understand.
 
   A beat.
 
@@ -705,7 +705,7 @@ scene ACT_ONE
 
   MRS. MANDERS:
     (hesitant)
-    *Anak*...
+    /Anak/...
 
   Her voice sounds far away...
 
@@ -770,8 +770,8 @@ scene ACT_ONE
 
   Turnstile reads\:
 
-  \    **Insufficient Funds:**  \
-  \    **Please reload card.**
+  \    *Insufficient Funds:*  \
+  \    *Please reload card.*
 
   ((play sound sfx_running))
 
@@ -806,7 +806,7 @@ scene ACT_ONE
 
   To his right,  a clock on the wall\:
 
-  \    **6:44 PM**
+  \    *6:44 PM*
 
   HOLD on the turnstile...
 
@@ -843,7 +843,7 @@ scene ACT_ONE
   The stranger helps Bunny up.   They look at each other.
 
   ((sfx_subway_announcement_1))
-  BONG.   **THIS IS A MANHATTAN-BOUND L TRAIN.   PLEASE STAND CLEAR OF THE CLOSING DOORS** --
+  BONG.   *THIS IS A MANHATTAN-BOUND L TRAIN.   PLEASE STAND CLEAR OF THE CLOSING DOORS* --
 
   Bunny glances at the clock and curses under his breath.
 
@@ -877,7 +877,7 @@ scene ACT_ONE
     (BONG)
     ((sfx_subway_announcement_2 wait))
     ((stop music mus_c_group))
-    **Remember to keep track of all belongings while riding the...**
+    *Remember to keep track of all belongings while riding the...*
 
   BUNNY:
     [[animate stage with shake]]
@@ -1225,7 +1225,7 @@ scene ACT_TWO
 
   Hands shaking,  Bunny pulls out his phone\:
 
-  \    **1% BATTERY LEFT**
+  \    *1% BATTERY LEFT*
 
   He punches ((play sound sfx_phone_beep3)) ((play sound sfx_phone_beep2 after 0.3)) ((play sound sfx_phone_beep2 after 0.6)) 911.
 
@@ -1267,9 +1267,9 @@ scene ACT_TWO
     A-And you know I can't lie--  
     What would I say...? >
     [[bunny_crazy]]
-    *"I found you like this?"* >
+    /"I found you like this?"/ >
     [[bunny_crazy]]
-    *"You fell down the stairs???"* >
+    /"You fell down the stairs???"/ >
     [[bunny_stressed_panicking]]
     They're gonna take me to court  and make me confess and   >
     [[bunny_stressed_panicking]]
@@ -1308,7 +1308,7 @@ scene ACT_TWO
   CLICK.   Bunny's head snaps up --
 
   OPERATOR:
-    **911.   What's your emergency?**
+    *911.   What's your emergency?*
 
   One hand still pressing cloth,  Bunny snatches his phone with the other.
 
@@ -1367,7 +1367,7 @@ scene ACT_TWO
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_whack))
     ::_RAFFLES_!::  
-    *We gotta get you to a hospital!!*
+    /We gotta get you to a hospital!!/
 
   Raffles eases Bunny's hand off the cloth --
 
@@ -1399,7 +1399,7 @@ scene ACT_TWO
 
   RAFFLES:
     [[raffles_confident]]
-    It appears I'm *dreadfully* unprepared for guests,  so...
+    It appears I'm /dreadfully/ unprepared for guests,  so...
 
   He SPINS on his heel --
 
@@ -1548,7 +1548,7 @@ scene ACT_TWO
 
   RAFFLES:
     <!>(with a curious expression)
-    I notice it's ((colin_todo_sfx_emotional_shiteating_grin)) *_my_* arm that's facing the wrong way.
+    I notice it's ((colin_todo_sfx_emotional_shiteating_grin)) /_my_/ arm that's facing the wrong way.
 
   Bunny throws a ((m_todo_sfx_bang_bonk)) CUSHION in Raffles' face.
 
@@ -1769,7 +1769,7 @@ scene ACT_TWO
 
   BUNNY:
     (laughs)
-    --Like some sorta *bullshit*,  
+    --Like some sorta /bullshit/,  
     _BACKWARDS_  meet-cute!!
 
   // TODO_r_suprised/frustrated_eyes_closed
@@ -1851,7 +1851,7 @@ scene ACT_TWO
 
   BUNNY:
     (whispering)
-    *Why are the police here??*
+    /Why are the police here??/
 
   Bunny ((sfx_whoosh_rev_1)) dodges a feather boa.
 
@@ -1864,7 +1864,7 @@ scene ACT_TWO
     You're the one who called them.
 
   BUNNY:
-    *I called for an ambulance!!*
+    /I called for an ambulance!!/
 
   Raffles turns to face him --
 
@@ -2550,7 +2550,7 @@ scene ACT_TWO
     Raffles SPINS on a nearby lamppost and ends with a grand FLOURISH ~
 
     RAFFLES:
-      *An **actór**~*
+      /An *actór*~/
 
     A beat.
 
@@ -2571,7 +2571,7 @@ scene ACT_TWO
     Raffles ((sfx_jumping_turnstile)) jumps off the post.
 
     RAFFLES:
-      I am *not* a "shit" actor. >
+      I am /not/ a "shit" actor. >
       I'm a successful one, actually! >
       Quite successful!
 
@@ -2602,8 +2602,8 @@ scene ACT_TWO
 
     RAFFLES:
       (in an extremely posh British accent)
-      *You've had a good innings so far...*  
-      *But I'm afraid your runs are up!*
+      /You've had a good innings so far.../  
+      /But I'm afraid your runs are up!/
 
     Silence.
 
@@ -2680,7 +2680,7 @@ scene ACT_TWO
       (turns on heel)
       --I suppose we can go back. >
       (strides off)
-      I'm sure with your *uncompromising standards*,  you'll have no problem arranging a meeting with Danby all on your own--
+      I'm sure with your /uncompromising standards/,  you'll have no problem arranging a meeting with Danby all on your own--
 
     ((sfx_shoes_stopping)) Bunny stops short.
 
@@ -2689,13 +2689,13 @@ scene ACT_TWO
 
     RAFFLES:
       (swoons)
-      Who was *I* -- >
+      Who was /I/ -- >
       -- a lowly thespian -- >
-      -- to presume I had anything to offer *you*:
-      _A true *auteur*_~!
+      -- to presume I had anything to offer /you/:
+      _A true /auteur/_~!
 
     BUNNY:
-      Danby as in **Danby & Danby Pictures**? >
+      Danby as in *Danby & Danby Pictures*? >
       That Danby???
 
     Raffles faces Bunny with a smug grin.
@@ -2718,20 +2718,20 @@ scene ACT_TWO
 
     RAFFLES:
       <!>(grins)
-      *Thick as thieves!* >
+      /Thick as thieves!/ >
       See for yourself.
 
     Raffles reaches inside his coat and produces a ((sfx_paper_unfurl)) STACK OF SCRIPTS.
 
-    The first is titled **"IT TAKES A THIEF"**
+    The first is titled *"IT TAKES A THIEF"*
 
     On the front page -- A note.   Written in neat, red ink\:
 
-    \    **"Quick shoot. Pay is good."**
+    \    *"Quick shoot. Pay is good."*
 
     Bunny ((sfx_paper_crinkle)) flips through the stack -- all scripts -- similar notes -- every single one from the same studio\:
 
-    \    **DDP**
+    \    *DDP*
 
     BUNNY:
       Heist movies...?
@@ -2777,7 +2777,7 @@ scene ACT_TWO
 
     BUNNY:
       Wait wait wait-- >
-      It's like... *real* late.   
+      It's like... /real/ late.   
       Shouldn't we call ahead first?
 
     RAFFLES:
@@ -2833,7 +2833,7 @@ scene ACT_TWO
 
     BUNNY:
       (clutching his sore arm)
-      *Then why are we hiding???*
+      /Then why are we hiding???/
 
     RAFFLES:
       Well... >
@@ -2871,7 +2871,7 @@ scene ACT_TWO
 
     BUNNY:
       (hissing)
-      *What are you doing???*
+      /What are you doing???/
 
     Raffles SPINS around and grabs him by the shoulders.
 
@@ -2893,13 +2893,13 @@ scene ACT_TWO
       And _you_ have a script you want optioned, right?
 
     BUNNY:
-      *Raffles!!*
+      /Raffles!!/
 
     Bunny shrugs him off.
 
     BUNNY:
       I need you to start making sense right now-- >
-      ***'Cause you're _freakin' me the fuck out_!!***
+      */'Cause you're _freakin' me the fuck out_!!/*
 
     Raffles takes a deep breath.
 
@@ -2907,9 +2907,9 @@ scene ACT_TWO
       (barreling ahead)
       Alright.  
       You missed your pitch. >
-      *C'est la vie~*   What to do? >
+      /C'est la vie~/   What to do? >
       Well.  Thanks to my intimate knowledge of Danby's habits,  I know that in that office upstairs there's a tray of scripts. >
-      Those scripts are the best of the best -- *la crème de la crème* -- all forwarded for approval. >
+      Those scripts are the best of the best -- /la crème de la crème/ -- all forwarded for approval. >
       Danby's out of town for the weekend. >
       So we have til morning to pull this off. >
       All _we_ have to do... >
@@ -2941,7 +2941,7 @@ scene ACT_TWO
 
     RAFFLES:
       (eye-roll)
-      Oh I see... _*That's* too crazy_. >
+      Oh I see... _/That's/ too crazy_. >
       But dropping out of school just to rot on the streets as some _no-name starving artist_-- >
       (in the same breath)
       --No no...  Sorry... >
@@ -3100,7 +3100,7 @@ scene ACT_TWO
 
     And on one last ((sfx_thunder)) PEAL OF THUNDER...
 
-    _**He pulls Bunny inside**_.
+    _*He pulls Bunny inside*_.
 
     [[hide backdrop]]
 
@@ -3130,8 +3130,8 @@ scene ACT_THREE
 
   BUNNY:
     (whispering)
-    *Raffles...*
-    *Raffles, are you sure that--*
+    /Raffles.../
+    /Raffles, are you sure that--/
 
   Bunny ((sfx_bang_collide_nopaper)) THUDS face-first into Raffles' back.
 
@@ -3167,10 +3167,10 @@ scene ACT_THREE
 
   BUNNY:
     (hisses)
-    *Seriously??  _Now_?* >
+    /Seriously??  _Now_?/ >
     (gestures around)
     ((colin_emotional_agitated))
-    *You wanna talk about this _NOW_???*
+    /You wanna talk about this _NOW_???/
 
   RAFFLES:
     (shrugs)
@@ -3192,7 +3192,7 @@ scene ACT_THREE
     (splutters)
     Y-Yeah,  but... >
     <!>(frustrated)
-    Don't you think that's a little *weird*? >
+    Don't you think that's a little /weird/? >
     All things considered?
 
   RAFFLES:
@@ -3201,7 +3201,7 @@ scene ACT_THREE
   BUNNY:
     Which th--?  
     ((temp_sfx_smack))
-    *Do ya need an itemized list???*
+    /Do ya need an itemized list???/
 
   RAFFLES:
     I mean... >
@@ -3236,7 +3236,7 @@ scene ACT_THREE
     ((temp_sfx_smack))
     ((play music mus_h_bari_sax+mus_h_bass+mus_h_electric_piano+mus_h_horns unmute))
     (in a sharp whisper)
-    *Did it see us?*
+    /Did it see us?/
 
   RAFFLES:
     Hm... >
@@ -3771,9 +3771,9 @@ scene ACT_THREE
 
     He's just about to hit send when another message covers the screen\:
 
-    \    **(Maria Manders)\:**
-    \    **remember its ok if the pay is a little low...**
-    \    **you just have to get your foot in the door! :-)**
+    \    *(Maria Manders)\:*
+    \    *remember its ok if the pay is a little low...*
+    \    *you just have to get your foot in the door! :\-)*
     \    **                  [Reply?]                     **
 
     Bunny flinches.  He stares at the message.
@@ -3817,7 +3817,7 @@ scene ACT_THREE
       Y'weren't kiddin' 'bout those "many talents".
 
     RAFFLES:
-      Well I *may* have exaggerated one in particular...
+      Well I /may/ have exaggerated one in particular...
 
     Raffles takes out his BROKEN LOCKPICK.
 
@@ -3902,7 +3902,7 @@ scene ACT_THREE
       <!>(beat)
       Look. >
       <!>(sincere)
-      I appreciate the effort,  and the -- *frankly* -- >
+      I appreciate the effort,  and the -- /frankly/ -- >
       (affectionate laugh)
       ((colin_todo_sfx_emotional_laugh_snort))
       _WILD_ amount'a preparation. >
@@ -4005,7 +4005,7 @@ scene ACT_THREE
     Bunny ((m_todo_sfx_objects_clattering)) drops everything.
 
     BUNNY:
-      ***YOU'RE A FRICKIN' _BURGLAR_!!!***
+      */YOU'RE A FRICKIN' _BURGLAR_!!!/*
 
     Raffles sighs.
 
@@ -4034,13 +4034,13 @@ scene ACT_THREE
       (tuts)
       One desperate,  late-night affair,  does not a burglar make! >
       <!>(beat)
-      Besides...   If one is being *"burgled"* by a burglar... >
+      Besides...   If one is being /"burgled"/ by a burglar... >
       One would think the burglar would _burgle things away_ -- 
-      Not burgle them *up the*--
+      Not burgle them /up the/--
 
     BUNNY:
       (shaking him)
-      ***_COULD'YA QUIT SAYIN' BURGLE_??!!*** >
+      */_COULD'YA QUIT SAYIN' BURGLE_??!!/* >
       IT'S MAKIN' ME INCREDIBLY UNCOMFORTABLE!!
 
     RAFFLES:
@@ -4179,15 +4179,15 @@ scene ACT_FOUR
   ATTENDANT (O.S.):
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-    *You are actin' like a CRAZY PERSON!*
+    /You are actin' like a CRAZY PERSON!/
 
   GIRLFRIEND (O.S.):
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-    *Oh _I'm_ crazy??* >
+    /Oh _I'm_ crazy??/ >
     (crazily)
     ((colin_todo_sfx_emotional_crazy))
-    ::*_I'M_ CrAzY!!??*::
+    ::/_I'M_ CrAzY!!??/::
 
   RAFFLES:
     <!>(bored)
@@ -4283,7 +4283,7 @@ scene ACT_FOUR
     Look.  I know you,  alright...? >
     <!>(sincerely)
     A.J.,  if you're doing this--  
-    If *this* is what you decided you gotta do...   
+    If /this/ is what you decided you gotta do...   
     Then I'm sure you got your reasons.
 
   RAFFLES:
@@ -4343,11 +4343,11 @@ scene ACT_FOUR
   ATTENDANT (O.S.):
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-    *Jesus Christ!!!* >
+    /Jesus Christ!!!/ >
     (yelling)
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-    *WOULD YOU PLEASE CALM DOWN??*
+    /WOULD YOU PLEASE CALM DOWN??/
 
   Bunny sighs and stands.
 
@@ -4477,7 +4477,7 @@ scene ACT_FOUR
     Would'ya QUIT Bunny-ing me??  
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-    I REFUSE TO BE 'BUNNY'-ED!!!
+    I REFUSE TO BE 'BUNNY'\-ED!!!
 
   RAFFLES:
     Bunny,  I asked if you wanted to movie hop once and you nearly had a panic attack.
@@ -4494,7 +4494,7 @@ scene ACT_FOUR
 
   BUNNY:
     [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) WOW!!!  [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) Okay!!   
-    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) That is *not relevant!*   
+    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) That is /not relevant!/   
     [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) It was a _sad movie_! >
     (under his breath)
     ...the dog died...
@@ -4600,8 +4600,8 @@ scene ACT_FOUR
     You always treat me like...  like... >
     ((temp_sfx_smack))
     [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) GAH!!   
-    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) *I AIN'T YA _PET_!*   
-    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) *I AIN'T YA _SIDEKICK_!!* >
+    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) /I AIN'T YA _PET_!/   
+    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) /I AIN'T YA _SIDEKICK_!!/ >
     [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) You don't getta tell me what I can and can't handle, A.J.!!! >
     [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) ((stop music mus_g_group)) IT'S _MY DECISION_!!  [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) _NOT YOURS_!!!
 
@@ -4679,7 +4679,7 @@ scene ACT_FOUR
   RAFFLES:
     (sing-song)
     ((colin_todo_sfx_emotional_teasing))
-    ~~Wasn't talking about *me*~~~
+    ~~Wasn't talking about /me/~~~
 
   Bunny rolls his eyes and bites back a smirk.
 
@@ -4782,7 +4782,7 @@ scene ACT_FOUR
     It makes it very difficult to sort the rational qualms from the irrational ones.
 
   BUNNY:
-    And my "*qualms*" about heights don't qualify as rational?
+    And my "/qualms/" about heights don't qualify as rational?
 
   RAFFLES:
     No. >
@@ -4939,7 +4939,7 @@ scene ACT_FOUR
 
   ATTENDANT:
     I KNOW. >
-    _**I BOUGHT IT**_.
+    _*I BOUGHT IT*_.
 
   GIRLFRIEND:
     W-well--!   
@@ -4948,7 +4948,7 @@ scene ACT_FOUR
 
   ATTENDANT:
     EXCUSE ME??
-    You said -- *AND I QUOTE* -- "I THINK I NEED ONE"!
+    You said -- /AND I QUOTE/ -- "I THINK I NEED ONE"!
 
   $: EXT. NEIGHBORS' FIRE ESCAPE LEVEL 2 - (MINIGAME 4B)
 
@@ -4968,7 +4968,7 @@ scene ACT_FOUR
     Sometimes! >
     <!>(beat)
     But we gay dated in Catholic School. >
-    We had **real** problems!
+    We had *real* problems!
 
   $: EXT. NEIGHBORS' FIRE ESCAPE LEVEL 3 - (MINIGAME 4C)
 
@@ -5025,13 +5025,13 @@ scene ACT_FOUR
 
     BUNNY:
       (smacks his arm)
-      ((sfx_bang_smack)) *Psychopath*.
+      ((sfx_bang_smack)) /Psychopath/.
 
     RAFFLES:
       (ow)
       [[animate stage with shake]]
       ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-      *Abuse!*
+      /Abuse!/
 
     The couple keeps screaming.
 
@@ -5045,14 +5045,14 @@ scene ACT_FOUR
       Raffles.
 
     GIRLFRIEND (O.S.):
-      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) *YOU NEVER TAKE ME SERIOUS!*
-      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) *YOU ALWAYS ACT LIKE I'M MAKIN' A BIG DEAL OUTTA NOTHIN'!*
+      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) /YOU NEVER TAKE ME SERIOUS!/
+      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) /YOU ALWAYS ACT LIKE I'M MAKIN' A BIG DEAL OUTTA NOTHIN'!/
 
     Bunny crosses his arms.
 
     ATTENDANT (O.S.):
-      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) *'CAUSE IT'S TRUE!*
-      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) *YA DOIN' IT RIGHT NOW!*
+      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) /'CAUSE IT'S TRUE!/
+      [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) /YA DOIN' IT RIGHT NOW!/
 
     Raffles frowns.
 
@@ -5083,7 +5083,7 @@ scene ACT_FOUR
     BUNNY:
       [[animate stage with shake]]
       ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-      _***RAFFLES!!***_
+      _*/RAFFLES!!/*_
 
     Raffles JERKS TO A HALT.
 
@@ -5100,7 +5100,7 @@ scene ACT_FOUR
 
     BUNNY:
       <!>(serious)
-      ::**Cinnamon...**::
+      ::*Cinnamon...*::
 
     A beat.
 
@@ -5112,7 +5112,7 @@ scene ACT_FOUR
 
     RAFFLES:
       (eye-roll)
-      Ugh,  *_Fine_.*
+      Ugh,  /_Fine_./
 
     ((fade music mus_g_belly_2+mus_g_chest_hand+mus_g_clap+mus_g_hand_sweep_1+mus_g_hand_sweep_2+mus_g_heel_stage_multi+mus_g_single_hand_clap+mus_g_snap_multi+mus_g_stomp_floor+mus_g_thigh_side to 0 over 1))
     Bunny releases him.
@@ -5121,7 +5121,7 @@ scene ACT_FOUR
 
     RAFFLES:
       (unhitching rope, ripping off mask, throwing on cap)
-      You and your big *bleeding h*-- >
+      You and your big /bleeding h/-- >
       (in the same breath)
       ((play music mus_credits_loop_group mute))
       ((play music mus_credits_loop_bass+mus_credits_loop_hihat+mus_credits_loop_kick+mus_credits_loop_piano_chords+mus_credits_loop_snare1+mus_credits_loop_snare2+mus_credits_loop_trombone unmute))
@@ -5207,7 +5207,7 @@ scene ACT_FOUR
       (hissing)
       [[animate stage with shake]]
       ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-      *You stole their engagement ring??*
+      /You stole their engagement ring??/
 
     RAFFLES:
       [[animate stage with shake]]
@@ -5288,7 +5288,7 @@ scene ACT_FOUR
     RAFFLES:
       (groans)
       ((colin_todo_sfx_emotional_groan))
-      Can we *please* not get into this again?
+      Can we /please/ not get into this again?
 
     BUNNY:
       (waves off)
@@ -5468,7 +5468,7 @@ scene ACT_FOUR
     RAFFLES:
       [[animate stage with shake]]
       ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-      *We don't have many other options!!!*
+      /We don't have many other options!!!/
 
     Bunny squeezes his eyes tight and tries to get his breathing under control.
 
@@ -5739,9 +5739,9 @@ scene ACT_FOUR
     // todo raffles swoon
 
     RAFFLES:
-      *Tch*...   You wound me. >
+      /Tch/...   You wound me. >
       <!>(theatrically)
-      Do I not have a right to *"wash my scarlet sins and make them white as snow"*?
+      Do I not have a right to /"wash my scarlet sins and make them white as snow"/?
 
     Bunny sighs and sits up.
 
@@ -5809,7 +5809,7 @@ scene ACT_FOUR
     BUNNY:
       Right... >
       (sighs)
-      So why *now* all of a sudden?  
+      So why /now/ all of a sudden?  
       D'you do something you regret?
 
     RAFFLES:
@@ -5901,7 +5901,7 @@ scene ACT_FOUR
 
     ((colin_todo_emotional_realization))
     ((play music mus_d_bass_amp+mus_d_bass_di to 7))
-    **_...and starts climbing UP_.**
+    *_...and starts climbing UP_.*
 
     ^: _END ACT FOUR_
 
@@ -5942,7 +5942,7 @@ scene ACT_FIVE
   [[hide backdrop]]
   The office door swings open.
 
-  $: INT./EXT. INTERCUT
+  $: INT.\/EXT. INTERCUT
 
   [[show backdrop bg_danbys_office_dawn]]
 
@@ -6051,7 +6051,7 @@ scene ACT_FIVE
   [[animate screen with whitepulse]]
   ((sfx_flashback_transition wait))
   ((queue sound m_todo_sfx_flashback_motif))
-  _INSERT - 5 YEARS AGO:_  A young Danby,  struggling,  being dragged father and farther away.   "LET HER GO!"    Hands tremble around a gun.   *His* hands.   An ace of spades.   _A stampede_.
+  _INSERT - 5 YEARS AGO:_  A young Danby,  struggling,  being dragged father and farther away.   "LET HER GO!"    Hands tremble around a gun.   /His/ hands.   An ace of spades.   _A stampede_.
 
   [[animate screen with whitepulse]]
   ((sfx_flashback_transition))
@@ -6069,7 +6069,7 @@ scene ACT_FIVE
   [[animate screen with whitepulse]]
   ((sfx_flashback_transition wait))
   ((queue sound m_todo_sfx_flashback_motif))
-  _INSERT - 5 YEARS AGO:_  *A girl's* hands,  wrenching the gun from his.   "What are you doing?!"   ((sfx_guns_firing)) **BA-BANG** -- A scream.   *Blood* drips down the side of her face.
+  _INSERT - 5 YEARS AGO:_  /A girl's/ hands,  wrenching the gun from his.   "What are you doing?!"   ((sfx_guns_firing)) *BA-BANG* -- A scream.   /Blood/ drips down the side of her face.
 
   [[animate screen with whitepulse]]
   ((sfx_flashback_transition))
@@ -6084,7 +6084,7 @@ scene ACT_FIVE
   DANBY:
     I always did underestimate the effect you have on her.
 
-  In the photo\:  three young kids -- Raffles,  Danby,  and *the girl* between them,  an arm slung around each.
+  In the photo\:  three young kids -- Raffles,  Danby,  and /the girl/ between them,  an arm slung around each.
 
   She ((sfx_bang_light_bat)) stands the photo back on her desk.
 
@@ -6271,7 +6271,7 @@ scene ACT_FIVE
   Once they ((sfx_bang_body_on_couch_slow)) touch solid ground,  Raffles lowers Bunny for just a moment.   Then scoops him back up in a great whirling hug --
 
   RAFFLES:
-    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) BUNNY!  THAT WAS *BRILLIANT!*   
+    [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) BUNNY!  THAT WAS /BRILLIANT!/   
     [[animate stage with shake]] ((m_todo_sfx_emotional_yelling+temp_sfx_smack)) You were incredible~!!
 
   Raffles sets him down again.
@@ -6319,7 +6319,7 @@ scene ACT_FIVE
 
   BUNNY:
     (whispering)
-    *What now??*
+    /What now??/
 
   Raffles' eyes dart around the block\:
 
@@ -6341,7 +6341,7 @@ scene ACT_FIVE
     Remember the signal from the security room?
 
   BUNNY:
-    *Yeah?  Why?*
+    /Yeah?  Why?/
 
   Raffles reaches inside the panel and ((sfx_bang_light_bat)) flicks off the circuit breaker.   The lamp goes DARK.
 
@@ -6365,7 +6365,7 @@ scene ACT_FIVE
 
   BUNNY:
     (whispers, putting on the gloves)
-    *Really hope your glove guy's different than your rope guy*.
+    /Really hope your glove guy's different than your rope guy/.
 
   RAFFLES:
     Ready? >
@@ -6781,9 +6781,9 @@ scene ACT_FIVE
       ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
       Let me finish! >
       Remember when we were at school -- in the dining hall -- >
-      And-And I stole your flan -- And you threatened to report me to campus police -- And *I* said... >
+      And-And I stole your flan -- And you threatened to report me to campus police -- And /I/ said... >
       "What're they gonna do?   
-      *Take me into _custardy_?*"
+      /Take me into _custardy_?/"
 
     A beat.
 
@@ -7001,8 +7001,8 @@ scene ACT_FIVE
 
     1 New Message\:
 
-    \    **(Maria Manders)\:**
-    \    **Did you get the job?**
+    \    *(Maria Manders)\:*
+    \    *Did you get the job?*
 
     He considers.
 
@@ -7124,11 +7124,11 @@ scene ACT_FIVE
 
     $: CLOSEUP - AN ACE OF SPADES PLAYING CARD
 
-    Old ink.   Schoolboy handwriting.   A theatrical "*T*".
+    Old ink.   Schoolboy handwriting.   A theatrical "/T/".
 
     Three words scrawled across it.   Clear,  at last\:
 
-    \    **The Phantom Thieves**
+    \    *The Phantom Thieves*
 
     [[hide backdrop]]
 
@@ -7146,9 +7146,9 @@ scene ENDING_CREDITS
 
   The music ends on an ominous note as we see a photograph of a BROKEN LOCKPICK,  entered into evidence\:
 
-  \    **People's Exhibit No. 1**
+  \    *People's Exhibit No. 1*
 
   CUT TO BLACK.
 
-  %: **To be continued...**
+  %: *To be continued...*
 end

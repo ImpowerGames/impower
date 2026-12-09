@@ -34,6 +34,24 @@ export const VALUE_TAGS: Record<string, (value: string) => Record<string, string
   indent: (v) => ({ "padding-left": v }),
 };
 
+const JOINED_STYLES: ReadonlySet<string> = new Set(["text-decoration-line"]);
+
+export function mergeStyles(
+  styles: readonly Record<string, string>[],
+): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const style of styles) {
+    for (const [key, value] of Object.entries(style)) {
+      const before = merged[key];
+      merged[key] =
+        before && JOINED_STYLES.has(key) && !before.split(" ").includes(value)
+          ? `${before} ${value}`
+          : value;
+    }
+  }
+  return merged;
+}
+
 function alphaToOpacity(value: string): string {
   const hex = value.startsWith("#") ? value.slice(1) : value;
   const n = Number.parseInt(hex, 16);
@@ -54,11 +72,7 @@ export function parseRichText(input: string): RichTextRun[] {
     if (open.length === 0) {
       return undefined;
     }
-    const merged: Record<string, string> = {};
-    for (const entry of open) {
-      Object.assign(merged, entry.style);
-    }
-    return merged;
+    return mergeStyles(open.map((entry) => entry.style));
   };
 
   const activeTag = (): string | undefined => {

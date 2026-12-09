@@ -1,4 +1,4 @@
-sparkdown [0..218]
+sparkdown [0..212]
  ├─ Scene [0..11]
  │   ├─ Scene_begin [0..6]
  │   │   ├─ Scene_begin_c1 0
@@ -14,332 +14,350 @@ sparkdown [0..218]
  │   │       └─ SceneWithoutParametersDeclaration_c2 11
  │   └─ Scene_end 11
  ├─ Newline [11..12]: "\n"
- ├─ ImplicitAction [12..30]
+ ├─ ImplicitAction [12..28]
  │   ├─ ImplicitAction_begin [12..14]
  │   │   └─ ImplicitAction_begin_c1 [12..14]
  │   │       └─ OptionalWhitespace [12..14]: "  "
- │   ├─ ImplicitAction_content [14..30]
- │   │   └─ ActionLineEnd [14..30]
+ │   ├─ ImplicitAction_content [14..28]
+ │   │   └─ ActionLineEnd [14..28]
  │   │       ├─ ActionLineEnd_begin 14
  │   │       │   └─ ActionLineEnd_begin_c1 14
  │   │       │       └─ OptionalWhitespace 14
- │   │       ├─ ActionLineEnd_content [14..30]
- │   │       │   └─ TextChunk [14..30]
+ │   │       ├─ ActionLineEnd_content [14..28]
+ │   │       │   └─ TextChunk [14..28]
  │   │       │       ├─ TextChunk_begin 14
- │   │       │       ├─ TextChunk_content [14..30]
+ │   │       │       ├─ TextChunk_content [14..28]
  │   │       │       │   ├─ Word [14..16]: "Go"
  │   │       │       │   ├─ Space [16..17]: " "
- │   │       │       │   ├─ Bold [17..25]
- │   │       │       │   │   ├─ Bold_c1 [17..19]
- │   │       │       │   │   │   └─ SpanOpenMark [17..19]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [17..19]: "**"
- │   │       │       │   │   ├─ Bold_c2 [19..23]
- │   │       │       │   │   │   └─ Word [19..23]: "bold"
- │   │       │       │   │   └─ Bold_c3 [23..25]
- │   │       │       │   │       └─ SpanCloseMark [23..25]
- │   │       │       │   │           └─ SpanCloseMark_c1 [23..25]: "**"
- │   │       │       │   ├─ Space [25..26]: " "
- │   │       │       │   ├─ Word [26..29]: "now"
- │   │       │       │   └─ Punctuation [29..30]: "."
- │   │       │       └─ TextChunk_end 30
- │   │       └─ ActionLineEnd_end 30
- │   └─ ImplicitAction_end 30
- ├─ Newline [30..31]: "\n"
- ├─ ImplicitAction [31..49]
- │   ├─ ImplicitAction_begin [31..33]
- │   │   └─ ImplicitAction_begin_c1 [31..33]
- │   │       └─ OptionalWhitespace [31..33]: "  "
- │   ├─ ImplicitAction_content [33..49]
- │   │   └─ ActionLineEnd [33..49]
- │   │       ├─ ActionLineEnd_begin 33
- │   │       │   └─ ActionLineEnd_begin_c1 33
- │   │       │       └─ OptionalWhitespace 33
- │   │       ├─ ActionLineEnd_content [33..49]
- │   │       │   └─ TextChunk [33..49]
- │   │       │       ├─ TextChunk_begin 33
- │   │       │       ├─ TextChunk_content [33..49]
- │   │       │       │   ├─ Word [33..35]: "Go"
- │   │       │       │   ├─ Space [35..36]: " "
- │   │       │       │   ├─ Italic [36..44]
- │   │       │       │   │   ├─ Italic_c1 [36..37]
- │   │       │       │   │   │   └─ SpanOpenMark [36..37]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [36..37]: "*"
- │   │       │       │   │   ├─ Italic_c2 [37..43]
- │   │       │       │   │   │   └─ Word [37..43]: "italic"
- │   │       │       │   │   └─ Italic_c3 [43..44]
- │   │       │       │   │       └─ SpanCloseMark [43..44]
- │   │       │       │   │           └─ SpanCloseMark_c1 [43..44]: "*"
- │   │       │       │   ├─ Space [44..45]: " "
- │   │       │       │   ├─ Word [45..48]: "now"
- │   │       │       │   └─ Punctuation [48..49]: "."
- │   │       │       └─ TextChunk_end 49
- │   │       └─ ActionLineEnd_end 49
- │   └─ ImplicitAction_end 49
- ├─ Newline [49..50]: "\n"
- ├─ ImplicitAction [50..70]
- │   ├─ ImplicitAction_begin [50..52]
- │   │   └─ ImplicitAction_begin_c1 [50..52]
- │   │       └─ OptionalWhitespace [50..52]: "  "
- │   ├─ ImplicitAction_content [52..70]
- │   │   └─ ActionLineEnd [52..70]
- │   │       ├─ ActionLineEnd_begin 52
- │   │       │   └─ ActionLineEnd_begin_c1 52
- │   │       │       └─ OptionalWhitespace 52
- │   │       ├─ ActionLineEnd_content [52..70]
- │   │       │   └─ TextChunk [52..70]
- │   │       │       ├─ TextChunk_begin 52
- │   │       │       ├─ TextChunk_content [52..70]
- │   │       │       │   ├─ Word [52..54]: "Go"
- │   │       │       │   ├─ Space [54..55]: " "
- │   │       │       │   ├─ Bold [55..65]
- │   │       │       │   │   ├─ Bold_c1 [55..57]
- │   │       │       │   │   │   └─ SpanOpenMark [55..57]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [55..57]: "**"
- │   │       │       │   │   ├─ Bold_c2 [57..63]
- │   │       │       │   │   │   └─ Italic [57..63]
- │   │       │       │   │   │       ├─ Italic_c1 [57..58]
- │   │       │       │   │   │       │   └─ SpanOpenMark [57..58]
- │   │       │       │   │   │       │       └─ SpanOpenMark_c1 [57..58]: "*"
- │   │       │       │   │   │       ├─ Italic_c2 [58..62]
- │   │       │       │   │   │       │   └─ Word [58..62]: "both"
- │   │       │       │   │   │       └─ Italic_c3 [62..63]
- │   │       │       │   │   │           └─ SpanCloseMark [62..63]
- │   │       │       │   │   │               └─ SpanCloseMark_c1 [62..63]: "*"
- │   │       │       │   │   └─ Bold_c3 [63..65]
- │   │       │       │   │       └─ SpanCloseMark [63..65]
- │   │       │       │   │           └─ SpanCloseMark_c1 [63..65]: "**"
- │   │       │       │   ├─ Space [65..66]: " "
- │   │       │       │   ├─ Word [66..69]: "now"
- │   │       │       │   └─ Punctuation [69..70]: "."
- │   │       │       └─ TextChunk_end 70
- │   │       └─ ActionLineEnd_end 70
- │   └─ ImplicitAction_end 70
- ├─ Newline [70..71]: "\n"
- ├─ ImplicitAction [71..94]
- │   ├─ ImplicitAction_begin [71..73]
- │   │   └─ ImplicitAction_begin_c1 [71..73]
- │   │       └─ OptionalWhitespace [71..73]: "  "
- │   ├─ ImplicitAction_content [73..94]
- │   │   └─ ActionLineEnd [73..94]
- │   │       ├─ ActionLineEnd_begin 73
- │   │       │   └─ ActionLineEnd_begin_c1 73
- │   │       │       └─ OptionalWhitespace 73
- │   │       ├─ ActionLineEnd_content [73..94]
- │   │       │   └─ TextChunk [73..94]
- │   │       │       ├─ TextChunk_begin 73
- │   │       │       ├─ TextChunk_content [73..94]
- │   │       │       │   ├─ Word [73..75]: "Go"
- │   │       │       │   ├─ Space [75..76]: " "
- │   │       │       │   ├─ Underline [76..89]
- │   │       │       │   │   ├─ Underline_c1 [76..78]
- │   │       │       │   │   │   └─ SpanOpenMark [76..78]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [76..78]: "__"
- │   │       │       │   │   ├─ Underline_c2 [78..87]
- │   │       │       │   │   │   └─ Word [78..87]: "underline"
- │   │       │       │   │   └─ Underline_c3 [87..89]
- │   │       │       │   │       └─ SpanCloseMark [87..89]
- │   │       │       │   │           └─ SpanCloseMark_c1 [87..89]: "__"
- │   │       │       │   ├─ Space [89..90]: " "
- │   │       │       │   ├─ Word [90..93]: "now"
- │   │       │       │   └─ Punctuation [93..94]: "."
- │   │       │       └─ TextChunk_end 94
- │   │       └─ ActionLineEnd_end 94
- │   └─ ImplicitAction_end 94
- ├─ Newline [94..95]: "\n"
- ├─ ImplicitAction [95..110]
- │   ├─ ImplicitAction_begin [95..97]
- │   │   └─ ImplicitAction_begin_c1 [95..97]
- │   │       └─ OptionalWhitespace [95..97]: "  "
- │   ├─ ImplicitAction_content [97..110]
- │   │   └─ ActionLineEnd [97..110]
- │   │       ├─ ActionLineEnd_begin 97
- │   │       │   └─ ActionLineEnd_begin_c1 97
- │   │       │       └─ OptionalWhitespace 97
- │   │       ├─ ActionLineEnd_content [97..110]
- │   │       │   └─ TextChunk [97..110]
- │   │       │       ├─ TextChunk_begin 97
- │   │       │       ├─ TextChunk_content [97..110]
- │   │       │       │   ├─ Word [97..99]: "Go"
- │   │       │       │   ├─ Space [99..100]: " "
- │   │       │       │   ├─ Raw [100..105]
- │   │       │       │   │   ├─ Raw_c1 [100..101]
- │   │       │       │   │   │   └─ SpanOpenMark [100..101]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [100..101]: "`"
- │   │       │       │   │   ├─ Raw_c2 [101..104]
- │   │       │       │   │   │   └─ Word [101..104]: "raw"
- │   │       │       │   │   └─ Raw_c3 [104..105]
- │   │       │       │   │       └─ SpanCloseMark [104..105]
- │   │       │       │   │           └─ SpanCloseMark_c1 [104..105]: "`"
- │   │       │       │   ├─ Space [105..106]: " "
- │   │       │       │   ├─ Word [106..109]: "now"
- │   │       │       │   └─ Punctuation [109..110]: "."
- │   │       │       └─ TextChunk_end 110
- │   │       └─ ActionLineEnd_end 110
- │   └─ ImplicitAction_end 110
- ├─ Newline [110..111]: "\n"
- ├─ InlineDialogue [111..145]
- │   ├─ InlineDialogue_begin [111..119]
- │   │   ├─ InlineDialogue_begin_c1 [111..113]
- │   │   │   └─ OptionalWhitespace [111..113]: "  "
- │   │   ├─ InlineDialogue_begin_c2 [113..117]
- │   │   │   └─ DialogueCharacter [113..117]
- │   │   │       ├─ DialogueCharacter_c1 113
- │   │   │       ├─ DialogueCharacter_c2 113
- │   │   │       ├─ DialogueCharacter_c3 113
- │   │   │       ├─ DialogueCharacter_c4 [113..117]
- │   │   │       │   └─ DialogueCharacterName [113..117]
- │   │   │       │       └─ DialogueCharacterName_c1 [113..117]
- │   │   │       │           └─ Word [113..117]: "HERO"
- │   │   │       ├─ DialogueCharacter_c5 117
- │   │   │       ├─ DialogueCharacter_c6 117
- │   │   │       ├─ DialogueCharacter_c7 117
- │   │   │       ├─ DialogueCharacter_c8 117
- │   │   │       ├─ DialogueCharacter_c9 117
- │   │   │       ├─ DialogueCharacter_c10 117
- │   │   │       ├─ DialogueCharacter_c11 117
- │   │   │       ├─ DialogueCharacter_c12 117
- │   │   │       └─ DialogueCharacter_c13 117
- │   │   ├─ InlineDialogue_begin_c3 [117..118]
- │   │   │   └─ ColonSeparator [117..118]: ":"
- │   │   ├─ InlineDialogue_begin_c4 [118..119]
- │   │   │   └─ RequiredWhitespace [118..119]: " "
- │   │   └─ InlineDialogue_begin_c5 119
- │   ├─ InlineDialogue_content [119..145]
- │   │   └─ LineEnd [119..145]
- │   │       ├─ LineEnd_begin 119
- │   │       │   └─ LineEnd_begin_c1 119
- │   │       │       └─ OptionalWhitespace 119
- │   │       ├─ LineEnd_content [119..145]
- │   │       │   └─ TextChunk [119..145]
- │   │       │       ├─ TextChunk_begin 119
- │   │       │       ├─ TextChunk_content [119..145]
- │   │       │       │   ├─ Word [119..121]: "Go"
- │   │       │       │   ├─ Space [121..122]: " "
- │   │       │       │   ├─ Bold [122..130]
- │   │       │       │   │   ├─ Bold_c1 [122..124]
- │   │       │       │   │   │   └─ SpanOpenMark [122..124]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [122..124]: "**"
- │   │       │       │   │   ├─ Bold_c2 [124..128]
- │   │       │       │   │   │   └─ Word [124..128]: "bold"
- │   │       │       │   │   └─ Bold_c3 [128..130]
- │   │       │       │   │       └─ SpanCloseMark [128..130]
- │   │       │       │   │           └─ SpanCloseMark_c1 [128..130]: "**"
- │   │       │       │   ├─ Space [130..131]: " "
- │   │       │       │   ├─ Word [131..134]: "and"
+ │   │       │       │   ├─ Bold [17..23]
+ │   │       │       │   │   ├─ Bold_begin [17..18]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [17..18]
+ │   │       │       │   │   │       └─ SpanOpenMark [17..18]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [17..18]: "*"
+ │   │       │       │   │   ├─ Bold_content [18..22]
+ │   │       │       │   │   │   └─ Word [18..22]: "bold"
+ │   │       │       │   │   └─ Bold_end [22..23]
+ │   │       │       │   │       └─ Bold_end_c1 [22..23]
+ │   │       │       │   │           └─ SpanCloseMark [22..23]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [22..23]: "*"
+ │   │       │       │   ├─ Space [23..24]: " "
+ │   │       │       │   ├─ Word [24..27]: "now"
+ │   │       │       │   └─ Punctuation [27..28]: "."
+ │   │       │       └─ TextChunk_end 28
+ │   │       └─ ActionLineEnd_end 28
+ │   └─ ImplicitAction_end 28
+ ├─ Newline [28..29]: "\n"
+ ├─ ImplicitAction [29..47]
+ │   ├─ ImplicitAction_begin [29..31]
+ │   │   └─ ImplicitAction_begin_c1 [29..31]
+ │   │       └─ OptionalWhitespace [29..31]: "  "
+ │   ├─ ImplicitAction_content [31..47]
+ │   │   └─ ActionLineEnd [31..47]
+ │   │       ├─ ActionLineEnd_begin 31
+ │   │       │   └─ ActionLineEnd_begin_c1 31
+ │   │       │       └─ OptionalWhitespace 31
+ │   │       ├─ ActionLineEnd_content [31..47]
+ │   │       │   └─ TextChunk [31..47]
+ │   │       │       ├─ TextChunk_begin 31
+ │   │       │       ├─ TextChunk_content [31..47]
+ │   │       │       │   ├─ Word [31..33]: "Go"
+ │   │       │       │   ├─ Space [33..34]: " "
+ │   │       │       │   ├─ Italic [34..42]
+ │   │       │       │   │   ├─ Italic_begin [34..35]
+ │   │       │       │   │   │   └─ Italic_begin_c1 [34..35]
+ │   │       │       │   │   │       └─ SpanOpenMark [34..35]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [34..35]: "/"
+ │   │       │       │   │   ├─ Italic_content [35..41]
+ │   │       │       │   │   │   └─ Word [35..41]: "italic"
+ │   │       │       │   │   └─ Italic_end [41..42]
+ │   │       │       │   │       └─ Italic_end_c1 [41..42]
+ │   │       │       │   │           └─ SpanCloseMark [41..42]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [41..42]: "/"
+ │   │       │       │   ├─ Space [42..43]: " "
+ │   │       │       │   ├─ Word [43..46]: "now"
+ │   │       │       │   └─ Punctuation [46..47]: "."
+ │   │       │       └─ TextChunk_end 47
+ │   │       └─ ActionLineEnd_end 47
+ │   └─ ImplicitAction_end 47
+ ├─ Newline [47..48]: "\n"
+ ├─ ImplicitAction [48..66]
+ │   ├─ ImplicitAction_begin [48..50]
+ │   │   └─ ImplicitAction_begin_c1 [48..50]
+ │   │       └─ OptionalWhitespace [48..50]: "  "
+ │   ├─ ImplicitAction_content [50..66]
+ │   │   └─ ActionLineEnd [50..66]
+ │   │       ├─ ActionLineEnd_begin 50
+ │   │       │   └─ ActionLineEnd_begin_c1 50
+ │   │       │       └─ OptionalWhitespace 50
+ │   │       ├─ ActionLineEnd_content [50..66]
+ │   │       │   └─ TextChunk [50..66]
+ │   │       │       ├─ TextChunk_begin 50
+ │   │       │       ├─ TextChunk_content [50..66]
+ │   │       │       │   ├─ Word [50..52]: "Go"
+ │   │       │       │   ├─ Space [52..53]: " "
+ │   │       │       │   ├─ Bold [53..61]
+ │   │       │       │   │   ├─ Bold_begin [53..54]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [53..54]
+ │   │       │       │   │   │       └─ SpanOpenMark [53..54]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [53..54]: "*"
+ │   │       │       │   │   ├─ Bold_content [54..60]
+ │   │       │       │   │   │   └─ Italic [54..60]
+ │   │       │       │   │   │       ├─ Italic_begin [54..55]
+ │   │       │       │   │   │       │   └─ Italic_begin_c1 [54..55]
+ │   │       │       │   │   │       │       └─ SpanOpenMark [54..55]
+ │   │       │       │   │   │       │           └─ SpanOpenMark_c1 [54..55]: "/"
+ │   │       │       │   │   │       ├─ Italic_content [55..59]
+ │   │       │       │   │   │       │   └─ Word [55..59]: "both"
+ │   │       │       │   │   │       └─ Italic_end [59..60]
+ │   │       │       │   │   │           └─ Italic_end_c1 [59..60]
+ │   │       │       │   │   │               └─ SpanCloseMark [59..60]
+ │   │       │       │   │   │                   └─ SpanCloseMark_c1 [59..60]: "/"
+ │   │       │       │   │   └─ Bold_end [60..61]
+ │   │       │       │   │       └─ Bold_end_c1 [60..61]
+ │   │       │       │   │           └─ SpanCloseMark [60..61]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [60..61]: "*"
+ │   │       │       │   ├─ Space [61..62]: " "
+ │   │       │       │   ├─ Word [62..65]: "now"
+ │   │       │       │   └─ Punctuation [65..66]: "."
+ │   │       │       └─ TextChunk_end 66
+ │   │       └─ ActionLineEnd_end 66
+ │   └─ ImplicitAction_end 66
+ ├─ Newline [66..67]: "\n"
+ ├─ ImplicitAction [67..90]
+ │   ├─ ImplicitAction_begin [67..69]
+ │   │   └─ ImplicitAction_begin_c1 [67..69]
+ │   │       └─ OptionalWhitespace [67..69]: "  "
+ │   ├─ ImplicitAction_content [69..90]
+ │   │   └─ ActionLineEnd [69..90]
+ │   │       ├─ ActionLineEnd_begin 69
+ │   │       │   └─ ActionLineEnd_begin_c1 69
+ │   │       │       └─ OptionalWhitespace 69
+ │   │       ├─ ActionLineEnd_content [69..90]
+ │   │       │   └─ TextChunk [69..90]
+ │   │       │       ├─ TextChunk_begin 69
+ │   │       │       ├─ TextChunk_content [69..90]
+ │   │       │       │   ├─ Word [69..71]: "Go"
+ │   │       │       │   ├─ Space [71..72]: " "
+ │   │       │       │   ├─ Underline [72..85]
+ │   │       │       │   │   ├─ Underline_begin [72..74]
+ │   │       │       │   │   │   └─ Underline_begin_c1 [72..74]
+ │   │       │       │   │   │       └─ SpanOpenMark [72..74]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [72..74]: "__"
+ │   │       │       │   │   ├─ Underline_content [74..83]
+ │   │       │       │   │   │   └─ Word [74..83]: "underline"
+ │   │       │       │   │   └─ Underline_end [83..85]
+ │   │       │       │   │       └─ Underline_end_c1 [83..85]
+ │   │       │       │   │           └─ SpanCloseMark [83..85]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [83..85]: "__"
+ │   │       │       │   ├─ Space [85..86]: " "
+ │   │       │       │   ├─ Word [86..89]: "now"
+ │   │       │       │   └─ Punctuation [89..90]: "."
+ │   │       │       └─ TextChunk_end 90
+ │   │       └─ ActionLineEnd_end 90
+ │   └─ ImplicitAction_end 90
+ ├─ Newline [90..91]: "\n"
+ ├─ ImplicitAction [91..106]
+ │   ├─ ImplicitAction_begin [91..93]
+ │   │   └─ ImplicitAction_begin_c1 [91..93]
+ │   │       └─ OptionalWhitespace [91..93]: "  "
+ │   ├─ ImplicitAction_content [93..106]
+ │   │   └─ ActionLineEnd [93..106]
+ │   │       ├─ ActionLineEnd_begin 93
+ │   │       │   └─ ActionLineEnd_begin_c1 93
+ │   │       │       └─ OptionalWhitespace 93
+ │   │       ├─ ActionLineEnd_content [93..106]
+ │   │       │   └─ TextChunk [93..106]
+ │   │       │       ├─ TextChunk_begin 93
+ │   │       │       ├─ TextChunk_content [93..106]
+ │   │       │       │   ├─ Word [93..95]: "Go"
+ │   │       │       │   ├─ Space [95..96]: " "
+ │   │       │       │   ├─ Raw [96..101]
+ │   │       │       │   │   ├─ Raw_c1 [96..97]
+ │   │       │       │   │   │   └─ SpanOpenMark [96..97]
+ │   │       │       │   │   │       └─ SpanOpenMark_c1 [96..97]: "`"
+ │   │       │       │   │   ├─ Raw_c2 [97..100]
+ │   │       │       │   │   │   └─ Word [97..100]: "raw"
+ │   │       │       │   │   └─ Raw_c3 [100..101]
+ │   │       │       │   │       └─ SpanCloseMark [100..101]
+ │   │       │       │   │           └─ SpanCloseMark_c1 [100..101]: "`"
+ │   │       │       │   ├─ Space [101..102]: " "
+ │   │       │       │   ├─ Word [102..105]: "now"
+ │   │       │       │   └─ Punctuation [105..106]: "."
+ │   │       │       └─ TextChunk_end 106
+ │   │       └─ ActionLineEnd_end 106
+ │   └─ ImplicitAction_end 106
+ ├─ Newline [106..107]: "\n"
+ ├─ InlineDialogue [107..139]
+ │   ├─ InlineDialogue_begin [107..115]
+ │   │   ├─ InlineDialogue_begin_c1 [107..109]
+ │   │   │   └─ OptionalWhitespace [107..109]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [109..113]
+ │   │   │   └─ DialogueCharacter [109..113]
+ │   │   │       ├─ DialogueCharacter_c1 109
+ │   │   │       ├─ DialogueCharacter_c2 109
+ │   │   │       ├─ DialogueCharacter_c3 109
+ │   │   │       ├─ DialogueCharacter_c4 [109..113]
+ │   │   │       │   └─ DialogueCharacterName [109..113]
+ │   │   │       │       └─ DialogueCharacterName_c1 [109..113]
+ │   │   │       │           └─ Word [109..113]: "HERO"
+ │   │   │       ├─ DialogueCharacter_c5 113
+ │   │   │       ├─ DialogueCharacter_c6 113
+ │   │   │       ├─ DialogueCharacter_c7 113
+ │   │   │       ├─ DialogueCharacter_c8 113
+ │   │   │       ├─ DialogueCharacter_c9 113
+ │   │   │       ├─ DialogueCharacter_c10 113
+ │   │   │       ├─ DialogueCharacter_c11 113
+ │   │   │       ├─ DialogueCharacter_c12 113
+ │   │   │       └─ DialogueCharacter_c13 113
+ │   │   ├─ InlineDialogue_begin_c3 [113..114]
+ │   │   │   └─ ColonSeparator [113..114]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [114..115]
+ │   │   │   └─ RequiredWhitespace [114..115]: " "
+ │   │   └─ InlineDialogue_begin_c5 115
+ │   ├─ InlineDialogue_content [115..139]
+ │   │   └─ LineEnd [115..139]
+ │   │       ├─ LineEnd_begin 115
+ │   │       │   └─ LineEnd_begin_c1 115
+ │   │       │       └─ OptionalWhitespace 115
+ │   │       ├─ LineEnd_content [115..139]
+ │   │       │   └─ TextChunk [115..139]
+ │   │       │       ├─ TextChunk_begin 115
+ │   │       │       ├─ TextChunk_content [115..139]
+ │   │       │       │   ├─ Word [115..117]: "Go"
+ │   │       │       │   ├─ Space [117..118]: " "
+ │   │       │       │   ├─ Bold [118..124]
+ │   │       │       │   │   ├─ Bold_begin [118..119]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [118..119]
+ │   │       │       │   │   │       └─ SpanOpenMark [118..119]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [118..119]: "*"
+ │   │       │       │   │   ├─ Bold_content [119..123]
+ │   │       │       │   │   │   └─ Word [119..123]: "bold"
+ │   │       │       │   │   └─ Bold_end [123..124]
+ │   │       │       │   │       └─ Bold_end_c1 [123..124]
+ │   │       │       │   │           └─ SpanCloseMark [123..124]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [123..124]: "*"
+ │   │       │       │   ├─ Space [124..125]: " "
+ │   │       │       │   ├─ Word [125..128]: "and"
+ │   │       │       │   ├─ Space [128..129]: " "
+ │   │       │       │   ├─ Raw [129..134]
+ │   │       │       │   │   ├─ Raw_c1 [129..130]
+ │   │       │       │   │   │   └─ SpanOpenMark [129..130]
+ │   │       │       │   │   │       └─ SpanOpenMark_c1 [129..130]: "`"
+ │   │       │       │   │   ├─ Raw_c2 [130..133]
+ │   │       │       │   │   │   └─ Word [130..133]: "raw"
+ │   │       │       │   │   └─ Raw_c3 [133..134]
+ │   │       │       │   │       └─ SpanCloseMark [133..134]
+ │   │       │       │   │           └─ SpanCloseMark_c1 [133..134]: "`"
  │   │       │       │   ├─ Space [134..135]: " "
- │   │       │       │   ├─ Raw [135..140]
- │   │       │       │   │   ├─ Raw_c1 [135..136]
- │   │       │       │   │   │   └─ SpanOpenMark [135..136]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [135..136]: "`"
- │   │       │       │   │   ├─ Raw_c2 [136..139]
- │   │       │       │   │   │   └─ Word [136..139]: "raw"
- │   │       │       │   │   └─ Raw_c3 [139..140]
- │   │       │       │   │       └─ SpanCloseMark [139..140]
- │   │       │       │   │           └─ SpanCloseMark_c1 [139..140]: "`"
- │   │       │       │   ├─ Space [140..141]: " "
- │   │       │       │   ├─ Word [141..144]: "now"
- │   │       │       │   └─ Punctuation [144..145]: "."
- │   │       │       └─ TextChunk_end 145
- │   │       └─ LineEnd_end 145
- │   └─ InlineDialogue_end 145
- ├─ Newline [145..146]: "\n"
- ├─ BlockDialogue [146..193]
- │   ├─ BlockDialogue_begin [146..153]
- │   │   ├─ BlockDialogue_begin_c3 [146..148]
- │   │   │   └─ OptionalWhitespace [146..148]: "  "
- │   │   ├─ BlockDialogue_begin_c4 [148..152]
- │   │   │   └─ DialogueCharacter [148..152]
- │   │   │       ├─ DialogueCharacter_c1 148
- │   │   │       ├─ DialogueCharacter_c2 148
- │   │   │       ├─ DialogueCharacter_c3 148
- │   │   │       ├─ DialogueCharacter_c4 [148..152]
- │   │   │       │   └─ DialogueCharacterName [148..152]
- │   │   │       │       └─ DialogueCharacterName_c1 [148..152]
- │   │   │       │           └─ Word [148..152]: "HERO"
- │   │   │       ├─ DialogueCharacter_c5 152
- │   │   │       ├─ DialogueCharacter_c6 152
- │   │   │       ├─ DialogueCharacter_c7 152
- │   │   │       ├─ DialogueCharacter_c8 152
- │   │   │       ├─ DialogueCharacter_c9 152
- │   │   │       ├─ DialogueCharacter_c10 152
- │   │   │       ├─ DialogueCharacter_c11 152
- │   │   │       ├─ DialogueCharacter_c12 152
- │   │   │       └─ DialogueCharacter_c13 152
- │   │   ├─ BlockDialogue_begin_c5 [152..153]
- │   │   │   └─ ColonSeparator [152..153]: ":"
- │   │   └─ BlockDialogue_begin_c6 153
- │   ├─ BlockDialogue_content [153..193]
- │   │   ├─ Newline [153..154]: "\n"
- │   │   ├─ BlockLineContinue [154..192]
- │   │   │   ├─ BlockLineContinue_begin [154..158]
- │   │   │   │   ├─ BlockLineContinue_begin_c1 [154..158]
- │   │   │   │   │   └─ OptionalWhitespace [154..158]: "    "
- │   │   │   │   └─ BlockLineContinue_begin_c2 158
- │   │   │   ├─ BlockLineContinue_content [158..192]
- │   │   │   │   └─ TextChunk [158..192]
- │   │   │   │       ├─ TextChunk_begin 158
- │   │   │   │       ├─ TextChunk_content [158..192]
- │   │   │   │       │   ├─ Word [158..160]: "Go"
- │   │   │   │       │   ├─ Space [160..161]: " "
- │   │   │   │       │   ├─ Italic [161..169]
- │   │   │   │       │   │   ├─ Italic_c1 [161..162]
- │   │   │   │       │   │   │   └─ SpanOpenMark [161..162]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [161..162]: "*"
- │   │   │   │       │   │   ├─ Italic_c2 [162..168]
- │   │   │   │       │   │   │   └─ Word [162..168]: "italic"
- │   │   │   │       │   │   └─ Italic_c3 [168..169]
- │   │   │   │       │   │       └─ SpanCloseMark [168..169]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [168..169]: "*"
- │   │   │   │       │   ├─ Space [169..170]: " "
- │   │   │   │       │   ├─ Word [170..173]: "and"
- │   │   │   │       │   ├─ Space [173..174]: " "
- │   │   │   │       │   ├─ Underline [174..187]
- │   │   │   │       │   │   ├─ Underline_c1 [174..176]
- │   │   │   │       │   │   │   └─ SpanOpenMark [174..176]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [174..176]: "__"
- │   │   │   │       │   │   ├─ Underline_c2 [176..185]
- │   │   │   │       │   │   │   └─ Word [176..185]: "underline"
- │   │   │   │       │   │   └─ Underline_c3 [185..187]
- │   │   │   │       │   │       └─ SpanCloseMark [185..187]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [185..187]: "__"
- │   │   │   │       │   ├─ Space [187..188]: " "
- │   │   │   │       │   ├─ Word [188..191]: "now"
- │   │   │   │       │   └─ Punctuation [191..192]: "."
- │   │   │   │       └─ TextChunk_end 192
- │   │   │   └─ BlockLineContinue_end 192
- │   │   │       └─ BlockLineContinue_end_c1 192
- │   │   └─ Newline [192..193]: "\n"
- │   └─ BlockDialogue_end 193
- ├─ ImplicitAction [193..213]
- │   ├─ ImplicitAction_begin [193..195]
- │   │   └─ ImplicitAction_begin_c1 [193..195]
- │   │       └─ OptionalWhitespace [193..195]: "  "
- │   ├─ ImplicitAction_content [195..213]
- │   │   └─ ActionLineEnd [195..213]
- │   │       ├─ ActionLineEnd_begin 195
- │   │       │   └─ ActionLineEnd_begin_c1 195
- │   │       │       └─ OptionalWhitespace 195
- │   │       ├─ ActionLineEnd_content [195..213]
- │   │       │   └─ TextChunk [195..213]
- │   │       │       ├─ TextChunk_begin 195
- │   │       │       ├─ TextChunk_content [195..213]
- │   │       │       │   ├─ Word [195..197]: "Go"
- │   │       │       │   ├─ Space [197..198]: " "
- │   │       │       │   ├─ Centered [198..208]
- │   │       │       │   │   ├─ Centered_c1 [198..199]
- │   │       │       │   │   │   └─ SpanOpenMark [198..199]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [198..199]: "^"
- │   │       │       │   │   ├─ Centered_c2 [199..207]
- │   │       │       │   │   │   └─ Word [199..207]: "centered"
- │   │       │       │   │   └─ Centered_c3 [207..208]
- │   │       │       │   │       └─ SpanCloseMark [207..208]
- │   │       │       │   │           └─ SpanCloseMark_c1 [207..208]: "^"
- │   │       │       │   ├─ Space [208..209]: " "
- │   │       │       │   ├─ Word [209..212]: "now"
- │   │       │       │   └─ Punctuation [212..213]: "."
- │   │       │       └─ TextChunk_end 213
- │   │       └─ ActionLineEnd_end 213
- │   └─ ImplicitAction_end 213
- ├─ Newline [213..214]: "\n"
- ├─ LuauEndKeyword [214..217]: "end"
- └─ Newline [217..218]: "\n"
+ │   │       │       │   ├─ Word [135..138]: "now"
+ │   │       │       │   └─ Punctuation [138..139]: "."
+ │   │       │       └─ TextChunk_end 139
+ │   │       └─ LineEnd_end 139
+ │   └─ InlineDialogue_end 139
+ ├─ Newline [139..140]: "\n"
+ ├─ BlockDialogue [140..187]
+ │   ├─ BlockDialogue_begin [140..147]
+ │   │   ├─ BlockDialogue_begin_c3 [140..142]
+ │   │   │   └─ OptionalWhitespace [140..142]: "  "
+ │   │   ├─ BlockDialogue_begin_c4 [142..146]
+ │   │   │   └─ DialogueCharacter [142..146]
+ │   │   │       ├─ DialogueCharacter_c1 142
+ │   │   │       ├─ DialogueCharacter_c2 142
+ │   │   │       ├─ DialogueCharacter_c3 142
+ │   │   │       ├─ DialogueCharacter_c4 [142..146]
+ │   │   │       │   └─ DialogueCharacterName [142..146]
+ │   │   │       │       └─ DialogueCharacterName_c1 [142..146]
+ │   │   │       │           └─ Word [142..146]: "HERO"
+ │   │   │       ├─ DialogueCharacter_c5 146
+ │   │   │       ├─ DialogueCharacter_c6 146
+ │   │   │       ├─ DialogueCharacter_c7 146
+ │   │   │       ├─ DialogueCharacter_c8 146
+ │   │   │       ├─ DialogueCharacter_c9 146
+ │   │   │       ├─ DialogueCharacter_c10 146
+ │   │   │       ├─ DialogueCharacter_c11 146
+ │   │   │       ├─ DialogueCharacter_c12 146
+ │   │   │       └─ DialogueCharacter_c13 146
+ │   │   ├─ BlockDialogue_begin_c5 [146..147]
+ │   │   │   └─ ColonSeparator [146..147]: ":"
+ │   │   └─ BlockDialogue_begin_c6 147
+ │   ├─ BlockDialogue_content [147..187]
+ │   │   ├─ Newline [147..148]: "\n"
+ │   │   ├─ BlockLineContinue [148..186]
+ │   │   │   ├─ BlockLineContinue_begin [148..152]
+ │   │   │   │   ├─ BlockLineContinue_begin_c1 [148..152]
+ │   │   │   │   │   └─ OptionalWhitespace [148..152]: "    "
+ │   │   │   │   └─ BlockLineContinue_begin_c2 152
+ │   │   │   ├─ BlockLineContinue_content [152..186]
+ │   │   │   │   └─ TextChunk [152..186]
+ │   │   │   │       ├─ TextChunk_begin 152
+ │   │   │   │       ├─ TextChunk_content [152..186]
+ │   │   │   │       │   ├─ Word [152..154]: "Go"
+ │   │   │   │       │   ├─ Space [154..155]: " "
+ │   │   │   │       │   ├─ Italic [155..163]
+ │   │   │   │       │   │   ├─ Italic_begin [155..156]
+ │   │   │   │       │   │   │   └─ Italic_begin_c1 [155..156]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [155..156]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [155..156]: "/"
+ │   │   │   │       │   │   ├─ Italic_content [156..162]
+ │   │   │   │       │   │   │   └─ Word [156..162]: "italic"
+ │   │   │   │       │   │   └─ Italic_end [162..163]
+ │   │   │   │       │   │       └─ Italic_end_c1 [162..163]
+ │   │   │   │       │   │           └─ SpanCloseMark [162..163]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [162..163]: "/"
+ │   │   │   │       │   ├─ Space [163..164]: " "
+ │   │   │   │       │   ├─ Word [164..167]: "and"
+ │   │   │   │       │   ├─ Space [167..168]: " "
+ │   │   │   │       │   ├─ Underline [168..181]
+ │   │   │   │       │   │   ├─ Underline_begin [168..170]
+ │   │   │   │       │   │   │   └─ Underline_begin_c1 [168..170]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [168..170]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [168..170]: "__"
+ │   │   │   │       │   │   ├─ Underline_content [170..179]
+ │   │   │   │       │   │   │   └─ Word [170..179]: "underline"
+ │   │   │   │       │   │   └─ Underline_end [179..181]
+ │   │   │   │       │   │       └─ Underline_end_c1 [179..181]
+ │   │   │   │       │   │           └─ SpanCloseMark [179..181]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [179..181]: "__"
+ │   │   │   │       │   ├─ Space [181..182]: " "
+ │   │   │   │       │   ├─ Word [182..185]: "now"
+ │   │   │   │       │   └─ Punctuation [185..186]: "."
+ │   │   │   │       └─ TextChunk_end 186
+ │   │   │   └─ BlockLineContinue_end 186
+ │   │   │       └─ BlockLineContinue_end_c1 186
+ │   │   └─ Newline [186..187]: "\n"
+ │   └─ BlockDialogue_end 187
+ ├─ ImplicitAction [187..207]
+ │   ├─ ImplicitAction_begin [187..189]
+ │   │   └─ ImplicitAction_begin_c1 [187..189]
+ │   │       └─ OptionalWhitespace [187..189]: "  "
+ │   ├─ ImplicitAction_content [189..207]
+ │   │   └─ ActionLineEnd [189..207]
+ │   │       ├─ ActionLineEnd_begin 189
+ │   │       │   └─ ActionLineEnd_begin_c1 189
+ │   │       │       └─ OptionalWhitespace 189
+ │   │       ├─ ActionLineEnd_content [189..207]
+ │   │       │   └─ TextChunk [189..207]
+ │   │       │       ├─ TextChunk_begin 189
+ │   │       │       ├─ TextChunk_content [189..207]
+ │   │       │       │   ├─ Word [189..191]: "Go"
+ │   │       │       │   ├─ Space [191..192]: " "
+ │   │       │       │   ├─ Centered [192..202]
+ │   │       │       │   │   ├─ Centered_begin [192..193]
+ │   │       │       │   │   │   └─ Centered_begin_c1 [192..193]
+ │   │       │       │   │   │       └─ SpanOpenMark [192..193]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [192..193]: "^"
+ │   │       │       │   │   ├─ Centered_content [193..201]
+ │   │       │       │   │   │   └─ Word [193..201]: "centered"
+ │   │       │       │   │   └─ Centered_end [201..202]
+ │   │       │       │   │       └─ Centered_end_c1 [201..202]
+ │   │       │       │   │           └─ SpanCloseMark [201..202]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [201..202]: "^"
+ │   │       │       │   ├─ Space [202..203]: " "
+ │   │       │       │   ├─ Word [203..206]: "now"
+ │   │       │       │   └─ Punctuation [206..207]: "."
+ │   │       │       └─ TextChunk_end 207
+ │   │       └─ ActionLineEnd_end 207
+ │   └─ ImplicitAction_end 207
+ ├─ Newline [207..208]: "\n"
+ ├─ LuauEndKeyword [208..211]: "end"
+ └─ Newline [211..212]: "\n"
