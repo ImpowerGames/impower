@@ -56,13 +56,45 @@ export class CorpusStory {
   protected _menu: readonly ChoiceRecord[] | null = [];
 
   protected _playedOutsideItsTest = false;
+  protected readonly _edits = new Map<string, Files>();
+  protected readonly _stored = new Map<string, string>();
 
   constructor(
     program: CaseProgram,
     readonly sources: Files,
     protected readonly _ownerRunning: () => boolean = () => true,
+    protected readonly _onEdit: (name: string, files: Files) => void = () => {},
   ) {
-    this._player = new CasePlayer(program);
+    this._player = new CasePlayer(program, this._stored);
+  }
+
+  get edits(): ReadonlyMap<string, Files> {
+    return this._edits;
+  }
+
+  get storedSaves(): Files {
+    return this._stored;
+  }
+
+  perform<Op extends StepOp>(step: StepOf<Op>): RecordOf<Op> {
+    const record = this.play(step);
+    this.moved();
+    return record;
+  }
+
+  edit(files: Files): RecordOf<"setProgram"> {
+    const name = `edit-${this._edits.size + 1}`;
+    this._edits.set(name, files);
+    this._onEdit(name, files);
+    return this.perform({ op: "setProgram", edit: name });
+  }
+
+  store(name: string, save: string): string {
+    if (this._stored.has(name) || this._steps.some((step) => step.op === "toSave" && step.as === name)) {
+      throw new Error(`The story already stores a save named ${name}, or a toSave step took that name.`);
+    }
+    this._stored.set(name, save);
+    return name;
   }
 
   get playedOutsideItsTest(): boolean {

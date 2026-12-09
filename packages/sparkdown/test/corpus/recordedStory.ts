@@ -148,10 +148,16 @@ export const recordedStory = (
   context: RecordingContext,
   recorder: CaseRecorder | null = requestedRecorder,
 ): RecordedStory => {
-  const program = new CaseProgram(
-    new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
+  const externals = (files: Files): Files =>
+    new Map([...files].map(([path, text]) => [path, withTestExternals(text)]));
+  const edits = new Map<string, Files>();
+  const program = new CaseProgram(externals(sources), edits);
+  const story = new CorpusStory(
+    program,
+    sources,
+    () => getCurrentTest() === context.task,
+    (name, files) => edits.set(name, externals(files)),
   );
-  const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
   recorder?.track(context, story, layer);
   return { story, program };
 };

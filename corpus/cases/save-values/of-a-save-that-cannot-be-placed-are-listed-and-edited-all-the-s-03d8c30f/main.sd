@@ -1,0 +1,12 @@
+store seen = 0
+
+scene start
+  -> inside
+end
+
+scene inside
+  local x = 1
+  local t = { a = 2 }
+  First {x} {t.a}.
+  Second {x} {t.a}.
+end
