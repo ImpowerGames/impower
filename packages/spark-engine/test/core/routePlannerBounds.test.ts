@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import {
   DEFAULT_MAX_STEPS,
+  faithfulBudget,
   lastSearchStats,
   planRoute,
 } from "@impower/sparkdown/src/compiler/utils/planRoute";
@@ -150,6 +151,28 @@ describe("a budget of N permits N, not N minus one", () => {
       maxNodes: 0,
     });
     expect(route).toBeNull();
+  }, 120_000);
+
+  test.each([
+    ["the faithful search", false],
+    ["the fallback search", true],
+  ])("%s with one step reaches no instruction it ran past that step", (_name, fallback) => {
+    const program = compileSrc("scene start\n  Hello.\n  Goodbye.\nend\n");
+    const first = newGame(program).vm.run({ steps: 1, recordExecuted: true }).executed[0]!;
+    const saved = faithfulBudget.nodes;
+    if (fallback) {
+      faithfulBudget.nodes = 0;
+    }
+    try {
+      const route = planRoute(newGame(program).vm, program.chunks!, "start", first, {
+        stayWithinKnot: true,
+        maxSteps: 1,
+      });
+      expect(route).toBeNull();
+      expect(lastSearchStats.endReason).toBe("max-steps");
+    } finally {
+      faithfulBudget.nodes = saved;
+    }
   }, 120_000);
 });
 

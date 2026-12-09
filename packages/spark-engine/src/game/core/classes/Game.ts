@@ -988,6 +988,7 @@ export class Game<T extends M = {}> {
     }
     this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
     this._storyEnded = null;
+    this._storyEndedAt = null;
     this.noteChangedFlows(before, program);
     this._positions = storyPositions(this._vm, chunks);
     this.hookDirectStoryRuns(this._vm.story);
@@ -2204,6 +2205,7 @@ export class Game<T extends M = {}> {
     }
     this._vm.end();
     this._storyEnded = "error";
+    this._storyEndedAt = null;
     this.endTargetWatch();
     this.checkpoint();
     this._simulation = "success";
@@ -3541,6 +3543,7 @@ export class Game<T extends M = {}> {
 
   protected restoreSavedStory(saveData: SaveData): void {
     this._storyEnded = Game.savedEnding(saveData);
+    this._storyEndedAt = null;
     this._savedErrorEnding = Game.savedErrorEnding(saveData);
     if (saveData.simulatedFrom) {
       this._simulation = "success";
@@ -3589,6 +3592,7 @@ export class Game<T extends M = {}> {
     this.reportDiagnostics(diagnostics);
     this.loseTargetWatch();
     this._storyEnded = null;
+    this._storyEndedAt = null;
   }
 
   protected discardOpenStoryLine() {

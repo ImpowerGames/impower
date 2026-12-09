@@ -288,7 +288,7 @@ const runUntilDecisionOrBranch = (
       }
     }
 
-    const limit = Math.max(1, budget.stepsRemaining);
+    const limit = Math.max(0, budget.stepsRemaining);
     const run = runSearch(vm, {
       steps: limit + 1,
       limit,

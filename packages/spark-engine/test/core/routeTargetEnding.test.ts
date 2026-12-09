@@ -112,4 +112,32 @@ describe("the route search's answer to how the run from a line ends", () => {
   test("a done reached with choices on screen is not an ending", () => {
     expect(routeTo(CHOICES, 3).ending).toBeNull();
   });
+
+  test("a replay from an ended checkpoint names that checkpoint's fin, not a later run's", () => {
+    const program = compile(
+      "scene start\n  & local x = 1\n  fin\nend\n\nscene other\n  & local y = 2\n  fin\nend\n",
+    );
+    const game = new Game({
+      program: program as any,
+      setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
+        fn(...a);
+        return 0;
+      }) as any,
+    } as any);
+    const anyGame = game as any;
+    game.setStartFrom({ file: URI, line: 2 }, "last");
+    const to = anyGame.startAddress as number;
+    const route = Game.planRoute(game.vm, (program as any).chunks, "start", to)!;
+    expect(route).toBeTruthy();
+    game.patchAndSimulateRoute(route);
+    expect(game.routeTargetEnding?.location?.range.start.line).toBe(2);
+    const checkpoint = anyGame._checkpoints.length - 1;
+
+    game.jumpToFlow("other");
+    game.continue();
+    game.replayPlannedRoute(route.steps.length - 1, checkpoint);
+
+    expect(game.routeTargetEnding?.kind).toBe("fin");
+    expect(game.routeTargetEnding?.location?.range.start.line).toBe(2);
+  });
 });

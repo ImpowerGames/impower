@@ -61,6 +61,9 @@ const extendTrail = <T>(
 
 const trailLength = <T>(trail: Trail<T> | null): number => trail?.length ?? 0;
 
+const lastOfTrail = <T>(trail: Trail<T> | null): T | undefined =>
+  trail ? trail.items[trail.count - 1] : undefined;
+
 const flattenTrail = <T>(trail: Trail<T> | null): T[] => {
   const parts: Trail<T>[] = [];
   for (let part = trail; part; part = part.prev) {
@@ -1236,10 +1239,8 @@ const runUntilDecisionOrBranch = (
       if (budget.trace) {
         traceStep(budget.trace, previous);
       }
-      if (
-        stepsEncountered.length === 0 ||
-        previous !== stepsEncountered.at(-1)?.address
-      ) {
+      const last = stepsEncountered.at(-1) ?? lastOfTrail(node.steps);
+      if (previous !== last?.address) {
         seq = extendSeq(seq, previous);
         const again = putBack?.address === previous ? putBack : undefined;
         stepsEncountered.push(
@@ -1284,7 +1285,7 @@ const runUntilDecisionOrBranch = (
     }
 
     const limit = Math.max(
-      1,
+      0,
       work < 0
         ? budget.stepsRemaining
         : Math.min(
