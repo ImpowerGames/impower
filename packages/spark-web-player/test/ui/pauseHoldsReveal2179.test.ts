@@ -355,6 +355,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     page.frame(20);
     await flushMicrotasks(10);
     expect(dialogue(page)).toBe(NEXT);
+    page.frame(20);
     expect(page.revealed()).toBe(1);
     page.frame(100);
     expect(page.revealed()).toBe(2);

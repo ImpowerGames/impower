@@ -510,7 +510,109 @@ function measureReads() {
   };
 }
 
+async function readsAfterFire(text: string) {
+  const reads: string[] = [];
+  let fires = 0;
+  let moved = 0;
+  let firing = false;
+  const note = (name: string) => {
+    if (firing) {
+      reads.push(name);
+    }
+  };
+  const marks = ui._beatMarks;
+  const fired = marks.fired;
+  marks.fired = function (this: unknown, ...args: unknown[]) {
+    fired.apply(this, args);
+    fires += 1;
+    firing = true;
+    setTimeout(() => {
+      firing = false;
+    }, 0);
+  };
+  const applyBeat = ui.applyBeat;
+  ui.applyBeat = function (this: unknown, ...args: unknown[]) {
+    firing = false;
+    return applyBeat.apply(this, args);
+  };
+  const motion = ui._layoutMotion;
+  const measure = motion.measure;
+  motion.measure = function (this: unknown, ...args: unknown[]) {
+    note("LayoutMotion.measure");
+    return measure.apply(this, args);
+  };
+  const play = motion.play;
+  motion.play = function (this: unknown, ...args: unknown[]) {
+    play.apply(this, args);
+    if (motion._motions.size > 0) {
+      moved += 1;
+    }
+  };
+  const proto = Element.prototype;
+  const rect = proto.getBoundingClientRect;
+  const rects = proto.getClientRects;
+  const style = window.getComputedStyle;
+  proto.getBoundingClientRect = function (this: Element) {
+    note("getBoundingClientRect");
+    return rect.call(this);
+  };
+  proto.getClientRects = function (this: Element) {
+    note("getClientRects");
+    return rects.call(this);
+  };
+  window.getComputedStyle = (el: Element, pseudo?: string | null) => {
+    note("getComputedStyle");
+    return style.call(window, el, pseudo);
+  };
+  const getters: [object, string, PropertyDescriptor][] = [];
+  for (const [owner, names] of [
+    [HTMLElement.prototype, ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"]],
+    [proto, ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight", "scrollTop"]],
+  ] as const) {
+    for (const name of names) {
+      const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+      const get = descriptor?.get;
+      if (!descriptor || !get) {
+        continue;
+      }
+      getters.push([owner, name, descriptor]);
+      Object.defineProperty(owner, name, {
+        ...descriptor,
+        get(this: Element) {
+          note(name);
+          return get.call(this);
+        },
+      });
+    }
+  }
+  try {
+    const landed = () =>
+      entriesOf().some((el) => textOf(el) === text && style.call(window, el).visibility === "visible");
+    for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
+      await tick(20);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    marks.fired = fired;
+    ui.applyBeat = applyBeat;
+    motion.measure = measure;
+    motion.play = play;
+    proto.getBoundingClientRect = rect;
+    proto.getClientRects = rects;
+    window.getComputedStyle = style;
+    for (const [owner, name, descriptor] of getters) {
+      Object.defineProperty(owner, name, descriptor);
+    }
+  }
+  const counts: Record<string, number> = {};
+  for (const name of reads) {
+    counts[name] = (counts[name] ?? 0) + 1;
+  }
+  return { fires, moved, reads: counts };
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  readsAfterFire,
   measureReads,
   across,
   streamEntry,
