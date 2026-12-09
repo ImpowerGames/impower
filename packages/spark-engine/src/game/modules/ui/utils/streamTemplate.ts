@@ -5,6 +5,11 @@ import { SPEAKER_TARGETS } from "../../../core/classes/presenters/InteractiveFic
 
 export const streamKey = (layout: string, index: number) => `${layout}/${index}`;
 
+export const streamAt = (key: string): { layout: string; index: number } => {
+  const split = key.lastIndexOf("/");
+  return { layout: key.slice(0, split), index: Number(key.slice(split + 1)) };
+};
+
 export const holdsWords = (events: readonly { text?: string }[] | undefined): boolean =>
   (events ?? []).some((event) => Boolean(event.text?.trim()));
 

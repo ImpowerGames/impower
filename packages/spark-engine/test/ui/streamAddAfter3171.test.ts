@@ -1074,3 +1074,79 @@ SAM [send]: Got it. >
     expect(write?.params.time).toBeGreaterThanOrEqual(1600);
   });
 });
+
+describe("a close joins the entry through the same bookkeeping as any other join (I-3171)", () => {
+  const answer = (h: Harness, messages: any[]) => {
+    for (const message of messages) {
+      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
+    }
+  };
+
+  test("with `clear = run` a close turns the page: the old entries leave, then the entry arrives, then the layout closes", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    const old = rootIdsOf(h, "one");
+    expect(old).toHaveLength(1);
+    await pressHeld(h);
+    const arrivals = () =>
+      h
+        .heldPresence()
+        .filter((message: any) =>
+          message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
+        );
+    const leaves = presenceOf(h, "hide", old);
+    expect(leaves).toHaveLength(1);
+    expect(arrivals()).toEqual([]);
+    expect(presenceOf(h, "hide", [layout])).toEqual([]);
+    answer(h, leaves);
+    await flushMicrotasks(100);
+    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
+    expect(arrivals()).toHaveLength(1);
+    expect(presenceOf(h, "hide", [layout])).toEqual([]);
+    answer(h, arrivals());
+    await flushMicrotasks(100);
+    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
+  });
+
+  test("with `clear = never` a close adds the entry after the shown ones and closes after its arrival", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    const old = rootIdsOf(h, "one");
+    await pressHeld(h);
+    expect(presenceOf(h, "hide", old)).toEqual([]);
+    const arrivals = h
+      .heldPresence()
+      .filter((message: any) =>
+        message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
+      );
+    expect(arrivals).toHaveLength(1);
+    expect(presenceOf(h, "hide", [layout])).toEqual([]);
+    answer(h, arrivals);
+    await flushMicrotasks(100);
+    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
+  });
+});
