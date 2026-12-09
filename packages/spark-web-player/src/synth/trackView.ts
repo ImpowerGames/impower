@@ -43,24 +43,30 @@ export const sampleAt = (values: ArrayLike<number>, position: number) => {
   return a + (b - a) * (at - low);
 };
 
-export function columnExtrema(values: ArrayLike<number>, window: TrackWindow, columns: number) {
+export function columnExtrema(values: ArrayLike<number>, window: TrackWindow, columns: number, positiveOnly = false) {
   const low = new Float32Array(columns);
   const high = new Float32Array(columns);
   const last = values.length - 1;
+  const counts = (value: number) => !positiveOnly || value > 0;
   for (let x = 0; x < columns; x++) {
     const from = window.start + (window.end - window.start) * x / columns;
     const to = window.start + (window.end - window.start) * (x + 1) / columns;
     const first = Math.ceil(from * last);
     const final = Math.floor(to * last);
-    let min = Math.min(sampleAt(values, from), sampleAt(values, to));
-    let max = Math.max(sampleAt(values, from), sampleAt(values, to));
-    for (let i = Math.max(0, first); i <= Math.min(last, final); i++) {
-      const value = values[i] ?? 0;
+    let min = Infinity;
+    let max = -Infinity;
+    const include = (value: number) => {
+      if (!counts(value)) return;
       if (value < min) min = value;
       if (value > max) max = value;
+    };
+    for (const edge of [from, to]) {
+      const at = Math.min(last, Math.max(0, edge * last));
+      if (counts(values[Math.floor(at)] ?? 0) && counts(values[Math.ceil(at)] ?? 0)) include(sampleAt(values, edge));
     }
-    low[x] = min;
-    high[x] = max;
+    for (let i = Math.max(0, first); i <= Math.min(last, final); i++) include(values[i] ?? 0);
+    low[x] = Number.isFinite(min) ? min : NaN;
+    high[x] = Number.isFinite(max) ? max : NaN;
   }
   return { low, high };
 }

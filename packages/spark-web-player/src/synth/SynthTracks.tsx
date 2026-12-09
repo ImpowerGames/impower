@@ -25,6 +25,8 @@ const ZOOM_STEP = 2;
 const PAN_STEP = 0.5;
 const LINE_PIXELS = 16;
 
+const spread = ([a, b]: { x: number; y: number }[]) => Math.max(1, Math.hypot(a!.x - b!.x, a!.y - b!.y));
+
 export function pitchRangeOf(pitch: ArrayLike<number>): PitchRange | undefined {
   let low = Infinity;
   let high = -Infinity;
@@ -78,7 +80,7 @@ function drawTrack(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D,
   context.globalAlpha = 1;
   if (values.length === 0) return;
   const read = track === "pitch" ? (value: number) => (value > 0 ? midiOf(value) + 0.5 : NaN) : (value: number) => value;
-  const { low, high } = columnExtrema(values, window, width);
+  const { low, high } = columnExtrema(values, window, width, track === "pitch");
   context.beginPath();
   let drawing = false;
   for (let x = 0; x < width; x++) {
@@ -163,7 +165,7 @@ export function SynthTracks({
     latest.current.onWindow(value);
   };
   const gesture = useRef<{
-    pointers: Map<number, number>;
+    pointers: Map<number, { x: number; y: number }>;
     origin: TrackWindow;
     anchorX?: number;
     distance?: number;
@@ -196,9 +198,9 @@ export function SynthTracks({
   const restart = () => {
     const state = gesture.current;
     state.origin = latest.current.window;
-    const xs = Array.from(state.pointers.values());
-    state.anchorX = xs.reduce((sum, x) => sum + x, 0) / Math.max(1, xs.length);
-    state.distance = xs.length >= 2 ? Math.max(1, Math.abs(xs[0]! - xs[1]!)) : undefined;
+    const points = Array.from(state.pointers.values());
+    state.anchorX = points.reduce((sum, { x }) => sum + x, 0) / Math.max(1, points.length);
+    state.distance = points.length >= 2 ? spread(points) : undefined;
     const { left, width } = plotBox();
     state.anchor = Math.min(1, Math.max(0, (state.anchorX - left) / width));
   };
@@ -231,7 +233,7 @@ export function SynthTracks({
           if (state.pointers.size === 0 && !event.isPrimary) return;
           if (!(event.target as Element).closest?.(".synth-track-plot")) return;
           if (!zoomed && event.pointerType !== "touch") return;
-          state.pointers.set(event.pointerId, event.clientX);
+          state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
           restart();
           if (zoomed) setPanning(true);
           capturePointer(event.currentTarget, event.pointerId);
@@ -239,12 +241,12 @@ export function SynthTracks({
         onPointerMove={(event) => {
           const state = gesture.current;
           if (!state.pointers.has(event.pointerId)) return;
-          state.pointers.set(event.pointerId, event.clientX);
-          const xs = Array.from(state.pointers.values());
-          const center = xs.reduce((sum, x) => sum + x, 0) / xs.length;
+          state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+          const points = Array.from(state.pointers.values());
+          const center = points.reduce((sum, { x }) => sum + x, 0) / points.length;
           const shift = -(center - (state.anchorX ?? center)) / plotBox().width;
-          if (xs.length >= 2 && state.distance) {
-            const distance = Math.max(1, Math.abs(xs[0]! - xs[1]!));
+          if (points.length >= 2 && state.distance) {
+            const distance = spread(points);
             const pinched = zoomWindow(state.origin, distance / state.distance, state.anchor ?? 0.5);
             change(() => panWindow(pinched, shift));
             if (zoomOf(pinched) > 1 + 1e-9) setPanning(true);

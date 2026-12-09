@@ -166,7 +166,7 @@ export function TryNote({
           }
           if (event.key !== " " && event.key !== "Enter") return;
           event.preventDefault();
-          if (event.repeat) return;
+          if (event.repeat || disabled) return;
           pressed.current.keyboard = event.key;
           mark(key);
           sound(key);

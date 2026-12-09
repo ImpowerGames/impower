@@ -114,6 +114,14 @@ describe("Wave, Volume and Pitch over one time window", () => {
     expect(inside.some((value) => value === 1)).toBe(true);
   });
 
+  it("keeps the positive pitch of a column whose frequency modulation dips below 0 Hz", () => {
+    const pitch = Float32Array.from({ length: 2048 }, (_, index) => (index % 2 ? 231 : -9));
+    const { low, high } = columnExtrema(pitch, FULL_WINDOW, 10, true);
+    expect(Array.from(low)).toEqual(Array(10).fill(231));
+    expect(Array.from(high)).toEqual(Array(10).fill(231));
+    expect(Array.from(columnExtrema(Float32Array.of(0, 0, 0), FULL_WINDOW, 2, true).high).every(Number.isNaN)).toBe(true);
+  });
+
   it("labels three tracks that share the zoom, pans to each bound, keeps the zoom across an edit and resets it for another synth", () => {
     const { query, click, times, show, editor } = mount();
     const rows = Array.from(container!.querySelectorAll(".synth-track"));
@@ -175,7 +183,9 @@ describe("Wave, Volume and Pitch over one time window", () => {
     act(() => { plot.dispatchEvent(pointer("pointerdown", { id: 1, x: 250, kind: "touch" })); });
     act(() => { plot.dispatchEvent(pointer("pointerdown", { id: 2, x: 250, y: 20, kind: "touch" })); });
     act(() => { plots.dispatchEvent(pointer("pointermove", { id: 2, x: 290, y: 20, kind: "touch" })); });
-    expect(query("output").textContent).not.toBe("1×");
+    expect(query("output").textContent).toBe("2.2×");
+    act(() => { plots.dispatchEvent(pointer("pointermove", { id: 2, x: 250, y: 60, kind: "touch" })); });
+    expect(query("output").textContent).toBe("3×");
   });
 });
 
@@ -224,6 +234,13 @@ describe("Try a note", () => {
     const action = query<HTMLButtonElement>(".synth-base-action");
     expect(action.disabled).toBe(true);
     expect(action.title).toBe("Calculated on line 5. Edit it in the script.");
+  });
+
+  it("neither sounds nor highlights a key pressed from the keyboard while inspector audio is muted", () => {
+    const { query, onTryNote } = mount(stateFor("coin", 1, { muted: true }));
+    act(() => { query("button[aria-label='C4']").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    expect(onTryNote).not.toHaveBeenCalled();
+    expect(container!.querySelector(".synth-keys [data-held]")).toBeNull();
   });
 
   it("moves the two-octave range with its arrows and keeps the base note marked", () => {
