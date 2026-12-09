@@ -22,7 +22,7 @@ end
 ${frame ? "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n" : ""}
 layout phone${frame ? " in shell" : ""} {
   stream.feed {
-    dialogue.bubble {
+    template.dialogue.bubble {
       ${body}
     }
   }

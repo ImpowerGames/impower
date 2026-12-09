@@ -31,6 +31,8 @@ export interface PlayerBarProps {
   runRefusal?: string;
   starting?: boolean;
   replayShortcut?: string;
+  previewAudio?: { beat: boolean; inspector: boolean };
+  onPreviewAudio?: (source: "beat" | "inspector", enabled: boolean) => void;
   onRun?: () => void;
   onStop?: () => void;
   onRestart?: () => void;
@@ -249,6 +251,8 @@ export default function PlayerBar({
   runRefusal,
   starting,
   replayShortcut,
+  previewAudio,
+  onPreviewAudio,
   onRun,
   onStop,
   onRestart,
@@ -302,6 +306,15 @@ export default function PlayerBar({
           shortcut={replayShortcut}
           onReplayBeat={onReplayBeat}
         />
+      ) : null}
+      {previewAudio && !state.playing ? (
+        <details class="preview-audio-menu" onPointerDown={stopPointer}>
+          <summary>Audio</summary>
+          <div class="preview-audio-options">
+            <label><input type="checkbox" checked={previewAudio.beat} onChange={(e) => onPreviewAudio?.("beat", e.currentTarget.checked)} />Play beat audio</label>
+            <label><input type="checkbox" checked={previewAudio.inspector} onChange={(e) => onPreviewAudio?.("inspector", e.currentTarget.checked)} />Play inspector audio</label>
+          </div>
+        </details>
       ) : null}
       {controls.skip || debugging ? (
         <div id="transport-items">

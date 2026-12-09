@@ -1,191 +1,78 @@
-import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { applyUpstreamPatches } from "./upstreamPatches";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
-import { runConformanceSource } from "./conformanceTestHarness";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, test } from "vitest";
+import { caseFilesOf, caseFolder, listCases, readCase, writeCase } from "../corpus/caseFiles";
+import { CORPUS_ROOT } from "../corpus/corpusRoot";
+import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
+import {
+  escapedText,
+  UPSTREAM_AREA,
+  UPSTREAM_DIR,
+  UPSTREAM_SKIPS,
+  upstreamCase,
+  upstreamCaseName,
+  upstreamFiles,
+  upstreamLuau,
+} from "./upstreamCorpus";
+import { UPSTREAM_PATCHES } from "./upstreamPatches";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const UPSTREAM_ROOT = join(__dirname, "upstream", "conformance");
+const recording = process.env["SPARKDOWN_CORPUS_RECORD"] === "1";
+const files = upstreamFiles();
+const cased = files.filter((file) => !(file in UPSTREAM_SKIPS));
 
-const SKIP_FILES = new Set([
-  "buffers.luau",
-  "coroutine.luau",
-  "cyield.luau",
-  "vector.luau",
-  "vector_library.luau",
-  "userdata.luau",
-  "udata_direct.luau",
-  "native.luau",
-  "native_integer_spills.luau",
-  "native_integer_regspill.luau",
-  "native_types.luau",
-  "native_userdata.luau",
-  "ndebug_upvalues.luau",
-  "integers.luau",
-  "integers_regspill.luau",
-  "apicalls.luau",
-  "debugger.luau",
-  "coverage.luau",
-  "gc.luau",
-  "safeenv.luau",
-  "iter_fenv.luau",
-  "interrupt.luau",
-  "explicit_type_instantiations.luau",
-  "pcall.luau",
-  "debug.luau",
-  "locals.luau",
-  "classes.luau",
-  "types.luau",
-  "literals.luau",
-  "errors.luau",
-]);
+let vm: LuauVm;
 
-type FileResult = {
-  name: string;
-  status: "ok" | "compile-error" | "runtime-error" | "did-not-reach-ok" | "skipped";
-  errorMessages: string[];
-  warningMessages: string[];
-};
+beforeAll(async () => {
+  vm = await loadOfficialLuauVm();
+});
 
-describe("Luau upstream conformance baseline", () => {
-  test("report baseline pass/fail across upstream conformance suite", () => {
-    if (!existsSync(UPSTREAM_ROOT)) {
-      // eslint-disable-next-line no-console
-      console.log(
-        "[upstream-conformance] upstream/conformance/ not present; re-vendor per upstream/VENDORING.md to enable this baseline. Skipping.",
-      );
-      return;
+describe("the vendored upstream Luau conformance files", () => {
+  test("are each a corpus case of the Luau layer, or a skip that names the feature Sparkdown lacks", () => {
+    expect(Object.keys(UPSTREAM_SKIPS).filter((file) => !files.includes(file))).toEqual([]);
+    for (const reason of Object.values(UPSTREAM_SKIPS)) {
+      expect(reason).toMatch(/^Sparkdown has no /);
     }
-
-    const files = readdirSync(UPSTREAM_ROOT)
-      .filter((f) => f.endsWith(".luau"))
-      .sort();
-
-    const results: FileResult[] = [];
-    for (const f of files) {
-      if (SKIP_FILES.has(f)) {
-        results.push({
-          name: f,
-          status: "skipped",
-          errorMessages: [],
-          warningMessages: [],
-        });
+    for (const file of files) {
+      const ref = { area: UPSTREAM_AREA, name: upstreamCaseName(file) };
+      if (file in UPSTREAM_SKIPS) {
+        expect(existsSync(caseFolder(CORPUS_ROOT, ref)), `${file} is skipped and has a case`).toBe(false);
         continue;
       }
-
-      const source = applyUpstreamPatches(
-        f,
-        readFileSync(join(UPSTREAM_ROOT, f), "utf8"),
-      );
-      let outcome: FileResult;
-      try {
-        const r = runConformanceSource(source, undefined, f);
-        let status: FileResult["status"];
-        if (r.errorMessages.length > 0) {
-          const first = r.errorMessages[0]!;
-          status =
-            /^RUNTIME (ERROR|WARNING)/.test(first) ||
-            first.startsWith("[harness threw]")
-              ? "runtime-error"
-              : "compile-error";
-        } else if (!r.returnedOK) {
-          status = "did-not-reach-ok";
-        } else {
-          status = "ok";
-        }
-        outcome = {
-          name: f,
-          status,
-          errorMessages: r.errorMessages,
-          warningMessages: r.warningMessages,
-        };
-      } catch (e) {
-        outcome = {
-          name: f,
-          status: "runtime-error",
-          errorMessages: [
-            `[harness threw] ${(e as Error)?.message ?? String(e)}`,
-          ],
-          warningMessages: [],
-        };
+      const wanted = upstreamCase(file);
+      if (recording && !existsSync(caseFolder(CORPUS_ROOT, ref))) {
+        writeCase(CORPUS_ROOT, wanted);
       }
-      results.push(outcome);
+      expect(caseFilesOf(readCase(CORPUS_ROOT, ref)), `the case of ${file}`).toEqual(caseFilesOf(wanted));
     }
-
-    const tally = {
-      ok: 0,
-      "compile-error": 0,
-      "runtime-error": 0,
-      "did-not-reach-ok": 0,
-      skipped: 0,
-    };
-    for (const r of results) tally[r.status]++;
-
-    const lines: string[] = [];
-    lines.push("=== Luau upstream conformance baseline ===");
-    lines.push(`total fixtures: ${results.length}`);
-    lines.push(`  ok:               ${tally.ok}`);
-    lines.push(`  compile-error:    ${tally["compile-error"]}`);
-    lines.push(`  runtime-error:    ${tally["runtime-error"]}`);
-    lines.push(`  did-not-reach-ok: ${tally["did-not-reach-ok"]}`);
-    lines.push(`  skipped:          ${tally.skipped}`);
-    lines.push("");
-    lines.push("Per-file detail (first 200 chars of each failure):");
-    for (const r of results) {
-      if (r.status === "ok" || r.status === "skipped") {
-        lines.push(`  [${r.status.padEnd(8)}] ${r.name}`);
-        continue;
-      }
-      lines.push(`  [${r.status.padEnd(8)}] ${r.name}`);
-      const sample = r.errorMessages[0] ?? "(no message)";
-      lines.push(`    ${sample.slice(0, 200)}`);
-    }
-
-    // eslint-disable-next-line no-console
-    console.log(lines.join("\n"));
+    expect(
+      listCases(CORPUS_ROOT)
+        .filter((ref) => ref.area === UPSTREAM_AREA)
+        .map((ref) => ref.name)
+        .sort(),
+    ).toEqual(cased.map(upstreamCaseName).sort());
   });
 
-  const PASSING_FIXTURES = [
-    "assert.luau",
-    "attrib.luau",
-    "basic.luau",
-    "bitwise.luau",
-    "calls.luau",
-    "clear.luau",
-    "closure.luau",
-    "constructs.luau",
-    "datetime.luau",
-    "events.luau",
-    "ifelseexpr.luau",
-    "iter.luau",
-    "math.luau",
-    "move.luau",
-    "pm.luau",
-    "sort.luau",
-    "strconv.luau",
-    "stringinterp.luau",
-    "strings.luau",
-    "tables.luau",
-    "tmerror.luau",
-    "tpack.luau",
-    "utf8.luau",
-    "vararg.luau",
-  ];
-  for (const fixture of PASSING_FIXTURES) {
-    test(
-      `${fixture} passes end-to-end`,
-      () => {
-        if (!existsSync(UPSTREAM_ROOT)) return;
-        const source = applyUpstreamPatches(
-          fixture,
-          readFileSync(join(UPSTREAM_ROOT, fixture), "utf8"),
-        );
-        const r = runConformanceSource(source, undefined, fixture);
-        expect(r.errorMessages).toEqual([]);
-        expect(r.returnedOK).toBe(true);
-      },
-      300000,
-    );
+  test("keep only patches that apply, each naming the feature Sparkdown lacks", () => {
+    expect(Object.keys(UPSTREAM_PATCHES).filter((file) => !files.includes(file))).toEqual([]);
+    for (const [file, patches] of Object.entries(UPSTREAM_PATCHES)) {
+      let source = escapedText(readFileSync(join(UPSTREAM_DIR, file)));
+      for (const patch of patches) {
+        expect(source.includes(patch.find), `a patch of ${file} finds ${JSON.stringify(patch.find.slice(0, 60))}`).toBe(true);
+        expect(patch.reason).toMatch(/^Sparkdown has no /);
+        source = source.replace(patch.find, patch.replace);
+      }
+    }
+  });
+
+  test("are UTF-8 text in their cases, with each other byte written as an escape", () => {
+    expect(escapedText(new Uint8Array([0x61, 0xe9, 0x62, 0xc3, 0xa9, 0xff]))).toBe("a\\xe9bé\\xff");
+  });
+
+  for (const file of cased) {
+    test(`${file} runs to its end in the official Luau VM and returns "OK"`, () => {
+      const run = vm(upstreamLuau(file), { chunkname: `=${file}` });
+      expect(run.error).toBeNull();
+      expect(run.returned).toBe("OK");
+    });
   }
 });

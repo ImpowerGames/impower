@@ -10,9 +10,11 @@ export { processIdentity };
 export const machineRoot = process.platform === "win32"
   ? path.join(process.env.ProgramData || "C:\\ProgramData", "Impower", "test-suite")
   : "/var/tmp/impower-test-suite";
-export const admissionFloorMb = 4096;
-export const admissionSlots = 3;
-export const poolSlotLimit = 2;
+export const admissionFloorMb = 3072;
+export const admissionReserveMb = 1024;
+export const admissionSlots = 6;
+export const poolSlotLimit = 4;
+const legacyAdmissionSlots = 3;
 export const pools = Object.freeze(["writer", "reviewer"]);
 export const slotFile = (root, index) => path.join(root, index === 1 ? "reservation.json" : `reservation-${index}.json`);
 export const slotFiles = (root = machineRoot, slots = admissionSlots) => Array.from({ length: slots }, (_, index) => slotFile(root, index + 1));
@@ -826,6 +828,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const foreign = censusWithOwners(holders.map(({ record }) => record), lookup, census, observe);
     if (interrupted.length && foreign?.length === 0) recoverInterrupted(root, interrupted, publication);
     const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
+    const requiredMb = floorMb + admissionReserveMb * holders.length;
     const owner = partialObservation(() => lookup(process.pid));
     if (!owner && !work.expired()) throw new Error("Coordinator identity unavailable");
     const others = waitingQueue(root, lookup, holders.map(holder => holder.record), work, waiting);
@@ -853,7 +856,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
           if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
         }
       }
-      return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, floorMb, position,
+      return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, requiredMb, position,
         queued: queueObserved ? candidates.length : null });
     };
     if (interrupted.length && foreign?.length) throw blocked("vitest processes", `Vitest processes still present: ${foreign.join(", ")}`);
@@ -861,7 +864,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
     if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
     if (poolHolders(pool) >= poolSlotLimit) throw blocked("pool slots", `The ${pool} pool holds its ${poolSlotLimit} slots`);
-    if (freeMb < floorMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${floorMb} MB floor`);
+    if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
     if (foreign?.length) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
     work.check(() => {
       const error = admissionExpiry();
@@ -882,10 +885,27 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     admissionFile = file;
     const record = { ...(supervised ? { version: 2 } : {}), token: randomUUID(), owner, run, pool, slot: index,
       heldSince: new Date().toISOString(), heldUptime: uptime(), phase: "reserved" };
-    atomic(lastAdmittedFile(root), { pool, token: record.token, at: record.heldSince, slot: index, pending: true, previous: last }, publication);
+    const marker = { pool, token: record.token, at: record.heldSince };
+    work.check();
+    if (index <= legacyAdmissionSlots) {
+      atomic(lastAdmittedFile(root), { ...marker, slot: index, pending: true, previous: last }, publication);
+      work.check();
+    }
     const writtenIdentity = atomic(file, record, publication);
     published = true;
     let fileIdentity = publishedIdentity(file, writtenIdentity, record.token, publication.deadline), pendingIdentity;
+    if (index > legacyAdmissionSlots) {
+      try { atomic(lastAdmittedFile(root), marker, publication); }
+      catch (cause) {
+        try { unlinkOwned(file, fileIdentity); }
+        catch (cleanup) { throw new AggregateError([cause, cleanup], `Pool turn and reservation cleanup failed at ${file}: ${cause.message}; ${cleanup.message}`); }
+        if (cause.reservationFilesBusy && !cause.reservationRetryUnsafe) {
+          published = false;
+          throw cause;
+        }
+        throw new Error(`Pool turn could not be recorded at ${file}: ${cause.message}`, { cause });
+      }
+    }
     removeWaitingRow(root, waiting);
     const verifyOwned = (deadline) => {
       if (pendingIdentity) {
@@ -1004,7 +1024,7 @@ function expired(error, waitedMs, blockedError) {
   const queue = error.position === null ? blockedError : error;
   const position = Number.isInteger(queue?.position) ? `queue position ${queue.position} of ${queue.queued}; ` : "";
   const message = `${error.message}; waited ${Math.round(waitedMs / 1000)} s`
-    + (error.waitable ? `: ${position}holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (floor ${error.floorMb} MB)` : "")
+    + (error.waitable ? `: ${position}holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (${error.requiredMb} MB required for admission)` : "")
     + guardDetail
     + "; the Test Suite workflow on the pushed head is the route for the files that did not run";
   return Object.assign(new Error(message), error, { message });
@@ -1031,7 +1051,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
         throw reason ? expired(error, Date.now() - began, blockedError) : error;
       }
       onWait({ waiting: reason, detail: error.message, ...(error.holder ? { holder: error.holder } : {}),
-        ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, floorMb: error.floorMb } : {}) });
+        ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, requiredMb: error.requiredMb } : {}) });
       previousError = error;
       if (!error.guardHeld) blockedError = error;
       const retryMs = error.guardHeld || error.reservationFilesBusy

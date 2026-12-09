@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { compileUI, createHarness } from "../ui/harness/uiTestHarness";
-import { programStoryOf } from "../harness/compileProgram";
+import { programDefinesOf } from "../harness/compileProgram";
 import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
 
 const SRC = `define pan_left as animation with
@@ -39,8 +39,7 @@ end
 async function runtimeContext(source = SRC) {
   const harness = createHarness(source);
   await harness.ready;
-  const story = (harness.game as any).story ?? (harness.game as any)._story;
-  return buildDefinesContext(story) as Record<string, Record<string, any>>;
+  return buildDefinesContext(harness.game.vm.defines()) as Record<string, Record<string, any>>;
 }
 
 function compiledContext() {
@@ -158,7 +157,7 @@ end
     const { program } = compiler.compile({
       textDocument: { uri: "file:///main.sd" },
     });
-    const runtime = buildDefinesContext(programStoryOf(program) as any) as any;
+    const runtime = buildDefinesContext(programDefinesOf(program)) as any;
     expect(runtime["animation"]["no_frames"].keyframes).toEqual([]);
   });
 

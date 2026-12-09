@@ -38,13 +38,13 @@ The video plays on the `portrait` layer and loops. Everything you can write afte
 | `[[show portrait bunny_wave once]]` | Plays it through once and holds its last frame on screen. |
 | `[[show portrait bunny_idle loop]]` | Loops, which is what a layer movie does anyway. |
 | `[[show backdrop rain mute]]` | Plays it with no sound. |
-| `[[show backdrop rain with fade]]` | Fades it in, as an image would. |
-| `[[show backdrop rain once with fade with shake]]` | Plays it through once while it fades in and shakes. |
-| `[[show backdrop rain with fade once]]` | Fades it in once and leaves the video looping. |
+| `[[show backdrop rain using fade]]` | Fades it in, as an image would. |
+| `[[show backdrop rain once using fade with shake]]` | Plays it through once while it fades in and shakes. |
+| `[[show backdrop rain with pulse once]]` | Pulses it once and leaves the video looping. |
 | `[[animate portrait with shake]]` | Shakes the layer the movie is on, as it would an image. |
 | `[[hide portrait]]` | Stops the movie and clears the layer. |
 
-`loop` and `once` belong to the video when they come before the first `with`, and to the `with` they follow otherwise. A line can carry any number of `with` clauses, and all of them play together, as [several animations at once](./AnimationTheme.md#several-animations-at-once) describes.
+`loop` and `once` belong to the video when they come before the first `with` or after `using`, and to the `with` they follow otherwise. A line can carry any number of `with` clauses, and all of them play together, as [several animations at once](./AnimationTheme.md#several-animations-at-once) describes.
 
 A movie on a layer does not hold up the story. The next line shows when it would after an image, whether or not the movie has finished.
 
@@ -110,7 +110,7 @@ Movies follow the game clock. Pausing the game pauses every movie on screen, and
 
 The engine loads a video before the line that shows or plays it, the way it loads images and sounds ([Loading & Preloading](./Loading.md)), and keeps the file while the movie is on screen.
 
-In the editor's Game Preview, a movie shows its first frame and does not play unless the preview plays its beat, and only the start of the file is read to find that frame. A cutscene in the preview shows its first frame over the scene. Press PLAY, or play the beat in the preview ([Playing a beat](PreviewingALine.md#playing-a-beat)), to see a movie move; with "Play audio" on, a movie in a played beat has its sound.
+In the editor's Game Preview, a movie shows its first frame and does not play unless the preview plays its beat, and only the start of the file is read to find that frame. A cutscene in the preview shows its first frame over the scene. Press PLAY, or play the beat in the preview ([Playing a beat](PreviewingALine.md#playing-a-beat)), to see a movie move. Turn on **Audio → Play beat audio** to hear a movie in a played beat.
 
 ## 14.5 Formats
 

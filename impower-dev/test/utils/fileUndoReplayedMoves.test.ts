@@ -14,10 +14,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
       getRelativePath: (_: string, uri: string) => uri,
     },
     autoRenameFiles: () => false,
-    window: {
-      recordScriptChange: async () => undefined,
-      recordAssetChange: async () => undefined,
-    },
   },
 }));
 

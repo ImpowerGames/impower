@@ -1031,6 +1031,7 @@ export class Story extends FlowBase {
           if (
             symbolType === SymbolType.Temp ||
             symbolType === SymbolType.Arg ||
+            symbolType === SymbolType.Struct ||
             (obj instanceof FlowBase && !obj.isFunction)
           ) {
             continue;

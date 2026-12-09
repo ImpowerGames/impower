@@ -61,6 +61,7 @@ export interface LayeredPicture extends MorphPicture {
   layer: number;
   name?: string;
   vector?: true;
+  start?: MorphPictureFile[];
 }
 
 export interface MorphLayerPlay {
@@ -88,6 +89,7 @@ export interface WriteImageParams {
   time?: number;
   elements?: string[];
   reportsExit?: boolean;
+  bends?: boolean;
 }
 
 export class WriteImageMessage {

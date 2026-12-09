@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { errorsOf, programCompiler, storyRun } from "./programHarness";
 
@@ -212,6 +212,44 @@ describe("a top-level run", () => {
     const errors = errorsOf(program);
     expect(errors.map(([line]) => line)).toEqual([1]);
     expect(errors[0]![1]).toContain("the helper failed");
+  });
+
+  it("stops the compile at its line when its file raises a warning, which only a starting value reports and compiles past", () => {
+    const { program } = quiet(() =>
+      programCompiler({
+        [MAIN]: lines("store base = 1", "run helpers", "scene start", "  After.", "end"),
+        [HELPERS]: lines('display({ text = "Noted", continues = true })'),
+      }).compile(MAIN),
+    );
+    expect(program.chunks).toBeUndefined();
+    const errors = errorsOf(program);
+    expect(errors.map(([line]) => line)).toEqual([1]);
+    expect(errors[0]![1]).toContain("does not join it");
+  });
+
+  it("hands a story's error handler a warning its file raises only under the story's seed", () => {
+    const { program } = quiet(() =>
+      programCompiler({
+        [MAIN]: lines("run helpers", "scene start", "  After.", "end"),
+        [HELPERS]: lines(
+          "if math.random(1, 100) == 72 then",
+          '  display({ text = "Noted", continues = true })',
+          "end",
+        ),
+      }).compile(MAIN),
+    );
+    expect(errorsOf(program)).toEqual([]);
+    const clock = vi.spyOn(Date.prototype, "getTime").mockReturnValue(0);
+    const story = new ProgramStory(program.chunks!);
+    clock.mockRestore();
+    const handled: string[] = [];
+    story.onError = (message) => {
+      handled.push(message);
+    };
+    story.resetSeed = 1;
+    story.ResetState();
+    expect(handled).toHaveLength(1);
+    expect(handled[0]).toContain("does not join it");
   });
 
   it("runs a run inside a scene where its line stands", () => {

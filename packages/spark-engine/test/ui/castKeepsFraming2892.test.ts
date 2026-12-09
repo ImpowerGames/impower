@@ -27,7 +27,7 @@ end
 const castLayout = (portrait: string) => `layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         ${portrait} { image }
       }
     }

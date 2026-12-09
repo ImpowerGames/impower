@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import {
@@ -10,6 +9,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 const ASSETS = [
   {
@@ -26,18 +26,18 @@ const story = (phone: string, lines: string, log = "  advance = auto\n  pause = 
 end
 
 layout main {
-  cast { actor { portrait #clear { image } } }
+  cast { template.actor { portrait #clear { image } } }
 }
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 
 layout log {
   stream {
-    dialogue.line { text }
+    template.dialogue.line { text }
   }
 }
 
@@ -60,8 +60,6 @@ const AUTO_RUN = "  advance = auto\n  pause = 0s\n  clear = run\n  carry = 1";
 const AUTO_NEVER = "  advance = auto\n  pause = 0s\n  carry = 1";
 
 type Harness = ReturnType<typeof createHarness>;
-
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
@@ -106,22 +104,10 @@ const snapshot = (h: Harness): Seen => ({
   waits: !coordinator(h)?._instructions?.auto,
 });
 
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
 async function typed(h: Harness) {
   for (let i = 0; i < 100 && coordinator(h) && !coordinator(h)._finishedExecution; i += 1) {
     await tick(h, 100);
   }
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 async function start(source: string, line = 0) {
@@ -219,7 +205,7 @@ describe("a clear in each position, beside a second layout receiving the same ru
       `l99 | phone ${Array.from({ length: 99 }, (_, i) => `l${i + 1}`).join(",")} | log ${Array.from({ length: 100 }, (_, i) => `l${i + 1}`).join(",")} | cast - | waits`,
     ]);
     expect(at("l100")).toEqual([
-      `l100 | phone l99*,l100,l101 (1 reserved) | log ${Array.from({ length: 100 }, (_, i) => `l${i + 1}`).join(",")} | cast - | waits`,
+      `l100 | phone l99*,l100,l101 (1 reserved) | log ${Array.from({ length: 100 }, (_, i) => `l${i + 1}`).join(",")} | cast - | auto`,
     ]);
     expect(at("l101")).toEqual([
       `l101 | phone l99*,l100,l101 | log ${Array.from({ length: 101 }, (_, i) => `l${i + 1}`).join(",")} | cast - | waits`,
@@ -377,7 +363,7 @@ end
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 

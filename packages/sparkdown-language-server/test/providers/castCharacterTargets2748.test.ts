@@ -14,7 +14,7 @@ end
 layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait { image }
       }
     }

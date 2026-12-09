@@ -3,6 +3,7 @@ import type { InkObject } from "../runtime/Object";
 import {
   type AbstractValue,
   ObjectValue,
+  Value,
   VariablePointerValue,
 } from "../runtime/Value";
 import type { ImageBarrier } from "../runtime/VariablesState";
@@ -17,10 +18,15 @@ import type {
 
 export class ProgramImages {
   protected _tables = new WeakMap<ObjectValue, TableCopy>();
-  protected _tableRefs: WeakRef<ObjectValue>[] = [];
+  protected _writtenTables = new Set<ObjectValue>();
+  protected _agedTables: WeakRef<ObjectValue>[] = [];
   protected _cells = new WeakMap<VariablePointerValue, CellCopy>();
-  protected _cellRefs: WeakRef<VariablePointerValue>[] = [];
+  protected _writtenCells = new Set<VariablePointerValue>();
+  protected _agedCells: WeakRef<VariablePointerValue>[] = [];
   protected _nextId = 0;
+  protected _targets = new WeakMap<ProgramImage, BridgeTarget>();
+
+  bridgeable: (image: ProgramImage) => boolean = () => true;
 
   readonly stats = {
     keyframes: 0,
@@ -57,7 +63,10 @@ export class ProgramImages {
   keepTable(table: ObjectValue): void {
     if (!this._tables.has(table)) {
       this._tables.set(table, copyTable(table));
-      this._tableRefs.push(new WeakRef(table));
+      this._writtenTables.add(table);
+      if (this._writtenTables.size >= AGE_AT) {
+        this._agedTables = aged(this._writtenTables, this._agedTables);
+      }
       this.stats.pristineTables += 1;
     }
   }
@@ -65,7 +74,10 @@ export class ProgramImages {
   keepCell(cell: VariablePointerValue): void {
     if (!this._cells.has(cell)) {
       this._cells.set(cell, copyCell(cell));
-      this._cellRefs.push(new WeakRef(cell));
+      this._writtenCells.add(cell);
+      if (this._writtenCells.size >= AGE_AT) {
+        this._agedCells = aged(this._writtenCells, this._agedCells);
+      }
       this.stats.pristineCells += 1;
     }
   }
@@ -78,27 +90,60 @@ export class ProgramImages {
     return this._cells.get(cell);
   }
 
+  linkTo(image: ProgramImage, keys: Keys): BridgeLink {
+    let target = this._targets.get(image);
+    if (!target) {
+      target = { image, keys: new WeakMap() };
+      this._targets.set(image, target);
+    }
+    const link = { target };
+    target.keys.set(link, keys);
+    return link;
+  }
+
+  unbridgeTo(image: ProgramImage): void {
+    const target = this._targets.get(image);
+    if (target) {
+      target.image = null;
+      target.keys = new WeakMap();
+      this._targets.delete(image);
+    }
+  }
+
   writtenTables(): ObjectValue[] {
-    return live(this._tableRefs);
+    const out = [...this._writtenTables];
+    this._agedTables = live(this._agedTables, out);
+    return out;
   }
 
   writtenCells(): VariablePointerValue[] {
-    return live(this._cellRefs);
+    const out = [...this._writtenCells];
+    this._agedCells = live(this._agedCells, out);
+    return out;
   }
 }
 
-const live = <T extends object>(refs: WeakRef<T>[]): T[] => {
-  const out: T[] = [];
-  let kept = 0;
+const AGE_AT = 1024;
+
+const aged = <T extends object>(written: Set<T>, refs: WeakRef<T>[]): WeakRef<T>[] => {
+  const kept = refs.filter((ref) => ref.deref() !== undefined);
+  for (const value of written) {
+    kept.push(new WeakRef(value));
+  }
+  written.clear();
+  return kept;
+};
+
+const live = <T extends object>(refs: readonly WeakRef<T>[], out: T[]): WeakRef<T>[] => {
+  const kept: WeakRef<T>[] = [];
   for (const ref of refs) {
     const value = ref.deref();
     if (value) {
       out.push(value);
-      refs[kept++] = ref;
+      kept.push(ref);
     }
   }
-  refs.length = kept;
-  return out;
+  return kept;
 };
 
 export interface TableCopy {
@@ -165,6 +210,11 @@ export const putCell = (cell: VariablePointerValue, copy: CellCopy): void => {
   cell.scopeIndex = copy.scopeIndex;
 };
 
+export interface UnreachedCopies {
+  readonly tables: WeakMap<ObjectValue, TableCopy>;
+  readonly cells: WeakMap<VariablePointerValue, CellCopy>;
+}
+
 export interface ProgramImage {
   readonly id: number;
   readonly images: ProgramImages;
@@ -172,8 +222,8 @@ export interface ProgramImage {
   readonly keyframe: ProgramImage;
   readonly depth: number;
   readonly reached: WeakSet<object> | null;
-  readonly previous: WeakRef<ProgramImage> | null;
-  readonly bridge: Keys | null;
+  readonly unreached: UnreachedCopies | null;
+  readonly link: BridgeLink | null;
   readonly table: ProgramTable;
   readonly generation: number;
   readonly engine: object;
@@ -247,6 +297,8 @@ export class ImageTracker implements ImageBarrier {
 
 export const MAX_DELTA_DEPTH = 64;
 
+export const MAX_BRIDGED_KEYFRAMES = 8;
+
 export const captureImage = (
   state: ProgramStoryState,
   tracker: ImageTracker,
@@ -278,6 +330,26 @@ export const captureImage = (
     for (const cell of reached.cells) {
       if (images.pristineCell(cell)) cells.set(cell, copyCell(cell));
     }
+    const before = parent ? viewChain(parent) : null;
+    const unreached: UnreachedCopies = { tables: new WeakMap(), cells: new WeakMap() };
+    for (const table of images.writtenTables()) {
+      if (!reached.tables.has(table)) {
+        const kept =
+          before && !tracker.tables.has(table)
+            ? tableIn(before, table, images)
+            : undefined;
+        unreached.tables.set(table, kept ?? copyTable(table));
+      }
+    }
+    for (const cell of images.writtenCells()) {
+      if (!reached.cells.has(cell)) {
+        const kept =
+          before && !tracker.cells.has(cell)
+            ? cellIn(before, cell, images)
+            : undefined;
+        unreached.cells.set(cell, kept ?? copyCell(cell));
+      }
+    }
     const reachedSet = new WeakSet<object>();
     reached.tables.forEach((table) => reachedSet.add(table));
     reached.cells.forEach((cell) => reachedSet.add(cell));
@@ -293,15 +365,16 @@ export const captureImage = (
       keyframe: null!,
       depth: 0,
       reached: reachedSet,
-      previous: parent ? new WeakRef(parent) : null,
-      bridge: parent
-        ? {
-            counts: new Set(tracker.counts),
-            globals: new Set(tracker.globals),
-            tables: new Set(tracker.tables),
-            cells: new Set(tracker.cells),
-          }
-        : null,
+      unreached,
+      link:
+        parent && images.bridgeable(parent)
+          ? images.linkTo(parent, {
+              counts: new Set(tracker.counts),
+              globals: new Set(tracker.globals),
+              tables: new Set(tracker.tables),
+              cells: new Set(tracker.cells),
+            })
+          : null,
       table: root.table,
       generation: root.generation,
       engine,
@@ -317,6 +390,7 @@ export const captureImage = (
     };
     self.keyframe = self;
     image = self;
+    unbridgeBeyond(image);
   } else {
     const ids = Int32Array.from(tracker.counts);
     const visits = new Uint32Array(ids.length);
@@ -350,8 +424,8 @@ export const captureImage = (
       keyframe: parent!.keyframe,
       depth: parent!.depth + 1,
       reached: null,
-      previous: null,
-      bridge: null,
+      unreached: null,
+      link: null,
       table: root.table,
       generation: root.generation,
       engine,
@@ -497,11 +571,17 @@ export const restoreImage = (
   images.stats.wholeRestores += 1;
   const keyed = keyedStateOf(image);
   for (const table of images.writtenTables()) {
-    const copy = keyed.tables.get(table) ?? images.pristineTable(table);
+    const copy =
+      keyed.tables.get(table) ??
+      image.keyframe.unreached!.tables.get(table) ??
+      images.pristineTable(table);
     if (copy) putTable(table, copy);
   }
   for (const cell of images.writtenCells()) {
-    const copy = keyed.cells.get(cell) ?? images.pristineCell(cell);
+    const copy =
+      keyed.cells.get(cell) ??
+      image.keyframe.unreached!.cells.get(cell) ??
+      images.pristineCell(cell);
     if (copy) putCell(cell, copy);
   }
   const variables = state.variablesState;
@@ -563,7 +643,10 @@ const tableIn = (
     const copy = at.tables.get(table);
     if (copy) return copy;
   }
-  return images.pristineTable(table);
+  return (
+    chain[chain.length - 1]!.unreached!.tables.get(table) ??
+    images.pristineTable(table)
+  );
 };
 
 const cellIn = (
@@ -575,7 +658,10 @@ const cellIn = (
     const copy = at.cells.get(cell);
     if (copy) return copy;
   }
-  return images.pristineCell(cell);
+  return (
+    chain[chain.length - 1]!.unreached!.cells.get(cell) ??
+    images.pristineCell(cell)
+  );
 };
 
 interface Keys {
@@ -633,7 +719,7 @@ const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null =>
   const self = sides[meet.side]!.steps;
   const other = sides[1 - meet.side]!.steps.slice(0, meet.other);
   for (const at of [...self, ...other]) {
-    addKeys(keys, at.keyframe === at ? at.bridge : keysOf([at]));
+    addKeys(keys, at.keyframe === at ? bridgeOf(at.link) : keysOf([at]));
   }
   for (const id of tracker.counts) keys.counts.add(id);
   for (const name of tracker.globals) keys.globals.add(name);
@@ -643,11 +729,37 @@ const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null =>
 };
 
 const stepBefore = (image: ProgramImage): ProgramImage | null =>
-  image.keyframe === image
-    ? image.bridge
-      ? (image.previous?.deref() ?? null)
-      : null
-    : image.parent;
+  image.keyframe === image ? (image.link?.target.image ?? null) : image.parent;
+
+export interface BridgeTarget {
+  image: ProgramImage | null;
+  keys: WeakMap<BridgeLink, Keys>;
+}
+
+export interface BridgeLink {
+  target: BridgeTarget;
+}
+
+const CUT: BridgeTarget = { image: null, keys: new WeakMap() };
+
+const bridgeOf = (link: BridgeLink | null): Keys | null =>
+  link ? (link.target.keys.get(link) ?? null) : null;
+
+const cut = (link: BridgeLink): void => {
+  link.target.keys.delete(link);
+  link.target = CUT;
+};
+
+const unbridgeBeyond = (keyframe: ProgramImage): void => {
+  let at = keyframe;
+  for (let hops = 0; at.link?.target.image; hops += 1) {
+    if (hops === MAX_BRIDGED_KEYFRAMES) {
+      cut(at.link);
+      return;
+    }
+    at = at.link.target.image.keyframe;
+  }
+};
 
 const addKeys = (into: Keys, keys: Keys | null): void => {
   if (!keys) return;
@@ -893,7 +1005,8 @@ class ValueHasher {
       const parts = (multi.values as InkObject[]).map((v) => this.hash(v));
       return `M${parts.length}(${parts.map((h) => `${h.length}:${h}`).join("")})`;
     }
-    const text = String(obj);
+    const text =
+      obj instanceof Value && Object.is(obj.value, -0) ? "-0" : String(obj);
     return `${obj.constructor.name}:${text.length}:${text}`;
   }
 

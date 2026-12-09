@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
 const DEFS = `define RAFFLES as character with
   name = "RAFFLES"
@@ -31,14 +31,14 @@ layout main {
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
 
 layout note {
   stream {
-    note.memo { text }
+    template.note.memo { text }
   }
 }
 `;
@@ -64,8 +64,6 @@ const said = (entry: StreamEntry): string =>
   [...(entry.text["dialogue"] ?? []), ...(entry.text["note"] ?? [])]
     .map((event) => event.text)
     .join("");
-
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
 
 const beat = (h: Harness): Instructions | undefined => coordinator(h)?._instructions;
 
@@ -95,25 +93,6 @@ async function play(source: string): Promise<Harness> {
     await tick(h, 0);
   }
   return h;
-}
-
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
-async function typed(h: Harness) {
-  for (let i = 0; i < 100 && !finished(h); i += 1) {
-    await tick(h, 100);
-  }
-  expect(finished(h)).toBe(true);
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 async function waits(h: Harness, ms = 5000) {
@@ -264,7 +243,7 @@ describe("`>>` in a stream (I-2747)", () => {
   });
 
   test.each(["", " >>"])(
-    "the hundredth line of an automatic run, written with %j, still waits for a click",
+    "the hundredth line of an automatic run, written with %j, goes on to the 101st with no click",
     async (mark) => {
       const lines = Array.from({ length: 101 }, (_, i) => {
         const n = i + 1;
@@ -276,8 +255,12 @@ describe("`>>` in a stream (I-2747)", () => {
         await tick(h, 100);
       }
       expect(shown(h)).toBe("line100");
-      await waits(h, 3000);
       expect(entries(h)).toHaveLength(100);
+      for (let i = 0; i < 200 && shown(h) !== "line101"; i += 1) {
+        await tick(h, 100);
+      }
+      expect(shown(h)).toBe("line101");
+      expect(entries(h)).toHaveLength(101);
     },
   );
 

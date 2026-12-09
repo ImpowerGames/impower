@@ -9,7 +9,7 @@ const URI = "file:///proj/main.sd";
 const LAYOUTS = `layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait #clear { image }
       }
     }

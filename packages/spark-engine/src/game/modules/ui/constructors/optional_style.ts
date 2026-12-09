@@ -79,6 +79,7 @@ export const properties_style = () => ({
   text_case: { $type: "[none | capitalize | uppercase | lowercase]" },
   background_color: { $type: "color" },
   background_image: { $type: "image" },
+  image: { $type: "image" },
   background_repeat: { $type: "[no-repeat | repeat]" },
   background_align: { $type: "[center | top | bottom | left | right]" },
   background_fit: {

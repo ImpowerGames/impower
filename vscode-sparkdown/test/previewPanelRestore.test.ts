@@ -95,6 +95,7 @@ const restoredPanel = () => {
       },
     },
     onDidDispose: () => ({ dispose: () => {} }),
+    onDidChangeViewState: () => ({ dispose: () => {} }),
   };
   const start = async () => {
     expect(receive, "the restored panel listens to its webview").toBeDefined();

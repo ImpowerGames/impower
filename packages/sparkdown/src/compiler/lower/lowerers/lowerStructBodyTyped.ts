@@ -11,6 +11,7 @@ import { unescapeString } from "../utils/unescapeString";
 import { ErrorType } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import { structReference } from "../utils/structReference";
+import { setStructField } from "../../../runtime/StructDefinition";
 
 
 export interface SourceSpan {
@@ -20,6 +21,9 @@ export interface SourceSpan {
 
 export interface StructSource {
   line?: SourceSpan;
+  position?: string;
+  dropped?: { key: string; span: SourceSpan; position?: string; group?: true; item?: true }[];
+  mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
   keys: Map<string, SourceSpan>;
   values: Map<string, SourceSpan>;
   lines: Map<string, SourceSpan>;
@@ -166,25 +170,40 @@ function diagnose(
   });
 }
 
+const writtenItem = (item: unknown): string => {
+  if (typeof item === "string") return item;
+  const typed = item as { $type?: unknown; $name?: unknown } | null;
+  return typed && typeof typed.$type === "string" && typeof typed.$name === "string" ? `${typed.$type}.${typed.$name}` : "";
+};
+
+export const KEYFRAMES_MIXED_PROBLEM =
+  "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
+
 function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
+  loose: { key: string; span: SourceSpan }[],
+  value: unknown,
   ctx: LowerContext,
   sink: InkDiagnostic[] | undefined,
   sources?: WeakMap<object, StructSource>,
 ): unknown[] | null {
   if (headers.length === 0) return null;
-  if (headers.some((h) => h.offset == null)) return null;
-
+  const positioned = headers.every((h) => h.offset != null);
   if (hasArrayItems) {
-    diagnose(
-      sink,
-      ctx,
-      headers[0]!.node,
-      "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
-    );
+    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
+    const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
+    if (listSource) {
+      listSource.mixed = {
+        span: headers[0]!.node,
+        headers: headers.map((h) => ({ key: h.key, span: h.keyNode })),
+        ...(positioned ? { reported: true as const } : {}),
+      };
+      if (loose.length) listSource.dropped = [...loose];
+    }
     return null;
   }
+  if (!positioned) return null;
 
   const seen = new Set<number>();
   const frames: {
@@ -223,6 +242,21 @@ function keyframesFromPositionKeys(
   const result = frames.map((f) => f.frame);
   if (sources) {
     const list = newSource();
+    const dropped: NonNullable<StructSource["dropped"]> = [...loose];
+    for (const f of frames) {
+      const body = f.header.value;
+      const bodySource = body && typeof body === "object" && "offset" in body ? sources.get(body) : undefined;
+      const span = bodySource?.lines.get("offset");
+      if (span) dropped.push({ key: "offset", span, position: f.header.key, ...(bodySource!.values.has("offset") ? {} : { group: true as const }) });
+      if (Array.isArray(body)) {
+        const itemsSource = sources.get(body);
+        body.forEach((item, index) => {
+          const itemSpan = itemsSource?.items[index] ?? f.header.node;
+          dropped.push({ key: writtenItem(item), span: itemSpan, position: f.header.key, item: true });
+        });
+      }
+    }
+    if (dropped.length) list.dropped = dropped;
     for (const f of frames) {
       const body = f.header.value;
       const bodySource =
@@ -232,6 +266,7 @@ function keyframesFromPositionKeys(
         keys: new Map(bodySource?.keys),
         lines: new Map(bodySource?.lines),
         line: f.header.node,
+        position: f.header.key,
       };
       frameSource.keys.set("offset", f.header.keyNode);
       frameSource.lines.set("offset", f.header.node);
@@ -255,9 +290,11 @@ function evaluate(
   value: Record<string, unknown> | unknown[];
   headers: HeaderEntry[];
   hasArrayItems: boolean;
+  loose: { key: string; span: SourceSpan }[];
 } {
   const obj: Record<string, unknown> = {};
   const headers: HeaderEntry[] = [];
+  const loose: { key: string; span: SourceSpan }[] = [];
   const source = newSource(containerLine);
   const literalItems = options.literalListKeys?.has(containerKey) ?? false;
   let arr: unknown[] | null = null;
@@ -297,15 +334,18 @@ function evaluate(
             ? keyframesFromPositionKeys(
                 sub.headers,
                 sub.hasArrayItems,
+                sub.loose,
+                sub.value,
                 ctx,
                 sink,
                 options.sources,
               )
             : null;
-        obj[key] = keyed ?? sub.value;
+        setStructField(obj, key, keyed ?? sub.value);
       } else {
-        obj[key] = {};
-        options.sources?.set(obj[key] as object, newSource(line));
+        const empty = {};
+        setStructField(obj, key, empty);
+        options.sources?.set(empty, newSource(line));
       }
       headers.push({
         key,
@@ -324,27 +364,35 @@ function evaluate(
       const key = keyNode ? ctx.read(keyNode.from, keyNode.to).trim() : "";
       if (key) {
         const value = firstDescendant(shape, FIELD_VALUE_NAMES);
-        obj[key] = options.literalKeys?.has(key)
-          ? readLiteralValue(value, ctx)
-          : readTypedValue(value, ctx);
+        setStructField(
+          obj,
+          key,
+          options.literalKeys?.has(key)
+            ? readLiteralValue(value, ctx)
+            : readTypedValue(value, ctx),
+        );
         source.keys.set(key, keyNode!);
         source.lines.set(key, line);
         if (value) source.values.set(key, value);
+        else source.values.delete(key);
+        loose.push({ key, span: line });
       }
       continue;
     }
 
     const text = ctx.read(line.from, line.to).trim();
     if (text) {
-      obj[text] = {};
-      options.sources?.set(obj[text] as object, newSource(line));
+      const empty = {};
+      setStructField(obj, text, empty);
+      options.sources?.set(empty, newSource(line));
       source.keys.set(text, line);
       source.lines.set(text, line);
+      loose.push({ key: text, span: line });
     }
   }
   const value = arr ?? obj;
   options.sources?.set(value, source);
-  return { value, headers, hasArrayItems: arr != null };
+  return { value, headers, hasArrayItems: arr != null, loose };
 }
 
 export function parseStructBodyTyped(

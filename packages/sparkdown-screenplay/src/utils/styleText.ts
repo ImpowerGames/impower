@@ -7,7 +7,7 @@ import {
   readSpanOpen,
   spanStyle,
   type SpanStyle,
-} from "../../../sparkdown/src/runtime/displayStyle";
+} from "../../../sparkdown/src/display/displayStyle";
 import { FormattedText } from "../types/FormattedText";
 import { TextOptions } from "../types/TextOptions";
 

@@ -93,6 +93,22 @@ describe("morph field hover", () => {
     expect(await hoverAt(MORPH, "partner =")).toEqual({ value: expect.stringContaining("priority order"), marked: "partner" });
   });
 
+  it("documents what an `easing` past 0 or 1 does, and which `method` follows it", async () => {
+    const RIM = `morph rim_out {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+`;
+    const easing = (await hoverAt(RIM, "easing ="))?.value;
+    expect(easing).toContain("goes above 1 or below 0 carries `match` shapes past their end shapes and back");
+    expect(easing).toContain("holds its end");
+    expect((await hoverAt(RIM, "method ="))?.value).toContain("carried past its end shape when the `easing` goes above 1 or below 0");
+  });
+
   it("documents `trigger` with what `appear` and `speech` do", async () => {
     const TALK = `morph talk {
   blend = cut

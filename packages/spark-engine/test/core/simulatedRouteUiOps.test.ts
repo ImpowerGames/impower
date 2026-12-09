@@ -251,7 +251,7 @@ end
 scene start
   [[open hud]]
 ${BEATS.slice(0, 5).join("\n")}
-  [[close hud with fade over 0.5s]] [[open hud with fade over 0.5s]]
+  [[close hud using fade over 0.5s]] [[open hud using fade over 0.5s]]
   The line after the hud.
 end
 `;
@@ -283,7 +283,8 @@ end
 
 scene start
 ${BEATS.slice(0, 10).join("\n")}
-  [[open hud with fade over 0.5s]]
+  [[open hud using fade over 0.5s]]
+  The hud opens.
   The line after the hud.
 end
 `;

@@ -175,7 +175,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("a word after the clause's name that is not a clause is an error on that word", () => {
-    const text = story(`${TALK}\n${GRITTED}`, "  [[bunny morph talk gritted]]\n  [[bunny morph talk_gritted with fade]]\n  [[bunny morph none wait]]");
+    const text = story(`${TALK}\n${GRITTED}`, "  [[bunny morph talk gritted]]\n  [[bunny morph talk_gritted with shake]]\n  [[bunny morph none wait]]");
     const scene = text.split("\n").indexOf("scene start");
     expect(diagnosticsOf(text).filter((d) => d.line > scene)).toEqual([
       expect.objectContaining({ severity: 1, text: "gritted", message: expect.stringContaining("`gritted` is not a clause: `morph` takes one morph name") }),
@@ -183,7 +183,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("the whole clause tail is read from the directive's syntax: a tag is not a stray word, and a word after a flag is", () => {
-    const lines = ["  [[bunny morph talk # note]]", "  [[bunny morph talk wait garbage]]", "  [[bunny with fade extra]]"];
+    const lines = ["  [[bunny morph talk # note]]", "  [[bunny morph talk wait garbage]]", "  [[bunny with shake extra]]"];
     const text = story(`${TALK}\n${GRITTED}`, lines.join("\n"));
     const all = text.split("\n");
     const scene = all.indexOf("scene start");
@@ -214,11 +214,11 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("a name with a clause word after a `-`, `.` or `:` is one name, and a tag before any clause is a tag", () => {
-    const text = story(TALK, "  [[mia-morph]]\n  [[mia-morph with fade]]\n  [[bunny # note]]\n  [[bunny # note morph none]]");
+    const text = story(TALK, "  [[mia-morph]]\n  [[mia-morph with shake]]\n  [[bunny # note]]\n  [[bunny # note morph none]]");
     const scene = text.split("\n").indexOf("scene start");
     const after = diagnosticsOf(text, { bunny: FACE, "mia-morph": FACE }).filter((d) => d.line > scene);
     expect(after).toEqual([]);
-    const qualified = story(TALK, "  [[bunny:mouth.morph]]\n  [[bunny:mouth.morph with fade]]");
+    const qualified = story(TALK, "  [[bunny:mouth.morph]]\n  [[bunny:mouth.morph with shake]]");
     const lines = qualified.split("\n");
     expect(
       diagnosticsOf(qualified, { bunny: FACE.replace("</svg>", `<g data-name="lips mouth.morph" id="m-morph"/>\n</svg>`) })
@@ -261,7 +261,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("`morph none`, and a clause naming a speech morph that plays there, are not reported", () => {
-    const text = story(`${TALK}\n${GRITTED}`, "  [[bunny morph none]]\n  [[bunny morph talk_gritted]]\n  [[bunny with fade morph talk]]");
+    const text = story(`${TALK}\n${GRITTED}`, "  [[bunny morph none]]\n  [[bunny morph talk_gritted]]\n  [[bunny with shake morph talk]]");
     const scene = text.split("\n").indexOf("scene start");
     expect(diagnosticsOf(text).filter((d) => d.line > scene)).toEqual([]);
   });

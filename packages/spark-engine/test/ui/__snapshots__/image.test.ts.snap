@@ -35,6 +35,9 @@ exports[`image > animated (non-instant) show emits per-layer animate 1`] = `
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": false,
       "instructions": [
         {
@@ -166,6 +169,9 @@ exports[`image > hide backdrop 1`] = `
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -322,6 +328,9 @@ exports[`image > image animate directive 1`] = `
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -508,6 +517,9 @@ exports[`image > layered images (multi-asset SPRITE+SHADOW) stack background_ima
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -640,6 +652,9 @@ exports[`image > show backdrop 1`] = `
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -770,6 +785,9 @@ exports[`image > show then re-show (crossfade: hide+destroy previous layer) 1`] 
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
@@ -951,7 +969,7 @@ exports[`image > show then re-show (crossfade: hide+destroy previous layer) 1`] 
 ]
 `;
 
-exports[`image > show with fade transition 1`] = `
+exports[`image > show using fade transition 1`] = `
 [
   {
     "kind": "notification",
@@ -986,36 +1004,15 @@ exports[`image > show with fade transition 1`] = `
     "kind": "request",
     "method": "ui/write-image",
     "params": {
+      "elements": [
+        "e-1",
+      ],
       "instant": true,
       "instructions": [
         {
           "content": {
             "background": "url("https://example.com/bg.png")",
             "enterAnimations": [
-              {
-                "$name": "show",
-                "$type": "animation",
-                "keyframes": [
-                  {
-                    "opacity": "0",
-                  },
-                  {
-                    "opacity": "1",
-                  },
-                ],
-                "target": {
-                  "$name": "self",
-                  "$type": "layer",
-                },
-                "timing": {
-                  "delay": "0s",
-                  "direction": "normal",
-                  "duration": "0s",
-                  "easing": "linear",
-                  "fill": "both",
-                  "iterations": 1,
-                },
-              },
               {
                 "$name": "fadein",
                 "$type": "animation",
@@ -1043,27 +1040,6 @@ exports[`image > show with fade transition 1`] = `
             ],
             "imageNames": "BG",
             "previousHideAnimations": [
-              {
-                "$name": "hide",
-                "$type": "animation",
-                "keyframes": [
-                  {
-                    "opacity": "0",
-                  },
-                ],
-                "target": {
-                  "$name": "self",
-                  "$type": "layer",
-                },
-                "timing": {
-                  "delay": "0s",
-                  "direction": "normal",
-                  "duration": "0s",
-                  "easing": "linear",
-                  "fill": "both",
-                  "iterations": 1,
-                },
-              },
               {
                 "$name": "fadeout",
                 "$type": "animation",

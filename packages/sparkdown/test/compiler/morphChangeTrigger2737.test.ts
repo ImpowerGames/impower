@@ -60,21 +60,15 @@ describe("a morph with `trigger = change`", () => {
     expect(program.morphs?.variants ?? {}).toEqual({});
   });
 
-  test("warns that keyframes written in it are not used", () => {
+  test("reads keyframes written in it as the change it plays on", () => {
     const keyframes = `  keyframes {
     from { mouth { state = smile } }
     to { mouth { state = frown } }
   }
 `;
-    const { diagnostics } = diagnosticsOf(bend(keyframes));
-    expect(diagnostics).toEqual([
-      {
-        message:
-          "`keyframes` is not used by a change morph: it plays from the drawing on screen to the drawing the new options choose. Remove it, or use `trigger = appear`.",
-        severity: 2,
-        text: "keyframes",
-      },
-    ]);
+    const { program, diagnostics } = diagnosticsOf(bend(keyframes));
+    expect(diagnostics).toEqual([]);
+    expect(program.morphs?.change).toEqual({ bend: { from: { mouth: "smile" }, to: { mouth: "frown" } } });
   });
 
   test("refuses the timing fields that only a morph with its own plays takes", () => {
@@ -100,7 +94,7 @@ describe("a morph with `trigger = change`", () => {
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
     expect(program.morphs?.change).toEqual({ bend: {} });
-    expect(section).toContain("Keyframes written in it are not used, and get a warning.");
+    expect(section).toContain("A change morph with no keyframes plays once, from the drawing on screen to the drawing the new options choose");
     expect(section).toContain("It takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.");
     expect(chapter).toContain("`change` when the options of a portrait already on screen change ([Playing on a change](#playing-on-a-change))");
   });

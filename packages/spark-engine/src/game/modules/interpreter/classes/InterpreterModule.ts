@@ -1,5 +1,5 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
-import { ObjectValue } from "@impower/sparkdown/src/runtime/Value";
+import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import {
   SCAN_CLOSE,
   SCAN_OPEN,
@@ -15,12 +15,12 @@ import {
   stripTagCodes,
   writtenText,
   trimStyled,
-} from "@impower/sparkdown/src/runtime/displayStyle";
+} from "@impower/sparkdown/src/display/displayStyle";
 import {
   LOOK_TAGS,
   readStoryTag,
   readTextCommandAt,
-} from "@impower/sparkdown/src/runtime/storyTags";
+} from "@impower/sparkdown/src/display/storyTags";
 import { FLAG_TAGS, VALUE_TAGS } from "../../ui/utils/parseRichText";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { Module } from "../../../core/classes/Module";
@@ -41,6 +41,7 @@ import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import { getNumberValue } from "../../../core/utils/getNumberValue";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
@@ -75,6 +76,7 @@ export interface InterpreterState {
 
 export interface Cue {
   name: string;
+  directives?: string;
   parenthetical: string;
   variant?: string;
   character?: string;
@@ -278,6 +280,30 @@ export class InterpreterModule extends Module<
     }
   }
 
+  joinLayoutBefore(
+    beat: Instructions,
+    earlier: Instructions,
+  ): Instructions | undefined {
+    const { layout, end, kind, source, ...rest } = earlier;
+    if (!layout || Object.keys(rest).length > 0) {
+      return undefined;
+    }
+    const earlierKeys = Object.keys(layout);
+    const laterKeys = Object.keys(beat.layout ?? {});
+    const shared = earlierKeys.filter((key) => laterKeys.includes(key));
+    if (
+      shared.length > 1 ||
+      (shared.length === 1 &&
+        (earlierKeys.at(-1) !== shared[0] || laterKeys[0] !== shared[0]))
+    ) {
+      return undefined;
+    }
+    const joined = structuredClone(beat);
+    this.merge(joined, { layout, end }, true);
+    joined.layout = { ...layout, ...joined.layout };
+    return joined;
+  }
+
   protected loadBeat(load: LoadInstruction[]): Instructions {
     const beat: Instructions = { load, end: 0 };
     if (this._state.box) beat.extended = {};
@@ -320,6 +346,14 @@ export class InterpreterModule extends Module<
     const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
     return {
       name: characterName,
+      ...(cue.directives
+        ? {
+            directives: characterDeclaration.slice(
+              cue.directives.from,
+              cue.name.from,
+            ),
+          }
+        : {}),
       parenthetical: cue.parenthetical?.text ?? "",
       ...(variant ? { variant } : {}),
       character: characterObj?.$name,
@@ -356,7 +390,7 @@ export class InterpreterModule extends Module<
     } else {
       delete beat.kind;
     }
-    if (cue?.name) {
+    if (cue?.name || cue?.character) {
       beat.speaker = {
         name: stripStyleCodes(cue.name),
         parenthetical: stripStyleCodes(cue.parenthetical),
@@ -386,6 +420,7 @@ export class InterpreterModule extends Module<
     extend?: { spaces: string },
     source?: ScriptLocation,
     onward = false,
+    ownsDirectives = true,
   ): void {
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
@@ -393,13 +428,14 @@ export class InterpreterModule extends Module<
     const ownCue = characterDeclaration
       ? this.resolveCue(characterDeclaration)
       : undefined;
+    const speaks = Boolean(ownCue?.name || ownCue?.character);
+    const directives = (ownsDirectives && ownCue?.directives) || "";
     let boxContent = content;
     let boxCue = box?.cue;
     let lifted: { parenthetical: string; rest: string } | null = null;
     if (box?.cue) {
       lifted = this.liftParenthetical(content);
       if (lifted) boxContent = lifted.rest;
-      const speaks = Boolean(ownCue?.name);
       boxCue = {
         name: speaks ? ownCue!.name : box.cue.name,
         variant: speaks ? ownCue!.variant : box.cue.variant,
@@ -423,7 +459,7 @@ export class InterpreterModule extends Module<
         (boxInstructions?.text ||
           pause ||
           lifted ||
-          (box.cue && ownCue?.name)),
+          (box.cue && speaks)),
     );
     const textTarget = carries ? boxTarget : target || defaultTarget;
     const cue = carries ? boxCue : ownCue;
@@ -434,9 +470,9 @@ export class InterpreterModule extends Module<
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
-      if (cue.name) {
+      if (directives || cue.name) {
         characterNameInstructions = this.parse(
-          cue.name,
+          directives + cue.name,
           "character_name",
           options,
         );
@@ -588,20 +624,22 @@ export class InterpreterModule extends Module<
   }
 
   queue(
-    tables: ObjectValue[],
+    tables: readonly Value[],
     choices: string[],
     content: string,
     source?: ScriptLocation,
   ): void {
-    const read = (table: ObjectValue | undefined, key: string): unknown =>
-      (table?.value?.get(key) as { value?: unknown } | undefined)?.value;
+    const read = (table: Value | undefined, key: string): unknown =>
+      table !== null && typeof table === "object" && !Array.isArray(table)
+        ? (table as ValueMap)[key]
+        : undefined;
     if (tables.some((table) => typeof read(table, "load") === "string")) {
-      const tableText = (table: ObjectValue) => {
+      const tableText = (table: Value) => {
         const text = read(table, "text");
         return typeof text === "string" ? text : "";
       };
       this._state.buffer ??= [];
-      let before: ObjectValue[] = [];
+      let before: Value[] = [];
       let load: string | null = null;
       const flush = () => {
         const text = before.map(tableText).join("");
@@ -640,7 +678,7 @@ export class InterpreterModule extends Module<
       const target = read(table, "target");
       return typeof target === "string" && target;
     });
-    const groupOf = (table: ObjectValue | undefined): string | undefined => {
+    const groupOf = (table: Value | undefined): string | undefined => {
       const group = read(table, "group");
       return typeof group === "string" ? group : undefined;
     };
@@ -650,7 +688,9 @@ export class InterpreterModule extends Module<
     const group = tables.map(groupOf).filter((value) => value != null).at(-1);
     const remembered = this._state.routing;
     const inherits =
-      inheritGroup != null && remembered?.group === inheritGroup;
+      inheritGroup != null &&
+      remembered?.group === inheritGroup &&
+      remembered.target !== "";
     let routing: { target: string; character?: string } = { target: "" };
     if (inherits) {
       routing = { target: remembered!.target };
@@ -665,6 +705,8 @@ export class InterpreterModule extends Module<
     if (tables.length > 0) {
       this._state.routing = group == null ? routing : { ...routing, group };
     }
+    const ownsDirectives =
+      read(routed, "inherit") !== true && read(routed, "repeats") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     const extendText = read(extending, "text");
     this.appendBeat(
@@ -683,6 +725,7 @@ export class InterpreterModule extends Module<
         : undefined,
       source,
       onward,
+      ownsDirectives,
     );
   }
 
@@ -797,13 +840,7 @@ export class InterpreterModule extends Module<
   }
 
   protected getMinSynthDuration(synth: { envelope?: Record<string, number> }) {
-    const synthEnvelope = synth?.envelope;
-    return synthEnvelope
-      ? (synthEnvelope["attack"] ?? 0) +
-          (synthEnvelope["decay"] ?? 0) +
-          (synthEnvelope["sustain"] ?? 0) +
-          (synthEnvelope["release"] ?? 0)
-      : 0;
+    return getSynthEnvelopeDuration(synth?.envelope);
   }
 
   protected createImageChunk(imageTagContent: string): Chunk {
@@ -867,17 +904,19 @@ export class InterpreterModule extends Module<
   }
 
   protected applyScreenWaitDuration(screenChunk: Chunk): void {
-    if (screenChunk.clauses?.wait) {
+    const system = this.context?.system;
+    if (screenChunk.clauses?.wait && !(system?.composeBeats && system.transitions !== false)) {
       screenChunk.duration += this.screenHold(screenChunk);
     }
   }
 
   protected screenHold(chunk: Chunk): number {
-    const line = chunk.clauses as { after?: number; over?: number; ease?: string } | undefined;
+    const line = chunk.clauses as { after?: number; over?: number; ease?: string; using?: string } | undefined;
     const entries = chunk.with ?? [];
-    const clauses = entries.length
-      ? entries.map((entry) => ({ with: entry.name, ...withTiming(entry) }))
-      : [{ after: line?.after, over: line?.over, ease: line?.ease }];
+    const clauses = [
+      { ...(line?.using ? { using: line.using } : {}), after: line?.after, over: line?.over, ease: line?.ease },
+      ...entries.map((entry) => ({ with: entry.name, ...withTiming(entry) })),
+    ];
     return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses);
   }
 
@@ -1840,6 +1879,10 @@ export class InterpreterModule extends Module<
               this.placeInBeat(event, time, c.clauses?.after);
               if (c.with) {
                 event.with = this.timedEntries(c.with, time);
+              }
+              const usingValue = c.clauses?.using;
+              if (typeof usingValue === "string" && usingValue) {
+                event.using = usingValue;
               }
               if (c.clauses) {
                 const overValue = c.clauses?.over;

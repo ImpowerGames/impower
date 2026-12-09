@@ -1,13 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 type Harness = ReturnType<typeof createHarness>;
 type Step = { line: string; waits: boolean; pause?: number; layouts: Record<string, [number, number]> };
 
-const c = (h: Harness): any => (h.game as any)._coordinator;
-const shown = (h: Harness): string => Object.entries(c(h)?._instructions?.text ?? {})
+const shown = (h: Harness): string => Object.entries(coordinator(h)?._instructions?.text ?? {})
   .filter(([target]) => !target.startsWith("choice ") && !SPEAKER_TARGETS.includes(target))
   .flatMap(([, events]: [string, any]) => events.map((event: any) => event.text)).join("");
 const state = (h: Harness, name: string): [number, number] => [
@@ -16,16 +15,8 @@ const state = (h: Harness, name: string): [number, number] => [
 ];
 const positions = (h: Harness, names: string[]): number[] =>
   names.map((name) => h.game.module.ui.streams.runLines(name));
-async function tick(h: Harness, ms = 200) {
-  c(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-async function press(h: Harness) {
-  c(h)?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  await tick(h, 0);
-}
 async function finish(h: Harness) {
-  for (let i = 0; i < 100 && !c(h)?._finishedExecution; i += 1) await tick(h);
+  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) await tick(h, 200);
 }
 async function start(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -38,7 +29,7 @@ async function start(source: string) {
   return h;
 }
 function step(h: Harness, names: string[]): Step {
-  const instructions = c(h)._instructions;
+  const instructions = coordinator(h)._instructions;
   return {
     line: shown(h),
     waits: !instructions.auto,
@@ -58,7 +49,7 @@ async function walk(h: Harness, names: string[], last: string): Promise<Step[]> 
     if (current.waits) {
       await press(h);
     }
-    for (let i = 0; i < 100 && shown(h) === current.line; i += 1) await tick(h);
+    for (let i = 0; i < 100 && shown(h) === current.line; i += 1) await tick(h, 200);
   }
   return steps;
 }
@@ -66,7 +57,7 @@ const actor = `define RAFFLES as character with
   name = "RAFFLES"
 end
 `;
-const layout = (name: string, templates = "dialogue { text }") => `layout ${name} {
+const layout = (name: string, templates = "template.dialogue { text }") => `layout ${name} {
   thread { stream { ${templates} } }
 }
 `;
@@ -112,7 +103,7 @@ end
     ]);
   });
 
-  test("one layout reaching its hundredth line before the other: the line waits there and only that layout starts a new run", async () => {
+  test("one layout reaching its hundredth line before the other: the line goes on with no click and only that layout gathers a new part", async () => {
     const h = await start(`${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
 scene start
   [[open phone]]
@@ -122,7 +113,7 @@ ${lines(98, 105, " >")}
 end
 `);
     const steps = await walk(h, ["phone", "log"], "l105");
-    expect(steps.filter((s) => s.waits).map((s) => s.line)).toEqual(["l100", "l105"]);
+    expect(steps.filter((s) => s.waits).map((s) => s.line)).toEqual(["l105"]);
     const at = (line: string) => steps.find((s) => s.line === line)?.layouts;
     expect(at("l97")).toEqual({ phone: [100, 3], log: [0, 0] });
     expect(at("l98")).toEqual({ phone: [100, 2], log: [8, 7] });
@@ -158,7 +149,7 @@ end
   });
 
   test("a layout that opened by itself beside one the script opened", async () => {
-    const h = await start(`${actor}${layout("note", "note { text }; dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note", "1s")}
+    const h = await start(`${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note", "1s")}
 scene start
   [[open phone]]
   @note: one
@@ -199,7 +190,7 @@ end
   });
 });
 
-const MIXED = `${actor}${layout("note", "note { text }; dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
+const MIXED = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
 scene start
   [[open phone]]
   @note: one
@@ -294,7 +285,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a layout named %s that opens by itself gathers its run", async (name) => {
-    const h = await start(`${layout(name, `note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
+    const h = await start(`${layout(name, `template.note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
 scene start
   @${name}: one
   @${name}: two >
@@ -317,13 +308,12 @@ ${lines(98, 105, " >")}
 end
 `;
 
-describe("a save at a lane's hundredth-line wait (I-2743)", () => {
-  test.each(["log", "__proto__"])("loads still waiting there, beside a layout named %s", async (second) => {
-    const source = CAPPED(second);
+describe("a save at the wait after a lane's hundredth line (I-2743)", () => {
+  async function saveAndLoad(source: string, names: string[]) {
     const h = await start(source);
-    await walk(h, ["phone", second], "l100");
+    await walk(h, names, "l105");
     await finish(h);
-    expect(c(h)._instructions.auto).toBeUndefined();
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
     const loaded = createHarness(source, 0, { autoOpenAll: false });
@@ -332,40 +322,29 @@ describe("a save at a lane's hundredth-line wait (I-2743)", () => {
     expect(loaded.game.loadToResume(saved!.data)).toBe(true);
     loaded.game.start();
     await flushMicrotasks(10);
-    expect(shown(loaded)).toBe("l100");
-    expect(c(loaded)._instructions.auto).toBeUndefined();
-    for (let i = 0; i < 20; i += 1) await tick(loaded);
-    expect(shown(loaded)).toBe("l100");
-    expect(positions(loaded, ["phone", second])).toEqual([100, 3]);
-    await press(loaded);
-    expect(shown(loaded)).toBe("l101");
-    expect(c(loaded)._instructions.auto).toBe(true);
+    expect(shown(loaded)).toBe("l105");
+    for (let i = 0; i < 20; i += 1) await tick(loaded, 200);
+    expect(shown(loaded)).toBe("l105");
+    expect(coordinator(loaded)._instructions.auto).toBeUndefined();
+    return loaded;
+  }
+
+  test.each(["log", "__proto__"])("loads still waiting there, beside a layout named %s", async (second) => {
+    const loaded = await saveAndLoad(CAPPED(second), ["phone", second]);
+    expect(positions(loaded, ["phone", second])).toEqual([0, 0]);
+    expect([state(loaded, "phone"), state(loaded, second)]).toEqual([[105, 0], [8, 0]]);
   });
 
   test("loads still waiting there with one layout", async () => {
-    const source = `${actor}${layout("phone")}${settings("phone")}
+    const loaded = await saveAndLoad(
+      `${actor}${layout("phone")}${settings("phone")}
 scene start
   [[open phone]]
 ${lines(1, 105, " >")}
 end
-`;
-    const h = await start(source);
-    await walk(h, ["phone"], "l100");
-    await finish(h);
-    const saved = h.game.saveHere();
-    expect(saved).not.toBeNull();
-    const loaded = createHarness(source, 0, { autoOpenAll: false });
-    await loaded.ready;
-    loaded.game.context.system.previewing = undefined;
-    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
-    loaded.game.start();
-    await flushMicrotasks(10);
-    expect(shown(loaded)).toBe("l100");
-    for (let i = 0; i < 20; i += 1) await tick(loaded);
-    expect(shown(loaded)).toBe("l100");
-    expect(c(loaded)._instructions.auto).toBeUndefined();
-    await press(loaded);
-    expect(shown(loaded)).toBe("l101");
-    expect(state(loaded, "phone")).toEqual([105, 4]);
+`,
+      ["phone"],
+    );
+    expect(state(loaded, "phone")).toEqual([105, 0]);
   });
 });

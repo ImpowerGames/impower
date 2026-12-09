@@ -2,7 +2,6 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { StartingDisplayMode } from "../../../core/classes/messages/SetStartingDisplayModeMessage";
-import { ErrorType } from "../../../core/enums/ErrorType";
 import {
   LAYOUT_VERBS,
   LayoutVerb,
@@ -13,8 +12,10 @@ import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/utils/elem
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/utils/resolveImageLayers";
 import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook, shownImageLayers, type PictureLook } from "@impower/sparkdown/src/morph/look";
-import { morphOverlaps, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { morphOverlaps, morphPoseAt, morphRestPose, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
+import { MorphTimeline, morphRandom } from "@impower/sparkdown/src/morph/timeline";
 import { readMorphReplay } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
@@ -30,23 +31,22 @@ import { hashText } from "@impower/sparkdown/src/morph/hash";
 import type { MorphRecipe, MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
 import { default_morph } from "../constructors/default_morph";
-import { ambientReads } from "@impower/sparkdown/src/runtime/AmbientReads";
 import { pageKey } from "../../../core/utils/pageKey";
-import {
-  RUN_LINE_LIMIT,
-  streamSettings,
-  type StreamRun,
-} from "../../../core/classes/presenters/streamRuns";
-import { streamKey, streamTemplate } from "../utils/streamTemplate";
+import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { lineLabelled, streamKey, streamTemplate } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
   HANDLER_ATTRIBUTE,
+  HELD_ROOM_ATTRIBUTE,
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STREAM_RESERVED_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
+  STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
@@ -67,20 +67,36 @@ import type {
   StreamNode,
 } from "@impower/sparkdown/src/compiler/types/SparkleNode";
 import {
+  chooseCastTemplate,
+  findTemplate,
   isCast,
   isStream,
   isTemplated,
   layoutCasts,
+  layoutStreamCallers,
   layoutStreams,
+  templateSignature,
+  templatesReadScope,
+  type TemplateCaller,
+  type TemplateLabel,
 } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
 import {
-  AbstractValue,
-  BoolValue,
-  FloatValue,
-  IntValue,
-  ObjectValue,
-  StringValue,
-} from "@impower/sparkdown/src/runtime/Value";
+  holdsElement,
+  holdsLine,
+  claimsVariantLine,
+  limitsLine,
+  showsLine,
+} from "@impower/sparkdown/src/compiler/utils/variantLayouts";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/utils/layoutTree";
+import type {
+  Argument,
+  CallRecord,
+  Deps,
+  Ending as StoryEnding,
+  TableId,
+  ValueMap,
+  ValueRef,
+} from "@impower/sparkdown/src/vm";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
@@ -92,6 +108,7 @@ import {
   TEXT_REASONS,
   type TextClearReason,
   type TextReason,
+  type TextReasonRule,
   type TextWriteReason,
 } from "../types/TextReason";
 import type { EventMap } from "../../../core/types/EventMap";
@@ -102,7 +119,6 @@ LayoutInstruction,
 TextInstruction,
 WithInstruction,
 } from "../../../core/types/Instruction";
-import type { StoryEnding } from "@impower/sparkdown/src/program/ProgramStory";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
 import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
@@ -111,13 +127,12 @@ import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
   animationDefinition,
-  armEvent,
   beatOffset,
   layoutAnimation,
   layoutAnimations,
   heldPose,
   layoutArrivesByStyle,
-  namesTransition,
+  layoutTransitionParts,
   pictureLineAnimations,
   pictureLineEnd,
   timingFunction,
@@ -140,6 +155,7 @@ import {
   type PageState,
 } from "../types/PageState";
 import type {
+  StreamAheadLine,
   StreamEntry,
   StreamRestart,
   StreamRunState,
@@ -205,6 +221,28 @@ import {
   LayoutMotionMessage,
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
+import { StyleImageMessage, type StyleImageMessageMap, type StyleImageParams } from "./messages/StyleImageMessage";
+import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
+import {
+  matchesStyleSubject,
+  parseStyleSubject,
+  type StyleSubject,
+  type StyleSubjectTree,
+} from "@impower/sparkdown/src/compiler/utils/styleSubject";
+import {
+  IMAGE_HOLDER_TREE,
+  imageHolders,
+  type ImageHolderEntry,
+} from "@impower/sparkdown/src/compiler/utils/layoutElementNames";
+import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
+import {
+  MotionBeginMessage,
+  type MotionBeginMessageMap,
+} from "./messages/MotionBeginMessage";
+import {
+  MotionEndedMessage,
+  type MotionEndedMessageMap,
+} from "./messages/MotionEndedMessage";
 import {
   PresenceElementsMessage,
   type PresenceElementsMessageMap,
@@ -373,6 +411,7 @@ interface Retirement {
   epoch: number;
   root: Element | undefined;
   pin?: string;
+  holders?: Set<"presence" | "beside">;
 }
 
 interface PictureExit {
@@ -394,6 +433,7 @@ interface PresenceRecord {
   presence: PresenceMotion;
   leave?: Leave;
   retiring?: Retirement;
+  bend?: StyleBend;
 }
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
@@ -419,10 +459,17 @@ type MotionPhase = "leave" | "move" | "arrive";
 interface OwnedMotion {
   phase: MotionPhase;
   removes?: boolean;
+  late?: boolean;
+  resumes?: boolean;
   started?: Promise<unknown>;
   start: () => Promise<unknown>;
   finish: () => void;
   settle: () => void;
+}
+
+interface LinePicture {
+  elements: Element[];
+  write: RequestMessage<string, WriteImageParams>;
 }
 
 interface LineWait {
@@ -431,7 +478,24 @@ interface LineWait {
   composition?: Composition;
   held: IMessage[];
   motions: OwnedMotion[];
+  leavePlayed?: boolean;
+  settling: Promise<void>;
+  settle: () => void;
   resolve: (time: number | null) => void;
+}
+
+type PresenceBlock = NonNullable<StyleImageConditions["presence"]>[number];
+
+interface StyleBend {
+  line?: LineWait;
+  elements: Set<Element>;
+  queued: Map<Element, string>;
+  pending: Map<Element, string>;
+  settled: boolean;
+  sampled?: boolean;
+  presence?: true;
+  leaving?: Map<Element, StyleImageRecord>;
+  showing?: { elements: Set<Element>; writes: Promise<unknown>[] };
 }
 
 const namesLayout = (value: string): boolean =>
@@ -447,6 +511,7 @@ const moved = (result: unknown): boolean =>
 interface Composition {
   kind: "display" | "beat";
   line?: LineWait;
+  adopted?: LineWait;
   messages: IMessage[];
   realizing: { done: boolean }[];
   afterSent: (() => void)[];
@@ -481,6 +546,16 @@ export interface LineLabels {
   speaker?: string;
 }
 
+const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
+  a?.variant === b?.variant && a?.speaker === b?.speaker;
+
+const aheadLine = (beat: Instructions): StreamAheadLine => {
+  const line: StreamAheadLine = { text: beat.text ?? {} };
+  if (beat.variant) line.variant = beat.variant;
+  if (beat.speaker?.character) line.speaker = beat.speaker.character;
+  return line;
+};
+
 export interface LineText extends LineLabels {
   text: TextState[];
 }
@@ -491,6 +566,33 @@ export interface OpenLayout {
   auto?: true;
 }
 
+export interface StyleImageRecord {
+  at?: string;
+  wrote?: string;
+  shows?: ImageState[];
+  held?: true;
+  due?: true;
+  passing?: true;
+}
+
+export interface StyleImageNameState {
+  holds: Record<string, string[]>;
+}
+
+interface StyleImageSubject {
+  subject: StyleSubject;
+  conditions: StyleImageConditions;
+}
+
+const ELEMENT_SUBJECT_TREE: StyleSubjectTree<Element> = {
+  words: (element) => element.name.split(" "),
+  parent: (element) => element.parent ?? undefined,
+  previousSiblings: (element) => {
+    const siblings = element.parent?.children ?? [];
+    return siblings.slice(0, Math.max(0, siblings.indexOf(element))).reverse();
+  },
+};
+
 export interface UIState {
   text?: Record<string, TextState[]>;
   lineText?: Record<string, LineText[]>;
@@ -500,6 +602,9 @@ export interface UIState {
   textCleared?: Record<string, number>;
   pictureCleared?: string[];
   image?: Record<string, ImageState[]>;
+  styleImage?: Record<string, StyleImageRecord>;
+  styleImageNames?: Record<string, StyleImageNameState>;
+  styleConditions?: Record<string, boolean>;
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
@@ -508,7 +613,57 @@ export interface UIState {
   page?: PageState;
   streams?: Record<string, StreamState>;
   streamRuns?: Record<string, StreamRunState>;
+  streamAhead?: Record<string, StreamAheadLine[]>;
   casts?: Record<string, CastState>;
+}
+
+export type ImageRecords = Pick<UIState, "image" | "pictureCleared">;
+
+export type StyleImageRecords = Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">;
+
+export function pickImageRecords(state: UIState): ImageRecords {
+  return { image: state.image, pictureCleared: state.pictureCleared };
+}
+
+export function pickStyleImageRecords(state: UIState): StyleImageRecords {
+  return {
+    styleImage: state.styleImage,
+    styleImageNames: state.styleImageNames,
+    styleConditions: state.styleConditions,
+  };
+}
+
+export function writeImageRecords(state: UIState, records: ImageRecords): void {
+  const { image, pictureCleared } = structuredClone(records);
+  if (image) {
+    state.image = image;
+  } else {
+    delete state.image;
+  }
+  if (pictureCleared) {
+    state.pictureCleared = pictureCleared;
+  } else {
+    delete state.pictureCleared;
+  }
+}
+
+export function writeStyleImageRecords(state: UIState, records: StyleImageRecords): void {
+  const { styleImage, styleImageNames, styleConditions } = structuredClone(records);
+  if (styleImage) {
+    state.styleImage = styleImage;
+  } else {
+    delete state.styleImage;
+  }
+  if (styleImageNames) {
+    state.styleImageNames = styleImageNames;
+  } else {
+    delete state.styleImageNames;
+  }
+  if (styleConditions) {
+    state.styleConditions = styleConditions;
+  } else {
+    delete state.styleConditions;
+  }
 }
 
 const PAGE_COLUMN = "textstream_column";
@@ -517,7 +672,41 @@ const PAGE_SCROLLER = "textstream";
 
 type ReactiveEnv = Record<string, unknown>;
 
-type ReactiveDeps = { globals: Set<string>; tables: Set<object> };
+type ReactiveDeps = { globals: Set<string>; tables: Set<TableId> };
+
+type StoryRef = Exclude<ValueRef, { kind: "value" }>;
+
+const noDeps = (): ReactiveDeps => ({ globals: new Set(), tables: new Set() });
+
+const depsOf = (deps: Deps): ReactiveDeps => ({
+  globals: new Set(deps.globals),
+  tables: new Set(deps.tables),
+});
+
+const isStoryRef = (value: unknown): value is StoryRef =>
+  typeof value === "object" &&
+  value !== null &&
+  ((value as ValueRef).kind === "table" || (value as ValueRef).kind === "function");
+
+const refKey = (ref: StoryRef): bigint =>
+  ref.kind === "table" ? BigInt(ref.table) * 2n : BigInt(ref.function) * 2n + 1n;
+
+const sameResult = (a: unknown, b: unknown): boolean =>
+  isStoryRef(a) && isStoryRef(b) ? refKey(a) === refKey(b) : a === b;
+
+const resultOf = (ref: ValueRef | undefined): unknown =>
+  ref === undefined ? null : ref.kind === "value" ? ref.value : ref;
+
+const argumentOf = (value: unknown): Argument =>
+  typeof value === "object" && value !== null
+    ? (value as Argument)
+    : {
+        kind: "value",
+        value:
+          typeof value === "boolean" || typeof value === "number" || typeof value === "string"
+            ? value
+            : null,
+      };
 
 interface ReactiveText {
   element: Element;
@@ -583,6 +772,7 @@ interface ForRegion {
   elseContent?: ReactiveGroup;
   slots?: SlotMap;
   base?: string;
+  labels?: EntryLabels;
   owner?: ReactiveRegion;
 }
 
@@ -627,6 +817,8 @@ const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear"]);
 
 const CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "stroke", "image", "mask"]);
 
+const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
+
 const isEmptyContent = (node: BodyNode): boolean =>
   node.kind === "element" &&
   CONTENT_TAGS.has(node.tag) &&
@@ -652,18 +844,28 @@ interface ReactiveScope {
   casts: MountedCast[];
   slots?: SlotMap;
   base?: string;
+  labels?: EntryLabels;
 }
+
+interface EntryLabels {
+  parent: Element;
+  entry: StreamEntry;
+}
+
+type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
 
 interface StreamEntryView {
   group: ReactiveGroup;
   scope: ReactiveScope;
   reserved?: boolean;
+  carried?: boolean;
 }
 
 interface Presented {
   time?: number;
   lag?: number;
   complete: boolean;
+  held?: true;
 }
 
 interface PresentedText extends Presented {
@@ -679,6 +881,11 @@ interface CastEntryView {
   scope: ReactiveScope;
   written: Map<string, string>;
   marks: string;
+}
+
+interface StreamAt {
+  layout: string;
+  index: number;
 }
 
 interface MountedCast {
@@ -703,6 +910,7 @@ interface CastWrite {
 }
 
 interface MountedStream {
+  at: StreamAt;
   key: string;
   element: Element;
   node: StreamNode;
@@ -710,6 +918,9 @@ interface MountedStream {
   entries: StreamEntryView[];
   rendered: string[];
   latest?: StreamEntryView;
+  bottom: boolean;
+  awaitingLeave?: boolean;
+  growing?: { index: number; shown: StreamEntry; reused: boolean };
 }
 
 export const INPUT_WIDGETS: Record<
@@ -797,6 +1008,10 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  StyleImageMessageMap &
+  StyleImagesMessageMap &
+  MotionBeginMessageMap &
+  MotionEndedMessageMap &
   SetThemeMessageMap &
   ShowingMessageMap &
   SkipCutsceneMessageMap &
@@ -823,6 +1038,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   >();
 
   protected _retiring = new Set<Retirement>();
+
+  protected _leavingRoots = new WeakSet<Element>();
+
 
   protected _exits = new Set<PictureExit>();
 
@@ -851,6 +1069,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _lineRemovals = false;
 
   protected _lineTimed = new WeakSet<IMessage>();
+
+  protected _linePictures?: LinePicture[];
+
+  protected _collectingLinePictures = false;
 
   protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
 
@@ -918,9 +1140,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _clearedPictures?: Record<string, ImageState[]>;
 
+  protected _clearedStyleShows?: Record<string, Record<string, ImageState[]>>;
+
+  protected _imageRecordsBeforeWrite?: ImageRecords;
+
+  protected _styleReports?: Map<string, StyleImageRecord | undefined>;
+
   protected _uiOps = 0;
 
   protected _standingOps?: number;
+
+  protected _sweptBeforePlay = false;
 
   constructor(game: Game) {
     super(game);
@@ -939,45 +1169,127 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.streams.started();
   }
 
+  protected _reads?: ReactiveDeps;
+
+  protected tracked<T>(work: () => T): { value: T; deps: ReactiveDeps } {
+    const outer = this._reads;
+    const deps = noDeps();
+    this._reads = deps;
+    try {
+      return { value: work(), deps };
+    } finally {
+      this._reads = outer;
+      if (outer) {
+        deps.globals.forEach((name) => outer.globals.add(name));
+        deps.tables.forEach((table) => outer.tables.add(table));
+      }
+    }
+  }
+
   protected evalBinding(binding: Binding, env?: ReactiveEnv): unknown {
     const exprId = binding?.exprId;
     if (!exprId) {
       return undefined;
     }
-    const story = this._game.story;
-    if (!story.HasFunction(exprId)) {
+    const what = `Error evaluating \`${binding.source ?? exprId}\``;
+    const params = binding.params ?? [];
+    const unset = params.find((name) => env?.[name] == null);
+    if (unset !== undefined) {
+      if (this._game.vm.hasFunction(exprId)) {
+        this.noteFailedBinding();
+        this.reportRuntimeError(what, `\`${unset}\` has no value`);
+      }
       return undefined;
     }
-    const args = (binding.params ?? []).map((name) => env?.[name]);
-    const reported = this._game.runtimeErrorsReported;
+    const args = params.map((name) => argumentOf(env?.[name]));
+    let called: ReturnType<Game["vm"]["callTracked"]>;
     try {
-      return story.EvaluateFunction(exprId, args);
+      called = this._game.vm.callTracked(exprId, args);
     } catch (e) {
-      if (this._building) {
-        this._building.writes = true;
-      }
-      this.reportRuntimeError(
-        `Error evaluating \`${binding.source ?? exprId}\``,
-        e,
-        reported,
-      );
+      this.noteFailedBinding();
+      this.reportRuntimeError(what, e);
       return undefined;
+    }
+    if (called.ok) {
+      this.noteReads(called.reads);
+      this.noteCall(called);
+      return resultOf(called.values[0]);
+    }
+    const failure = called.failure;
+    if (failure.kind === "unknownFunction") {
+      return undefined;
+    }
+    this.noteFailedBinding();
+    if (failure.kind === "raised") {
+      this.noteReads(failure.reads);
+      this.noteCall(failure);
+    } else if (failure.kind === "paused") {
+      this.reportRuntimeError(what, "the story is paused inside a line");
+    } else {
+      this.reportRuntimeError(what, `argument ${failure.index + 1} is no longer held by the story`);
+    }
+    return undefined;
+  }
+
+  protected noteReads(reads: Deps): void {
+    const into = this._reads;
+    if (into) {
+      reads.globals.forEach((name) => into.globals.add(name));
+      reads.tables.forEach((table) => into.tables.add(table));
     }
   }
 
-  protected reportRuntimeError(
-    what: string,
-    e: unknown,
-    reportedBefore?: number,
-  ): void {
-    if (
-      reportedBefore !== undefined &&
-      this._game.runtimeErrorsReported !== reportedBefore
-    ) {
+  protected noteCall(record: CallRecord): void {
+    const watch = this._buildWatch;
+    if (watch && (record.draws > 0 || record.ambientReads > 0 || record.diagnostics.length > 0)) {
+      watch.touched = true;
+    }
+    this._game.noteCall(record);
+  }
+
+  protected noteFailedBinding(): void {
+    if (this._building) {
+      this._building.writes = true;
+    }
+  }
+
+  protected reportRuntimeError(what: string, e: unknown): void {
+    const detail = e instanceof Error ? e.message : String(e);
+    this._game.reportDiagnostics([
+      { severity: "error", message: `${what}: ${detail}`, address: null },
+    ]);
+  }
+
+  protected readonly _envRefs = new WeakMap<ReactiveEnv, Map<string, StoryRef>>();
+
+  protected readonly _envRefsReleased = new FinalizationRegistry<Map<string, StoryRef>>(
+    (refs) => {
+      for (const ref of refs.values()) {
+        this._game.vm?.releaseRef(ref);
+      }
+    },
+  );
+
+  protected bindEnv(env: ReactiveEnv, name: string, value: unknown): void {
+    let refs = this._envRefs.get(env);
+    const before = refs?.get(name);
+    if (before && isStoryRef(value) && refKey(before) === refKey(value)) {
+      env[name] = value;
       return;
     }
-    const detail = e instanceof Error ? e.message : String(e);
-    this._game.story.onError?.(`${what}: ${detail}`, ErrorType.Error, null);
+    if (before) {
+      refs!.delete(name);
+      this._game.vm.releaseRef(before);
+    }
+    if (isStoryRef(value) && this._game.vm.holdRef(value)) {
+      if (!refs) {
+        refs = new Map();
+        this._envRefs.set(env, refs);
+        this._envRefsReleased.register(env, refs, env);
+      }
+      refs.set(name, value);
+    }
+    env[name] = value;
   }
 
   protected get breakpoints(): Record<string, number> {
@@ -989,19 +1301,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this._transientStyleImages?.clear();
     this.settleLine();
     this._exits.clear();
     this._inlineLayout = false;
     this._events = {};
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
+    this._premounts = new Map();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
   }
 
   override async onLoad() {
+    this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -1009,6 +1326,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override onPreview() {
     this._clearedPictures = undefined;
+    this._clearedStyleShows = undefined;
   }
 
   protected keptTargets(
@@ -1019,7 +1337,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     const image = beat.image ?? {};
-    return Object.keys(cleared).filter(
+    const targets = new Set([...Object.keys(cleared), ...Object.keys(this._clearedStyleShows ?? {})]);
+    return [...targets].filter(
       (target) =>
         (beat.extended || image[target]) &&
         !image[target]?.some(
@@ -1047,18 +1366,78 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected clearTransientPictures(targets: string[]): Promise<void> {
     const cleared: Record<string, ImageState[]> = {};
+    const shows: Record<string, Record<string, ImageState[]>> = {};
     for (const target of targets) {
       const state = this._state.image?.[target];
       if (state?.length) {
         cleared[target] = state;
       }
+      for (const element of this.styleImageReach(target)) {
+        const held = this._state.styleImage?.[element.id]?.shows;
+        if (held) {
+          (shows[target] ??= {})[element.id] = structuredClone(held);
+        }
+      }
     }
     this._clearedPictures = cleared;
+    this._clearedStyleShows = shows;
     return this.image.clearMarked(targets);
   }
 
   override onRestart() {
     this._morphEpoch += 1;
+  }
+
+  imageRecords(): ImageRecords {
+    return structuredClone(pickImageRecords(this._state));
+  }
+
+  restoreImageRecords(records: ImageRecords): void {
+    writeImageRecords(this._state, records);
+  }
+
+  trackStyleReports(): void {
+    this._styleReports = new Map();
+  }
+
+  untrackStyleReports(): void {
+    this._styleReports = undefined;
+  }
+
+  withStyleReports(records: StyleImageRecords): StyleImageRecords {
+    const reports = this._styleReports;
+    if (!reports?.size) {
+      return records;
+    }
+    const styleImage = { ...records.styleImage };
+    const picture = (record: StyleImageRecord | undefined) =>
+      this.image.shownIn(record?.shows ?? [])?.assets.join(" ") ?? "";
+    for (const [id, record] of reports) {
+      const carried = styleImage[id];
+      if (carried && picture(carried) === picture(record)) {
+        continue;
+      }
+      if (record) {
+        styleImage[id] = structuredClone(record);
+      } else {
+        delete styleImage[id];
+      }
+    }
+    return { ...records, styleImage };
+  }
+
+  styleImageRecords(): StyleImageRecords {
+    return structuredClone(pickStyleImageRecords(this.state as UIState));
+  }
+
+  noteImageRecordsBeforeWrite(): void {
+    this._imageRecordsBeforeWrite ??= this.imageRecords();
+  }
+
+  takeImageRecordsBeforeWrite(): ImageRecords | undefined {
+    const records = this._imageRecordsBeforeWrite;
+    this._imageRecordsBeforeWrite = undefined;
+    return records;
   }
 
   forgetDisplayedImages() {
@@ -1094,16 +1473,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._screenEdits = edits;
   }
 
+  sweepBeforePlay() {
+    this.sweepReconcile();
+    this._sweptBeforePlay = true;
+  }
+
   sweepReconcile() {
+    const swept = this._sweptBeforePlay;
+    this._sweptBeforePlay = false;
     this.reconcileRoutedLayouts();
     const standing = this.standingScreen();
     if (this._compose) {
       this._compose.standing = standing;
-      void this.endCompose({ sweep: true });
+      if (!swept) {
+        void this.endCompose({ sweep: true });
+      }
       return;
     }
     this.flushUIBatch();
-    this.emit(SweepReconcileMessage.type.notification({}));
+    if (!swept) {
+      this.emit(SweepReconcileMessage.type.notification({}));
+    }
     this._standing = standing;
     this._standingOps = this._uiOps;
   }
@@ -1147,6 +1537,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (event.control === "show" && event.assets?.length) {
             names.push(...event.assets);
           }
+        }
+      }
+    }
+    for (const record of Object.values(this._state.styleImage ?? {})) {
+      for (const event of record.shows ?? []) {
+        if (event.control === "show" && event.assets?.length) {
+          names.push(...event.assets);
         }
       }
     }
@@ -1245,8 +1642,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       };
     }
     this.flushUIBatch();
+    this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
-    this._game.story.variablesState.takeReactiveChanges();
+    for (const room of this._heldRoom.values()) {
+      room.signature = "";
+    }
+    this._game.vm.takeChanges();
     await Promise.all([
       this.text.change(
         "redisplay",
@@ -1300,56 +1701,43 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._restoredEdits = this._screenEdits;
   }
 
-  protected _buildWatch?: { unmarked: string; ambient: number; calls: number };
+  protected _buildWatch?: { reported: number; touched: boolean };
 
   protected watchBuild() {
-    const vs = this._game.story.variablesState;
-    vs.takeReactiveChanges();
-    vs.TakeWrites();
-    vs.trackWrites = true;
+    const vm = this._game.vm;
+    vm.takeChanges();
+    vm.trackWrites("off");
+    vm.trackWrites("on");
     this._buildWatch = {
-      unmarked: this.unmarkedState(),
-      ambient: ambientReads.count,
-      calls: this._game.story.callsMade,
+      reported: this._game.runtimeErrorsReported,
+      touched: false,
     };
   }
 
-  protected unmarkedState(): string {
-    const story = this._game.story;
-    const state = story.state;
-    return [
-      state.storySeed,
-      state.previousRandom,
-      state.visitsMade,
-      story.currentErrors?.length ?? 0,
-      story.currentWarnings?.length ?? 0,
-      this._game.runtimeErrorsReported,
-    ].join(":");
-  }
-
-  protected noteBuildWrites(changes: {
-    globals: Set<string>;
-    tables: Set<object>;
-  }) {
+  protected noteBuildWrites(changes: Deps) {
     const building = this._building;
     const watch = this._buildWatch;
     this._buildWatch = undefined;
+    const vm = this._game.vm;
+    const writes = vm.takeWriteSummary();
+    vm.trackWrites("off");
     if (!building) {
       return;
     }
-    const vs = this._game.story.variablesState;
-    const writes = vs.TakeWrites();
-    if (!watch || this._game.story.callsMade !== watch.calls) {
+    if (!watch || writes.calls > 0) {
       building.calls = true;
     }
     if (
       !watch ||
-      changes.globals.size > 0 ||
-      changes.tables.size > 0 ||
-      writes.tables.size > 0 ||
-      writes.cells.size > 0 ||
-      this.unmarkedState() !== watch.unmarked ||
-      ambientReads.count !== watch.ambient
+      watch.touched ||
+      changes.globals.length > 0 ||
+      changes.tables.length > 0 ||
+      writes.globals.length > 0 ||
+      writes.tables.length > 0 ||
+      writes.captures > 0 ||
+      writes.visits.length > 0 ||
+      writes.random ||
+      this._game.runtimeErrorsReported !== watch.reported
     ) {
       building.writes = true;
     }
@@ -1366,6 +1754,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._standing = undefined;
     this._restoredEdits = undefined;
     this._reconcileLayouts = false;
+    this._styleImageSeen = new WeakSet();
+    this._styleImageRestored = new WeakSet();
+    this._bends.clear();
+    this.revertPassingStyleImages();
     this._tree = undefined;
     this._building = {
       build: ++this._treeBuilds,
@@ -1381,6 +1773,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.beginCompose("display");
     }
     this.flushUIBatch();
+    this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
     for (const r of [...this._retiring]) {
       this._retiring.delete(r);
@@ -1396,6 +1789,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._root = undefined;
     this.page.forget();
     this.streams.forget();
+    this._heldRoom.clear();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
     this._events = {};
@@ -1414,6 +1808,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this._game.module.assets?.prepareLayout("main");
       this.constructLayouts();
     }
+    this.adoptStyleImageRecords();
     const kept = this._keptThroughConnect;
     this._keptThroughConnect = [];
     const transientTargets = this.getTransientTargets().filter(
@@ -1427,7 +1822,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.text.change("connect reset", transientTargets),
       this.text.change("unwritten slot", emptySlots),
       this.clearTransientPictures(transientTargets),
-      this.image.clearAll(emptySlots.filter((target) => !this._clearOnContinue.has(target))),
+      this.image.clearAll(
+        emptySlots.filter((target) => !this._clearOnContinue.has(target) && this.textElements(target).length > 0),
+      ),
     ]);
   }
 
@@ -1451,21 +1848,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 return;
               }
             }
-            const vs = this._game.story.variablesState;
             if (this._building) {
               this.watchBuild();
             }
             this.hideUnwrittenTargets(this.constructLayoutFromAst(layout));
             if (this._building) {
-              this.noteBuildWrites(vs.takeReactiveChanges());
-              vs.trackWrites = false;
+              this.noteBuildWrites(this._game.vm.takeChanges());
             }
             remounted = true;
           }
         }
       }
       if (remounted) {
-        this._game.story.variablesState.takeReactiveChanges();
+        this._game.vm.takeChanges();
         this.reveal();
       }
     }
@@ -1489,6 +1884,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.restore();
     this.streams.restore();
     this.casts.restore();
+    tasks.push(...this.restoreStyleImages());
+    this.noteRestoredStyleImages();
     await Promise.all(tasks);
   }
 
@@ -1562,6 +1959,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   line(instructions: Instructions): void {
+    this.noteStyleConditions();
     const targets = Object.keys(instructions.text ?? {});
     if (!targets.some((target) => !instructions.choices?.includes(target))) {
       return;
@@ -1614,6 +2012,47 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
+  protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
+
+  protected slotCaller(slots: SlotMap | undefined): TemplateCaller | undefined {
+    if (!slots) {
+      return undefined;
+    }
+    let caller = this._slotCallers.get(slots);
+    if (!caller) {
+      const outer = slots.values().next().value?.scope.slots;
+      caller = {
+        fills: new Map([...slots].map(([name, slot]) => [name, slot.children])),
+        slots: this.slotCaller(outer),
+        stack: [],
+      };
+      this._slotCallers.set(slots, caller);
+    }
+    return caller;
+  }
+
+  protected templateLabel(template: ElementNode, key: TemplateLabel, envOf: () => ReactiveEnv): string | undefined {
+    const prop = Object.hasOwn(template.props ?? {}, key) ? template.props[key] : undefined;
+    if (!prop) {
+      return undefined;
+    }
+    let value: unknown;
+    if (prop.kind === "literal") {
+      value = prop.value;
+    } else {
+      const env = envOf();
+      const bindings =
+        prop.kind === "binding"
+          ? [prop.binding]
+          : prop.content.flatMap((part) => (part.kind === "binding" ? [part.binding] : []));
+      if (!bindings.every((binding) => (binding.params ?? []).every((name) => name in env))) {
+        return undefined;
+      }
+      value = this.resolveProp(prop, env);
+    }
+    return value == null || value === "" ? undefined : String(value);
+  }
+
   protected limited(element: Element): boolean {
     return this._limits.has(element);
   }
@@ -1622,10 +2061,72 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this.limited(element)) {
       return ownEntry(this._state.text, target);
     }
-    const admitted = (ownEntry(this._state.lineText, target) ?? []).filter((written) =>
-      this.admits(element, written),
+    const current = this._state.line;
+    return (ownEntry(this._state.lineText, target) ?? []).findLast(
+      (written) =>
+        this.admits(element, written) &&
+        (!this._clearMarked.has(element) || sameLabels(written, current)) &&
+        this.lineTargets(target, written).includes(element),
+    )?.text;
+  }
+
+  protected replaceLineText(target: string): void {
+    const current = this._state.line;
+    this.keepLineText(
+      target,
+      (line) => !sameLabels(line, current) && this.lineHeld(target, line, true),
     );
-    return admitted.length > 0 ? admitted.flatMap((written) => written.text) : undefined;
+  }
+
+  protected pruneLineText(): void {
+    const layouts = Object.keys(this._game.program?.sparkle?.layouts ?? {});
+    for (const target of Object.keys(this._state.lineText ?? {})) {
+      this.keepLineText(
+        target,
+        (line) =>
+          this.lineHeld(target, line, false) || !this.lineHeld(target, line, false, layouts),
+      );
+    }
+  }
+
+  protected lineHeld(
+    target: string,
+    line: LineLabels,
+    unmarked: boolean,
+    layouts: readonly string[] = this.openedLayoutsAfter([]),
+  ): boolean {
+    if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
+      return true;
+    }
+    const sparkle = this._game.program.sparkle;
+    return layouts.some((name) =>
+      foldLayoutTree(
+        sparkle,
+        name,
+        (element) =>
+          limitsLine(element.node) &&
+          !(unmarked && marksClear(element.node)) &&
+          showsLine(element, target, line, { boundShows: true }),
+        "some",
+      ),
+    );
+  }
+
+  protected keepLineText(target: string, keep: (line: LineText) => boolean): void {
+    const saved = this._state.lineText;
+    const written = ownEntry(saved, target);
+    if (!saved || !written) {
+      return;
+    }
+    const kept = written.filter(keep);
+    if (kept.length > 0) {
+      saved[target] = kept;
+    } else {
+      delete saved[target];
+    }
+    if (Object.keys(saved).length === 0) {
+      delete this._state.lineText;
+    }
   }
 
   protected noteLine(): void {
@@ -1646,6 +2147,795 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._lineSent = key;
     this._uiBatch.push(ShowingMessage.type.notification({ changes: {}, line: marks }));
+  }
+
+  protected _styleImageSeen = new WeakSet<Element>();
+
+  protected _styleImageRestored = new WeakSet<Element>();
+
+  protected _bends = new Set<StyleBend>();
+
+  protected _transientStyleImages = new Map<string, StyleImageRecord | undefined>();
+
+  protected revertPassingStyleImages(): void {
+    const records = this._state.styleImage;
+    for (const [id, prior] of this._transientStyleImages) {
+      if (!records) {
+        break;
+      }
+      if (prior) {
+        records[id] = prior;
+      } else {
+        delete records[id];
+      }
+    }
+    this._transientStyleImages?.clear();
+  }
+
+  override get state() {
+    const base = super.state;
+    const records = this._state.styleImage;
+    if (!this._transientStyleImages?.size || !records) {
+      return base;
+    }
+    const styleImage = { ...records };
+    for (const [id, prior] of this._transientStyleImages) {
+      if (prior) {
+        styleImage[id] = prior;
+      } else {
+        delete styleImage[id];
+      }
+    }
+    return { ...base, styleImage } as typeof base;
+  }
+
+  protected _styleSubjects?: { program: unknown; subjects: StyleImageSubject[] };
+
+  protected styleSubjects(): StyleImageSubject[] {
+    const program = this._game.program;
+    const styles = program?.styleImages;
+    if (!styles) {
+      return [];
+    }
+    if (this._styleSubjects?.program !== program) {
+      const subjects = Object.entries(styles).map(([key, conditions]) => ({ subject: parseStyleSubject(key), conditions }));
+      this._styleSubjects = { program, subjects };
+    }
+    return this._styleSubjects.subjects;
+  }
+
+  protected _styleHolderEntries?: { program: unknown; entries: ImageHolderEntry[] };
+
+  protected styleHolderEntries(): ImageHolderEntry[] {
+    const program = this._game.program;
+    if (this._styleHolderEntries?.program !== program) {
+      this._styleHolderEntries = { program, entries: imageHolders(program) };
+    }
+    return this._styleHolderEntries.entries;
+  }
+
+  protected styleImagesOf(element: Element): StyleImageConditions[] {
+    return this.styleSubjects().flatMap(({ subject, conditions }) =>
+      matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? [conditions] : [],
+    );
+  }
+
+  protected nameStyleImages(name: string): StyleImageConditions[] {
+    const entries = this.styleHolderEntries().filter((entry) => entry.holds && entry.words[0] === name);
+    return this.styleSubjects().flatMap(({ subject, conditions }) =>
+      entries.some((entry) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE)) ? [conditions] : [],
+    );
+  }
+
+  protected holdsStyleImage(element: Element): boolean {
+    return this.getContentElements(element, "image").length > 0 && this.styleImagesOf(element).length > 0;
+  }
+
+  protected styleImageElements(): Element[] {
+    const found: Element[] = [];
+    if (!this._game.program?.styleImages) {
+      return found;
+    }
+    const visit = (element: Element) => {
+      if (this.holdsStyleImage(element)) {
+        found.push(element);
+      }
+      for (const child of element.children) {
+        visit(child);
+      }
+    };
+    if (this._root) {
+      visit(this._root);
+    }
+    return found;
+  }
+
+  protected styleImageTarget(element: Element): string {
+    return element.name.split(" ")[0] || element.name;
+  }
+
+  protected styleImageHolders(target: string): Element[] {
+    return this.styleImageElements().filter((element) => this.styleImageTarget(element) === target);
+  }
+
+  protected _styleImagePlaces?: { edits: number; program: unknown; places: Map<Element, string> };
+
+  protected styleImagePlaces(): Map<Element, string> {
+    const program = this._game.program;
+    if (this._styleImagePlaces?.edits !== this._screenEdits || this._styleImagePlaces.program !== program) {
+      const places = new Map<Element, string>();
+      const counts = new Map<string, number>();
+      for (const element of this.styleImageElements()) {
+        const path = this.elementPath(element);
+        if (path !== undefined) {
+          const count = counts.get(path) ?? 0;
+          counts.set(path, count + 1);
+          places.set(element, `${path}@${count}`);
+        }
+      }
+      this._styleImagePlaces = { edits: this._screenEdits, program, places };
+    }
+    return this._styleImagePlaces.places;
+  }
+
+  protected placeStyleImageRecord(element: Element, record: StyleImageRecord): void {
+    const at = this.styleImagePlaces().get(element);
+    if (at !== undefined) {
+      record.at = at;
+    } else {
+      delete record.at;
+    }
+  }
+
+  protected styleImageRecord(element: Element): StyleImageRecord {
+    const records = (this._state.styleImage ??= {});
+    let record = records[element.id];
+    if (!record) {
+      record = records[element.id] = {};
+      const name = this.styleImageTarget(element);
+      const named = this._state.styleImageNames?.[name];
+      if (named) {
+        const tested = new Set(this.styleImagesOf(element).flatMap((conditions) => this.styleConditionKeys(conditions)));
+        let reached = false;
+        let kept = false;
+        for (const [key, changed] of Object.entries(named.holds)) {
+          if (this.textElements(key === "*" ? name : `${name}#${key}`).includes(element)) {
+            reached = true;
+            kept ||= !changed.some((condition) => tested.has(condition));
+          }
+        }
+        if (kept) {
+          record.held = true;
+        } else if (reached) {
+          record.due = true;
+        }
+      }
+    }
+    this.placeStyleImageRecord(element, record);
+    return record;
+  }
+
+  protected adoptStyleImageRecords(): void {
+    const records = this._state.styleImage;
+    if (!records) {
+      return;
+    }
+    const places = this.styleImagePlaces();
+    const byPlace = new Map<string, Element>();
+    const placedIds = new Set<string>();
+    for (const [element, at] of places) {
+      byPlace.set(at, element);
+      placedIds.add(element.id);
+    }
+    const adopted: Record<string, StyleImageRecord> = {};
+    const unplaced: [string, StyleImageRecord][] = [];
+    for (const [key, record] of Object.entries(records)) {
+      const element = record.at !== undefined ? byPlace.get(record.at) : undefined;
+      if (element) {
+        adopted[element.id] = record;
+      } else if (record.at === undefined || !placedIds.has(key)) {
+        unplaced.push([key, record]);
+      }
+    }
+    for (const [key, record] of unplaced) {
+      adopted[key] ??= record;
+    }
+    this._state.styleImage = adopted;
+  }
+
+  protected styleConditionKeys(conditions: StyleImageConditions): string[] {
+    return [
+      ...(conditions.showing ?? []).map((name) => `showing:${name}`),
+      ...(conditions.variant ?? []).map((name) => `variant:${name}`),
+      ...(conditions.speaker ?? []).map((name) => `speaker:${name}`),
+    ];
+  }
+
+  protected styleConditionTruth(): Record<string, boolean> {
+    const truth: Record<string, boolean> = {};
+    const keys = new Set(this.styleSubjects().flatMap((subject) => this.styleConditionKeys(subject.conditions)));
+    if (keys.size === 0) {
+      return truth;
+    }
+    const claims = [...keys].some((key) => key.startsWith("showing:")) ? this.styleShowingNames() : undefined;
+    const line = this._state.line;
+    for (const key of keys) {
+      const [kind, name] = key.split(/:(.*)/s) as [string, string];
+      if (kind === "showing") {
+        truth[key] = Boolean(claims?.has(name));
+      } else {
+        truth[key] = (kind === "variant" ? line?.variant : line?.speaker) === name;
+      }
+    }
+    return truth;
+  }
+
+  protected styleShowingNames(): Set<string> {
+    const names = new Set(this.showingClaims().keys());
+    if (!this.context?.system?.simulating) {
+      return names;
+    }
+    for (const open of this._state.layout ?? []) {
+      names.add(open.name);
+      if (open.screen) {
+        names.add(open.screen);
+      }
+    }
+    for (const [target, written] of Object.entries(this._state.text ?? {})) {
+      if (written?.some((state) => state.text)) {
+        names.add(this.targetElementName(target));
+      }
+    }
+    for (const [target, events] of Object.entries(this._state.image ?? {})) {
+      if (this.pictureShown(events)) {
+        names.add(this.targetElementName(target));
+      }
+    }
+    for (const name of this.unconditionalStyleImageNames()) {
+      names.add(name);
+    }
+    return names;
+  }
+
+  protected unconditionalStyleImageNames(): Set<string> {
+    const names = new Set<string>();
+    const always = this.styleSubjects().filter(({ conditions }) => conditions.always);
+    const roots = new Set(
+      (this._state.layout ?? []).flatMap((open) =>
+        (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`layouts:${name}`, `screens:${name}`]),
+      ),
+    );
+    for (const entry of this.styleHolderEntries()) {
+      if (
+        entry.holds &&
+        !entry.branch &&
+        roots.has(entry.root) &&
+        (entry.inline === "shows" ||
+          (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))))
+      ) {
+        for (let at: ImageHolderEntry | undefined = entry; at; at = at.parent) {
+          const tag = at.words[0];
+          if (tag) {
+            names.add(tag);
+          }
+        }
+      }
+    }
+    return names;
+  }
+
+  protected noteStyleConditions(): Element[] {
+    if (!this._game.program?.styleImages) {
+      return [];
+    }
+    const now = this.styleConditionTruth();
+    const before = this._state.styleConditions;
+    this._state.styleConditions = now;
+    if (!before) {
+      return [];
+    }
+    const changed = new Set(Object.keys(now).filter((key) => now[key] !== (before[key] ?? false)));
+    if (changed.size === 0) {
+      return [];
+    }
+    const tests = (list: StyleImageConditions[]) =>
+      list.some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)));
+    const affected = this.styleImageElements().filter((element) => tests(this.styleImagesOf(element)));
+    for (const element of affected) {
+      const record = this._state.styleImage?.[element.id];
+      if (record?.held) {
+        delete record.held;
+        record.due = true;
+      }
+    }
+    for (const named of Object.values(this._state.styleImageNames ?? {})) {
+      for (const [key, before] of Object.entries(named.holds)) {
+        named.holds[key] = [...new Set([...before, ...changed])].sort();
+      }
+    }
+    return affected;
+  }
+
+  protected targetElementName(target: string): string {
+    const word = target.split(" ")[0] ?? target;
+    return word.split("#")[0] ?? word;
+  }
+
+  protected targetIndex(target: string): number | undefined {
+    const index = target.includes("#") ? Number(target.split("#")[1]) : NaN;
+    return Number.isInteger(index) ? index : undefined;
+  }
+
+  protected styleImageReach(target: string): Element[] {
+    return this.textElements(target).filter((element) => this.holdsStyleImage(element));
+  }
+
+  holdStyleImages(target: string): void {
+    const name = target.split("#")[0] ?? target;
+    const reached = this.styleImageReach(target);
+    if (reached.length === 0 && this.nameStyleImages(name).length === 0) {
+      return;
+    }
+    this.holdStyleImageElements(reached, this._state.image?.[target] ?? []);
+    const named = ((this._state.styleImageNames ??= {})[name] ??= { holds: {} });
+    const index = this.targetIndex(target);
+    if (index === undefined) {
+      named.holds = { "*": [] };
+    } else {
+      named.holds[String(index)] = [];
+    }
+  }
+
+  holdStyleImageElements(elements: readonly Element[], state: ImageState[] | null): void {
+    for (const element of elements) {
+      if (this.holdsStyleImage(element)) {
+        const record = this.styleImageRecord(element);
+        this._transientStyleImages.delete(element.id);
+        record.held = true;
+        delete record.due;
+        record.shows = structuredClone(state ?? []);
+      }
+    }
+  }
+
+  restoreStyleImageShows(target: string, shows: Record<string, ImageState[]>): void {
+    for (const element of this.styleImageReach(target)) {
+      const record = this._state.styleImage?.[element.id];
+      if (!record) {
+        continue;
+      }
+      const kept = shows[element.id];
+      if (kept) {
+        record.shows = structuredClone(kept);
+      } else {
+        delete record.shows;
+      }
+    }
+  }
+
+  redrawStyleImageHolders(target: string, shows: Record<string, ImageState[]>): void {
+    for (const element of this.styleImageReach(target)) {
+      const kept = shows[element.id];
+      if (kept) {
+        this.redrawStyleImageHolder(element, kept);
+      }
+    }
+  }
+
+  keepStyleImageRecords(kept: StyleImageRecords): void {
+    const { styleImage, styleImageNames, styleConditions } = structuredClone(kept);
+    writeStyleImageRecords(this._state, { styleImage: this._state.styleImage, styleImageNames, styleConditions });
+    for (const [id, record] of Object.entries(styleImage ?? {})) {
+      const element = this.findElementById(id);
+      if (!element) {
+        continue;
+      }
+      const records = (this._state.styleImage ??= {});
+      if (JSON.stringify(records[id]) === JSON.stringify(record)) {
+        continue;
+      }
+      records[id] = record;
+      this.redrawStyleImageHolder(element, record.shows ?? []);
+    }
+  }
+
+  protected redrawStyleImageHolder(element: Element, shows: ImageState[]): void {
+    void this.image.restoreOn(this.styleImageTarget(element), element, this.pictureShown(shows) ? shows : null);
+  }
+
+  forgetStyleImageShows(target: string): void {
+    for (const element of this.styleImageReach(target)) {
+      delete this._state.styleImage?.[element.id]?.shows;
+    }
+  }
+
+  followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
+    this.followStyleImageElements(this.styleImageReach(target), sequence);
+  }
+
+  followStyleImageElements(elements: readonly Element[], sequence: ImageInstruction[]): void {
+    for (const element of elements) {
+      const record = this._state.styleImage?.[element.id];
+      if (record?.shows) {
+        record.shows = this.image.recorded(structuredClone(record.shows), sequence);
+      }
+    }
+  }
+
+  emptyStyleImageShows(target: string, paths: readonly string[]): void {
+    for (const element of this.styleImageHolders(target)) {
+      const record = this._state.styleImage?.[element.id];
+      if (record?.shows && paths.includes(this.elementPath(element) ?? "")) {
+        record.shows = [];
+      }
+    }
+  }
+
+  protected pruneStyleImageRecords(): void {
+    const records = this._state.styleImage;
+    if ((!records && !this._transientStyleImages.size) || !this._root || this._game.replaying || this.context?.system?.simulating) {
+      return;
+    }
+    const live = new Map(this.styleImageElements().map((element) => [element.id, element]));
+    for (const key of [...this._transientStyleImages.keys()]) {
+      if (!live.has(key)) {
+        this._transientStyleImages.delete(key);
+      }
+    }
+    if (!records) {
+      return;
+    }
+    for (const [key, record] of Object.entries(records)) {
+      const element = live.get(key);
+      if (element) {
+        this.placeStyleImageRecord(element, record);
+      } else {
+        delete records[key];
+      }
+    }
+  }
+
+  stylePinned(element: Element): boolean {
+    return Boolean(this._state.styleImage?.[element.id]?.shows);
+  }
+
+  protected nameShownOn(element: Element): ImageState[] {
+    const target = this.styleImageTarget(element);
+    const index = this.textElements(target).indexOf(element);
+    if (index < 0) {
+      return [];
+    }
+    return this._state.image?.[`${target}#${index}`] ?? this._state.image?.[target] ?? [];
+  }
+
+  protected restoreStyleImages(): Promise<void>[] {
+    this.adoptStyleImageRecords();
+    const tasks: Promise<void>[] = [];
+    const emptied = new Set(this._state.pictureCleared ?? []);
+    for (const element of this.styleImageElements()) {
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      if (shows) {
+        const cleared = emptied.has(this.elementPath(element) ?? "");
+        tasks.push(
+          this.image.restoreOn(this.styleImageTarget(element), element, !cleared && this.pictureShown(shows) ? shows : null),
+        );
+      }
+    }
+    return tasks;
+  }
+
+  protected refillClearedPicture(element: Element): void {
+    const path = this.elementPath(element);
+    const cleared = this._state.pictureCleared;
+    if (path === undefined || !cleared?.includes(path)) {
+      return;
+    }
+    const kept = cleared.filter((entry) => entry !== path);
+    if (kept.length > 0) {
+      this._state.pictureCleared = kept;
+    } else {
+      delete this._state.pictureCleared;
+    }
+  }
+
+  protected findElementById(id: string): Element | undefined {
+    let node = this._root;
+    while (node && node.id !== id) {
+      node = node.children.find((child) => id === child.id || id.startsWith(`${child.id}-`));
+    }
+    return node;
+  }
+
+  protected receiveStyleImage(params: StyleImageParams): void {
+    const element = this.findElementById(params.element);
+    if (!element || !this.holdsStyleImage(element)) {
+      return;
+    }
+    const reports = this._styleReports;
+    const durable = () => (this.state as UIState).styleImage?.[element.id];
+    const before = reports ? JSON.stringify(durable()) : undefined;
+    this.applyReceivedStyleImage(element, params);
+    if (reports) {
+      const after = durable();
+      if (JSON.stringify(after) !== before) {
+        reports.set(element.id, structuredClone(after));
+      }
+    }
+  }
+
+  protected applyReceivedStyleImage(element: Element, params: StyleImageParams): void {
+    if (params.presence === "show" && this.receiveShowingImage(element, params.image)) {
+      return;
+    }
+    for (const bend of this._bends) {
+      if (bend.elements.has(element)) {
+        bend.queued.set(element, params.image);
+        return;
+      }
+    }
+    void this.applyStyleImage(element, params.image);
+  }
+
+  protected receiveShowingImage(element: Element, picture: string): boolean {
+    for (const bend of this._bends) {
+      const showing = bend.showing;
+      if (!showing?.elements.delete(element)) {
+        continue;
+      }
+      if (bend.settled || !this.ownsPresence(bend, element)) {
+        return true;
+      }
+      const settled =
+        !this.presenceImages(element).has("initial") ||
+        bend.settled ||
+        (bend.line !== undefined && this._line !== bend.line);
+      const written = this.applyStyleImage(element, picture, settled, true);
+      if (written) {
+        showing.writes.push(written);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  protected heldPictureGone(element: Element, record: StyleImageRecord): boolean {
+    if (record.shows) {
+      return false;
+    }
+    const target = this.styleImageTarget(element);
+    const index = this.textElements(target).indexOf(element);
+    return !this._state.image?.[target] && !(index >= 0 && this._state.image?.[`${target}#${index}`]);
+  }
+
+  protected applyStyleImage(
+    element: Element,
+    picture: string,
+    settled = false,
+    transient = false,
+  ): Promise<void> | undefined {
+    if (!transient) {
+      this._transientStyleImages.delete(element.id);
+    } else if (!this._transientStyleImages.has(element.id)) {
+      this._transientStyleImages.set(element.id, structuredClone(this._state.styleImage?.[element.id]));
+    }
+    this.noteStyleConditions();
+    const first = !this._styleImageSeen.has(element);
+    this._styleImageSeen.add(element);
+    const appeared = first && !this._styleImageRestored.has(element);
+    const target = this.styleImageTarget(element);
+    const record = this.styleImageRecord(element);
+    if (record.held && this.heldPictureGone(element, record)) {
+      delete record.held;
+      record.due = true;
+    }
+    if (!transient && record.passing) {
+      delete record.passing;
+      if (record.held) {
+        record.wrote = picture;
+        return undefined;
+      }
+    }
+    const wrote = record.wrote;
+    const restored = first && !appeared;
+    const drawn = picture && picture !== "none" ? picture : undefined;
+    const before = record.shows ?? this.nameShownOn(element);
+    const shown = restored ? (this.image.shownIn(before)?.assets.join(" ") ?? "") : undefined;
+    const writes = record.held
+      ? wrote !== undefined && picture !== wrote
+      : Boolean(record.due) || appeared || (restored ? (drawn ?? "") !== shown : picture !== wrote);
+    if (!writes) {
+      if (wrote === undefined) {
+        record.wrote = picture;
+      }
+      record.shows ??= structuredClone(before);
+      return undefined;
+    }
+    delete record.held;
+    delete record.due;
+    record.wrote = picture;
+    if (drawn) {
+      this.refillClearedPicture(element);
+    }
+    this.pruneStyleImageRecords();
+    record.shows = drawn ? this.image.recorded([], [{ control: "show", assets: [drawn], speaker: "" }]) : [];
+    if (transient) {
+      record.passing = true;
+    }
+    const instant = first || settled || !this.moving();
+    return this.image.writeStyle(target, element, drawn, before, instant, !instant);
+  }
+
+  protected ownStyleBend(line: LineWait, elements: Element[], phase: MotionPhase): void {
+    const bend: StyleBend = { line, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
+    this._bends.add(bend);
+    this.own(line, {
+      phase,
+      start: () => this.sampleStyleBend(bend),
+      finish: () => {
+        this._bends.delete(bend);
+      },
+      settle: () => this.settleStyleBend(bend),
+    });
+  }
+
+  protected sampleStyleBend(
+    bend: StyleBend,
+    release = true,
+    instant: (element: Element) => boolean = () => false,
+    elements: readonly Element[] = [...bend.elements],
+  ): Promise<string[]> {
+    if (release) {
+      bend.sampled = true;
+    }
+    const askedSettled = bend.settled;
+    this.flushUIBatch();
+    return this.emitSettled(StyleImagesMessage.type.request({ elements: elements.map((element) => element.id) })).then(
+      (values) => this.endStyleBend(bend, values ?? {}, release, instant, elements, askedSettled),
+    );
+  }
+
+  protected settleStyleBend(bend: StyleBend): void {
+    bend.settled = true;
+    this._bends.delete(bend);
+    for (const [element, picture] of bend.pending) {
+      this.writeStyleImageNow(element, picture);
+    }
+    bend.pending.clear();
+  }
+
+  protected presenceImages(element: Element): Set<PresenceBlock> {
+    return new Set(this.styleImagesOf(element).flatMap((conditions) => conditions.presence ?? []));
+  }
+
+  protected presenceBend(elements: readonly Element[], presence: PresenceMotion): StyleBend | undefined {
+    if (!this._game.program?.styleImages) {
+      return undefined;
+    }
+    const blocks: PresenceBlock[] = presence === "show" ? ["initial", "show"] : ["hide"];
+    const holders = new Set<Element>();
+    const visit = (element: Element) => {
+      if (this.holdsStyleImage(element)) {
+        const images = this.presenceImages(element);
+        if (blocks.some((block) => images.has(block))) {
+          holders.add(element);
+        }
+      }
+      element.children.forEach(visit);
+    };
+    elements.forEach(visit);
+    if (holders.size === 0) {
+      return undefined;
+    }
+    const bend: StyleBend = {
+      elements: holders,
+      queued: new Map(),
+      pending: new Map(),
+      settled: false,
+      presence: true,
+      ...(presence === "hide"
+        ? {
+            leaving: new Map(
+              [...holders].flatMap((holder) => {
+                const record = this._state.styleImage?.[holder.id];
+                return record ? [[holder, record] as const] : [];
+              }),
+            ),
+          }
+        : {}),
+    };
+    this._bends.add(bend);
+    return bend;
+  }
+
+  protected settlePresenceBend(bend: StyleBend): void {
+    if (bend.settled) {
+      return;
+    }
+    this.settleStyleBend(bend);
+    if (!bend.leaving) {
+      this._bends.add(bend);
+      void this.sampleStyleBend(bend);
+    }
+  }
+
+  protected writeStyleImageNow(element: Element, picture: string): void {
+    const record = this._state.styleImage?.[element.id];
+    if (!picture || picture === "none" || !record?.shows || record.held || record.wrote !== picture) {
+      return;
+    }
+    void this.image.restoreOn(this.styleImageTarget(element), element, record.shows);
+  }
+
+  protected async endStyleBend(
+    bend: StyleBend,
+    values: Record<string, string>,
+    release = true,
+    instant: (element: Element) => boolean = () => false,
+    elements: Iterable<Element> = bend.elements,
+    askedSettled = bend.settled,
+  ): Promise<string[]> {
+    if (release) {
+      this._bends.delete(bend);
+    }
+    const writes: Promise<string>[] = [];
+    for (const element of elements) {
+      const answered = Object.hasOwn(values, element.id);
+      const picture = answered ? values[element.id] : bend.queued.get(element);
+      if (answered) {
+        bend.queued.delete(element);
+      }
+      if (picture === undefined || !(bend.leaving || this.attached(element))) {
+        continue;
+      }
+      if (bend.presence && (bend.settled ? !release || !askedSettled : !this.ownsPresence(bend, element))) {
+        continue;
+      }
+      const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
+      if (bend.leaving) {
+        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element));
+        if (departed) {
+          writes.push(departed.then(() => element.id));
+        }
+        continue;
+      }
+      const written = this.applyStyleImage(element, picture, settled, instant(element));
+      if (written) {
+        if (!settled) {
+          bend.pending.set(element, picture);
+        }
+        writes.push(written.then(() => element.id));
+      }
+    }
+    const done = await Promise.all(writes);
+    bend.pending.clear();
+    return done;
+  }
+
+  protected ownsPresence(bend: StyleBend, element: Element): boolean {
+    for (let node: Element | null = element; node; node = node.parent) {
+      const record = this._presence.get(node);
+      if (record) {
+        return record.bend === bend;
+      }
+    }
+    return false;
+  }
+
+  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined): Promise<void> | undefined {
+    const drawn = picture && picture !== "none" ? picture : undefined;
+    const last = (record?.shows ?? this.nameShownOn(element)).findLast((e) => e.control === "show" && e.assets?.length);
+    const wrote = record?.wrote && record.wrote !== "none" ? record.wrote : undefined;
+    const before: ImageState[] = last ? [last] : wrote ? [{ control: "show", assets: [wrote], speaker: "" }] : [];
+    if (!drawn || !this.moving() || this.image.shownIn(before)?.assets.join(" ") === drawn) {
+      return undefined;
+    }
+    return this.image.writeStyle(this.styleImageTarget(element), element, drawn, before, false, true, true);
+  }
+
+  protected noteRestoredStyleImages(): void {
+    for (const element of this.styleImageElements()) {
+      this._styleImageRestored.add(element);
+    }
   }
 
   protected pictureShown(events: ImageState[] | undefined): boolean {
@@ -1714,10 +3004,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const [target, events] of Object.entries(this._state.image ?? {})) {
       if (this.pictureShown(events)) {
         write(
-          this.textElements(target).filter((el) => !emptied.has(this.elementPath(el) ?? "")),
+          this.textElements(target).filter((el) => !emptied.has(this.elementPath(el) ?? "") && !this.stylePinned(el)),
           ["image", "mask"],
         );
       }
+    }
+    if (this._state.styleImage) {
+      write(
+        this.styleImageElements().filter(
+          (el) =>
+            this.pictureShown(this._state.styleImage?.[el.id]?.shows) && !emptied.has(this.elementPath(el) ?? ""),
+        ),
+        ["image", "mask"],
+      );
     }
     const visit = (el: Element): boolean => {
       if (this._showingHidden.has(el)) {
@@ -1872,7 +3171,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const open = this._compose;
     if (
       open &&
-      (open.kind === "display" ||
+      ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
         !open.ending ||
         (open.line === this._line && open.line?.presenting))
     ) {
@@ -1949,6 +3248,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const line = this.lineOf(c);
+    this.pruneStyleImageRecords();
+    const bending = this.noteStyleConditions();
+    if (line && bending.length > 0 && this.moving()) {
+      this.ownStyleBend(line, bending, line.motions.some((m) => m.removes) ? "move" : "leave");
+    }
     if (line) {
       if (this.transitionsLayout()) {
         this.ownLayoutMotion(line, "leave");
@@ -1966,12 +3270,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._compose = undefined;
     }
     const line = this.lineOf(c);
-    const waits = line != null && line.motions.length > 0;
+    const holder = line ?? this.adoptedLine(c);
+    const waits = holder != null && holder.motions.length > 0;
     void super.emit(
       BeatMessage.type.notification({
         messages: waits
           ? c.messages.flatMap((m) =>
-              !line.held.includes(m)
+              !holder.held.includes(m)
                 ? [m]
                 : WriteTextMessage.type.isRequest(m as RequestMessage)
                   ? [this.heldWrite(m as RequestMessage<string, WriteTextParams>)]
@@ -1990,11 +3295,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._standingOps = this._uiOps;
     }
     this.runAfterSent(c);
-    if (waits) {
+    if (line && waits) {
       void this.playOut(line);
     } else if (line) {
       this.endLine(line, line.time);
     }
+  }
+
+  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
+    this._uiOps += 1;
+    const answered = this._game.connection.expect(request) as Promise<R>;
+    void super.emit(BeatMessage.type.notification({ messages: [request] }));
+    return this.settled(request.method, answered);
   }
 
   protected heldWrite(
@@ -2136,7 +3448,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (
       AnimateElementsMessage.type.isRequest(msg as any) ||
       PresenceElementsMessage.type.isRequest(msg as any) ||
-      LayoutMotionMessage.type.isRequest(msg as any)
+      LayoutMotionMessage.type.isRequest(msg as any) ||
+      StyleImagesMessage.type.isRequest(msg as any)
     ) {
       c.messages.push(structuredClone(msg));
       c.expected.push((msg as RequestMessage).id);
@@ -2150,8 +3463,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected captureInto(c: Composition, msg: IMessage): void {
     const captured = structuredClone(msg);
     c.messages.push(captured);
-    if (c.line && this._lineTimed.has(msg)) {
-      c.line.held.push(captured);
+    const line = c.line ?? c.adopted;
+    if (line && this._lineTimed.has(msg)) {
+      line.held.push(captured);
     }
   }
 
@@ -2173,9 +3487,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    const attributes = state?.attributes;
     const breakpoints = this.breakpoints;
     const el = new Element(parent, id, type, name, before);
+    const marked = Boolean(name) && this.styleImagesOf(el).length > 0;
+    if (marked) {
+      this._styleMarked.add(el);
+    }
+    const attributes = marked ? { ...state?.attributes, [STYLE_IMAGE_ATTRIBUTE]: "" } : state?.attributes;
     this.noteElementShowing(el, state);
     this._screenEdits += 1;
     if (this.carriesDisplayTarget(el)) {
@@ -2198,6 +3516,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(before ? { before: before.id } : {}),
       }),
     );
+    if (parent && before && this.styleMatchesSiblings()) {
+      this.remarkStyleImages(parent.children.slice(parent.children.indexOf(el) + 1));
+    }
     return el;
   }
 
@@ -2233,7 +3554,47 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
+  protected _styleMarked = new WeakSet<Element>();
+
+  protected styleMatchesSiblings(): boolean {
+    return this.styleSubjects().some(({ subject }) => subject.combinators.some((c) => c === "+" || c === "~"));
+  }
+
+  protected remarkStyleImages(elements: readonly Element[]): void {
+    const visit = (element: Element) => {
+      const marks = this.styleImagesOf(element).length > 0;
+      if (marks !== this._styleMarked.has(element)) {
+        if (marks) {
+          this._styleMarked.add(element);
+        } else {
+          this._styleMarked.delete(element);
+          this.releaseStyleImage(element);
+        }
+        this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } });
+      }
+      for (const child of element.children) {
+        visit(child);
+      }
+    };
+    for (const element of elements) {
+      visit(element);
+    }
+  }
+
+  protected releaseStyleImage(element: Element): void {
+    const record = this._state.styleImage?.[element.id];
+    if (!record) {
+      return;
+    }
+    delete this._state.styleImage![element.id];
+    if (!record.held && this.pictureShown(record.shows)) {
+      void this.image.writeStyle(this.styleImageTarget(element), element, undefined, record.shows!, true, false);
+    }
+  }
+
   protected destroyElement(element: Element, retired = false) {
+    const siblingParent = element.parent;
+    const siblingIndex = siblingParent ? siblingParent.children.indexOf(element) : -1;
     this._screenEdits += 1;
     const isRootElement = !element.parent;
     if (isRootElement) {
@@ -2252,6 +3613,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     collect(element);
+    for (const el of destroyed) {
+      const done = this._onDestroyed.get(el);
+      if (done) {
+        this._onDestroyed.delete(el);
+        done();
+      }
+    }
     if (this._exits.size > 0) {
       this.dropExits((el) => destroyed.has(el));
     }
@@ -2272,6 +3640,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    const records = this._state.styleImage;
+    if (records) {
+      for (const id of subtree) {
+        delete records[id];
+      }
+    }
     element.remove();
     this.enqueueUI(
       DestroyElementMessage.type.request({
@@ -2279,6 +3653,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(retired ? { retired } : {}),
       }),
     );
+    if (siblingParent && siblingIndex >= 0 && this.styleMatchesSiblings()) {
+      this.remarkStyleImages(siblingParent.children.slice(siblingIndex));
+    }
   }
 
   protected clearElement(element: Element) {
@@ -2290,7 +3667,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected moveElement(element: Element, before: Element | null): void {
+  protected moveElement(element: Element, before: Element | null, force = false): void {
     const parent = element.parent;
     if (!parent) {
       return;
@@ -2298,7 +3675,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const siblings = parent.children;
     const idx = siblings.indexOf(element);
     const beforeIdx = before ? siblings.indexOf(before) : siblings.length;
-    if (idx >= 0 && idx + 1 === beforeIdx) {
+    if (!force && idx >= 0 && idx + 1 === beforeIdx) {
       return;
     }
     parent.moveChildBefore(element, before);
@@ -2309,13 +3686,57 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         before: before?.id ?? null,
       }),
     );
+    if (this.styleMatchesSiblings()) {
+      this.remarkStyleImages(parent.children);
+    }
+  }
+
+  protected _entryUpdates = new Map<string, { style: Set<string>; attributes: Set<string> }>();
+
+  protected noteEntryUpdate(element: Element, state: ElementState | undefined): void {
+    const style = state?.style ? Object.keys(state.style) : [];
+    const attributes = Object.keys(state?.attributes ?? {}).filter(
+      (name) => name !== PRESENCE_ATTRIBUTE && name !== DISPLAY_TARGET_ATTRIBUTE,
+    );
+    if ((style.length === 0 && attributes.length === 0) || !this.insideStream(element)) {
+      return;
+    }
+    let updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      updated = { style: new Set(), attributes: new Set() };
+      this._entryUpdates.set(element.id, updated);
+    }
+    style.forEach((key) => updated!.style.add(key));
+    attributes.forEach((name) => updated!.attributes.add(name));
+  }
+
+  protected clearEntryUpdates(
+    element: Element,
+    style: Record<string, string | null>,
+    attributes: Record<string, string | null>,
+  ): void {
+    const updated = this._entryUpdates.get(element.id);
+    if (!updated) {
+      return;
+    }
+    this._entryUpdates.delete(element.id);
+    const restated = (keys: Set<string>, created: Record<string, string | null>) =>
+      Object.fromEntries([...keys].map((key) => [key, ownEntry(created, key) ?? null]));
+    this.updateElement(element, {
+      ...(updated.style.size > 0 ? { style: restated(updated.style, style) } : {}),
+      ...(updated.attributes.size > 0 ? { attributes: restated(updated.attributes, attributes) } : {}),
+    });
   }
 
   protected updateElement(element: Element, state?: ElementState): void {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
-    const attributes = state?.attributes;
+    this.noteEntryUpdate(element, state);
+    const attributes =
+      state?.attributes && Object.hasOwn(state.attributes, "class") && state.attributes["class"] == null
+        ? { ...state.attributes, class: element.name }
+        : state?.attributes;
     const breakpoints = this.breakpoints;
     if (this._refreshing) {
       this._screenEdits += 1;
@@ -2371,21 +3792,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   beginLine(time: number): Promise<number | null> | undefined {
     this.abandonLine();
+    this._linePictures = [];
+    this._collectingLinePictures = true;
     if (!this.context?.system?.composeBeats || !this.moving()) {
       return undefined;
     }
     return new Promise<number | null>((resolve) => {
+      let settle = () => {};
+      const settling = new Promise<void>((done) => {
+        settle = done;
+      });
       this._line = {
         time,
         presenting: true,
         held: [],
         motions: [],
+        settling,
+        settle,
         resolve,
       };
     });
   }
 
   closeLine(): void {
+    this._collectingLinePictures = false;
     const line = this._line;
     if (line) {
       line.presenting = false;
@@ -2399,9 +3829,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return c.line && c.line === this._line ? c.line : undefined;
   }
 
+  protected adoptedLine(c: Composition): LineWait | undefined {
+    return c.adopted && c.adopted === this._line ? c.adopted : undefined;
+  }
+
   protected composingLine(): LineWait | undefined {
     const c = this._compose;
-    return c ? this.lineOf(c) : undefined;
+    return c ? (this.lineOf(c) ?? this.adoptedLine(c)) : undefined;
   }
 
   protected endLine(line: LineWait, time: number | null): void {
@@ -2411,7 +3845,48 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     line.resolve(time);
   }
 
+  protected leavesEnded(line: LineWait, waited = new Set<OwnedMotion>()): Promise<void> | undefined {
+    const pending = () => {
+      const found = line.motions.filter(
+        (motion) => motion.phase === "leave" && !motion.resumes && motion.started && !waited.has(motion),
+      );
+      for (const motion of found) {
+        waited.add(motion);
+      }
+      return found;
+    };
+    const first = pending();
+    if (first.length === 0) {
+      return undefined;
+    }
+    return (async () => {
+      for (let leaving = first; leaving.length > 0; leaving = pending()) {
+        const settled = await Promise.race([
+          Promise.allSettled(leaving.map((motion) => motion.started)).then(() => false),
+          line.settling.then(() => true),
+        ]);
+        if (settled) {
+          return;
+        }
+      }
+    })();
+  }
+
   protected own(line: LineWait, motion: OwnedMotion): void {
+    if (motion.phase === "leave" && line.leavePlayed) {
+      let done = false;
+      const once = (end: () => void) => () => {
+        if (!done) {
+          done = true;
+          end();
+        }
+      };
+      const late: OwnedMotion = { ...motion, late: true, finish: once(motion.finish), settle: once(motion.settle) };
+      line.motions.push(late);
+      late.started = late.start();
+      void late.started.then(late.finish, late.settle);
+      return;
+    }
     line.motions.push(motion);
     if (motion.phase === "leave") {
       motion.started = motion.start();
@@ -2490,8 +3965,33 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return due;
   }
 
+  settleLinePictures(): void {
+    const pictures = (this._linePictures ?? [])
+      .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => this.attached(el)) }))
+      .filter((picture) => picture.elements.length > 0);
+    this._linePictures = undefined;
+    if (pictures.length === 0) {
+      return;
+    }
+    const settled = new Set(pictures.flatMap((picture) => picture.elements));
+    this.dropExits((element) => settled.has(element));
+    this.flushUIBatch();
+    for (const { elements, write } of pictures) {
+      void this.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
+    }
+  }
+
+  protected supersedeLinePictures(elements: Element[]): void {
+    if (this._linePictures && elements.length > 0) {
+      this._linePictures = this._linePictures
+        .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => !elements.includes(el)) }))
+        .filter((picture) => picture.elements.length > 0);
+    }
+  }
+
   protected settleLine(line = this._line): void {
     if (line && this._line === line) {
+      line.settle();
       this.endLine(line, null);
       for (const motion of line.motions) {
         motion.settle();
@@ -2525,8 +4025,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected async playOut(line: LineWait): Promise<void> {
     let anyMoved = false;
+    const left = new Set<OwnedMotion>();
     const play = async (phase: MotionPhase) => {
       const due = this.startPhase(line, phase);
+      if (phase === "leave") {
+        for (const motion of due) {
+          left.add(motion);
+        }
+      }
       const results = await Promise.all(due.map((m) => m.started));
       if (this._line !== line) {
         this.dropHeld(line);
@@ -2543,12 +4049,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!(await play("leave"))) {
       return;
     }
+    line.leavePlayed = true;
     if (line.motions.some((m) => m.removes)) {
       const composed = this.beginCompose();
       this._lineRemovals = true;
       try {
         for (const motion of line.motions) {
-          if (motion.phase === "leave") {
+          if (motion.phase === "leave" && !motion.late) {
             motion.finish();
           }
         }
@@ -2565,6 +4072,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
       if (!(await play("move"))) {
+        return;
+      }
+    }
+    const leaving = this.leavesEnded(line, left);
+    if (leaving) {
+      await leaving;
+      if (this._line !== line) {
+        this.dropHeld(line);
         return;
       }
     }
@@ -2607,7 +4122,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       !this._game.replaying &&
       !this.context?.system?.simulating &&
       this.context?.system?.transitions !== false &&
-      this._compose?.kind !== "display"
+      (this._compose?.kind !== "display" || this._beatPlaying)
     );
   }
 
@@ -2640,7 +4155,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const pending = this._leaving.get(element);
     this._leaving.delete(element);
     const outgoing = pending ?? this._presence.get(element)?.leave;
-    if (outgoing && outgoing.kind !== kind) {
+    if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
     const shown = Boolean(pending) || contents.size > 0;
@@ -2719,11 +4234,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected settleElement(element: Element, motion: PresenceRecord): void {
+    this.settlePresenceRecord(element, motion);
+    if (motion.bend) {
+      this.settlePresenceBend(motion.bend);
+    }
+  }
+
+  protected settlePresenceRecord(element: Element, motion: PresenceRecord): void {
     if (this._presence.get(element) === motion) {
       this._presence.delete(element);
     }
     if (motion.retiring) {
-      this.retire(motion.retiring);
+      this.retire(motion.retiring, "presence");
     } else if (!this.attached(element)) {
       return;
     } else if (motion.leave) {
@@ -2760,16 +4282,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
+    line: LineWait | null = this.composingLine() ?? null,
   ): Promise<Set<Element>> {
+    const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
     for (const element of elements) {
-      const motion = { presence, ...record?.(element) };
+      const motion = { presence, ...record?.(element), ...(bend ? { bend } : {}) };
       motions.set(element, motion);
       this._presence.set(element, motion);
     }
-    const line = this.composingLine();
+    if (bend && line) {
+      bend.line = line;
+    }
+    const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
+    const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
+    const play = initial
+      ? () =>
+          initial.then(() => {
+            const owned = elements.filter((element) => this._presence.get(element) === motions.get(element));
+            return bend!.settled || owned.length === 0
+              ? new Set<Element>()
+              : this.emitPresence(owned, presence, motions, bend);
+          })
+      : () => this.emitPresence(elements, presence, motions, bend);
     if (!line) {
-      return this.emitPresence(elements, presence, motions);
+      return play();
     }
     let done = false;
     const end = () => {
@@ -2787,7 +4324,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return new Promise((resolve) => {
         this.own(line, {
           phase: "arrive",
-          start: () => this.emitPresence(elements, presence, motions),
+          start: play,
           finish: () => {
             done = true;
             resolve(new Set(elements));
@@ -2803,7 +4340,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       phase: "leave",
       removes: true,
       start: () =>
-        this.emitPresence(elements, presence, motions).then((ended) => {
+        play().then((ended) => {
           for (const element of ended) {
             this._presence.set(element, motions.get(element)!);
           }
@@ -2819,16 +4356,34 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     motions: Map<Element, PresenceRecord>,
+    bend?: StyleBend,
   ): Promise<Set<Element>> {
     this.flushUIBatch();
-    return this.emitSettled(
+    const showing =
+      bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("show")) : [];
+    const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
+    if (bend && showing.length > 0) {
+      bend.showing = { elements: new Set(showing), writes: [] };
+    }
+    const played = this.emitSettled(
       PresenceElementsMessage.type.request({
         effects: elements.map((element) => ({
           element: element.id,
           presence,
         })),
       }),
-    ).then(() => {
+    );
+    const bent =
+      bend && rest.length > 0 && !bend.settled
+        ? this.sampleStyleBend(bend, showing.length === 0, undefined, rest)
+        : undefined;
+    const returned =
+      bend && showing.length > 0
+        ? played
+            .then(() => Promise.all(bend.showing?.writes ?? []))
+            .then(() => (bend.settled ? undefined : this.sampleStyleBend(bend, true, undefined, showing)))
+        : undefined;
+    return Promise.all([played, bent, returned]).then(() => {
       const ended = new Set<Element>();
       for (const [element, motion] of motions) {
         if (this._presence.get(element) === motion) {
@@ -2852,7 +4407,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     void this.present(elements, "show");
   }
 
-  protected retireElement(element: Element, name?: string, pin?: string): void {
+  protected retireElement(
+    element: Element,
+    name?: string,
+    pin?: string,
+    beside: { element: Element; animations: Animation[] }[] = [],
+  ): void {
     const retiring: Retirement = {
       ...(name ? { name } : {}),
       held: this.heldNames(element),
@@ -2860,13 +4420,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       epoch: this._game.connection.epoch,
       root: this._root,
       ...(pin ? { pin } : {}),
+      ...(beside.length ? { holders: new Set<"presence" | "beside">(["presence", "beside"]) } : {}),
     };
     element.remove();
     this._retiring.add(retiring);
-    const owned = this.composingLine() != null;
+    const line = this.composingLine();
     const ended = this.present([element], "hide", () => ({ retiring }));
-    if (!owned) {
-      void ended.then(() => this.retire(retiring));
+    if (!line) {
+      void ended.then(() => this.retire(retiring, "presence"));
+    }
+    if (!beside.length) {
+      return;
+    }
+    let released = false;
+    const release = () => {
+      if (!released) {
+        released = true;
+        this.retire(retiring, "beside");
+      }
+    };
+    if (line) {
+      this.own(line, {
+        phase: "leave",
+        removes: true,
+        start: () => this.animateElements(beside),
+        finish: release,
+        settle: release,
+      });
+    } else {
+      void this.animateElements(beside).then(release);
     }
   }
 
@@ -3040,11 +4622,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const before = from === undefined ? undefined : resolveImageReference(this.context, { $type: "", $name: sortFilteredName(from.asset) });
     const look = resolvePictureLook(this.context, this._game.program?.morphs, image, {
       ...(pick === undefined ? {} : { pick }),
-      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) } } : {}),
+      ...(before ? { from: { struct: before, ...(from!.pick === undefined ? {} : { pick: from!.pick }) }, startPose: this.changeStartPose } : {}),
     });
     this._pictureLooks?.set(key, look);
     return look;
   }
+
+  protected changeStartPose = (recipe: MorphRecipe): Record<string, string> => {
+    const timing = this.morphTiming(recipe.name);
+    if (timing.trigger !== "change") {
+      return morphRestPose(recipe);
+    }
+    const head = new MorphTimeline(timing, morphRandom(recipe.name)).at(0);
+    return morphPoseAt(recipe, "offset" in head ? head.offset : 0);
+  };
 
   protected morphTiming(morph: string): MorphTiming {
     const written = this.context.morph?.[morph];
@@ -3300,15 +4891,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!channel || !this.context) {
       return undefined;
     }
-    const unpaired = channel.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
-    if (unpaired.length > 0) {
+    if (channel.change && shown.length > 0) {
       this._morphChanges += 1;
     }
-    const froms = assets.map((asset) => {
-      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
-      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
-      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
-    });
+    const froms = this.pairedPictures(assets, shown);
     const plays: MorphLayerPlay[] = [];
     const playsOf = (ref: MorphRef, owner: string | undefined): MorphPlay[] => {
       this.deliverMorphArtifact(ref);
@@ -3349,6 +4935,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const owner = getImageOwner(this.context, imageName);
       if (look.conflict === "overlap") {
         this.reportMorphConflict(imageName, look.refs);
+      }
+      for (const share of look.shared ?? []) {
+        this.reportMorphShare(imageName, share);
       }
       if (look.plays) {
         if (count > 0) {
@@ -3394,10 +4983,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return layers.length > 0 && layers.every(isPictureFile) && layers.some(isVectorFile) ? layers : undefined;
   }
 
-  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined): LayeredPicture[] {
+  protected pairedPictures(assets: string[], shown: readonly ShownPicture[]): (ShownPicture | undefined)[] {
+    const unpaired = this._game.program?.morphs?.change ? shown.map((before) => ({ before, root: this.pictureRoot(before.asset) })) : [];
+    return assets.map((asset) => {
+      const root = unpaired.length > 0 ? this.pictureRoot(asset) : undefined;
+      const at = root === undefined ? -1 : unpaired.findIndex((old) => old.root === root);
+      return at < 0 ? undefined : unpaired.splice(at, 1)[0]!.before;
+    });
+  }
+
+  getLayeredPictures(assets: string[], pickOf: (asset: string) => ImagePick | undefined, shown: readonly ShownPicture[] = []): LayeredPicture[] {
     const pictures: LayeredPicture[] = [];
+    const froms = this.pairedPictures(assets, shown);
     let next = 0;
-    for (const asset of assets) {
+    for (const [index, asset] of assets.entries()) {
       const first = next;
       const pick = pickOf(asset);
       const count = cssList(this.getBackgroundImageFromString(asset, undefined, pick)).length;
@@ -3410,15 +5009,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (!layers || layers.length !== count) {
         continue;
       }
+      const from = froms[index];
+      const start = vector && from ? this.pictureLook("", asset, pick, from)?.start : undefined;
+      const starts = start?.length === layers.length && start.some((layer, at) => layer.src !== layers[at]!.src);
+      const fileOf = (layer: ImageLayer) => ({
+        src: layer.src,
+        name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
+      });
       pictures.push({
         layer: first,
         span: count,
         name: sortFilteredName(asset),
-        files: layers.map((layer) => ({
-          src: layer.src,
-          name: pictureFileName({ src: layer.src, ...(layer.uri ? { uri: layer.uri } : {}), name: layer.struct?.$name }),
-        })),
+        files: layers.map(fileOf),
         ...(vector ? { vector: true as const } : {}),
+        ...(starts ? { start: start.map(fileOf) } : {}),
       });
     }
     return pictures;
@@ -3467,6 +5071,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   setBeatPlaying(playing: boolean) {
     this._beatPlaying = playing;
+    if (playing) {
+      void this.emit(MotionBeginMessage.type.notification({}));
+    }
+  }
+
+  async motionEnded(): Promise<void> {
+    await this.emitSettled(MotionEndedMessage.type.request({}));
   }
 
   protected showsMovieStill(): boolean {
@@ -3528,6 +5139,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
     this._game.log(
       `\`${image}\` stays still: ${quote(names)} play on it, and ${shares.join("; ")}. Morphs play together on one image only where they drive different groups, move different labels and name different clip labels.`,
+      "warning",
+    );
+  }
+
+  protected reportMorphShare(image: string, share: ChangeShare) {
+    const key = JSON.stringify(["share", image, share.morphs, share.groups]);
+    if (this._morphConflicts.has(key)) {
+      return;
+    }
+    this._morphConflicts.add(key);
+    const quote = (list: string[]) => list.map((n) => `\`${n}\``).join(", ");
+    this._game.log(
+      `\`${image}\` cuts ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)} on this change: ${quote(share.morphs)} share ${share.groups.length > 1 ? "groups" : "group"} ${quote(share.groups)}, and none of them names the change more exactly than the others. A change morph plays on a group only when it is the one most specific change morph for that group's change.`,
       "warning",
     );
   }
@@ -3899,11 +5523,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   constructLayoutsFromAst(...structNames: string[]): void {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
+    this._premounts = new Map();
     const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;
     }
-    const vs = this._game.story.variablesState;
     if (this._building) {
       this.watchBuild();
     }
@@ -3919,10 +5543,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
-    const residue = vs.takeReactiveChanges();
+    const residue = this._game.vm.takeChanges();
     if (this._building) {
       this.noteBuildWrites(residue);
-      vs.trackWrites = false;
     }
   }
 
@@ -3945,7 +5568,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         flex_direction: "column",
       },
     });
-    const scope = this.makeScope({}, undefined, this._roots.get(`screen:${screen.name}`));
+    const scope = this.makeScope({}, { base: this._roots.get(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
       [
@@ -4136,7 +5759,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       slot ? this.anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });
-    const scope = this.makeScope({}, undefined, this._roots.get(`layout:${layout.name}`));
+    const scope = this.makeScope({}, { base: this._roots.get(`layout:${layout.name}`) });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
       scope,
@@ -4150,7 +5773,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return uiEl;
   }
 
-  protected makeScope(env: ReactiveEnv, slots: SlotMap | undefined, base: string | undefined): ReactiveScope {
+  protected makeScope(env: ReactiveEnv, from: ScopeContext = {}): ReactiveScope {
     return {
       env,
       texts: [],
@@ -4160,8 +5783,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       sliderFills: [],
       streams: [],
       casts: [],
-      ...(slots ? { slots } : {}),
-      ...(base !== undefined ? { base } : {}),
+      ...(from.slots ? { slots: from.slots } : {}),
+      ...(from.base !== undefined ? { base: from.base } : {}),
+      ...(from.labels ? { labels: from.labels } : {}),
     };
   }
 
@@ -4197,6 +5821,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _streamElements = new WeakSet<Element>();
 
+  protected _heldRoom = new Map<Element, { target: string; signature: string }>();
+
+
+
   protected mountStream(
     parent: Element,
     node: StreamNode,
@@ -4210,15 +5838,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (parent.parent) {
       this.updateElement(parent, { attributes: follow });
     }
-    const key = this.templatedKeyOf(parent, node, layoutStreams);
-    if (key) {
+    const templated = this.templatedKeyOf(parent, node, layoutStreams);
+    if (templated) {
+      const { key, layout, index } = templated;
+      const bottom = streamSettings(this._game, layout).stack === "bottom";
+      if (bottom) {
+        this.updateElement(el, { attributes: { [STREAM_STACK_ATTRIBUTE]: "bottom" } });
+      }
       const mounted: MountedStream = {
         key,
+        at: { layout, index },
         element: el,
         node,
         scope,
         entries: [],
         rendered: [],
+        bottom,
       };
       scope.streams.push(mounted);
       this.streams.mounted(mounted);
@@ -4230,12 +5865,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     parent: Element,
     node: StreamNode,
     find: typeof layoutStreams,
-  ): string | undefined {
+  ): { key: string; layout: string; index: number } | undefined {
     for (const [name, { element }] of this._mountedLayouts) {
       for (let el: Element | null = parent; el; el = el.parent) {
         if (el === element) {
           const index = find(this._game.program?.sparkle, name).indexOf(node);
-          return index >= 0 ? streamKey(name, index) : undefined;
+          return index >= 0 ? { key: streamKey(name, index), layout: name, index } : undefined;
         }
       }
     }
@@ -4267,7 +5902,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Element {
     const el = this.mountElement(parent, node, scope, before);
     this._castElements.add(el);
-    const key = this.templatedKeyOf(parent, node, layoutCasts);
+    const key = this.templatedKeyOf(parent, node, layoutCasts)?.key;
     if (key) {
       const mounted: MountedCast = { key, element: el, node, scope, views: new Map() };
       scope.casts.push(mounted);
@@ -4349,11 +5984,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const labels: Record<string, unknown> = {};
     const propEntries = renderedProps(node);
     if (propEntries.length > 0) {
-      const vs = this._game.story.variablesState;
       for (const [prop, propValue] of propEntries) {
-        vs.beginReactiveRead();
-        const resolved = this.resolveProp(propValue, scope.env);
-        const deps = vs.endReactiveRead();
+        const { value: resolved, deps } = this.tracked(() =>
+          this.resolveShown(propValue, scope.env),
+        );
         if (prop === "variant" || prop === "speaker") {
           labels[prop] = resolved;
         }
@@ -4380,6 +6014,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    const entry = scope.labels?.parent === parent ? scope.labels.entry : undefined;
+    if (entry) {
+      for (const [prop, value] of [["variant", entry.variant], ["speaker", entry.speaker]] as const) {
+        if (value) {
+          attributes[toDataAttributeName(prop)] = value;
+          labels[prop] = value;
+        } else {
+          delete attributes[toDataAttributeName(prop)];
+          delete labels[prop];
+        }
+      }
+    }
     const type = ELEMENT_TAGS[node.tag] ?? "div";
     const el = this.createElement(
       parent,
@@ -4392,6 +6038,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       before,
     );
     this.limit(el, labels);
+    this.clearEntryUpdates(el, style, attributes);
     if (marksClear(node)) {
       this._clearMarked.add(el);
     }
@@ -4433,7 +6080,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!node.content || node.content.length === 0) {
       return this.mountInputControl(parent, node, scope, name, widget, before);
     }
-    const vs = this._game.story.variablesState;
     const style: Record<string, string | null> = {};
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     const controlProps: ElementNode["props"] = {};
@@ -4442,9 +6088,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         controlProps[prop] = propValue;
         continue;
       }
-      vs.beginReactiveRead();
-      const resolved = this.resolveProp(propValue, scope.env);
-      const deps = vs.endReactiveRead();
+      const { value: resolved, deps } = this.tracked(() =>
+        this.resolveShown(propValue, scope.env),
+      );
       const val = resolved == null ? null : String(resolved);
       style[prop] = val;
       if (this.isReactiveProp(propValue)) {
@@ -4491,7 +6137,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     before: Element | null,
     labelled = false,
   ): Element {
-    const vs = this._game.story.variablesState;
     const attributes: Record<string, string | null> = {
       type: widget.inputType,
       ...widget.attributes,
@@ -4502,9 +6147,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     for (const [prop, propValue] of renderedProps(node)) {
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      vs.beginReactiveRead();
-      const resolved = this.resolveProp(propValue, scope.env);
-      const deps = vs.endReactiveRead();
+      const { value: resolved, deps } = this.tracked(() =>
+        this.resolveShown(propValue, scope.env),
+      );
       if (!isAttributeProp(prop)) {
         const val = resolved == null ? null : String(resolved);
         style[prop] = val;
@@ -4555,10 +6200,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!value) return;
     const minP: PropValue = min ?? { kind: "literal", value: 0 };
     const maxP: PropValue = max ?? { kind: "literal", value: 100 };
-    const vs = this._game.story.variablesState;
-    vs.beginReactiveRead();
-    const pct = this.computeFillPercentage(value, minP, maxP, scope.env);
-    const deps = vs.endReactiveRead();
+    const { value: pct, deps } = this.tracked(() =>
+      this.computeFillPercentage(value, minP, maxP, scope.env),
+    );
     this.updateElement(el, { style: { "--_fill-percentage": pct } });
     if (
       value.kind === "binding" ||
@@ -4600,15 +6244,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name: string,
     before: Element | null,
   ): Element {
-    const vs = this._game.story.variablesState;
     const attributes: Record<string, string | null> = {};
     const style: Record<string, string | null> = {};
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     const reactive: Omit<ReactiveAttr, "element">[] = [];
     for (const [prop, propValue] of renderedProps(node)) {
-      vs.beginReactiveRead();
-      const resolved = this.resolveProp(propValue, scope.env);
-      const deps = vs.endReactiveRead();
+      const { value: resolved, deps } = this.tracked(() =>
+        this.resolveShown(propValue, scope.env),
+      );
       if (!isAttributeProp(prop)) {
         const val = resolved == null ? null : String(resolved);
         style[prop] = val;
@@ -4653,16 +6296,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name: string,
     before: Element | null,
   ): Element {
-    const vs = this._game.story.variablesState;
     const attributes: Record<string, string | null> = {};
     const reactive: Omit<ReactiveAttr, "element">[] = [];
     const style: Record<string, string | null> = {};
     const reactiveStyles: Omit<ReactiveStyle, "element">[] = [];
     let selected: { propValue?: PropValue; last: string | null; deps: ReactiveDeps } | null = null;
     for (const [prop, propValue] of renderedProps(node)) {
-      vs.beginReactiveRead();
-      const resolved = this.resolveProp(propValue, scope.env);
-      const deps = vs.endReactiveRead();
+      const { value: resolved, deps } = this.tracked(() =>
+        this.resolveShown(propValue, scope.env),
+      );
       if (!isAttributeProp(prop)) {
         const val = resolved == null ? null : String(resolved);
         style[prop] = val;
@@ -4734,7 +6376,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name: string,
     before: Element | null,
   ): Element {
-    const vs = this._game.story.variablesState;
     const attributes: Record<string, string | null> = {};
     const reactive: Omit<ReactiveAttr, "element">[] = [];
     let hasValue = false;
@@ -4743,9 +6384,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
-      vs.beginReactiveRead();
-      const resolved = this.resolveProp(propValue, scope.env);
-      const deps = vs.endReactiveRead();
+      const { value: resolved, deps } = this.tracked(() =>
+        this.resolveShown(propValue, scope.env),
+      );
       const attrVal = this.propToAttr(resolved, boolean);
       attributes[prop] = attrVal;
       if (prop === "value") hasValue = true;
@@ -4755,11 +6396,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (!hasValue && node.content) {
       const only = node.content.length === 1 ? node.content[0] : undefined;
-      if (only && only.kind === "binding") {
-        const propValue: PropValue = { kind: "binding", binding: only.binding };
-        vs.beginReactiveRead();
-        const resolved = this.resolveProp(propValue, scope.env);
-        const deps = vs.endReactiveRead();
+      const propValue: PropValue | undefined =
+        only && only.kind === "binding"
+          ? { kind: "binding", binding: only.binding }
+          : this.contentHasBinding(node.content)
+            ? { kind: "content", content: node.content }
+            : undefined;
+      if (propValue) {
+        const { value: resolved, deps } = this.tracked(() =>
+          this.resolveShown(propValue, scope.env),
+        );
         const attrVal = this.propToAttr(resolved, false);
         attributes["value"] = attrVal;
         reactive.push({ prop: "value", propValue, boolean: false, last: attrVal, deps });
@@ -4776,6 +6422,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountEvent(el, ev, scope);
     }
     return el;
+  }
+
+  protected resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
+    const value = this.resolveProp(propValue, env);
+    return isStoryRef(value) ? this.textOf(value) : value;
   }
 
   protected resolveProp(propValue: PropValue, env: ReactiveEnv): unknown {
@@ -4814,7 +6465,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (handler.kind === "ref") {
         this.runHandlerFunction(handler.name, eventTable);
       } else {
-        this.evalBinding(handler.binding, { ...scope.env, event: eventTable });
+        this.evalBinding(handler.binding, {
+          ...scope.env,
+          event: { kind: "value", value: eventTable } satisfies Argument,
+        });
       }
       this.refreshLayouts();
     };
@@ -4831,49 +6485,51 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected runHandlerFunction(name: string, event?: AbstractValue): void {
-    const story = this._game.story;
-    if (story.HasFunction(name)) {
-      const reported = this._game.runtimeErrorsReported;
-      try {
-        story.EvaluateFunction(name, event !== undefined ? [event] : []);
-      } catch (e) {
-        this.reportRuntimeError(`Error running handler \`${name}\``, e, reported);
-      }
+  protected runHandlerFunction(name: string, event: ValueMap): void {
+    const what = `Error running handler \`${name}\``;
+    let called: ReturnType<Game["vm"]["callTracked"]>;
+    try {
+      called = this._game.vm.callTracked(name, [{ kind: "value", value: event }]);
+    } catch (e) {
+      this.reportRuntimeError(what, e);
+      return;
+    }
+    if (called.ok) {
+      this.noteCall(called);
+      return;
+    }
+    const failure = called.failure;
+    if (failure.kind === "raised") {
+      this.noteCall(failure);
+    } else if (failure.kind === "paused") {
+      this.reportRuntimeError(what, "the story is paused inside a line");
     }
   }
 
-  protected buildEventTable(event: Event | undefined): ObjectValue {
+  protected buildEventTable(event: Event | undefined): ValueMap {
     const payload = (event ?? {}) as {
       value?: unknown;
       checked?: unknown;
       key?: unknown;
       type?: unknown;
     };
-    const map = new Map<string, AbstractValue>();
+    const table: Record<string, boolean | number | string> = {};
     if (payload.value != null) {
-      map.set("value", this.toLuauValue(payload.value));
+      table["value"] =
+        typeof payload.value === "number" || typeof payload.value === "boolean"
+          ? payload.value
+          : String(payload.value);
     }
     if (payload.checked != null) {
-      map.set("checked", new BoolValue(Boolean(payload.checked)));
+      table["checked"] = Boolean(payload.checked);
     }
     if (payload.key != null) {
-      map.set("key", new StringValue(String(payload.key)));
+      table["key"] = String(payload.key);
     }
     if (payload.type != null) {
-      map.set("type", new StringValue(String(payload.type)));
+      table["type"] = String(payload.type);
     }
-    return new ObjectValue(map);
-  }
-
-  protected toLuauValue(value: unknown): AbstractValue {
-    if (typeof value === "number") {
-      return Number.isInteger(value) ? new IntValue(value) : new FloatValue(value);
-    }
-    if (typeof value === "boolean") {
-      return new BoolValue(value);
-    }
-    return new StringValue(String(value));
+    return table;
   }
 
   protected mountTextContent(
@@ -4931,10 +6587,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     content: ContentPart[],
     env: ReactiveEnv,
   ): { text: string; deps: ReactiveDeps } {
-    const vs = this._game.story.variablesState;
-    vs.beginReactiveRead();
-    const text = this.resolveContent(content, env);
-    const deps = vs.endReactiveRead();
+    const { value: text, deps } = this.tracked(() =>
+      this.resolveContent(content, env),
+    );
     return { text, deps };
   }
 
@@ -4962,8 +6617,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       parent,
       node,
       active: -2,
-      scope: this.makeScope(scope.env, scope.slots, scope.base),
-      deps: { globals: new Set(), tables: new Set() },
+      scope: this.makeScope(scope.env, scope),
+      deps: noDeps(),
       siblings: [],
       content: [],
     };
@@ -4973,10 +6628,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected activateBranch(region: CondRegion, before: Element | null): void {
-    const vs = this._game.story.variablesState;
-    vs.beginReactiveRead();
-    const selected = this.selectBranch(region.node, region.scope.env);
-    region.deps = vs.endReactiveRead();
+    const { value: selected, deps } = this.tracked(() =>
+      this.selectBranch(region.node, region.scope.env),
+    );
+    region.deps = deps;
     region.active = selected;
     const children = this.branchChildren(region.node, selected);
     region.content = this.mountChildren(
@@ -4999,7 +6654,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const value = this.evalBinding(node.expr, env);
     for (let i = 0; i < node.cases.length; i += 1) {
-      if (this.evalBinding(node.cases[i]!.value, env) === value) {
+      if (sameResult(this.evalBinding(node.cases[i]!.value, env), value)) {
         return i;
       }
     }
@@ -5032,6 +6687,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       siblings: [],
       slots: scope.slots,
       ...(scope.base !== undefined ? { base: scope.base } : {}),
+      ...(scope.labels ? { labels: scope.labels } : {}),
     };
     scope.regions.push(region);
     this.populateFor(region, scope.env, before);
@@ -5048,11 +6704,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.mountForElse(region, parentEnv, before);
       return;
     }
-    for (const [entryKey, value] of entries) {
-      region.iterations.push(
-        this.mountIteration(region, parentEnv, entryKey, value, before),
-      );
+    const release = this.holdEntries(entries);
+    try {
+      for (const [entryKey, value] of entries) {
+        region.iterations.push(
+          this.mountIteration(region, parentEnv, entryKey, value, before),
+        );
+      }
+    } finally {
+      release();
     }
+  }
+
+  protected holdEntries(entries: [unknown, unknown][]): () => void {
+    const vm = this._game.vm;
+    const held = entries.flat().filter(isStoryRef).filter((ref) => vm.holdRef(ref));
+    return () => held.forEach((ref) => vm.releaseRef(ref));
   }
 
   protected mountForElse(
@@ -5064,7 +6731,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!elseChildren || elseChildren.length === 0) {
       return;
     }
-    region.elseScope = this.makeScope(parentEnv, region.slots, region.base);
+    region.elseScope = this.makeScope(parentEnv, region);
     region.elseContent = this.mountChildren(
       region.parent,
       elseChildren,
@@ -5083,7 +6750,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): ForIteration {
     const env: ReactiveEnv = { ...parentEnv };
     this.bindLoopVars(region.node.bindings, env, entryKey, value);
-    const scope = this.makeScope(env, region.slots, region.base);
+    const scope = this.makeScope(env, region);
     const content = this.mountChildren(
       region.parent,
       region.node.children,
@@ -5113,12 +6780,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const env: ReactiveEnv = {};
     this.applyComponentParams(comp, node, callerScope.env, env);
     const call = this._nodePaths.get(node);
-    const scope = this.makeScope(
-      env,
-      undefined,
-      callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
-    );
-    scope.slots = this.buildSlotMap(node, callerScope);
+    const scope = this.makeScope(env, {
+      slots: this.buildSlotMap(node, callerScope),
+      base: callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
+      labels: callerScope.labels,
+    });
     const region: ComponentRegion = {
       kind: "component",
       parent,
@@ -5148,7 +6814,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const params = comp.params ?? [];
     for (let i = 0; i < params.length; i += 1) {
       const arg = node.params?.[i];
-      env[params[i]!] = arg ? this.resolveProp(arg, callerEnv) : undefined;
+      this.bindEnv(env, params[i]!, arg ? this.resolveProp(arg, callerEnv) : undefined);
     }
   }
 
@@ -5190,7 +6856,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       region.content = this.mountChildren(
         parent,
         slot.children,
-        slot.scope,
+        scope.labels && slot.scope.labels !== scope.labels
+          ? { ...slot.scope, labels: scope.labels }
+          : slot.scope,
         before,
         region,
       );
@@ -5206,8 +6874,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (node.bindings.length >= 2) {
       return entryKey;
     }
-    const payload = (value as { value?: unknown } | null)?.value;
-    return payload !== undefined ? payload : value;
+    return isStoryRef(value) ? refKey(value) : value;
   }
 
   protected bindLoopVars(
@@ -5217,10 +6884,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     value: unknown,
   ): void {
     if (bindings.length === 1) {
-      env[bindings[0]!] = value;
+      this.bindEnv(env, bindings[0]!, value);
     } else if (bindings.length >= 2) {
-      env[bindings[0]!] = key;
-      env[bindings[1]!] = value;
+      this.bindEnv(env, bindings[0]!, key);
+      this.bindEnv(env, bindings[1]!, value);
     }
   }
 
@@ -5267,16 +6934,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected iterableEntries(collection: unknown): [unknown, unknown][] {
-    if (collection instanceof Map) {
-      return [...collection.entries()];
+    if (!isStoryRef(collection) || collection.kind !== "table") {
+      return [];
     }
-    if (Array.isArray(collection)) {
-      return collection.map((v, i) => [i + 1, v]);
-    }
-    if (collection && typeof collection === "object") {
-      return Object.entries(collection as Record<string, unknown>);
-    }
-    return [];
+    return (this._game.vm.entries(collection.table) ?? []).map(
+      ({ key, value }) => [String(key), resultOf(value)],
+    );
   }
 
   protected anchorFor(region: ReactiveRegion): Element | null {
@@ -5382,10 +7045,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         text += part.text;
       } else {
         const value = this.evalBinding(part.binding, env);
-        text += value == null ? "" : String(value);
+        text += this.textOf(value);
       }
     }
     return text;
+  }
+
+  protected textOf(value: unknown, within: ReadonlySet<number> = new Set()): string {
+    if (value == null) {
+      return "";
+    }
+    if (!isStoryRef(value)) {
+      return String(value);
+    }
+    if (value.kind === "function") {
+      return "function";
+    }
+    if (within.has(value.table)) {
+      return "{...}";
+    }
+    const entries = this._game.vm.entries(value.table);
+    if (!entries) {
+      return "{}";
+    }
+    this.noteReads({ globals: [], tables: [value.table] });
+    const inside = new Set(within).add(value.table);
+    const parts = entries.map(
+      (entry) => `${entry.key} = ${this.textOf(resultOf(entry.value), inside)}`,
+    );
+    return `{${parts.join(", ")}}`;
   }
 
   refreshLayouts(): void {
@@ -5395,7 +7083,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._game.context?.system?.simulating) {
       return;
     }
-    const changes = this._game.story.variablesState.takeReactiveChanges();
+    const changes = depsOf(this._game.vm.takeChanges());
     this._refreshing = true;
     try {
       for (const [screen, frame] of this._mountedScreens) {
@@ -5409,6 +7097,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._refreshing = false;
       this._refreshAll = false;
     }
+    this.streams.hold();
     this.flushUIBatch();
   }
 
@@ -5429,10 +7118,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const entry of scope.attrs) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const vs = this._game.story.variablesState;
-        vs.beginReactiveRead();
-        const resolved = this.resolveProp(entry.propValue, scope.env);
-        entry.deps = vs.endReactiveRead();
+        const { value: resolved, deps } = this.tracked(() =>
+          this.resolveShown(entry.propValue, scope.env),
+        );
+        entry.deps = deps;
         const next = this.propToAttr(resolved, entry.boolean);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
@@ -5445,10 +7134,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const entry of scope.styles) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const vs = this._game.story.variablesState;
-        vs.beginReactiveRead();
-        const resolved = this.resolveProp(entry.propValue, scope.env);
-        entry.deps = vs.endReactiveRead();
+        const { value: resolved, deps } = this.tracked(() =>
+          this.resolveShown(entry.propValue, scope.env),
+        );
+        entry.deps = deps;
         const next = resolved == null ? null : String(resolved);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
@@ -5460,15 +7149,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     for (const entry of scope.sliderFills) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const vs = this._game.story.variablesState;
-        vs.beginReactiveRead();
-        const pct = this.computeFillPercentage(
-          entry.value,
-          entry.min,
-          entry.max,
-          scope.env,
+        const { value: pct, deps } = this.tracked(() =>
+          this.computeFillPercentage(
+            entry.value,
+            entry.min,
+            entry.max,
+            scope.env,
+          ),
         );
-        entry.deps = vs.endReactiveRead();
+        entry.deps = deps;
         if (this._refreshAll || pct !== entry.last) {
           entry.last = pct;
           this.updateElement(entry.element, {
@@ -5518,13 +7207,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     envScope: boolean,
   ): void {
     if (envScope || this.depsChanged(region.deps, changes)) {
-      const vs = this._game.story.variablesState;
-      vs.beginReactiveRead();
-      const next = this.selectBranch(region.node, region.scope.env);
-      region.deps = vs.endReactiveRead();
+      const { value: next, deps } = this.tracked(() =>
+        this.selectBranch(region.node, region.scope.env),
+      );
+      region.deps = deps;
       if (next !== region.active) {
         this.removeGroup(region.content);
-        region.scope = this.makeScope(region.scope.env, region.scope.slots, region.scope.base);
+        region.scope = this.makeScope(region.scope.env, region.scope);
         region.active = next;
         region.content = this.mountChildren(
           region.parent,
@@ -5578,33 +7267,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
 
     const next: ForIteration[] = [];
-    for (const [entryKey, value] of entries) {
-      const key = this.keyForEntry(region.node, entryKey, value);
-      const q = oldByKey.get(key);
-      const reused = q && q.length > 0 ? q.shift() : undefined;
-      if (reused) {
-        for (const key of Object.keys(parentEnv)) {
-          reused.scope.env[key] = parentEnv[key];
+    const release = this.holdEntries(entries);
+    try {
+      for (const [entryKey, value] of entries) {
+        const key = this.keyForEntry(region.node, entryKey, value);
+        const q = oldByKey.get(key);
+        const reused = q && q.length > 0 ? q.shift() : undefined;
+        if (reused) {
+          for (const key of Object.keys(parentEnv)) {
+            reused.scope.env[key] = parentEnv[key];
+          }
+          this.bindLoopVars(
+            region.node.bindings,
+            reused.scope.env,
+            entryKey,
+            value,
+          );
+          this.refreshScope(reused.scope, changes);
+          next.push(reused);
+        } else {
+          const iteration = this.mountIteration(
+            region,
+            parentEnv,
+            entryKey,
+            value,
+            this.anchorFor(region),
+          );
+          this.arriveGroup(iteration.content);
+          next.push(iteration);
         }
-        this.bindLoopVars(
-          region.node.bindings,
-          reused.scope.env,
-          entryKey,
-          value,
-        );
-        this.refreshScope(reused.scope, changes);
-        next.push(reused);
-      } else {
-        const iteration = this.mountIteration(
-          region,
-          parentEnv,
-          entryKey,
-          value,
-          this.anchorFor(region),
-        );
-        this.arriveGroup(iteration.content);
-        next.push(iteration);
       }
+    } finally {
+      release();
     }
 
     for (const q of oldByKey.values()) {
@@ -5650,18 +7344,48 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected destroyIteration(it: ForIteration): void {
-    this.removeGroup(it.content);
+    const retiring = this.removeGroup(it.content);
+    if (retiring.length === 0) {
+      this.releaseEnv(it.scope.env);
+      return;
+    }
+    let left = retiring.length;
+    const destroyed = () => {
+      left -= 1;
+      if (left === 0) {
+        this.releaseEnv(it.scope.env);
+      }
+    };
+    for (const el of retiring) {
+      this._onDestroyed.set(el, destroyed);
+    }
   }
 
-  protected removeGroup(group: ReactiveGroup): void {
+  protected readonly _onDestroyed = new WeakMap<Element, () => void>();
+
+  protected releaseEnv(env: ReactiveEnv): void {
+    const refs = this._envRefs.get(env);
+    if (!refs) {
+      return;
+    }
+    this._envRefs.delete(env);
+    this._envRefsReleased.unregister(env);
+    for (const ref of refs.values()) {
+      this._game.vm.releaseRef(ref);
+    }
+  }
+
+  protected removeGroup(group: ReactiveGroup): Element[] {
     const retiring = this.moving() && this.styled("hide");
-    for (const el of this.collectNodes(group)) {
+    const roots = this.collectNodes(group);
+    for (const el of roots) {
       if (retiring) {
         this.retireElement(el);
       } else {
         this.destroyElement(el);
       }
     }
+    return retiring ? roots : [];
   }
 
   protected arriveGroup(group: ReactiveGroup): void {
@@ -5698,6 +7422,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       void this.text.restoreOnto(target, elements);
     }
     this.streams.remounted(replaced);
+    this.streams.rewriteHeld(
+      (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
+    );
   }
 
   protected slotsOf(el: Element): Element[] {
@@ -5776,7 +7503,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (marksClear(node)) {
             this._clearOnContinue.add(name);
             this._clearPaths.set(name, [...(this._clearPaths.get(name) ?? []), `${base}${here}`]);
-          } else {
+          } else if (!limitsLine(node)) {
             this._unmarkedKeys.add(name);
           }
         }
@@ -5897,7 +7624,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected treeHolds(children: unknown, wanted: Set<string>, outsideCasts = false): boolean {
+  protected treeHolds(children: unknown, wanted: Set<string>): boolean {
     const components = this._game.program?.sparkle?.components ?? {};
     const expanded = new Set<string>();
     const visit = (value: unknown): boolean => {
@@ -5909,9 +7636,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const node = value as Record<string, any>;
       if (node["kind"] === "element") {
-        if (outsideCasts && isCast(node as ElementNode)) {
-          return false;
-        }
         const names = [node["tag"], node["name"], ...(node["classes"] ?? [])];
         if (names.some((n) => typeof n === "string" && wanted.has(n))) {
           return true;
@@ -5932,21 +7656,80 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return visit(children);
   }
 
-  layoutHolds(layoutName: string, elements: readonly string[], outsideCasts = false): boolean {
+  layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    const sparkle = this._game.program?.sparkle;
+    return sparkle?.layouts
+      ? holdsLine(
+          sparkle,
+          layoutName,
+          element,
+          line,
+          (node) => this.mountedBranch(layoutName, node),
+          (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+        )
+      : this.layoutHolds(layoutName, [element], true);
+  }
+
+  layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
+    return claimsVariantLine(
+      this._game.program?.sparkle,
+      layoutName,
+      element,
+      line,
+      (node) => this.mountedBranch(layoutName, node),
+      (template, key) => this.templateLabel(template, key, () => this.streams.envOf(layoutName, template)),
+    );
+  }
+
+  protected mountedBranch(layoutName: string, node: IfNode | MatchNode | ForNode): number | undefined {
+    const mounted = this._mountedLayouts.get(layoutName);
+    if (!mounted) {
+      return undefined;
+    }
+    const screen = mounted.screen ? this._mountedScreens.get(mounted.screen) : undefined;
+    const chosen = new Set<number>();
+    const visit = (scope: ReactiveScope): void => {
+      for (const region of scope.regions) {
+        if (region.kind === "cond") {
+          if (region.node === node) {
+            chosen.add(region.active);
+          }
+          visit(region.scope);
+        } else if (region.kind === "for") {
+          if (region.node === node) {
+            chosen.add(region.iterations.length > 0 ? 0 : -1);
+          }
+          region.iterations.forEach((iteration) => visit(iteration.scope));
+          if (region.elseScope) {
+            visit(region.elseScope);
+          }
+        } else if (region.kind === "component") {
+          visit(region.scope);
+        }
+      }
+      for (const stream of scope.streams) {
+        stream.entries.forEach((view) => visit(view.scope));
+      }
+      for (const cast of scope.casts) {
+        cast.views.forEach((view) => visit(view.scope));
+      }
+    };
+    visit(mounted.scope);
+    if (screen) {
+      visit(screen.scope);
+    }
+    return chosen.size === 1 ? [...chosen][0] : undefined;
+  }
+
+  layoutHolds(
+    layoutName: string,
+    elements: readonly string[],
+    outsideCasts = false,
+  ): boolean {
     const wanted = new Set(elements);
     const sparkle = this._game.program?.sparkle;
     if (sparkle?.layouts) {
-      const layout = sparkle.layouts[layoutName];
-      if (!layout) {
-        return false;
-      }
-      const screen = layout.screen
-        ? sparkle.screens?.[layout.screen]
-        : undefined;
-      return (
-        this.treeHolds(layout.children, wanted, outsideCasts) ||
-        this.treeHolds(screen?.children, wanted, outsideCasts)
-      );
+      return holdsElement(sparkle, layoutName, wanted, outsideCasts);
     }
     const layout = this.context.layout?.[layoutName];
     if (!layout) {
@@ -5969,16 +7752,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     direction: "enter" | "exit",
     clauses: LayoutClauses[] | undefined,
     instant: boolean,
+    styled = false,
   ): Animation[] {
-    return layoutAnimations(this.context as AnimationContext, direction, clauses, instant);
+    return layoutAnimations(this.context as AnimationContext, direction, clauses, instant, styled);
   }
 
   withEntries(e: { with?: WithInstruction[] }): WithInstruction[] {
     return withEntries(e);
-  }
-
-  armEvent(entry: WithInstruction, arm: "on_show" | "on_hide"): AnimationEvent {
-    return armEvent(this.context as AnimationContext, entry, arm);
   }
 
   timedPicture(e: ImageInstruction): boolean {
@@ -5993,11 +7773,64 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return withTiming(entry);
   }
 
+  protected _premounts = new Map<string, { element: Element; hidden: Element; framed: ScreenFrame | undefined }>();
+
+  premountOpened(events: readonly LayoutInstruction[]): void {
+    const sparkle = this._game.program?.sparkle;
+    if (!this._reactive || !sparkle?.layouts) {
+      return;
+    }
+    for (const event of events) {
+      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
+      const layout = opens ? sparkle.layouts[event.name] : undefined;
+      if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
+        continue;
+      }
+      const framed = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
+      const vm = this._game.vm;
+      const pending = vm.takeChanges();
+      const element = this.constructLayoutFromAst(layout);
+      vm.takeChanges();
+      vm.restoreChanges(pending);
+      this.hideUnwrittenTargets(element);
+      const frame = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
+      const hidden = frame && frame !== framed ? frame.element : element;
+      this.updateElement(hidden, { style: { visibility: "hidden" } });
+      this._premounts.set(event.name, { element, hidden, framed });
+    }
+  }
+
+  protected layoutShown(name: string): boolean {
+    return this._mountedLayouts.has(name) && !this._premounts.has(name);
+  }
+
+  protected releasePremount(
+    premount: { element: Element; hidden: Element; framed: ScreenFrame | undefined } | undefined,
+    screen: string | undefined,
+  ): void {
+    if (
+      premount &&
+      screen &&
+      premount.hidden !== premount.element &&
+      this._mountedScreens.get(screen)?.element === premount.hidden &&
+      !this._leavingRoots.has(premount.hidden)
+    ) {
+      this.updateElement(premount.hidden, { style: { visibility: null } });
+    }
+  }
+
+  protected takePremount(name: string): { element: Element; hidden: Element; framed: ScreenFrame | undefined } | undefined {
+    const premount = this._premounts.get(name);
+    this._premounts.delete(name);
+    return premount && this._mountedLayouts.get(name)?.element === premount.element ? premount : undefined;
+  }
+
   async openLayout(
     name: string,
     clauses?: LayoutClauses[],
     instant = false,
     routed = false,
+    parts: { element: Element; animations: Animation[] }[] = [],
   ): Promise<void> {
     if (!this._reactive) {
       this.showLayout(name);
@@ -6012,7 +7845,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ) {
       return;
     }
-    if (this._mountedLayouts.has(name)) {
+    const premount = this.takePremount(name);
+    if (!premount && this._mountedLayouts.has(name)) {
       return;
     }
     const layouts = this._game.program?.sparkle?.layouts;
@@ -6056,10 +7890,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (
         pendingOpen.cancelled ||
         this.superseded(epoch) ||
-        this._mountedLayouts.has(name) ||
+        (this._mountedLayouts.has(name) && this._mountedLayouts.get(name)?.element !== premount?.element) ||
         (name === "loading" && !this._loading)
       ) {
         mounted?.();
+        this.releasePremount(premount, layout.screen);
         if (
           pendingOpen.cancelled &&
           !this._mountedLayouts.has(name) &&
@@ -6074,17 +7909,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     let element: Element;
-    const framed = layout.screen
-      ? this._mountedScreens.get(layout.screen)
-      : undefined;
+    const framed = premount
+      ? premount.framed
+      : layout.screen
+        ? this._mountedScreens.get(layout.screen)
+        : undefined;
     const edits = this._screenEdits;
     try {
-      const vs = this._game.story.variablesState;
-      const pending = vs.takeReactiveChanges();
-      element = this.constructLayoutFromAst(layout);
-      vs.takeReactiveChanges();
-      vs.restoreReactiveChanges(pending);
-      this.hideUnwrittenTargets(element);
+      if (premount) {
+        element = premount.element;
+        this.updateElement(premount.hidden, { style: { visibility: null } });
+      } else {
+        const vm = this._game.vm;
+        const pending = vm.takeChanges();
+        element = this.constructLayoutFromAst(layout);
+        vm.takeChanges();
+        vm.restoreChanges(pending);
+        this.hideUnwrittenTargets(element);
+      }
       this.notifyMounted(name);
       this.reveal();
     } finally {
@@ -6093,17 +7935,36 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._screenEdits = edits;
       }
     }
-    if (layoutArrivesByStyle(this.context as AnimationContext, "enter", clauses) && !instant && this.moving()) {
-      const frame = layout.screen
-        ? this._mountedScreens.get(layout.screen)
-        : undefined;
-      this.arrive([frame && frame !== framed ? frame.element : element]);
-      return;
-    }
+    const frame = layout.screen
+      ? this._mountedScreens.get(layout.screen)
+      : undefined;
+    const arriving = frame && frame !== framed ? frame.element : element;
+    const styled =
+      layoutArrivesByStyle(this.context as AnimationContext, "enter", clauses) && !instant && this.moving();
     const enter = routed
       ? []
-      : this.resolveLayoutAnimations("enter", clauses, instant);
-    if (enter.length && !instant) {
+      : this.resolveLayoutAnimations("enter", clauses, instant, styled);
+    const own = enter.length ? [{ element, animations: enter }] : [];
+    const accompanying = instant ? [] : parts;
+    const effects = () => [...own, ...accompanying.filter((part) => this.partTargetLive(part.element))];
+    if (styled) {
+      this.arrive([arriving]);
+      if (own.length || accompanying.length) {
+        const line = this.composingLine();
+        if (line) {
+          this.own(line, {
+            phase: "arrive",
+            start: () => this.animateElements(effects()),
+            finish: () => {},
+            settle: () => {},
+          });
+        } else {
+          void this.animateElements(effects());
+        }
+      }
+      return;
+    }
+    if ((own.length || accompanying.length) && !instant) {
       const line = this.composingLine();
       if (line) {
         this.updateElement(element, { style: { visibility: "hidden" } });
@@ -6113,7 +7974,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           start: () => {
             started = true;
             this.updateElement(element, { style: { visibility: null } });
-            return this.animateElements([{ element, animations: enter }]);
+            return this.animateElements(effects());
           },
           finish: () => {},
           settle: () => {
@@ -6125,7 +7986,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
         return;
       }
-      const entering = this.animateElements([{ element, animations: enter }]);
+      const entering = this.animateElements(effects());
       if (this._compose) {
         void entering;
         return;
@@ -6149,6 +8010,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       open.cancelled = true;
       open.cancel();
     }
+    if (name && this._premounts.has(name)) {
+      return;
+    }
     const entry = name ? this._mountedLayouts.get(name) : undefined;
     if (!entry) {
       return;
@@ -6166,23 +8030,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     }
     const element = leaving?.element ?? entry.element;
-    if (
-      layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses) &&
-      !instant &&
-      this.moving()
-    ) {
+    this._leavingRoots.add(element);
+    const styled =
+      layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses) && !instant && this.moving();
+    const exit = routed
+      ? []
+      : this.resolveLayoutAnimations("exit", clauses, instant, styled);
+    const effects = exit.length ? [{ element, animations: exit }] : [];
+    if (styled) {
       this._mountedLayouts.delete(name);
       this.retireElement(
         element,
         name,
         this._game.module.assets?.retireLayout(name),
+        effects,
       );
       return;
     }
-    const exit = routed
-      ? []
-      : this.resolveLayoutAnimations("exit", clauses, instant);
-    if (exit.length && !instant && this._compose) {
+    if (effects.length && !instant && this._compose) {
       const retiring: Retirement = {
         name,
         held: this.heldNames(element),
@@ -6199,19 +8064,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.own(line, {
           phase: "leave",
           removes: true,
-          start: () => this.animateElements([{ element, animations: exit }]),
+          start: () => this.animateElements(effects),
           finish: () => this.retire(retiring),
           settle: () => this.retire(retiring),
         });
         return;
       }
-      void this.animateElements([{ element, animations: exit }]).then(() =>
+      void this.animateElements(effects).then(() =>
         this.retire(retiring),
       );
       return;
     }
-    if (exit.length && !instant) {
-      await this.animateElements([{ element, animations: exit }]);
+    if (effects.length && !instant) {
+      await this.animateElements(effects);
     }
     this.destroyElement(element);
     this._mountedLayouts.delete(name);
@@ -6221,9 +8086,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected retire(r: Retirement): void {
+  protected retire(r: Retirement, holder?: "presence" | "beside"): void {
     if (!this._retiring.has(r)) {
       return;
+    }
+    if (r.holders && holder) {
+      r.holders.delete(holder);
+      if (r.holders.size > 0) {
+        return;
+      }
     }
     if (this.superseded(r.epoch) && r.root !== this._root) {
       this._retiring.delete(r);
@@ -6343,28 +8214,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name: "loading" | "ending",
     fields: Record<string, boolean | string | number | undefined>,
   ): void {
-    const vs = this._game.story?.variablesState;
-    const game = vs?.GetVariableWithName("game");
-    const table =
-      game instanceof ObjectValue ? game.value?.get(name) : undefined;
-    if (!vs || !(table instanceof ObjectValue) || !table.value) {
+    const vm = this._game.vm;
+    if (!vm) {
       return;
     }
-    for (const [key, raw] of Object.entries(fields)) {
-      if (raw === undefined) {
-        continue;
+    for (const [key, value] of Object.entries(fields)) {
+      if (value !== undefined && !vm.setHostField(["game", name, key], value).ok) {
+        return;
       }
-      const value =
-        typeof raw === "boolean"
-          ? new BoolValue(raw)
-          : typeof raw === "string"
-            ? new StringValue(raw)
-            : Number.isInteger(raw)
-              ? new IntValue(raw)
-              : new FloatValue(raw);
-      table.value.set(key, value);
     }
-    vs.recordReactiveTableChange(table.value);
   }
 
   openEnding(): void {
@@ -6373,7 +8231,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const transition = this.context.config?.ui?.ending_transition;
     this.openLayout(
       "ending",
-      transition ? [{ with: transition }] : undefined,
+      transition ? [{ using: transition }] : undefined,
       Boolean(this.context.system.previewing) || !this.context.system.transitions,
     ).catch((e) => {
       this.reportRuntimeError("Could not open the ending layout", e);
@@ -6403,7 +8261,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this._mountedLayouts.has("loading")) {
       this._loading.opening = this.openLayout(
         "loading",
-        resolved ? [{ with: resolved }] : undefined,
+        resolved ? [{ using: resolved }] : undefined,
         !this.context.system.transitions,
       ).catch((e) => {
         this.reportRuntimeError("Could not open the loading layout", e);
@@ -6457,12 +8315,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     await this.closeLayout(
       "loading",
-      loading.transition ? [{ with: loading.transition }] : undefined,
+      loading.transition ? [{ using: loading.transition }] : undefined,
       !this.context.system.transitions,
     );
   }
 
-  runCutscene(cutscene: CutsceneInstruction): number {
+  runCutscene(cutscene: CutsceneInstruction & { playId?: number }): number {
     const id = this.nextTriggerId();
     const src = this.getVideoSrcByName(cutscene.name);
     if (!src) {
@@ -6488,11 +8346,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loop: Boolean(cutscene.loop),
       muted: Boolean(cutscene.mute),
       ...this.getMovieMixer(),
+      ...(cutscene.playId != null ? { playId: cutscene.playId } : {}),
     };
     if (cutscene.using) {
       params.with = cutscene.using;
       if (!still) {
-        const clauses = { with: cutscene.using };
+        const clauses = { using: cutscene.using };
         const enter = this.resolveLayoutAnimation("enter", clauses, false);
         const exit = this.resolveLayoutAnimation("exit", clauses, false);
         if (enter) {
@@ -6524,6 +8383,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     screen?: string,
     clauses?: LayoutClauses[],
     instant = false,
+    parts: { element: Element; animations: Animation[] }[] = [],
   ): Promise<void> {
     if (!this._reactive) {
       if (name) {
@@ -6534,10 +8394,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!name) {
       return;
     }
+    const { toClose, pending } = this.navigateTargets(name, screen);
+    const held = this._game.program?.sparkle?.layouts?.[name]?.screen;
+    await this.holdingScreens(held ? [held] : [], () =>
+      Promise.all([
+        ...[...toClose, ...pending].map((n) =>
+          this.closeLayout(n, clauses, instant),
+        ),
+        this.openLayout(name, clauses, instant, false, parts),
+      ]),
+    );
+  }
+
+  protected navigateTargets(name: string, screen?: string): { toClose: string[]; pending: string[] } {
     const toClose = [...this._mountedLayouts.entries()]
       .filter(
         ([n, entry]) =>
           n !== name &&
+          this.layoutShown(n) &&
           !UIModule.MANAGED_LAYOUTS.has(n) &&
           (screen ? entry.screen === screen : true),
       )
@@ -6550,15 +8424,39 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         !toClose.includes(n) &&
         (screen ? layouts?.[n]?.screen === screen : true),
     );
-    const held = layouts?.[name]?.screen;
-    await this.holdingScreens(held ? [held] : [], () =>
-      Promise.all([
-        ...[...toClose, ...pending].map((n) =>
-          this.closeLayout(n, clauses, instant),
-        ),
-        this.openLayout(name, clauses, instant),
-      ]),
-    );
+    return { toClose, pending };
+  }
+
+  protected screenTargets(screen: string): string[] {
+    const layouts = this._game.program?.sparkle?.layouts;
+    return [
+      ...[...this._mountedLayouts]
+        .filter(([name, entry]) => entry.screen === screen && this.layoutShown(name))
+        .map(([name]) => name),
+      ...[...this._pendingOpens.keys()].filter((name) => layouts?.[name]?.screen === screen),
+    ];
+  }
+
+  protected insideScreenFrame(element: Element): boolean {
+    const frames = new Set([...this._mountedScreens.values()].map((frame) => frame.element));
+    for (let node: Element | null | undefined = element; node; node = node.parent) {
+      if (frames.has(node)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected partTargetLive(element: Element): boolean {
+    if (!this.attached(element)) {
+      return false;
+    }
+    for (let node: Element | null | undefined = element; node; node = node.parent) {
+      if (this._leavingRoots.has(node)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   isScreen(name: string): boolean {
@@ -6716,6 +8614,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const e of instructions) {
       this.saveLayoutState(e);
     }
+    this.pruneLineText();
     if (instructions.some((e) => !e.auto)) {
       this._screenEdits += 1;
     }
@@ -6730,18 +8629,33 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     const runOwn = (e: LayoutInstruction): Promise<void> => {
       const entries = this.withEntries(e);
-      const clauses: LayoutClauses[] = entries.length
-        ? entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) }))
-        : [{ after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease }];
+      const clauses: LayoutClauses[] = [
+        { ...(e.using ? { using: e.using } : {}), after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease },
+        ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
+      ];
+      const { parts, ridesArrival } =
+        e.control === LayoutVerb.clear
+          ? { parts: [], ridesArrival: false }
+          : this.transitionPartEffects(e, clauses, instant);
+      if (!ridesArrival) {
+        this.playTransitionParts(parts);
+      }
+      return runVerb(e, clauses, ridesArrival ? parts : []);
+    };
+    const runVerb = (
+      e: LayoutInstruction,
+      clauses: LayoutClauses[],
+      parts: { element: Element; animations: Animation[] }[],
+    ): Promise<void> => {
       switch (e.control) {
         case LayoutVerb.open:
-          return this.openLayout(e.name, clauses, instant, Boolean(e.auto));
+          return this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
         case LayoutVerb.close:
           return this.isScreen(e.name)
             ? this.closeScreen(e.name, clauses, instant)
             : this.closeLayout(e.name, clauses, instant, Boolean(e.auto));
         case LayoutVerb.navigate:
-          return this.navigateScreen(e.name, e.screen, clauses, instant);
+          return this.navigateScreen(e.name, e.screen, clauses, instant, parts);
         case LayoutVerb.clear:
           return Promise.resolve();
         default:
@@ -6807,6 +8721,81 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
+  protected departingLayouts(e: LayoutInstruction): { closing: string[]; changes: boolean } {
+    if (e.control === LayoutVerb.close) {
+      if (this.isScreen(e.name)) {
+        const names = this.screenTargets(e.name);
+        return {
+          closing: names.filter((name) => this.layoutShown(name)),
+          changes: names.some((name) => this.layoutShown(name) || this.openPending(name)),
+        };
+      }
+      return {
+        closing: this.layoutShown(e.name) ? [e.name] : [],
+        changes: this.layoutShown(e.name) || this.openPending(e.name),
+      };
+    }
+    if (e.control === LayoutVerb.navigate) {
+      const { toClose, pending } = this.navigateTargets(e.name, e.screen);
+      return {
+        closing: toClose,
+        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(e.name),
+      };
+    }
+    return { closing: [], changes: true };
+  }
+
+  protected openPending(name: string): boolean {
+    return [...(this._pendingOpens.get(name) ?? [])].some((open) => !open.cancelled);
+  }
+
+  protected transitionPartEffects(
+    e: LayoutInstruction,
+    clauses: LayoutClauses[],
+    instant: boolean,
+  ): { parts: { element: Element; animations: Animation[] }[]; ridesArrival: boolean } {
+    if (instant || !this._reactive) {
+      return { parts: [], ridesArrival: false };
+    }
+    const transitionParts = layoutTransitionParts(this.context as AnimationContext, clauses, instant);
+    if (transitionParts.length === 0) {
+      return { parts: [], ridesArrival: false };
+    }
+    const { closing, changes } = this.departingLayouts(e);
+    const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
+    const ridesArrival =
+      e.control === LayoutVerb.open ||
+      (e.control === LayoutVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
+    if (!changes) {
+      return { parts: [], ridesArrival };
+    }
+    const persists = (element: Element): boolean => {
+      for (let node: Element | null | undefined = element; node; node = node.parent) {
+        if (departing.includes(node)) {
+          return false;
+        }
+      }
+      return !this.insideScreenFrame(element) && this.partTargetLive(element);
+    };
+    const parts = [...new Set(transitionParts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
+      this.findElements(arm)
+        .filter(persists)
+        .map((element) => ({ element, animations: transitionParts.filter((part) => part.arm === arm) })),
+    );
+    return { parts, ridesArrival };
+  }
+
+  protected playTransitionParts(effects: { element: Element; animations: Animation[] }[]): void {
+    if (effects.length === 0) {
+      return;
+    }
+    const playing = this.animateElements(effects);
+    const line = this.composingLine();
+    if (line) {
+      this.own(line, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
+    }
+  }
+
   protected async holdingScreens<T>(screens: string[], work: () => Promise<T>): Promise<T> {
     for (const screen of screens) {
       this._screenHolds.set(screen, (this._screenHolds.get(screen) ?? 0) + 1);
@@ -6831,25 +8820,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     clauses: LayoutClauses[],
     instant: boolean,
   ): Promise<void> {
-    const layouts = this._game.program?.sparkle?.layouts;
-    const names = new Set([
-      ...[...this._mountedLayouts].filter(([, entry]) => entry.screen === screen).map(([name]) => name),
-      ...[...this._pendingOpens.keys()].filter((name) => layouts?.[name]?.screen === screen),
-    ]);
+    const names = new Set(this.screenTargets(screen));
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
   }
 
-  protected findElements(target: string, writes = false): Element[] {
+  protected writeCandidates(name: string, found: Element[] = []): Element[] {
+    return this._root
+      ? this.searchForAll(this._root, name, found).filter(
+          (el) =>
+            !(
+              this._streamElements.has(el) ||
+              this._castElements.has(el) ||
+              this.insideStream(el) ||
+              this.insideCast(el)
+            ),
+        )
+      : [];
+  }
+
+  protected findElements(
+    target: string,
+    writes = false,
+    admit?: (el: Element) => boolean,
+  ): Element[] {
     const [name, instance] = target.split("#");
     const found: Element[] = [];
     if (this._root && name) {
-      const elements = this.writeTargets(
-        this.searchForAll(this._root, name, found).filter(
-          (el) => !writes || !(this.insideStream(el) || this.insideCast(el)),
-        ),
-        name,
-        writes,
-      );
+      const elements = writes
+        ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
+        : this.writeTargets(this.searchForAll(this._root, name, found), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
         if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
@@ -6869,19 +8868,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     matches: Element[],
     name: string,
     writes: boolean,
+    admit?: (el: Element) => boolean,
   ): Element[] {
-    const named = matches.filter((el) => el.name === name);
-    if (named.length > 0) {
-      return named;
+    if (!writes) {
+      const named = matches.filter((el) => el.name === name);
+      return named.length > 0 ? named : matches;
     }
-    return writes
-      ? matches.filter(
-          (el) =>
-            !el.name
-              .split(" ")
-              .some((c) => ["text", "image", "stroke", "mask"].includes(c)),
-        )
-      : matches;
+    const pool = admit ? matches.filter(admit) : matches;
+    const named = pool.filter((el) => el.name === name);
+    return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
   }
 
   protected searchForAll(
@@ -6984,7 +8979,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   textElements(target: string): Element[] {
-    return this.findElements(target, true);
+    if (target.includes("#")) {
+      return this.findElements(target, true);
+    }
+    const candidates = this.writeCandidates(target);
+    const settled = candidates.some((el) => el.name === target && !this.limited(el));
+    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+  }
+
+  protected lineTargets(target: string, line: LineLabels | undefined): Element[] {
+    return target.includes("#")
+      ? this.textElements(target).filter((el) => this.admits(el, line))
+      : this.findElements(target, true, (el) => this.admits(el, line));
   }
 
   elementPath(el: Element): string | undefined {
@@ -7018,10 +9024,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected clearReach(target: string, reach: "marked" | "unmarked" | "name"): Element[] {
+  protected clearReach(target: string, reach: TextReasonRule["reach"]): Element[] {
     const elements = this.textElements(target);
     if (reach === "name") {
       return elements;
+    }
+    if (reach === "line") {
+      return elements.filter(
+        (el) =>
+          !this.limited(el) || this._clearMarked.has(el) || this.admits(el, this._state.line),
+      );
     }
     const marked = new Set([...this._clearPaths.values()].flat());
     return elements.filter(
@@ -7032,7 +9044,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected textRestorePlan(): Map<string, Element[]> {
-    const saved = Object.keys(this._state.text ?? {});
+    const texts = this._state.text ?? {};
+    const saved = [...new Set([...Object.keys(texts), ...Object.keys(this._state.lineText ?? {})])];
     const written = this._state.textWritten ?? {};
     const cleared = this._state.textCleared ?? {};
     const elementsOf = new Map(saved.map((target) => [target, this.textElements(target)]));
@@ -7054,7 +9067,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               (el) =>
                 line === newest.get(el) &&
                 line >= emptiedAt(el) &&
-                (!this.limited(el) || this.textFor(target, el) !== undefined),
+                (this.limited(el)
+                  ? this.textFor(target, el) !== undefined
+                  : Object.hasOwn(texts, target)),
             ),
         ];
       }),
@@ -7075,6 +9090,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return new Set([
       ...names.text.flatMap((target) => plan.get(target) ?? []),
       ...names.image.flatMap((target) => this.textElements(target)),
+      ...(this._state.styleImage ? this.styleImageElements().filter((el) => this.stylePinned(el)) : []),
     ]);
   }
 
@@ -7109,6 +9125,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
+    this.streams.hold();
   }
 
   getTravelTiming(
@@ -7252,9 +9269,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await Promise.all(
           targets.map(async (target) => {
             const elements = $.clearReach(target, rule.reach);
-            if (rule.deletesSavedText && (rule.reach === "name" || $.fullyMarked(target))) {
+            if (
+              rule.deletesSavedText &&
+              (rule.reach === "name" || rule.reach === "line" || $.fullyMarked(target))
+            ) {
               delete $._state.text?.[target];
-              delete $._state.lineText?.[target];
+              if (rule.reach === "line") {
+                $.replaceLineText(target);
+              } else if (rule.reach === "marked") {
+                $.keepLineText(target, (line) => $.lineHeld(target, line, true));
+              } else {
+                delete $._state.lineText?.[target];
+              }
               delete $._state.textWritten?.[target];
               this.#presented.delete(target);
             }
@@ -7407,11 +9433,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       async restoreOnto(target: string, elements: Element[]) {
         const state = ownEntry($._state.text, target);
-        if (!state) {
+        const open = state ? elements.filter((el) => !$.limited(el)) : [];
+        const limited = elements.filter((el) => $.limited(el));
+        if (!state && limited.length === 0) {
           return;
         }
-        const open = elements.filter((el) => !$.limited(el));
-        const limited = elements.filter((el) => $.limited(el));
         const presented = this.#presented.get(target);
         const writeOpen = (subset: boolean) =>
           presented && !presented.complete
@@ -7424,7 +9450,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 presented.shown,
                 subset,
               )
-            : this.writeElements(target, open, presented?.sequence ?? state, true, undefined, 0, subset);
+            : this.writeElements(target, open, presented?.sequence ?? state ?? null, true, undefined, 0, subset);
         if (limited.length === 0) {
           await writeOpen(false);
           return;
@@ -7459,9 +9485,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         shown = 0,
       ) {
         const elements = $.textElements(target);
-        const admitted = sequence
-          ? elements.filter((el) => $.admits(el, $._state.line))
-          : elements;
+        const admitted = sequence ? $.lineTargets(target, $._state.line) : elements;
         if (admitted.length === 0 && elements.length > 0) {
           return;
         }
@@ -7472,7 +9496,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           instant,
           time,
           shown,
-          admitted.length < elements.length,
+          elements.some((el) => !admitted.includes(el)),
         );
       }
 
@@ -7484,7 +9508,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         shown = 0,
         subset = false,
+        held = false,
       ) {
+        if (!sequence) {
+          targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
+        }
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
         }
@@ -7501,6 +9529,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.noteHidden(targetEl, true);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
+        const released = sequence ? writing.filter((el) => $._heldRoom.delete(el)) : [];
         for (const targetEl of writing) {
           if (sequence) {
             $.noteHidden(targetEl, false);
@@ -7512,6 +9541,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: null },
               attributes: {
                 text: sequence?.map((t) => t.text).join("") ?? null,
+                ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
                 ...$.presenceMark(targetEl, arrives),
               },
             });
@@ -7557,6 +9587,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               instant,
               ...(time != null ? { time } : {}),
               ...(shown > 0 ? { shown } : {}),
+              ...(held ? { held } : {}),
               ...(subset || leaving.length > 0 || $.namesWriteElements(target, writing)
                 ? { elements: writing.map((el) => el.id) }
                 : {}),
@@ -7568,6 +9599,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected hide(target: string, targetEl: Element, keepShown: boolean) {
+        if (!keepShown) {
+          $.noteContent("text", [targetEl], true);
+          $.streams.hold(targetEl);
+          if ($._heldRoom.has(targetEl)) {
+            return;
+          }
+        }
         $.updateElement(
           targetEl,
           keepShown
@@ -7680,9 +9718,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             undefined,
             false,
-            $.textElements(target).filter((el) => !emptied.has($.elementPath(el) ?? "")),
+            $.textElements(target).filter((el) => !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el)),
           );
         }
+      }
+
+      async restoreOn(target: string, element: Element, state: ImageState[] | null) {
+        await this.applyChanges(target, state, true, undefined, undefined, false, [element]);
       }
 
       predict(assets: string[]): WriteImageInstruction["content"] | undefined {
@@ -7701,8 +9743,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       shown(target: string): { assets: string[]; at?: string } | undefined {
+        return this.shownIn($._state.image?.[target] ?? []);
+      }
+
+      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string } | undefined {
         let shown: ImageInstruction | undefined;
-        for (const event of $._state.image?.[target] ?? []) {
+        for (const event of events) {
           if (event.assets?.length) {
             if (event.control === "show") {
               shown = event;
@@ -7722,12 +9768,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const elements = $.clearReach(target, "marked");
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
+              $.forgetStyleImageShows(target);
             } else {
               const paths = $.markedPaths(target);
               if (paths.length > 0) {
                 $._state.pictureCleared = [
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
                 ];
+                $.emptyStyleImageShows(target, paths);
               }
             }
             if (!$.context?.system?.simulating) {
@@ -7743,15 +9791,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const targets = $.keptTargets(beat);
+        const holders = $._clearedStyleShows ?? {};
         $._clearedPictures = undefined;
+        $._clearedStyleShows = undefined;
         await Promise.all(
           targets.map(async (target) => {
             const state = cleared[target];
+            $.restoreStyleImageShows(target, holders[target] ?? {});
+            let drawn: Promise<void> | undefined;
             if (state) {
               $._state.image ??= {};
               $._state.image[target] = state;
-              await this.applyChanges(target, state, true);
+              drawn = this.applyChanges(target, state, true);
             }
+            $.redrawStyleImageHolders(target, holders[target] ?? {});
+            await drawn;
           }),
         );
       }
@@ -7874,7 +9928,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (morph) {
                 content.morph = morph;
               }
-              const pictures = $.getLayeredPictures(imageAssets, pickOf);
+              const pictures = $.getLayeredPictures(imageAssets, pickOf, shown);
               if (pictures.length > 0) {
                 content.pictures = pictures;
               }
@@ -7912,8 +9966,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view?: PictureView,
         exits = false,
         elements?: Element[],
+        bends = false,
+        departing = false,
       ) {
         const targetEls = elements ?? $.textElements(target);
+        if (!$._collectingLinePictures) {
+          $.supersedeLinePictures(targetEls);
+        }
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
@@ -7926,6 +9985,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const hides = sequence ? pictureHide(sequence, timed) : undefined;
         const leaving = targetEls.filter(
           (targetEl) =>
+            !departing &&
             (!sequence || hides === "plain") &&
             $.leaves(targetEl, "image", (keepShown) =>
               this.hide(target, targetEl, keepShown, sequence, view),
@@ -7934,8 +9994,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const targetEl of leaving) {
           $.noteHidden(targetEl, !sequence);
         }
+        if ($._collectingLinePictures) {
+          $.supersedeLinePictures(leaving);
+        }
         const writing = targetEls.filter((el) => !leaving.includes(el));
-        for (const targetEl of writing) {
+        for (const targetEl of departing ? [] : writing) {
           if (hides) {
             $.noteHidden(targetEl, false);
             const contents = $.contentsOf(targetEl);
@@ -7956,7 +10019,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: null },
               ...presenceAttributes($.presenceMark(targetEl, arrives)),
             });
-          } else if ($.contentsOf(targetEl).size === 0) {
+          } else if ($.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
             $.updateElement(targetEl, {
               style: { display: "none" },
@@ -7964,7 +10027,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        $.noteContent("image", writing, !sequence);
+        if (!departing) {
+          $.noteContent("image", writing, !sequence);
+        }
         if (writing.length === 0) {
           return;
         }
@@ -7985,10 +10050,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name) : [],
             instant,
             ...(time != null ? { time } : {}),
-            ...(leaving.length > 0 || $.namesWriteElements(target, writing)
+            ...(leaving.length > 0 || departing || $.namesWriteElements(target, writing)
               ? { elements: writing.map((el) => el.id) }
               : {}),
             ...(exit ? { reportsExit: true } : {}),
+            ...(bends && !instant ? { bends: true } : {}),
           }),
           !instant &&
             (writing.some((el) => !arriving.includes(el)) ||
@@ -7996,7 +10062,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
-        const written = $.emitSettled(request);
+        if ($._collectingLinePictures && !$._lineTimed.has(request)) {
+          $.supersedeLinePictures(targetEls);
+        } else if ($._collectingLinePictures) {
+          $._linePictures?.push({
+            elements: writing,
+            write: WriteImageMessage.type.request({
+              target,
+              instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name) : [],
+              instant: true,
+            }),
+          });
+        }
+        const written = request.params.bends && !$._compose ? $.emitBend(request) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);
           void (report ? $.settled(request.method, report) : written).then(() =>
@@ -8045,6 +10123,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       async clear(target: string) {
         this.saveState(target, null);
+        $.forgetStyleImageShows(target);
         if (!$.context?.system?.simulating) {
           await this.applyChanges(target, null, true);
         }
@@ -8062,11 +10141,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         speaker?: string,
       ) {
         const view = this.viewAfter($._state.image?.[target] ?? []);
+        const pinnedViews = new Map<Element, PictureView>();
+        for (const el of $.styleImageReach(target)) {
+          const shows = $._state.styleImage?.[el.id]?.shows;
+          if ($.pictureShown(shows)) {
+            pinnedViews.set(el, this.viewAfter(shows!));
+          }
+        }
+        const styled = pinnedViews.size > 0;
         let reached = view;
         const sequence = events
           .filter((event) => {
             const onlyTravels = event.control === "animate" && event.to && !event.with && !event.assets?.length;
-            const kept = !onlyTravels || reached.picture;
+            const kept = !onlyTravels || reached.picture || styled;
             reached = this.nextView(event, reached);
             return kept;
           })
@@ -8081,6 +10168,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
         this.saveState(target, sequence);
+        const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
+        if (replaces) {
+          $.holdStyleImages(target);
+        } else {
+          $.followStyleImageShows(target, sequence);
+        }
         if ($._state.pictureCleared) {
           const refilled = new Set($.markedPaths(target));
           $._state.pictureCleared = $._state.pictureCleared.filter((path) => !refilled.has(path));
@@ -8089,14 +10182,41 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         }
         if (!$.context?.system?.simulating) {
-          await this.applyChanges(
-            target,
-            sequence,
-            instant,
-            time,
-            view,
-            onScreen && !$.pictureShown($._state.image?.[target]),
-          );
+          const exits = onScreen && !$.pictureShown($._state.image?.[target]);
+          if (replaces || !styled) {
+            await this.applyChanges(target, sequence, instant, time, view, exits);
+            return;
+          }
+          const rest = $.textElements(target).filter((el) => !pinnedViews.has(el));
+          await Promise.all([
+            ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, time, own, false, [el])),
+            ...(rest.length > 0 ? [this.applyChanges(target, sequence, instant, time, view, exits, rest)] : []),
+          ]);
+        }
+      }
+
+      async writeStyle(
+        target: string,
+        element: Element,
+        picture: string | undefined,
+        before: ImageState[],
+        instant: boolean,
+        bends: boolean,
+        departing = false,
+      ) {
+        if (!picture) {
+          if (!$.pictureShown(before)) {
+            return;
+          }
+          if (!$.context?.system?.simulating) {
+            await this.applyChanges(target, null, true, undefined, undefined, false, [element]);
+          }
+          return;
+        }
+        const view = this.viewAfter(before);
+        const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
+        if (!$.context?.system?.simulating) {
+          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing);
         }
       }
     }
@@ -8581,6 +10701,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _presented?: { instant: boolean; time?: number; lag?: number };
 
+      protected _line?: StreamAheadLine;
+
       protected _loaded = false;
 
       protected _resumed = false;
@@ -8602,6 +10724,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       loaded(): void {
         this._loaded = true;
         this._reveals.clear();
+        this._line = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
           if (stream.next !== undefined) {
             continue;
@@ -8645,6 +10768,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const states = $._state.streams ?? {};
         const live: Record<string, StreamState> = {};
         const runs = new Map<string, StreamRunState>();
+        const aheads = new Map<string, StreamAheadLine[]>();
+        this._line = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
           const closed = own.some((event) => event.control === LayoutVerb.close);
@@ -8653,7 +10778,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const nodes = layoutStreams(sparkle, layout);
           const lane = run?.lanes.get(layout);
           const gathered = lane !== undefined;
-          const member = nodes.some((node) => this.entryFor(node, instructions));
+          const member = nodes.some((node, index) => this.entryFor(node, instructions, { layout, index }));
           const previous = this.runOf(layout);
           const repeated = nodes.some(
             (_, index) => states[streamKey(layout, index)]?.beat === beat,
@@ -8663,8 +10788,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             restarted ||
             (settings.clear === "run" &&
               member &&
-              (!previous || Boolean(previous.ends) || previous.lines % RUN_LINE_LIMIT === 0));
+              (!previous || Boolean(previous.ends)));
           const carry = clears ? settings.carry : undefined;
+          const kept =
+            repeated || instructions.hold
+              ? ownEntry($._state.streamAhead, layout)
+              : lane?.ahead.map(aheadLine);
+          if (kept && kept.length > 0) {
+            aheads.set(layout, kept);
+          }
           if (repeated || instructions.hold) {
             if (previous) {
               runs.set(layout, previous);
@@ -8683,7 +10815,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
               : lane
                 ? lane.ahead.flatMap((next) => {
-                    const entry = this.entryFor(node, next);
+                    const entry = this.entryFor(node, next, { layout, index });
                     return entry && !entry.shown ? [entry] : [];
                   })
                 : [];
@@ -8693,6 +10825,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               instructions,
               { repeat, carry, closed },
               ahead,
+              { layout, index },
             );
             stream.beat = beat;
             stream.key = key;
@@ -8709,6 +10842,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         } else {
           delete $._state.streamRuns;
         }
+        if (aheads.size > 0) {
+          $._state.streamAhead = Object.fromEntries(aheads);
+        } else {
+          delete $._state.streamAhead;
+        }
       }
 
       protected recordStream(
@@ -8717,17 +10855,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instructions: Instructions,
         options: { repeat: boolean; carry?: number; closed: boolean },
         ahead: StreamEntry[],
+        at: StreamAt,
       ): void {
         const started = stream.entries.slice(
           0,
           stream.entries.length - (stream.reserved ?? 0),
         );
-        const line = this.entryFor(node, instructions);
+        const line = this.entryFor(node, instructions, at);
+        const sameTemplate = (a: StreamEntry, b: StreamEntry) =>
+          this.resolvedTemplate(node, a, at) === this.resolvedTemplate(node, b, at);
         const extendsLast = (entries: readonly StreamEntry[]): boolean => {
           const last = entries[entries.length - 1];
           return Boolean(
             line?.shown &&
-              last?.template === line.template &&
+              last &&
+              sameTemplate(last, line) &&
               Object.keys(line.shown).every((target) => last.text[target]),
           );
         };
@@ -8799,20 +10941,71 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      resolvedTemplate(node: StreamNode, entry: StreamEntry, at: StreamAt): ElementNode | undefined {
+        if (entry.templateKey === undefined) {
+          return node.templates[entry.template];
+        }
+        return (
+          findTemplate(node.templates, entry.template, entry.templateKey) ??
+          node.templates[
+            this.templateFor(
+              node,
+              {
+                text: entry.text,
+                ...(entry.variant ? { variant: entry.variant } : {}),
+                ...(entry.speaker ? { speaker: { character: entry.speaker } } : {}),
+              } as Instructions,
+              at,
+            )
+          ]
+        );
+      }
+
+      envOf(layout: string, template: ElementNode): ReactiveEnv {
+        const sparkle = $._game.program?.sparkle;
+        const index = layoutStreams(sparkle, layout).findIndex((node) => node.templates.includes(template));
+        return index < 0 ? {} : this.scopeEnv({ layout, index });
+      }
+
+      protected scopeEnv(at: StreamAt): ReactiveEnv {
+        const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
+        return scope ? scope.env : {};
+      }
+
+      templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
+        const sparkle = $._game.program?.sparkle;
+        const scope = this._mounted.get(streamKey(at.layout, at.index))?.[0]?.scope;
+        let env: ReactiveEnv | undefined;
+        const envOf = () => (env ??= this.scopeEnv(at));
+        const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
+        return streamTemplate(node, instructions, {
+          labelOf: (child, key) => $.templateLabel(child, key, envOf),
+          ...(sparkle?.components ? { components: sparkle.components } : {}),
+          ...(caller ? { caller } : {}),
+        });
+      }
+
       protected entryFor(
         node: StreamNode,
         instructions: Instructions,
+        at: StreamAt,
       ): StreamEntry | undefined {
         const text = Object.fromEntries(
           Object.entries(instructions.text ?? {}).filter(
             ([target]) => !target.startsWith("choice "),
           ),
         );
-        const template = streamTemplate(node, instructions);
+        const template = this.templateFor(node, instructions, at);
         if (template < 0) {
           return undefined;
         }
-        const entry: StreamEntry = { template, text };
+        const entry: StreamEntry = { template, templateKey: templateSignature(node.templates[template]!), text };
+        if (instructions.variant) {
+          entry.variant = instructions.variant;
+        }
+        if (instructions.speaker?.character) {
+          entry.speaker = instructions.speaker.character;
+        }
         const shown = Object.fromEntries(
           Object.entries(instructions.extended ?? {}).filter(
             ([target, count]) => count > 0 && text[target],
@@ -8837,6 +11030,117 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       forget(): void {
         this._mounted.clear();
+      }
+
+      rewriteHeld(affected: (el: Element) => boolean): void {
+        for (const [el, room] of $._heldRoom) {
+          if (affected(el)) {
+            room.signature = "";
+          }
+        }
+        this.hold();
+      }
+
+      hold(settled?: Element): void {
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
+        for (const [layout, ahead] of Object.entries($._state.streamAhead ?? {})) {
+          const mounted = $._mountedLayouts.get(layout);
+          const root = mounted?.element;
+          if (!root || !$.attached(root)) {
+            continue;
+          }
+          const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;
+          const others = host
+            ? [...$._mountedLayouts]
+                .filter(([name, other]) => name !== layout && $.isWithin(other.element, host))
+                .map(([, other]) => other.element)
+            : [];
+          const owns = (el: Element) =>
+            $.isWithin(el, root) ||
+            (host !== undefined &&
+              $.isWithin(el, host) &&
+              !others.some((other) => $.isWithin(el, other)));
+          const claimed = new Set<Element>();
+          const lines = this._line ? [this._line, ...ahead] : ahead;
+          const first = lines.length - ahead.length;
+          for (const [index, { text, ...line }] of lines.entries()) {
+            for (const [target, events] of Object.entries(text)) {
+              if (target.startsWith("choice ")) {
+                continue;
+              }
+              for (const el of $.lineTargets(target, line)) {
+                if (claimed.has(el) || !owns(el)) {
+                  continue;
+                }
+                claimed.add(el);
+                if (
+                  index >= first &&
+                  $.contentsOf(el).size === 0 &&
+                  (el === settled || (!$._leaving.has(el) && !$._presence.get(el)?.leave))
+                ) {
+                  plan.set(el, { target, events });
+                }
+              }
+            }
+          }
+        }
+        const held = $._heldRoom;
+        for (const [el, room] of [...held]) {
+          const next = plan.get(el);
+          if (next && $.attached(el) && room.signature === JSON.stringify(next)) {
+            plan.delete(el);
+            continue;
+          }
+          held.delete(el);
+          if (!next && $.attached(el)) {
+            $.updateElement(el, {
+              ...($.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
+              attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
+            });
+            $.flushUIBatch();
+            void $.emitSettled(
+              WriteTextMessage.type.request({
+                target: room.target,
+                instructions: [],
+                instant: true,
+                elements: [el.id],
+              }),
+            );
+          }
+        }
+        for (const [el, next] of plan) {
+          held.set(el, { target: next.target, signature: JSON.stringify(next) });
+          $.noteHidden(el, true);
+          $.updateElement(el, {
+            style: { display: null },
+            attributes: {
+              text: next.events.map((event) => event.text).join(""),
+              [HELD_ROOM_ATTRIBUTE]: "",
+              [PRESENCE_ATTRIBUTE]: null,
+            },
+          });
+          $.flushUIBatch();
+          void $.emitSettled(
+            WriteTextMessage.type.request({
+              target: next.target,
+              instructions: [],
+              instant: true,
+              elements: [el.id],
+            }),
+          );
+          void $.emitSettled(
+            WriteTextMessage.type.request({
+              target: next.target,
+              instructions: next.events,
+              instant: false,
+              held: true,
+              elements: [el.id],
+            }),
+          );
+        }
       }
 
       waits(el: Element): boolean {
@@ -8931,11 +11235,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       show(instant: boolean, time?: number): void {
         this._presented = { instant, time, lag: $._game.settledStoryLag() };
         this.sync(this._presented, undefined, !instant, true);
+        this.hold();
       }
 
       restore(): void {
         this._presented = { instant: true };
         this.sync(this._presented, 0);
+        this.hold();
       }
 
       protected sync(
@@ -8967,6 +11273,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         arriving = false,
         fresh = false,
       ): void {
+        if (mount.awaitingLeave) {
+          return;
+        }
         const stream = $._state.streams?.[mount.key];
         const current = stream?.current ?? 0;
         const entries = (stream?.entries ?? []).slice(
@@ -8976,9 +11285,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const instant = presented?.instant ?? true;
         const time = presented?.time;
         const epoch = `${stream?.cleared ?? 0}:`;
-        const signatures = entries.map(
-          ({ carried: _carried, ...entry }) => `${epoch}${entry.id}:${JSON.stringify(entry)}`,
-        );
+        const signatures = entries.map((entry) => this.signatureOf(stream, entry));
         let kept = 0;
         while (
           kept < entries.length &&
@@ -8992,7 +11299,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
         let shown = restarted ? 0 : mount.entries.length;
         if (restarted) {
-          ({ kept, shown } = this.carryOver(mount, entries, signatures));
+          const line = $.composingLine();
+          const carried = this.carryOver(mount, entries, signatures, line);
+          if (line && carried.waits) {
+            this.enterAfterLeave(line, mount, (settled) => {
+              const shownNow = settled ? { instant: true } : (this._presented ?? presented);
+              const growing = mount.growing?.reused ? mount.growing.index : undefined;
+              mount.growing = undefined;
+              if (growing !== undefined) {
+                this.continueInPlace(mount, growing, shownNow, fresh);
+              }
+              this.render(mount, shownNow, rewriteFrom, arriving, fresh);
+            });
+            return;
+          }
+          ({ kept, shown } = carried);
+          if (carried.continues !== undefined) {
+            this.continueInPlace(mount, carried.continues, presented, fresh);
+          }
         } else {
           for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
             for (const root of $.collectNodes(mount.entries[i]!.group)) {
@@ -9009,6 +11333,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           view.reserved = false;
+          if (mount.bottom) {
+            this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
+          }
           this.showReserved(view);
           if (instant) {
             continue;
@@ -9021,7 +11348,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             atOnce ? { complete: true } : { complete: false, time },
           );
           if (!atOnce && arriving && $.moving() && $.styled("show")) {
-            $.arrive($.collectNodes(view.group));
+            this.arriveView(view);
           }
         }
         if (instant) {
@@ -9035,14 +11362,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const view = this.build(mount, entry);
           mount.entries.push(view);
           mount.rendered.push(signatures[i]!);
+          if (i < started) {
+            this.restate(view, null);
+          }
           this.applyStyles(mount, view, i);
           if (entry.carried) {
             this.mark(view, "data-carried", "");
           }
           if (i >= started) {
             view.reserved = true;
-            this.hideReserved(view);
-            this.write(mount, i, entry, { complete: true });
+            this.restate(view, "hidden", mount.bottom);
+            this.write(mount, i, entry, { complete: false, held: true });
             continue;
           }
           const reveal = this._reveals.get(this.revealKey(mount, i));
@@ -9065,7 +11395,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.moving() &&
             $.styled("show")
           ) {
-            $.arrive($.collectNodes(view.group));
+            this.arriveView(view);
           }
         }
         const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
@@ -9086,11 +11416,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      protected signatureOf(stream: StreamState | undefined, entry: StreamEntry): string {
+        const { carried: _carried, ...shown } = entry;
+        return `${stream?.cleared ?? 0}:${shown.id}:${JSON.stringify(shown)}`;
+      }
+
       protected carryOver(
         mount: MountedStream,
         entries: readonly StreamEntry[],
         signatures: readonly string[],
-      ): { kept: number; shown: number } {
+        line?: LineWait,
+      ): { kept: number; shown: number; waits: boolean; continues?: number } {
         const leading = entries.findIndex((entry) => !entry.carried);
         const count = leading < 0 ? entries.length : leading;
         const idOf = (signature: string) => signature.split(":", 2)[1];
@@ -9103,24 +11439,107 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
         const views = [...keeps].map((index) => mount.entries[index]!);
         const previous = [...keeps].map((index) => mount.rendered[index]!);
+        let leaving = false;
         for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-          if (!keeps.has(i)) {
-            $.removeGroup(mount.entries[i]!.group);
+          if (!keeps.has(i) && $.removeGroup(mount.entries[i]!.group).length > 0) {
+            leaving = true;
           }
         }
+        const waits = leaving && line !== undefined;
         mount.entries.splice(0, mount.entries.length, ...views);
         mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
+        const extended = views.length - 1;
+        const grows = extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!);
+        const before = grows ? (JSON.parse(content(previous[extended]!)) as StreamEntry) : undefined;
+        const reused =
+          before !== undefined &&
+          before.speaker === entries[extended]!.speaker &&
+          before.variant === entries[extended]!.variant;
+        if (waits) {
+          if (before) {
+            mount.growing = { index: extended, shown: before, reused };
+            if (!reused) {
+              const signature = signatures[extended]!;
+              mount.rendered[extended] = signature.slice(0, signature.indexOf(":") + 1);
+            }
+          }
+          return { kept: views.length, shown: 0, waits };
+        }
         for (const view of views) {
           this.mark(view, "data-carried", "");
         }
-        const extended = views.length - 1;
-        if (extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!)) {
+        if (reused) {
+          return { kept: views.length, shown: 0, waits, continues: extended };
+        }
+        if (grows) {
           for (const root of $.collectNodes(views[extended]!.group)) {
             $.destroyElement(root);
           }
-          return { kept: extended, shown: extended + 1 };
+          return { kept: extended, shown: extended + 1, waits };
         }
-        return { kept: views.length, shown: 0 };
+        return { kept: views.length, shown: 0, waits };
+      }
+
+      protected continueInPlace(
+        mount: MountedStream,
+        index: number,
+        presented: { instant: boolean; time?: number; lag?: number } | undefined,
+        fresh: boolean,
+      ): void {
+        const entry = $._state.streams?.[mount.key]?.entries[index];
+        const view = mount.entries[index];
+        if (!entry || !view) {
+          return;
+        }
+        this.write(
+          mount,
+          index,
+          entry,
+          presented?.instant ?? true
+            ? { complete: true }
+            : { complete: false, time: presented?.time, lag: presented?.lag },
+          undefined,
+          fresh,
+        );
+        this.applyStyles(mount, view, index);
+      }
+
+      protected enterAfterLeave(
+        line: LineWait,
+        mount: MountedStream,
+        resume: (settled: boolean) => void,
+      ): void {
+        mount.awaitingLeave = true;
+        let entered = false;
+        const enter = (settled: boolean) => {
+          if (entered) {
+            return;
+          }
+          entered = true;
+          mount.awaitingLeave = false;
+          if (!$.attached(mount.element)) {
+            return;
+          }
+          const composing = $._compose;
+          if (!settled && composing && !composing.line) {
+            composing.adopted = line;
+          }
+          const entries = $._state.streams?.[mount.key]?.entries ?? [];
+          mount.entries.forEach((view, index) => {
+            if (entries[index]?.carried) {
+              this.mark(view, "data-carried", "");
+            }
+          });
+          resume(settled);
+        };
+        $.own(line, {
+          phase: "leave",
+          removes: true,
+          resumes: true,
+          start: () => ($.leavesEnded(line) ?? Promise.resolve()).then(() => new Set<Element>()),
+          finish: () => enter(false),
+          settle: () => enter(true),
+        });
       }
 
       remounted(replaced: (el: Element) => boolean): void {
@@ -9129,26 +11548,51 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (replaced(mount.element)) {
               continue;
             }
-            const entries = $._state.streams?.[mount.key]?.entries ?? [];
+            const stream = $._state.streams?.[mount.key];
+            const entries = stream?.entries ?? [];
             mount.entries.forEach((view, index) => {
-              const entry = entries[index];
-              if (!entry) {
+              const shown =
+                mount.awaitingLeave && mount.growing?.index === index ? mount.growing.shown : undefined;
+              const entry = shown ?? entries[index];
+              if (!entry || (!shown && mount.rendered[index] !== this.signatureOf(stream, entry))) {
                 return;
               }
-              const reveal = this._reveals.get(this.revealKey(mount, index)) ?? {
+              const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || {
                 complete: true,
               };
               if (this.write(mount, index, entry, reveal, replaced)) {
                 if (view === mount.latest) {
                   this.mark(view, "data-latest", "");
                 }
-                if (entry.carried) {
+                if (mount.awaitingLeave ? view.carried : entry.carried) {
                   this.mark(view, "data-carried", "");
                 }
               }
             });
           }
         }
+      }
+
+      protected arriveView(view: StreamEntryView): void {
+        const roots = $.collectNodes(view.group);
+        for (const root of roots) {
+          $.updateElement(root, { attributes: $.presenceMark(root, true) });
+        }
+        const line = $.composingLine();
+        if (!line) {
+          void $.present(roots, "show", undefined, null);
+          return;
+        }
+        $.own(line, {
+          phase: "arrive",
+          start: () => $.present($.collectNodes(view.group), "show", undefined, null),
+          finish: () => {},
+          settle: () => {
+            for (const root of $.collectNodes(view.group)) {
+              $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+            }
+          },
+        });
       }
 
       retime(from: number, to: number): void {
@@ -9164,19 +11608,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return `${mount.key}\n${index}\n${mount.rendered[index]}`;
       }
 
-      protected hideReserved(view: StreamEntryView): void {
+      protected restate(
+        view: StreamEntryView,
+        visibility: "hidden" | null,
+        reserved = false,
+      ): void {
         for (const root of $.collectNodes(view.group)) {
-          $.updateElement(root, { style: { visibility: "hidden" } });
+          $.updateElement(root, {
+            style: { visibility },
+            attributes: reserved
+              ? { "data-latest": null, [STREAM_RESERVED_ATTRIBUTE]: "" }
+              : { "data-latest": null },
+          });
+        }
+      }
+
+      protected unhide(view: StreamEntryView): void {
+        for (const root of $.collectNodes(view.group)) {
+          $.updateElement(root, { style: { visibility: null } });
         }
       }
 
       protected showReserved(view: StreamEntryView): void {
-        const roots = $.collectNodes(view.group);
-        const show = () => {
-          for (const root of roots) {
-            $.updateElement(root, { style: { visibility: null } });
-          }
-        };
+        const show = () => this.unhide(view);
         const line = $.composingLine();
         if (!line) {
           show();
@@ -9195,21 +11649,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected mark(
         view: StreamEntryView,
-        attribute: "data-latest" | "data-carried",
+        attribute: "data-latest" | "data-carried" | typeof STREAM_RESERVED_ATTRIBUTE,
         value: string | null,
       ): void {
+        if (attribute === "data-carried") {
+          view.carried = value !== null;
+        }
         for (const root of $.collectNodes(view.group)) {
           $.updateElement(root, { attributes: { [attribute]: value } });
         }
       }
 
       protected build(mount: MountedStream, entry: StreamEntry): StreamEntryView {
-        const scope = $.makeScope(mount.scope.env, mount.scope.slots, mount.scope.base);
-        const template = mount.node.templates[entry.template];
+        const scope = $.makeScope(mount.scope.env, {
+          slots: mount.scope.slots,
+          base: mount.scope.base,
+          labels: { parent: mount.element, entry },
+        });
+        const template = this.resolvedTemplate(mount.node, entry, mount.at);
         const group = template
-          ? $.mountChildren(mount.element, [template], scope, null)
+          ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
-        return { group, scope };
+        const view: StreamEntryView = { group, scope };
+        return view;
       }
 
       protected write(
@@ -9241,6 +11703,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             instant,
             fresh ? reveal.time : $.replayTime(reveal),
             instant ? 0 : (entry.shown?.[target] ?? 0),
+            false,
+            reveal.held === true,
           );
         }
         return wrote;
@@ -9383,11 +11847,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const hidden = new Set<number>();
         const touched = new Set<string>();
         const holds = (target: string) => node.templates.some((t) => this.holds(t, target));
+        const holdsFor = (owner: string, target: string) =>
+          this.holds(this.templateOf(node, cast.entries.find((e) => e.speaker === owner) ?? { speaker: owner }, key), target);
         const queue = (write: Omit<CastWrite, "key">) => this.queue({ key, ...write });
         const entryOf = (owner: string): CastEntry => {
           let entry = cast.entries.find((e) => e.speaker === owner);
           if (!entry) {
-            entry = { id: cast.next, speaker: owner };
+            const template = this.chosen(node, owner, key);
+            entry = { id: cast.next, speaker: owner, template, templateKey: templateSignature(node.templates[template]!) };
             cast.next += 1;
             cast.entries.push(entry);
             created.add(entry.id);
@@ -9431,7 +11898,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const sequence = sequences.get(entry) ?? [];
           let written = event;
           const entries = $.withEntries(event);
-          const posing = entries.some((w) => !namesTransition(context, w));
+          const posing = entries.some((w) => Boolean(context?.animation?.[w.name]));
           if (event.control === "show" && event.assets?.length && (!event.at || !posing)) {
             const resolved = $.image.recorded(structuredClone(entry.image?.[target] ?? []), sequence);
             const shown = $.pictureShown(resolved)
@@ -9464,13 +11931,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           if (event.assets?.length) {
-            add(target, entryOf(this.ownerOf(event.assets[0]!)), {
-              ...event,
-              speaker: speaker ?? "",
-            });
+            const owner = this.ownerOf(event.assets[0]!);
+            if (holdsFor(owner, target)) {
+              add(target, entryOf(owner), {
+                ...event,
+                speaker: speaker ?? "",
+              });
+            }
             continue;
           }
           for (const entry of cast.entries) {
+            if (!holdsFor(entry.speaker, target)) {
+              continue;
+            }
             add(target, entry, event);
             if (event.control === "hide") {
               hidden.add(entry.id);
@@ -9522,7 +11995,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (speaker) {
           for (const [target, events] of texts) {
-            if (!holds(target)) {
+            if (!holdsFor(speaker, target)) {
               continue;
             }
             const entry = entryOf(speaker);
@@ -9546,13 +12019,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 if (
                   touched.has(`${entry.id}|${written}`) ||
                   entry.emptied?.includes(written) ||
-                  !node.templates.some((t) => this.clears(t, target)) ||
+                  !this.clears(this.templateOf(node, entry, key), target) ||
                   !this.holdsContent(entry, kind, target) ||
                   this.onScreen(entry.lines?.[target], opened)
                 ) {
                   continue;
                 }
-                if (node.templates.some((t) => this.find(t, target, (n) => !marksClear(n)))) {
+                if (this.find(this.templateOf(node, entry, key), target, (n) => !marksClear(n))) {
                   (entry.emptied ??= []).push(written);
                   queue({ id: entry.id, kind, target, [kind]: null, only: "marked" });
                   continue;
@@ -9648,6 +12121,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         this._pending.set(`${write.key}|${write.id}|${write.kind}|${write.target}`, write);
+      }
+
+      protected chosen(node: StreamNode, owner: string, key: string): number {
+        const env = this._mounted.get(key)?.[0]?.scope.env ?? {};
+        return chooseCastTemplate(node, owner, (template, label) => $.templateLabel(template, label, () => env));
+      }
+
+      protected templateOf(
+        node: StreamNode,
+        entry: Pick<CastEntry, "speaker" | "template" | "templateKey">,
+        key: string,
+      ): ElementNode | undefined {
+        const saved = entry.templateKey !== undefined ? findTemplate(node.templates, entry.template, entry.templateKey) : undefined;
+        return saved ?? node.templates[this.chosen(node, entry.speaker, key)];
       }
 
       protected ownerOf(asset: string): string {
@@ -9775,6 +12262,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      showText(): void {
+        const pending = [...this._pending.values()];
+        this._pending.clear();
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        for (const mount of this.live()) {
+          for (const entry of $._state.casts?.[mount.key]?.entries ?? []) {
+            const view = mount.views.get(entry.id);
+            if (view) {
+              const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
+              this.sync(view, entry, writes, true, undefined, false, ["text"]);
+            }
+          }
+        }
+      }
+
       restore(): void {
         this._pending.clear();
         if ($.context?.system?.simulating) {
@@ -9828,7 +12332,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           let view = mount.views.get(entry.id);
           const built = !view;
           if (!view) {
-            view = this.build(mount);
+            view = this.build(mount, entry);
             mount.views.set(entry.id, view);
           }
           this.mark(view, entry, cast);
@@ -9846,9 +12350,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected build(mount: MountedCast): CastEntryView {
-        const scope = $.makeScope(mount.scope.env, mount.scope.slots, mount.scope.base);
-        const group = $.mountChildren(mount.element, mount.node.templates, scope, null);
+      protected build(mount: MountedCast, entry: CastEntry): CastEntryView {
+        const scope = $.makeScope(mount.scope.env, { slots: mount.scope.slots, base: mount.scope.base });
+        const template = this.templateOf(mount.node, entry, mount.key);
+        const group = template ? $.mountChildren(mount.element, [template], scope, null) : [];
         return { group, scope, written: new Map(), marks: "" };
       }
 
@@ -9876,22 +12381,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant: boolean,
         time?: number,
         force = false,
+        kinds: readonly CastWrite["kind"][] = ["image", "text"],
       ): void {
         const signature = (key: string, held: unknown) =>
           `${JSON.stringify(held)}${entry.emptied?.includes(key) ? "|emptied" : ""}`;
         const now = new Set<string>();
-        for (const write of writes) {
+        for (const write of writes.filter((queued) => kinds.includes(queued.kind))) {
           const key = `${write.kind}|${write.target}`;
           now.add(key);
-          this.apply(view, write, instant, time);
           const held = entry[write.kind]?.[write.target];
+          this.apply(view, write, instant, time, write.kind === "image" ? ((held as ImageInstruction[] | undefined) ?? null) : undefined);
           if (held) {
             view.written.set(key, signature(key, held));
           } else {
             view.written.delete(key);
           }
         }
-        for (const kind of ["image", "text"] as const) {
+        for (const kind of kinds) {
           for (const [target, held] of Object.entries(entry[kind] ?? {})) {
             const key = `${kind}|${target}`;
             if (now.has(key)) {
@@ -9911,8 +12417,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         }
         for (const key of [...view.written.keys()]) {
-          if (!now.has(key)) {
-            const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+          const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+          if (!now.has(key) && kinds.includes(kind)) {
             this.apply(view, { id: entry.id, kind, target, [kind]: null }, true);
             view.written.delete(key);
           }
@@ -9924,6 +12430,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         write: Omit<CastWrite, "key">,
         instant: boolean,
         time?: number,
+        holds?: ImageInstruction[] | null,
       ): void {
         const elements = $.entryTargets($.collectNodes(view.group), write.target).filter(
           (el) => !write.only || $._clearMarked.has(el) === (write.only === "marked"),
@@ -9933,6 +12440,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         if (write.kind === "image") {
+          if (holds !== undefined) {
+            if (write.image && !write.image.some((e) => e.assets?.length || e.control === "hide")) {
+              $.followStyleImageElements(elements, write.image);
+            } else {
+              $.holdStyleImageElements(elements, holds);
+            }
+          }
           void $.image.writeTo(
             write.target,
             elements,
@@ -9981,6 +12495,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (MorphStillMessage.type.isNotification(msg)) {
       this.reportMorphStill(msg.params);
+      return;
+    }
+    if (StyleImageMessage.type.isNotification(msg)) {
+      this.receiveStyleImage(msg.params);
       return;
     }
     if (EventMessage.type.isNotification(msg)) {

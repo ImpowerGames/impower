@@ -21,19 +21,21 @@ sparkdown [0..116]
  │   │   ├─ InlineDialogue_begin_c2 [16..17]
  │   │   │   └─ DialogueCharacter [16..17]
  │   │   │       ├─ DialogueCharacter_c1 16
- │   │   │       ├─ DialogueCharacter_c2 [16..17]
+ │   │   │       ├─ DialogueCharacter_c2 16
+ │   │   │       ├─ DialogueCharacter_c3 16
+ │   │   │       ├─ DialogueCharacter_c4 [16..17]
  │   │   │       │   └─ DialogueCharacterName [16..17]
  │   │   │       │       └─ DialogueCharacterName_c1 [16..17]
  │   │   │       │           └─ Word [16..17]: "N"
- │   │   │       ├─ DialogueCharacter_c3 17
- │   │   │       ├─ DialogueCharacter_c4 17
  │   │   │       ├─ DialogueCharacter_c5 17
  │   │   │       ├─ DialogueCharacter_c6 17
  │   │   │       ├─ DialogueCharacter_c7 17
  │   │   │       ├─ DialogueCharacter_c8 17
  │   │   │       ├─ DialogueCharacter_c9 17
  │   │   │       ├─ DialogueCharacter_c10 17
- │   │   │       └─ DialogueCharacter_c11 17
+ │   │   │       ├─ DialogueCharacter_c11 17
+ │   │   │       ├─ DialogueCharacter_c12 17
+ │   │   │       └─ DialogueCharacter_c13 17
  │   │   ├─ InlineDialogue_begin_c3 [17..18]
  │   │   │   └─ ColonSeparator [17..18]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [18..19]

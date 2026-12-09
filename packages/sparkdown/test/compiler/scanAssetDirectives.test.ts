@@ -14,7 +14,7 @@ describe("scanAssetDirectives", () => {
     expect(capture.dynamicBases).toEqual(["bunny"]);
   });
   it("reads image names after the verb and layer, splitting on +", () => {
-    const { beat } = scan("[[show portrait bunny:hat+hat with fade over 1s]]");
+    const { beat } = scan("[[show portrait bunny:hat+hat with shake over 1s]]");
     expect(beat?.image).toEqual(["bunny:hat", "hat"]);
     expect(beat?.address).toBe(0);
   });
@@ -44,7 +44,7 @@ describe("scanAssetDirectives", () => {
 
   it("records the layouts a beat opens or navigates to", () => {
     const { beat } = scan(
-      "[[open hud with fade]] [[navigate menu to settings]] [[close hud]]",
+      "[[open hud with shake]] [[navigate menu to settings]] [[close hud]]",
     );
     expect(beat?.layouts).toEqual(["hud", "settings"]);
   });

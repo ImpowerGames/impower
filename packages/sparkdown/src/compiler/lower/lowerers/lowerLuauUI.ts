@@ -6,7 +6,8 @@ import type { LowerContext } from "../context";
 import { findChildByName } from "../utils/alternatorArms";
 import { parseStructBody } from "./lowerStructBody";
 import { readStructBodyEntries } from "../utils/structBodyEntries";
-import { buildSparkleBody } from "./lowerSparkleBody";
+import { buildSparkleBody, warnAt } from "./lowerSparkleBody";
+import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../utils/layoutStreams";
 import { validateSparkleBlocks } from "../utils/validateSparkleBlocks";
 import { validateBlockStructure } from "../utils/validateBlockStructure";
 import {
@@ -46,6 +47,15 @@ export function lowerLuauUI(
   if (!nameNode) return { content: [] };
   const name = ctx.read(nameNode.from, nameNode.to).trim();
   if (!name) return { content: [] };
+  if (uiType === "component" && (name === TEMPLATE_TAG || TEMPLATED_TAGS.has(name))) {
+    warnAt(
+      nameNode.from,
+      nameNode.to,
+      `\`${name}\` is a built-in element of streams and casts, so a component cannot be named \`${name}\`; this component is ignored.`,
+      ctx,
+    );
+    return { content: [] };
+  }
 
   const parentNode = getDescendent("LuauDefineParentName", nodeRef.node);
   const parent = parentNode
@@ -147,7 +157,9 @@ export function lowerLuauScreen(
 
   const savedOwner = ctx.sparkleOwner;
   ctx.sparkleOwner = `screen_${name}`;
+  ctx.sparkleInScreen = true;
   const children = buildSparkleBody(contentNode, ctx);
+  ctx.sparkleInScreen = undefined;
   ctx.sparkleOwner = savedOwner;
 
   const structure = validateSparkleBlocks(contentNode, ctx);

@@ -31,3 +31,6 @@
 
 # Scratch output of the entry points agents run (.agents/skills/drive-web-editor/worktree-temp.mjs).
 /.tmp/
+
+# Packed programs of the VM corpus, written by packages/sparkdown/scripts/packCorpus.mjs.
+/corpus/build/

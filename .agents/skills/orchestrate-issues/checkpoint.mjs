@@ -4,9 +4,9 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { writeExclusive, readJson, currentIdentity, alive } from "../../../scripts/review-job-store.mjs";
-import { jobRootOf } from "../../../scripts/review-job-root.mjs";
-import { writerEfforts } from "../../../scripts/reviewer-defaults.mjs";
+import { writeExclusive, readJson, currentIdentity, alive } from "../../scripts/review-job-store.mjs";
+import { jobRootOf } from "../../scripts/review-job-root.mjs";
+import { writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
 import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
 
@@ -199,6 +199,14 @@ export function reviewJobs(checkout, pr) {
 export const locationKey = (host, worktree) => `${host}|${worktree}`;
 export const workFor = (checkpoint, ticket) => Object.values(checkpoint?.work ?? {}).filter((w) => String(w.ticket) === String(ticket));
 
+export function displayUrl(url) {
+  const plain = url.replaceAll("\\", "/");
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(plain)) return plain.replace(/^[^@/]+@(?=[^:/]+:)/, "");
+  try { const u = new URL(plain); u.username = ""; u.password = ""; return u.toString(); } catch { return plain.replace(/\/\/[^@/]*@/, "//"); }
+}
+
+export const redactCredentials = (text) => String(text).replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]*@/gi, "$1");
+
 export function inventoryWork(record, { host = os.hostname(), remote, snapshots = {}, prs = {}, previousWork = {} } = {}) {
   const locations = new Map();
   for (const [number, ticket] of Object.entries(record.tickets)) {
@@ -211,7 +219,22 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     locations.set(key, { ticket: before.ticket, worktree: before.worktree, branch: before.branch, held: false, ...locations.get(key), before });
   }
   const work = {};
-  let heads = null;
+  const heads = new Map();
+  const commonDir = (dir) => path.resolve(dir, git(dir, ["rev-parse", "--git-common-dir"]));
+  let checkoutRepo = null;
+  const pushTarget = (worktree, branch) => {
+    checkoutRepo ??= commonDir(record.checkout);
+    const repo = commonDir(worktree);
+    if (repo === checkoutRepo) return { dir: record.checkout, remote, ref: branch, key: `${repo}\0${remote}` };
+    const config = (key) => { try { return git(worktree, ["config", key]); } catch { return ""; } };
+    const upstream = config(`branch.${branch}.remote`), merge = config(`branch.${branch}.merge`);
+    const pushRemote = config(`branch.${branch}.pushRemote`) || config("remote.pushDefault");
+    const own = pushRemote || upstream || "origin";
+    const tracked = (!pushRemote || pushRemote === upstream) && !["current", "matching"].includes(config("push.default"));
+    const raw = git(worktree, ["remote", "get-url", "--push", own]);
+    const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^[^/\\]+:/.test(raw.replace(/^[a-z]:[/\\]/i, "")) || path.isAbsolute(raw) ? raw : path.resolve(worktree, raw);
+    return { dir: worktree, remote: url, name: own, ref: tracked && upstream && merge.startsWith("refs/heads/") ? merge.slice("refs/heads/".length) : branch, key: `${repo}\0${url}`, url: displayUrl(url) };
+  };
   const now = new Date().toISOString();
   for (const [key, { ticket: number, worktree, branch, held, before }] of locations) {
     const ticket = record.tickets[number] ?? {};
@@ -219,15 +242,17 @@ export function inventoryWork(record, { host = os.hostname(), remote, snapshots 
     const entry = { ticket: number, host, worktree, branch: branch ?? before?.branch ?? snap?.branch ?? null, observedAt: now, held };
     if (worktree && fs.existsSync(worktree)) {
       try {
-        heads ??= remoteHeads(record.checkout, remote, "refs/heads/*");
+        const target = pushTarget(worktree, entry.branch);
+        if (!heads.has(target.key)) heads.set(target.key, remoteHeads(target.dir, target.remote, "refs/heads/*"));
+        if (target.url) entry.comparedRemote = `${target.name} (${target.url})`;
         entry.head = git(worktree, ["rev-parse", "HEAD"]);
-        const pushed = heads.get(entry.branch) ?? null;
+        const pushed = heads.get(target.key).get(target.ref) ?? null;
         entry.remoteHead = pushed;
         entry.unpushed = pushed === entry.head ? false : pushed && spawnOk(worktree, ["merge-base", "--is-ancestor", entry.head, pushed]) ? false : true;
         entry.dirty = statusOf(worktree).length > 0 || rawEdits(worktree).length > 0;
         const lock = path.join(git(worktree, ["rev-parse", "--path-format=absolute", "--git-dir"]), "agent-handoff.lock");
         if (fs.existsSync(lock)) { let owner = null; try { owner = readJson(lock); } catch {} entry.handoffLock = owner ? { host: owner.host ?? null, pid: owner.processIdentity?.pid ?? owner.pid ?? null } : { unreadable: true }; }
-      } catch (error) { entry.error = error.message; }
+      } catch (error) { entry.error = redactCredentials(error.message); }
     } else {
       if (worktree) entry.exists = false;
       const last = before ? (before.lastObserved ?? { at: before.observedAt, head: before.head, dirty: before.dirty, unpushed: before.unpushed }) : null;
@@ -252,7 +277,7 @@ export function onlyHereDetails(w, snap) {
   const saved = snap && !snap.clean ? `; snapshot ${snap.commit} holds only what was saved at ${snap.time ?? "the handoff"}` : "";
   const what = [s.dirty && "unfinished files", s.unpushed && "unpushed commits"].filter(Boolean);
   const details = [];
-  if (what.length) details.push(`as of ${s.at}, ${w.host} held ${what.join(" and ")} in ${w.worktree}${gone} that may exist only there${saved}`);
+  if (what.length) details.push(`as of ${s.at}, ${w.host} held ${what.join(" and ")} in ${w.worktree}${gone}${w.comparedRemote ? ` (compared with ${w.comparedRemote})` : ""} that may exist only there${saved}`);
   if (s.unknown) details.push(`the state of ${w.worktree} on ${w.host} could not be observed (${w.error}); treat its work as existing only there`);
   return details;
 }
@@ -421,7 +446,7 @@ function takeoverBrief(c, commit) {
     if (snap && !snap.clean) notes.push(`unfinished work as of ${snap.time ?? "the handoff"} is in snapshot ${snap.commit} from ${snap.host ?? "its source"}; retrieve it with checkpoint.mjs retrieve --ticket ${n}`);
     for (const w of workFor(c, n)) {
       for (const detail of onlyHereDetails(w, snap)) notes.push(`${detail}; recover those bytes there before restarting or overwriting this work`);
-      if (w.handoffLock) notes.push(`a handoff lock (host ${w.handoffLock.host ?? "unknown"}) remains in ${w.worktree}; on ${w.host}, node scripts/agent-handoff.mjs recover-lock ${w.worktree} removes it once its coordinator and child are confirmed gone`);
+      if (w.handoffLock) notes.push(`a handoff lock (host ${w.handoffLock.host ?? "unknown"}) remains in ${w.worktree}; on ${w.host}, node .agents/scripts/agent-handoff.mjs recover-lock ${w.worktree} removes it once its coordinator and child are confirmed gone`);
       for (const j of w.reviewJobs ?? []) {
         const done = j.round ? `round ${j.round} reviewed ${short(j.reviewedHead)}, completed ${JSON.stringify(j.completedRoundReviewers)} of planned ${JSON.stringify(j.plannedRoundReviewers)}` : "no completed review";
         const tried = j.attempted ? `; last launched reviewer ${j.attempted.reviewerId ?? j.attempted.step} attempt ${j.attempted.attempt ?? "?"} of round ${j.attempted.round ?? "?"} (planned ${JSON.stringify(j.attempted.plannedReviewers)})` : "";
@@ -597,7 +622,7 @@ export function limitations(checkpoint, { host = os.hostname(), observations = {
     if (snap && !snap.clean) out.push({ ticket: Number(n), kind: "snapshot", detail: `unfinished work as of ${snap.time ?? "the handoff"} is retrievable from snapshot ${snap.commit}, made on ${snap.host ?? "its source"} (work in progress, not reviewed)` });
     for (const w of workFor(checkpoint, n)) {
       for (const detail of onlyHereDetails(w, snap)) out.push({ ticket: Number(n), kind: "unpublished", detail });
-      if (w.handoffLock) out.push({ ticket: Number(n), kind: "handoff-lock", detail: `a handoff lock remains in ${w.worktree} on ${w.host}; only scripts/agent-handoff.mjs recover-lock on that host may remove it` });
+      if (w.handoffLock) out.push({ ticket: Number(n), kind: "handoff-lock", detail: `a handoff lock remains in ${w.worktree} on ${w.host}; only .agents/scripts/agent-handoff.mjs recover-lock on that host may remove it` });
     }
   }
   for (const o of checkpoint.operations ?? []) if (!["confirmed", "not-applied", "superseded", "failed"].includes(o.state)) out.push({ ticket: o.ticket, kind: "operation", detail: `${operationText(o)} at ${o.expectHead} is ${o.state}; reconcile-operations settles it from GitHub before any retry` });
@@ -807,8 +832,8 @@ export function reconcileOperations(record, { snapshot, firstParent }) {
       else if (pr.state === "OPEN") { state = "superseded"; evidence = `PR #${op.pr} moved to ${pr.head}; a decision for ${op.expectHead} does not apply to it`; }
       else { state = "not-applied"; evidence = `PR #${op.pr} is ${pr.state} without a merge`; }
     } else if (pr && op.kind === "ready") {
-      if (pr.state === "OPEN" && !pr.isDraft && pr.head === op.expectHead) { state = "confirmed"; evidence = `PR #${op.pr} is ready at ${pr.head}`; }
-      else if (pr.state === "OPEN" && pr.isDraft && pr.head === op.expectHead) { state = "not-applied"; retry = true; evidence = `PR #${op.pr} is still a draft at ${pr.head}`; }
+      if (pr.state === "OPEN" && !pr.isDraft && pr.approved === true && pr.head === op.expectHead) { state = "confirmed"; evidence = `PR #${op.pr} is ready and approved at ${pr.head}`; }
+      else if (pr.state === "OPEN" && pr.head === op.expectHead) { state = "not-applied"; retry = true; evidence = `PR #${op.pr} is still ${pr.isDraft ? "a draft" : "ready without an approval of its head"} at ${pr.head}`; }
       else { state = "superseded"; evidence = `PR #${op.pr} is ${pr.state}${pr.isDraft ? " (draft)" : ""} at ${pr.head}`; }
     }
     if (state !== "uncertain") Object.assign(op, { state, evidence, settled: new Date().toISOString(), retry, ...landed });

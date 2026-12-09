@@ -1128,6 +1128,19 @@ describe("symbols", () => {
     expect(isAnonymousSymbol(root.table, door)).toBe(false);
   });
 
+  it("gives a branch outside any scene no parent, though a scene is named as it is less its last letter", () => {
+    const { program } = silence(() =>
+      compileScript(
+        ["branch starx", "  Aside.", "end", "", "scene star", "  Hall.", "end", ""].join("\n"),
+        {},
+      ),
+    );
+    const root = program.chunks!;
+    expect(root.kindOf(symbolOf(root, "starx"))).toBe(SymbolKind.Branch);
+    expect(root.kindOf(symbolOf(root, "star"))).toBe(SymbolKind.Scene);
+    expect(root.parentOf(symbolOf(root, "starx"))).toBe(-1);
+  });
+
   it("reports a label named as another flow's symbol as an error, and makes no program", () => {
     const { program } = silence(() =>
       compileScript(

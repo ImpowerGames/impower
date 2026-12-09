@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
+  workspaceSettings: {} as Record<string, unknown>,
+  activeTextEditor: undefined as import("vscode").TextEditor | undefined,
   commands: new Map<string, () => unknown>(),
   configurationListeners: [] as ((change: {
     affectsConfiguration: (section: string) => boolean;
@@ -13,9 +15,18 @@ vi.mock("vscode", async () => {
   const { fakeVscode } = await import("./fakeVscode");
   const vscode = fakeVscode();
   const section = (name: string) => {
-    const read = (key: string) => state.settings[`${name}.${key}`];
+    const identifier = (key: string) => `${name}.${key}`;
+    const read = (key: string) =>
+      state.workspaceSettings[identifier(key)] ?? state.settings[identifier(key)];
     return new Proxy(
-      { get: read, toJSON: () => ({}) },
+      {
+        get: read,
+        toJSON: () => ({}),
+        inspect: (key: string) => ({ workspaceValue: state.workspaceSettings[identifier(key)] }),
+        update: async (key: string, value: unknown, target: number) => {
+          (target === 2 ? state.workspaceSettings : state.settings)[identifier(key)] = value;
+        },
+      },
       {
         get: (target, key) =>
           typeof key === "string" && key in target
@@ -45,9 +56,10 @@ vi.mock("vscode", async () => {
         return { path, toString: () => `file://${path}` };
       },
     },
-    debug: { activeDebugSession: undefined },
+    debug: { activeDebugSession: undefined, onDidChangeActiveDebugSession: disposable },
     window: {
       ...vscode.window,
+      get activeTextEditor() { return state.activeTextEditor; },
       showErrorMessage: () => Promise.resolve(undefined),
       onDidChangeTextEditorVisibleRanges: disposable,
       registerWebviewPanelSerializer: disposable,
@@ -75,6 +87,7 @@ vi.mock("../src/utils/getWorkspaceFileWatchers", () => ({
 
 const AUTO_PLAY = "sparkdown.game.previewAutoPlayBeats";
 const PLAY_AUDIO = "sparkdown.game.previewPlayAudio";
+const PLAY_INSPECTOR_AUDIO = "sparkdown.game.previewPlayInspectorAudio";
 const FOLLOWS_CURSOR = "sparkdown.game.previewSynchronizedWithCursor";
 const REDUCE_MOTION = "workbench.reduceMotion";
 
@@ -96,6 +109,7 @@ const open = async () => {
   const posted: any[] = [];
   let receive!: (message: unknown) => Promise<void>;
   const panel = {
+    visible: true,
     webview: {
       cspSource: "csp",
       html: "",
@@ -120,6 +134,7 @@ const open = async () => {
       },
     },
     onDidDispose: () => ({ dispose: () => {} }),
+    onDidChangeViewState: () => ({ dispose: () => {} }),
   };
   const context = {
     extensionUri: "ext",
@@ -154,8 +169,43 @@ const manifest = JSON.parse(
 describe("the Game Preview's beat playback settings", () => {
   beforeEach(() => {
     state.settings = {};
+    state.workspaceSettings = {};
+    state.activeTextEditor = undefined;
     state.commands.clear();
     state.configurationListeners = [];
+  });
+
+  it("sends the source caret when cursor following is re-enabled without a selection event", async () => {
+    const preview = await open();
+    state.settings[FOLLOWS_CURSOR] = false;
+    const uri = "file:///workspace/main.sd";
+    const caretAt = (line: number) => ({
+      document: { languageId: "sparkdown", uri: { toString: () => uri } },
+      selection: { active: { line } },
+    }) as import("vscode").TextEditor;
+    state.activeTextEditor = caretAt(2);
+    preview.manager.notifyConfiguredWorkspace();
+    state.activeTextEditor = caretAt(8);
+    state.settings[FOLLOWS_CURSOR] = true;
+    preview.manager.notifyConfiguredWorkspace();
+    expect(preview.posted.findLast((message) => message.method === "preview/configureSynth")?.params)
+      .toMatchObject({ followsCursor: true, caret: { uri, line: 8 } });
+  });
+
+  it("keeps the active endpoint of a selected range for game following", async () => {
+    const preview = await open();
+    const start = { line: 2, character: 0 };
+    const end = { line: 9, character: 3 };
+    const document = {
+      uri: { toString: () => "file:///workspace/main.sd" }, version: 1,
+    } as import("vscode").TextDocument;
+    for (const active of [end, start]) {
+      const selection = { start, end, active } as import("vscode").Selection;
+      const editor = { document, selection } as import("vscode").TextEditor;
+      await preview.manager.notifySelectedEditor(document, selection, true, editor);
+      expect(preview.posted.findLast((message) => message.method === "textDocument/didSelect")?.params)
+        .toMatchObject({ selectedRange: { start, end }, caret: active });
+    }
   });
 
   it("declares both settings off by default beside the cursor setting", () => {
@@ -187,6 +237,27 @@ describe("the Game Preview's beat playback settings", () => {
     await preview.connect();
     expect(preview.autoPlay()).toEqual([false]);
     expect(preview.playAudio()).toEqual([false]);
+  });
+
+  it("changes the setting that supplies the Audio preference without touching the other source", async () => {
+    state.settings[PLAY_INSPECTOR_AUDIO] = true;
+    state.workspaceSettings[PLAY_INSPECTOR_AUDIO] = true;
+    const preview = await open();
+    await preview.connect();
+    await preview.receive({
+      jsonrpc: "2.0",
+      method: "preview/changeAudioPreference",
+      params: { source: "inspector", enabled: false },
+    });
+    expect(state.workspaceSettings[PLAY_INSPECTOR_AUDIO]).toBe(false);
+    expect(state.settings[PLAY_INSPECTOR_AUDIO]).toBe(true);
+    expect(preview.playAudio()).toEqual([false]);
+    await preview.receive({
+      jsonrpc: "2.0",
+      method: "preview/changeAudioPreference",
+      params: { source: "beat", enabled: true },
+    });
+    expect(state.settings[PLAY_AUDIO]).toBe(true);
   });
 
   it("sends both settings, on, when the preview connects with them set", async () => {

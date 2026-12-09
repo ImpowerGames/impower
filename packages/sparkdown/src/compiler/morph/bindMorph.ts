@@ -283,6 +283,7 @@ export function bindMorph(
   context: ImageContext,
   morph: Record<string, unknown>,
   images = morphImages(context),
+  options: { perGroup?: boolean } = {},
 ): MorphBinding {
   const requirements = morphRequirements(morph);
   const driven = [...requirements.groups.keys()];
@@ -308,9 +309,16 @@ export function bindMorph(
       if (resolved.image !== image.struct) continue;
       looks.push({ name, selection: resolved.selection });
     }
-    const variants: MorphVariantBinding[] = compatible
-      ? looks.map((look) => bindVariant(image.vocabulary, look.name, look.selection, requirements))
-      : [];
+    const variants: MorphVariantBinding[] = options.perGroup
+      ? present
+          .filter((group) => !missingStates.some((missing) => missing.group === group))
+          .flatMap((group) => {
+            const single = { ...requirements, groups: new Map([[group, requirements.groups.get(group)!]]) };
+            return looks.map((look) => bindVariant(image.vocabulary, look.name, look.selection, single));
+          })
+      : compatible
+        ? looks.map((look) => bindVariant(image.vocabulary, look.name, look.selection, requirements))
+        : [];
     const excluded = looks.every((look) => conditionsExclude(image.vocabulary, look.selection, requirements));
     candidates.push({
       image: image.name,

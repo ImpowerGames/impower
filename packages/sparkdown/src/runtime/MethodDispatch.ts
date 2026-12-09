@@ -663,10 +663,6 @@ export const METHOD_DISPATCH: Record<string, BuiltinMethod> = {
   ipairs: methodIpairs,
 };
 
-export function isBuiltinMethod(name: string): boolean {
-  return Object.prototype.hasOwnProperty.call(METHOD_DISPATCH, name);
-}
-
 export function callBuiltinMethod(
   fullName: string,
   params: InkObject[],

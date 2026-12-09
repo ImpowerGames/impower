@@ -28,10 +28,14 @@ The built-in `main` layout holds the stage. The text boxes are built from a scre
 Three rules decide where a line shows:
 
 1. A line goes to every open layout that holds its kind, which means an element named after it: `dialogue`, `action`, `title`, `heading`, `transitional`, or a name of your own written to with `@name:`.
-2. If no open layout holds it, the layout named after the kind opens by itself. It closes when the next line belongs in a different layout.
+2. If no open layout holds it, the layout named after the kind opens by itself. It closes when the next line belongs in a different layout. A line labelled with a variant, such as `BUNNY [left]:`, opens the layout that holds an element of its kind limited to that variant instead, unless a layout you opened holds its kind ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)).
 3. A beat with no text (only a picture, a sound or a pause) closes a layout that opened by itself, because it has nothing to show. It opens again with the next line.
 
 A beat that only runs directives and moves on at once, such as a line holding only `[[open hud]]`, leaves the box where it is.
+
+A layout holds a kind only where the element is sure to be on screen when the line comes. An element given to a component counts where the component's `slot` puts it, and not at all when the component has no slot for it. An element inside an `if`, `match` or `for` counts when the branch on screen holds it. Before the layout is on screen, or when two uses of a component or two turns of a loop are on different branches, the element counts only when every branch holds one, `else` included; otherwise the line also opens the layout named after its kind. While such a branch is on screen, the line then shows in both boxes. Which branch the line would meet is not settled until the layout is on screen, and sending the line to that layout alone would leave it with nowhere to show whenever the branch is empty. An element limited with `#speaker` holds only that character's lines, and one whose `#variant` or `#speaker` is computed holds none.
+
+A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open layout. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A layout whose element only carries the kind as a class still counts as holding the line when another open layout has an element named exactly after the kind that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
 
 ```sparkdown
 screen textbox {
@@ -57,6 +61,26 @@ layout note {
 ```
 
 With these, `@note: Buy milk` opens `note`. A dialogue line after it closes `note` and opens `dialogue` inside the shared `frame`, and an action line after that closes `dialogue` and opens `action` in the same `frame`, which stays on screen because a layout of its screen is open throughout. A layout that is in a screen shares that screen's elements, as [6.3](#63-screens-groups-you-navigate-between) describes.
+
+A line's words go into a `text` directly inside the element that takes the line, whether that element is named after the kind or carries it as a class. A component counts as the elements it is made of, with whatever its caller gives it standing where its `slot` is. A `text` with another element between it and the element that takes the line receives nothing: `framed` below is made of a `box`, so in `dialogue { framed { text } }` the `box` stands between `dialogue` and `text`, and the line shows nowhere. To show the line inside a component or a container, put an element named after the kind directly around the `text` there:
+
+```sparkdown
+component framed {
+  box {
+    slot
+  }
+}
+
+layout phone {
+  dialogue {
+    framed {
+      dialogue { text }
+    }
+  }
+}
+```
+
+A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
 
 A layout that opened by itself is still a layout: `[[open dialogue]]` keeps it open until `[[close dialogue]]`, whatever kind the lines after it are.
 
@@ -133,6 +157,237 @@ A layout's name styles its root unless the layout holds an element of that name,
 
 The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
 
+### A box that bends between kinds of text
+
+The sample project in `packages/sparkdown/docs/samples/bending-box` draws its text box as one layered picture and lets the box change shape by itself as the kind of line changes: it tucks its rim in for action, turns into a black screen for a line of its own kind, raises a header wedge for an exchange and grows into a phone. Its story writes no directive to make the box bend; the one directive that names the box, near the end, shows a script line's picture sharing the box with the style. This section walks through how it is built; [The `image` property](./StyleProps.md#image) and [Naming the change](./PortraitMorphs.md#naming-the-change) are the reference for the parts it uses.
+
+#### The art
+
+`ui_box.svg` draws the box from a gold rim, a black frame, white paper and a black wedge. Each part is a shape with four points, three for the wedge, and each is drawn with the same points in every state, in the same order, so that a `match` morph carries every point to its counterpart ([How shapes change](./PortraitMorphs.md#how-shapes-change)). The layers are named like this, top layer first:
+
+```
+shape.phone
+    paper
+    frame
+    rim
+shape.box default
+    screen.on
+        paper
+        frame
+        rim
+    screen.off
+        wedge header.on
+        wedge header.off
+        paper
+        frame
+        rim rim.action
+        rim rim.dialogue default
+```
+
+- `rim` draws two shapes: `dialogue`, its default, reaches out past the frame, and `action` sits just inside it, hidden behind the frame.
+- `screen` is a switch. With it on, the rim and the frame are drawn on the paper's four points and the paper is black, so the box becomes one black screen.
+- `header` is a switch. With it off, the wedge's three points lie on the frame's top edge, so it covers nothing; with it on, they rise above the frame on the right.
+- `shape.phone` draws the rim, the frame and the paper on one black slab that fills the picture.
+
+Every state draws `rim`, `frame` and `paper`, so any change of state pairs those three labels and bends each shape into its counterpart. Only the box with its screen off draws `wedge`. A change into the display screen or the phone leaves the wedge with no counterpart, so it goes through the morph's `fallback`, a fade ([Drawings that should not pair](./PortraitMorphs.md#drawings-that-should-not-pair)); with `header` off it lies flat on the frame's edge and the fade shows nothing, and with `header` on the raised wedge fades while the rest bends.
+
+#### The screen and the style
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+    continue_indicator { image }
+  }
+}
+
+layout display in textbox {
+  display #clear { text }
+}
+
+layout phone in textbox {
+  thread {
+    stream {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+}
+
+style frame {
+  position = relative
+  width = 70%
+  min-height = 160px
+  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+  @showing(exchange) { width = 92% }
+  @showing(phone) {
+    min-height = min(340px, 62%)
+    transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
+  }
+}
+
+style box {
+  position = absolute
+  inset = 0
+  image = ui_box
+  @showing(action) { image = ui_box:rim.action }
+  @showing(display) { image = ui_box:screen.on }
+  @showing(exchange) { image = ui_box:header.on }
+  @showing(phone) { image = ui_box:shape.phone }
+}
+```
+
+`box` fills the frame, and `slot` places the open layout's text over it. A dialogue line shows `ui_box` with its defaults. An action line, a line written with `@display:`, an exchange of `[left]` and `[right]` lines in the built-in `exchange` layout ([Variants](./Variants.md#a-layout-that-opens-for-a-variant)) and a `[receive]` or `[send]` line in `phone` each make one `@showing` block hold, and that block names the whole picture to show. Only one of these layouts is open at a time, so only one block holds. The frame widens for the exchange and grows taller for the phone, to 340 pixels or 62% of the screen's height, whichever is smaller, through its `layout` transition ([Animating place and size](./StyleProps.md#animating-place-and-size-with-layout)), and the picture stretches with it. The sample also gives `dialogue` and `action` layouts of their own, so that their text sits on the paper.
+
+#### The bends
+
+```sparkdown
+morph rim_in {
+  method = match
+  keyframes {
+    from { rim { state = dialogue } }
+    to { rim { state = action } }
+  }
+  timing {
+    trigger = change
+    duration = 0.04
+    easing = cubic-bezier(0.22, 1, 0.36, 1)
+    frame_rate = 120
+  }
+}
+
+morph rim_out {
+  method = match
+  keyframes {
+    from { rim { state = action } }
+    to { rim { state = dialogue } }
+  }
+  timing {
+    trigger = change
+    duration = 0.08
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    frame_rate = 120
+  }
+}
+
+morph screen_on {
+  method = match
+  keyframes { to { screen { state = on } } }
+  timing { trigger = change; duration = 0.15 }
+}
+
+morph screen_off {
+  method = match
+  keyframes { to { screen { state = off } } }
+  timing { trigger = change; duration = 0.2 }
+}
+
+morph wedge_up {
+  method = match
+  keyframes { to { header { state = on } } }
+  timing {
+    trigger = change
+    duration = 0.2
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+
+morph wedge_down {
+  method = match
+  keyframes { to { header { state = off } } }
+  timing {
+    trigger = change
+    duration = 0.2
+    easing = cubic-bezier(0.22, 1, 0.36, 1)
+  }
+}
+
+morph phone_in {
+  method = match
+  keyframes { to { shape { state = phone } } }
+  timing {
+    trigger = change
+    duration = 0.42
+    easing = cubic-bezier(0.3, 1.25, 0.42, 1)
+  }
+}
+
+morph phone_out {
+  method = match
+  keyframes { to { shape { state = box } } }
+  timing { trigger = change; duration = 0.28 }
+}
+```
+
+Each morph names the change it plays on, so every part and every direction has its own timing:
+
+- The rim tucks in over 0.04 seconds and springs back out over 0.08. The way back uses an easing that goes above 1, so the rim swells past its dialogue shape and settles back onto it ([Timing](./PortraitMorphs.md#timing)). A bend this short has few frames, so the two rim morphs draw their poses at 120 frames a second.
+- The screen closes over 0.15 seconds and opens over 0.2.
+- When an exchange follows a line of action, the rim and the wedge change together. `rim_out` and `wedge_up` name different groups, so both play on that one change, and the rim settles in 0.08 seconds while the wedge is still rising.
+- For the phone, the frame grows to the thread's size and the box bends into the slab over 0.42 seconds; it folds back over 0.28. The messages wait for both.
+
+Each line waits for the bend it causes, and its letters start once the box has settled; one click during the wait shows the settled box and the whole line ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)). The `@display:` line types with a typewriter named after its kind, which the sample declares beside its characters as `define display as typewriter with` and `letter_pause = 0.04`, closed by `end` ([Typing a variant's lines](./Variants.md#typing-a-variants-lines) shows the same kind of declaration). Its letters, too, start once the bend has ended, so `PLATFORM 4 -- DEPARTING` types onto the settled screen.
+
+#### Around the box
+
+The continue indicator and a menu button are drawn as layered pictures too. The indicator's `ui_arrow` bobs with a looping morph while it is on screen, and the button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
+
+```sparkdown
+style continue_indicator {
+  image = ui_arrow
+}
+
+morph arrow_bob {
+  method = match
+  keyframes {
+    from { bob { state = up } }
+    50% { bob { state = down } }
+    to { bob { state = up } }
+  }
+  timing {
+    duration = 0.65
+    iterations = infinite
+    easing = linear
+  }
+}
+
+layout hud {
+  menu_button {
+    image
+    label { text "Menu" }
+  }
+}
+
+style menu_button {
+  image = ui_button
+  @hovered { image = ui_button:pose.raised }
+  @pressed { image = ui_button:pose.pressed }
+}
+```
+
+#### Previewing, stepping back and saves
+
+Clicking a line in the editor shows the box in the state that line's kind gives it, at once and with no bend, and a step back and a loaded save do the same. A line inside the exchange or the phone shows the frame already at its widened or grown size.
+
+One line of the story shows a picture in the box itself:
+
+```sparkdown
+scene start
+  BEN: And it folds back into the box.
+  [[show box ui_box:header.on]]
+  BEN: A directive raises the wedge for this line.
+  BEN: It stays up while the lines are still dialogue.
+  The style takes the box back at this line of action.
+end
+```
+
+The directive's picture stays through the next dialogue line, because nothing the style tests has changed, and the action line puts the style's picture back ([A script line and a style on one element](./StyleProps.md#a-script-line-and-a-style-on-one-element)). Clicking the second `BEN` line in the editor shows the wedge up, as play does.
+
 ### The `textstream` layout: Interactive Fiction
 
 The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.layouts_initial`:
@@ -173,7 +428,7 @@ end
 
 A clear after a menu is a good place for one, when the next part of the story reads better on its own page. Saves and checkpoints taken after it keep the cleared page. `clear` works on `textstream` and on any layout that holds a stream (see [Streams](./Streams.md)): on any other layout the editor warns "`NAME` has no stream to clear." and the game ignores it.
 
-The page follows the newest entry. Scroll up to reread, and it stays where you are until you scroll back to the bottom. Under the reader's reduced-motion setting it jumps instead of scrolling smoothly.
+The page follows the newest entry. Scroll up to reread, and it stays where you are until you scroll back to the bottom.
 
 With both `textbox` and `textstream` in `ui.layouts_initial`, every beat goes to the page and no box opens until `[[close textstream]]`.
 
@@ -308,7 +563,7 @@ Layouts join the screen with `in <screen>`, and referencing a screen you never d
 
 ### The screen's own elements and `slot`
 
-A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does.
+A screen's body holds elements that its layouts share. They stay on screen while any of the screen's layouts is open: they appear when the first one opens, stay the same elements while `navigate` swaps one layout for another, and leave when none is open. A frame, a heading or a backdrop written here keeps its place across the swap instead of being rebuilt with every page. A text or picture part here follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in the screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout."
 
 The open layout is placed where the body writes `slot`, the same word a component uses for its caller's content, so a shared frame can wrap the layout and fit it:
 
@@ -335,6 +590,32 @@ layout settings in menu {
 
 Here `panel` and its `header` stay on screen while the menu moves between `home` and `settings`, and each page's button appears inside `panel`, below the header. With no `slot`, the layout is placed after the screen's own elements. A screen with an empty body has no elements of its own and only groups its layouts.
 
+A screen's own elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+style box {
+  image = ui_box
+  @showing(action) { image = ui_box:shape.action }
+}
+
+morph box_shape {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+```
+
+The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
+
 The screen's root element is named after the screen, so `style menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screen_menu`. A layout's root follows the same rule with `layout_`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layout_title` or `screen_heading`, so `style title { … }` styles the title text and `style layout_title { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
 Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
@@ -355,35 +636,53 @@ scene menus
 
 ## 6.4 Transitions
 
-`open`, `close`, and `navigate` all take the same optional clauses, so views can
-fade, slide, and time their entrance:
+A layout arrives and leaves by its own motion: the `@initial`, `@show` and `@hide` blocks of its styles, or the built-in `show` and `hide` when it has none. `open`, `close` and `navigate` take the same optional clauses to change or add to that motion:
 
-| Clause             | Meaning                                       |
-| :----------------- | :-------------------------------------------- |
-| `with <animation>` | the transition to play (e.g. `with fade`)     |
-| `over <time>`      | how long it takes (`over 1s`, `over 300ms`)   |
-| `after <time>`     | delay before it starts (`after 0.2s`)         |
-| `ease <ease>`      | the easing curve (`ease ease_out`)            |
-| `wait`             | block the story until the transition finishes |
-
-```sparkdown
-scene start
-  [[open inventory with fade over 0.3s]]
-  [[close inventory with fade over 0.2s wait]]
-  [[navigate menu to settings with slide over 0.25s ease ease_out]]
-end
-```
-
-A line can name several `with` clauses, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it, and plays as it would if it were the line's only `with`: a transition plays its show half on a layout that opens and its hide half on one that closes, and an animation plays as written. On `navigate`, the layout that opens and every layout that closes each play every clause.
+| Clause                | Meaning                                                              |
+| :-------------------- | :------------------------------------------------------------------- |
+| `using <transition>`  | arrive or leave by this transition instead (e.g. `using fade`)       |
+| `with <animation>`    | an animation that plays beside the arrival or departure              |
+| `over <time>`         | how long the line's own motion takes (`over 1s`, `over 300ms`)       |
+| `after <time>`        | delay before the line's own motion starts (`after 0.2s`)             |
+| `ease <ease>`         | the easing curve of the line's own motion (`ease ease_out`)          |
+| `wait`                | block the story until everything on the line has finished           |
 
 ```sparkdown
 scene start
-  [[open inventory with fade over 0.3s with shake over 0.5s]]
-  [[close inventory with fade over 0.2s with shake over 0.2s wait]]
+  [[open inventory using fade over 0.3s]]
+  [[close inventory using fade over 0.2s wait]]
+  [[navigate menu to settings using fade over 0.25s ease ease_out]]
 end
 ```
 
-`wait` holds the story until the longest clause has finished, counting its `after`, and a layout that closes is removed once its last clause ends. Any `with` on the line replaces the layout's `@show` and `@hide` style blocks for that change.
+`using` takes the place of the layout's own motion for that one change: a layout that opens plays the transition's `on_show` animation and one that closes its `on_hide` animation, and the `@initial`, `@show` and `@hide` blocks are not used. The `over`, `after` and `ease` written before the first `with`, or after `using`, time it: `over` stretches the whole transition to that length: its longest part takes that length and the others keep their share of it, so `using screenfade over 2s` pulses the screen for 2 seconds and plays each half for 1 second. On `navigate`, the layouts that close play their half first and the layout that opens plays its half after them, each half lasting as long as the stretched transition makes it: `using fade over 2s` plays a 2-second fade out and then a 2-second fade in, and `using screenfade over 2s` a 1-second half and then another. With none of them, the transition plays its declared timing. A line takes one `using`, written anywhere on it; a second is reported.
+
+A transition's other parts, such as the `screen` pulse of `screenfade`, play on the layer each part names, but only on a layer outside every screen and outside the layouts the line opens or closes: a layer inside a screen, whether written in its body (`screen menu { … }`) or in a layout shown in it (`layout pause in menu`), never gets a part, and neither does a layer inside a layout the line opens or closes. Layers in `main`, such as its `screen` layer, do. They start with the line's first half (on `navigate`, with the layout that leaves) and run beside both halves, so `[[navigate menu to settings using screenfade]]` pulses `main`'s `screen` layer while the pages change.
+
+Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
+
+A transition written after `with` is reported on its name: "`fade` is a transition: write `using fade`". The editor's quick fix rewrites the word to `using`.
+
+```sparkdown
+scene start
+  [[open inventory with shake]]
+  [[close inventory]]
+  [[open inventory using fade over 0.3s with shake over 0.5s]]
+  [[close inventory using fade over 0.2s with shake over 0.2s wait]]
+end
+```
+
+The first line shakes the inventory while it arrives by its `@show` block, or by the built-in `show` when its styles have none. Once it has closed, the next `open` fades it in over 0.3 seconds while it shakes for half a second. An `open` of a layout that is already open changes nothing and plays nothing. On `navigate`, the layout that opens and every layout that closes each get their half of the transition and play every `with`.
+
+`wait` holds the story until the motion the line plays has ended: the layouts that close and open, by their `@show` and `@hide` blocks or by the `using` transition, the transition's other parts, and every `with`, each with its `after`. What comes after the line, its text, pictures and sounds, starts once that motion has ended, as [Styling](./StyleProps.md#appearing-and-leaving) describes, so `wait` adds nothing after it. On `navigate`, the departing half plays and then the arriving half:
+
+```sparkdown
+scene start
+  [[navigate menu to settings using fade over 2s wait]]
+end
+```
+
+The page open in `menu` fades out over 2 seconds, then the `settings` page fades in over 2 seconds, so the line waits 4 seconds. A `navigate` into a screen with nothing open plays only its arriving half and waits 2 seconds. A screen line with nothing to play, such as an `open` of a layout that is already open, continues at once. A layout that closes is removed once its departure and its last `with` have ended.
 
 ---
 

@@ -1,158 +1,100 @@
-import type { ProgramStory as Story } from "@impower/sparkdown/src/program/ProgramStory";
+import type { Define, Value, ValueMap } from "@impower/sparkdown/src/vm";
 import { MORPH_OWN_FIELDS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { applyBuiltinDefaults } from "./applyBuiltinDefaults";
+import { applyBuiltinDefaults, inheritDefaults } from "./applyBuiltinDefaults";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
-
-const DEFINE_MARKER = "__define";
-const DEFINE_PARENT_MARKER = "__defineParent";
-const INDEX_MARKER = "__index";
 
 const META_PROP_KEYS = new Set<string>([
   "__storeProps",
   "__readProps",
   "__writeProps",
-  DEFINE_MARKER,
-  DEFINE_PARENT_MARKER,
-  INDEX_MARKER,
+  "__define",
+  "__defineParent",
+  "__index",
 ]);
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type AnyVal = any;
-
-function asMap(x: AnyVal): Map<string, AnyVal> | null {
-  return x instanceof Map ? (x as Map<string, AnyVal>) : null;
+function setField(target: object, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }
 
-function metatableMap(v: AnyVal): Map<string, AnyVal> | null {
-  const mt = v?.metatable;
-  return mt ? asMap(mt.value) : null;
+function isPlainMap(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
-function isDefineTable(v: AnyVal): boolean {
-  return metatableMap(v)?.get(DEFINE_MARKER) != null;
-}
-
-function isClosureMap(map: Map<string, AnyVal>): boolean {
-  return map.has("__closure_fn");
-}
-
-function metaString(v: AnyVal, key: string): string {
-  const entry = metatableMap(v)?.get(key);
-  return entry != null && "value" in entry ? String(entry.value) : "";
-}
-
-function defineChain(start: AnyVal): AnyVal[] {
-  const chain: AnyVal[] = [];
-  let cur: AnyVal = start;
-  let guard = 0;
-  while (cur && asMap(cur.value) && guard++ < 64) {
-    chain.push(cur);
-    const idx = metatableMap(cur)?.get(INDEX_MARKER) ?? null;
-    cur = asMap(idx?.value) ? idx : null;
-  }
-  return chain;
-}
-
-function deepMerge(base: AnyVal, override: AnyVal): AnyVal {
-  if (
-    base == null ||
-    typeof base !== "object" ||
-    Array.isArray(base) ||
-    override == null ||
-    typeof override !== "object" ||
-    Array.isArray(override)
-  ) {
+function deepMerge(base: unknown, override: unknown): unknown {
+  if (!isPlainMap(base) || !isPlainMap(override)) {
     return override;
   }
-  const result: Record<string, AnyVal> = { ...base };
+  const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
-    const bv = (base as Record<string, AnyVal>)[k];
-    if (
-      bv != null &&
-      typeof bv === "object" &&
-      !Array.isArray(bv) &&
-      v != null &&
-      typeof v === "object" &&
-      !Array.isArray(v)
-    ) {
-      result[k] = deepMerge(bv, v);
-    } else {
-      result[k] = v;
-    }
+    const bv = Object.hasOwn(base, k) ? base[k] : undefined;
+    setField(result, k, isPlainMap(bv) && isPlainMap(v) ? deepMerge(bv, v) : v);
   }
   return result;
 }
 
-function convertValue(v: AnyVal, story: Story): unknown {
-  if (v == null) return undefined;
-  if (!("value" in v)) return undefined;
-  const inner = v.value;
-  const map = asMap(inner);
-  if (map) return convertTable(map, story);
-  return inner;
+function convertValue(value: Value): unknown {
+  if (Array.isArray(value)) {
+    return value.map(convertValue);
+  }
+  if (isPlainMap(value)) {
+    return convertTable(value as ValueMap);
+  }
+  return value;
 }
 
-function convertTable(map: Map<string, AnyVal>, story: Story): unknown {
-  if (isClosureMap(map)) return undefined;
-  const keys = [...map.keys()].filter((k) => !META_PROP_KEYS.has(k));
-  const isArray =
-    keys.length > 0 && keys.every((k, i) => k === String(i + 1));
-  if (isArray) {
-    const arr: unknown[] = [];
-    for (let i = 1; i <= keys.length; i += 1) {
-      const cv = convertValue(map.get(String(i)), story);
-      arr.push(cv === undefined ? null : cv);
-    }
-    return arr;
+function convertTable(map: ValueMap): unknown {
+  const keys = Object.keys(map).filter((k) => !META_PROP_KEYS.has(k));
+  if (keys.length > 0 && keys.every((k, i) => k === String(i + 1))) {
+    return keys.map((k) => convertValue(map[k]!));
   }
   const obj: Record<string, unknown> = {};
-  for (const [k, val] of map) {
-    if (META_PROP_KEYS.has(k)) continue;
-    const valMap = asMap(val?.value);
-    if (valMap && isClosureMap(valMap)) continue;
-    const cv = convertValue(val, story);
-    if (cv !== undefined) obj[k] = cv;
+  for (const k of keys) {
+    setField(obj, k, convertValue(map[k]!));
   }
   return obj;
 }
 
-function collectLevelProps(
-  levelMap: Map<string, AnyVal>,
-  story: Story,
-): Record<string, unknown> {
+function levelProps(level: ValueMap): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const [k, val] of levelMap) {
-    if (META_PROP_KEYS.has(k)) continue;
-    if (k.startsWith("$")) continue;
-    if (isDefineTable(val)) continue;
-    const valMap = asMap(val?.value);
-    if (valMap && isClosureMap(valMap)) continue;
-    const cv = convertValue(val, story);
-    if (cv !== undefined) out[k] = cv;
+  for (const [k, value] of Object.entries(level)) {
+    if (META_PROP_KEYS.has(k) || k.startsWith("$")) continue;
+    setField(out, k, convertValue(value));
   }
   return out;
 }
 
 export function convertDefine(
-  defineTable: AnyVal,
-  story: Story,
+  define: Define,
   ownFields?: ReadonlySet<string>,
 ): Record<string, unknown> {
-  const chain = defineChain(defineTable);
   let merged: Record<string, unknown> = {};
-  for (let i = chain.length - 1; i >= 0; i -= 1) {
-    const levelMap = asMap(chain[i].value);
-    if (!levelMap) continue;
-    const props = collectLevelProps(levelMap, story);
+  for (let i = define.levels.length - 1; i >= 0; i -= 1) {
+    const props = levelProps(define.levels[i]!);
     if (i > 0) {
       for (const field of ownFields ?? []) delete props[field];
     }
-    merged = deepMerge(merged, props);
+    merged = deepMerge(merged, props) as Record<string, unknown>;
   }
-  merged["$type"] = metaString(defineTable, DEFINE_PARENT_MARKER);
-  merged["$name"] = metaString(defineTable, DEFINE_MARKER);
+  merged["$type"] = define.type ?? "";
+  merged["$name"] = define.name;
   return merged;
+}
+
+export function readRuntimeDefine(
+  defines: readonly Define[],
+  name: string,
+  type: string,
+  defaults: unknown,
+): Record<string, unknown> | undefined {
+  const named = defines.filter((d) => d.name === name && d.type === type);
+  const define = named.find((d) => d.within.includes(type)) ?? named.at(-1);
+  return define ? inheritDefaults(convertDefine(define), defaults) : undefined;
 }
 
 function listAnimationKeyframes(
@@ -169,48 +111,25 @@ function listAnimationKeyframes(
 }
 
 export function buildDefinesContext(
-  story: Story,
+  defines: readonly Define[],
+  onlyType?: string,
 ): Record<string, Record<string, unknown>> {
   const context: Record<string, Record<string, unknown>> = {};
-  const variablesState = story?.state?.variablesState as AnyVal;
-  const globals = variablesState?.["_globalVariables"] as
-    | Map<string, AnyVal>
-    | undefined;
-  if (!globals) return context;
-
-  const processed = new Set<AnyVal>();
-  const emitted = new Set<string>();
-  for (const name of globals.keys()) {
-    const typeTable = variablesState.GetVariableWithName(name);
-    if (!isDefineTable(typeTable) || processed.has(typeTable)) continue;
-    processed.add(typeTable);
-    const map = asMap(typeTable.value);
-    if (!map) continue;
-    const typeName = metaString(typeTable, DEFINE_MARKER);
-    if (!typeName) continue;
-    if (!metaString(typeTable, DEFINE_PARENT_MARKER)) {
-      const defaults = convertDefine(typeTable, story);
+  for (const define of defines) {
+    if (!define.type && (!onlyType || define.name === onlyType)) {
+      const defaults = convertDefine(define);
       if (Object.keys(defaults).some((k) => !k.startsWith("$"))) {
-        defaults["$type"] = typeName;
+        defaults["$type"] = define.name;
         defaults["$name"] = "$default";
-        (context[typeName] ??= {})["$default"] ??= defaults;
+        (context[define.name] ??= {})["$default"] ??= defaults;
       }
     }
-    for (const [key, member] of map) {
-      if (META_PROP_KEYS.has(key)) continue;
-      if (!isDefineTable(member)) continue;
-      const parent = metaString(member, DEFINE_PARENT_MARKER);
-      if (!parent) continue;
-      const defName = metaString(member, DEFINE_MARKER);
-      const dedupeKey = `${typeName}\u0000${defName}`;
-      if (emitted.has(dedupeKey)) continue;
-      emitted.add(dedupeKey);
-      Object.defineProperty((context[typeName] ??= {}), defName, {
-        value: convertDefine(member, story, OWN_FIELDS[typeName]),
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
+    if (!define.type) continue;
+    for (const lister of define.within) {
+      if (onlyType && lister !== onlyType) continue;
+      const structs = (context[lister] ??= {});
+      if (Object.hasOwn(structs, define.name)) continue;
+      setField(structs, define.name, convertDefine(define, OWN_FIELDS[lister]));
     }
   }
   applyBuiltinDefaults(context);

@@ -23,12 +23,13 @@ import {
   PreviewLineMessage,
   type PreviewLineParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
+import { SynthFieldsMessage, type SynthFieldsParams, type SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
+import { getSynthFields } from "./utils/providers/getSynthFields";
 import { SparkdownLanguageServerWorkspace } from "./classes/SparkdownLanguageServerWorkspace";
 import { createImageCompositeOptions } from "./utils/providers/imagePreviewOptions";
 import { getVariantPicture, type ImageVariant } from "./utils/providers/getVariantPicture";
 import { profiled } from "./utils/logging/profiled";
 import { canRename } from "./utils/providers/canRename";
-import { getCodeActions } from "./utils/providers/getCodeActions";
 import { getCodeLenses } from "./utils/providers/getCodeLenses";
 import { getColorPresentations } from "./utils/providers/getColorPresentations";
 import { getAnnotatedScripts } from "./utils/annotations/getAnnotatedScripts";
@@ -459,10 +460,15 @@ try {
     answerPreviewLine(
       {
         document: (uri) => workspace.document(uri),
+        documentVersion: (uri) => workspace.textDocumentVersion(uri),
         tree: (uri) => workspace.tree(uri),
+        currentProgram: (uri) => workspace.currentProgram(uri),
       },
       params,
     ),
+  );
+  connection.onRequest(SynthFieldsMessage.method, (params: SynthFieldsParams): Promise<SynthFieldsResult> =>
+    profiled("lsp: synthFields", params.textDocument.uri, () => getSynthFields(workspace, params.textDocument.uri)),
   );
   connection.onRequest(
     "sparkdown/addressAt",
@@ -629,16 +635,7 @@ try {
 
   connection.onCodeAction((params) => {
     const uri = params.textDocument.uri;
-    const document = workspace.document(uri);
-    const result = profiled("lsp: onCodeAction", uri, () =>
-      getCodeActions(
-        document,
-        params.context.diagnostics,
-        workspace.startSceneMissingIn(uri),
-        workspace.projectRootOf(uri),
-      ),
-    );
-    return result;
+    return profiled("lsp: onCodeAction", uri, () => workspace.codeActions(params));
   });
 
   workspace.listen();

@@ -8,7 +8,6 @@ import { DISCONNECTED } from "@impower/spark-engine/src/game/core/classes/Connec
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
-import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type {
   PreviewRoute,
@@ -33,11 +32,12 @@ import {
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  executionWatch,
-  type WatchedStory,
-} from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { EditSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
+import { RenderSynthMessage } from "./messages/RenderSynthMessage";
+import { createSynthDefinitionResolver } from "../../synth/createSynthDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
@@ -89,6 +89,7 @@ interface DisplayableProgram {
   id: string;
   program: SparkProgram;
   log: RouteSearchLog;
+  speculative?: true;
 }
 
 type StartPoint = { file: string; line: number; address?: ProgramAddress };
@@ -102,8 +103,54 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
+  const resolveSynth = createSynthDefinitionResolver(() => gameState.game);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
+    if (InspectSynthMessage.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const programs = [...displayable.values()].reverse()
+          .filter((entry) => !entry.speculative)
+          .map((entry) => entry.program);
+        if (latestCompile) programs.unshift(latestCompile);
+        const displayed = displayedId && displayable.get(displayedId);
+        if (displayed && !displayed.speculative) programs.unshift(displayed.program);
+        const held = heldId && displayable.get(heldId);
+        const owner = held && !held.speculative ? held.program : undefined;
+        if (owner) programs.unshift(owner);
+        const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
+          ? [...programs.filter(program => program.uri === owner.uri), ...programs.filter(program => program.uri !== owner.uri)]
+          : programs;
+        return compiler.inspectSynth(message.params, choices, resolveSynth);
+      });
+      return;
+    }
+    if (EditSynthMessage.isRequest(message)) {
+      connection.sendResponse(message, () => compiler.editSynth(message.params));
+      return;
+    }
+    if (RenderSynthMessage.isRequest(message)) {
+      const { synth, sampleRate } = message.params;
+      let buffer: ReturnType<typeof renderSynthOneShot>;
+      try {
+        buffer = renderSynthOneShot(synth, sampleRate);
+      } catch (error) {
+        connection.sendResponse(message, () => { throw error; });
+        return;
+      }
+      const samples = buffer.soundBuffer;
+      const count = Math.min(256, buffer.length);
+      const sampleTrack = (track: Float32Array) =>
+        Array.from({ length: count }, (_, index) =>
+          track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
+        );
+      connection.sendResponse(message, {
+        samples,
+        sampleRate,
+        envelope: sampleTrack(buffer.volumeBuffer),
+        pitch: sampleTrack(buffer.pitchBuffer),
+      }, [samples.buffer]);
+      return;
+    }
     if (!message) {
       return;
     }
@@ -157,6 +204,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
 
   const displayable = new Map<string, DisplayableProgram>();
+  let latestCompile: SparkProgram | undefined;
   let canonicalId: string | undefined;
   const nameableRealIds: string[] = [];
   const newestSuggestionIds: string[] = [];
@@ -228,6 +276,7 @@ export function installPlayerWorker(connection: MessageConnection) {
   let routingTo: { file: string; line: number } | null = null;
 
   compiler.addEventListener("compiler/didCompile", (params) => {
+    latestCompile = params.program;
     if (params.program.startFrom) {
       compiler.config.startFrom = params.program.startFrom;
     }
@@ -304,6 +353,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       id: programIdentity(params.program)!,
       program: params.program,
       log,
+      speculative: true,
     };
     newestSuggestionIds.push(entry.id);
     if (newestSuggestionIds.length > 2) {
@@ -932,42 +982,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     return current;
   };
 
-  const programOf = (story: WatchedStory): SparkProgram | undefined => {
-    for (const game of [gameState.running, gameState.game]) {
-      if (game && (game.story as unknown) === story) {
-        return game.program;
-      }
-    }
-    return canonicalId ? displayable.get(canonicalId)?.program : undefined;
-  };
-
-  executionWatch.listener = watchExecution({
+  const busy = watchExecution<{ game: Game; at: ProgramAddress | null }>({
     now: () => performance.now(),
     afterYield: (callback) => queueMicrotask(callback),
-    notice: (story, busyMs) => {
-      let location: DocumentLocation | null = null;
-      try {
-        const program = programOf(story);
-        if (program) {
-          location = Game.storyLocation(story as never, program);
-        }
-        location ??=
-          [gameState.running, gameState.game]
-            .find((game) => game && (game.story as unknown) === story)
-            ?.getLastExecutedDocumentLocation() ?? null;
-      } catch (e) {
-        console.warn("Could not locate the running story:", e);
-      }
-      const playing =
-        gameState.running != null &&
-        (gameState.running.story as unknown) === story;
+    notice: ({ game, at }, busyMs) => {
       connection.sendNotification(WorkerBusyMessage.type, {
         busyMs: Math.round(busyMs),
-        location,
-        routingTo: playing ? null : routingTo,
+        location:
+          game.documentLocationOf(at) ?? game.getLastExecutedDocumentLocation(),
+        routingTo: gameState.running === game ? null : routingTo,
       });
     },
   });
+  gameState.systemConfiguration.progress = (game, at) => busy({ game, at });
 
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;

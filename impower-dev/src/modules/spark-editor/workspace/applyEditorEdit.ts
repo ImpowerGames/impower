@@ -1,6 +1,7 @@
 import {
   ApplyEditorEditMessage,
   type ApplyEditorEditParams,
+  type ApplyEditorEditResult,
   type EditorFix,
   type EditorFixRevert,
 } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
@@ -27,6 +28,35 @@ export interface EditorEditFiles {
 }
 
 const EDITOR_TIMEOUT = 3000;
+
+export const awaitEditorEdit = (
+  request: ApplyEditorEditMessage.Request,
+  uri: string,
+  settle: (result: ApplyEditorEditResult | undefined) => void,
+  target?: EventTarget,
+): (() => void) => {
+  let settled = false;
+  const finish = (result?: ApplyEditorEditResult) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    stop();
+    settle(result);
+  };
+  const timer = setTimeout(() => finish(), EDITOR_TIMEOUT);
+  const stop = onProtocolMessage(
+    {
+      is: (m: unknown): m is ApplyEditorEditMessage.Response =>
+        ApplyEditorEditMessage.type.isResponse(m, request.id),
+    },
+    (message) => {
+      const result = "result" in message ? message.result : undefined;
+      if (result?.applied.includes(uri) || result?.refused?.includes(uri)) finish(result);
+    },
+    target,
+  );
+  return () => finish();
+};
 
 type DocumentChange = NonNullable<WorkspaceEdit["documentChanges"]>[number];
 
@@ -233,26 +263,16 @@ const requestEditorFix = (
   });
   let claimed = false;
   return new Promise((resolve) => {
-    const finish = (outcome: EditorFixOutcome, revert?: EditorFixRevert) => {
-      clearTimeout(timer);
-      stopResponse();
-      resolve({ outcome, id: request.id, revert });
-    };
-    const timer = setTimeout(() => finish("refused"), EDITOR_TIMEOUT);
-    const stopResponse = onProtocolMessage(
-      {
-        is: (m: unknown): m is ApplyEditorEditMessage.Response =>
-          ApplyEditorEditMessage.type.isResponse(m, request.id),
-      },
-      (message) => {
-        const result = "result" in message ? message.result : undefined;
-        if (result?.applied.includes(uri)) {
-          finish("applied", result.revert);
-        } else if (result?.refused?.includes(uri)) {
-          finish("refused");
-        }
-      },
-    );
+    let unclaimed = false;
+    const end = awaitEditorEdit(request, uri, (result) => {
+      if (unclaimed) {
+        resolve({ outcome: "unclaimed", id: request.id });
+      } else if (result?.applied.includes(uri)) {
+        resolve({ outcome: "applied", id: request.id, revert: result.revert });
+      } else {
+        resolve({ outcome: "refused", id: request.id });
+      }
+    });
     const stopClaim = onProtocolMessage(
       ClaimedEditorEditMessage.type,
       (message) => {
@@ -267,7 +287,8 @@ const requestEditorFix = (
       stopClaim();
     }
     if (!claimed) {
-      finish("unclaimed");
+      unclaimed = true;
+      end();
     }
   });
 };

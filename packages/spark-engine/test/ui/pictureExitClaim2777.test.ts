@@ -408,7 +408,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble {
+      template.dialogue.bubble {
         face {
           image
         }

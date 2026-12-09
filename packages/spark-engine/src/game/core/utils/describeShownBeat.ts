@@ -1,4 +1,4 @@
-import { stripStyleCodes } from "@impower/sparkdown/src/runtime/displayStyle";
+import { stripStyleCodes } from "@impower/sparkdown/src/display/displayStyle";
 import { beatKindOfTarget } from "../constants/BEAT_KIND_OF_TARGET";
 import type { TextInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";

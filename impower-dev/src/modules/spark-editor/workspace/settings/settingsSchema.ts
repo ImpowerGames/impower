@@ -93,6 +93,7 @@ export const PREFERENCES_SCHEMA = {
   previewFollowsCursor: setting(true),
   previewAutoPlayBeats: setting(false),
   previewPlayAudio: setting(false),
+  previewPlayInspectorAudio: setting(true),
   previewIdleAnimations: setting(true),
   previewTypingPauses: setting(false),
   previewScreenplaySync: setting(true),

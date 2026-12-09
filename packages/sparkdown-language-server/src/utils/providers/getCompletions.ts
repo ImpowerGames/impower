@@ -71,14 +71,15 @@ import {
   type DeclarationScopes,
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
-import { getClearPropCompletion } from "./clearPropHelp";
+import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   ALTERNATOR_KEYWORDS,
   alternatorKeywordDocumentation,
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
-import { isLayoutVerb, LAYOUT_VERBS } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/utils/layoutDirectiveTargets";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
@@ -86,9 +87,13 @@ import {
   STREAM_ELEMENT,
   STREAM_ENTRY_STATE_DOCS,
   streamBlockCompletion,
+  streamSettingValueCompletions,
+  TEMPLATE_ELEMENT,
   templatedElementCompletions,
+  templatedOwnerOf,
+  templateElementCompletion,
 } from "./streamElementHelp";
-import { presenceBlockDocumentation } from "./presenceBlockHelp";
+import { presenceBlockDocumentation, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import {
   isValuelessAttribute,
   labelKindOfProp,
@@ -113,6 +118,9 @@ const BRACKET_CONTROL_KEYWORDS = [
 const LOAD_CONTROL_KEYWORDS: string[] =
   GRAMMAR_DEFINITION.variables.LOAD_CONTROL_KEYWORDS || [];
 const CUTSCENE_CLAUSE_KEYWORDS = ["loop", "mute", "using"];
+
+const playsWith = (control: string): boolean =>
+  !MOVIE_CONTROL_KEYWORDS.includes(control) && !LOAD_CONTROL_KEYWORDS.includes(control) && control !== LayoutVerb.clear;
 
 const IMAGE_CLAUSE_KEYWORDS =
   GRAMMAR_DEFINITION.variables.IMAGE_CLAUSE_KEYWORDS || [];
@@ -240,33 +248,85 @@ const blockStates = (
   declaration: SyntaxNode,
   tree: Tree,
   read: (from: number, to: number) => string,
-): { states: { container: string; state: string }[]; keyframes: boolean } => {
+): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
   const states: { container: string; state: string }[] = [];
   let keyframes = false;
+  let trigger: string | undefined;
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.name === "LuauStructBlockProperty") {
         const key = getDescendent("DeclarationScalarPropertyKey", child);
-        if (key && key.to <= child.to && read(key.from, key.to).trim() === "state") {
-          const container = braceBlockPathAt(tree, child.from, read)?.path.at(-1);
-          const value = /=\s*"?([^\s";{}]*)/.exec(read(key.to, child.to))?.[1] ?? "";
-          if (container) states.push({ container, state: value });
+        const name = key && key.to <= child.to ? read(key.from, key.to).trim() : "";
+        if (name === "state" || name === "trigger") {
+          const path = braceBlockPathAt(tree, child.from, read)?.path;
+          const value = /=\s*"?([^\s";{}]*)/.exec(read(key!.to, child.to))?.[1] ?? "";
+          const container = path?.at(-1);
+          if (name === "state" && container) states.push({ container, state: value });
+          if (name === "trigger" && path?.length === 1 && container === "timing") trigger = value;
         }
       } else {
-        if (child.name === "LuauStructBlock" && !keyframes) {
+        if (child.name === "LuauStructBlock") {
           const key = structBlockKeyNode(child);
           const token = key && structKeyToken(key);
-          keyframes =
-            !!token &&
-            read(token.from, token.to).trim() === "keyframes" &&
-            !braceBlockPathAt(tree, child.from, read)?.path.length;
+          const word = token ? read(token.from, token.to).trim() : "";
+          const topLevel = !braceBlockPathAt(tree, child.from, read)?.path.length;
+          if (topLevel && word === "keyframes") keyframes = true;
+          if (topLevel && word === "timing") trigger = undefined;
         }
         walk(child);
       }
     }
   };
   walk(declaration);
-  return { states, keyframes };
+  return { states, keyframes, ...(trigger === undefined ? {} : { trigger }) };
+};
+
+const morphParent = (declaration: SyntaxNode, read: (from: number, to: number) => string): string | null => {
+  const parentNode = getDescendent("LuauDefineParentName", declaration);
+  return parentNode ? read(parentNode.from, parentNode.to).trim() || null : null;
+};
+
+const writtenMorphTrigger = (
+  name: string,
+  scripts: Map<string, AnnotatedScript>,
+  seen: Set<string> = new Set(),
+): { unwritten: string } | { trigger: string | null } => {
+  if (seen.has(name)) return { trigger: null };
+  seen.add(name);
+  for (const script of scripts.values()) {
+    const tree = script.tree;
+    if (!tree) continue;
+    let found: SyntaxNode | undefined;
+    tree.iterate({
+      enter: (ref) => {
+        if (found) return false;
+        if (ref.name !== "LuauMorph") return undefined;
+        const nameNode = getDescendent("LuauDefineName", ref.node);
+        if (nameNode && script.read(nameNode.from, nameNode.to).trim() === name) found = ref.node;
+        return false;
+      },
+    });
+    if (!found) continue;
+    const { trigger } = blockStates(found, tree, script.read);
+    if (trigger !== undefined) return { trigger };
+    const parent = morphParent(found, script.read);
+    return parent ? writtenMorphTrigger(parent, scripts, seen) : { trigger: null };
+  }
+  return { unwritten: name };
+};
+
+const morphParentTrigger = (
+  parent: string | null,
+  scripts: Map<string, AnnotatedScript>,
+  config: SparkdownCompilerConfig | undefined,
+): { parent: string | null; parentTrigger?: string | null } => {
+  if (!parent) return { parent };
+  const resolved = writtenMorphTrigger(parent, scripts);
+  if (!("unwritten" in resolved)) return { parent, parentTrigger: resolved.trigger };
+  if (!config) return { parent: resolved.unwritten };
+  const builtin = (config.definitions?.builtins as Record<string, Record<string, any>> | undefined)?.["morph"]?.[resolved.unwritten];
+  const trigger = builtin?.timing?.trigger;
+  return { parent, parentTrigger: typeof trigger === "string" ? trigger : null };
 };
 
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
@@ -1118,7 +1178,11 @@ const addSparkleBodyCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   type: string,
+  owner: string | undefined,
 ) => {
+  if (owner) {
+    completions.set("template", templateElementCompletion(owner));
+  }
   if (type === "screen") {
     completions.set("slot", {
       label: "slot",
@@ -1158,6 +1222,7 @@ const addSparkleBodyCompletions = (
   visit(program?.sparkle?.layouts);
   visit(program?.sparkle?.screens);
   visit(program?.sparkle?.components);
+  tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
     if (!completions.has(tag)) {
       completions.set(tag, {
@@ -1786,6 +1851,7 @@ const completionsAt = (
           read,
         ),
         ...blockStates(morphNode, tree, read),
+        ...morphParentTrigger(morphParent(morphNode, read), scripts, config),
       },
     );
     if (morphCompletions) return morphCompletions;
@@ -1840,6 +1906,38 @@ const completionsAt = (
     }
   }
 
+  const pictureTyping = stylePictureTypingAt(
+    leftStack,
+    read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+    documentCursorOffset,
+  );
+  if (program?.context && pictureTyping) {
+    const request = pictureAttributeRequest(pictureTyping);
+    if (request) {
+      const image =
+        program.context["filtered_image"]?.[request.name] ??
+        program.context["layered_image"]?.[request.name] ??
+        program.context["image"]?.[request.name];
+      const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
+      if (vocabulary) {
+        for (const choice of attributeCompletionChoices(vocabulary, request.current, request.written)) {
+          completions.set(choice.label, attributeCompletionItem(
+            choice,
+            `${request.name} attribute`,
+            document.range(request.start + choice.offset, documentCursorOffset),
+            (attribute) => ({ type: "filtered_image", name: request.name,
+              filtered: { image: request.name, attributes: [...request.written, attribute] } }),
+          ));
+        }
+      }
+      return buildCompletions();
+    }
+    for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
+      completions.set(String(item.label), item);
+    }
+    return buildCompletions();
+  }
+
   const quotedAttribute = leftStack.find((node) =>
     node.name === "LuauDoubleQuotedString" || node.name === "LuauSingleQuotedString",
   );
@@ -1884,14 +1982,17 @@ const completionsAt = (
     }
   }
 
-  const clearProp = getClearPropCompletion(
+  const layoutProps = getLayoutPropCompletions(
     leftStack,
     read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+    document.getLineText(position.line).slice(position.character),
     documentCursorOffset,
     (from, to) => document.range(from, to),
   );
-  if (clearProp) {
-    completions.set(clearProp.label, clearProp);
+  if (layoutProps.length > 0) {
+    for (const prop of layoutProps) {
+      completions.set(prop.label, prop);
+    }
     return buildCompletions();
   }
 
@@ -2097,6 +2198,7 @@ const completionsAt = (
       );
     const takesUsing = (control: string) => {
       if (control === "" || control === "show" || control === "hide" || LOAD_CONTROL_KEYWORDS.includes(control)) return true;
+      if (isLayoutVerb(control)) return control !== LayoutVerb.clear;
       const command = leftStack.find((n) => n.type.name === "ImageCommand");
       return (
         control === "animate" &&
@@ -2113,7 +2215,7 @@ const completionsAt = (
         ? CUTSCENE_CLAUSE_KEYWORDS
         : control === "animate"
           ? ["with", ...imageClauses.filter((k) => k !== "with")]
-          : LOAD_CONTROL_KEYWORDS.includes(control)
+          : !playsWith(control)
             ? imageClauses.filter((k) => k !== "with")
             : imageClauses;
       addKeywordCompletions(
@@ -2273,13 +2375,9 @@ const completionsAt = (
         addMorphPickCompletions(completions, program, reading.names.map((name) => name.text));
       } else if (keyword === "with") {
         const control = reading.control?.text ?? "";
-        const types =
-          control === "animate"
-            ? ["animation"]
-            : control === "show" || MOVIE_CONTROL_KEYWORDS.includes(control)
-              ? ["transition"]
-              : ["transition", "animation"];
-        addStructReferenceCompletions(completions, program, types);
+        if (playsWith(control)) {
+          addStructReferenceCompletions(completions, program, ["animation"]);
+        }
       } else if (keyword === "using") {
         addStructReferenceCompletions(completions, program, ["transition"]);
       } else if (keyword === "ease") {
@@ -2550,6 +2648,15 @@ const completionsAt = (
           },
         });
       }
+      completions.set("@showing(…)", {
+        label: "@showing(…)",
+        filterText: "@showing",
+        textEdit: { range, newText: "@showing($0)" },
+        insertTextFormat: InsertTextFormat.Snippet,
+        labelDetails: { description: "while on screen" },
+        kind: CompletionItemKind.Keyword,
+        documentation: { kind: MarkupKind.Markdown, value: SHOWING_DOCUMENTATION },
+      });
       for (const [state, value] of Object.entries(STREAM_ENTRY_STATE_DOCS)) {
         completions.set(`@${state}`, {
           label: `@${state}`,
@@ -2597,7 +2704,12 @@ const completionsAt = (
       SPARKLE_BODY_TYPES.has(braceDefine.type) &&
       /^\s*(?:[A-Za-z_][\w-]*)?$/.test(entryBefore)
     ) {
-      addSparkleBodyCompletions(completions, program, braceDefine.type);
+      addSparkleBodyCompletions(
+        completions,
+        program,
+        braceDefine.type,
+        templatedOwnerOf(braceBlock, read),
+      );
       return buildCompletions();
     }
     if (
@@ -2776,6 +2888,14 @@ const completionsAt = (
         valueCursorOffset,
         context,
       );
+      if (defineContext.type === STREAM_ELEMENT) {
+        for (const item of streamSettingValueCompletions(
+          propertyName,
+          context?.triggerCharacter === "=" ? " " : "",
+        )) {
+          completions.set(String(item.label), item);
+        }
+      }
     }
     return buildCompletions();
   }

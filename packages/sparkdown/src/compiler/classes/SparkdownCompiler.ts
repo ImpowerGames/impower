@@ -10,6 +10,7 @@ import {
   collectMorphIssues,
   type MorphScript,
 } from "../morph/collectMorphDiagnostics";
+import { KEYFRAMES_MIXED_PROBLEM } from "../lower/lowerers/lowerStructBodyTyped";
 import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
 import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
 import { resolvePictureLook } from "../../morph/look";
@@ -42,8 +43,9 @@ import { withMessageLines } from "../typecheck/messageLines";
 import { Mode } from "../typecheck/Module";
 import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
-import { STDLIB } from "../../runtime/StdLib";
+import { STDLIB_SIGNATURES } from "../../runtime/StdLibSignatures";
 import { executionWatch } from "../../runtime/ExecutionWatch";
+import { setStructField } from "../../runtime/StructDefinition";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
@@ -166,6 +168,24 @@ function spokenVariantAt(tree: { resolveInner(pos: number, side?: -1 | 0 | 1): S
   return undefined;
 }
 
+function clearWithIssues(
+  directive: SourceDirective,
+  program: SparkProgram,
+): { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] {
+  if (usingRefusalOf(directive) !== "clear") return [];
+  return directive.clauses.flatMap((clause) =>
+    clause.word.text === "with" && clause.value && getContextEntry(program.context, "animation", clause.value.text) !== undefined
+      ? [
+          {
+            at: { from: clause.value.from, to: clause.value.to },
+            severity: DiagnosticSeverity.Error,
+            message: animationOnClearMessage(clause.value.text),
+          },
+        ]
+      : [],
+  );
+}
+
 function unseenHideWithIssues(
   directive: SourceDirective,
   program: SparkProgram,
@@ -184,22 +204,20 @@ function unseenHideWithIssues(
     getContextEntry(context, "typewriter", directive.target?.text ?? "") ??
     getContextEntry(context, "typewriter", "$default");
   if (!zero(typewriter?.fade_duration)) return [];
-  const leavingAnimation = (name: string) => {
-    const transition = getContextEntry(context, "transition", name);
-    const armed = transition?.on_hide;
-    return getContextEntry(context, "animation", transition ? (typeof armed === "string" ? armed : armed?.$name) ?? "hide" : name);
-  };
   const layer = directive.target?.text ?? "";
   const elementName = directive.names.length > 0 ? PICTURE_ELEMENT_NAME : (layoutElementName(program, layer) ?? layer);
   const setsOpacity = (name: string | undefined) => {
-    const animation = name === undefined ? undefined : leavingAnimation(name);
+    const animation = name === undefined ? undefined : getContextEntry(context, "animation", name);
     return (
       sameTargetElement(elementName, animation?.target?.$name, hide.target?.$name) &&
       (animation?.keyframes ?? []).some((keyframe: any) => keyframe?.opacity != null)
     );
   };
-  if (owners.withs.some((entry) => setsOpacity(entry.name?.text))) return [];
-  return owners.withs.map((entry) => ({
+  const playing = owners.withs.filter(
+    (entry) => entry.name !== undefined && getContextEntry(context, "animation", entry.name.text) !== undefined,
+  );
+  if (playing.some((entry) => setsOpacity(entry.name?.text))) return [];
+  return playing.map((entry) => ({
     at: { from: entry.word.from, to: entry.name?.to ?? entry.word.to },
     severity: DiagnosticSeverity.Warning,
     message: UNSEEN_HIDE_WITH,
@@ -252,11 +270,14 @@ import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
 import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
 import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
-import type { SparkProgram } from "../types/SparkProgram";
+import type { DefineSite, SparkProgram } from "../types/SparkProgram";
 import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
+import { propSpan } from "../utils/propSpan";
+import { BUILT_IN_LINE_KINDS, entryTemplateWarnings } from "../utils/entryTemplates";
+import { unmatchedSpeakers, variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -274,9 +295,25 @@ import type { Reference } from "./annotators/ReferenceAnnotator";
 import { getImageThing } from "../utils/getImageThing";
 import { isLuauName } from "../utils/luauName";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { clauseWordKindMessage, usingLineMessage } from "../utils/clauseWordKind";
+import {
+  animationOnClearMessage,
+  clauseWordKindMessage,
+  transitionBesideUsingMessage,
+  transitionWithoutUsingMessage,
+  usingLineMessage,
+  usingRefusalOf,
+} from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
-import { layoutElementNames, layoutNames, showingNames } from "../utils/layoutElementNames";
+import {
+  imageHolders,
+  layoutElementNames,
+  layoutNames,
+  showingNames,
+  subjectHolds,
+  type ImageHolderEntry,
+} from "../utils/layoutElementNames";
+import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
+import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
@@ -288,6 +325,11 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
+import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration, mapDeclarationStart } from "../utils/synthDeclarationAt";
+import { invalidSynthField } from "../utils/invalidSynthField";
+import { defineNodeAt, planSynthEdits, synthFieldSources, type SynthEditResult } from "../utils/synthFieldSources";
+import type { EditSynthParams } from "./messages/EditSynthMessage";
+import type { InspectSynthParams, InspectSynthResponse } from "./messages/InspectSynthMessage";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
 import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
 import { setContextEntry } from "../utils/setContextEntry";
@@ -314,6 +356,7 @@ import {
 } from "./messages/SelectedCompilerDocumentMessage";
 import type { UpdateCompilerDocumentParams } from "./messages/UpdateCompilerDocumentMessage";
 import type { UpdateCompilerFileParams } from "./messages/UpdateCompilerFileMessage";
+import type { SparkdownDocument } from "./SparkdownDocument";
 import { SparkdownDocumentRegistry } from "./SparkdownDocumentRegistry";
 import { SparkdownFileRegistry } from "./SparkdownFileRegistry";
 import { ChunkStore, type ProgramBuild } from "../../program/ChunkStore";
@@ -323,7 +366,10 @@ import {
   type MemoCandidate,
 } from "../../program/ProgramResolver";
 import type { ProgramStoryTables } from "../../program/ProgramRoot";
-import type { UnsupportedConstructSite } from "../../program/ChunkStore";
+import type {
+  DeclarationWarning,
+  UnsupportedConstructSite,
+} from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import { unsupportedConstructMessage } from "../utils/unsupportedConstructMessage";
 import { MemoizedStatementNeeded, memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
@@ -413,7 +459,16 @@ const BINARY_TABLE_RESEED_RATIO = 1.5;
 const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 
 const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
+
+interface WrittenTarget {
+  scriptUri: string;
+  doc: SparkdownDocument;
+  written: string;
+  target: string;
+  start: number;
+}
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
+
 
 let _cachedPrelude: {
   context: Record<string, any>;
@@ -850,10 +905,13 @@ export class SparkdownCompiler {
   lastProgramBuild?: ProgramBuild & { declarations: number; functions: number };
 
   protected _unsupported?: UnsupportedConstructSite;
+  protected _declarationWarnings: readonly DeclarationWarning[] = [];
   protected _programResolver?: ProgramResolver;
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
   protected _previewUndo?: (() => void)[];
+  protected _synthDeclarationIds = new Map<string, { line: number; character: number; id: number }[]>();
+  protected _nextSynthDeclarationId = 0;
   protected _memoHost: StatementMemoHost = {
     enabled: true,
     serving: true,
@@ -1088,6 +1146,7 @@ export class SparkdownCompiler {
 
   addFile(params: AddCompilerFileParams) {
     this._filesEpoch++;
+    this._synthDeclarationIds.delete(params.file.uri);
     const result = this.files.add(params);
     const file = params.file;
     if (
@@ -1112,6 +1171,9 @@ export class SparkdownCompiler {
 
   updateFile(params: UpdateCompilerFileParams) {
     this._filesEpoch++;
+    if (this.documents.get(params.file.uri)?.getText() !== (params.file.text || "")) {
+      this._synthDeclarationIds.delete(params.file.uri);
+    }
     const file = params.file;
     if (
       file.type === "script" &&
@@ -1137,8 +1199,31 @@ export class SparkdownCompiler {
     const applied = this.documents.update(params);
     if (applied) {
       this.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
+      this.mapSynthDeclarationIds(params.textDocument.uri, params.contentChanges);
     }
     return applied;
+  }
+
+  protected mapSynthDeclarationIds(uri: string, contentChanges: readonly TextDocumentContentChangeEvent[]) {
+    const known = this._synthDeclarationIds.get(uri);
+    if (!known) return;
+    const mapped = known.flatMap((entry) => {
+      let position: { line: number; character: number } | null = entry;
+      for (const change of contentChanges) {
+        position = position && mapDeclarationStart(position, change);
+      }
+      return position ? [{ ...position, id: entry.id }] : [];
+    });
+    this._synthDeclarationIds.set(uri, mapped);
+  }
+
+  protected synthDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
+    const known = this._synthDeclarationIds.get(uri) ?? [];
+    const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
+    if (entry || !allocate) return entry?.id;
+    const id = ++this._nextSynthDeclarationId;
+    this._synthDeclarationIds.set(uri, [...known, { ...start, id }]);
+    return id;
   }
 
   protected noteDocumentEdits(
@@ -1162,6 +1247,7 @@ export class SparkdownCompiler {
     this.files.remove(params);
     const file = params.file;
     this._lastRootBlocksByUri?.delete(file.uri);
+    this._synthDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
       l?.({ textDocument: { uri: file.uri } });
@@ -1187,6 +1273,176 @@ export class SparkdownCompiler {
     return !Object.entries(canonical.scripts).every(
       ([scriptUri, version]) => this.documents.get(scriptUri)?.version === version,
     );
+  }
+
+  inspectSynth(
+    params: InspectSynthParams,
+    programs: Iterable<SparkProgram>,
+    resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
+  ): InspectSynthResponse {
+    const response = this.resolveSynthTarget(params, programs, resolve);
+    const { uri, line } = params;
+    if (response.target) {
+      return { ...response, target: { ...response.target, declarationId: this.synthDeclarationId(uri, response.target.range.start, true) } };
+    }
+    if (response.rejected || response.compileUri) return response;
+    const document = this.documents.get(uri);
+    const tree = this.documents.tree(uri);
+    const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
+    if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
+    const declarationId = this.synthDeclarationId(uri, found.range.start, false);
+    if (declarationId == null) return response;
+    return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
+  }
+
+  private resolveSynthTarget(
+    { uri, line, sourceVersion }: InspectSynthParams,
+    programs: Iterable<SparkProgram>,
+    resolve: (program: SparkProgram, binding: string) => Record<string, unknown> | undefined,
+  ): InspectSynthResponse {
+    const document = this.documents.get(uri);
+    if (sourceVersion != null && document?.version !== sourceVersion) return { target: null, rejected: true };
+    if (!document) return { target: null };
+    const tree = this.documents.tree(uri);
+    if (!tree) return { target: null };
+    const selection = defineDeclarationAt(document, tree, line);
+    if (!selection) return { target: null };
+    const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
+    const current = owners.filter((candidate) =>
+      candidate.filesEpoch === this._filesEpoch &&
+      candidate.scripts[uri] === document.version &&
+      Object.entries(candidate.scripts).every(([script, version]) =>
+        this.documents.get(script)?.version === version,
+      ),
+    );
+    const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
+    const program = current.find(defines) ?? current[0];
+    const resolving = owners.find(defines);
+    const compileUri = (resolving ?? owners[0])?.uri ?? uri;
+    const declaration = asSynthDeclaration(selection, program);
+    if (!declaration) {
+      const missing = !program || !defines(program);
+      if (selection.parent && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
+      if (selection.parent && missing && program) {
+        const diagnostic = this.defineError(selection, document, program)?.message ??
+          `The parent "${selection.parent}" does not resolve to a synth.`;
+        return { target: { ...selection, diagnostic, unresolved: true } };
+      }
+      return { target: null };
+    }
+    const ownError = this.defineError(declaration, document, program)?.message;
+    if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };
+    const { name, parent, defaultSynth } = declaration;
+    const binding = defaultSynth ? "$default"
+      : [name, `$${parent}_${name}`].find((key) => {
+        const match = program.defineBindings?.get(key);
+        return match?.parent === parent && match?.site?.uri === uri &&
+          match?.site?.line === declaration.range.start.line;
+      });
+    const projectRevision = program.changes?.id;
+    const diagnosticText = ownError ?? this.inheritedSynthError(declaration, program);
+    const synth = !diagnosticText && binding ? resolve(program, binding) : undefined;
+    const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
+    const strings = {
+      shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
+      directions: Array.isArray(schema?.arpeggio?.direction) ? schema.arpeggio.direction : undefined,
+    };
+    const diagnostic = diagnosticText ??
+      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), strings)
+        : "The synth definition is incomplete.");
+    const frequency = synth?.["frequency"];
+    const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
+      ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
+    const define = defineNodeAt(tree, document, declaration.range.start.line);
+    const inheritedBinding = defaultSynth || diagnostic ? undefined : this.synthParentBinding(parent!, program);
+    const inherited = defaultSynth
+      ? getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined
+      : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
+    return { target: {
+      ...declaration,
+      diagnostic,
+      hint,
+      projectRevision,
+      scripts: program.scripts,
+      synth: diagnostic ? undefined : synth,
+      ...(define ? { fields: synthFieldSources(document, define) } : {}),
+      ...(inherited && !diagnostic ? { inherited } : {}),
+    } };
+  }
+
+  private synthParentBinding(parent: string, program: SparkProgram): string | undefined {
+    if (parent === SYNTH_TYPE) return "$default";
+    const bindings = program.defineBindings;
+    if (!bindings) return undefined;
+    const reachesSynth = (key: string) => {
+      const visited = new Set<string>();
+      for (let type = bindings.get(key)?.parent; type; type = bindings.get(type)?.parent) {
+        if (type === SYNTH_TYPE) return true;
+        if (visited.has(type)) return false;
+        visited.add(type);
+      }
+      return false;
+    };
+    const candidates = [parent, ...[...bindings.keys()].filter((key) => key.startsWith("$") && key.endsWith(`_${parent}`))];
+    return candidates.find((key) => bindings.has(key) && reachesSynth(key));
+  }
+
+  editSynth({ uri, version, line, name, operations }: EditSynthParams): SynthEditResult {
+    const document = this.documents.get(uri);
+    const tree = this.documents.tree(uri);
+    if (!document || !tree || document.version !== version) {
+      return { refused: "The script changed before the edit could be applied." };
+    }
+    const selection = defineDeclarationAt(document, tree, line);
+    const define = defineNodeAt(tree, document, line);
+    if (!selection || selection.name !== name || selection.range.start.line !== line || !define) {
+      return { refused: `The synth ${name} is no longer on line ${line + 1}.` };
+    }
+    return planSynthEdits(document, define, operations);
+  }
+
+  private defineError(declaration: SynthDeclaration, document: SparkdownDocument, program?: SparkProgram) {
+    const start = document.offsetAt(declaration.range.start);
+    const end = document.offsetAt(declaration.range.end);
+    const syntax = this.documents.annotations(document.uri).validations.iter(start);
+    while (syntax.value && syntax.from < end) {
+      if (syntax.to >= start && syntax.value.type.severity === "error") {
+        return { message: syntax.value.type.message, line: document.positionAt(syntax.from).line };
+      }
+      syntax.next();
+    }
+    const error = program?.diagnostics?.[document.uri]?.find(({ range, severity }) => {
+      const at = document.offsetAt(range.start);
+      return severity === DiagnosticSeverity.Error && at < end &&
+        Math.max(at, document.offsetAt(range.end)) >= start;
+    });
+    if (error) {
+      const message = typeof error.message === "string" ? error.message : error.message.value;
+      return { message, line: error.range.start.line };
+    }
+    return undefined;
+  }
+
+  private inheritedSynthError(declaration: SynthDeclaration, program: SparkProgram) {
+    for (let name = declaration.parent; name;) {
+      const binding = program.defineBindings?.get(name);
+      const site = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
+      if (site) {
+        const document = this.documents.get(site.uri);
+        const tree = document && this.documents.tree(site.uri);
+        const parent = document && tree && defineDeclarationAt(document, tree, site.line);
+        if (document && parent?.name === name) {
+          const error = this.defineError(parent, document, program);
+          if (error) {
+            const source = name === SYNTH_TYPE ? "The default synth" : `Inherited synth ${name}`;
+            const path = displayScriptPath(document.uri, program.uri, this._config.uriPathsAsWritten);
+            return `${source} has an error in ${path} on line ${error.line + 1}. ${error.message}`;
+          }
+        }
+      }
+      name = name === SYNTH_TYPE ? undefined : binding?.parent;
+    }
+    return undefined;
   }
 
   selectDocument(params: SelectCompilerDocumentParams) {
@@ -1394,6 +1650,7 @@ export class SparkdownCompiler {
     const uri = params.textDocument.uri;
     const startFrom = params.startFrom;
     this._unsupported = undefined;
+    this._declarationWarnings = [];
     this._programResolver?.enterEpoch();
 
     const cached = this._lastCompileResult;
@@ -1797,18 +2054,24 @@ export class SparkdownCompiler {
     this.buildContext(state, program);
     this.populateEngineChannels(program);
     this.populateImageThings(program);
+    this.populateStyleImages(program);
     this.populateMorphChannel(program);
     if (!this._config.skipValidation) {
       this.validateSyntax(program);
       this.validateReferences(program);
       this.validateImageAttributes(program);
       this.validateMorphs(program);
-      this.validateWriteTargets(program);
+      const writeTargets = this.writeTargets(program);
+      this.validateWriteTargets(program, writeTargets);
       this.validateShowingNames(program);
+      this.validateStyleImages(program);
       this.validateAtRuleLists(program);
       this.validateCueVariants(program);
       this.validateClearTargets(program);
       this.validateStreamLayouts(program);
+      this.validateVariantLayouts(program);
+      this.validateSpeakerNames(program);
+      this.validateEntryTemplates(program, writeTargets);
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
@@ -1817,6 +2080,8 @@ export class SparkdownCompiler {
       this.reportUnsupportedConstruct(this._unsupported, program, onDiagnostic);
       this._unsupported = undefined;
     }
+    this.reportDeclarationWarnings(this._declarationWarnings, uri, onDiagnostic);
+    this._declarationWarnings = [];
     if (compileThrew) {
       this.reportCompileThrow(thrown, uri, program, onDiagnostic);
     }
@@ -3555,21 +3820,26 @@ export class SparkdownCompiler {
       this._chunkStoreBlocks && this._chunkStore.current
         ? this._chunkStoreChanges
         : undefined;
-    const build = this._chunkStore.build(
-      {
-        flows: flows.flows,
-        declarations: flows.declarations,
-        lineCount,
-        changed,
-        runFiles: runFileRecord(
-          runFiles,
-          projectRootUri(uri),
-          this._config.uriPathsAsWritten,
-        ),
-      },
-      !this._previewing && !flows.unsupported,
-      { ...tables, luauEntry: hasLuauExtension(uri) },
-    );
+    let build: ProgramBuild;
+    try {
+      build = this._chunkStore.build(
+        {
+          flows: flows.flows,
+          declarations: flows.declarations,
+          lineCount,
+          changed,
+          runFiles: runFileRecord(
+            runFiles,
+            projectRootUri(uri),
+            this._config.uriPathsAsWritten,
+          ),
+        },
+        !this._previewing && !flows.unsupported,
+        { ...tables, luauEntry: hasLuauExtension(uri) },
+      );
+    } finally {
+      this._declarationWarnings = this._chunkStore.declarationWarningsLastBuild;
+    }
     if (build.root && this._chunkStore.current === build.root) {
       this._chunkStoreBlocks = this._compilationIds;
       this.completeMemos();
@@ -3590,6 +3860,21 @@ export class SparkdownCompiler {
     this._unsupported = unsupported;
     if (!unsupported) {
       program.chunks = build.root;
+      const defineBindings = new Map<string, { parent: string; site?: DefineSite }>();
+      for (const [key, value] of parsedStory.variableDeclarations) {
+        const struct = value.structDefinition;
+        const parent = struct?.type?.name;
+        const position = struct?.name?.debugMetadata ?? value.identifier?.debugMetadata;
+        const uri = position?.filePath;
+        const site = uri && Object.hasOwn(program.scripts, uri) && position.startLineNumber > 0
+          ? { uri, line: position.startLineNumber - 1 } : undefined;
+        if (parent) {
+          defineBindings.set(key, { parent, site });
+        } else if (site && !struct && value.isDefineDeclaration && value.variableName === SYNTH_TYPE) {
+          program.authoredDefaultSynth = site;
+        }
+      }
+      program.defineBindings = defineBindings;
       this.maybeReseedBinaryTable();
     }
     profile("end", this._profilerId, "program/chunks", uri);
@@ -3618,6 +3903,24 @@ export class SparkdownCompiler {
       return;
     }
     onDiagnostic(message, ErrorType.Error, this.lineSource(unsupported.uri, line));
+  }
+
+  protected reportDeclarationWarnings(
+    warnings: readonly DeclarationWarning[],
+    uri: string,
+    onDiagnostic: (
+      message: string,
+      type: ErrorType,
+      source: SourceMetadata | null,
+    ) => void,
+  ): void {
+    for (const { message, site } of warnings) {
+      onDiagnostic(
+        `This starting value raised a warning when it ran: ${message}`,
+        ErrorType.Warning,
+        this.lineSource(site?.uri ?? uri, site?.line ?? 0),
+      );
+    }
   }
 
   protected reportCompileThrow(
@@ -3652,7 +3955,7 @@ export class SparkdownCompiler {
   }
 
   protected lineSource(uri: string, line: number): SourceMetadata {
-    const text = this.documents.get(uri)?.getText().split("\n")[line] ?? "";
+    const text = this.documents.get(uri)?.getLineText(line).replace(/\r?\n$|\r$/, "") ?? "";
     const blank = text.trim() === "";
     return {
       filePath: uri,
@@ -4732,23 +5035,18 @@ export class SparkdownCompiler {
       if (k.startsWith("$")) {
         continue;
       }
-      result[k] =
-        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv;
+      setStructField(
+        result,
+        k,
+        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
+      );
     }
     for (const [k, v] of Object.entries(override)) {
-      const bv = (base as Record<string, any>)[k];
-      if (
-        bv != null &&
-        typeof bv === "object" &&
-        !Array.isArray(bv) &&
-        v != null &&
-        typeof v === "object" &&
-        !Array.isArray(v)
-      ) {
-        result[k] = this.inheritDefaults(bv, v);
-      } else {
-        result[k] = v;
-      }
+      setStructField(
+        result,
+        k,
+        Object.hasOwn(base, k) ? this.inheritDefaults(base[k], v) : v,
+      );
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
@@ -4785,7 +5083,7 @@ export class SparkdownCompiler {
         const name = getSparklePropertyName(p);
         if (
           [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
-          !(own != null && typeof own === "object" && p in own)
+          !(own != null && typeof own === "object" && Object.hasOwn(own, p))
         ) {
           delete variant[p];
         }
@@ -5066,6 +5364,7 @@ export class SparkdownCompiler {
           ...usingLineIssues(directive, (name) => getContextEntry(program.context, "transition", name) !== undefined).map(
             (issue) => ({ ...issue, keyword: issue.at }),
           ),
+          ...clearWithIssues(directive, program).map((issue) => ({ ...issue, keyword: issue.at })),
           ...unseenHideWithIssues(
             directive,
             program,
@@ -5271,13 +5570,24 @@ export class SparkdownCompiler {
     for (const source of [this._config.definitions?.builtins, program.chunks?.tables?.structDefinitions]) {
       for (const [type, table] of Object.entries(source ?? {})) declared[type] = { ...declared[type], ...table };
     }
+    const withdrawn: { uri: string; from: number; to: number }[] = [];
     const issuesByUri = collectMorphIssues(
       scripts,
       program.context,
       (base, override) => this.inheritDefaults(base, override),
       declared,
       program.morphs,
+      withdrawn,
     );
+    for (const { uri: scriptUri, from, to } of withdrawn) {
+      const list = program.diagnostics?.[scriptUri];
+      const doc = this.documents.get(scriptUri);
+      if (!list || !doc) continue;
+      const range = doc.range(from, to);
+      program.diagnostics![scriptUri] = list.filter(
+        (d) => !((typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range)),
+      );
+    }
     for (const [scriptUri, issues] of issuesByUri) {
       const doc = this.documents.get(scriptUri)!;
       for (const issue of issues) {
@@ -5311,10 +5621,8 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateMorphs", uri);
   }
 
-  validateWriteTargets(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateWriteTargets", uri);
-    const { named, classed } = layoutElementNames(program);
+  writeTargets(program: SparkProgram): WrittenTarget[] {
+    const found: WrittenTarget[] = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
@@ -5322,32 +5630,47 @@ export class SparkdownCompiler {
       tree.iterate({
         enter: (node) => {
           if (node.name !== "WriteTarget") return undefined;
-          const written = doc.read(node.from, node.to).trim();
-          const target = written.split("#")[0] ?? "";
-          const leaf = target.split(".").at(-1) ?? "";
-          if (!target || named.has(target)) return false;
-          const start = node.from + Math.max(0, doc.read(node.from, node.to).indexOf(written));
-          const declared = classed.get(target);
-          const match = declared ? undefined : closeMatch(target, named);
-          const hint = declared
-            ? ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`
-            : leaf !== target && named.has(leaf)
-              ? ` A write target is one element name, not a path; write to \`${leaf}\`.`
-              : match
-              ? ` Did you mean \`${match}\`?`
-              : " Name a layout element after it, such as `" + target + " { text }`.";
-          ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-            range: doc.range(start, start + written.length),
-            code: "write-target",
-            severity: DiagnosticSeverity.Warning,
-            message: {
-              kind: "markdown",
-              value: `No layout element is named \`${target}\`, so this line draws nothing.${hint}`,
-            },
-            source: LANGUAGE_NAME,
+          const text = doc.read(node.from, node.to);
+          const written = text.trim();
+          found.push({
+            scriptUri,
+            doc,
+            written,
+            target: written.split("#")[0] ?? "",
+            start: node.from + Math.max(0, text.indexOf(written)),
           });
           return false;
         },
+      });
+    }
+    return found;
+  }
+
+  validateWriteTargets(program: SparkProgram, targets: readonly WrittenTarget[] = this.writeTargets(program)) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateWriteTargets", uri);
+    const { named, classed } = layoutElementNames(program);
+    for (const { scriptUri, doc, written, target, start } of targets) {
+      const leaf = target.split(".").at(-1) ?? "";
+      if (!target || named.has(target)) continue;
+      const declared = classed.get(target);
+      const match = declared ? undefined : closeMatch(target, named);
+      const hint = declared
+        ? ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`
+        : leaf !== target && named.has(leaf)
+          ? ` A write target is one element name, not a path; write to \`${leaf}\`.`
+          : match
+          ? ` Did you mean \`${match}\`?`
+          : " Name a layout element after it, such as `" + target + " { text }`.";
+      ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+        range: doc.range(start, start + written.length),
+        code: "write-target",
+        severity: DiagnosticSeverity.Warning,
+        message: {
+          kind: "markdown",
+          value: `No layout element is named \`${target}\`, so this line draws nothing.${hint}`,
+        },
+        source: LANGUAGE_NAME,
       });
     }
     profile("end", this._profilerId, "validateWriteTargets", uri);
@@ -5454,6 +5777,56 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateShowingNames", uri);
   }
 
+  populateStyleImages(program: SparkProgram) {
+    const found = collectStyleImages(program.context?.["style"]);
+    const sparkle = program.sparkle;
+    const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
+    for (const name of inline) {
+      found[name] ??= {};
+    }
+    if (Object.keys(found).length > 0) {
+      program.styleImages = found;
+    } else {
+      delete program.styleImages;
+    }
+  }
+
+  validateStyleImages(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateStyleImages", uri);
+    let holders: ImageHolderEntry[] | undefined;
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = doc ? this.documents.tree(scriptUri) : undefined;
+      if (!doc || !tree) continue;
+      const read = (from: number, to: number) => doc.read(from, to);
+      tree.iterate({
+        enter: (node) => {
+          if (node.name !== "LuauStructBlockProperty") {
+            return undefined;
+          }
+          const prop = readStylePictureProp(node.node, read);
+          if (prop?.property !== "image") {
+            return false;
+          }
+          holders ??= imageHolders(program);
+          const known = holders;
+          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
+            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+              range: doc.range(prop.key.from, prop.key.to),
+              code: "style-image-holder",
+              severity: DiagnosticSeverity.Warning,
+              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+              source: LANGUAGE_NAME,
+            });
+          }
+          return false;
+        },
+      });
+    }
+    profile("end", this._profilerId, "validateStyleImages", uri);
+  }
+
   validateCueVariants(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateCueVariants", uri);
@@ -5554,6 +5927,84 @@ export class SparkdownCompiler {
       });
     }
     profile("end", this._profilerId, "validateStreamLayouts", uri);
+  }
+
+  validateSpeakerNames(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateSpeakerNames", uri);
+    const characters = program.context?.["character"] ?? {};
+    for (const unmatched of unmatchedSpeakers(program.sparkle, characters)) {
+      const span = propSpan(unmatched.prop);
+      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+      const doc = this.documents.get(span.file);
+      if (!doc) continue;
+      const at = doc.read(span.from, span.to).lastIndexOf(unmatched.name);
+      const from = at < 0 ? span.from : span.from + at;
+      const to = at < 0 ? span.to : from + unmatched.name.length;
+      ((program.diagnostics ??= {})[span.file] ??= []).push({
+        range: doc.range(from, to),
+        code: "speaker-name",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: `No character is named \`${unmatched.name}\`.` },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateSpeakerNames", uri);
+  }
+
+  validateEntryTemplates(program: SparkProgram, targets: readonly WrittenTarget[] = this.writeTargets(program)) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateEntryTemplates", uri);
+    const kinds = new Set(BUILT_IN_LINE_KINDS);
+    for (const { target } of targets) {
+      if (target) kinds.add(target);
+    }
+    for (const warning of entryTemplateWarnings(program.sparkle, kinds)) {
+      const span = propSpan(warning.at);
+      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+      const doc = this.documents.get(span.file);
+      if (!doc) continue;
+      ((program.diagnostics ??= {})[span.file] ??= []).push({
+        range: doc.range(span.from, span.to),
+        code: warning.code,
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: warning.message },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateEntryTemplates", uri);
+  }
+
+  validateVariantLayouts(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateVariantLayouts", uri);
+    const warnings: { uri: string; from: number; to: number; value: string }[] = [];
+    for (const claim of variantLayoutClaims(program.sparkle).values()) {
+      const listed = claim.layouts.map((name) => `\`${name}\``);
+      for (const limit of claim.limits) {
+        const span = variantLimitSpan(limit);
+        if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
+        warnings.push({
+          uri: span.file,
+          from: span.from,
+          to: span.to,
+          value: `\`${limit.variant}\` ${limit.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
+        });
+      }
+    }
+    warnings.sort((a, b) => a.uri.localeCompare(b.uri) || a.from - b.from);
+    for (const warning of warnings) {
+      const doc = this.documents.get(warning.uri);
+      if (!doc) continue;
+      ((program.diagnostics ??= {})[warning.uri] ??= []).push({
+        range: doc.range(warning.from, warning.to),
+        code: "variant-layouts",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: warning.value },
+        source: LANGUAGE_NAME,
+      });
+    }
+    profile("end", this._profilerId, "validateVariantLayouts", uri);
   }
 
   validateLints(program: SparkProgram) {
@@ -5799,7 +6250,7 @@ export class SparkdownCompiler {
       ...Object.keys(program.sceneLocations ?? {}),
       ...Object.keys(program.knotLocations ?? {}),
     );
-    for (const key of Object.keys(STDLIB)) names.push(key.split(".")[0]!);
+    for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
     return names.filter(isLuauName);
   }
 
@@ -6189,7 +6640,11 @@ export class SparkdownCompiler {
         ) {
           report(
             DiagnosticSeverity.Error,
-            clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
+            reference.otherKind.refusal
+              ? transitionWithoutUsingMessage(selector.name, reference.otherKind.refusal)
+              : reference.otherKind.beside !== undefined
+                ? transitionBesideUsingMessage(selector.name, reference.otherKind.beside)
+                : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
           );
         } else {
           const validDescription =

@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { durationShards } from "../../scripts/vitest-duration-shards.mjs";
 
 export default defineConfig({
   resolve: {
@@ -9,6 +10,7 @@ export default defineConfig({
     mainFields: ["module", "main"],
   },
   test: {
+    sequence: durationShards(),
     environment: "jsdom",
     include: ["test/**/*.{test,spec}.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/out/**"],
