@@ -536,7 +536,7 @@ export default class LayoutMotion {
     const shelves: Shelf[] = [];
     const pass = newPass();
     const visit = (parent: Element) => {
-      const shelf = changes && this.shelfOf(parent, changes, pass, root, view, placeless);
+      const shelf = changes && parent !== root && this.shelfOf(parent, changes, pass, root, view, placeless);
       if (shelf) {
         shelves.push(shelf);
       }

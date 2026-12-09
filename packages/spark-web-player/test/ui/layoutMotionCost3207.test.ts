@@ -538,3 +538,41 @@ test("an entry pushed sideways out of a clipping list's view does not stop the e
     await page.close();
   }
 }, 60_000);
+
+test("a long list measured as the root slides an entry the beat brings into view from where it was", async () => {
+  const page = await open();
+  try {
+    const result = await page.evaluate(() => {
+      const w = window as any;
+      const thread = document.querySelector<HTMLElement>(".thread")!;
+      const stream = document.querySelector<HTMLElement>(".stream")!;
+      for (let n = 1; n <= 40; n += 1) {
+        stream.append(w.bubble(n));
+      }
+      const bubbles = Array.from(stream.children) as HTMLElement[];
+      thread.scrollTop = thread.scrollHeight;
+      const entering = bubbles[34]!;
+      const before = entering.getBoundingClientRect().top;
+      const motion = new w.LayoutMotion();
+      const boxes = motion.measure(stream, () => true, undefined, { changed: new Set([bubbles[38], bubbles[39]]) });
+      bubbles[38]!.remove();
+      bubbles[39]!.remove();
+      thread.scrollTop = thread.scrollHeight;
+      const after = entering.getBoundingClientRect().top;
+      motion.play(boxes);
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      for (const callback of w.frames.splice(0)) {
+        callback(performance.now());
+      }
+      return { before, after, start: entering.getBoundingClientRect().top, viewTop: thread.getBoundingClientRect().top };
+    });
+    expect(result.before + 50, "entry 34 starts above the view").toBeLessThan(result.viewTop);
+    expect(result.after, "the beat brings entry 34 into view").toBeGreaterThanOrEqual(result.viewTop);
+    expect(Math.abs(result.start - result.before), `entry 34 starts at ${result.start} against ${result.before}`).toBeLessThan(0.6);
+  } finally {
+    await page.close();
+  }
+}, 60_000);

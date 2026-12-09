@@ -149,6 +149,30 @@ describe("the player's prediction of what a beat changes (I-3260)", () => {
     expect(page.changes([replaced]), "replaced by another element with its id").toBeUndefined();
   });
 
+  test("a beat whose sweep, pending clear or destroy takes away a style element leaves its changes unknown", () => {
+    const sweep = makePage();
+    const sheet = document.createElement("style");
+    (sheet as any).__sdId = "sheet";
+    sweep.overlay.append(sheet);
+    sweep.ui._passBegun = true;
+    sweep.ui._staleIds.add("sheet");
+    expect(sweep.changes([], { sweep: true }), "swept").toBeUndefined();
+    const clear = makePage();
+    const holder = document.createElement("div");
+    holder.append(document.createElement("style"));
+    clear.overlay.append(holder);
+    clear.ui._clearing.add(holder);
+    expect(clear.changes([]), "cleared with a sheet inside").toBeUndefined();
+    const destroy = makePage();
+    const wrapper = document.createElement("div");
+    (wrapper as any).__sdId = "wrapper";
+    wrapper.append(document.createElement("style"));
+    destroy.overlay.append(wrapper);
+    expect(destroy.changes([DestroyElementMessage.type.request({ element: "wrapper" } as any) as IMessage]), "destroyed with a sheet inside").toBeUndefined();
+    destroy.ui._elements.set("wrapper", wrapper);
+    expect(destroy.changes([create("wrapper", "list")]), "created again as the same kind of element").toBeDefined();
+  });
+
   test("predicting a beat's changes leaves the player's element lookup as it was", () => {
     const page = makePage();
     const move = UpdateElementMessage.type.request({ element: "e7", attributes: { "data-latest": "" } } as any) as IMessage;

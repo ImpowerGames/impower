@@ -1915,6 +1915,8 @@ export default class UIManager extends Manager {
     const points = new Map<Element, Element | null>();
     const insert = (parent: Element, at: Element | null) => add(at ?? parent.lastElementChild ?? parent);
     let showing = overlay?.__sdShowing;
+    const sheets = (el: Element | null | undefined) =>
+      el != null && (el.tagName === "STYLE" || el.querySelector("style") != null);
     for (const op of ops) {
       const msg = op as RequestMessage;
       const p = (msg.params ?? {}) as any;
@@ -1927,14 +1929,15 @@ export default class UIManager extends Manager {
           Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
         ) {
           const element = peek(p.element);
-          if (element?.tagName === "STYLE") {
+          if (element?.tagName === "STYLE" || (p.content != undefined && sheets(element))) {
             return undefined;
           }
           add(element);
         }
       } else if (CreateElementMessage.type.isRequest(msg)) {
         const existing = p.element ? this._elements.get(p.element) : undefined;
-        if (String(p.type).toLowerCase() === "style" || existing?.tagName === "STYLE") {
+        const type = String(p.type).toLowerCase();
+        if (type === "style" || existing?.tagName === "STYLE" || (existing && existing.tagName.toLowerCase() !== type && sheets(existing))) {
           return undefined;
         }
         add(existing);
@@ -1958,7 +1961,7 @@ export default class UIManager extends Manager {
         }
       } else if (DestroyElementMessage.type.isRequest(msg)) {
         const element = peek(p.element);
-        if (element?.tagName === "STYLE") {
+        if (sheets(element)) {
           return undefined;
         }
         add(element);
@@ -1983,11 +1986,18 @@ export default class UIManager extends Manager {
       }
     }
     for (const el of this._clearing) {
+      if (sheets(el)) {
+        return undefined;
+      }
       add(el);
     }
     if (params.sweep && this._passBegun) {
       for (const id of this._staleIds) {
-        add(peek(id));
+        const element = peek(id);
+        if (sheets(element)) {
+          return undefined;
+        }
+        add(element);
       }
       this._staleImageTargets.forEach(add);
       this._staleTextTargets.forEach(add);
