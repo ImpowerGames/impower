@@ -19,9 +19,18 @@ const NOT_STORY_TEXT = nodeNameSet([
 
 const KEYWORDS = new Set(["match", "plural"]);
 
-const STRUCK = /Strikethrough(?:_|$)|SpanText(?:_c\d+)?$/;
+const STRUCK_SPANS = nodeNameSet([
+  "Strikethrough",
+  "ChoiceStartStrikethrough",
+  "ChoiceOnlyStrikethrough",
+  "ChoiceInnerStrikethrough",
+  "ArmStrikethrough",
+  "GluedArmStrikethrough",
+]);
 
-const CHOICE_TEXT_RUN = /^Choice(?:Start|Only|Inner)TextContent(?:_c\d+)?$/;
+const TEXT_UNITS = nodeNameSet(["Word", "Space", "Punctuation", "SpanOpenMark", "SpanCloseMark", "Glue"]);
+
+const CHOICE_TEXT_RUNS = nodeNameSet(["ChoiceStartTextContent", "ChoiceOnlyTextContent", "ChoiceInnerTextContent"]);
 
 function isMark(node: SyntaxNode | null, mark: string, ctx: LowerContext): boolean {
   return node?.name === "Punctuation" && ctx.read(node.from, node.to) === mark;
@@ -50,18 +59,25 @@ function skipSpaces(node: SyntaxNode | null, forward: boolean, ctx: LowerContext
   return at;
 }
 
+function textUnits(container: SyntaxNode, nodes: SyntaxNode[]): void {
+  for (let child = container.firstChild; child; child = child.nextSibling) {
+    if (TEXT_UNITS.has(child.name) || !child.firstChild) nodes.push(child);
+    else textUnits(child, nodes);
+  }
+}
+
 function textAfter(keyword: SyntaxNode): SyntaxNode[] {
   const nodes: SyntaxNode[] = [];
   const take = (first: SyntaxNode | null) => {
     for (let at = first; at; at = at.nextSibling) {
-      if (STRUCK.test(at.name)) take(at.firstChild);
+      if (STRUCK_SPANS.has(at.name) || CHOICE_TEXT_RUNS.has(at.name)) textUnits(at, nodes);
       else nodes.push(at);
     }
   };
   take(keyword.nextSibling);
-  for (let parent = keyword.parent; parent && CHOICE_TEXT_RUN.test(parent.name); parent = parent.parent) {
-    take(parent.nextSibling);
-  }
+  let run = keyword.parent;
+  while (run && !CHOICE_TEXT_RUNS.has(run.name)) run = run.parent;
+  if (run) take(run.nextSibling);
   return nodes;
 }
 

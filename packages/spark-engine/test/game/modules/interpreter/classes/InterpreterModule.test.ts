@@ -398,6 +398,17 @@ describe("InterpreterModule text tags", () => {
         ]);
       });
     }
+    it("keeps both decorations when one of them is opened again inside the other", () => {
+      const open = (tag: string) => tagCode(tag);
+      const close = (tag: string) => tagCode(`/${tag}`);
+      expect(looks(`${open("u")}${open("s")}${open("u")}word${close("u")}${close("s")}${close("u")}`)).toEqual([
+        { text: "word", style: { "text-decoration-line": "underline line-through" } },
+      ]);
+      expect(looks(`${open("s")}${open("u")}${open("s")}word${close("s")}${close("u")}${close("s")}`)).toEqual([
+        { text: "word", style: { "text-decoration-line": "line-through underline" } },
+      ]);
+    });
+
     const values: [tag: string, value: string, style: Record<string, string>][] = [
       ["color", "red", { "text-color": "red" }],
       ["mark", "amber_60", { "background-color": "amber_60" }],

@@ -1,4 +1,4 @@
-import { tagMark, tagMarks } from "./shorthandTags";
+import { tagMarks } from "./shorthandTags";
 
 const SCAN_OPEN_POINT = 0xe000;
 const SCAN_CLOSE_POINT = 0xe001;
@@ -176,30 +176,62 @@ function writtenTokens(text: string, longest: number): WrittenToken[] {
 
 const PAIRED_MARK = null;
 
-function textBeside(tokens: WrittenToken[], from: number, step: 1 | -1, pair?: number): string | null | undefined {
+function shorthandMarks(tokens: WrittenToken[], open: OpenEntry[]): (string | undefined)[] {
+  const marks: (string | undefined)[] = [];
+  const stack = open.filter((entry) => !entry.raw).map((entry) => ({ name: entry.name, mark: entry.marks[0] }));
+  tokens.forEach((token, at) => {
+    if (token.kind !== "tag") return;
+    if (!token.content.startsWith("/")) {
+      const mark = tagMarks(token.content)?.marks[0];
+      stack.push({ name: tagName(token.content), mark });
+      marks[at] = mark;
+      return;
+    }
+    const name = tagName(token.content.slice(1));
+    const index = stack.findLastIndex((entry) => entry.name === name);
+    if (index >= 0) marks[at] = stack.splice(index, 1)[0]!.mark;
+  });
+  return marks;
+}
+
+function textBeside(
+  tokens: WrittenToken[],
+  marks: (string | undefined)[],
+  from: number,
+  step: 1 | -1,
+  pair?: number,
+): string | null | undefined {
   const at = from + step;
   if (at === pair) return PAIRED_MARK;
   if (at < 0 || at >= tokens.length) return undefined;
   const token = tokens[at]!;
   if (token.kind === "text") return token.text;
   if (token.kind === "value") return token.brace;
-  if (token.kind === "tag") return tagMark(tagName(token.content.replace(/^\//, ""))) ?? (step > 0 ? "<" : ">");
+  if (token.kind === "tag") return marks[at] ?? (step > 0 ? "<" : ">");
   return "`";
 }
 
-function readsBackAsSpan(tokens: WrittenToken[], open: number, close: number | undefined, marks: string): boolean {
-  const mark = marks[0]!;
+function readsBackAsSpan(
+  tokens: WrittenToken[],
+  marks: (string | undefined)[],
+  open: number,
+  close: number | undefined,
+  spanMarks: string,
+): boolean {
+  const mark = spanMarks[0]!;
   const outside = (character: string | null | undefined) =>
-    !character || !(WORD_CHARACTER.test(character) || character === mark || (mark === "-" && character === ">"));
+    !character || !(WORD_CHARACTER.test(character) || character === mark);
   const inside = (character: string | null | undefined) =>
     character === undefined || (character !== PAIRED_MARK && !/\s/.test(character) && character !== mark);
-  const first = textBeside(tokens, open, 1, close);
+  const first = textBeside(tokens, marks, open, 1, close);
+  const after = close === undefined ? undefined : textBeside(tokens, marks, close, 1);
   return (
-    outside(textBeside(tokens, open, -1)) &&
+    outside(textBeside(tokens, marks, open, -1)) &&
     inside(first) &&
     !(mark === "-" && first === ">") &&
     !(mark === "/" && first === "*") &&
-    (close === undefined || (inside(textBeside(tokens, close, -1, open)) && outside(textBeside(tokens, close, 1))))
+    (close === undefined ||
+      (inside(textBeside(tokens, marks, close, -1, open)) && outside(after) && !(mark === "-" && after === ">")))
   );
 }
 
@@ -212,10 +244,11 @@ export function writtenText(
   const tokens = writtenTokens(text, longest);
   const written = new Map<number, string>();
   const entries = open.map(readEntry);
+  const marks = shorthandMarks(tokens, entries);
   const settle = (entry: OpenEntry, close: number | undefined) => {
     if (entry.at === undefined || !entry.marks) return;
     const nested = entries.some((other) => other !== entry && !other.raw && other.marks[0] === entry.marks[0]);
-    if (nested || !readsBackAsSpan(tokens, entry.at, close, entry.marks)) entry.marks = "";
+    if (nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks)) entry.marks = "";
     written.set(entry.at, entry.marks || `<${entry.content}>`);
   };
   tokens.forEach((token, at) => {

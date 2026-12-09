@@ -25,10 +25,6 @@ export function markTags(mark: string): { open: string; close: string } | undefi
   };
 }
 
-export function tagMark(tag: string): string | undefined {
-  return SHORTHANDS.find((entry) => entry.tag === tag.toLowerCase())?.mark;
-}
-
 export function tagMarks(content: string): { tag: string; marks: string } | undefined {
   const [, tag, argument = ""] = /^([a-z]+)(?:=(.*))?$/.exec(content) ?? [];
   const shorthand = SHORTHANDS.find((entry) => entry.tag === tag);

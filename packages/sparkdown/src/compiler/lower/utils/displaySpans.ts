@@ -24,7 +24,7 @@ const SPAN_NODES: ReadonlySet<string> = nodeNameSet(
     `ChoiceStart${span}`,
     `ChoiceOnly${span}`,
     `ChoiceInner${span}`,
-    ...(span === "Raw" ? [] : [`Arm${span}`]),
+    ...(span === "Raw" ? [] : [`Arm${span}`, `GluedArm${span}`]),
   ]) as SparkdownNodeName[],
 );
 

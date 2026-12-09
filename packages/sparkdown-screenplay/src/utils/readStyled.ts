@@ -4,7 +4,7 @@ import {
   collectDisplaySpans,
   writeStyledRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
-import { SCAN_CLOSE, SCAN_OPEN, tagCode } from "../../../sparkdown/src/display/displayStyle";
+import { SCAN_CLOSE, SCAN_OPEN, readTagCode, tagCode } from "../../../sparkdown/src/display/displayStyle";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
 
@@ -18,6 +18,31 @@ export interface StyledReading {
   styled: string;
   at?: number[];
 }
+
+export const withOpenTagsClosed = (reading: StyledReading): StyledReading => {
+  const open: string[] = [];
+  for (let i = 0; i < reading.styled.length; ) {
+    const code = readTagCode(reading.styled, i);
+    if (!code) {
+      i += 1;
+      continue;
+    }
+    i = code.next;
+    if (!isPrintedTag(code.content)) continue;
+    const tag = readStoryTag(code.content);
+    const index = open.lastIndexOf(tag.name);
+    if (!tag.closes) open.push(tag.name);
+    else if (index >= 0) open.splice(index, 1);
+  }
+  if (open.length === 0) return reading;
+  const closes = open
+    .reverse()
+    .map((name) => tagCode(`/${name}`))
+    .join("");
+  return reading.at
+    ? { styled: reading.styled + closes, at: [...reading.at, ...new Array<number>(closes.length).fill(-1)] }
+    : { styled: reading.styled + closes };
+};
 
 interface OpenTag {
   name: string;

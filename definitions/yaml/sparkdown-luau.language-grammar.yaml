@@ -903,7 +903,7 @@ repository:
       - { include: "#LuauFunctionCallShorthand" }
       - { include: "#LuauInterpolatedStringExpression" }
       - { include: "#ArmTag" }
-      - { include: "#ArmInlineText" }
+      - { include: "#GluedArmInlineText" }
     end: (?=[|]|{{WS}}+{{ALTERNATOR_GLUE}})
 
   LuauSparkdownAlternatorArm:

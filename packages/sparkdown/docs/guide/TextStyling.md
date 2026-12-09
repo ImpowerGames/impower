@@ -28,7 +28,7 @@ end
 
 ## 23.2 Where a mark opens and closes
 
-A mark opens a span where no letter or digit stands right before it and a word or number, not a space, follows it. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine: `"*qualms*"`, `/Moonlight/.` and `_BANG_!` are all styled.
+A mark opens a span where no letter or digit stands right before it and the next character is neither a space nor another of the same mark. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine, inside the marks or outside them: `"*qualms*"`, `*"No money"*`, `/(softly)/`, `/Moonlight/.` and `_BANG_!` are all styled.
 
 These stay as plain text:
 

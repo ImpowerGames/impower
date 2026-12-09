@@ -292,6 +292,33 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await choiceReadings("Go .. cycle|*a|b .. now")).toEqual(both("Go .. cycle|[bold: a]|b .. now"));
   });
 
+  test("a span in a one-line alternator's arm closes before the arm's bar and the alternator's end, and a `..` there is text", async () => {
+    expect(await readings("cycle | a | *b end")).toEqual(both("cycle | a | [bold: b] end"));
+    expect(await readings("cycle | *a | b end")).toEqual(both("cycle | [bold: a] | b end"));
+    expect(await readings("cycle | *one .. two* | b end")).toEqual(both("cycle | [bold: one .. two] | b end"));
+  });
+
+  test("a one-line alternator whose last arm holds an unclosed span still ends at its `end`", () => {
+    const compiler = testCompiler();
+    const text = `${VALUES}scene start\n  cycle | a | *b end\n  Next line.\n  done\nend\n`;
+    compiler.configure({
+      files: [
+        { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" } as any,
+      ],
+    });
+    const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
+    const errors = Object.values(result.program.diagnostics ?? {})
+      .flat()
+      .filter((d: any) => d.severity === 1);
+    expect(errors).toEqual([]);
+    expect(testStory(result.program.chunks).ContinueMaximally()).toBe("a\nNext line.\n");
+  });
+
+  test("punctuation just inside the marks is the span's text", async () => {
+    expect(await readings('A *"No money"* b')).toEqual(both('A [bold: "No money"] b'));
+    expect(await readings("A /(softly)/ b")).toEqual(both("A [italic: (softly)] b"));
+  });
+
   test("a mark opens no span where nothing but whitespace or the span's end follows it", async () => {
     expect(await readings("A * b")).toEqual(both("A * b"));
     expect(await readings("A *")).toEqual(both("A *"));

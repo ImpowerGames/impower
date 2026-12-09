@@ -115,6 +115,16 @@ describe("the screenplay prints the title page as the grammar reads it", () => {
   });
 });
 
+describe("the screenplay prints a glued alternator's arms", () => {
+  const printedAction = (line: string) =>
+    show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "action")));
+
+  test("a tag opened in an arm ends with its arm, as a span in an arm does", () => {
+    expect(printedAction("A .. cycle|<b>one|two .. end")).toBe(printedAction("A .. cycle|*one|two .. end"));
+    expect(printedAction("A .. cycle|<b>one|two .. end")).not.toBe(printedAction("A .. cycle|one|two .. end"));
+  });
+});
+
 describe("the screenplay prints choice text as the grammar reads it", () => {
   test.each(CHOICE_CORPUS)("%s", (text) => {
     const source = script(`choose\n    + ${text}\n      Done.\n  end`);

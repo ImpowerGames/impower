@@ -27,7 +27,7 @@ import {
 import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
-import { readStyled } from "../utils/readStyled";
+import { readStyled, withOpenTagsClosed } from "../utils/readStyled";
 import { isRootFunctionName } from "../utils/rootFunctionName";
 
 const COMPILER_FIELDS = new Set(["typecheck"]);
@@ -269,7 +269,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       const trimmed = trimRanges(ranges, raw.length - raw.trimStart().length, raw.length - raw.trimEnd().length);
       source.push(...trimmed);
       return {
-        reading: { text, ...trimReading(readStyled(arm, read, isArmUnprinted, undefined, positions)) },
+        reading: { text, ...trimReading(withOpenTagsClosed(readStyled(arm, read, isArmUnprinted, undefined, positions))) },
         ranges: trimmed,
       };
     };

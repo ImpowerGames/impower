@@ -122,6 +122,9 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
     ["A <i=1>x</i>y now.", "A <i=1>x</i>y now."],
     ["A *a <b=1>b</b> c* d.", "A *a <b=1>b</b> c* d."],
     ["A <b=2>open to the end", "A **open to the end"],
+    ["A <color=red>-word-</color> here.", "A <color=red>-word-</color> here."],
+    ["A /<b>word</b>/ here.", "A /<b>word</b>/ here."],
+    ["A *<b>word</b>* here.", "A *<b>word</b>* here."],
     ["A <b=1> open to the end", "A <b=1> open to the end"],
   ])("a tag in a mark's form is written as its marks only where they read back as its span: %s", (body, written) => {
     expect(texts(body).map((s) => writtenText(s))).toContain(written);

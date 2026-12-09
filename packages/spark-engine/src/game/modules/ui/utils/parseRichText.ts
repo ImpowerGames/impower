@@ -43,10 +43,11 @@ export function mergeStyles(
   for (const style of styles) {
     for (const [key, value] of Object.entries(style)) {
       const before = merged[key];
-      merged[key] =
-        before && JOINED_STYLES.has(key) && !before.split(" ").includes(value)
-          ? `${before} ${value}`
-          : value;
+      if (!before || !JOINED_STYLES.has(key)) {
+        merged[key] = value;
+      } else if (!before.split(" ").includes(value)) {
+        merged[key] = `${before} ${value}`;
+      }
     }
   }
   return merged;
