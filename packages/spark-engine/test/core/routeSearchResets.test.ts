@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { planRoute } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import { planRouteFallback } from "@impower/sparkdown/src/compiler/utils/planRouteFallback";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
@@ -200,6 +201,64 @@ describe("route search resets (#650)", () => {
     expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
     const run = game.vm.run();
     expect(run.stop.kind === "beat" && run.stop.beat.text.trim()).toBe("First line here.");
+  });
+});
+
+const CONDITION = `store a = true
+
+scene start
+  if a then
+    Took true.
+  else
+    Took false.
+  end
+end
+`;
+
+const queueFalseVerdict = (vm: Game["vm"]) => {
+  expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+  const paused = vm.run({ stopAtBeats: false, decisions: "pause" });
+  if (paused.stop.kind !== "decision") throw new Error(`stopped at ${paused.stop.kind}`);
+  vm.extendDecisions([{ kind: "condition", site: paused.stop.site, value: false }]);
+  vm.reset();
+};
+
+const firstLineOf = (vm: Game["vm"]) => {
+  expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+  const run = vm.run();
+  return run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind;
+};
+
+describe("a verdict queued before a search throws", () => {
+  test("outlives a reset of the VM", () => {
+    const game = newGame(compileSrc(CONDITION));
+    queueFalseVerdict(game.vm);
+    expect(firstLineOf(game.vm)).toBe("Took false.");
+  });
+
+  test.each([
+    ["the faithful search", planRoute],
+    ["the fallback search", planRouteFallback],
+  ] as const)("is gone after %s throws", (_name, planner) => {
+    const program = compileSrc(CONDITION);
+    const game = newGame(program);
+    game.setStartFrom({ file: URI, line: 4 });
+    const target = game.startAddress!;
+
+    expect(() =>
+      planner(game.vm, program.chunks!, "start", target, {
+        callerResetsStory: true,
+        start: {
+          key: "planted",
+          enter: (vm) => {
+            queueFalseVerdict(vm);
+            throw new Error("planted failure inside the search");
+          },
+        },
+      }),
+    ).toThrow("planted failure inside the search");
+
+    expect(firstLineOf(game.vm)).toBe("Took true.");
   });
 });
 
