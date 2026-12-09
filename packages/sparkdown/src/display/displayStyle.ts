@@ -134,7 +134,7 @@ interface OpenEntry {
   content?: string;
 }
 
-const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+const WORD_CHARACTER = /[0-9\p{L}]/u;
 
 const tagName = (content: string) => /^[^\s=]*/.exec(content)![0].toLowerCase();
 
@@ -251,8 +251,11 @@ function closesEarly(
     const token = tokens[at];
     return token?.kind === "text" && token.text === mark;
   };
+  let valueDepth = 0;
   for (let at = open + 1; at < close; at++) {
-    if (!isMark(at) || isMark(at - 1)) continue;
+    const token = tokens[at]!;
+    if (token.kind === "value") valueDepth = Math.max(0, valueDepth + (token.brace === "{" ? 1 : -1));
+    if (valueDepth > 0 || !isMark(at) || isMark(at - 1)) continue;
     let end = at;
     while (end < close && isMark(end)) end++;
     const before = textBeside(tokens, marks, at, -1, open);
@@ -261,7 +264,7 @@ function closesEarly(
       end - at === spanMarks.length &&
       typeof before === "string" &&
       !/\s/.test(before) &&
-      !(mark === "*" && before === "/") &&
+      !(mark === "*" && before === "/" && tokens[at - 1]?.kind === "text") &&
       !(following && (WORD_CHARACTER.test(following) || following === mark || (mark === "-" && following === ">")));
     if (closes) return true;
     at = end;
@@ -280,10 +283,10 @@ export function writtenText(
   const written = new Map<number, string>();
   const entries = open.map(readEntry);
   const marks = shorthandMarks(tokens, entries);
-  const settle = (entry: OpenEntry, close: number | undefined) => {
+  const settle = (entry: OpenEntry, close: number | undefined, overlaps = false) => {
     if (entry.at === undefined || !entry.marks) return;
     const nested = entries.some((other) => other !== entry && !other.raw && other.marks[0] === entry.marks[0]);
-    if (nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks, carried !== undefined)) {
+    if (overlaps || nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks, carried !== undefined)) {
       entry.marks = "";
       marks[entry.at] = undefined;
       if (close !== undefined) marks[close] = undefined;
@@ -301,7 +304,7 @@ export function writtenText(
       const name = tagName(token.content.slice(1));
       const index = entries.findLastIndex((entry) => !entry.raw && entry.name === name);
       const entry = index >= 0 ? entries[index] : undefined;
-      if (entry) settle(entry, at);
+      if (entry) settle(entry, at, entries.slice(index + 1).some((other) => other.marks));
       if (index >= 0) entries.splice(index, 1);
       written.set(at, entry?.marks || `<${token.content}>`);
     } else if (token.kind === "tag") {

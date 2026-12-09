@@ -41,6 +41,8 @@ const CHOICE_TEXT_RUNS = nodeNameSet([
 
 const CHOICE_DOTS = nodeNameSet(["ChoiceTextDots"]);
 
+const VALUE_MARKS = nodeNameSet(["SpanOpenMark", "SpanCloseMark", "ChoiceSpanMarkText"]);
+
 function isMark(node: SyntaxNode | null, mark: string, ctx: LowerContext): boolean {
   return node?.name === "Punctuation" && ctx.read(node.from, node.to) === mark;
 }
@@ -91,7 +93,7 @@ function textAfter(keyword: SyntaxNode): SyntaxNode[] {
 }
 
 function isValuePart(node: SyntaxNode, ctx: LowerContext): boolean {
-  if (node.name === "Word" || node.name === "SpanOpenMark" || node.name === "SpanCloseMark") return true;
+  if (node.name === "Word" || VALUE_MARKS.has(node.name)) return true;
   return node.name === "Punctuation" && !isSpace(node, ctx) && !isMark(node, "|", ctx);
 }
 

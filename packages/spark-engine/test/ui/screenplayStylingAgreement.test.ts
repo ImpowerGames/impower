@@ -141,6 +141,20 @@ describe("the screenplay prints a glued alternator's arms", () => {
     );
   });
 
+  test("a tag in a speaker's cue is not open in the dialogue's alternator", () => {
+    const printedDialogue = (line: string) =>
+      show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "dialogue_content")));
+    expect(printedDialogue("<b>ALICE: Hi .. cycle | one</b> | two .. after")).toBe(
+      printedDialogue("ALICE: Hi .. cycle | one | two .. after"),
+    );
+  });
+
+  test("a tag opened before a block comment that runs across lines is open again after an arm that closes it", () => {
+    expect(printedAction("A <b>First /* draft\n  note */ .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>First /* draft\n  note */ .. cycle | one | two .. after"),
+    );
+  });
+
   test("in choice text a tag opened before a suppression, a span or a comment is open again after an arm that closes it", () => {
     const printedChoice = (text: string) =>
       show(

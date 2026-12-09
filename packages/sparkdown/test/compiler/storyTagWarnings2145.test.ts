@@ -132,6 +132,11 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
     ["A <i=1>a/ b</i> here.", "A <i=1>a/ b</i> here."],
     ["A <b=1>5 * 6</b> here.", "A *5 * 6* here."],
     ["A *<b=1>word</b>* here.", "A *<b=1>word</b>* here."],
+    ["A <b=1><i=1>b</i>* c</b>", "A <b=1>/b/* c</b>"],
+    ["A <b=1><i=1>* b</b>", "A <b=1><i=1>* b</b>"],
+    ["A <b=1>x*²</b>", "A <b=1>x*²</b>"],
+    ["A <b=1>a <i=1>b</b> c</i>", "A <b=1>a /b</b> c/"],
+    ["A <b=1><i=1>a</b> b</i>", "A <b=1>/a</b> b/"],
     ["A /<b=1> word </b>/ here.", "A /<b=1> word </b>/ here."],
   ])("a tag in a mark's form is written as its marks only where they read back as its span: %s", (body, written) => {
     expect(texts(body).map((s) => writtenText(s))).toContain(written);

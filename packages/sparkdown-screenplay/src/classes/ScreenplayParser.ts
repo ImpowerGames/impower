@@ -297,11 +297,21 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     };
     const inserted = (text: string, anchor: number): Reading =>
       positions ? { text, styled: text, at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
+    const printedLineStartOf = (at: number): number => {
+      let start = script.lastIndexOf("\n", at - 1) + 1;
+      for (let comment: SyntaxNode | null = tree.resolveInner(start, 1); comment; comment = comment.parent) {
+        if (comment.name !== "SparkdownBlockComment" || comment.from >= start) continue;
+        start = printedLineStartOf(comment.from);
+        break;
+      }
+      return start;
+    };
     const readGlued = (block: SyntaxNode, source: number[]): Reading => {
       const arms: { arm?: { reading: Reading; ranges: number[] }; read: boolean }[] = [];
       const content = block.getChild(`${block.name}_content`);
-      const lineStart = script.lastIndexOf("\n", block.from - 1) + 1;
-      const before = openTagsBefore(tree, lineStart, block.from, read, (node) => GLUED_ALTERNATOR_BLOCKS.has(node.name));
+      const before = openTagsBefore(tree, printedLineStartOf(block.from), block.from, read, (node) =>
+        GLUED_ALTERNATOR_BLOCKS.has(node.name) || node.name === "DialogueCharacter",
+      );
       for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
         if (child.name === ALTERNATOR_SEPARATOR) {
           arms.push({ read: false });

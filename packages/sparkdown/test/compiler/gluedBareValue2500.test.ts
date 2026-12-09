@@ -175,6 +175,12 @@ describe("a glued match or plural with a bare value is reported, asking for brac
     ["  + Pick .. plural x|one=a|other=b .. *now*", "x"],
     ["  + Pick .. plural -1|one=a|other=b .. *now*", "-1"],
     ["  + Pick *.. plural -1|one=a|other=b .. now*", "-1"],
+    ["  + Pick .. match my_mood|happy=a|other=b .. now", "my_mood"],
+    ["  + Pick .. plural 1_000|one=a|other=b .. now", "1_000"],
+    ["  + Pick .. plural n-1|one=a|other=b .. now", "n-1"],
+    ["  + Pick .. plural n*2|one=a|other=b .. now", "n*2"],
+    ["  + Pick .. plural n/2|one=a|other=b .. now", "n/2"],
+    ["  + Pick .. plural n^2|one=a|other=b .. now", "n^2"],
   ])("a bare value in a choice is reported: %s", (line, marked) => {
     const text = scene("choose", line, "    Done.", "end");
     expect(bracketDiagnostics(text).map((d) => d.marked)).toEqual([marked]);

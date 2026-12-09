@@ -4919,7 +4919,6 @@ repository:
       - { include: "#SparkdownBlockCommentOnLine" }
       - { include: "#Escape" }
       - { include: "#InlineLogic" }
-      - { include: "#Glue" }
       - { include: "#TextCommand" }
 
   SpanRest:
