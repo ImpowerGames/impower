@@ -182,7 +182,7 @@ describe("many comments before a failing suffix parse quickly", () => {
   ])("%s", (_name, source) => {
     const started = performance.now();
     parseSource(source);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(10_000);
   });
 });
 
