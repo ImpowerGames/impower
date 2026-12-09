@@ -136,6 +136,10 @@ const CLOCK = script(
   '  return os.date("%Y-%m-%d %H:%M:%S"), os.date("!%H:%M"), os.time(), os.clock(), fields.hour, fields.isdst',
   "end",
   "",
+  "function zoned()",
+  '  return os.date("%H:%M", 0)',
+  "end",
+  "",
   "function shout(text)",
   "  log(text)",
   "end",
@@ -165,7 +169,7 @@ describe("the host's clock, offset and log", () => {
     const expected = {
       ok: true,
       values: ["2026-05-20 23:30:45", "14:30", 1_779_287_445, 12.5, 23, false],
-      ambientReads: 5,
+      ambientReads: 7,
     };
     expect(stampIn("America/New_York")).toMatchObject(expected);
     expect(stampIn("Asia/Kolkata")).toMatchObject(expected);
@@ -181,6 +185,13 @@ describe("the host's clock, offset and log", () => {
       ok: true,
       values: ["2026-05-20 16:30:45", "14:30", 1_779_287_445, 0, 16, true],
     });
+  });
+
+  test("os.date in local time at a given time counts its read of the host's time zone", () => {
+    const zoned = (offset: number): unknown =>
+      vmOf(CLOCK, {}, fixedHost({ localOffset: () => offset })).vm.call("zoned", []);
+    expect(zoned(9 * 3600)).toMatchObject({ ok: true, values: ["09:00"], ambientReads: 1 });
+    expect(zoned(-5 * 3600)).toMatchObject({ ok: true, values: ["19:00"], ambientReads: 1 });
   });
 
   test("log writes to the host", () => {

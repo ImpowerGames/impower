@@ -860,7 +860,7 @@ function dateFieldsAt(unixTime: number, isdst: boolean): DateFields {
 }
 
 function getDateFieldsLocal(context: VmContext, unixTime: number): DateFields {
-  const offset = context.host.localOffset(unixTime);
+  const offset = context.localOffset(unixTime);
   const local = dateFieldsAt(unixTime + offset, false);
   const yearStart = daysFromCivil(local.year, 1, 1) * SECONDS_PER_DAY - offset;
   return { ...local, isdst: offset > context.host.localOffset(yearStart) };

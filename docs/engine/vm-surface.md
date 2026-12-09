@@ -248,7 +248,7 @@ The rest of the result:
 | `executed` | every address the run executed, in order |
 | `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known: when the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, by the run that settles it. What is held back is part of the story, so a snapshot holds it |
 | `draws` | how many times the run drew from the story's random generator |
-| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, and the identity `tostring` prints for a table or a function |
+| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function |
 
 A run on a `stopped` story returns `ended` and executes nothing. A run on a `choosing` story returns the menu again, or `chose` when a menu verdict is now waiting at its site. Both answer so whatever limits the run was given, since no instruction is executed.
 

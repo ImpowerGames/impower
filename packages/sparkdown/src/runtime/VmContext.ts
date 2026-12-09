@@ -60,4 +60,9 @@ export class VmContext {
     this.ambientReads += 1;
     return this.host.clock();
   }
+
+  localOffset(unixTime: number): number {
+    this.ambientReads += 1;
+    return this.host.localOffset(unixTime);
+  }
 }

@@ -807,7 +807,7 @@ export class Game<T extends M = {}> {
     this._version = options.version ?? "";
     this._saveHistory = options.saveHistory ?? 16;
     this._rewindBeats = options.rewindBeats ?? 128;
-    this._host = this.storyHost(options.progress);
+    this._host = this.storyHost(options.progress, options.log);
     this._program = this.updateProgram(options.program);
 
     this._connection = new Connection({
@@ -1227,9 +1227,12 @@ export class Game<T extends M = {}> {
     }
   }
 
-  protected storyHost(progress: SystemConfiguration["progress"]): Host {
+  protected storyHost(
+    progress: SystemConfiguration["progress"],
+    log: SystemConfiguration["log"],
+  ): Host {
     return {
-      log: (_level, text) => this.log(text, "info"),
+      log: (_level, text) => log?.(text, "info"),
       unixTime: () => Date.now() / 1000,
       clock: () => performance.now() / 1000,
       localOffset: (unixTime) =>
