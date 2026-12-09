@@ -3627,6 +3627,7 @@ export class Game<T extends M = {}> {
     this.resetExecutionBudget();
 
     this.clearVariableReferences();
+    this._coordinator?.endTurn();
     this.dropCoordinator();
     let done = false;
     const outer = !this._stepping;
