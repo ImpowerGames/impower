@@ -51,7 +51,7 @@ export interface CaseSource {
 
 export const CORPUS_HOST: Host = {
   log: () => {},
-  unixTime: () => 0,
+  unixTime: () => 1_779_148_800,
   clock: () => 0,
   localOffset: () => 0,
   progress: () => {},

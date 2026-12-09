@@ -77,7 +77,7 @@ A runner performs the steps in order on one VM and compares each record.
 
 An operation that declines does not fail a case. Its record says that it declined and why, and that record is compared like any other.
 
-The VM is constructed with a host that gives the same answers on every machine: `unixTime()`, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing.
+The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
 
 A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined.
 

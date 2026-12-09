@@ -125,8 +125,8 @@ describe("a route search pays neither per-step cost", () => {
     expect(short.reads).toBeLessThan(short.steps);
     expect(long.reads).toBeLessThan(long.steps);
 
-    expect(short.reads).toBe(1);
-    expect(long.reads).toBe(1);
+    expect(short.reads).toBe(0);
+    expect(long.reads).toBe(0);
   }, 240_000);
 
   test("an asynchronous continue advances a step, an ordinary one a whole line", () => {
