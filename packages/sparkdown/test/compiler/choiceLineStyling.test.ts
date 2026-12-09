@@ -134,8 +134,8 @@ describe("a span in choice text closes at its region's end, a suppression bracke
   test("the label and the output write the span closed at the bracket, and a mark after it is text", () => {
     expect(choiceOutcome("Cross *far [away] now* x")).toEqual({
       errors: [],
-      labels: ["Cross *far* away"],
-      chosen: "Cross *far* now* x\nBody.\n",
+      labels: ["Cross <b=1>far</b> away"],
+      chosen: "Cross <b=1>far</b> now* x\nBody.\n",
     });
   });
 });

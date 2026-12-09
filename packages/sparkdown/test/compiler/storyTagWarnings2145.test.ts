@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { scanned, tagCode, writtenText } from "../../src/display/displayStyle";
+import { writtenText } from "../../src/display/displayStyle";
+import { flowListings } from "../programListing";
 
 const URI = "inmemory:///main.sd";
 
@@ -111,42 +112,64 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
     expect(strings.filter((s) => s.includes("<b>"))).toEqual([]);
     expect(strings.map((s) => writtenText(s))).toContain("A <b>word</b> here.");
   });
+});
+
+describe("written text writes every tag as a tag and compiles back to the same program (#3274)", () => {
+  const scriptOf = (line: string) =>
+    line.startsWith("+ ") ? `scene main\n  choose\n    ${line}\n      Done.\n  end\nend\n` : `scene main\n  ${line}\nend\n`;
+  const compiled = (line: string) => {
+    const program = compile(scriptOf(line));
+    return {
+      strings: [...(program.chunks?.table.strings ?? [])],
+      listing: [...flowListings(program.chunks)],
+    };
+  };
 
   test.each([
-    ["A *word* here.", "A *word* here."],
-    ["A <b=1>word</b> here.", "A *word* here."],
-    ["A <b=1>word</B> here.", "A *word* here."],
-    ["A <s>word</S> and <align=center>more</ALIGN>.", "A -word- and ^more^."],
+    ["A *word* here.", "A <b=1>word</b> here."],
+    ["A **word** and /it/ and _under_ here.", "A <b=2>word</b> and <i=1>it</i> and <u=1>under</u> here."],
+    ["A ~~wave~~ and ::shake:: and -s- and ^c^", "A <wavy=1>wave</wavy> and <shaky=1>shake</shaky> and <s>s</s> and <align=center>c</align>"],
+    ["A **open to the end", "A <b=2>open to the end</b>"],
+    ["A <b=1>word</b> here.", "A <b=1>word</b> here."],
     ["foo<s>bar</s>baz", "foo<s>bar</s>baz"],
-    ["A <b=1> hello </b> now.", "A <b=1> hello </b> now."],
-    ["A <i=1>x</i>y now.", "A <i=1>x</i>y now."],
-    ["A *a <b=1>b</b> c* d.", "A *a <b=1>b</b> c* d."],
-    ["A <b=2>open to the end", "A **open to the end"],
-    ["A <color=red>-word-</color> here.", "A <color=red>-word-</color> here."],
-    ["A /<b>word</b>/ here.", "A /<b>word</b>/ here."],
-    ["A *<b>word</b>* here.", "A *<b>word</b>* here."],
-    ["A <b=1> open to the end", "A <b=1> open to the end"],
-    ["A word <b=1>", "A word <b=1>"],
-    ["A <b=1>5* or more</b> here.", "A <b=1>5* or more</b> here."],
-    ["A <s>foo- bar</s> here.", "A <s>foo- bar</s> here."],
-    ["A <i=1>a/ b</i> here.", "A <i=1>a/ b</i> here."],
-    ["A <b=1>5 * 6</b> here.", "A *5 * 6* here."],
-    ["A *<b=1>word</b>* here.", "A *<b=1>word</b>* here."],
-    ["A <b=1><i=1>b</i>* c</b>", "A <b=1>/b/* c</b>"],
-    ["A <b=1><i=1>* b</b>", "A <b=1><i=1>* b</b>"],
-    ["A <b=1>x*²</b>", "A <b=1>x*²</b>"],
-    ["A <b=1>a <i=1>b</b> c</i>", "A <b=1>a /b</b> c/"],
-    ["A *hello \\* world* here.", "A *hello \\* world* here."],
-    ["A *hello `5*` world* here.", "A *hello `5*` world* here."],
+    ["A <color=red>-word-</color> here.", "A <color=red><s>word</s></color> here."],
+    ["A *hello \\* world* here.", "A <b=1>hello \\* world</b> here."],
+    ["A \\*b\\* c.", "A \\*b\\* c."],
     ["A <b=1>a\\/* b</b> here.", "A <b=1>a\\/* b</b> here."],
-    ["A <b=1><i=1>a</b> b</i>", "A <b=1>/a</b> b/"],
-    ["A /<b=1> word </b>/ here.", "A /<b=1> word </b>/ here."],
-  ])("a tag in a mark's form is written as its marks only where they read back as its span: %s", (body, written) => {
-    expect(texts(body).map((s) => writtenText(s))).toContain(written);
+    ["A *hello `5*` world* here.", "A <b=1>hello `5*` world</b> here."],
+    ["A <b=1>5* or more</b> here.", "A <b=1>5* or more</b> here."],
+    ["A <b=1>a <i=1>b</b> c</i>", "A <b=1>a <i=1>b</b> c</i>"],
+    ["A <b=1><i=1>a</b> b</i>", "A <b=1><i=1>a</b> b</i>"],
+    ["A *a <b=1>b</b> c* d.", "A <b=1>a <b=1>b</b> c</b> d."],
+    ["+ Go <b=1>a > b</b> now", "Go <b=1>a > b</b> now"],
+    ["+ A <b=1>a > b</b>", "A <b=1>a > b</b>"],
+    ["+ Go *a > b* now", "Go <b=1>a</b> > b* now"],
+  ])("%s", (line, written) => {
+    const program = compiled(line);
+    expect(program.strings.map((s) => writtenText(s))).toContain(written);
+    expect(compiled(line.startsWith("+ ") ? `+ ${written}` : written)).toEqual(program);
   });
 
-  test("an inserted value right after a run of marks is the value's text, not a closer", () => {
-    expect(writtenText(`A ${tagCode("b=1")}hello **${scanned("5* ")} world${tagCode("/b")}`)).toBe("A *hello **5*  world*");
+  test.each([
+    ["A *x {1+1}* y.", "A <b=1>x {1+1}</b> y.", ["A <b=1>x ", "</b> y."]],
+    ['A *hello {"5* "} world*', 'A <b=1>hello {"5* "} world</b>', ["A <b=1>hello ", " world</b>"]],
+    ['A **{"x"}** y', 'A <b=2>{"x"}</b> y', ["A <b=2>", "</b> y"]],
+    ['A *x*{"5"}* y', 'A <b=1>x</b>{"5"}* y', ["A <b=1>x</b>", "* y"]],
+    ["+ Go *a* [b] c", "+ Go <b=1>a</b> [b] c", ["Go <b=1>a</b> "]],
+  ])("%s, whose text is written in pieces", (line, written, pieces) => {
+    const program = compiled(line);
+    const texts = program.strings.map((s) => writtenText(s));
+    for (const piece of pieces) expect(texts).toContain(piece);
+    expect(compiled(written)).toEqual(program);
+  });
+
+  test.each([
+    ['A *hello **{"5* "} world*', ["A <b=1>hello **", " world</b>"]],
+    ["A *hello *x world*", ["A <b=1>hello *x world</b>"]],
+    ["A /a //b c/", ["A <i=1>a //b c</i>"]],
+  ])("a run of a span's own mark inside it is written as the text it is: %s", (line, pieces) => {
+    const texts = compiled(line).strings.map((s) => writtenText(s));
+    for (const piece of pieces) expect(texts).toContain(piece);
   });
 });
 

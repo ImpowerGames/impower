@@ -3,12 +3,12 @@
     "source": "store name = \"Nova\"\nscene start\n  The gate.\n  choose\n    + *Pay* the **toll**, {name}.\n      Paid.\n      done\n    + Climb _over_ [~~the~~ wall] ^now^\n      Climbed.\n      done\n  end\nend\n",
     "text": "",
     "choices": [
-      "*Pay* the **toll**, Nova.",
-      "Climb _over_ ~~the~~ wall"
+      "<b=1>Pay</b> the <b=2>toll</b>, Nova.",
+      "Climb <u=1>over</u> <wavy=1>the</wavy> wall"
     ],
     "chosen": 1,
     "remaining": [
-      "Climb _over_ ^now^\n",
+      "Climb <u=1>over</u> <align=center>now</align>\n",
       "Climbed.\n",
       ""
     ],
@@ -18,11 +18,11 @@
     "source": "scene start\n  The gate.\n  choose\n    + *Go* now # tag\n      Gone.\n      done\n  end\nend\n",
     "text": "",
     "choices": [
-      "*Go* now"
+      "<b=1>Go</b> now"
     ],
     "chosen": 0,
     "remaining": [
-      "*Go* now\n",
+      "<b=1>Go</b> now\n",
       "Gone.\n",
       ""
     ],
@@ -32,11 +32,11 @@
     "source": "scene start\n  The gate.\n  choose\n    + Cross *far [away] now* x\n      Crossed.\n      done\n  end\nend\n",
     "text": "",
     "choices": [
-      "Cross *far* away"
+      "Cross <b=1>far</b> away"
     ],
     "chosen": 0,
     "remaining": [
-      "Cross *far* now* x\n",
+      "Cross <b=1>far</b> now* x\n",
       "Crossed.\n",
       ""
     ],

@@ -644,7 +644,7 @@ describe("the beats of a save loaded into a release that differs", () => {
       scene(["P1.", "P2.", "P3.", "Line *a//c*.", "Line *a//b*.", "End."]),
       3,
       { flow: "start", entry: 4 },
-      ["Line *a//b*.", "End."],
+      ["Line <b=1>a//b</b>.", "End."],
     );
   });
 

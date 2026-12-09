@@ -135,14 +135,14 @@ describe("lowerer synthesis: display() from authored prose", () => {
     };
   };
 
-  test("a styled span rides the table as a run with its marks, and the text reads as written", () => {
+  test("a styled span rides the table as a run with its marks, and the text writes it as its tag", () => {
     expect(runsOf("This is **bold** here.")).toEqual({
       runs: [
         { text: "This is " },
         { text: "bold", marks: ["**"] },
         { text: " here." },
       ],
-      text: "This is **bold** here.",
+      text: "This is <b=2>bold</b> here.",
     });
   });
 
@@ -169,11 +169,11 @@ describe("lowerer synthesis: display() from authored prose", () => {
     ]);
   });
 
-  test("a mark of any length rides whole and is written back whole", () => {
+  test("a mark of any length rides whole and is written as its tag's strength", () => {
     const mark = "_".repeat(40);
     expect(runsOf(`A ${mark}long${mark} B`)).toEqual({
       runs: [{ text: "A " }, { text: "long", marks: [mark] }, { text: " B" }],
-      text: `A ${mark}long${mark} B`,
+      text: "A <u=40>long</u> B",
     });
   });
 
@@ -189,7 +189,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
         { text: " away", marks: ["*"] },
         { text: " now" },
       ],
-      text: "*far a* b away* now",
+      text: "<b=1>far a* b away</b> now",
     });
   });
 

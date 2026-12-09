@@ -180,7 +180,7 @@ const ESCAPED_OPENER_LINES = [
   ["inner text", "+ Go [a] b \\/* c */ d", "Go a"],
   ["a text command, before an arrow it does not hide", "+ Go <wait \\/* -> next */ b> now", "Go <wait /*"],
   ["an audio command, before an arrow it does not hide", "+ Go ((a \\/* -> next */ b)) now", "Go ((a /*"],
-  ["a styled span", "+ Go *far \\/* c */ away* now", "Go *far /* c */ away* now"],
+  ["a styled span", "+ Go *far \\/* c */ away* now", "Go <b=1>far /</b> c <b=1>/ away</b> now"],
   ["a line comment opener", "+ Go \\// c -> next", "Go // c"],
   ["an interpolation left unclosed", "+ Go {x \\/* c */ now", "Go true"],
   ["an interpolation left unclosed, before a comment it would run on", "+ Go {x \\/* c now", "Go true"],
@@ -195,8 +195,8 @@ const RAW_LINES = [
 ] as const;
 
 const BOLD_ITALIC_LINES = [
-  ["an interpolation read as a unit elsewhere", "+ Go */a/ {#{{{{1}}}}} b* now", "Go */a/ 1 b* now", "meta.template.expression.luau", /[{}]/],
-  ["a block comment", "+ Go */a/ /* c */ b* now", "Go */a/ b* now", "comment.block.sd", /\/\*|\*\//],
+  ["an interpolation read as a unit elsewhere", "+ Go */a/ {#{{{{1}}}}} b* now", "Go <b=1><i=1>a</i> 1 b</b> now", "meta.template.expression.luau", /[{}]/],
+  ["a block comment", "+ Go */a/ /* c */ b* now", "Go <b=1><i=1>a</i> b</b> now", "comment.block.sd", /\/\*|\*\//],
 ] as const;
 
 const HIGHLIGHTED_LINES = [
@@ -272,8 +272,8 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
   );
 
   test("F: the player renders the span across the interpolation", () => {
-    expect(outcome("+ Go *far {#{{{{1}}}}} away* now").choices).toEqual(["Go *far 1 away* now"]);
-    expect(outcome("+ Go *far {[[a]]} away* now").choices).toEqual(["Go *far a away* now"]);
+    expect(outcome("+ Go *far {#{{{{1}}}}} away* now").choices).toEqual(["Go <b=1>far 1 away</b> now"]);
+    expect(outcome("+ Go *far {[[a]]} away* now").choices).toEqual(["Go <b=1>far a away</b> now"]);
   });
 
   test.each(SPAN_MARKS)("F: a `%s` span reads across an interpolation read as a unit", async (mark, scope) => {

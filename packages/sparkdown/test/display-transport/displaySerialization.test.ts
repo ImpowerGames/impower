@@ -84,7 +84,7 @@ end
 
     const legacy = (value: unknown): unknown =>
       typeof value === "string"
-        ? writtenText(value)
+        ? writtenText(value).replaceAll("<b=1>", "*").replaceAll("</b>", "*")
         : Array.isArray(value)
           ? value.map(legacy)
           : value && typeof value === "object"
@@ -126,7 +126,7 @@ end
     );
 
     storyB.Continue();
-    expect(storyB.currentText?.trim()).toBe("B *two* there.");
+    expect(storyB.currentText?.trim()).toBe("B <b=1>two</b> there.");
     expect(styleRuns(storyB.currentStyledText?.trim() ?? "")).toEqual([
       { text: "B " },
       { text: "two", marks: ["*"] },
@@ -469,7 +469,7 @@ describe("a save made before style codes, by the runtime of that time", () => {
     loaded.loadSave(story.toSave());
     while (loaded.canContinue) loaded.Continue();
     expect(loaded.currentChoices.map((choice) => choice.styledText)).toEqual(styled);
-    expect(loaded.currentChoices.map((choice) => choice.text)).toEqual(["*Go* **now**"]);
+    expect(loaded.currentChoices.map((choice) => choice.text)).toEqual(["<b=1>Go</b> <b=2>now</b>"]);
   });
 
   test("migrating its output leaves the script's own table as the script wrote it", () => {
