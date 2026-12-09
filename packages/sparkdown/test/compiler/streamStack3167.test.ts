@@ -122,7 +122,7 @@ describe("the `stack` stream setting (I-3167)", () => {
   test("the guide's stacking example compiles, with only its undeclared speaker reported", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
-      .filter((code) => code.includes("stack = bottom"));
+      .filter((code) => code.includes("stack = bottom") && !code.includes("#add=after"));
     expect(examples).toHaveLength(1);
     const { program, found } = compiled(examples[0]!);
     expect(found.map(({ word, message }) => [word, message.split("\n")[0]!.startsWith("Cannot find character named")])).toEqual([

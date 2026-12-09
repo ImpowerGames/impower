@@ -110,7 +110,8 @@ describe("in Chromium, an `#add=after` entry with `layout` in its transition (I-
     send.frames.flatMap((frame) => {
       const reply = frame.entries.find((entry) => entry.text === REPLY);
       const maybe = frame.entries.find((entry) => entry.text === "maybe");
-      return reply && reply.visibility === "visible" && maybe?.visibility !== "visible" ? [reply] : [];
+      const waiting = !maybe || maybe.visibility !== "visible" || maybe.opacity === 0;
+      return reply && reply.visibility === "visible" && waiting ? [reply] : [];
     });
 
   test("the stream has no entry for the reply while it is the current line", () => {
