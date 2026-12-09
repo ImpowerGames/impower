@@ -355,8 +355,8 @@ for (const freeMb of [1024, 8192]) await check(`initial admission keeps the trut
         assert.equal(error.freeMb, 1024);
         assert.equal(error.requiredMb, 3072);
         assert.equal(error.holder, undefined);
-        assert.match(error.message, /below the 3072 MB base admission floor.*holders: none/);
-        assert.doesNotMatch(error.message, /Existing suite|12288 MB|queue position/);
+        assert.match(error.message, /below the 3072 MB base admission floor/);
+        assert.doesNotMatch(error.message, /Existing suite|12288 MB|queue position|holders:/);
         assert.equal(fs.existsSync(holder.file), false);
       } else {
         assert.equal(error.freeMb, 12288);
@@ -374,6 +374,70 @@ for (const freeMb of [1024, 8192]) await check(`initial admission keeps the trut
     clock.restore();
     if (!released) holder.release();
   }
+});
+
+await check("low memory observed before guard entry does not describe unobserved holders", async () => {
+  const root = path.join(scratch, "unobserved-live-holder"), config = options(root);
+  const holder = acquire("healthy peer", config), clock = boundaryClock(80, 0);
+  const bytes = fs.readFileSync(holder.file);
+  try {
+    await assert.rejects(acquireWaiting("unobserved holder", { ...config, waitMs: 80,
+      memory: () => { clock.expire(); return 1024; },
+      census: () => assert.fail("expiry before guard must skip census"),
+    }), error => {
+      assert.match(error.message, /Free memory 1024 MB is below the 3072 MB base admission floor/);
+      assert.doesNotMatch(error.message, /holders:|required for admission/);
+      return true;
+    });
+    assert.deepEqual(fs.readFileSync(holder.file), bytes);
+  } finally { clock.restore(); holder.release(); }
+});
+
+for (const freeMb of [8192, 1024]) await check(`a unit preserves a hard peer read failure at ${freeMb} MB`, async () => {
+  const root = path.join(scratch, `hard-peer-read-${freeMb}`), config = options(root);
+  const holder = acquire("unit owner", config), peer = acquire("unit peer", config);
+  const readFile = fs.readFileSync, bytes = readFile(peer.file), refused = fault("EIO");
+  const clock = boundaryClock(80, 0);
+  let censuses = 0;
+  fs.readFileSync = (file, ...args) => {
+    if (file === peer.file) {
+      if (freeMb === 1024) clock.expire();
+      throw refused;
+    }
+    return readFile(file, ...args);
+  };
+  try {
+    await assert.rejects(waitForUnit(holder, { ...config, deadline: clock.deadline,
+      memory: () => freeMb, census: () => { censuses++; return []; },
+    }), error => error === refused);
+    assert.equal(censuses, 0);
+    assert.deepEqual(readFile(peer.file), bytes);
+  } finally { fs.readFileSync = readFile; clock.restore(); peer.release(); holder.release(); }
+});
+
+for (const observation of ["read", "identity"]) await check(`a failed waiting-row ${observation} prevents a newcomer passing a live waiter`, async () => {
+  const root = path.join(scratch, `hard-queue-${observation}`);
+  fs.mkdirSync(root);
+  const file = path.join(root, "waiting-older.json"), older = { pid: 800001, start: "older" };
+  const bytes = JSON.stringify({ token: "older", owner: older, pool: "writer", run: "older",
+    arrivedAt: "2020-01-01T00:00:00Z" });
+  fs.writeFileSync(file, bytes);
+  const config = options(root), readFile = fs.readFileSync, refused = fault("EIO");
+  fs.readFileSync = (target, ...args) => {
+    if (target === file && observation === "read") throw refused;
+    return readFile(target, ...args);
+  };
+  try {
+    await assert.rejects(acquireWaiting("newcomer", { ...config, waitMs: 80,
+      identify: pid => {
+        if (pid !== older.pid) return config.identify(pid);
+        if (observation === "identity") throw refused;
+        return older;
+      },
+    }).then(reservation => { reservation.release(); }), error => error === refused);
+    assert.deepEqual(fs.readdirSync(root), ["waiting-older.json"]);
+    assert.equal(readFile(file, "utf8"), bytes);
+  } finally { fs.readFileSync = readFile; }
 });
 
 for (const purpose of ["release", "probe cleanup", "manual recovery"]) {
@@ -1613,24 +1677,45 @@ await check("exhausted ordinary publication retires its private file and keeps t
   } finally { fs.renameSync = rename; }
 }));
 
-for (const boundary of ["ownership", "marker"]) await check(`release stops new reconciliation reads after ${boundary} uses its deadline`, () => {
+for (const boundary of ["first stat", "token", "last stat", "pending stat", "marker"]) await check(`release stops new ownership and reconciliation reads after ${boundary} uses its deadline`, () => {
   const root = path.join(scratch, `release-observation-${boundary}`), config = options(root), holder = acquire("owner", config);
-  const marker = path.join(root, "last-admitted.json"), bytes = fs.readFileSync(holder.file);
-  const clock = boundaryClock(15000, 0), readFile = fs.readFileSync;
-  let reads = [], expired = false;
+  const marker = path.join(root, "last-admitted.json"), readFile = fs.readFileSync, lstat = fs.lstatSync, rename = fs.renameSync;
+  if (boundary === "pending stat") {
+    let published = false;
+    fs.renameSync = (from, to) => { const result = rename(from, to); if (to === holder.file) published = true; return result; };
+    fs.lstatSync = (file, ...args) => {
+      if (file === holder.file && published) throw fault("EIO");
+      return lstat(file, ...args);
+    };
+    try { assert.throws(() => holder.update({ phase: "reserved" }), /EIO/); }
+    finally { fs.lstatSync = lstat; fs.renameSync = rename; }
+  }
+  const bytes = readFile(holder.file), clock = boundaryClock(15000, 0);
+  const lateReads = [];
+  let expired = false, stats = 0;
+  const observed = (kind, file) => {
+    if (expired) lateReads.push([kind, file]);
+    if (kind === boundary) { expired = true; clock.expire(); }
+  };
+  fs.lstatSync = (file, ...args) => {
+    const value = lstat(file, ...args);
+    if (file === holder.file) {
+      stats++;
+      observed(stats === 1 ? boundary === "pending stat" ? "pending stat" : "first stat" : "last stat", file);
+    }
+    return value;
+  };
   fs.readFileSync = (file, ...args) => {
     const value = readFile(file, ...args);
-    if (file === holder.file || file === marker) {
-      if (expired) reads.push(file);
-      if (file === (boundary === "ownership" ? holder.file : marker)) { expired = true; clock.expire(); }
-    }
+    if (file === holder.file || file === marker) observed(file === marker ? "marker" : "token", file);
     return value;
   };
   try {
     assert.throws(() => holder.release(), /guard wait expired/);
-    assert.deepEqual(reads, []);
+    assert.equal(expired, true);
+    assert.deepEqual(lateReads, []);
     assert.deepEqual(readFile(holder.file), bytes);
-  } finally { fs.readFileSync = readFile; clock.restore(); holder.release(); }
+  } finally { fs.readFileSync = readFile; fs.lstatSync = lstat; clock.restore(); holder.release(); }
 });
 
 await check("probe cleanup stops ancestor observations and listing when inspection uses the deadline", () => {

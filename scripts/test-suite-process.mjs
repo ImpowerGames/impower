@@ -112,6 +112,11 @@ function readAdmissionRecord(file) {
   }
 }
 
+function observeAdmissionRecord(file, observe) {
+  try { return observe(() => readAdmissionRecord(file)); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+
 function unlinkOwned(file, identity) {
   const current = fs.lstatSync(file, { bigint: true });
   if (!sameFile(current, identity)) throw new Error(`Private reservation file ownership changed at ${file}; preserve it for inspection`);
@@ -122,14 +127,14 @@ const sameFile = (current, identity) => current.isFile() && identity?.isFile() &
   && current.ino === identity.ino && current.birthtimeNs === identity.birthtimeNs
   && (process.platform === "win32" || current.dev === identity.dev);
 
-function publishedIdentity(file, expected, token, deadline) {
+function publishedIdentity(file, expected, token, deadline, observe = observeImmediately) {
   const retry = cutoff(deadline);
   for (;;) {
     try {
-      const current = fs.lstatSync(file, { bigint: true });
+      const current = observe(() => fs.lstatSync(file, { bigint: true }));
       if (!current.isFile() || !expected?.isFile() || current.ino === 0n || current.ino !== expected.ino
-        || (process.platform !== "win32" && current.dev !== expected.dev) || read(file)?.token !== token
-        || !sameFile(fs.lstatSync(file, { bigint: true }), current)) throw new Error("Reservation ownership changed");
+        || (process.platform !== "win32" && current.dev !== expected.dev) || observe(() => read(file))?.token !== token
+        || !sameFile(observe(() => fs.lstatSync(file, { bigint: true })), current)) throw new Error("Reservation ownership changed");
       return current;
     } catch (error) {
       if (!transientFileError(error) || error.code === "ENOENT" || !waitForFileRetry(retry)) throw error;
@@ -717,7 +722,7 @@ function archiveReservation(root, record, options) {
 function scanReservations(root, slots, lookup, uptime, refuse, observe = observeImmediately) {
   const holders = [], interrupted = [];
   let pending;
-  partialObservation(() => {
+  const complete = partialObservation(() => {
     for (let index = 1; index <= slots; index++) {
       const file = slotFile(root, index);
       if (!observe(() => fs.existsSync(file))) continue;
@@ -730,6 +735,7 @@ function scanReservations(root, slots, lookup, uptime, refuse, observe = observe
       else throw refuse(slot, state);
       pending = undefined;
     }
+    return true;
   });
   if (holders.length) {
     const unproven = interrupted.find(({ record }) => record.version !== 2);
@@ -739,7 +745,7 @@ function scanReservations(root, slots, lookup, uptime, refuse, observe = observe
       catch { throw refuse(slot, "unknown"); }
     }
   }
-  return { holders, interrupted, pending };
+  return { holders, interrupted, pending, complete: complete === true };
 }
 
 function censusWithOwners(records, lookup, census, observe = observeImmediately) {
@@ -793,12 +799,7 @@ function waitingQueue(root, identify, holders, work, waiting) {
     for (const name of work.observe(() => fs.readdirSync(root))) {
       if (!waitingName.test(name)) continue;
       const file = path.join(root, name);
-      let row;
-      try { row = work.observe(() => read(file)); }
-      catch (error) {
-        if (error === observationExpired || error.code !== "ENOENT" && transientFileError(error)) throw error;
-        continue;
-      }
+      const row = observeAdmissionRecord(file, work.observe);
       if (typeof row?.token !== "string" || name !== `waiting-${row.token}.json` || !row.owner?.pid || !row.owner.start || !pools.includes(row.pool) || !Number.isFinite(Date.parse(row.arrivedAt))) continue;
       const samePath = waiting?.token === row.token;
       if (samePath && JSON.stringify(row) === JSON.stringify(waiting.row)) continue;
@@ -806,10 +807,7 @@ function waitingQueue(root, identify, holders, work, waiting) {
         if (!samePath && !work.expired()) { try { fs.unlinkSync(file); } catch {} }
         continue;
       }
-      let alive;
-      try { alive = same(row.owner, identify(row.owner.pid)); }
-      catch (error) { if (error === observationExpired) throw error; continue; }
-      if (alive) { rows.push(row); continue; }
+      if (same(row.owner, identify(row.owner.pid))) { rows.push(row); continue; }
       if (!samePath && !work.expired()) { try { fs.renameSync(file, path.join(root, `recovered-waiting-${row.token}.json`)); } catch {} }
     }
   });
@@ -860,7 +858,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const reconciledSlot = work.expired() ? reconciled?.slot : undefined;
     const observedAt = Date.now();
     const lookup = memoized(identify, observe);
-    const { holders, interrupted, pending } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
+    const { holders, interrupted, pending, complete } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
       Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${record.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(record, index, observedAt) }), observe);
     const foreign = censusWithOwners(holders.map(({ record }) => record), lookup, census, observe);
     if (interrupted.length && foreign?.length === 0) recoverInterrupted(root, interrupted, publication);
@@ -893,7 +891,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
           if (!error.admissionDeadlineExpired || error.reservationRetryUnsafe) throw error;
         }
       }
-      return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, requiredMb, position,
+      return Object.assign(new Error(message), { waitable, holders: summaries, holdersComplete: complete, holder: summaries[0], freeMb, requiredMb, position,
         queued: queueObserved ? candidates.length : null });
     };
     if (interrupted.length && foreign?.length) throw blocked("vitest processes", `Vitest processes still present: ${foreign.join(", ")}`);
@@ -901,7 +899,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
     if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
     if (poolHolders(pool) >= poolSlotLimit) throw blocked("pool slots", `The ${pool} pool holds its ${poolSlotLimit} slots`);
-    if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
+    if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB ${complete ? "required for admission" : "minimum observed for admission"}`);
     if (foreign?.length) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
     work.check(() => {
       const error = admissionExpiry();
@@ -944,15 +942,18 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
       }
     }
     removeWaitingRow(root, waiting);
-    const verifyOwned = (deadline) => {
+    const verifyOwned = (deadline, work) => {
+      const observe = work ? action => { work.check(); return action(); } : observeImmediately;
+      const matches = () => observe(() => stillOwned(file, fileIdentity))
+        && observe(() => read(file))?.token === record.token && observe(() => stillOwned(file, fileIdentity));
       if (pendingIdentity) {
-        try { fileIdentity = publishedIdentity(file, pendingIdentity, record.token, deadline); }
+        try { fileIdentity = publishedIdentity(file, pendingIdentity, record.token, deadline, observe); }
         catch (error) {
-          if (!stillOwned(file, fileIdentity) || read(file)?.token !== record.token || !stillOwned(file, fileIdentity)) throw error;
+          if (work?.expired() || !matches()) throw error;
         }
         pendingIdentity = undefined;
       }
-      if (!stillOwned(file, fileIdentity) || read(file).token !== record.token || !stillOwned(file, fileIdentity)) throw new Error("Reservation ownership changed");
+      if (!matches()) throw new Error("Reservation ownership changed");
     };
     const update = (values) => {
       const retry = cutoff(Date.now() + waitMs);
@@ -987,7 +988,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
         for (;;) {
           if (previousError) work.check(() => previousError);
           try {
-            verifyOwned(work.deadline);
+            verifyOwned(work.deadline, work);
             reconcileAdmission(root, { admissionRoot: root, deadline: work.deadline, work }, action => {
               checkCutoff();
               return action();
@@ -1065,8 +1066,11 @@ function expired(error, waitedMs, blockedError) {
   if (guardDetail) error = blockedError;
   const queue = error.position === null ? blockedError : error;
   const position = Number.isInteger(queue?.position) ? `queue position ${queue.position} of ${queue.queued}; ` : "";
+  const resourceDetail = error.waitable && error.holders
+    ? `: ${position}${error.holdersComplete ? "holders" : "observed holders"}: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (${error.requiredMb} MB ${error.holdersComplete ? "required for admission" : "minimum observed for admission"})`
+    : "";
   const message = `${error.message}; waited ${Math.round(waitedMs / 1000)} s`
-    + (error.waitable ? `: ${position}holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (${error.requiredMb} MB required for admission)` : "")
+    + resourceDetail
     + guardDetail
     + "; the Test Suite workflow on the pushed head is the route for the files that did not run";
   return Object.assign(new Error(message), error, { message });
@@ -1126,10 +1130,8 @@ export async function waitForUnit(reservation, { deadline, pollMs = 2000, census
         const observed = partialObservation(() => {
           for (const file of slotFiles(root, slots)) {
             if (file === reservation.file) continue;
-            try {
-              const record = observe(() => read(file));
-              if (reservationState(record, lookup, { uptime, observe }) === "running") records.push(record);
-            } catch (error) { if (error === observationExpired) throw error; }
+            const record = observeAdmissionRecord(file, observe);
+            if (record && reservationState(record, lookup, { uptime, observe }) === "running") records.push(record);
           }
           return censusWithOwners(records, lookup, census, observe);
         });
