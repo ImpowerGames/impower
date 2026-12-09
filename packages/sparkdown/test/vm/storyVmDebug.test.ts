@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Argument, ValueRef } from "../../src/vm";
+import { testCompiler, testVm } from "../engineUnderTest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const STORY = script(
@@ -205,5 +206,54 @@ describe("the story VM's debug operations over ProgramStory", () => {
     const helped = globals.get("helped")!;
     vm.reset(1);
     expect(helped.kind === "function" ? vm.functionName(helped.function) : "not a function").toBeNull();
+  });
+
+  test("names a function a run file declares after the file", () => {
+    const files = [
+      {
+        uri: "file:///C:/proj/main.sd",
+        text: script("store g = nil", "store s = nil", "store c = nil", "scene start", '  run "helper"', "  Line.", "  done", "end"),
+      },
+      {
+        uri: "file:///C:/proj/helper.luau",
+        text: script(
+          "function greet()",
+          "  return 1",
+          "end",
+          "local function inner()",
+          "  return 2",
+          "end",
+          "local k = 10",
+          "local function cap()",
+          "  return k",
+          "end",
+          "g = greet",
+          "s = inner",
+          "c = cap",
+        ),
+      },
+    ];
+    const compiler = testCompiler();
+    compiler.configure({
+      files: files.map((file) => ({
+        uri: file.uri,
+        type: "script",
+        name: file.uri.split("/").pop()!.replace(/\.[^.]+$/, ""),
+        ext: file.uri.endsWith(".luau") ? "luau" : "sd",
+        text: file.text,
+        version: 1,
+        languageId: "sparkdown",
+      })) as never,
+    });
+    const { vm } = testVm(compiler.compile({ textDocument: { uri: files[0]!.uri } }).program.chunks!);
+    vm.run();
+    const names = Object.fromEntries(
+      vm.variables({ kind: "globals" })!.flatMap((variable) =>
+        ["g", "s", "c"].includes(variable.name) && variable.value.kind === "function"
+          ? [[variable.name, vm.functionName(variable.value.function)]]
+          : [],
+      ),
+    );
+    expect(names).toEqual({ g: "helper.greet", s: "helper.inner", c: "helper.cap" });
   });
 });

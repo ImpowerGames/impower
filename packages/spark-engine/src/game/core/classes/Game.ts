@@ -4938,6 +4938,7 @@ export class Game<T extends M = {}> {
     const top = frames.at(-1);
     if (
       !top ||
+      frames.length !== 1 ||
       top.address !== null ||
       thread !== this.currentThread() ||
       this._vm.standing().at !== null
@@ -5082,7 +5083,7 @@ export class Game<T extends M = {}> {
     }
     const written = this._vm
       .entries(table)
-      ?.find((e) => String(e.key) === key)?.value;
+      ?.find((e) => e.key === entry.key)?.value;
     return this.refInfo(
       key,
       written ?? { kind: "value", value: null },
