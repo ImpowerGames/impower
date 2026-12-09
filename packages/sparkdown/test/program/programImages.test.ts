@@ -15,6 +15,7 @@ import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { countIdOf } from "../../src/program/ProgramSymbols";
 import { chunkId } from "../../src/program/ProgramChunk";
+import { testVm } from "../engineUnderTest";
 import { compileScript, programSession, rootChunks } from "./programHarness";
 
 const story = (text: string) =>
@@ -423,44 +424,30 @@ describe("a route search on the program engine", () => {
     "",
   ].join("\n");
 
-  it("forks images that are deltas, and expands the nodes the JSON round trip expands", () => {
+  it("forks snapshots that are deltas, restoring one for each node it expands", () => {
     const root = compileScript(BRANCHES).program.chunks!;
-    const search = (stateImages: boolean) => {
-      const story = new ProgramStory(root);
-      const before = { ...story.images.stats };
-      const nodes = faithfulBudget.nodes;
-      faithfulBudget.nodes = 0;
-      const plan = planRoute(story, "start", 2 ** 40, {
-        stateImages,
-        maxNodes: 2000,
-      });
+    const { vm } = testVm(root);
+    const before = { ...vm.story.images.stats };
+    const nodes = faithfulBudget.nodes;
+    faithfulBudget.nodes = 0;
+    let plan;
+    try {
+      plan = planRoute(vm, root, "start", 2 ** 40, { maxNodes: 2000 });
+    } finally {
       faithfulBudget.nodes = nodes;
-      const stats = story.images.stats;
-      return {
-        plan,
-        search: { ...lastSearchStats, errors: lastSearchStats.errors.length },
-        keyframes: stats.keyframes - before.keyframes,
-        deltas: stats.deltas - before.deltas,
-        globals: stats.globals - before.globals,
-        restores: stats.restores - before.restores,
-        wholeRestores: stats.wholeRestores - before.wholeRestores,
-        globalsInProgram: story.variablesState.globalEntries.size,
-      };
-    };
-    const json = search(false);
-    const images = search(true);
-    expect(json.plan).toBeNull();
-    expect(images.plan).toBeNull();
-    expect(json.search.endReason).toBe("exhausted");
-    expect(images.search).toEqual(json.search);
-    expect(json.search.nodesExpanded).toBeGreaterThan(5);
-    expect(json.search.forkSitesSkipped).toBeGreaterThan(0);
-    expect(json.keyframes + json.deltas).toBe(0);
-    expect(images.keyframes).toBe(2);
-    expect(images.deltas).toBeGreaterThan(5);
-    expect(images.globals - images.globalsInProgram).toBeLessThan(images.deltas);
-    expect(images.restores).toBe(images.search.nodesExpanded);
-    expect(images.wholeRestores).toBe(0);
+    }
+    const stats = vm.story.images.stats;
+    expect(plan).toBeNull();
+    expect(lastSearchStats.endReason).toBe("exhausted");
+    expect(lastSearchStats.nodesExpanded).toBeGreaterThan(5);
+    expect(lastSearchStats.forkSitesSkipped).toBeGreaterThan(0);
+    expect(stats.keyframes - before.keyframes).toBe(2);
+    expect(stats.deltas - before.deltas).toBeGreaterThan(5);
+    expect(
+      stats.globals - before.globals - vm.story.variablesState.globalEntries.size,
+    ).toBeLessThan(stats.deltas - before.deltas);
+    expect(stats.restores - before.restores).toBe(lastSearchStats.nodesExpanded);
+    expect(stats.wholeRestores - before.wholeRestores).toBe(0);
   });
 });
 

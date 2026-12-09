@@ -12,7 +12,7 @@ const plan = (source: string, line: number) => {
   return {
     fin,
     route: (to: number) =>
-      Game.planRoute(game.story, program as any, game.routeStartOf(fin), to),
+      Game.planRoute(game.vm, (program as any).chunks, game.routeStartOf(fin), to),
   };
 };
 

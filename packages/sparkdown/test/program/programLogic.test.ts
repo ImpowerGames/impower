@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRouteSimulator, planRoute } from "../../src/compiler/utils/planRoute";
+import { planRoute, routeVerdicts } from "../../src/compiler/utils/planRoute";
 import { Identifier } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { IncDecExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/IncDecExpression";
 import { MultipleConditionExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/MultipleConditionExpression";
@@ -30,6 +30,8 @@ import {
   type ProgramChunk,
 } from "../../src/program/ProgramChunk";
 import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
+import type { Verdict } from "../../src/vm";
+import { testVm } from "../engineUnderTest";
 import { compileScript, errorsOf, MAIN_URI, storyBeats } from "./programHarness";
 import {
   handWrittenProgram,
@@ -42,6 +44,23 @@ const chunked = (text: string): ProgramRoot => {
   const { program } = compileScript(text);
   expect(program.chunks).toBeDefined();
   return program.chunks!;
+};
+
+const playVerdicts = (root: ProgramRoot, verdicts: readonly Verdict[], site: number) => {
+  const { vm } = testVm(root);
+  vm.setDecisions(verdicts);
+  const lines: string[] = [];
+  const cursors: (number | undefined)[] = [];
+  const executed: number[] = [];
+  for (;;) {
+    const run = vm.run({ recordExecuted: true });
+    executed.push(...run.executed);
+    if (run.stop.kind !== "beat") {
+      return { lines, cursors, executed };
+    }
+    lines.push(run.stop.beat.text.trim());
+    cursors.push(vm.decisionCursors().conditions.find((c) => c.site === site)?.taken);
+  }
 };
 
 const instructionsOf = (root: ProgramRoot, chunk: ProgramChunk): string[] =>
@@ -735,7 +754,7 @@ describe("a continue that returns between two lines", () => {
     expect(story.stepCount - declared).toBe(instructions + 1);
   });
 
-  it("consumes a verdict the route simulator forces once, on the continue that reaches the decision", () => {
+  it("consumes a verdict the VM is handed once, on the run that reaches the decision", () => {
     const root = chunked(
       start("First.\nif flag then\n  Yes.\nelse\n  No.\nend\nLast.\n", "store flag = true\n"),
     );
@@ -750,20 +769,12 @@ describe("a continue that returns between two lines", () => {
       .map(({ offset }) => ProgramStory.addressOf(conditional, offset));
     expect(decisions).toHaveLength(1);
     const site = decisions[0]!;
-    const simulator = buildRouteSimulator([{ kind: "condition", site, value: false }]);
-    const story = new ProgramStory(root);
-    story.simulator = simulator;
-    const cursors: (number | undefined)[] = [];
-    const lines: string[] = [];
-    while (story.canContinue) {
-      lines.push(story.Continue() ?? "");
-      cursors.push(simulator.saveSnapshot().conditionPointer[site]);
-    }
-    expect(lines).toEqual(["First.\n", "No.\n", "Last.\n", ""]);
-    expect(cursors).toEqual([undefined, 1, 1, 1]);
+    const played = playVerdicts(root, [{ kind: "condition", site, value: false }], site);
+    expect(played.lines).toEqual(["First.", "No.", "Last."]);
+    expect(played.cursors).toEqual([undefined, 1, 1]);
   });
 
-  it("names a decision site by its numeric address from the story through the plan to the replay (#1739)", () => {
+  it("names a decision site by its numeric address from the VM through the plan to the replay (#1739)", () => {
     const root = chunked(
       start("First.\nif flag then\n  Yes.\nelse\n  No.\nend\nLast.\n", "store flag = true\n"),
     );
@@ -776,32 +787,25 @@ describe("a continue that returns between two lines", () => {
     )!;
     const site = addressOf(chunkId(conditional), decision.offset);
     expect(ProgramStory.addressOf(conditional, decision.offset)).toBe(site);
-    const paused = new ProgramStory(root);
-    paused.pauseBeforeEvaluatingConditions = true;
-    while (paused.canContinue && paused.pausedBeforeCondition === null) {
-      paused.Continue();
+    const { vm: paused } = testVm(root);
+    let stop = paused.run({ decisions: "pause" }).stop;
+    while (stop.kind === "beat") {
+      stop = paused.run({ decisions: "pause" }).stop;
     }
-    expect(paused.pausedBeforeCondition).toBe(site);
+    expect(stop).toMatchObject({ kind: "decision", site });
 
-    const run = (simulator: ReturnType<typeof buildRouteSimulator> | null) => {
-      const story = new ProgramStory(root);
-      story.simulator = simulator;
-      story.executedLog = [];
-      const lines: string[] = [];
-      while (story.canContinue) lines.push(story.Continue() ?? "");
-      return { lines, executed: story.executedLog };
-    };
-    const taken = run(null).executed;
-    const forced = run(buildRouteSimulator([{ kind: "condition", site, value: false }]));
-    expect(forced.lines).toEqual(["First.\n", "No.\n", "Last.\n", ""]);
+    const taken = playVerdicts(root, [], site).executed;
+    const forced = playVerdicts(root, [{ kind: "condition", site, value: false }], site);
+    expect(forced.lines).toEqual(["First.", "No.", "Last."]);
     const target = forced.executed.find((address) => !taken.includes(address));
     expect(target).toBeDefined();
 
-    const plan = planRoute(new ProgramStory(root), "start", target!);
+    const { vm } = testVm(root);
+    const plan = planRoute(vm, root, "start", target!);
     expect(plan?.decisions).toEqual([
       { kind: "condition", site, value: false, departs: true },
     ]);
-    expect(run(buildRouteSimulator(plan!.decisions)).lines).toEqual(forced.lines);
+    expect(playVerdicts(root, routeVerdicts(plan!.decisions), site).lines).toEqual(forced.lines);
   });
 });
 
