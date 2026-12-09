@@ -2,7 +2,7 @@ import { Button, CheckIcon, SparkLogo } from "@impower/impower-ui/components";
 import { useComputed } from "@preact/signals";
 import { cn } from "@impower/impower-ui/components";
 import { storyScriptOf, useScriptMode } from "../../workspace/useActiveEditor";
-import { SyncButton, SyncStatusLine } from "../drive-sync";
+import SaveStatusLine from "../local-storage/SaveStatusLine";
 import { FoldedScriptHeader } from "../script-header";
 import ImportProgressBar from "../import-progress-bar/ImportProgressBar";
 import AppMenu from "./AppMenu";
@@ -41,7 +41,7 @@ export default function PhoneTitleBar({ scrolled }: { scrolled: boolean }) {
             <ProjectNameField />
             <div class="w-full min-w-0">
               <div class="z-[2] flex items-center fade-edge-over">
-                <SyncStatusLine />
+                <SaveStatusLine />
                 <StoryProblemCount />
               </div>
             </div>
@@ -59,7 +59,6 @@ export default function PhoneTitleBar({ scrolled }: { scrolled: boolean }) {
         </Button>
       ) : (
         <div class="flex flex-none items-center gap-[7px]">
-          {!editing && <SyncButton />}
           {editing && <EditHistory script={script!} />}
           <TitleBarSearch />
           {editing ? (

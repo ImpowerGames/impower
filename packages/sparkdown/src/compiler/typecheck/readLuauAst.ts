@@ -4566,6 +4566,33 @@ export function isLuauNameAt(from: number, documentText: string): boolean {
   return token?.from === from && token.kind === "name";
 }
 
+export interface LuauTrivia {
+  tokens: { from: number; to: number; text: string }[];
+  comments: { from: number; to: number; line: boolean }[];
+}
+
+export function readLuauTrivia(documentText: string, from: number, to: number): LuauTrivia {
+  const tokenizer = new Tokenizer(documentText, lineIndex(documentText));
+  tokenizer.lex(from, to);
+  const tokens = tokenizer.tokens.map(({ from, to, text }) => ({ from, to, text }));
+  const comments: LuauTrivia["comments"] = [];
+  let at = from;
+  for (let index = 0; index <= tokens.length; index++) {
+    const gapEnd = tokens[index]?.from ?? to;
+    while (at < gapEnd) {
+      if (documentText.startsWith("--", at)) {
+        const end = skipComment(documentText, at, gapEnd);
+        comments.push({ from: at, to: end, line: !/^--\[=*\[/.test(documentText.slice(at, at + 64)) });
+        at = end;
+      } else {
+        at += 1;
+      }
+    }
+    at = tokens[index]?.to ?? to;
+  }
+  return { tokens, comments };
+}
+
 export function readLuauExpressionAfter(from: number, documentText: string, to?: number): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);

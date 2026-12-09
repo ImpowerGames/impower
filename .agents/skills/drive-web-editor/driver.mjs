@@ -2147,6 +2147,7 @@ const tabSelector = (value) => `[role="tab"][id$="-trigger-${value}"]`;
 const SELECTED_SCREEN_TAB = Object.keys(SCREENS).map((name) => `${tabSelector(name)}[aria-selected="true"]`).join(", ");
 const LANGUAGE_TARGETS = {
   hover: ".sparkdown-script-editor-root .cm-tooltip-hover",
+  diagnostic: ".sparkdown-script-editor-root .cm-tooltip-lint:not(:empty)",
   completion: ".sparkdown-script-editor-root .cm-tooltip-autocomplete",
   info: ".sparkdown-script-editor-root .cm-completionInfo",
 };
@@ -2179,6 +2180,40 @@ async function pressKey(page, combo) {
   const n = normalizeKeyCombo(combo);
   await page.keyboard.press(n.combo);
   return n;
+}
+
+async function pressFocused(page, combo, { wait = waitForDomQuiet } = {}) {
+  const focused = await page.evaluate(() => {
+    let scope = document;
+    let active = scope.activeElement;
+    while (active) {
+      const nested = active.shadowRoot?.activeElement
+        ? active.shadowRoot
+        : (active.localName === "iframe" ? active.contentDocument : null);
+      if (!nested) break;
+      scope = nested;
+      active = scope.activeElement;
+    }
+    if (!active || active.localName === "iframe" || active === scope.body || active === scope.documentElement) return null;
+    const root = active.getRootNode();
+    const role = active.getAttribute("role");
+    const labelledBy = (active.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean);
+    const contentLabel = () => active.matches("button, a[href], summary")
+      || /^(button|link|menuitem|menuitemcheckbox|menuitemradio|option|tab|treeitem)$/.test(role ?? "")
+      ? active.innerText?.trim().replace(/\s+/g, " ")
+      : null;
+    const label = labelledBy.map((id) => root.getElementById(id)?.textContent.trim()).filter(Boolean).join(" ")
+      || active.getAttribute("aria-label")
+      || Array.from(active.labels ?? [], (element) => element.textContent.trim()).join(" ")
+      || contentLabel()
+      || null;
+    return { tag: active.localName, role, label };
+  });
+  const report = { pressFocused: combo, focused };
+  if (!focused) return { ...report, sent: null, reason: "no control has focus for --press-focused" };
+  const n = await pressKey(page, combo);
+  await wait(page, { quiet: 300, timeout: 4_000 });
+  return { ...report, sent: n.combo, rewritten: n.rewritten };
 }
 
 async function focusEditor(page, editor) {
@@ -3388,10 +3423,26 @@ export async function diagnosticsAt(page, position, { diagnostics = settledDiagn
     }));
 }
 
-async function lintTooltip(page, timeout = 5_000) {
-  const selector = ".sparkdown-script-editor-root .cm-tooltip-lint";
-  const shown = await page.locator(selector).first().waitFor({ state: "visible", timeout }).then(() => true, () => false);
-  return { present: shown, text: shown ? await page.locator(selector).first().innerText() : null };
+async function withVisibleTooltip(page, selectors, read, timeout = 5_000) {
+  const handle = await page.waitForFunction((candidates) => {
+    for (const selector of candidates) {
+      for (const element of document.querySelectorAll(selector)) {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        if (rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+          && rect.left < innerWidth && rect.top < innerHeight && style.visibility === "visible" && style.opacity === "1") {
+          return element;
+        }
+      }
+    }
+    return null;
+  }, selectors, { timeout }).catch(() => null);
+  if (!handle) return null;
+  try {
+    return await read(handle.asElement());
+  } finally {
+    await handle.dispose();
+  }
 }
 
 export async function languageSurface(page, kind, position, text, { place = placeCaret, read = readLanguageSurface, wait = waitLanguageSurface, timeout = 15_000, diagnostics = settledDiagnostics } = {}) {
@@ -3459,7 +3510,8 @@ export async function languageSurface(page, kind, position, text, { place = plac
       }
       out.tooltipPointer = spot;
       await page.mouse.move(spot.x, spot.y, { steps: 2 });
-      out.diagnosticTooltip = await lintTooltip(page);
+      const text = await withVisibleTooltip(page, [LANGUAGE_TARGETS.diagnostic], (tooltip) => tooltip.innerText());
+      out.diagnosticTooltip = { present: text !== null, text };
       if (!out.diagnosticTooltip.present) {
         out.reason = `a diagnostic is at this position (${found[0].message}) but its tooltip did not open under the pointer`;
       }
@@ -3481,9 +3533,9 @@ async function shotOf(page, what, out) {
   if (SHOT_TARGETS[what] == null) {
     await page.screenshot({ path: target, fullPage: false });
   } else if (what === "hover") {
-    const tooltip = page.locator(SHOT_TARGETS.hover).first();
-    try { await tooltip.screenshot({ path: target, timeout: 5000 }); }
-    catch { return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" }; }
+    const captured = await withVisibleTooltip(page, [LANGUAGE_TARGETS.hover, LANGUAGE_TARGETS.diagnostic],
+      (tooltip) => tooltip.screenshot({ path: target, timeout: 5000 }));
+    if (!captured) return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" };
   } else if (what === "completion") {
     const surface = await waitLanguageSurface(page, what, { timeout: 2000 });
     const clip = surface.surfaceRect && unionRect([surface.surfaceRect, surface.infoPanelRect], page.viewportSize());
@@ -3594,14 +3646,15 @@ export function parseUiSteps(args, { device = DEVICE } = {}) {
         steps.push({ type: field, text: spec.slice(eq + 1).replace(/\\n/g, "\n") });
         break;
       }
-      case "--press": {
+      case "--press":
+      case "--press-focused": {
         const v = value();
         try {
           normalizeKeyCombo(v);
         } catch (e) {
           bad(e.message);
         }
-        steps.push({ press: v });
+        steps.push(a === "--press" ? { press: v } : { pressFocused: v });
         break;
       }
       case "--click": {
@@ -3695,6 +3748,7 @@ function gatedStep(step, reason) {
   if (step.close) return { surface: step.close, open: null, closed: false, ...gated };
   if (step.type) return { field: step.type, typed: false, text: step.text, readBack: null, matches: false, ...gated };
   if (step.press) return { press: step.press, sent: null, ...gated };
+  if (step.pressFocused) return { pressFocused: step.pressFocused, sent: null, ...gated };
   if (step.click) return { button: step.click, clicked: false, ...gated };
   if (step.toggle) return { toggle: step.toggle, toggled: false, ...gated };
   if (step.shotOf) return { of: step.shotOf, screenshot: null, ...gated };
@@ -3980,6 +4034,8 @@ async function ui(args, deps = liveDeps) {
               continue;
             }
             result.steps.push(await typeInto(page, step.type, step.text, { settled: ready.ok === true }));
+          } else if (step.pressFocused) {
+            result.steps.push(await pressFocused(page, step.pressFocused, { wait: deps.waitForDomQuiet }));
           } else if (step.press) {
             const ready = await requireEditor(page, "key press", stepNo);
             if (ready.ok === false) {
@@ -4428,6 +4484,7 @@ switch (cmd) {
         "  --close <panel>         close it with Escape",
         "  --type <field>=<text>   real keystrokes into search | replace | line; \\n = Ctrl+Enter",
         "  --press <combo>         a key combo, e.g. Control+Shift+G (a shifted letter is uppercased)",
+        "  --press-focused <combo> send a key combo to the focused control without focusing the script editor",
         "  --click <button>        a panel button: next prev replace replaceAll close submit",
         "  --toggle <option>       flip a find-panel checkbox: case | re | word",
         "  --shot <out.png>        screenshot the page (with --device android: the whole device screen, keyboard included)",

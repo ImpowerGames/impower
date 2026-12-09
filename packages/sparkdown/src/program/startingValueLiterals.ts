@@ -1,6 +1,7 @@
 import { RESERVED } from "../compiler/utils/luauReservedWords";
 import { isLuauName, LUAU_NAME_SOURCE } from "../compiler/utils/luauName";
 import { numberLiteralValue } from "../compiler/utils/numberLiteralValue";
+import { luauNumberText, quoteLuauString } from "../compiler/utils/luauLiteralText";
 import {
   processLuauEscapes,
   stringLiteralValue,
@@ -20,6 +21,15 @@ export const visitsKey = (name: string) => `visits:${name}`;
 
 export const placeKey = (uri: string, line: number, index = 0) =>
   `place:${index}:${line}:${uri}`;
+
+export const FORM_KEY_PREFIX = "form:";
+
+export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
+
+export const isFormKey = (key: string): boolean => key.startsWith(FORM_KEY_PREFIX);
+
+export const isWholeCount = (value: unknown): boolean =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 export interface PlaceKey {
   uri: string;
@@ -473,32 +483,6 @@ export const parseLiteral = (text: string): ParsedLiteral => {
   }
 };
 
-const quote = (s: string) =>
-  `"${s.replace(/[\\"\n\r\t\u0000-\u001f]/g, (c) =>
-    c === "\\"
-      ? "\\\\"
-      : c === '"'
-        ? '\\"'
-        : c === "\n"
-          ? "\\n"
-          : c === "\r"
-            ? "\\r"
-            : c === "\t"
-              ? "\\t"
-              : `\\${String(c.charCodeAt(0)).padStart(3, "0")}`,
-  )}"`;
-
-const formatNumber = (n: number) =>
-  Number.isNaN(n)
-    ? "0/0"
-    : n === Infinity
-      ? "math.huge"
-      : n === -Infinity
-        ? "-math.huge"
-        : Object.is(n, -0)
-          ? "-0"
-          : String(n);
-
 export const formatLiteral = (value: Literal): string => {
   if (value === null) {
     return "nil";
@@ -507,10 +491,10 @@ export const formatLiteral = (value: Literal): string => {
     return String(value);
   }
   if (typeof value === "number") {
-    return formatNumber(value);
+    return luauNumberText(value);
   }
   if (typeof value === "string") {
-    return quote(value);
+    return quoteLuauString(value);
   }
   const entries = value.entries.map((entry) => {
     if (!("key" in entry)) {
@@ -631,3 +615,56 @@ export const unresolvedName = (key: string): string => {
   }
   return key.slice(key.indexOf(":") + 1);
 };
+
+export interface StartSetting {
+  readonly from: string;
+  readonly seed: number;
+  readonly values: readonly { readonly key: string; readonly value: Literal }[];
+  readonly args?: readonly Literal[];
+}
+
+const PRESET_PREFIXES = ["store:", "visits:", "place:"];
+
+export const startSettingOf = (
+  from: string,
+  set: Readonly<StartingValueSet> | undefined,
+  parameters: readonly string[],
+): StartSetting => {
+  let seed = 0;
+  const values: { key: string; value: Literal }[] = [];
+  const args: Literal[] = [];
+  let lastArg = -1;
+  for (const [key, text] of Object.entries(set ?? {})) {
+    const parsed = parseLiteral(text);
+    if (!parsed.ok) {
+      continue;
+    }
+    const value = parsed.value;
+    if (key === SEED_KEY) {
+      if (typeof value === "number" && Number.isInteger(value)) {
+        seed = value;
+      }
+    } else if (key.startsWith("param:")) {
+      const param = parameters.findIndex((name) => paramKey(name) === key);
+      if (param >= 0) {
+        args[param] = value;
+        lastArg = Math.max(lastArg, param);
+      }
+    } else if (PRESET_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      values.push({ key, value });
+    }
+  }
+  return {
+    from,
+    seed,
+    values,
+    ...(lastArg >= 0 ? { args: Array.from({ length: lastArg + 1 }, (_, i) => args[i] ?? null) } : {}),
+  };
+};
+
+export const startSettingKey = (setting: StartSetting | null | undefined): string =>
+  JSON.stringify(setting ?? null, (_key, value) =>
+    typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0))
+      ? { number: formatLiteral(value) }
+      : value,
+  );

@@ -575,6 +575,54 @@ exports[`style > authored style block content payload 1`] = `
       "$type": "style",
       "z_index": "900",
     },
+    "exchange_line": {
+      "#variant=left": {
+        "align_self": "flex-start",
+        "text_align": "left",
+      },
+      "#variant=right": {
+        "align_self": "flex-end",
+        "text_align": "right",
+      },
+      "$name": "exchange_line",
+      "$type": "style",
+      "> dialogue": {
+        "margin": "0",
+        "width": "auto",
+      },
+      "@latest": {
+        "opacity": "1",
+      },
+      "max_width": "60%",
+      "opacity": "0.5",
+    },
+    "exchange_lines": {
+      "$name": "exchange_lines",
+      "$type": "style",
+      "display": "flex",
+      "flex_direction": "column",
+      "gap": "8px",
+      "margin": "0 auto",
+      "max_width": "640px",
+      "padding_bottom": "24px",
+      "width": "100%",
+    },
+    "exchange_name": {
+      "#variant=right": {
+        "margin_left": "auto",
+      },
+      "$name": "exchange_name",
+      "$type": "style",
+    },
+    "exchange_names": {
+      "$name": "exchange_names",
+      "$type": "style",
+      "display": "flex",
+      "flex_direction": "row",
+      "margin": "0 auto",
+      "max_width": "640px",
+      "width": "100%",
+    },
     "fieldset": {
       "$name": "fieldset",
       "$type": "style",
@@ -3952,6 +4000,54 @@ exports[`style > style + variables construction stream 1`] = `
             "$name": "ending",
             "$type": "style",
             "z_index": "900",
+          },
+          "exchange_line": {
+            "#variant=left": {
+              "align_self": "flex-start",
+              "text_align": "left",
+            },
+            "#variant=right": {
+              "align_self": "flex-end",
+              "text_align": "right",
+            },
+            "$name": "exchange_line",
+            "$type": "style",
+            "> dialogue": {
+              "margin": "0",
+              "width": "auto",
+            },
+            "@latest": {
+              "opacity": "1",
+            },
+            "max_width": "60%",
+            "opacity": "0.5",
+          },
+          "exchange_lines": {
+            "$name": "exchange_lines",
+            "$type": "style",
+            "display": "flex",
+            "flex_direction": "column",
+            "gap": "8px",
+            "margin": "0 auto",
+            "max_width": "640px",
+            "padding_bottom": "24px",
+            "width": "100%",
+          },
+          "exchange_name": {
+            "#variant=right": {
+              "margin_left": "auto",
+            },
+            "$name": "exchange_name",
+            "$type": "style",
+          },
+          "exchange_names": {
+            "$name": "exchange_names",
+            "$type": "style",
+            "display": "flex",
+            "flex_direction": "row",
+            "margin": "0 auto",
+            "max_width": "640px",
+            "width": "100%",
           },
           "fieldset": {
             "$name": "fieldset",

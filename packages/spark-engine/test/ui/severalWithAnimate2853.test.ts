@@ -109,10 +109,10 @@ describe("every `with` plays wherever an `animate` line's instruction is read (I
     ]);
   });
 
-  it("a transition among several `with` clauses on an `animate` line that names a picture plays the animation it plays alone", async () => {
-    const alone = (await played("animate portrait bunny with fade over 1s")).instruction.targetAnimations?.[0];
+  it("an animation among several `with` clauses on an `animate` line that names a picture plays as it plays alone", async () => {
+    const alone = (await played("animate portrait bunny with pulse over 1s")).instruction.targetAnimations?.[0];
     expect(alone).toBeTruthy();
-    const { instruction } = await played("animate portrait bunny with fade over 1s with shake over 2s");
+    const { instruction } = await played("animate portrait bunny with pulse over 1s with shake over 2s");
     expect(instruction.targetAnimations.map(timing)).toEqual([
       timing(alone),
       expect.objectContaining({ name: "shake", duration: "2s" }),
@@ -162,20 +162,19 @@ describe("a line's animations travel in one list in written `with` order (I-2870
   const sent = (animations: any[]) => animations.map((a: any) => ({ name: a.$name, arm: a.arm }));
 
   it.each([
-    ["animate portrait with shake over 1s with screenfade over 1s", ["shake", "blackpulse"]],
-    ["animate portrait with screenfade over 1s with shake over 1s", ["blackpulse", "shake"]],
-  ])("`%s` sends the transition's arm in its written place", async (line, order) => {
+    ["animate portrait with shake over 1s with spin over 1s", ["shake", "spin"]],
+    ["animate portrait with spin over 1s with shake over 1s", ["spin", "shake"]],
+  ])("`%s` sends its animations in written order", async (line, order) => {
     const { instruction } = await played(line);
     expect(instruction.affected).toBeUndefined();
     expect(sent(instruction.targetAnimations)).toEqual(
-      order.map((name) => ({ name, arm: name === "blackpulse" ? "screen" : undefined })),
+      order.map((name) => ({ name, arm: undefined })),
     );
   });
 
-  it("a `hide` with a transition and an animation sends both in written order", async () => {
-    const { instruction } = await played("hide portrait with screenfade over 1s with spin over 1s");
+  it("a `hide` using a transition with an animation sends the transition, its arm and then the animation", async () => {
+    const { instruction } = await played("hide portrait using screenfade over 1s with spin over 1s");
     expect(sent(instruction.targetAnimations)).toEqual([
-      { name: "hide", arm: undefined },
       { name: "waitout", arm: undefined },
       { name: "blackpulse", arm: "screen" },
       { name: "spin", arm: undefined },

@@ -229,7 +229,7 @@ end
 
 scene start
   Current.
-  [[show backdrop hall with grow]]
+  [[show backdrop hall using grow]]
   Hall.
 end
 `;
@@ -274,7 +274,7 @@ end
 
 scene start
   Current.
-  [[show backdrop hall with grow]]
+  [[show backdrop hall using grow]]
   Hall.
 end
 `;
@@ -337,7 +337,7 @@ end
 
 scene start
   Current.
-  [[show backdrop hall with grow]]
+  [[show backdrop hall using grow]]
   Hall.
 end
 `;

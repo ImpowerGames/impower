@@ -139,7 +139,7 @@ sparkdown [0..93]
  │   │       │               │       └─ AssetCommandValueClause_c3 [82..86]
  │   │       │               │           └─ AssetCommandClauseValue [82..86]
  │   │       │               │               └─ AssetCommandClauseValue_c1 [82..86]
- │   │       │               │                   └─ NameValue [82..86]: "fade"
+ │   │       │               │                   └─ NameValue [82..86]: "spin"
  │   │       │               ├─ ImageCommandControlled_c6 86
  │   │       │               └─ ImageCommandControlled_c7 86
  │   │       └─ ImageCommand_end [86..88]

@@ -21,11 +21,13 @@ import {
 import { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
+import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
 import { layoutDirectiveTargetTypes } from "../../utils/layoutDirectiveTargets";
 import type { SparkDeclaration } from "../../types/SparkDeclaration";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { SparkSelector } from "../../types/SparkSelector";
 import { sortFilteredName } from "../../utils/sortFilteredName";
+import { pictureNameParts, readStylePictureProp } from "../../utils/stylePictureProp";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import { isLuauName } from "../../utils/luauName";
@@ -68,7 +70,7 @@ export interface Reference {
   stylingStringIdentifier?: boolean;
   castTarget?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
-  otherKind?: { word: string; kind: string };
+  otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;
 }
 
@@ -272,9 +274,28 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
       }
     }
-    for (const value of valueOf("with")) shown(value, ["transition", "animation"], "transition or animation");
+    const refusal = usingRefusalOf(directive);
+    const usingClause = owned.find((clause) => clause.word.text === "using");
+    const writtenUsing = usingClause ? (usingClause.value?.text ?? "") : undefined;
+    for (const value of valueOf("with")) {
+      if (kind === "load" || kind === "cutscene") shown(value, ["transition", "animation"], "transition or animation");
+      else {
+        shown(value, ["animation"], "animation", value.text, {
+          otherKind: {
+            word: "using",
+            kind: "transition",
+            ...(refusal && refusal !== "sound"
+              ? { refusal }
+              : writtenUsing !== undefined
+                ? { beside: writtenUsing }
+                : {}),
+          },
+        });
+      }
+    }
     for (const value of valueOf("using")) {
-      shown(value, ["transition"], "transition", value.text, { otherKind: { word: "with", kind: "animation" } });
+      if (refusal === "clear") shown(value, ["transition", "animation"], "transition or animation");
+      else shown(value, ["transition"], "transition", value.text, { otherKind: { word: "with", kind: "animation" } });
     }
     for (const value of valueOf("ease")) shown(value, ["ease"], "ease");
     if (kind === "image") {
@@ -599,6 +620,28 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<Reference>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Reference>>[] {
+    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
+      const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
+      const value = prop?.property === "image" ? prop.value : undefined;
+      if (value && value.text && value.text !== "none") {
+        const { base } = pictureNameParts(value.text);
+        const shown = (from: number, to: number, types: string[], name: string) =>
+          annotations.push(
+            SparkdownAnnotation.mark<Reference>({
+              selectors: [{ types, name, displayType: "image" }],
+              symbolIds: types.map((type) => `${type}.${name}`),
+              kind: "read",
+              linkable: true,
+            }).range(from, to),
+          );
+        if (value.text.includes(":")) {
+          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+        }
+        const raw = this.read(value.from, value.to);
+        const baseFrom = value.from + (raw.length - raw.trimStart().length);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
+      }
+    }
     if (
       nodeRef.name === "LuauEventAttribute" ||
       nodeRef.name === "LuauSparkleEventAttribute" ||

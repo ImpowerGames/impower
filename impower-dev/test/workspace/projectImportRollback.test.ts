@@ -168,19 +168,7 @@ async function harness(
       return { error: error as InstanceType<typeof ProjectImportError> };
     }
   };
-  const applyBundle = async (apply: () => Promise<unknown>) => {
-    try {
-      await apply();
-      return {};
-    } catch (error) {
-      return { error };
-    }
-  };
-  const applyScripts = (content: string) =>
-    applyBundle(() => fs.writeProjectScriptBundle("local", content));
-  const applyAssets = (content: ArrayBuffer) =>
-    applyBundle(() => fs.writeProjectAssetBundle("local", content));
-  return { fs, starterReadWhileLoading, starterReadDuringRetry, watchers, pending, served, root, project, stored, text, failCreatingFolder, failRemoving, failWrites, importBackup, applyScripts, applyAssets, ProjectImportError };
+  return { fs, starterReadWhileLoading, starterReadDuringRetry, watchers, pending, served, root, project, stored, text, failCreatingFolder, failRemoving, failWrites, importBackup, ProjectImportError };
 }
 
 const ASSETS = { "art/old.png": "OLD" };
@@ -371,88 +359,10 @@ it("replaces the project's files and folders with the backup's when every write 
   expect(await h.fs.getFolders("local")).toEqual(["empty", "images"]);
 }, 15_000);
 
-const SCRIPTS = "the bundle's main\n\n//// chapters/one.sd ////\nchapter one";
-
-it("leaves the project as it was when writing a script bundle fails partway", async () => {
-  const h = await harness(ASSETS);
-  const before = h.stored();
-  h.failWrites("main.sd", 1);
-  const { error } = await h.applyScripts(SCRIPTS);
-  expect(error).toBeDefined();
-  expect(h.stored()).toEqual(before);
-  expect(h.text("main.sd")).toBe(PROJECT["main.sd"]);
-  expect(h.text("old/notes.sd")).toBe(PROJECT["old/notes.sd"]);
-  expect(h.text("art/old.png")).toBe("OLD");
-}, 15_000);
-
-it("replaces the project's scripts with the script bundle's and keeps its assets", async () => {
-  const h = await harness(ASSETS);
-  const { error } = await h.applyScripts(SCRIPTS);
-  expect(error).toBeUndefined();
-  expect(h.stored()).toEqual(["art/", "art/old.png", "chapters/", "chapters/one.sd", "main.sd", "old/"]);
-  expect(h.text("main.sd")).toBe("the bundle's main");
-  expect(h.text("chapters/one.sd")).toBe("chapter one");
-}, 15_000);
-
-it("leaves the project as it was when writing an asset bundle fails partway", async () => {
-  const h = await harness(ASSETS);
-  const before = h.stored();
-  h.failCreatingFolder("images");
-  const { error } = await h.applyAssets(backup({ "images/a.png": "PNG" }));
-  expect(error).toBeDefined();
-  expect(h.stored()).toEqual(before);
-  expect(h.text("art/old.png")).toBe("OLD");
-  expect(h.text("main.sd")).toBe(PROJECT["main.sd"]);
-  expect(h.text("old/notes.sd")).toBe(PROJECT["old/notes.sd"]);
-}, 15_000);
-
-it("leaves the project as it was when creating a folder the asset bundle lists fails", async () => {
-  const h = await harness(ASSETS);
-  const before = h.stored();
-  h.failCreatingFolder("empty");
-  const { error } = await h.applyAssets(backup({ "images/a.png": "PNG" }, ["empty"]));
-  expect(error).toBeDefined();
-  expect(h.stored()).toEqual(before);
-  expect(h.text("art/old.png")).toBe("OLD");
-}, 15_000);
-
-it("replaces the project's assets and folders with the asset bundle's and keeps its scripts", async () => {
-  const h = await harness(ASSETS);
-  const { error } = await h.applyAssets(backup({ "images/a.png": "PNG" }, ["empty"]));
-  expect(error).toBeUndefined();
-  expect(h.stored()).toEqual(["empty/", "images/", "images/a.png", "main.sd", "old/", "old/notes.sd"]);
-  expect(h.text("images/a.png")).toBe("PNG");
-  expect(h.text("main.sd")).toBe(PROJECT["main.sd"]);
-  expect(await h.fs.getFolders("local")).toEqual(["empty", "images", "old"]);
-}, 15_000);
-
-it("replaces a folder holding only empty folders with a script bundle file of the same path", async () => {
-  const h = await harness(ASSETS);
-  const chapters = await h.project.getDirectoryHandle("chapters", { create: true });
-  const clash = await chapters.getDirectoryHandle("one.sd", { create: true });
-  await (await clash.getDirectoryHandle("empty", { create: true })).getDirectoryHandle("deeper", { create: true });
-  const { error } = await h.applyScripts(SCRIPTS);
-  expect(error).toBeUndefined();
-  expect(h.text("chapters/one.sd")).toBe("chapter one");
-  expect(h.stored().filter((path) => path.startsWith("chapters/one.sd/"))).toEqual([]);
-}, 15_000);
-
 const STARTER_URI = "file://local/main.sd";
 
 const starterText = async (h: Awaited<ReturnType<typeof harness>>) =>
   (await h.fs.getFiles("local"))[STARTER_URI]?.text;
-
-it("keeps the unsaved starter main in the editor when a script bundle fails after writing main", async () => {
-  const h = await harness(ASSETS, {});
-  const before = await starterText(h);
-  expect(before).toBeDefined();
-  expect(h.text("main.sd")).toBeUndefined();
-  h.failCreatingFolder("chapters");
-  const { error } = await h.applyScripts(SCRIPTS);
-  expect(error).toBeDefined();
-  expect(h.text("main.sd")).toBeUndefined();
-  expect(await starterText(h)).toBe(before);
-}, 15_000);
 
 it("keeps the unsaved starter main in the editor when a backup import fails after writing main", async () => {
   const h = await harness({}, {});
@@ -465,27 +375,20 @@ it("keeps the unsaved starter main in the editor when a backup import fails afte
   expect(await starterText(h)).toBe(before);
 }, 15_000);
 
-it.each([
-  ["a script bundle", (h: Awaited<ReturnType<typeof harness>>) => (h.failCreatingFolder("chapters"), h.applyScripts(SCRIPTS))],
-  ["a backup import", (h: Awaited<ReturnType<typeof harness>>) => (h.failCreatingFolder("images"), h.importBackup(backup(BACKUP)))],
-])("tells the open editor nothing deleted the unsaved starter main when %s fails after writing main", async (_, apply) => {
+it("tells the open editor nothing deleted the unsaved starter main when a backup import fails after writing main", async () => {
   const h = await harness(ASSETS, {});
-  await expectNoStarterDelete(h, apply);
+  await expectNoStarterDelete(h);
 }, 15_000);
 
-it.each([
-  ["a script bundle", (h: Awaited<ReturnType<typeof harness>>) => (h.failCreatingFolder("chapters"), h.applyScripts(SCRIPTS))],
-  ["a backup import", (h: Awaited<ReturnType<typeof harness>>) => (h.failCreatingFolder("images"), h.importBackup(backup(BACKUP)))],
-])("tells the open editor and the language server nothing deleted the unsaved starter main when %s fails after writing main without shared locks", async (_, apply) => {
+it("tells the open editor and the language server nothing deleted the unsaved starter main when a backup import fails after writing main without shared locks", async () => {
   const h = await harness(ASSETS, {}, { withoutLocks: true });
-  await expectNoStarterDelete(h, apply);
+  await expectNoStarterDelete(h);
   await settled(h);
   expect(h.served).not.toContainEqual({ uri: STARTER_URI, type: 3 });
 }, 15_000);
 
 async function expectNoStarterDelete(
   h: Awaited<ReturnType<typeof harness>>,
-  apply: (h: Awaited<ReturnType<typeof harness>>) => Promise<{ error?: unknown }>,
 ) {
   const { onProtocolMessage } = await import("@impower/spark-editor-protocol/src/protocols/MessageProtocol");
   const { DidDeleteFilesMessage } = await import("@impower/spark-editor-protocol/src/protocols/workspace/DidDeleteFilesMessage");
@@ -494,7 +397,8 @@ async function expectNoStarterDelete(
     deleted.push(...message.params.files.map((file) => file.uri));
   });
   try {
-    const { error } = await apply(h);
+    h.failCreatingFolder("images");
+    const { error } = await h.importBackup(backup(BACKUP));
     expect(error).toBeDefined();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(deleted).not.toContain(STARTER_URI);
@@ -518,8 +422,8 @@ it("withholds another worker's late copy of a rollback's delete of the unsaved s
     deleted.push(...message.params.files.map((file) => file.uri));
   });
   try {
-    h.failCreatingFolder("chapters");
-    const { error } = await h.applyScripts(SCRIPTS);
+    h.failCreatingFolder("images");
+    const { error } = await h.importBackup(backup(BACKUP));
     expect(error).toBeDefined();
     h.served.splice(0);
     await fromWorker({
@@ -655,14 +559,14 @@ it("reads the unsaved starter main while a retried project load is still running
   expect(await h.starterReadDuringRetry).toBe(await starterText(h));
 }, 15_000);
 
-it("keeps an edit made after a failed script bundle current in the language server", async () => {
+it("keeps an edit made after a failed backup import current in the language server", async () => {
   const h = await harness(ASSETS, {});
   const before = (await starterText(h))!;
   const server = await languageServer(h, [STARTER_URI]);
   let release!: () => void;
   server.removals = new Promise((resolve) => (release = resolve));
-  h.failCreatingFolder("chapters");
-  const { error } = await h.applyScripts(SCRIPTS);
+  h.failCreatingFolder("images");
+  const { error } = await h.importBackup(backup(BACKUP));
   expect(error).toBeDefined();
   await server.changeTextDocument({
     textDocument: { uri: STARTER_URI, version: 1 },
@@ -671,18 +575,6 @@ it("keeps an edit made after a failed script bundle current in the language serv
   release();
   await settled(h);
   expect(server.versionOf(STARTER_URI)).toBe(1);
-}, 15_000);
-
-it("keeps the unsaved starter main in the language server when a script bundle fails after writing main", async () => {
-  const h = await harness(ASSETS, {});
-  const before = await starterText(h);
-  const server = await languageServer(h, [STARTER_URI]);
-  h.failCreatingFolder("chapters");
-  const { error } = await h.applyScripts(SCRIPTS);
-  expect(error).toBeDefined();
-  await settled(h);
-  expect(server.document(STARTER_URI)?.getText()).toBe(before);
-  expect(server.compiled.get(STARTER_URI)).toBe(before);
 }, 15_000);
 
 it("keeps the unsaved starter main in the language server when a backup import fails after writing main", async () => {

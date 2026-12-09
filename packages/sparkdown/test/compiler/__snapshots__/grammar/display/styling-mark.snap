@@ -184,19 +184,21 @@ sparkdown [0..218]
  │   │   ├─ InlineDialogue_begin_c2 [113..117]
  │   │   │   └─ DialogueCharacter [113..117]
  │   │   │       ├─ DialogueCharacter_c1 113
- │   │   │       ├─ DialogueCharacter_c2 [113..117]
+ │   │   │       ├─ DialogueCharacter_c2 113
+ │   │   │       ├─ DialogueCharacter_c3 113
+ │   │   │       ├─ DialogueCharacter_c4 [113..117]
  │   │   │       │   └─ DialogueCharacterName [113..117]
  │   │   │       │       └─ DialogueCharacterName_c1 [113..117]
  │   │   │       │           └─ Word [113..117]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 117
- │   │   │       ├─ DialogueCharacter_c4 117
  │   │   │       ├─ DialogueCharacter_c5 117
  │   │   │       ├─ DialogueCharacter_c6 117
  │   │   │       ├─ DialogueCharacter_c7 117
  │   │   │       ├─ DialogueCharacter_c8 117
  │   │   │       ├─ DialogueCharacter_c9 117
  │   │   │       ├─ DialogueCharacter_c10 117
- │   │   │       └─ DialogueCharacter_c11 117
+ │   │   │       ├─ DialogueCharacter_c11 117
+ │   │   │       ├─ DialogueCharacter_c12 117
+ │   │   │       └─ DialogueCharacter_c13 117
  │   │   ├─ InlineDialogue_begin_c3 [117..118]
  │   │   │   └─ ColonSeparator [117..118]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [118..119]
@@ -248,19 +250,21 @@ sparkdown [0..218]
  │   │   ├─ BlockDialogue_begin_c4 [148..152]
  │   │   │   └─ DialogueCharacter [148..152]
  │   │   │       ├─ DialogueCharacter_c1 148
- │   │   │       ├─ DialogueCharacter_c2 [148..152]
+ │   │   │       ├─ DialogueCharacter_c2 148
+ │   │   │       ├─ DialogueCharacter_c3 148
+ │   │   │       ├─ DialogueCharacter_c4 [148..152]
  │   │   │       │   └─ DialogueCharacterName [148..152]
  │   │   │       │       └─ DialogueCharacterName_c1 [148..152]
  │   │   │       │           └─ Word [148..152]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 152
- │   │   │       ├─ DialogueCharacter_c4 152
  │   │   │       ├─ DialogueCharacter_c5 152
  │   │   │       ├─ DialogueCharacter_c6 152
  │   │   │       ├─ DialogueCharacter_c7 152
  │   │   │       ├─ DialogueCharacter_c8 152
  │   │   │       ├─ DialogueCharacter_c9 152
  │   │   │       ├─ DialogueCharacter_c10 152
- │   │   │       └─ DialogueCharacter_c11 152
+ │   │   │       ├─ DialogueCharacter_c11 152
+ │   │   │       ├─ DialogueCharacter_c12 152
+ │   │   │       └─ DialogueCharacter_c13 152
  │   │   ├─ BlockDialogue_begin_c5 [152..153]
  │   │   │   └─ ColonSeparator [152..153]: ":"
  │   │   └─ BlockDialogue_begin_c6 153

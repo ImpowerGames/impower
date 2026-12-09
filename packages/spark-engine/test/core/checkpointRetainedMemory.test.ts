@@ -70,20 +70,22 @@ function retainedBySimulation(beats: number) {
 
 function imageStore() {
   const live = { state: new RuntimeState() };
+  let snapshots = 0;
   const store = new CheckpointStore(
     {
-      captureImage: (keyframe: boolean) => ({ keyframe }),
+      captureBeat: () => ++snapshots,
+      releaseSnapshot: () => {},
+      snapshotNeeds: () => [],
+      snapshotsSize: () => 0,
       saveWithoutStory: () =>
         JSON.stringify({
           modules: {},
           runtime: live.state.toJSONWithoutCollections(),
         }),
-      storyOfImage: () => null,
+      saveOf: () => null,
       durableExecuted: (executed) => executed,
       snapshotRuntime: () => live.state.snapshotFull(),
       drainRuntime: () => live.state.drainDeltas(),
-      imageParts: () => ({ bytes: 0, roots: [], refs: [] }),
-      valueParts: () => ({ bytes: 0, children: [] }),
     },
     { baseInterval: 10 },
   );
@@ -92,7 +94,7 @@ function imageStore() {
     expected[store.length] = live.state.toJSON();
     store.capture();
   };
-  const runtimeOf = (i: number) => store.imageAt(i)!.save["runtime"] as string;
+  const runtimeOf = (i: number) => store.snapshotAt(i)!.save["runtime"] as string;
   return { live, store, expected, capture, runtimeOf };
 }
 

@@ -90,6 +90,7 @@ describe("Clock.syncToClock preserves effective time", () => {
 
     clock.syncToClock(audioClock);
 
+    source.advance(1 / 30);
     audioClock.advance(1 / 30);
     frameCallback?.();
 

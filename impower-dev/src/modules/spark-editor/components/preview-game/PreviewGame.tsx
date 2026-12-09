@@ -1,6 +1,6 @@
 import { useComputed } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import workspace from "../../workspace/WorkspaceStore";
+import workspace, { takeRequestedSynthPreviews } from "../../workspace/WorkspaceStore";
 import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
@@ -9,6 +9,8 @@ import { createAspectRatioSync } from "./aspectRatioSync";
 import { showSnackbar } from "../../utils/snackbar";
 import { createPlayerPreferenceSync, playerUrl } from "./playerPreferences";
 import { installPreviewInspector } from "./previewInspect";
+import { ApplySynthEdit, ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { applySynthEdit } from "../../workspace/applySynthEdit";
 
 const SPARKDOWN_PLAYER_ORIGIN =
   import.meta.env.VITE_SPARKDOWN_PLAYER_ORIGIN || "";
@@ -24,7 +26,7 @@ const PLAYER_TARGET_ORIGIN = SAME_ORIGIN_PREVIEW
     : ""
   : SPARKDOWN_PLAYER_ORIGIN;
 
-export const propDefaults = {};
+export const propDefaults = { visible: true };
 export type PreviewGameProps = Partial<typeof propDefaults>;
 
 const STYLE = `
@@ -41,7 +43,7 @@ const STYLE = `
   }
 `;
 
-export default function PreviewGame(_props: PreviewGameProps) {
+export default function PreviewGame({ visible = true }: PreviewGameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [playerSrc] = useState(() => playerUrl(PLAYER_SRC));
   const title = useComputed(
@@ -51,15 +53,24 @@ export default function PreviewGame(_props: PreviewGameProps) {
 
   const iframeChannelRef = useRef<any>(null);
   const initializedRef = useRef(false);
-  const initializingResolveRef = useRef<(() => void) | null>(null);
-  const initializingRef = useRef<Promise<void>>(
-    new Promise<void>((res) => {
-      initializingResolveRef.current = res;
-    }),
-  );
+  const [initializing] = useState(() => {
+    let resolve!: () => void;
+    const promise = new Promise<void>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  });
 
   const onLoadRef = useRef<(() => void) | null>(null);
   const loadedBeforeReadyRef = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const preferences = workspaceSettings.preferences.value;
+  const requestedSynths = workspace.requestedSynthPreviews.value;
+  const configureSynthRef = useRef<() => void>();
+  useEffect(() => {
+    configureSynthRef.current?.();
+  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedSynths]);
 
   useEffect(() => {
     let cancelled = false;
@@ -143,7 +154,7 @@ export default function PreviewGame(_props: PreviewGameProps) {
           const editor = Workspace.window.getActiveEditorForPane("logic");
           if (!editor) return {};
           const { uri, selectedRange } = editor;
-          const startLine = selectedRange?.start?.line ?? 0;
+          const startLine = selectedRange?.end?.line ?? 0;
           return {
             workspace: Workspace.window.store.project.directory,
             startFrom: { file: uri, line: startLine },
@@ -172,6 +183,31 @@ export default function PreviewGame(_props: PreviewGameProps) {
           (message) => iframeChannelRef.current?.postMessage(message),
           () => Workspace.window.getRoutePins(),
         );
+        const sendRequestedSynths = () => {
+          const connection = iframeChannelRef.current;
+          if (!connection || !initializedRef.current || !visibleRef.current || !workspace.requestedSynthPreviews.peek().length) return;
+          for (const point of takeRequestedSynthPreviews()) connection.postMessage(EditSynthInPreview.notification(point));
+        };
+        const configureSynth = (sendRequested = true) => {
+          const current = workspaceSettings.preferences.peek();
+          const connection = iframeChannelRef.current;
+          if (!connection || !initializedRef.current) return;
+          const editor = Workspace.window.getActiveEditorForPane("logic");
+          connection.postMessage(ConfigureSynthPreview.notification({
+            visible: visibleRef.current,
+            followsCursor: current.previewFollowsCursor,
+            playInspectorAudio: current.previewPlayInspectorAudio,
+            ...(editor ? {
+              caret: {
+                uri: editor.uri,
+                line: editor.selectedRange?.end?.line ?? 0,
+                character: editor.selectedRange?.end?.character ?? 0,
+              },
+            } : {}),
+          }));
+          if (sendRequested) sendRequestedSynths();
+        };
+        configureSynthRef.current = configureSynth;
 
         const aspectRatioSync = createAspectRatioSync(
           previewAspectRatioFor(
@@ -187,6 +223,10 @@ export default function PreviewGame(_props: PreviewGameProps) {
         const onChannelMessage = async (e: MessageEvent) => {
           const message = e.data;
           preferences.received(message);
+          if (ApplySynthEdit.isRequest(message)) {
+            iframeChannelRef.current?.sendResponse(message, () => applySynthEdit(message.params));
+            return;
+          }
           if (ChangeStartingValuesMessage.type.isRequest(message)) {
             const { start, changes } = message.params;
             Workspace.window.changeStartingValues(start, changes);
@@ -312,8 +352,11 @@ export default function PreviewGame(_props: PreviewGameProps) {
           });
           preferences.initialized();
           initializedRef.current = true;
+          configureSynth(false);
           aspectRatioSync.initialized();
-          initializingResolveRef.current?.();
+          initializing.resolve();
+          await initializing.promise;
+          if (!cancelled) sendRequestedSynths();
           setupInFlight = false;
           if (!cancelled) {
             Workspace.window.connectPlayer();
@@ -335,17 +378,17 @@ export default function PreviewGame(_props: PreviewGameProps) {
                 message.method !== "textDocument/didSave"))
           ) {
             if (!initializedRef.current) {
-              await initializingRef.current;
+              await initializing.promise;
             }
             if (
               DidSelectTextDocumentMessage.type.isNotification(message) &&
               !workspaceSettings.preferences.peek().previewFollowsCursor
             ) {
               heldSelection = message;
-              const { textDocument, selectedRange, userEvent } = message.params;
+              const { textDocument, caret, selectedRange, userEvent } = message.params;
               Workspace.window.syncHeldStart(
                 userEvent
-                  ? { file: textDocument.uri, line: selectedRange.start.line }
+                  ? { file: textDocument.uri, line: (caret ?? selectedRange.start).line }
                   : null,
               );
             } else {
@@ -396,6 +439,7 @@ export default function PreviewGame(_props: PreviewGameProps) {
             Workspace.window.syncGameEnded(true);
           }
           if (DidChangeGameStateMessage.type.is(message)) {
+            workspace.previewInspectingSynth.value = message.params.inspectingSynth === true;
             const {
               launchState,
               paused,
@@ -464,6 +508,8 @@ export default function PreviewGame(_props: PreviewGameProps) {
         }
 
         cleanup = () => {
+          workspace.previewInspectingSynth.value = false;
+          configureSynthRef.current = undefined;
           Workspace.window.disconnectPlayer();
           preferences.dispose();
           disposeFollowsCursor();

@@ -4,9 +4,6 @@ import {
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type AnimationHold from "./AnimationHold";
 
-const MOVES =
-  /^(?:translate|transform|scale|rotate|left|right|top|bottom|inset|width|height|min-width|max-width|min-height|max-height|margin|padding|flex|gap|grid|aspect-ratio)/;
-
 type Animated = Element & {
   getAnimations?: (options?: { subtree?: boolean }) => Animation[];
 };
@@ -22,19 +19,8 @@ const styleDriven = (animation: Animation) =>
 const finite = (animation: Animation) =>
   Number.isFinite(Number(animation.effect?.getComputedTiming?.().endTime));
 
-const cssName = (key: string) =>
-  key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-
-const moves = (animation: Animation): boolean => {
-  if ("transitionProperty" in animation) {
-    return MOVES.test(String((animation as CSSTransition).transitionProperty));
-  }
-  const keyframes =
-    (animation.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
-  return keyframes.some((keyframe) =>
-    Object.keys(keyframe).some((key) => MOVES.test(cssName(key))),
-  );
-};
+const playStates = (animations: Animation[]) =>
+  new Map(animations.map((animation) => [animation, animation.playState] as const));
 
 const carry = (
   animation: Animation,
@@ -59,16 +45,13 @@ const carry = (
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
-  protected _before = new WeakMap<Element, Set<Animation>>();
+  protected _before = new WeakMap<Element, Map<Animation, AnimationPlayState>>();
 
   protected _carried = new Map<Element, Animation[]>();
 
   protected _plays = new WeakMap<Element, object>();
 
-  constructor(
-    protected hold: AnimationHold,
-    protected reducedMotion: () => boolean,
-  ) {}
+  constructor(protected hold: AnimationHold) {}
 
   protected animations(element: Element): Animation[] {
     const animated = element as Animated;
@@ -77,21 +60,25 @@ export default class PresencePlayer {
       : [];
   }
 
-  async play(element: HTMLElement, presence: Exclude<Presence, "initial">) {
-    this.end(element);
-    const turn = {};
-    this._plays.set(element, turn);
+  async play(
+    element: HTMLElement,
+    presence: Exclude<Presence, "initial">,
+    marked?: () => void,
+  ) {
     if (
       presence === "show" &&
       element.getAttribute(PRESENCE_ATTRIBUTE) !== "initial"
     ) {
       return;
     }
+    this.end(element);
+    const turn = {};
+    this._plays.set(element, turn);
     void element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
-      new Set(current);
+      playStates(current);
     this._before.delete(element);
     const initial = new Map(
       current
@@ -100,27 +87,21 @@ export default class PresencePlayer {
     );
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
+    marked?.();
     const carried = [...initial]
       .filter(([animation]) => !after.includes(animation))
       .flatMap(([animation, time]) => carry(animation, time));
     if (carried.length > 0) {
       this._carried.set(element, carried);
     }
+    const resumed = (animation: Animation) =>
+      before.has(animation) &&
+      before.get(animation) !== "running" &&
+      animation.playState === "running";
     const started = [
-      ...after.filter((animation) => !before.has(animation)),
+      ...after.filter((animation) => !before.has(animation) || resumed(animation)),
       ...carried,
     ];
-    if (this.reducedMotion()) {
-      for (const animation of started) {
-        if (moves(animation)) {
-          if (finite(animation)) {
-            animation.finish();
-          } else {
-            animation.cancel();
-          }
-        }
-      }
-    }
     const timed = started.filter(finite);
     const held = started.map((animation) =>
       this.hold.add(animation).catch(() => undefined),
@@ -211,7 +192,7 @@ export default class PresencePlayer {
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {
-      const before = new Set(this.animations(element));
+      const before = playStates(this.animations(element));
       this._before.set(element, before);
       this.end(element);
       return () => {

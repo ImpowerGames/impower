@@ -3,7 +3,10 @@ import type { TextInstruction } from "../../../core/types/Instruction";
 export interface StreamEntry {
   id?: number;
   template: number;
+  templateKey?: string;
   text: Record<string, TextInstruction[]>;
+  variant?: string;
+  speaker?: string;
   shown?: Record<string, number>;
   carried?: true;
 }
@@ -24,6 +27,12 @@ export interface StreamState {
   beat?: number;
   absorbed?: StreamEntry[];
   styles?: Record<number, Record<string, Record<string, string>>>;
+}
+
+export interface StreamAheadLine {
+  text: Record<string, TextInstruction[]>;
+  variant?: string;
+  speaker?: string;
 }
 
 export interface StreamRunState {

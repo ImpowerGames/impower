@@ -4,20 +4,26 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { spawnDetached as spawnDetachedProcess } from "../../../scripts/detached-launch.mjs";
-import { writeExclusive, readJson, alive, currentIdentity } from "../../../scripts/review-job-store.mjs";
+import { writeExclusive, readJson, alive, currentIdentity } from "../../scripts/review-job-store.mjs";
 import { processIdentity, reviewerSlotCount } from "../../../scripts/reviewer-slots.mjs";
 import { admissionSlots, poolSlotLimit } from "../../../scripts/test-suite-process.mjs";
-import { routeVendor, writerEfforts } from "../../../scripts/reviewer-defaults.mjs";
-import { writerRoutes } from "../../../scripts/writer-route-preflight.mjs";
-import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
+import { routeVendor, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
+import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
+import { reviewJobFiles } from "../../scripts/review-job-root.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
 import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
 import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
-import { runWatch } from "./watch.mjs";
+import { runWatch, WATCH_DEFAULTS } from "./watch.mjs";
+import { assertLiveWatch, samePath, startWatch } from "./watch-liveness.mjs";
+
+const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
 import { runParallel } from "./gh-parallel.mjs";
+import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
+import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const RECORD_VERSION = 2;
@@ -40,6 +46,24 @@ export function resolveWriterModel(harness, override, defaults) {
   if (!entry) throw new Error(`--harness must be one of ${Object.keys(defaults.orchestrators).join(", ")}`);
   return { model: entry.model, source: `${harness} orchestrator default` };
 }
+
+export function resolveTicketWriters(specs, invocation, defaults) {
+  if (specs === undefined) return undefined;
+  const writers = {};
+  for (const spec of specs) {
+    const match = /^#?(\d+)=([\w.\[\]-]+):([a-z]+)$/.exec(spec ?? "");
+    if (!match) throw new Error(`--ticket-writer ${JSON.stringify(spec)} must be <ticket>=<model>:<effort>, such as 3012=claude-fable-5-2:xhigh`);
+    const [, ticket, model, effort] = match;
+    if (Object.hasOwn(writers, ticket)) throw new Error(`--ticket-writer names #${ticket} twice`);
+    if (!new RegExp(`#${ticket}(?!\\d)`).test(invocation ?? "")) throw new Error(`--ticket-writer for #${ticket} is refused: the invocation never names #${ticket}, and only the maintainer's own request assigns a ticket its writer`);
+    if (!routeVendor(model) || !defaults.routes[routeVendor(model)]) throw new Error(`Writer model ${model} for #${ticket} has no supported writer route`);
+    if (!writerEfforts(model).includes(effort)) throw new Error(`Effort ${effort} for #${ticket} is not one ${model} runs at: ${writerEfforts(model).join(", ")}`);
+    writers[ticket] = { model, effort, source: "invocation" };
+  }
+  return writers;
+}
+
+export const ticketWriterOf = (record, number, ticketEffort) => record.ticketWriters?.[number] ?? { model: record.writer.model, effort: writerEffortOf(ticketEffort) };
 
 export function routeOptions(model, defaults) {
   const routes = defaults.routes[routeVendor(model)];
@@ -361,13 +385,16 @@ export function mergingFor(invocation, merging = "maintainer") {
 }
 export const authorityFor = (merging = "maintainer") => (merging === "coordinator" ? { ...AUTHORITY, merge: MERGE_GRANT } : AUTHORITY);
 export const coordinatorMerges = (record) => record.invocation?.merging === "coordinator" && record.authority?.merge === MERGE_GRANT && !stopsAtReady(record.invocation?.text);
-export function applyInvocation(file, { coordinator, invocation, merging }) {
+export function applyInvocation(file, { coordinator, invocation, merging, ticketWriters }) {
   const record = readRecord(file);
-  if (record.invocation?.text === invocation && record.invocation?.merging === merging) return { record, changed: false };
+  const sameText = record.invocation?.text === invocation && record.invocation?.merging === merging;
+  if (sameText && (ticketWriters === undefined || isDeepStrictEqual(ticketWriters, record.ticketWriters ?? {}))) return { record, changed: false };
   const { record: next } = updateRecord(file, { expectRevision: record.revision, coordinator }, (r) => {
-    r.log.push({ time: new Date().toISOString(), event: "invocation", coordinator, replaced: { text: r.invocation?.text, merging: r.invocation?.merging }, merging });
+    r.log.push({ time: new Date().toISOString(), event: "invocation", coordinator, replaced: { text: r.invocation?.text, merging: r.invocation?.merging, ...(r.ticketWriters && { ticketWriters: r.ticketWriters }) }, merging, ...(ticketWriters && { ticketWriters }) });
     r.invocation = { ...r.invocation, text: invocation, merging };
     r.authority = authorityFor(merging);
+    if (ticketWriters && Object.keys(ticketWriters).length) r.ticketWriters = ticketWriters;
+    else delete r.ticketWriters;
   });
   return { record: next, changed: true };
 }
@@ -473,6 +500,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   if (options.coordinatorMode !== undefined && !PERMISSION_MODES.includes(options.coordinatorMode)) throw new Error(`--coordinator-mode must be the coordinator's own permission mode: ${PERMISSION_MODES.join(", ")}`);
   const title = options.slug === undefined ? undefined : orchestrationTitle(issue, options.slug);
   const writer = resolveWriterModel(harness, options.writerModel, defaults);
+  const ticketWriters = resolveTicketWriters(options.ticketWriter, invocation, defaults);
   let concurrency = defaultConcurrency({ totalMemory });
   const diskAdmits = Math.floor((freeBytes ?? freeBytesAt(checkout)) / WRITER_DISK);
   if (options.concurrency !== undefined) {
@@ -481,14 +509,17 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   }
   const pointer = pointerFile(checkout, ticketsRepository ?? repository, issue);
   const self = { session: coordinator, host, harness, model: options.coordinatorModel, effort: options.coordinatorEffort, ...(options.coordinatorMode !== undefined && { permissionMode: options.coordinatorMode }), since: new Date().toISOString() };
-  const fresh = (carried = {}) => ({
+  const fresh = (carried = {}) => {
+    const assigned = ticketWriters ?? carried.ticketWriters;
+    return {
     version: RECORD_VERSION, revision: 1, runId: randomUUID(), repository, ...(ticketsRepository !== undefined && { ticketsRepository }), issue, checkout, coordinator: self,
     invocation: { text: invocation, merging, ...(options.writerModel !== undefined && { writerModel: options.writerModel }), ...(options.concurrency !== undefined && { concurrency: options.concurrency }) },
     authority: authorityFor(merging),
-    writer, concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
+    writer, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
     ...(title && { title }), ...carried.run,
-    log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, concurrency: concurrency.limit }],
-  });
+    log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency: concurrency.limit }],
+    };
+  };
   fs.mkdirSync(path.dirname(pointer), { recursive: true });
   const releasePointer = acquire(pointer, identify);
   try {
@@ -500,7 +531,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
       return { action: "init", record: readRecord(file), pointer, diskAdmits };
     }
     if (existing.coordinator === coordinator && existing.record === file) {
-      applyInvocation(file, { coordinator, invocation, merging });
+      applyInvocation(file, { coordinator, invocation, merging, ticketWriters });
       return { action: "resume", record: applyCoordinatorMode(file, { coordinator, permissionMode: options.coordinatorMode, title }), pointer };
     }
     if (!options.takeover) throw new Error(`Issue #${issue} already has coordinator ${existing.coordinator} on ${existing.host} (record ${existing.record}); a second coordinator would duplicate writers. Continue in that session, or confirm it ended and run init --takeover with an observation of it`);
@@ -510,7 +541,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
     try {
       const old = readRecord(existing.record);
       if (!sameRepository(repositoriesOf(old).tickets, ticketsRepository ?? repository)) throw new Error(`Takeover refused: the run's tickets live in ${repositoriesOf(old).tickets}, but this takeover would read them from ${ticketsRepository ?? repository}; the cutover switch in .agents/repos.json moved since the run started, so finish the run where it started`);
-      writeExclusive(file, fresh({ tickets: old.tickets, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
+      writeExclusive(file, fresh({ tickets: old.tickets, ticketWriters: old.ticketWriters, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
       writeAtomic(pointer, { record: file, coordinator, host, since: self.since });
     } finally { releaseOld(); }
     return { action: "takeover", record: readRecord(file), pointer };
@@ -648,7 +679,8 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
       parse: (out) => fieldOptions(pagesOf(out)),
     },
     comments: { args: ([pr, ticket]) => { const t = thread(pr, ticket); return pagesArgs([`repos/${t.repo}/issues/${t.number}/comments`]); }, parse: pagesOf },
-    checks: { args: (pr) => ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"], parse: (out) => JSON.parse(out).statusCheckRollup.map((c) => ({ name: c.name ?? c.context, state: c.conclusion || c.state || c.status })) },
+    checks: { args: (pr) => ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"], parse: (out) => { const rollup = JSON.parse(out).statusCheckRollup; return rollupChecks(rollup, suiteRunsOf(rollup, (id) => JSON.parse(run("gh", ["api", `repos/${code}/actions/runs/${id}`])))); } },
+    reviews: { args: (pr) => pagesArgs([`repos/${code}/pulls/${pr}/reviews?per_page=100`]), parse: pagesOf },
   };
   const fetched = new Map();
   const keyOf = (kind, key) => `${kind}:${JSON.stringify(key)}`;
@@ -744,19 +776,21 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
     pulls: (n) => (split ? accountPulls(n) : JSON.parse(run("gh", ["pr", "list", "--repo", code, "--state", "all", "--search", String(n), "--limit", "100", "--json", fields]))),
     comments: (pr, ticket) => read("comments", [pr, ticket]),
     checks: (pr) => read("checks", pr),
+    reviews: (pr) => read("reviews", pr),
     fetchMain: () => { run("git", ["fetch", "-q", "origin", "main"]); mainCommits = null; return run("git", ["rev-parse", "origin/main"]).trim(); },
     onMain: (sha) => {
       mainCommits ??= new Set(run("git", ["rev-list", "origin/main"]).split("\n").map((s) => s.trim()).filter(Boolean));
       return mainCommits.has(sha) || (!/^[0-9a-f]{40}$/.test(sha) && spawnSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: checkout, windowsHide: true }).status === 0);
     },
+    mergedAt: (pr) => JSON.parse(run("gh", ["api", `repos/${code}/pulls/${pr}`])).merged_at ?? null,
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
-    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", MAIN_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
   };
 }
 
 export const MAIN_BRANCH = "main";
-export const MAIN_WORKFLOW = "Test Suite";
+export const MAIN_WORKFLOW = SUITE_WORKFLOW;
 const GREEN_RUN = new Set(["SUCCESS", "NEUTRAL"]);
 const FAILED_JOB = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
 export function mainVerdict(runs) {
@@ -780,10 +814,9 @@ export function mainState(client) {
 }
 
 const mergedAt = (op, sha) => op.kind === "merge" && op.state === "confirmed" && typeof sha === "string" && sha.length >= 7 && (String(op.mergeCommit ?? "").startsWith(sha) || sha.startsWith(String(op.mergeCommit ?? "-")) || String(op.evidence ?? "").includes(sha));
-const PASSING_CHECK = new Set(["SUCCESS", "NEUTRAL"]);
 export function repairCandidates(snapshot, failedJobs) {
   if (!Array.isArray(failedJobs) || !failedJobs.length) return [];
-  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => (p.checks ?? []).some((c) => c.name === name && PASSING_CHECK.has(String(c.state).toUpperCase())))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
+  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => classifyChecks(countedChecks(p.checks ?? [], { pr: p.number, head: p.head }), []).some((c) => c.workflow === SUITE_WORKFLOW && c.name === name && c.result === "passed"))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
 }
 export function redMain(record, mainCi, snapshot = null) {
   if (mainCi?.verdict !== "red") return null;
@@ -923,7 +956,77 @@ export function closedBeforeRun(record, t) {
   return !(t.prs ?? []).some((p) => branchTicket(p.branch) === t.number && (p.state === "OPEN" || p.state === "MERGED"));
 }
 
+export function recordedDelivery(record, t) {
+  const d = record.tickets?.[t.number]?.delivery;
+  if (!d || t.container || t.state !== "closed" || !t.closedAt || t.closedAt !== d.closedAt) return null;
+  return t.stateReason === (d.duplicateOf ? "duplicate" : "completed") ? d : null;
+}
+
+export const deliveryText = (d) => (d.pull ? `delivered by ${d.pull.repository}#${d.pull.number}, merged as ${d.pull.mergeCommit} on its default branch when recorded` : d.duplicateOf ? `a duplicate of #${d.duplicateOf}, which is delivered` : "delivered without code") + ` (evidence ${d.evidence}; maintainer request #${d.maintainerRequest.request})`;
+
+function resolvedDeliveries(record, tickets) {
+  const byNumber = new Map(tickets.map((t) => [t.number, t]));
+  const candidates = new Map(tickets.map((t) => [t.number, recordedDelivery(record, t)]).filter(([, d]) => d));
+  const resolved = new Map();
+  const delivered = (n) => { const c = byNumber.get(n); return Boolean(c && ((c.state === "closed" && c.delivered) || resolved.has(n) || closedBeforeRun(record, c))); };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [n, d] of candidates) if (!resolved.has(n) && (!d.duplicateOf || delivered(d.duplicateOf))) { resolved.set(n, d); changed = true; }
+  }
+  return resolved;
+}
+
+export function deliveryIdentities(record, snapshot) {
+  return Object.fromEntries(withDeliveries(record, snapshot).tickets.filter((t) => t.recordedDelivery).map((t) => [t.number, `${t.recordedDelivery.closedAt} ${t.recordedDelivery.time}`]).sort(([a], [b]) => a - b));
+}
+
+export function withDeliveries(record, snapshot) {
+  if (!snapshot?.tickets || snapshot.deliveriesApplied) return snapshot;
+  const recorded = resolvedDeliveries(record, snapshot.tickets);
+  const tickets = snapshot.tickets.map((t) => ({
+    ...t,
+    ...(recorded.has(t.number) && !t.delivered && { delivered: true, recordedDelivery: recorded.get(t.number) }),
+    blockers: (t.blockers ?? []).map((b) => (recorded.has(b.number) && !b.delivered ? { ...b, delivered: true } : b)),
+  }));
+  return { ...snapshot, tickets, deliveriesApplied: true };
+}
+
+export function externalDelivery(record, { ticket: number, snapshot, evidence, pull, duplicateOf, duplicateMarked, maintainerRequest }) {
+  if (!isTicketNumber(number)) throw new Error("--ticket must be the delivered sub-issue's number");
+  if (!/^https:\/\/\S+$/.test(evidence ?? "")) throw new Error("--evidence must be the URL where the delivery's acceptance evidence is published");
+  if (snapshot?.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("--snapshot must be a snapshot of this run's parent issue");
+  const t = snapshot.tickets.find((x) => x.number === number);
+  if (!t) throw new Error(`#${number} is not a sub-issue of #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  if (t.container) throw new Error(`#${number} has sub-issues of its own, which are delivered individually`);
+  if (pull && duplicateOf !== undefined) throw new Error("--pr and --duplicate-of are exclusive: a duplicate is delivered by its canonical ticket");
+  const reason = duplicateOf !== undefined ? "duplicate" : "completed";
+  if (t.state !== "closed" || t.stateReason !== reason) throw new Error(`GitHub shows #${number} ${t.state}${t.stateReason ? ` (${t.stateReason})` : ""} in the snapshot of ${snapshot.observedAt}; a recorded delivery needs it closed as ${reason}`);
+  if (t.delivered) throw new Error(`#${number} already has its merged deliverable on origin/main`);
+  const prior = record.tickets?.[number]?.delivery;
+  if (prior && prior.closedAt === t.closedAt) throw new Error(`#${number}'s delivery for its closure at ${t.closedAt} was already recorded at ${prior.time}`);
+  if (duplicateOf !== undefined) {
+    if (duplicateMarked !== duplicateOf) throw new Error(`GitHub's closure of #${number} names ${Number.isSafeInteger(duplicateMarked) ? `#${duplicateMarked}` : "no canonical issue"} as its original, not #${duplicateOf}`);
+    const canonical = withDeliveries(record, snapshot).tickets.find((x) => x.number === duplicateOf);
+    if (!canonical) throw new Error(`#${duplicateOf} is not a sub-issue of #${record.issue}; record the canonical ticket's delivery in the run that holds it`);
+    if (canonical.number === number) throw new Error(`#${number} cannot be a duplicate of itself`);
+    if (!(canonical.state === "closed" && canonical.delivered) && !closedBeforeRun(record, canonical)) throw new Error(`#${duplicateOf} is not delivered: record its delivery first`);
+  }
+  if (pull) {
+    if (!pull.repository || !isTicketNumber(pull.number)) throw new Error("--repo and --pr must name the delivering pull request");
+    if (pull.state !== "MERGED" || !/^[0-9a-f]{40}$/.test(pull.mergeCommit ?? "")) throw new Error(`${pull.repository}#${pull.number} reads back ${pull.state ?? "unknown"}, not merged`);
+    if (pull.base !== pull.defaultBranch) throw new Error(`${pull.repository}#${pull.number} merged into ${pull.base}, not ${pull.repository}'s default branch ${pull.defaultBranch}`);
+    if (pull.onDefault !== true) throw new Error(`${pull.repository}#${pull.number}'s merge commit ${pull.mergeCommit} is not on ${pull.defaultBranch}`);
+  }
+  heldRequest(record, maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
+  const answer = recordedAnswer(maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
+  const own = (record.tickets[number] ??= {});
+  own.delivery = { ...(pull && { pull: { repository: pull.repository, number: pull.number, mergeCommit: pull.mergeCommit, url: pull.url ?? null } }), ...(duplicateOf !== undefined && { duplicateOf }), evidence, closedAt: t.closedAt, maintainerRequest: { request: answer.request, url: answer.url, state: answer.state, answer: answer.text }, ...(prior && { replaces: { closedAt: prior.closedAt, time: prior.time } }), observedAt: snapshot.observedAt, time: new Date().toISOString() };
+  log(record, "external-delivery", { ticket: number, ...(pull && { pull: `${pull.repository}#${pull.number}` }), ...(duplicateOf !== undefined && { duplicateOf }), request: answer.request });
+  return own.delivery;
+}
+
 export function finishedContainers(record, snapshot) {
+  snapshot = withDeliveries(record, snapshot);
   const tickets = snapshot.tickets ?? [], childrenOf = new Map();
   for (const t of tickets) { if (!childrenOf.has(t.parent)) childrenOf.set(t.parent, []); childrenOf.get(t.parent).push(t); }
   const subIssuesFinished = (c) => !c.truncated && (childrenOf.get(c.number) ?? []).length > 0 && childrenOf.get(c.number).every(finished);
@@ -992,7 +1095,7 @@ export function recordedAnswer(facts, ticket, { what, kinds = ["decision"], fall
   return { request: facts.number, url: facts.url, state: facts.state, text: answerText(facts) };
 }
 
-export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null }, client) {
+export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null, approver = approverLogin(readRepos()) }, client) {
   const originMain = client.fetchMain();
   const worktrees = client.worktrees();
   const pullsOf = pullsFilter(client, ticketsRepository, repositoriesOf({ repository, ticketsRepository }).split);
@@ -1010,10 +1113,18 @@ export function takeSnapshot({ repository, issue, tickets: ticketsRepository = r
   const fieldValues = (n) => (Array.isArray(issues.get(n)?.issue_field_values) ? issues.get(n).issue_field_values : null);
   const details = members === null ? read : [];
   const openPrs = details.flatMap((n) => pullsOf(n).filter((p) => p.state === "OPEN").map((p) => [p.number, n]));
-  client.prefetch?.({ blockedBy: blocked, fields: details.filter((n) => !fieldValues(n)), comments: openPrs, checks: openPrs.map(([pr]) => pr) });
+  client.prefetch?.({ blockedBy: blocked, fields: details.filter((n) => !fieldValues(n)), comments: openPrs, checks: openPrs.map(([pr]) => pr), reviews: openPrs.map(([pr]) => pr) });
   const tickets = walked.map((node) => {
     const n = node.number, full = inScope(n), detailed = members === null;
-    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number) }) }));
+    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number), approved: approvalOf(client.reviews(p.number), { login: approver, head: p.headRefOid }) !== null }) }));
+    if (node.state === "open" && node.stateReason === "reopened" && full) {
+      const landed = prs.filter((p) => p.onMain && p.closes.includes(n));
+      if (landed.length && client.mergedAt) {
+        const reopens = (client.timeline(n) ?? []).filter((e) => e.event === "reopened").map((e) => Date.parse(e.created_at)).filter(Number.isFinite);
+        const lastReopen = reopens.length ? Math.max(...reopens) : null;
+        for (const p of landed) { const merged = Date.parse(client.mergedAt(p.number) ?? ""); p.reopenedAfter = lastReopen !== null && Number.isFinite(merged) && lastReopen > merged; }
+      }
+    }
     const { effort, priority } = !detailed ? { effort: null, priority: null } : fieldValues(n) ? fieldOptions(fieldValues(n)) : client.fields(n);
     return {
       ...node, effort, priority,
@@ -1141,7 +1252,9 @@ const sameCriteria = (a, b) => JSON.stringify(a.map((c) => c.text ?? c.criterion
 export function verificationGaps(record, snapshot, { running = null } = {}) {
   const v = (record.verifications ?? []).at(-1);
   if (v?.verdict !== "complete") return ["the latest verification is not complete"];
+  snapshot = withDeliveries(record, snapshot);
   const gaps = [];
+  if (JSON.stringify(deliveryIdentities(record, snapshot)) !== JSON.stringify(v.deliveries ?? {})) gaps.push("the recorded deliveries changed since the verification");
   if (snapshot.originMain !== v.mainSha) gaps.push(`origin/main is ${snapshot.originMain}, not the verified ${v.mainSha}`);
   if (!Array.isArray(snapshot.issue?.criteria) || !sameCriteria(snapshot.issue.criteria, v.criteria) || snapshot.issue.acceptanceSha256 !== v.acceptanceSha256) gaps.push("the parent issue's acceptance criteria changed");
   const slices = (snapshot.tickets ?? []).filter((t) => !t.container);
@@ -1156,14 +1269,14 @@ export function verificationGaps(record, snapshot, { running = null } = {}) {
 export const verificationHolds = (record, snapshot) => verificationGaps(record, snapshot).length === 0;
 
 export function remainingFor(record, complete) {
-  if (complete) return ["Every slice is merged and the parent issue's acceptance criteria were verified on main; close the parent issue with integration.mjs close-issue if it is still open, and give the final report."];
+  if (complete) return ["Every slice is delivered (merged on main, or recorded with the maintainer's confirmation) and the parent issue's acceptance criteria were verified on main; close the parent issue with integration.mjs close-issue if it is still open, and give the final report."];
   return [
     `A writer's review reaches a checkpoint after round 3's verified fixes and after every later round's, and an acceptance of verified final corrections may be decided after any completed round; the coordinator decides each with review-checkpoint.mjs and publishes it on ${repositoriesOf(record).split ? "the slice's ticket, its review thread" : "the PR"}.`,
     coordinatorMerges(record)
-      ? "A ready PR merges only through integration.mjs's merge gate. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
-      : "Ready PRs wait for the maintainer to merge them, since the invocation stops at ready; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
+      ? "A PR ready and approved at its current head merges only through integration.mjs's merge gate; a ready PR without that approval is still under review. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
+      : "PRs ready and approved at their current head wait for the maintainer to merge them, since the invocation stops at finished pull requests; a ready PR without that approval is still under review; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
     "The run record is local to this coordinator's machine; another machine, account or harness continues only from a checkpoint saved on the parent issue's state branch, and work a writer has not pushed or snapshotted stays on its own host.",
-    "Once every slice is merged, the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
+    "Once every slice is delivered (merged on main, or recorded with external-delivery), the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
     ...(record.operations ?? []).filter((o) => o.kind === "close" && OPEN_OPERATION.has(o.state)).map((o) => `Closing issue #${o.pr} (${o.id}) is ${o.state}: settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any other attempt.`),
     ...filedActions(record).map((f) => `#${f.number} (${f.action}): ${f.reason}.`),
   ];
@@ -1240,11 +1353,14 @@ export function asked(record, { plan: planFile, ticket: number, maintainerReques
   return { request: filed.number };
 }
 
+export const finishedPull = (pr) => pr?.state === "OPEN" && pr.isDraft === false && pr.approved === true;
+const reviewState = (pr) => (pr.isDraft ? "draft" : "ready and unapproved");
 function readyAction(record, pr, why = "") {
   const op = (record.operations ?? []).find((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
   if (op) return ["reconcile-pending", `${op.kind} ${op.id} of PR #${pr.number} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any retry`];
-  if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
-  return ["await-maintainer", `PR #${pr.number} is ready at ${pr.head}${why}; the invocation stops at ready, so the maintainer merges it`];
+  if (!finishedPull(pr)) return null;
+  if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready and approved at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
+  return ["await-maintainer", `PR #${pr.number} is ready and approved at ${pr.head}${why}; the invocation stops at finished pull requests, so the maintainer merges it`];
 }
 
 const latestWriterStart = (owner) => Date.parse(owner.resumes?.at(-1)?.time ?? owner.since);
@@ -1272,8 +1388,8 @@ const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
 export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), reviewJobs = `${record.checkout}.review-jobs`, census = processCensus, env = process.env, machine }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
-  const model = record.writer.model;
-  const routes = routeOptions(model, defaults);
+  snapshot = withDeliveries(record, snapshot);
+  const routes = routeOptions(record.writer.model, defaults);
   const tickets = [], eligible = [], existingWork = [];
   const sweep = { read: [], notRead: [], deadLaunches: [] }, reviewed = [];
   const interval = (record.checkIn?.interval ?? CHECK_IN_MINUTES) * 60000;
@@ -1281,24 +1397,25 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   const holdPlace = (number, own) => heldPlaces.add(writerPlace(record, number, own));
   const add = (ticket, action, reason, { decides, ...extra } = {}) => {
     if (action === "decision-needed" && !DECIDERS.includes(decides)) throw new Error(`#${ticket.number}'s decision-needed entry names no decider`);
-    const entry = { number: ticket.number, title: ticket.title, effort: writerEffortOf(ticket.effort), action, reason, ...(action === "decision-needed" && { decides }), ...extra };
+    const assigned = record.ticketWriters?.[ticket.number];
+    const entry = { number: ticket.number, title: ticket.title, effort: assigned?.effort ?? writerEffortOf(ticket.effort), ...(assigned && { model: assigned.model }), action, reason, ...(action === "decision-needed" && { decides }), ...extra };
     tickets.push(entry);
     return entry;
   };
   const chooseRoute = (t) => {
-    const effort = writerEffortOf(t.effort);
+    const { model, effort } = ticketWriterOf(record, t.number, t.effort);
     const verdictOf = (route) => preflights.filter((p) => p.route === route && p.model === model).flatMap((p) => p.verdicts).find((v) => v.ticket === t.number && v.effort === effort);
     const reasons = [];
-    for (const r of routes) {
+    for (const r of routeOptions(model, defaults)) {
       const v = verdictOf(r.route);
       if (!v) { reasons.push(`${r.route}: no preflight result for ${model} at ${effort}`); continue; }
       if (v.verdict !== "available" && v.verdict !== "confirmed") { reasons.push(`${r.route}: ${v.reason}`); continue; }
-      return { effort, chosen: { ...r, launch: v.launch }, reasons };
+      return { model, effort, chosen: { ...r, launch: v.launch }, reasons };
     }
     for (const route of new Set(preflights.map((p) => p.route))) if (retiredReason(route, defaults)) reasons.push(retiredReason(route, defaults));
-    return { effort, chosen: null, reasons };
+    return { model, effort, chosen: null, reasons };
   };
-  const startWith = (choice) => ({ route: choice.chosen.route, model, effort: choice.effort, ...(choice.chosen.launch && { launch: choice.chosen.launch }) });
+  const startWith = (choice) => ({ route: choice.chosen.route, model: choice.model, effort: choice.effort, ...(choice.chosen.launch && { launch: choice.chosen.launch }) });
   const unlaunchable = modeBlock(record);
   const pendingNext = (p) => {
     if (p.host && p.host !== host) return `${p.operation} ${p.launchId} on ${p.route} was claimed on ${p.host} and has no recorded outcome; settle it on that host (reconcile there, or withdraw --observed-on ${p.host} with what was observed there) before any retry`;
@@ -1351,13 +1468,13 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   for (const t of snapshot.tickets) {
     const own = record.tickets[t.number] ?? {};
     const open = t.prs.filter((p) => p.state === "OPEN");
-    if (t.deliveryConflict) {
+    if (t.deliveryConflict && !t.recordedDelivery) {
       const reserves = Boolean(own.owner || own.pending || (t.worktrees.length && !writerKnownEnded(own)));
       if (reserves) holdPlace(t.number, own);
       add(t, "decision-needed", `${t.deliveryConflict.map((n) => `#${n}`).join(" and ")} both claim it (by an open or merged PR or a body closing reference), so which slice delivers it is the maintainer's decision; it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { decides: "maintainer", deliveryConflict: t.deliveryConflict, ...(reserves && { reserves: true }) });
       continue;
     }
-    if (t.claimInvalid) {
+    if (t.claimInvalid && !t.recordedDelivery) {
       const c = t.claimInvalid, reserves = Boolean(own.owner || own.pending || (t.worktrees.length && !writerKnownEnded(own)));
       if (reserves) holdPlace(t.number, own);
       add(t, "decision-needed", `#${c.ticket}'s ${c.via === "pr" ? "PR" : "body"} claims it, but #${c.ticket} cannot deliver it (${c.reason}); remove the closing reference or move the work to a slice that delivers it, since it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { decides: "maintainer", claimInvalid: c, ...(reserves && { reserves: true }) });
@@ -1369,7 +1486,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       if (own.owner || own.pending) { holdPlace(t.number, own); add(t, "decision-needed", `the record holds a writer or pending start for it, but ${by} delivers it (${how}); settle that writer, since the ticket is never dispatched, and #${d.ticket} waits until it is settled`, { decides: "coordinator", deliveredBy: d }); continue; }
       if (t.worktrees.length && !writerKnownEnded(own)) { holdPlace(t.number, own); add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} holds work on it although ${by} delivers it (${how}); find that writer and record it with adopt, then release it once it ends, and #${d.ticket} waits until it is settled`, { worktrees: t.worktrees, reserves: true, deliveredBy: d }); continue; }
       if (t.state === "closed" && !t.delivered && closedBeforeRun(record, t)) { add(t, "done", HISTORY, { history: true }); continue; }
-      if (t.state === "closed") { add(t, t.delivered ? "done" : "decision-needed", t.delivered ? `delivered by ${by}, merged on origin/main` : `closed without a merged deliverable on origin/main, although ${by} delivers it; confirm whether the ticket is complete`, { decides: "maintainer", deliveredBy: d }); continue; }
+      if (t.state === "closed") { add(t, t.delivered ? "done" : "decision-needed", t.recordedDelivery ? deliveryText(t.recordedDelivery) : t.delivered ? `delivered by ${by}, merged on origin/main` : `closed without a merged deliverable on origin/main, although ${by} delivers it; confirm whether the ticket is complete`, { decides: "maintainer", deliveredBy: d }); continue; }
       if (d.merged) { add(t, "decision-needed", `${by} is merged on origin/main, but GitHub left it open, so that PR's body may lack its closing reference; close it by hand once the merge delivers it, or confirm what remains`, { decides: "coordinator", deliveredBy: d }); continue; }
       add(t, "delivered-by", `${by} delivers it (${how}): it is never dispatched and holds no writer place, and it is done once that PR's merge commit is on origin/main and GitHub has closed it`, { deliveredBy: d });
       continue;
@@ -1407,7 +1524,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       if (own.pending) { add(t, "reconcile-pending", `closed, but ${pendingNext(own.pending)}`, { pending: own.pending }); continue; }
       const lingering = !own.owner && !own.pending && t.worktrees.length > 0 && !writerKnownEnded(own);
       if (lingering) holdPlace(t.number, own);
-      const base = t.delivered ? "closed with its merged deliverable on origin/main" : `closed${t.stateReason === "not_planned" ? " as not planned" : ""} without a merged deliverable on origin/main; confirm whether the ticket is complete`;
+      const base = t.recordedDelivery ? `closed, ${deliveryText(t.recordedDelivery)}` : t.delivered ? "closed with its merged deliverable on origin/main" : `closed${t.stateReason === "not_planned" ? " as not planned" : ""} without a merged deliverable on origin/main; confirm whether the ticket is complete`;
       if (own.owner?.resuming) { add(t, "reconcile-pending", `${base}; resume ${own.owner.resuming.id} of its writer has no recorded outcome; run reconcile before anything else, since the resumed writer may still run`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: statusOf(t.number, own.owner).status } }); continue; }
       if (own.owner && statusOf(t.number, own.owner).status === "exited") { add(t, "release", `${base}; its writer ended (${statusOf(t.number, own.owner).reason}): read its transcript, then record release with that evidence`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "exited" }, transcript: { from: transcriptOf(own.owner) } }); continue; }
       const report = own.owner && idleReleaseReport(own, statusOf(t.number, own.owner), observations);
@@ -1451,7 +1568,8 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
           continue;
         }
       }
-      if (s.status === "exited" && open.length === 1 && !open[0].isDraft) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
+      const ready = s.status === "exited" && open.length === 1 ? readyAction(record, open[0], `; ${s.reason}`) : null;
+      if (ready) { add(t, ready[0], ready[1], extra); continue; }
       if (resumable && !reportedSince(own)) { holdPlace(t.number, own); add(t, "collect-report", `${s.reason}; its turn ended with no final report recorded since its last start: read its transcript at ${transcriptOf(own.owner)}, then record its report with result and release it, record its request and answer it by resume, or, when it stopped with work left (a wait on a background task), resume it with a prompt to continue`, extra); continue; }
       holdPlace(t.number, own);
       const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown", exited: "release" }[s.status];
@@ -1462,19 +1580,23 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
-      if (!pr.isDraft) {
+      const ready = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+      if (ready) {
         const reserves = !writerKnownEnded(own);
         if (reserves) holdPlace(t.number, own);
-        const [action, reason] = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+        const [action, reason] = ready;
         add(t, action, `${reason}${reserves ? "; its writer is not settled in the record and may still be running, so find it and record it with adopt, then release it once it ends" : ""}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees, ...(reserves && { reserves: true }) });
         continue;
       }
       const reserves = !writerKnownEnded(own);
       if (reserves) holdPlace(t.number, own);
-      existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `draft PR #${pr.number} at ${pr.head} has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
+      existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `${reviewState(pr)} PR #${pr.number} at ${pr.head} is under review and has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
       continue;
     }
-    if (t.worktrees.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: t.worktrees }) }); continue; }
+    const landedAll = t.prs.filter((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter), landed = landedAll[0];
+    const followUps = t.worktrees.filter((x) => !landedAll.some((p) => p.branch === x.branch));
+    if (landed && !followUps.length) { if (t.worktrees.length && !writerKnownEnded(own)) holdPlace(t.number, own); add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch or continue it${t.worktrees.length ? `, and remove its merged worktree ${t.worktrees.map((w) => w.path).join(", ")} through clean-worktrees once its writer has ended` : ""}`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit, ...(t.worktrees.length && { worktrees: t.worktrees }) }); continue; }
+    if (followUps.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${followUps.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: followUps }) }); continue; }
     if (!t.effort) { add(t, "assign-effort", "the ticket has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again"); continue; }
     if (!writerEffortOf(t.effort)) { add(t, "decision-needed", `Effort ${t.effort} has no writer effort`, { decides: "maintainer" }); continue; }
     const hold = triageHold(t);
@@ -1523,11 +1645,11 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     : room <= active ? `${active} distinct writer places are held against a limit of ${record.concurrency.limit}`
     : shared.reason;
   for (const t of eligible) {
-    const choice = chooseRoute(t), { effort, chosen, reasons } = choice;
+    const choice = chooseRoute(t), { model, effort, chosen, reasons } = choice;
     if (!chosen) { add(t, "blocked-route", `no supported route runs ${model} at ${effort}: ${reasons.join("; ")}`); continue; }
     if (unlaunchable) { add(t, "blocked-route", unlaunchable); continue; }
     if (full) { add(t, "wait-capacity", full); continue; }
-    add(t, "dispatch", `every blocker's deliverable is on origin/main`, startWith(choice));
+    add(t, "dispatch", `every blocker is delivered, merged on origin/main or recorded with external-delivery`, startWith(choice));
   }
   if (record.handoff) {
     const why = `a planned handoff stopped new dispatch at ${record.handoff.since}`;
@@ -1570,7 +1692,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   return {
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
-    writer: record.writer, concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
+    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
     routes, tickets, filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
@@ -2438,9 +2560,9 @@ function briefBody(record, planFile, number, decisions, defaults) {
     "Post an adjudication on the PR's review thread for every reviewer report, including reports with no findings. Put Adjudication in the first line and name the report's comment ID, round and reviewed head. Explicitly record no findings for a clean report and address any unverified concerns or coverage gaps.",
     "For an orchestrated merge, every tail commit, including non-behavioral tidy-ups, needs independent review or a valid published coordinator acceptance covering that head and range. Make tidy-ups before the final reviewer. Clean merges of main retain coverage: they have two parents, the other parent is on main, and the remerge diff is empty. So do tree-identical commits, whose tree equals their parent's, such as an empty commit pushed to rebuild CI's merge. A merge that resolves conflicts needs review or acceptance like any other tail commit.",
     "After every reviewer launch, read the launcher's exit and its <plan name>.coordinator.err.log at once, in the job directory you gave start-coordinator (the launch-state directory that holds the plan and its journal): a plan refused at validation writes its error only there and no journal, so a journal watcher would wait for nothing. Treat a refusal as a correction to make now.",
-    `The coordinator answers with a checkpoint decision it publishes on ${split ? `your ticket in ${tickets}, the PR's review thread` : "the PR"}. Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them. Never waive your own review or post a checkpoint decision: accepting unreviewed corrections is the coordinator's decision alone, and under it the PR stays draft until the coordinator acts.`,
+    `The coordinator answers with a checkpoint decision it publishes on ${split ? `your ticket in ${tickets}, the PR's review thread` : "the PR"}. Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them. Never waive your own review or post a checkpoint decision: accepting unreviewed corrections is the coordinator's decision alone, and under it the PR stays unapproved until the coordinator acts.`,
     "Your review jobs keep their own ownership, round counts, freezes and process-exit checks, and the machine-wide reviewer and test reservations stay authoritative. The coordinator holds no lock on your worktree.",
-    "Never merge, and never mark the PR ready before the review gates pass.",
+    "Never merge, and never approve the PR before the review gates pass.",
     `The root-cause fix of #${number}'s own defect is never filed: it belongs in your PR even when it crosses subsystems, and only an unsettled behavior decision turns it into a question to ${coordinator}, never a ticket. Every filing prompt you or your outstanding-work sweep send names ${parent} as the coordinated parent, and each filed ticket states how it relates to that parent's goal and to the fix it came from.`,
     `Final report, as fields: ${REPORT_FIELDS.join(", ")} (your model, effort and permission mode as you read them yourself; the PR number; the last independently reviewed commit; rounds used per reviewer route; outstanding findings or None; the verification evidence; the state of each CI check on the final head; the tickets you, your filing routes or review-pr filed or reused, as a list of { number, reading } entries giving your reading of how each relates to your fix, or None; your next action), plus each follow-up you proposed in your handoff without filing and any changes after the reviewed commit.`,
     how.mechanism
@@ -2459,7 +2581,7 @@ export function parseArgs(argv) {
     if (FLAGS.has(key)) { options[key] = true; continue; }
     if (i + 1 >= rest.length) throw new Error(`${arg} needs a value`);
     const value = rest[++i];
-    if (key === "arg" || key === "decision" || key === "maintainerRequest") (options[key] ??= []).push(value);
+    if (key === "arg" || key === "decision" || key === "maintainerRequest" || key === "ticketWriter") (options[key] ??= []).push(value);
     else if (Object.hasOwn(options, key)) throw new Error(`${arg} given twice`);
     else options[key] = value;
   }
@@ -2475,8 +2597,33 @@ const SIDE_EFFECTS = new Set(["launch", "open", "resume"]);
 const TYPED_DECISION = "takes no typed decision text: file the question with ask-maintainer, record its answer with maintainer-request.mjs record, and pass the request's number with --maintainer-request, whose recorded words are carried";
 export const requestsTracker = (record) => ghTracker(repositoriesOf(record).tickets);
 
-export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker } = {}) {
+export function readMergedPull(repository, pr) {
+  const gh = (args) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }));
+  const p = gh(["pr", "view", String(pr), "-R", repository, "--json", "state,mergeCommit,baseRefName,url"]);
+  const defaultBranch = gh(["repo", "view", repository, "--json", "defaultBranchRef"]).defaultBranchRef?.name ?? null;
+  const mergeCommit = p.mergeCommit?.oid ?? null;
+  const onDefault = Boolean(mergeCommit && defaultBranch) && ["identical", "behind"].includes(gh(["api", `repos/${repository}/compare/${defaultBranch}...${mergeCommit}`]).status);
+  return { repository, number: pr, state: p.state, mergeCommit, base: p.baseRefName, defaultBranch, onDefault, url: p.url };
+}
+
+export function proseLines(body) {
+  const lines = String(body ?? "").split(/\r?\n/), hidden = fencedLines(lines);
+  return lines.filter((_, i) => !hidden[i]);
+}
+
+export function duplicateMark(events) {
+  let latest = null, mark = null;
+  for (const e of events) {
+    if (e.event === "commented") { const found = proseLines(e.body).map((line) => /^Duplicate of #(\d+)\b/.exec(line)).find(Boolean); latest = found ? Number(found[1]) : null; }
+    else if (e.event === "closed") { mark = e.state_reason === "duplicate" ? latest : null; latest = null; }
+    else if (e.event === "reopened") { mark = null; latest = null; }
+  }
+  return mark;
+}
+
+export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull, liveness = {} } = {}) {
   const { command, options: o } = parseArgs(argv);
+  if (WATCH_GATED.has(command)) { const file = absolute(o.record, "record"); assertLiveWatch(readRecord(file), file, liveness); }
   const transition = () => `${command}${o.ticket ? ` of #${o.ticket}` : ""}`;
   if (SIDE_EFFECTS.has(command)) ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
   const saveIntent = () => ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
@@ -2497,7 +2644,7 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       if (!PERMISSION_MODES.includes(o.coordinatorMode)) throw new Error(`--coordinator-mode must be this session's own permission mode: ${PERMISSION_MODES.join(", ")}`);
       orchestrationTitle(o.issue, o.slug);
       const done = initRecord({ ...o, issue: integer(o.issue, "issue"), repository: o.repo, ticketsRepository: startRepositories(o.repo, repos ?? readRepos()).ticketsRepository, concurrency: o.concurrency === undefined ? undefined : integer(o.concurrency, "concurrency"), observations: readOptional(o.observations) }, { defaults });
-      return { action: done.action, revision: done.record.revision, pointer: done.pointer, title: done.record.title ?? null, permissionMode: done.record.coordinator.permissionMode, writer: done.record.writer, concurrency: done.record.concurrency, ...(done.diskAdmits !== undefined && { diskAdmitsNow: done.diskAdmits }), ...(modeBlock(done.record) && { dispatchBlocked: modeBlock(done.record) }) };
+      return { action: done.action, revision: done.record.revision, pointer: done.pointer, title: done.record.title ?? null, permissionMode: done.record.coordinator.permissionMode, writer: done.record.writer, ...(done.record.ticketWriters && { ticketWriters: done.record.ticketWriters }), concurrency: done.record.concurrency, ...(done.diskAdmits !== undefined && { diskAdmitsNow: done.diskAdmits }), ...(modeBlock(done.record) && { dispatchBlocked: modeBlock(done.record) }) };
     }
     case "schedule": { const file = absolute(o.record, "record"); return scheduleSpec(readRecord(file), file, defaults); }
     case "snapshot": {
@@ -2572,6 +2719,14 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "disk-recovery": return mutate((r) => diskRecovery(r, { removed: o.removed, branch: o.branch, classifier: o.classifier }));
     case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number() }));
     case "filed": return mutate((r) => filed(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), pr: o.pr === undefined ? undefined : integer(o.pr, "pr"), source: o.source, reading: o.reading }));
+    case "external-delivery": {
+      if ((o.repo === undefined) !== (o.pr === undefined)) throw new Error("--repo and --pr go together: they name the pull request that delivered the ticket");
+      const pull = o.pr === undefined ? undefined : pullFor(o.repo, integer(o.pr, "pr"));
+      const request = oneRequest(number());
+      const snapshot = readJson(absolute(o.snapshot, "snapshot"));
+      const duplicateMarked = o.duplicateOf === undefined ? undefined : (() => { const record = readRecord(absolute(o.record, "record")); return duplicateMark(clientFor(record, record.checkout).timeline(number())); })();
+      return mutate((r) => externalDelivery(r, { ticket: number(), snapshot, evidence: o.evidence, pull, duplicateOf: o.duplicateOf === undefined ? undefined : integer(o.duplicateOf, "duplicate-of"), duplicateMarked, maintainerRequest: request }));
+    }
     case "dismiss": return mutate((r) => dismiss(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), evidence: o.evidence }));
     case "triage": { const filed = oneRequest(integer(o.filed, "filed")); return mutate((r) => triage(r, { filed: integer(o.filed, "filed"), outcome: o.outcome, slice: o.slice === undefined ? undefined : integer(o.slice, "slice"), under: o.under === undefined ? undefined : integer(o.under, "under"), reason: o.reason, question: o.question, maintainerRequest: filed })); }
     case "interim": {
@@ -2601,7 +2756,9 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
         updateRecord(file, { expectRevision: record.revision, coordinator: o.coordinator }, (r) => checkedIn(r, { outcome }));
         autoCheckpoint(file, { coordinator: o.coordinator, transition: "a quiet watch check", github });
       };
-      return runWatch({ observe, recordQuiet, sleep: (ms) => new Promise((done) => setTimeout(done, ms)), intervalMinutes: o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes), maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) });
+      const intervalMinutes = o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes);
+      if (!samePath(work, path.dirname(file))) throw new Error(`--work-dir must be the record's folder, ${path.dirname(file)}, where the gate reads the heartbeat`);
+      return startWatch({ workDir: work, record: file, intervalMinutes: intervalMinutes ?? WATCH_DEFAULTS.intervalMinutes, ...liveness, run: (beat) => runWatch({ observe: liveness.observe ?? observe, recordQuiet: liveness.recordQuiet ?? recordQuiet, beat, now: liveness.now, sleep: liveness.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))), intervalMinutes, maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) }) });
     }
     default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
   }

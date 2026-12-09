@@ -5,10 +5,17 @@ import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers"
 import { resolveImageReference } from "../../src/compiler/utils/resolveImageReference";
 import { ProgramTransportDecoder, ProgramTransportEncoder } from "../../src/workspace/utils/programTransport";
 import {
-  isPureNumberStdLibOp, isStdLibFunctionName, lookupAnyStdLib,
-  lookupGlobalStdLibBuiltin, lookupStateAwareStdLib, lookupStdLibBuiltin,
-  lookupStdLibConstant, lookupStdLibDeprecation,
+  lookupAnyStdLib,
+  lookupStateAwareStdLib,
+  lookupStdLibConstant,
 } from "../../src/runtime/StdLib";
+import {
+  isPureNumberStdLibOp,
+  isStdLibFunctionName,
+  lookupGlobalStdLibBuiltin,
+  lookupStdLibBuiltin,
+  lookupStdLibDeprecation,
+} from "../../src/runtime/StdLibSignatures";
 
 const uri = "file:///project/main.sd";
 const names = ["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"];
@@ -95,15 +102,15 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
     expect(messages(program)).toEqual([]);
   });
 
-  it("still rejects a definition named after a registered builtin", () => {
-    const program = compile('define next as image with\n  src = "override.png"\nend\nscene start\n  A beat.\nend');
-    expect(messages(program)).toContain("`next` cannot be used for the name of a define because it's a built in function");
+  it("still rejects a root definition named after a registered builtin", () => {
+    const program = compile('define next with\n  src = "override.png"\nend\nscene start\n  A beat.\nend');
+    expect(messages(program)).toContain("`next` cannot be used for the name of a var because it's a built in function");
   });
 
   it.each(names)("does not resolve %s through inherited stdlib entries", name => {
     expect(lookupStateAwareStdLib(name)).toBeNull();
     expect(lookupAnyStdLib(name)).toBeNull();
-    expect(lookupGlobalStdLibBuiltin(name, 0)).toBeNull();
+    expect(lookupGlobalStdLibBuiltin(name)).toBeNull();
     expect(isStdLibFunctionName(name)).toBe(false);
     expect(isPureNumberStdLibOp(name)).toBe(false);
     expect(lookupStdLibDeprecation(name)).toBeNull();
@@ -115,7 +122,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   it("still resolves registered stdlib entries and aliases", () => {
     expect(lookupStateAwareStdLib("next")).not.toBeNull();
     expect(lookupAnyStdLib("math.abs")).not.toBeNull();
-    expect(lookupGlobalStdLibBuiltin("assert", 1)).toBe("assert");
+    expect(lookupGlobalStdLibBuiltin("assert")).toBe("assert");
     expect(isStdLibFunctionName("math.abs")).toBe(true);
     expect(isPureNumberStdLibOp("math.abs")).toBe(true);
     expect(lookupStdLibDeprecation("table.getn")).toContain("deprecated");

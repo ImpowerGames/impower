@@ -2,7 +2,7 @@
 
 A portrait drawn with layers already has its states: eyes open and eyes closed, a mouth open and shut, a door ajar and a door closed. [Character Portraits](./Portraits.md) shows how the script chooses one. A `morph` makes the portrait move between them on its own: the drawings of one state bend, fade or scale into the drawings of the next. Wherever a morph is not moving its portrait it holds it in its rest, the state its last pose shows unless the morph names another. A morph that stops after a set number of plays holds the pose its final play ends on: the last pose with the default `direction = normal`, the first with `reverse`, and for the alternating directions whichever end the final play reaches.
 
-A morph knows nothing about eyes. It drives whatever attribute groups its keyframes name, on every portrait that has those groups. A morph marked `trigger = change` has no keyframes and drives the groups whose state a directive changes ([Playing on a change](#playing-on-a-change)). This chapter uses a blink as its worked example because it is the most common use, but the same rules serve a mouth, a flickering lamp or a curtain.
+A morph knows nothing about eyes. It drives whatever attribute groups its keyframes name, on every portrait that has those groups. A morph marked `trigger = change` drives the groups whose state a directive changes, and its keyframes, when it has them, name which of those changes it plays on ([Playing on a change](#playing-on-a-change)). This chapter uses a blink as its worked example because it is the most common use, but the same rules serve a mouth, a flickering lamp or a curtain.
 
 The chapter covers what the art needs, how to declare the morph, how it chooses portraits, how it times its plays, and how to read its warnings.
 
@@ -105,7 +105,7 @@ A single shape the morph cannot follow fades instead of moving, with a warning n
 
 ## Declaring a morph
 
-A morph's body has these parts. Each is optional except `keyframes`, and `method` wherever shapes morph. A morph marked `trigger = change` takes no `keyframes` ([Playing on a change](#playing-on-a-change)).
+A morph's body has these parts. Each is optional except `keyframes`, and `method` wherever shapes morph. A morph marked `trigger = change` needs no `keyframes`, and its keyframes hold only `from` and `to` ([Playing on a change](#playing-on-a-change)).
 
 ```sparkdown
 morph blink {
@@ -186,7 +186,7 @@ States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a mo
 
 | `method` | Use it for |
 | --- | --- |
-| `match` | Two drawings made of the same points in the same order, such as a shape and an edited copy of it. |
+| `match` | Two drawings made of the same points in the same order, such as a shape and an edited copy of it. When the `easing` goes above 1 or below 0, the shape carries on past its end drawing, each point along the straight line between its two positions. |
 | `bend` | A thin shape with two pointed ends, such as a lash, a brow or a mouth line. It bends while its ends keep their shape. |
 | `trace` | Any closed shape, when nothing simpler fits. |
 
@@ -475,7 +475,7 @@ A problem in the parent is reported where the parent writes it.
 
 ## Which portraits a morph plays on
 
-A morph finds its portraits itself; nothing connects them by name. The rules below are for a morph with keyframes; a change morph plays on any portrait a directive shows again with other options, as [Playing on a change](#playing-on-a-change) describes.
+A morph finds its portraits itself; nothing connects them by name. The rules below are for a morph with another trigger; a change morph plays on any portrait a directive shows again with other options, as [Playing on a change](#playing-on-a-change) describes.
 
 - A portrait is considered when it has at least one of the groups the keyframes name. One with none of them, such as a background, is ignored silently.
 - It is compatible when it has every one of those groups, and every state the keyframes and `rest` name in them. A portrait missing a group or a state is reported on the morph, naming the portrait and what it lacks.
@@ -587,11 +587,27 @@ Timing is set in `timing { … }`. Every value is optional:
 | `iteration_delay_min` | none | Shortest quiet time, in seconds, from the end of one play to the start of the next. |
 | `iteration_delay_max` | none | Longest such time. |
 | `direction` | `normal` | `normal`, `reverse`, `alternate` or `alternate-reverse`, as in CSS. A morph with a set number of plays stops on the pose its final play ends at. |
-| `easing` | `ease-out` | The timing curve over a whole play: a CSS name, `cubic-bezier(…)`, `steps(…)` or `linear(…)`. |
+| `easing` | `ease-out` | The timing curve over a whole play: a CSS name, `cubic-bezier(…)`, `steps(…)` or `linear(…)`. A `cubic-bezier(…)` or `linear(…)` that goes above 1 or below 0 carries `match` pairs past their end drawings; everything else holds its end meanwhile. |
+| `frame_rate` | `60` | Frames a second the morph's poses are [drawn at before its line shows](./Portraits.md#how-pictures-are-drawn-before-a-line-shows): a number greater than 0. A short morph needs a high rate to have any pose between its ends; a `0.04`-second morph with `linear` easing has one pose drawn between its ends at `60` and none at `24`. An easing that goes above 1 or below 0 also draws a pose at its peaks and at each of its own stops, whatever the rate, and when memory for drawn poses runs short a morph gets fewer poses than its rate asks for. The screen shows a drawn pose only when one of its frames falls while the morph is near that pose, so a pose this short can be passed over when frames are late. A `steps(…)` easing draws one pose a step instead. |
 
 `iteration_delay_min` and `iteration_delay_max` are written together. Each gap is drawn independently and evenly between them, so a blink with `2` and `6` never settles into a rhythm. Without them, plays follow each other with no gap.
 
 `easing` applies once, to the whole play, not to each segment between poses: `steps(3)` gives the whole blink three visible steps.
+
+An easing that overshoots carries the shapes of `match` pairs past their end drawings and back:
+
+```sparkdown
+morph rim_out {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+  }
+}
+```
+
+A rim that returns to its dialogue shape under this morph swells past that shape and settles back onto it. Past the end of the play a morph continues the segment that reaches its last pose, and before the start the segment that leaves its first; a last pose written before `100%` holds until the end of the play and then carries on the same way. A play whose curve goes above 1 or below 0 always settles on the end drawing when it finishes, even when its last value, such as the `1.2` of `linear(0, 1.5 50%, 1.2)` or the `0.8` of `linear(0, 1.5 50%, 0.8)`, is not that drawing. Pairs morphed with `bend` or `trace`, fades, cuts, scales, colours, gradients, clip openings, `spread` and moved layers hold their end while the easing is past it. A `match` pair whose two drawings are painted in ways the morph cannot blend, such as a gradient and a solid colour, or outlined differently, such as strokes of different widths, carries on only past the end whose paint and outline its moving drawing already shows, and holds the other.
 
 ### Playing on a change
 
@@ -617,14 +633,65 @@ end
 
 On the second directive the mouth bends from `open` to `closed` over 0.08 seconds.
 
-- A change morph has no keyframes of its own. It plays once, from the drawing on screen to the drawing the new options choose, and moves each group whose state changes. Keyframes written in it are not used, and get a warning.
+- A change morph with no keyframes plays once, from the drawing on screen to the drawing the new options choose, and moves each group whose state changes that no other change morph takes.
 - It uses the morph's `method`, `blend`, `fallback`, `layers`, `clips`, `duration`, `delay` and `easing`, as the other triggers do. The pair of drawings is prepared when the change happens, and the play starts once it is ready. Until then, and while its `delay` runs, the portrait keeps the drawing that was on screen. It takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.
 - It plays only when the same portrait stays on screen and its options change. A named look built on the portrait is the same portrait. Showing a different portrait, or the same options again, plays nothing.
 - `when` and `unless` are judged on the new look, as they are for any morph, and each folder that draws a changed group has to draw both of its states.
-- A group that another morph playing on the new look drives stays with that morph, and the change morph moves the other changed groups. Two change morphs that could both play on one change share its groups, so neither plays and the portrait cuts, with a warning that names them.
-- A change that comes while another change is still playing on the portrait, and goes back to the drawing that change started from, turns back from the frame on screen. It picks up the new play at the point that draws that frame, holds the frame while its `delay` runs, and needs no new pair of drawings, so a quick back-and-forth stays continuous however many times the options flip. This needs the change morph to be the only morph playing on the portrait: with another morph on it, such as a blink, and for a change to any other drawing, the change starts from the drawing the interrupted change ends on, and plays to the drawing the new options choose.
+- A group that another morph playing on the new look drives stays with that morph, and the change morphs move the other changed groups. Two equally specific change morphs for one group's change share it, so neither plays on that group and it cuts to its new drawing, with a warning that names them, while the other changed groups still play.
+- A change that comes while another change is still playing on the portrait, and goes back to the drawing that change started from, turns back from the frame on screen when the same morph plays both ways. It picks up the new play at the point that draws that frame, holds the frame while its `delay` runs, and needs no new pair of drawings, so a quick back-and-forth stays continuous however many times the options flip. Under an easing that overshoots, the frame on screen can lie past an end drawing where the new play never goes; the new play then starts from that frame and eases into its own course over its duration, never drawing a shape that neither play draws. This needs that change morph to be the only morph playing on the portrait: with another morph on it, such as a blink, with a different morph playing the way back, and for a change to any other drawing, the change starts from the drawing the interrupted change ends on, and plays to the drawing the new options choose.
 - Previewing a line, stepping back, loading a save and the click that finishes a line show the new drawing at once.
+- A style can choose a picture's options too, by condition, with [`image`](./StyleProps.md#image). A change morph plays on the changes a style makes as it does on a script line's, so a text box drawn as one layered picture bends between shapes with no directive beside its lines.
 - A pair of drawings is checked when it plays. Once a change plays in the game, the editor reports any problem with its pair, such as two drawings the method cannot pair, on the artwork, as it does for the other triggers. The report stays until the script or the artwork changes.
+
+#### Naming the change
+
+Keyframes in a change morph name the change it plays on, so one direction can be quicker than the other and each group can keep its own timing:
+
+```sparkdown
+morph mouth_open {
+  method = match
+  keyframes {
+    from { mouth { state = closed } }
+    to { mouth { state = open } }
+  }
+  timing {
+    trigger = change
+    duration = 0.04
+  }
+}
+
+morph mouth_close {
+  method = match
+  keyframes {
+    from { mouth { state = open } }
+    to { mouth { state = closed } }
+  }
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+
+morph brows_raise {
+  method = match
+  keyframes {
+    to { brows { state = up } }
+  }
+  timing {
+    trigger = change
+    duration = 0.2
+  }
+}
+```
+
+A directive that opens the mouth and raises the brows plays `mouth_open` on the mouth over 0.04 seconds and `brows_raise` on the brows over 0.2 seconds, together. Closing the mouth again plays `mouth_close` over 0.08 seconds.
+
+- The keyframes hold a `from` pose, a `to` pose or both. Each pose names one or more groups and the `state` of each.
+- The morph plays on a change in which a group it names arrives at its `to` state and leaves its `from` state, where `from` names the group. A pose that is left out matches any state.
+- It moves only the groups its keyframes name. Change morphs that name different groups play together on one change, each on its own timing.
+- For each changed group the most specific morph plays: one that names both ends, then one that names one end, then one with no keyframes, which moves every changed group that no other change morph takes. A change in a direction no keyframed morph names is played by the morph with no keyframes, or cuts when there is none.
+- `when` and `unless` keep their meaning and are judged on the new look.
+- A change morph's keyframes hold only `from` and `to`: a pose at a percentage, at an `offset` or with no position is refused. They name states, so a layer movement such as `translate` or `opacity` in them is refused. A group whose `from` and `to` states are the same names no change and is refused.
 
 ### Replaying part of a play
 

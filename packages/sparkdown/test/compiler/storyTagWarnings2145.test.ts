@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { writtenText } from "../../src/runtime/displayStyle";
+import { writtenText } from "../../src/display/displayStyle";
 
 const URI = "inmemory:///main.sd";
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
+import { clickToContinue } from "./harness/reactiveDrivers";
 
 const DEFS = `define MARA as character with
   name = "MARA"
@@ -62,19 +63,6 @@ async function play(source: string, opts?: Parameters<typeof createHarness>[2]) 
   return h;
 }
 
-async function settle(h: Harness) {
-  for (let tick = 0; tick < 4; tick += 1) {
-    await flushMicrotasks(10);
-    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
-  }
-  await flushMicrotasks(10);
-}
-
-async function click(h: Harness) {
-  h.game.clickedToContinue();
-  await settle(h);
-}
-
 describe("a layout opens for each kind of text as lines arrive (I-2740)", () => {
   test("a dialogue line opens dialogue, and an action line closes it, opens action and keeps the screen's elements", async () => {
     const h = await play(`scene start
@@ -95,7 +83,7 @@ end
     expect(frame.indicator).toHaveLength(1);
     expect(findAll(h, "dialogue").length).toBeGreaterThan(0);
 
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("action");
     expect(mounted(h)).toEqual(["action"]);
     expect(shownText(h, "action")).toBe("A plain action line.");
@@ -146,7 +134,7 @@ end
     expect(findAll(h, "textbox")).toEqual([]);
     expect(findAll(h, "note")).toHaveLength(1);
 
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
     expect(mounted(h)).toEqual(["dialogue"]);
     expect(findAll(h, "note")).toEqual([]);
@@ -164,13 +152,13 @@ end
     expect(mounted(h)).toEqual(["dialogue"]);
     const frame = ids(h, "textbox");
 
-    await click(h);
+    await clickToContinue(h);
     expect(Object.keys(beat(h).image ?? {})).toEqual(["backdrop"]);
     expect(Object.values(beat(h).text ?? {}).flat()).toEqual([]);
     expect(mounted(h)).toEqual([]);
     expect(findAll(h, "textbox")).toEqual([]);
 
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
     expect(mounted(h)).toEqual(["dialogue"]);
     expect(findAll(h, "textbox")).toHaveLength(1);
@@ -190,7 +178,7 @@ scene start
 end
 `);
     const frame = ids(h, "textbox");
-    await click(h);
+    await clickToContinue(h);
     expect(shownText(h, "dialogue")).toBe("Again.");
     expect(mounted(h)).toEqual(["dialogue", "hud"]);
     expect(ids(h, "textbox")).toEqual(frame);
@@ -256,7 +244,7 @@ end
 `);
     expect(beat(h).kind).toBe("dialogue");
     expect(mounted(h)).toEqual(["textstream"]);
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("action");
     expect(mounted(h)).toEqual(["textstream"]);
     expect(findAll(h, "textbox")).toEqual([]);
@@ -278,17 +266,17 @@ describe("[[close textbox]] and [[open textbox]] act on the textbox screen (I-27
     const h = await play(CLOSED);
     expect(mounted(h)).toEqual(["dialogue"]);
 
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("action");
     expect(mounted(h)).toEqual([]);
     expect(findAll(h, "textbox")).toEqual([]);
     expect(findAll(h, "action")).toEqual([]);
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
     expect(mounted(h)).toEqual([]);
     expect(findAll(h, "dialogue")).toEqual([]);
 
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("action");
     expect(mounted(h)).toEqual(["action"]);
     expect(shownText(h, "action")).toBe("Everybody sees this.");
@@ -296,7 +284,7 @@ describe("[[close textbox]] and [[open textbox]] act on the textbox screen (I-27
 
   test("a save keeps the closed textbox, and a line after it still opens nothing until [[open textbox]]", async () => {
     const original = await play(CLOSED);
-    await click(original);
+    await clickToContinue(original);
     expect(mounted(original)).toEqual([]);
     const saved = original.game.saveHere()!.data;
 
@@ -309,19 +297,19 @@ describe("[[close textbox]] and [[open textbox]] act on the textbox screen (I-27
     h.game.start();
     await settle(h);
     expect(mounted(h)).toEqual([]);
-    await click(h);
+    await clickToContinue(h);
     expect(beat(h).kind).toBe("dialogue");
     expect(mounted(h)).toEqual([]);
-    await click(h);
+    await clickToContinue(h);
     expect(mounted(h)).toEqual(["action"]);
   });
 
   test("a checkpoint keeps the closed textbox, and one taken after [[open textbox]] keeps it open", async () => {
     const original = await play(CLOSED);
-    await click(original);
+    await clickToContinue(original);
     const closed = original.game.save();
-    await click(original);
-    await click(original);
+    await clickToContinue(original);
+    await clickToContinue(original);
     const reopened = original.game.save();
 
     const shut = createHarness(`${DEFS}\n${CLOSED}`, 0, {

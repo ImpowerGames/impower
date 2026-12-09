@@ -6,7 +6,7 @@ import {
 } from "./runtimeTestHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent, rootOf } from "../programListing";
-import { writtenText } from "../../src/runtime/displayStyle";
+import { writtenText } from "../../src/display/displayStyle";
 
 const URI = "inmemory:///main.sd";
 

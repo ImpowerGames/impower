@@ -28,21 +28,24 @@ import {
   BUILTIN_ITER_TAG,
   GLOBALS_PROXY_TAG,
   firstMissingStdLibArg,
-  isPureNumberStdLibOp,
-  isStdLibFunctionName,
-  isStdLibNamespaceName,
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
-  stdLibRequiredArgs,
   stepBuiltinIterator,
   unwrapArgsForPureStdLibFn,
   type StdLibEntry,
 } from "./StdLib";
+import {
+  isPureNumberStdLibOp,
+  isStdLibFunctionName,
+  isStdLibNamespaceName,
+  stdLibRequiredArgs,
+} from "./StdLibSignatures";
 import { callBuiltinMethod, METHOD_PREFIX } from "./MethodDispatch";
 import { drawStoryRandom } from "./StoryRandom";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
+import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "./TypeAssertion";
 
@@ -165,8 +168,7 @@ function indexThroughMetatable(
   key: AbstractValue | null = null,
   depth: number = 0,
 ): AbstractValue | null {
-  const MAX_DEPTH = 32;
-  if (depth > MAX_DEPTH) return null;
+  if (depth > INDEX_DEPTH_LIMIT) return null;
   if (!(base instanceof ObjectValue)) return null;
   const direct = base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;

@@ -30,7 +30,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", async () => {
   const { shellWindow } = await import("../shellWindow");
   return {
     Workspace: {
-      sync: { google: { getCurrentAccount: async () => null } },
       window: shellWindow(() => workspace, {
         navigateTo: (route: Parameters<typeof stateForRoute>[1]) => {
           workspace.current = stateForRoute(workspace.current, route);

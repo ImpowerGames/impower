@@ -26,8 +26,8 @@ describe("the stream element (#2738)", () => {
     const ast = layoutAst(`layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
-      action.note { text }
+      template.dialogue.bubble { text }
+      template.action.note { text }
     }
   }
 }
@@ -45,8 +45,8 @@ describe("the stream element (#2738)", () => {
         templates: [
           {
             kind: "element",
-            tag: "dialogue",
-            classes: ["bubble"],
+            tag: "template",
+            classes: ["dialogue", "bubble"],
             props: {},
             events: [],
             children: [
@@ -55,8 +55,8 @@ describe("the stream element (#2738)", () => {
           },
           {
             kind: "element",
-            tag: "action",
-            classes: ["note"],
+            tag: "template",
+            classes: ["action", "note"],
             props: {},
             events: [],
             children: [
@@ -74,7 +74,7 @@ describe("a stream keeps the settings written on it (#2738)", () => {
     const ast = layoutAst(`layout phone {
   stream.feed #height=44px #overflow=scroll {
     gap = 8px
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 `);
@@ -86,7 +86,7 @@ describe("a stream keeps the settings written on it (#2738)", () => {
       overflow: { kind: "literal", value: "scroll" },
       gap: { kind: "literal", value: "8px" },
     });
-    expect(stream.templates.map((child: any) => child.tag)).toEqual(["dialogue"]);
+    expect(stream.templates.map((child: any) => [child.tag, child.classes])).toEqual([["template", ["dialogue", "bubble"]]]);
   });
 });
 
@@ -98,26 +98,26 @@ describe("a stream says what it ignores (#2738)", () => {
       action { text }
     end
     stream {
-      action { text }
+      template.action { text }
     }
-    dialogue { text }
+    template.dialogue { text }
   }
 }
 `;
     expect(diagnosticsFor(source).filter((m) => m.includes("stream"))).toEqual([
       "A stream shows the lines that go to it, so text written on the stream itself is ignored.",
-      "A stream copies only the elements written directly inside it, so this `for` is ignored.",
-      "A stream copies only the elements written directly inside it, so this `stream` is ignored.",
+      "A stream makes its entries from the `template` elements written directly inside it, so this `for` is ignored.",
+      "A stream makes its entries from the `template` elements written directly inside it, so this `stream` is ignored.",
     ]);
     const stream = layoutAst(source).phone.children[0];
-    expect(stream.templates.map((child: any) => child.tag)).toEqual(["dialogue"]);
+    expect(stream.templates.map((child: any) => [child.tag, child.classes])).toEqual([["template", ["dialogue"]]]);
   });
 });
 
 describe("clear names a layout with a stream (#2738)", () => {
   const LAYOUTS = `layout phone {
   stream {
-    dialogue { text }
+    template.dialogue { text }
   }
 }
 

@@ -28,8 +28,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
     },
     window: {
       setListState: fake.setListState,
-      recordScriptChange: async () => undefined,
-      recordAssetChange: async () => undefined,
     },
   },
 }));

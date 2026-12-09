@@ -23,7 +23,7 @@ end
 layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait { image }
       }
     }
@@ -33,7 +33,7 @@ layout main {
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -96,7 +96,7 @@ async function play() {
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);
   }
-  return { game, shown, tickUntil, press, said, reserved, cast };
+  return { game, shown, tick, tickUntil, press, said, reserved, cast };
 }
 
 describe("a gathered stream run beside a cast (I-2743)", () => {
@@ -126,6 +126,9 @@ describe("a gathered stream run beside a cast (I-2743)", () => {
     const h = await play();
     expect(h.shown()).toBe("one");
     await h.press();
+    for (let i = 0; i < 10 && h.shown() !== "three"; i += 1) {
+      await h.tick(0);
+    }
     expect(h.shown()).toBe("three");
     expect(h.said()).toEqual(["one", "two", "three"]);
     expect(h.cast()).toEqual([

@@ -28,7 +28,7 @@ end
 const castLayout = (portrait: string) => `layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         ${portrait} { image }
       }
     }
@@ -193,7 +193,7 @@ end
 ${castLayout("portrait #clear")}
 layout talk {
   stream {
-    dialogue.line { text }
+    template.dialogue.line { text }
   }
 }
 
@@ -226,7 +226,7 @@ describe("an entry carries its character's newest variant (#2746)", () => {
 ${castLayout("portrait #clear")}
 layout talk {
   stream {
-    dialogue.line { text }
+    template.dialogue.line { text }
   }
 }
 
@@ -544,7 +544,7 @@ end
 ${castLayout("portrait")}
 layout side {
   cast {
-    actor {
+    template.actor {
       portrait { image }
     }
   }
@@ -572,13 +572,15 @@ end
     ]);
   });
 
-  test("an entry copies every element written in the cast, so a name beside the picture goes to the speaker's entry", async () => {
+  test("an entry copies every element written in the cast's template, so a name beside the picture goes to the speaker's entry", async () => {
     const source = `${CHARACTERS}
 layout main {
   stage {
     cast {
-      portrait { image }
-      character_name { text }
+      template.actor {
+        portrait { image }
+        character_name { text }
+      }
     }
   }
 }
@@ -597,13 +599,15 @@ end
 
     const { h: shown, ui } = await playThrough(source);
     const [cast] = ui.findElements("cast") as any[];
-    expect(cast.children.map((el: any) => el.name)).toEqual(["portrait", "character_name"]);
-    const name = cast.children[1];
+    expect(cast.children.map((el: any) => el.name)).toEqual(["template actor"]);
+    const [actor] = cast.children;
+    expect(actor.children.map((el: any) => el.name)).toEqual(["portrait", "character_name"]);
+    const name = actor.children[1];
     const names = (flattenMessages(shown.messages) as any[])
       .filter((m) => m?.method === "ui/write-text" && m.params?.elements?.includes(name.id))
       .map((m) => m.params.instructions.map((e: any) => e.text).join(""));
     expect(names).toContain("MIA");
-    expect(cast.children.map((el: any) => attributesOf(shown.messages, el.id)["data-speaker"])).toEqual(["mia", "mia"]);
+    expect(attributesOf(shown.messages, actor.id)["data-speaker"]).toBe("mia");
   });
 
   test("a name inside a cast leaves the built-in dialogue box to show the line", async () => {
@@ -611,8 +615,10 @@ end
 layout main {
   stage {
     cast {
-      portrait { image }
-      character_name { text }
+      template.actor {
+        portrait { image }
+        character_name { text }
+      }
     }
   }
 }
@@ -759,7 +765,7 @@ end
     expect(entry!.emptied).toEqual(["image|portrait"]);
   });
 
-  test("an entry whose root a store replaces keeps its #speaker, #variant and @latest", async () => {
+  test("an entry whose element a store replaces keeps its #speaker, #variant and @latest on its template, and its picture", async () => {
     const { h, ui, show, imageWrites } = await harness(`${CHARACTERS}
 store swapped = false
 
@@ -773,7 +779,7 @@ component actor_template {
 
 layout main {
   stage {
-    cast { actor_template }
+    cast { template.entry { actor_template } }
   }
 }
 
@@ -795,8 +801,9 @@ end
       return marks;
     };
     await show({ ...line("mia", "One.", "mia@happy"), variant: "left" });
+    const [entry] = ui.findElements("entry") as any[];
     const [before] = ui.findElements("actor") as any[];
-    expect(marksOf(before.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
+    expect(marksOf(entry.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
     (h.game.story as any).variablesState.$("swapped", true);
     ui.refreshLayouts();
     await flushMicrotasks(60);
@@ -804,6 +811,7 @@ end
     expect(after.id).not.toBe(before.id);
     const portrait = after.children.find((child: any) => child.name === "portrait");
     expect(imageWrites(portrait.id).at(-1)?.params.instructions.at(-1)?.content?.imageNames).toBe("mia@happy");
-    expect(marksOf(after.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
+    expect(ui.findElements("entry").map((el: any) => el.id)).toEqual([entry.id]);
+    expect(marksOf(entry.id)).toEqual({ "data-speaker": "mia", "data-variant": "left", "data-latest": "" });
   });
 });

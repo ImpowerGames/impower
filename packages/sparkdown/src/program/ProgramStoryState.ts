@@ -6,14 +6,17 @@ import { PRNG } from "../runtime/PRNG";
 import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
-import { scannedTable, writtenText } from "../runtime/displayStyle";
+import { writtenText } from "../display/displayStyle";
 import {
   codeWrittenTags,
-  codeWrittenTagsInTable,
   equalsInColonTags,
   equalsInColonTagsInSavedStrings,
+} from "../display/storyTags";
+import {
+  codeWrittenTagsInTable,
   equalsInColonTagsInTable,
-} from "../runtime/storyTags";
+  scannedTable,
+} from "../runtime/displayTables";
 import { Tag } from "../runtime/Tag";
 import {
   MultiValue,
@@ -118,6 +121,13 @@ export interface PositionCopy {
   readonly flowEntry: number;
   readonly sceneEntry: number;
 }
+
+const pushAddress = (out: number[], position: ProgramPosition | null | undefined): void => {
+  const chunk = position?.sequence.arrays.chunks[position.entry];
+  if (position && chunk) {
+    out.push(addressOf(chunkId(chunk), position.offset));
+  }
+};
 
 const entryChunkOf = (root: ProgramRoot, symbol: number): number => {
   const flow = symbol >= 0 ? root.flow(symbol) : undefined;
@@ -405,23 +415,22 @@ export class ProgramStoryState {
   }
 
   stackAddresses(): number[] {
+    const out = this.resumeAddresses();
+    pushAddress(out, this.position);
+    return out;
+  }
+
+  resumeAddresses(): number[] {
     const out: number[] = [];
-    const add = (position: ProgramPosition | null | undefined) => {
-      const chunk = position?.sequence.arrays.chunks[position.entry];
-      if (position && chunk) {
-        out.push(addressOf(chunkId(chunk), position.offset));
-      }
-    };
     const threads = this.callStack._threads;
     threads.forEach((thread, i) => {
       for (const element of thread.callstack) {
-        add(this._frames.get(element)?.returnTo);
+        pushAddress(out, this._frames.get(element)?.returnTo);
       }
       if (i < threads.length - 1) {
-        add(this._suspended.get(thread)?.position);
+        pushAddress(out, this._suspended.get(thread)?.position);
       }
     });
-    add(this.position);
     return out;
   }
 
@@ -1827,6 +1836,7 @@ export class ProgramStoryState {
     this.growCounts(id);
     if (visits !== null) this.visits[id] = visits;
     if (turn !== null) this.turns[id] = turn;
+    this.images?.count(id);
   }
 
   CountIdOfKey(key: string, generation: number): number {

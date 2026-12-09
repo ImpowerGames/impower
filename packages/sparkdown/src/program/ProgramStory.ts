@@ -52,6 +52,7 @@ import { CallStack } from "../runtime/CallStack";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import { Void } from "../runtime/Void";
 import { BinaryProgramReader } from "./BinaryProgramReader";
+import { declaresGlobal } from "./declaresGlobal";
 import {
   BEAT_WAITED,
   checkSave,
@@ -148,10 +149,11 @@ import {
   exportSymbol,
   lineRowAt,
   lineRowField,
+  sameChunks,
   type ProgramChunk,
 } from "./ProgramChunk";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
-import { scanned, stripStyleCodes, writtenText } from "../runtime/displayStyle";
+import { scanned, stripStyleCodes, writtenText } from "../display/displayStyle";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
@@ -341,12 +343,6 @@ interface SuspendedStep {
   running: RunningInstruction | null;
 }
 
-export type DeclarationIssueListener = (
-  declarationChunk: number,
-  isWarning: boolean,
-  globalIndex: number,
-) => void;
-
 export interface CarriedDeclarations {
   readonly declared: DeclaredGlobals;
   readonly globals: ReadonlyMap<string, InkObject>;
@@ -398,10 +394,10 @@ export class ProgramStory implements StoryEngine {
   declarationsRun = 0;
   protected _declarationsCarried = false;
   protected _declarationsClean = false;
-  protected _onDeclarationIssue?: DeclarationIssueListener;
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
+  protected _declarationDeclaresGlobals = false;
 
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
@@ -437,12 +433,10 @@ export class ProgramStory implements StoryEngine {
       saveHistory?: number;
       rewindBeats?: number;
       declarations?: CarriedDeclarations;
-      onDeclarationIssue?: DeclarationIssueListener;
       reactiveDeps?: boolean;
     } = {},
   ) {
     this.reactiveDeps = options.reactiveDeps ?? false;
-    this._onDeclarationIssue = options.onDeclarationIssue;
     this._reader = new BinaryProgramReader(root);
     this.history = options.history ?? new BeatHistory(options.rewindBeats ?? 128);
     if (options.rewindBeats !== undefined) {
@@ -756,24 +750,54 @@ export class ProgramStory implements StoryEngine {
       throw new Error("Can't load a save from inside a Continue.");
     }
     this.enableImages();
-    const held = this._state.beatImage;
-    const before = this.capture();
-    const records: BeatRecord[] = [];
-    let load: ReturnType<typeof readSave>;
+    const undo = this.undoLoad();
     try {
-      load = readSave(
-        this._state,
-        json,
-        (symbol) => this.symbolValue(symbol),
-        (flags, decisions) => {
-          records.push({ image: this.capture(), flags, decisions });
-        },
-      );
+      return this.loadSaveOver(json);
     } catch (e) {
-      this.restoreInPlace(before);
-      this._state.beatImage = held;
+      undo();
       throw e;
     }
+  }
+
+  protected undoLoad(): () => void {
+    const state = this._state;
+    const held = state.beatImage;
+    const before = this.capture();
+    const history = [...this.history.records];
+    const provisional = this.history.provisional;
+    const pristine = this._stateIsPristine;
+    const chosenAt = this._chosenAt;
+    const lineChosenAt = this._lineChosenAt;
+    const currentBeat = this._currentBeat;
+    const currentAtStep = this._currentAtStep;
+    const ending = this._ending;
+    const continuing = this._asyncContinueActive;
+    const observed = state.variablesState.ObservedVariableChanges();
+    return () => {
+      this.restoreInPlace(before);
+      state.beatImage = held;
+      this.history.replace(history, provisional);
+      this._stateIsPristine = pristine;
+      this._chosenAt = chosenAt;
+      this._lineChosenAt = lineChosenAt;
+      this._currentBeat = currentBeat;
+      this._currentAtStep = currentAtStep;
+      this._ending = ending;
+      this._asyncContinueActive = continuing;
+      state.variablesState.ResumeVariableObservation(observed);
+    };
+  }
+
+  protected loadSaveOver(json: string): SaveHeader {
+    const records: BeatRecord[] = [];
+    const load = readSave(
+      this._state,
+      json,
+      (symbol) => this.symbolValue(symbol),
+      (flags, decisions) => {
+        records.push({ image: this.capture(), flags, decisions });
+      },
+    );
     this.CancelAsyncContinue();
     this._stateIsPristine = false;
     this._chosenAt = null;
@@ -822,13 +846,6 @@ export class ProgramStory implements StoryEngine {
       this._state.beatImage = held;
       throw e;
     }
-  }
-
-  editedSave(json: string, edit: () => void): string {
-    const header = this.loadSave(json);
-    edit();
-    this.notMovedSince(null);
-    return this.toSave(header.gameVersion);
   }
 
   loadImage(image: ProgramImage): boolean {
@@ -991,6 +1008,11 @@ export class ProgramStory implements StoryEngine {
     const place = start === undefined ? undefined : this.root.place(start);
     if (place) {
       this.land(place, [], 0);
+      const entry = this.flowEntryTarget({ position: place, symbol: start! });
+      if (entry) {
+        arrangeArgsFor(this, entry, 0);
+        this.land(place, this._state.blockStack, this.keptFlowScopes(place, start));
+      }
       this._start = { symbol: start!, ...place };
     } else {
       this._state.position = null;
@@ -1216,12 +1238,15 @@ export class ProgramStory implements StoryEngine {
     const held = state.beatImage;
     const keep = this.keepBeatImages;
     this.keepBeatImages = false;
+    const choices = state.generatedChoices;
+    state.generatedChoices = [];
     const stringOutput = new StringBuilder();
     try {
       while (this.canContinue) {
         stringOutput.Append(this.Continue());
       }
     } finally {
+      state.generatedChoices = choices;
       this.keepBeatImages = keep;
       state.previousFlow = previousFlow;
       state.previousAddress = previousAddress;
@@ -1651,23 +1676,20 @@ export class ProgramStory implements StoryEngine {
     this.AddError(message, true);
   }
 
-  protected tellDeclarationIssue(isWarning: boolean): void {
-    if (this._declarationRunning === null || !this._onDeclarationIssue) {
-      return;
-    }
-    this._onDeclarationIssue(
-      this._declarationRunning,
-      isWarning,
-      this._declarationGlobals,
-    );
-  }
-
   AddError(
     message: string,
     isWarning = false,
     useEndLineNumber = false,
     raisedAddress: number | null = null,
   ): void {
+    if (
+      isWarning &&
+      this._declarationRunning !== null &&
+      this._declarationDeclaresGlobals &&
+      !this.reportsDeclarationWarnings
+    ) {
+      return;
+    }
     const raised: RaisedError = { message, path: null };
     const address = raisedAddress ?? this.runningAddress();
     if (address !== undefined) {
@@ -1681,7 +1703,6 @@ export class ProgramStory implements StoryEngine {
     } else {
       message = `RUNTIME ${kind}: ${message}`;
     }
-    this.tellDeclarationIssue(isWarning);
     this._state.AddError(message, isWarning, raised);
     if (!isWarning) {
       this._state.ForceEnd();
@@ -3147,6 +3168,7 @@ export class ProgramStory implements StoryEngine {
     for (const chunk of initialization) {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
+      this._declarationDeclaresGlobals = declaresGlobal(chunk);
       const at = this.root.position(chunkId(chunk));
       if (!at) {
         state.position = null;
@@ -3173,17 +3195,11 @@ export class ProgramStory implements StoryEngine {
         }
         this.declarationsRun += 1;
       } catch (e) {
-        if (!(e instanceof StoryException)) {
-          this.tellDeclarationIssue(false);
-          this._declarationRunning = null;
-          throw e;
+        if (e instanceof StoryException) {
+          this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
+        } else {
+          this.AddError(e instanceof Error ? e.message : String(e));
         }
-        this.AddError(
-          e.message,
-          undefined,
-          e.useEndLineNumber,
-          e.raisedAddress,
-        );
         break;
       }
       if (state.hasError) {
@@ -3201,6 +3217,10 @@ export class ProgramStory implements StoryEngine {
     state.evaluationStack.length = 0;
     this._declarationsClean = !state.hasError && !state.hasWarning;
     this.reportErrors();
+  }
+
+  protected get reportsDeclarationWarnings(): boolean {
+    return false;
   }
 
   protected callStd(name: string, arity: number, discard: boolean): void {
@@ -3277,25 +3297,11 @@ export class ProgramStory implements StoryEngine {
   tunnelEndedAt: number | null = null;
 
   startsAwayFromStoryStart(path: string): boolean {
-    const symbol = this.root.table.symbolIds.get(path);
-    if (symbol === undefined) {
-      return false;
-    }
-    const kind = this.root.kindOf(symbol);
-    return (
-      kind === SymbolKind.Branch ||
-      (kind === SymbolKind.Scene && symbol !== this.startSymbol())
-    );
+    return this.root.startsAwayFromStart(path);
   }
 
   protected startSymbol(): number | undefined {
-    if (this.root.tables?.luauEntry) {
-      return undefined;
-    }
-    const symbol = this.root.table.symbolIds.get(START_FLOW_NAME);
-    return symbol !== undefined && this.root.kindOf(symbol) === SymbolKind.Scene
-      ? symbol
-      : undefined;
+    return this.root.startSymbol();
   }
 
   protected _start: {
@@ -3355,11 +3361,6 @@ const isEmptyChunk = (chunk: ProgramChunk | undefined): boolean =>
 
 const sameBlock = (a: BlockEntry, b: BlockEntry): boolean =>
   a.sequence.id === b.sequence.id && a.entry === b.entry && a.block === b.block;
-
-const sameChunks = (
-  a: readonly ProgramChunk[],
-  b: readonly ProgramChunk[],
-): boolean => a.length === b.length && a.every((chunk, i) => chunk === b[i]);
 
 const sameNames = (
   a: ReadonlySet<string> | undefined,

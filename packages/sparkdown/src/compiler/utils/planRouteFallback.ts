@@ -3,7 +3,7 @@ import { ErrorType } from "../../runtime/Error";
 import type { ProgramStory as Story } from "../../program/ProgramStory";
 import { StepLimitExceeded } from "../../runtime/StoryException";
 import { imageDigest } from "../../program/ProgramImages";
-import { type StartPlan } from "../../program/startingValues";
+import { type StartSetting } from "../../program/startingValueLiterals";
 import { TOP_LEVEL_START, type ProgramAddress } from "../types/ProgramAddress";
 import {
   buildRouteSimulator,
@@ -530,7 +530,7 @@ const makeStartNode = (
   story: Story,
   from: string,
   port: StatePort,
-  start?: StartPlan,
+  start?: StartSetting,
 ): FallbackNode => {
   enterStart(story, from, start);
   return {

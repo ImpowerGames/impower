@@ -952,16 +952,15 @@ describe("a box whose text grows (I-2735)", () => {
     expect(motionsOf(dialogue)).toEqual([]);
   });
 
-  test("the reader's reduced-motion setting applies the new size at once", async () => {
-    const { h, dialogue, shown } = await showing();
+  test("the reader's reduced-motion setting leaves the size change animating (I-3248)", async () => {
+    const { h, dialogue } = await showing();
     const win = h.overlay.ownerDocument.defaultView as any;
     win.matchMedia = (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" });
     try {
       timeline.currentTime = 1_000;
       h.ui.onReceiveNotification(beat("A line long enough for three.", 1_000));
       await flushMicrotasks(10);
-      expect(shown()).toBe("A line long enough for three.");
-      expect(motionsOf(dialogue)).toEqual([]);
+      expect(sizeOf(dialogue), "the box's size motion").toBeDefined();
     } finally {
       delete win.matchMedia;
     }
@@ -1036,21 +1035,6 @@ describe("a hide's answer (I-2735)", () => {
     await flushMicrotasks(10);
     expect(motionsOf(dialogue)).toEqual([]);
     expect(state.answered).toBe(true);
-  });
-
-  test("a hide under the reader's reduced-motion setting answers without waiting for any time", async () => {
-    const { h, dialogue, state, request } = await hiding(true);
-    const win = h.overlay.ownerDocument.defaultView as any;
-    win.matchMedia = (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" });
-    try {
-      timeline.currentTime = 1_000;
-      h.ui.onReceiveNotification(BeatMessage.type.notification({ messages: [request()], time: 1_000 } as any));
-      await flushMicrotasks(10);
-      expect(motionsOf(dialogue)).toEqual([]);
-      expect(state.answered).toBe(true);
-    } finally {
-      delete win.matchMedia;
-    }
   });
 
   test("a hide outside any beat answers at once, or when a motion already on the element ends", async () => {

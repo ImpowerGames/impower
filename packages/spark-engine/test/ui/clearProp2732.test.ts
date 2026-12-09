@@ -518,7 +518,7 @@ end
 layout main {
   action { text "Ready" }
   stream {
-    action { text }
+    template.action { text }
   }
 }
 

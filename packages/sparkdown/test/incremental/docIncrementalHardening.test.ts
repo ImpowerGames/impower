@@ -3,7 +3,22 @@ import { type Tree, TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
 import { getParser } from "../compiler/grammarSnapshot";
-import { type Edit, applyEdit, replaceEdit } from "./incremental";
+import {
+  ABANDONED_BEFORE_A_TAIL_REWRITE,
+  ABANDONED_PARSE,
+  AFTER_AN_ABANDONED_PARSE,
+  BLANK_LINE_RESTART,
+  BRANCH_A,
+  BRANCH_B,
+  BRANCH_SOURCE,
+  TAIL_EDITS,
+  TAIL_REWRITE_THEN_GROW,
+  TAIL_SOURCE,
+  TRAILING_WHITESPACE_RESTART,
+  WARMED_BACKSPACE,
+  editFifthBodyLine,
+} from "./editCases";
+import { type Edit, applyEdit } from "./incremental";
 
 const ESC = String.fromCharCode(27);
 const ANSI = new RegExp(ESC + "\\[\\d+(?:;\\d+)*m", "g");
@@ -14,25 +29,6 @@ const doc = (text: string) =>
   new SparkdownDocument("file:///h.sd", "sparkdown", ++v, text);
 
 const dump = (tree: Tree, text: string) => strip(printTree(tree, text));
-
-function bigThenBlock(bodyLines: number): string {
-  const body: string[] = [];
-  for (let i = 1; i <= bodyLines; i++) {
-    body.push(`    L${i}: This is dialogue line number ${i} inside the block.`);
-  }
-  return [
-    "scene Main",
-    "  choose",
-    "    * Option A",
-    "    * Option B",
-    "  then (greeting)",
-    ...body,
-    "  end",
-    "  done",
-    "end",
-    "",
-  ].join("\n");
-}
 
 function fragmentsFor(tree: Tree, edit: Edit) {
   let fragments = TreeFragment.addTree(tree);
@@ -74,39 +70,9 @@ function checkedReparse(
 }
 
 describe("hardening — edits at the document tail", () => {
-  const base = bigThenBlock(30);
+  const base = TAIL_SOURCE;
 
-  const CASES: { name: string; edit: (s: string) => Edit }[] = [
-    {
-      name: "single backspace at EOF",
-      edit: (s) => ({ from: s.length - 1, to: s.length, insert: "" }),
-    },
-    {
-      name: "delete the last line",
-      edit: (s) => {
-        const from = s.lastIndexOf("\n", s.length - 2) + 1;
-        return { from, to: s.length, insert: "" };
-      },
-    },
-    {
-      name: "delete the last 150 characters",
-      edit: (s) => ({ from: s.length - 150, to: s.length, insert: "" }),
-    },
-    {
-      name: "equal-length type-over at EOF",
-      edit: (s) => ({ from: s.length - 6, to: s.length, insert: "XXXXX\n" }),
-    },
-    {
-      name: "insert at EOF",
-      edit: (s) => ({
-        from: s.length,
-        to: s.length,
-        insert: "A trailing action line.\n",
-      }),
-    },
-  ];
-
-  for (const c of CASES) {
+  for (const c of TAIL_EDITS) {
     test(c.name + " stays byte-identical and keeps a healthy packet", () => {
       const parser = getParser();
       const tree = parser.parse(doc(base) as any);
@@ -115,35 +81,23 @@ describe("hardening — edits at the document tail", () => {
         c.name + " (chained mid-doc edit)",
         r.tree,
         r.text,
-        replaceEdit(
-          r.text,
-          "dialogue line number 5",
-          "dialogue line number FIVE",
-        ),
+        editFifthBodyLine(r.text),
       );
     });
   }
 
   test("backspace at EOF after a warm-up edit (in-scope splits minted)", () => {
     const parser = getParser();
+    const [warmUp, backspace, chained] = WARMED_BACKSPACE.steps;
     const tree0 = parser.parse(doc(base) as any);
-    const warm = checkedReparse(
-      "warm-up",
-      tree0,
-      base,
-      replaceEdit(base, "dialogue line number 10", "dialogue line number TEN"),
+    const warm = checkedReparse("warm-up", tree0, base, warmUp!(base));
+    const r = checkedReparse(
+      "post-warm backspace",
+      warm.tree,
+      warm.text,
+      backspace!(warm.text),
     );
-    const r = checkedReparse("post-warm backspace", warm.tree, warm.text, {
-      from: warm.text.length - 1,
-      to: warm.text.length,
-      insert: "",
-    });
-    checkedReparse(
-      "post-warm backspace (chained)",
-      r.tree,
-      r.text,
-      replaceEdit(r.text, "dialogue line number 20", "dialogue line 20 EDIT"),
-    );
+    checkedReparse("post-warm backspace (chained)", r.tree, r.text, chained!(r.text));
   });
 
   test("fragments-only continuation still reuses the whole packet (no truncation)", () => {
@@ -157,7 +111,7 @@ describe("hardening — edits at the document tail", () => {
 });
 
 describe("hardening — abandoned and branched parses", () => {
-  const base = bigThenBlock(40);
+  const base = BRANCH_SOURCE;
 
   function startPartial(text: string, tree: Tree, edit: Edit) {
     const parser = getParser() as any;
@@ -173,20 +127,14 @@ describe("hardening — abandoned and branched parses", () => {
     test(`abandon after ${advances} advance(s), then reparse from the original tree`, () => {
       const parser = getParser();
       const tree = parser.parse(doc(base) as any);
-      const edit = replaceEdit(
-        base,
-        "dialogue line number 20",
-        "dialogue line number XX",
-      );
+      const [abandoned] = ABANDONED_PARSE.steps;
+      const [other] = AFTER_AN_ABANDONED_PARSE.steps;
+      const edit = abandoned!(base);
       const { partial } = startPartial(base, tree, edit);
       for (let i = 0; i < advances; i++) {
         if (partial.advance()) break;
       }
-      const otherEdit = replaceEdit(
-        base,
-        "dialogue line number 30",
-        "dialogue line number YY",
-      );
+      const otherEdit = other!(base);
       const newText = applyEdit(base, otherEdit);
       const incTree = parser.parse(
         doc(newText) as any,
@@ -202,15 +150,17 @@ describe("hardening — abandoned and branched parses", () => {
   test("branched parses: two sequential parses off the same tree both stay identical", () => {
     const parser = getParser();
     const tree = parser.parse(doc(base) as any);
-    const editA = replaceEdit(base, "dialogue line number 15", "branch A line");
-    const editB = replaceEdit(base, "dialogue line number 25", "branch B line");
+    const [branchA, branchAAgain] = BRANCH_A.steps;
+    const [branchB] = BRANCH_B.steps;
+    const editA = branchA!(base);
+    const editB = branchB!(base);
     const textA = applyEdit(base, editA);
     const treeA = parser.parse(doc(textA) as any, fragmentsFor(tree, editA));
     expect(dump(treeA, textA)).toBe(dump(parser.parse(doc(textA) as any), textA));
     const textB = applyEdit(base, editB);
     const treeB = parser.parse(doc(textB) as any, fragmentsFor(tree, editB));
     expect(dump(treeB, textB)).toBe(dump(parser.parse(doc(textB) as any), textB));
-    const editA2 = replaceEdit(textA, "branch A line", "branch A line more");
+    const editA2 = branchAAgain!(textA);
     const textA2 = applyEdit(textA, editA2);
     const treeA2 = parser.parse(doc(textA2) as any, fragmentsFor(treeA, editA2));
     expect(dump(treeA2, textA2)).toBe(
@@ -221,22 +171,15 @@ describe("hardening — abandoned and branched parses", () => {
   test("stale-ahead resurrection sequence: abandon, tail-rewrite, then grow the doc", () => {
     const parser = getParser();
     const tree = parser.parse(doc(base) as any);
-    const { partial } = startPartial(
-      base,
-      tree,
-      replaceEdit(base, "dialogue line number 10", "dialogue line number QQ"),
-    );
+    const [abandoned] = ABANDONED_BEFORE_A_TAIL_REWRITE.steps;
+    const { partial } = startPartial(base, tree, abandoned!(base));
     partial.advance();
-    const cut = base.indexOf("    L30:");
-    const edit2: Edit = { from: cut, to: base.length, insert: "  end\n  done\nend\n" };
+    const [rewriteTail, grow] = TAIL_REWRITE_THEN_GROW.steps;
+    const edit2 = rewriteTail!(base);
     const text2 = applyEdit(base, edit2);
     const tree2 = parser.parse(doc(text2) as any, fragmentsFor(tree, edit2));
     expect(dump(tree2, text2)).toBe(dump(parser.parse(doc(text2) as any), text2));
-    const edit3: Edit = {
-      from: text2.length,
-      to: text2.length,
-      insert: "scene Extra()\n  More content here.\nend\n",
-    };
+    const edit3 = grow!(text2);
     const text3 = applyEdit(text2, edit3);
     const tree3 = parser.parse(doc(text3) as any, fragmentsFor(tree2, edit3));
     expect(dump(tree3, text3)).toBe(dump(parser.parse(doc(text3) as any), text3));
@@ -246,42 +189,21 @@ describe("hardening — abandoned and branched parses", () => {
 
 describe("hardening — mid-line restart window semantics", () => {
   test("trailing whitespace after a top-level `end` stays identical across an incremental restart", () => {
-    const text =
-      "while x do\n  foo()\nend  \nAn action line here.\nAnother action line.\n";
+    const text = TRAILING_WHITESPACE_RESTART.source;
+    const [first, second] = TRAILING_WHITESPACE_RESTART.steps;
     const parser = getParser();
     const tree = parser.parse(doc(text) as any);
-    const edit = replaceEdit(text, "Another action line.", "Another EDITED line.");
-    const r = checkedReparse("trailing-ws restart", tree, text, edit);
-    checkedReparse(
-      "trailing-ws restart 2",
-      r.tree,
-      r.text,
-      replaceEdit(r.text, "An action line here.", "An action line HERE."),
-    );
+    const r = checkedReparse("trailing-ws restart", tree, text, first!(text));
+    checkedReparse("trailing-ws restart 2", r.tree, r.text, second!(r.text));
   });
 });
 
 describe("hardening — restart at a blank line inside open scopes", () => {
   test("a restart at a blank line keeps the line's newline record in the tree", () => {
-    let text = [
-      "function f(...)",
-      "  local x, t, f, maker = 1, {}, print, print",
-      '    local k = maker "A"',
-      '      "B"',
-      "    do",
-      "      local w = 1",
-      "    end",
-      "    for k, v in pairs(t) do",
-      "      print(k)",
-      "end",
-    ].join("\n");
+    let text = BLANK_LINE_RESTART.source;
     let tree = getParser().parse(doc(text) as any);
-    for (const [i, at] of [157, 127, 136].entries()) {
-      const r = checkedReparse(`newline ${i + 1}`, tree, text, {
-        from: at,
-        to: at,
-        insert: "\n",
-      });
+    for (const [i, step] of BLANK_LINE_RESTART.steps.entries()) {
+      const r = checkedReparse(`newline ${i + 1}`, tree, text, step(text));
       tree = r.tree;
       text = r.text;
     }

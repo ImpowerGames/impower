@@ -1,3 +1,4 @@
+import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
@@ -24,7 +25,7 @@ describe("a layout on the program engine", () => {
     await h.ready;
     await flushMicrotasks(10);
     const story = h.game.story as any;
-    expect(story.constructor.name).toBe("ProgramStory");
+    expect(story).toBeInstanceOf(ProgramStory);
     const evaluated: string[] = [];
     const evaluate = story.EvaluateFunction.bind(story);
     story.EvaluateFunction = (name: string, ...rest: unknown[]) => {

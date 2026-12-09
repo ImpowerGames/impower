@@ -19,9 +19,13 @@ vanishes:
 | `vscode-sparkdown/language/sparkdown-luau.language-config.json`     | `definitions/yaml/sparkdown-luau.language-config.yaml` and `definitions/yaml/sparkdown.language-config-variables.yaml` |
 | `vscode-sparkdown/language/sparkdown.language-snippets.json`        | `definitions/yaml/sparkdown.language-snippets.yaml`      |
 | `vscode-sparkdown/language/sparkdown-luau.language-snippets.json`   | `definitions/yaml/sparkdown-luau.language-snippets.yaml` |
+| `packages/sparkdown/language/sparkdown.stdlib.json`                 | `definitions/yaml/sparkdown.stdlib.yaml`                 |
+| `vscode-sparkdown/language/sparkdown.stdlib.json`                   | `definitions/yaml/sparkdown.stdlib.yaml`                 |
 
 (Each YAML source propagates to both `packages/sparkdown/language/` and
 `vscode-sparkdown/language/`.)
+
+`sparkdown.stdlib.yaml` declares the standard library: each function's name, argument count (`variadic` for a variable count, with `minArgs`), purity mark, deprecation message and `validatesArgs` mark, plus the constant names, the table method names and the ink aliases. The compiler reads these through `packages/sparkdown/src/runtime/StdLibSignatures.ts`. `StdLib.ts` holds only the function implementations and the constant values, and `test/runtime/StdLibDefinition.test.ts` fails when a function, constant or method is on one side only. Adding a function means adding its YAML entry, regenerating, and adding its implementation to `STDLIB_IMPLEMENTATIONS`.
 
 The grammar has two sources that the build merges into the one
 `sparkdown.language-grammar.json`: every `Luau*` rule and every `LUAU_*` (or

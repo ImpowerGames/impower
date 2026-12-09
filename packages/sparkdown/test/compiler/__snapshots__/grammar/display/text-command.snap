@@ -169,19 +169,21 @@ sparkdown [0..285]
  │   │   ├─ InlineDialogue_begin_c2 [75..79]
  │   │   │   └─ DialogueCharacter [75..79]
  │   │   │       ├─ DialogueCharacter_c1 75
- │   │   │       ├─ DialogueCharacter_c2 [75..79]
+ │   │   │       ├─ DialogueCharacter_c2 75
+ │   │   │       ├─ DialogueCharacter_c3 75
+ │   │   │       ├─ DialogueCharacter_c4 [75..79]
  │   │   │       │   └─ DialogueCharacterName [75..79]
  │   │   │       │       └─ DialogueCharacterName_c1 [75..79]
  │   │   │       │           └─ Word [75..79]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 79
- │   │   │       ├─ DialogueCharacter_c4 79
  │   │   │       ├─ DialogueCharacter_c5 79
  │   │   │       ├─ DialogueCharacter_c6 79
  │   │   │       ├─ DialogueCharacter_c7 79
  │   │   │       ├─ DialogueCharacter_c8 79
  │   │   │       ├─ DialogueCharacter_c9 79
  │   │   │       ├─ DialogueCharacter_c10 79
- │   │   │       └─ DialogueCharacter_c11 79
+ │   │   │       ├─ DialogueCharacter_c11 79
+ │   │   │       ├─ DialogueCharacter_c12 79
+ │   │   │       └─ DialogueCharacter_c13 79
  │   │   ├─ InlineDialogue_begin_c3 [79..80]
  │   │   │   └─ ColonSeparator [79..80]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [80..81]
@@ -237,19 +239,21 @@ sparkdown [0..285]
  │   │   ├─ InlineDialogue_begin_c2 [100..104]
  │   │   │   └─ DialogueCharacter [100..104]
  │   │   │       ├─ DialogueCharacter_c1 100
- │   │   │       ├─ DialogueCharacter_c2 [100..104]
+ │   │   │       ├─ DialogueCharacter_c2 100
+ │   │   │       ├─ DialogueCharacter_c3 100
+ │   │   │       ├─ DialogueCharacter_c4 [100..104]
  │   │   │       │   └─ DialogueCharacterName [100..104]
  │   │   │       │       └─ DialogueCharacterName_c1 [100..104]
  │   │   │       │           └─ Word [100..104]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 104
- │   │   │       ├─ DialogueCharacter_c4 104
  │   │   │       ├─ DialogueCharacter_c5 104
  │   │   │       ├─ DialogueCharacter_c6 104
  │   │   │       ├─ DialogueCharacter_c7 104
  │   │   │       ├─ DialogueCharacter_c8 104
  │   │   │       ├─ DialogueCharacter_c9 104
  │   │   │       ├─ DialogueCharacter_c10 104
- │   │   │       └─ DialogueCharacter_c11 104
+ │   │   │       ├─ DialogueCharacter_c11 104
+ │   │   │       ├─ DialogueCharacter_c12 104
+ │   │   │       └─ DialogueCharacter_c13 104
  │   │   ├─ InlineDialogue_begin_c3 [104..105]
  │   │   │   └─ ColonSeparator [104..105]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [105..106]
@@ -306,19 +310,21 @@ sparkdown [0..285]
  │   │   ├─ InlineDialogue_begin_c2 [126..130]
  │   │   │   └─ DialogueCharacter [126..130]
  │   │   │       ├─ DialogueCharacter_c1 126
- │   │   │       ├─ DialogueCharacter_c2 [126..130]
+ │   │   │       ├─ DialogueCharacter_c2 126
+ │   │   │       ├─ DialogueCharacter_c3 126
+ │   │   │       ├─ DialogueCharacter_c4 [126..130]
  │   │   │       │   └─ DialogueCharacterName [126..130]
  │   │   │       │       └─ DialogueCharacterName_c1 [126..130]
  │   │   │       │           └─ Word [126..130]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 130
- │   │   │       ├─ DialogueCharacter_c4 130
  │   │   │       ├─ DialogueCharacter_c5 130
  │   │   │       ├─ DialogueCharacter_c6 130
  │   │   │       ├─ DialogueCharacter_c7 130
  │   │   │       ├─ DialogueCharacter_c8 130
  │   │   │       ├─ DialogueCharacter_c9 130
  │   │   │       ├─ DialogueCharacter_c10 130
- │   │   │       └─ DialogueCharacter_c11 130
+ │   │   │       ├─ DialogueCharacter_c11 130
+ │   │   │       ├─ DialogueCharacter_c12 130
+ │   │   │       └─ DialogueCharacter_c13 130
  │   │   ├─ InlineDialogue_begin_c3 [130..131]
  │   │   │   └─ ColonSeparator [130..131]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [131..132]
@@ -380,19 +386,21 @@ sparkdown [0..285]
  │   │   ├─ InlineDialogue_begin_c2 [154..158]
  │   │   │   └─ DialogueCharacter [154..158]
  │   │   │       ├─ DialogueCharacter_c1 154
- │   │   │       ├─ DialogueCharacter_c2 [154..158]
+ │   │   │       ├─ DialogueCharacter_c2 154
+ │   │   │       ├─ DialogueCharacter_c3 154
+ │   │   │       ├─ DialogueCharacter_c4 [154..158]
  │   │   │       │   └─ DialogueCharacterName [154..158]
  │   │   │       │       └─ DialogueCharacterName_c1 [154..158]
  │   │   │       │           └─ Word [154..158]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 158
- │   │   │       ├─ DialogueCharacter_c4 158
  │   │   │       ├─ DialogueCharacter_c5 158
  │   │   │       ├─ DialogueCharacter_c6 158
  │   │   │       ├─ DialogueCharacter_c7 158
  │   │   │       ├─ DialogueCharacter_c8 158
  │   │   │       ├─ DialogueCharacter_c9 158
  │   │   │       ├─ DialogueCharacter_c10 158
- │   │   │       └─ DialogueCharacter_c11 158
+ │   │   │       ├─ DialogueCharacter_c11 158
+ │   │   │       ├─ DialogueCharacter_c12 158
+ │   │   │       └─ DialogueCharacter_c13 158
  │   │   ├─ InlineDialogue_begin_c3 [158..159]
  │   │   │   └─ ColonSeparator [158..159]: ":"
  │   │   ├─ InlineDialogue_begin_c4 [159..160]
@@ -450,19 +458,21 @@ sparkdown [0..285]
  │   │   ├─ BlockDialogue_begin_c4 [183..187]
  │   │   │   └─ DialogueCharacter [183..187]
  │   │   │       ├─ DialogueCharacter_c1 183
- │   │   │       ├─ DialogueCharacter_c2 [183..187]
+ │   │   │       ├─ DialogueCharacter_c2 183
+ │   │   │       ├─ DialogueCharacter_c3 183
+ │   │   │       ├─ DialogueCharacter_c4 [183..187]
  │   │   │       │   └─ DialogueCharacterName [183..187]
  │   │   │       │       └─ DialogueCharacterName_c1 [183..187]
  │   │   │       │           └─ Word [183..187]: "HERO"
- │   │   │       ├─ DialogueCharacter_c3 187
- │   │   │       ├─ DialogueCharacter_c4 187
  │   │   │       ├─ DialogueCharacter_c5 187
  │   │   │       ├─ DialogueCharacter_c6 187
  │   │   │       ├─ DialogueCharacter_c7 187
  │   │   │       ├─ DialogueCharacter_c8 187
  │   │   │       ├─ DialogueCharacter_c9 187
  │   │   │       ├─ DialogueCharacter_c10 187
- │   │   │       └─ DialogueCharacter_c11 187
+ │   │   │       ├─ DialogueCharacter_c11 187
+ │   │   │       ├─ DialogueCharacter_c12 187
+ │   │   │       └─ DialogueCharacter_c13 187
  │   │   ├─ BlockDialogue_begin_c5 [187..188]
  │   │   │   └─ ColonSeparator [187..188]: ":"
  │   │   └─ BlockDialogue_begin_c6 188

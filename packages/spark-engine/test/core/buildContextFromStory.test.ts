@@ -4,8 +4,7 @@ import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromS
 
 function defines(source: string) {
   const harness = createHarness(source);
-  const story = (harness.game as any).story ?? (harness.game as any)._story;
-  return { harness, story };
+  return { harness, story: () => harness.game.vm.defines() };
 }
 
 const SRC = `animation pan_right {
@@ -36,10 +35,40 @@ end
 `;
 
 describe("buildDefinesContext (runtime __def → JS)", () => {
+  test("a field named __proto__ is an own field at every level", async () => {
+    const { harness, story } = defines(`define widget with
+  base = "ordinary"
+  inherited = { __proto__ = "parent", kept = 1 }
+end
+define cfg as widget with
+  __proto__ = "outer"
+  details = { __proto__ = "inner", other = 2 }
+  inherited = { kept = 3 }
+end
+
+scene start
+  Hello.
+end
+`);
+    await harness.ready;
+    const cfg = buildDefinesContext(story())["widget"]?.["cfg"] as Record<string, any>;
+
+    expect(cfg["base"]).toBe("ordinary");
+    expect(Object.hasOwn(cfg, "__proto__")).toBe(true);
+    expect(cfg["__proto__"]).toBe("outer");
+    expect(Object.getPrototypeOf(cfg)).toBe(Object.prototype);
+    expect(Object.hasOwn(cfg["details"], "__proto__")).toBe(true);
+    expect(cfg["details"]["__proto__"]).toBe("inner");
+    expect(cfg["details"]["other"]).toBe(2);
+    expect(Object.hasOwn(cfg["inherited"], "__proto__")).toBe(true);
+    expect(cfg["inherited"]["__proto__"]).toBe("parent");
+    expect(cfg["inherited"]["kept"]).toBe(3);
+  });
+
   test("authored defines convert with $type/$name; methods + meta stripped", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     expect(ctx["animation"]?.["pan_right"]).toMatchObject({
       keyframes: [{ background_position: "right" }],
@@ -59,7 +88,7 @@ describe("buildDefinesContext (runtime __def → JS)", () => {
   test("inheritance: child inherits store defaults + registers under every ancestor", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     const expected = {
       trust: 0,
@@ -74,7 +103,7 @@ describe("buildDefinesContext (runtime __def → JS)", () => {
   test("array-valued prop (struct refs) converts to a JS array of inert refs", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     const stack = ctx["layered_image"]?.["stack"] as any;
     expect(stack?.$name).toBe("stack");
@@ -87,7 +116,7 @@ describe("buildDefinesContext (runtime __def → JS)", () => {
   test("type-namespace tables (implicit parents) are not emitted as entries", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
     expect(ctx[""]).toBeUndefined();
     expect(ctx["animation"]).not.toHaveProperty("animation");
     expect(ctx["character"]).not.toHaveProperty("character");
@@ -96,7 +125,7 @@ describe("buildDefinesContext (runtime __def → JS)", () => {
   test("root type tables emit their own props as the type's $default", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
-    const ctx = buildDefinesContext(story);
+    const ctx = buildDefinesContext(story());
 
     const tw = ctx["typewriter"]?.["$default"] as any;
     expect(tw).toBeDefined();

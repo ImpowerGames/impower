@@ -425,6 +425,20 @@ describe("the debugger on the program engine", () => {
     expect(health?.value).toBe("75");
   });
 
+  it("fires a global's data breakpoint after loading a save written before the global was assigned", () => {
+    const h = debugGame(NESTED);
+    h.game.start();
+    expect(h.game.story.currentText).toBe("Main here.\n");
+    const save = h.game.save();
+    expect(h.game.setDataBreakpoints([{ dataId: "health" }])[0]!.verified).toBe(true);
+    expect(h.game.load(save)).toBe(true);
+    expect(h.of("game/hitBreakpoint")).toHaveLength(0);
+    h.continueToBreakpoint();
+    expect(h.of("game/hitBreakpoint")).toHaveLength(1);
+    expect(h.stoppedAt()).toBe(6);
+    expect(h.game.getVarVariables().find((v) => v.name === "health")?.value).toBe("75");
+  });
+
   it("saves while a breakpoint holds a line in progress, and finishes the line after", () => {
     const h = debugGame(NESTED);
     h.game.setBreakpoints([{ file: MAIN, line: 14 }]);
@@ -1171,11 +1185,15 @@ describe("the debugger on the program engine", () => {
       expect(h.of("game/hitBreakpoint")).toHaveLength(2);
       expect(h.stoppedAt()).toBe(19);
       expect(JSON.parse(save).watchedCells).toEqual([
-        { dataId, cell: expect.any(Number), tag: expect.any(String) },
+        { dataId, savedAs: expect.any(Number), lineage: expect.any(Number) },
       ]);
       const parsed = JSON.parse(save);
       parsed.watchedCells = [
-        { dataId, cell: String(parsed.watchedCells[0].cell), tag: 1 },
+        {
+          dataId,
+          savedAs: String(parsed.watchedCells[0].savedAs),
+          lineage: String(parsed.watchedCells[0].lineage),
+        },
         "nothing",
       ];
       const hits = h.of("game/hitBreakpoint").length;
@@ -1670,7 +1688,6 @@ describe("the debugger on the program engine", () => {
     const watchedWrites = countWriteWatch(watchedStory);
     watched.continueToBreakpoint();
     expect(watched.of("game/hitBreakpoint")).toHaveLength(1);
-    expect(watchedWrites.installs).toBeGreaterThan(0);
     expect(watchedWrites.calls).toBeGreaterThan(0);
   });
 

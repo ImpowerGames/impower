@@ -23,7 +23,6 @@ import WorkspaceScripts from "./WorkspaceScripts";
 import WorkspaceSearch from "./WorkspaceSearch";
 import { searchSources } from "./searchSources";
 import workspace from "./WorkspaceStore";
-import WorkspaceSync from "./WorkspaceSync";
 import WorkspaceWindow from "./WorkspaceWindow";
 import { registerWorkspaceProtocol } from "./workspaceProtocol";
 
@@ -46,12 +45,11 @@ export namespace Workspace {
     window,
     autoRenameFiles,
   });
-  export const assets = new WorkspaceAssets({ fs, ls, window, autoRenameFiles });
+  export const assets = new WorkspaceAssets({ fs, ls, autoRenameFiles });
   export const audition = new WorkspaceAudition({
     preview: (filename, shown) => window.auditionConstruct(filename, shown),
     session: audioSession,
   });
-  export const sync = new WorkspaceSync();
   export const print = new WorkspacePrint();
   export const search = new WorkspaceSearch(
     searchSources({ window, ls, fs, settings }),
@@ -71,7 +69,7 @@ export namespace Workspace {
       void workspace.state.value;
       const editor = window.getActiveEditorForPane("logic");
       return editor
-        ? { uri: editor.uri, line: editor.selectedRange?.start?.line ?? 0 }
+        ? { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 }
         : undefined;
     },
     shownBeatDescription: () => workspace.previewShownBeatDescription.value,

@@ -70,16 +70,12 @@ function fakeWorkspace(stored: Record<string, string>) {
       return () => published.delete(listener);
     },
   };
-  const window = {
-    recordScriptChange: vi.fn(async () => undefined),
-    recordAssetChange: vi.fn(async () => undefined),
-  };
-  const assets = new WorkspaceAssets({ fs, ls, window, autoRenameFiles: () => true } as never);
+  const assets = new WorkspaceAssets({ fs, ls, autoRenameFiles: () => true } as never);
   const publish = async (u: string) => {
     for (const listener of published) listener({ uri: u });
     await settle();
   };
-  return { assets, fs, ls, window, files, publish, published };
+  return { assets, fs, ls, files, publish, published };
 }
 
 const compiled = async () => {
@@ -182,12 +178,11 @@ describe("Replace", () => {
   const picked = (name: string, body: string) => ({ name, getBuffer: async () => bytes(body) });
 
   it("writes the chosen file under the old name, records its undo and says every line now uses it", async () => {
-    const { assets, fs, files, window } = fakeWorkspace({ "Assets/Images/harbor.png": "old" });
+    const { assets, fs, files } = fakeWorkspace({ "Assets/Images/harbor.png": "old" });
     await assets.load();
     expect(await assets.replace("Assets/Images/harbor.png", picked("night.jpg", "new"))).toBe("Assets/Images/harbor.png");
     expect(files.get("Assets/Images/harbor.png")).toBe("new");
     expect(fs.createFiles).toHaveBeenCalledOnce();
-    expect(window.recordAssetChange).toHaveBeenCalled();
     const recorded = mocks.recordReplace.mock.calls[0]![0];
     expect([recorded.label, recorded.message]).toEqual([
       "harbor.png",
@@ -287,7 +282,7 @@ describe("Replace", () => {
 
 describe("A link's address", () => {
   it("writes a new address into the link file, trimmed, and refuses an empty one or a file that is not a link", async () => {
-    const { assets, fs, files, window } = fakeWorkspace({
+    const { assets, fs, files } = fakeWorkspace({
       "Assets/Images/sky.url": "https://example.com/old.png",
       "Assets/Images/harbor.png": "png",
     });
@@ -296,7 +291,6 @@ describe("A link's address", () => {
       textDocument: { uri: uri("Assets/Images/sky.url"), version: 0, text: "https://example.com/new.png" },
     });
     expect(files.get("Assets/Images/sky.url")).toBe("https://example.com/new.png");
-    expect(window.recordAssetChange).toHaveBeenCalled();
     await expect(assets.setAddress("Assets/Images/sky.url", "   ")).rejects.toThrow("Enter the address the link points to.");
     await expect(assets.setAddress("Assets/Images/harbor.png", "https://example.com/x.png")).rejects.toThrow(
       "harbor.png is not a link.",

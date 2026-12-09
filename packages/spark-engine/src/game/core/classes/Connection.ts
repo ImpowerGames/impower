@@ -63,6 +63,11 @@ export class Connection {
     this._receive = config.onReceive;
   }
 
+  protected _page = 0;
+  get page() {
+    return this._page;
+  }
+
   beginEpoch(): number {
     this._epoch += 1;
     return this._epoch;
@@ -70,6 +75,7 @@ export class Connection {
 
   connectOutput(onSend: (message: Message, transfer?: ArrayBuffer[]) => void) {
     this._send = onSend;
+    this._page += 1;
   }
 
   connectInput(

@@ -1,7 +1,7 @@
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
-import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLib";
+import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLibSignatures";
 import type { LowerContext } from "../context";
 import { takesOffset } from "../recordingContext";
 import type { FunctionBinding } from "../utils/functionBindings";
@@ -15,7 +15,7 @@ export function makeGlobalFunctionCall(
   range?: { from: number; to: number },
   ctx?: LowerContext,
 ): FunctionCall {
-  const resolved = lookupGlobalStdLibBuiltin(name.name, args.length);
+  const resolved = lookupGlobalStdLibBuiltin(name.name);
   if (!resolved) return new FunctionCall(name, args);
   if (range && ctx) {
     validateStdLibDeprecation(resolved, range, ctx);

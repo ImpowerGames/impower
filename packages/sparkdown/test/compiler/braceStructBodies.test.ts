@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { compileSource } from "./compileSnapshot";
 
-type StructType = "style" | "animation" | "theme" | "morph";
+type StructType = "style" | "animation" | "theme" | "morph" | "layout";
 
 function structOf(source: string, type: StructType, name: string): any {
   const entry = compileSource(source).find(
@@ -943,5 +943,26 @@ describe("indentation inside a block", () => {
       ["Expected '=' when parsing field, got ':'", 4, ":"],
     ]);
     expect(structOf(comma, "theme", "t").outer).toEqual({ v: 1, w: 2 });
+  });
+});
+
+describe("a field named __proto__", () => {
+  test.each([
+    ["a scalar property", "__proto__ = pointer", "pointer"],
+    ["an object property", "__proto__ = { color = red }", { color: "red" }],
+    ["a nested block", "__proto__ { color = red }", { color: "red" }],
+  ])("%s is an own field of the record", (_, line, value) => {
+    const button = structOf(`style button {\n  ${line}\n  width = 1px\n}\n`, "style", "button");
+    expect(Object.hasOwn(button, "__proto__")).toBe(true);
+    expect(button["__proto__"]).toEqual(value);
+    expect(Object.getPrototypeOf(button)).toBe(Object.prototype);
+    expect(button.width).toBe("1px");
+  });
+
+  test("a layout property is an own field of the record", () => {
+    const main = structOf("layout main {\n  __proto__ = 1\n  w = 2\n}\n", "layout", "main");
+    expect(Object.hasOwn(main, "__proto__")).toBe(true);
+    expect(main["__proto__"]).toBe("1");
+    expect(main.w).toBe("2");
   });
 });

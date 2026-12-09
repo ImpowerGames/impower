@@ -9,6 +9,9 @@ import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
 import { REPLAY_BEAT_COMMAND } from "./previewBeatPlayback";
 import { setPreviewStartingMode } from "./previewStartingMode";
 
+const editSynthCommand = "sparkdown.editSynth";
+const initializeEditSynthCommand = Symbol();
+
 export const activatePreviewGamePanel = async (
   context: vscode.ExtensionContext,
 ) => {
@@ -22,6 +25,24 @@ export const activatePreviewGamePanel = async (
       );
     }),
   );
+  context.subscriptions.push(
+    vscode.commands.registerCommand(editSynthCommand, (argument?: unknown) => {
+      if (argument === initializeEditSynthCommand) return;
+      const uri = getActiveSparkdownDocument();
+      const editor = uri ? getEditor(uri) : undefined;
+      if (!editor || !uri) return;
+      return SparkdownPreviewGamePanelManager.instance.showPanel(context, editor.document, {
+        uri: editor.document.uri.toString(),
+        line: editor.selection.active.line,
+        sourceVersion: editor.document.version,
+      });
+    }),
+    vscode.debug.onDidChangeActiveDebugSession(() =>
+      SparkdownPreviewGamePanelManager.instance.notifySynthPreview(),
+    ),
+  );
+  // workaround(vscode): the first executeCommand of a contributed command awaits its activation event before the handler runs, so the editor selection can change in between (observed in 1.148.0, https://github.com/microsoft/vscode/blob/1.148.0/src/vs/workbench/services/commands/common/commandService.ts).
+  void vscode.commands.executeCommand(editSynthCommand, initializeEditSynthCommand);
   context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.game.playAsVisualNovel", () =>
       setPreviewStartingMode("visualNovel"),
@@ -52,9 +73,9 @@ export const activatePreviewGamePanel = async (
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (editor?.document.languageId === "sparkdown") {
         setTimeout(() => {
-          SparkdownPreviewGamePanelManager.instance.notifyChangedActiveEditor(
-            editor,
-          );
+          if (vscode.window.activeTextEditor === editor) {
+            SparkdownPreviewGamePanelManager.instance.notifyChangedActiveEditor(editor);
+          }
         }, 10);
       }
     }),
@@ -97,6 +118,7 @@ export const activatePreviewGamePanel = async (
               range,
               change.kind === vscode.TextEditorSelectionChangeKind.Mouse ||
                 change.kind === vscode.TextEditorSelectionChangeKind.Keyboard,
+              editor,
             );
           }
         }

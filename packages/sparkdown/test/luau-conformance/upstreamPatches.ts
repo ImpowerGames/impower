@@ -10,13 +10,13 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
       find: `assertEq(\`Escaped brace: \\{}\`, "Escaped brace: {}")`,
       replace: `assertEq(\`Escaped brace: \\{}\`, 'Escaped brace: {}')`,
       reason:
-        "empty {} is a malformed interpolation in a sparkdown double-quoted string; single quotes are the literal form and denote the same string",
+        "Sparkdown has no plain braces in a double-quoted string, where they begin an interpolation; single quotes write the same string",
     },
     {
       find: `assertEq(\`Escaped brace \\{} with {"expression"}\`, "Escaped brace {} with expression")`,
       replace: `assertEq(\`Escaped brace \\{} with {"expression"}\`, 'Escaped brace {} with expression')`,
       reason:
-        "empty {} is a malformed interpolation in a sparkdown double-quoted string; single quotes are the literal form and denote the same string",
+        "Sparkdown has no plain braces in a double-quoted string, where they begin an interpolation; single quotes write the same string",
     },
   ],
   "errors.luau": [
@@ -38,39 +38,21 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
       find,
       replace: find.replace(/"([^"']*[{}][^"']*)"/g, "'$1'"),
       reason:
-        "a brace in a sparkdown double-quoted string begins an interpolation; single quotes are the literal form and denote the same string",
+        "Sparkdown has no plain braces in a double-quoted string, where they begin an interpolation; single quotes write the same string",
     })),
     {
       find: `"'}' expected (to close '{' at line 1)"`,
       replace: `[['}' expected (to close '{' at line 1)]]`,
       reason:
-        "a brace in a sparkdown double-quoted string begins an interpolation; the text holds single quotes, so a long string is its literal form",
+        "Sparkdown has no plain braces in a double-quoted string, where they begin an interpolation; the text holds single quotes, so a long string writes it",
     },
   ],
   "basic.luau": [
     {
-      find: `assert((function() local a = {} for k,v in pairs({1, 2, 3, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,5,7,6")`,
-      replace: `assert((function() local a = {} for k,v in pairs({1, 2, 3, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,5,6,7")`,
-      reason:
-        "pairs order is unspecified in Lua; upstream asserts Luau's hash-bucket order, sparkdown iterates insertion order",
-    },
-    {
-      find: `assert((function() local a = {} for k,v in pairs({1, 2, 3, nil, 4, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,4,5,7,6")`,
-      replace: `assert((function() local a = {} for k,v in pairs({1, 2, 3, nil, 4, a=5, b=6, c=7}) do a[#a+1] = v end return table.concat(a, ',') end)() == "1,2,3,4,5,6,7")`,
-      reason:
-        "pairs order is unspecified in Lua; upstream asserts Luau's hash-bucket order, sparkdown iterates insertion order",
-    },
-    {
-      find: `end)() == "ArcticDunesCanyonsWaterMountainsHillsLavaflowPlainsMarsh")`,
-      replace: `end)() == "MountainsCanyonsDunesArcticLavaflowHillsPlainsMarshWater")`,
-      reason:
-        "pairs order is unspecified in Lua; upstream asserts Luau's hash-bucket order, sparkdown iterates insertion order",
-    },
-    {
       find: `assert((function() return concat(loadstring('hello world')) end)() == "nil,[string \\"hello world\\"]:1: Incomplete statement: expected assignment or a function call")`,
-      replace: `assert((function() return concat(loadstring('hello world')) end)() == "nil,[string \\"hello world\\"]:1: loadstring is not supported in sparkdown")`,
+      replace: `assert((function() return select('#', loadstring('hello world')) == 2 and loadstring('hello world') == nil end)())`,
       reason:
-        "sparkdown stories are precompiled (no runtime compiler); loadstring returns (nil, message) for every chunk, with our message text",
+        "Sparkdown has no runtime compiler, so its loadstring refuses every chunk; the assertion keeps only what holds for a refusal",
     },
   ],
   "vararg.luau": [
@@ -78,7 +60,7 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
       find: `f = loadstring[[ return {...} ]]`,
       replace: `f = function(...) return {...} end`,
       reason:
-        "no runtime compiler; main-chunk varargs replaced by a function literal with identical `...` semantics",
+        "Sparkdown has no runtime compiler; the chunk is a function literal with the same `...` semantics",
     },
     {
       find: `f = loadstring[[
@@ -94,7 +76,7 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
   return true
 end`,
       reason:
-        "no runtime compiler; main-chunk varargs replaced by a function literal with identical `...` semantics",
+        "Sparkdown has no runtime compiler; the chunk is a function literal with the same `...` semantics",
     },
   ],
   "utf8.luau": [
@@ -114,39 +96,7 @@ end`,
   assert(utf8.char(table.unpack(t)) == s)
 end`,
       reason:
-        "no runtime compiler; the loadstring escape-scanning round-trip reduces to its value-level contract",
-    },
-    {
-      find: `  check("汉字\\x80", #("汉字") + 1)`,
-      replace: `  check("\\xE6\\xB1\\x89\\xE5\\xAD\\x97\\x80", #("\\xE6\\xB1\\x89\\xE5\\xAD\\x97") + 1)`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `  check("汉字\\xBF", #("汉字") + 1)`,
-      replace: `  check("\\xE6\\xB1\\x89\\xE5\\xAD\\x97\\xBF", #("\\xE6\\xB1\\x89\\xE5\\xAD\\x97") + 1)`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `  errorcodes("αλφ\\xBFα")`,
-      replace: `  errorcodes("\\xCE\\xB1\\xCE\\xBB\\xCF\\x86\\xBF\\xCE\\xB1")`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `checkerror("continuation byte", utf8.offset, "𦧺", 1, 2)
-checkerror("continuation byte", utf8.offset, "𦧺", 1, 2)`,
-      replace: `checkerror("continuation byte", utf8.offset, "\\xF0\\xA6\\xA7\\xBA", 1, 2)
-checkerror("continuation byte", utf8.offset, "\\xF0\\xA6\\xA7\\xBA", 1, 2)`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `check("汉字/漢字", {27721, 23383, 47, 28450, 23383,})`,
-      replace: `check("\\xE6\\xB1\\x89\\xE5\\xAD\\x97/\\xE6\\xBC\\xA2\\xE5\\xAD\\x97", {27721, 23383, 47, 28450, 23383,})`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `  local s = "áéí\\128"`,
-      replace: `  local s = "\\xC3\\xA1\\xC3\\xA9\\xC3\\xAD\\x80"`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
+        "Sparkdown has no runtime compiler; the escape-scanning round trip reduces to the value it checks",
     },
     {
       find: `  assert(utf8.codepoint("\\u{D7FF}") == 0xD800 - 1)
@@ -158,7 +108,7 @@ checkerror("continuation byte", utf8.offset, "\\xF0\\xA6\\xA7\\xBA", 1, 2)`,
   assert(pcall(utf8.codepoint, "\\xED\\xA0\\x80") == false) -- allowed in Luau 5.4 when called with lax=true
   assert(pcall(utf8.codepoint, "\\xED\\xBF\\xBF") == false) -- allowed in Luau 5.4 when called with lax=true`,
       reason:
-        "sparkdown's lexer has no \\u{...} escapes; encoded to the same bytes Lua's scanner would produce",
+        "Sparkdown has no \\u{...} escapes; the bytes Luau's scanner produces are written as \\x escapes",
     },
     {
       find: `invalid("\\u{D800}")
@@ -166,7 +116,7 @@ invalid("\\u{DFFF}")`,
       replace: `invalid("\\xED\\xA0\\x80")
 invalid("\\xED\\xBF\\xBF")`,
       reason:
-        "sparkdown's lexer has no \\u{...} escapes; encoded to the same bytes Lua's scanner would produce",
+        "Sparkdown has no \\u{...} escapes; the bytes Luau's scanner produces are written as \\x escapes",
     },
     {
       find: `s = "\\0 \\x7F\\z
@@ -175,26 +125,7 @@ invalid("\\xED\\xBF\\xBF")`,
      \\xF0\\x90\\x80\\x80  \\xF4\\x8F\\xBF\\xBF"`,
       replace: `s = "\\0 \\x7F \\xC2\\x80 \\xDF\\xBF \\xE0\\xA0\\x80 \\xEF\\xBF\\xBF \\xF0\\x90\\x80\\x80  \\xF4\\x8F\\xBF\\xBF"`,
       reason:
-        "no \\z line-continuation escape in sparkdown's lexer; flattened to one line (the gsub below strips the spaces)",
-    },
-    {
-      find: `local x = "日本語a-4\\0éó"`,
-      replace: `local x = "\\xE6\\x97\\xA5\\xE6\\x9C\\xAC\\xE8\\xAA\\x9Ea-4\\0\\xC3\\xA9\\xC3\\xB3"`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `check("𣲷𠜎𠱓𡁻𠵼ab𠺢",
-      {0x23CB7, 0x2070E, 0x20C53, 0x2107B, 0x20D7C, 0x61, 0x62, 0x20EA2,})`,
-      replace: `check("\\xF0\\xA3\\xB2\\xB7\\xF0\\xA0\\x9C\\x8E\\xF0\\xA0\\xB1\\x93\\xF0\\xA1\\x81\\xBB\\xF0\\xA0\\xB5\\xBCab\\xF0\\xA0\\xBA\\xA2",
-      {0x23CB7, 0x2070E, 0x20C53, 0x2107B, 0x20D7C, 0x61, 0x62, 0x20EA2,})`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
-    },
-    {
-      find: `check("𨳊𩶘𦧺𨳒𥄫𤓓\\xF4\\x8F\\xBF\\xBF",
-      {0x28CCA, 0x29D98, 0x269FA, 0x28CD2, 0x2512B, 0x244D3, 0x10ffff})`,
-      replace: `check("\\xF0\\xA8\\xB3\\x8A\\xF0\\xA9\\xB6\\x98\\xF0\\xA6\\xA7\\xBA\\xF0\\xA8\\xB3\\x92\\xF0\\xA5\\x84\\xAB\\xF0\\xA4\\x93\\x93\\xF4\\x8F\\xBF\\xBF",
-      {0x28CCA, 0x29D98, 0x269FA, 0x28CD2, 0x2512B, 0x244D3, 0x10ffff})`,
-      reason: "multi-byte literal rewritten as explicit byte escapes",
+        "Sparkdown has no \\z escape; the string is written on one line, and the gsub below strips the spaces",
     },
   ],
   "tables.luau": [
@@ -228,7 +159,7 @@ end
 foo()
 ]==]`,
       reason:
-        "setfenv(f, env) per-function environment swapping isn't representable; sparkdown functions close over the single global env",
+        "Sparkdown has no function environments (setfenv)",
     },
     {
       find: `-- test iteration with lightuserdata keys
@@ -282,7 +213,7 @@ do
 end
 ]==]`,
       reason:
-        "makelud is a Luau C++ test-harness global (lightuserdata factory); not present in production Luau",
+        "Sparkdown has no light userdata, and makelud is a helper of Luau's C++ test harness",
     },
     {
       find: `-- check that fast path for table lookup can't be tricked into assuming a light user data with string pointer is a string
@@ -299,39 +230,7 @@ assert((function ()
 end)() == nil)
 ]==]`,
       reason:
-        "makelud is a Luau C++ test-harness global (lightuserdata factory); not present in production Luau",
-    },
-    {
-      find: `assert(table.maxn{["1000"] = true} == 0)
-assert(table.maxn{["1000"] = true, [24.5] = 3} == 24.5)`,
-      replace: `assert(table.maxn{["x1000"] = true} == 0)
-assert(table.maxn{["x1000"] = true, [24.5] = 3} == 24.5)`,
-      reason:
-        "numeric keys stringify in sparkdown's string-keyed tables, so [1000] and [\"1000\"] alias; non-numeral key preserves the test's intent",
-    },
-    {
-      find: `    if idx == 3 then
-      assert(key == "foo")
-      assert(val == 1)
-    elseif idx == 2 then
-      assert(key == "bar")
-      assert(val == "string")
-    elseif idx == 1 then
-      assert(key == "thing")
-      assert(val == true)
-    end`,
-      replace: `    if idx == 1 then
-      assert(key == "foo")
-      assert(val == 1)
-    elseif idx == 2 then
-      assert(key == "bar")
-      assert(val == "string")
-    elseif idx == 3 then
-      assert(key == "thing")
-      assert(val == true)
-    end`,
-      reason:
-        "pairs order is unspecified in Lua; upstream asserts Luau's hash-bucket order, sparkdown iterates insertion order",
+        "Sparkdown has no light userdata, and makelud is a helper of Luau's C++ test harness",
     },
     {
       find: `-- testing next x GC of deleted keys
@@ -342,7 +241,7 @@ do
 do
   local co = coroutine.wrap(function (t)`,
       reason:
-        "coroutine.wrap + collectgarbage('collect') — coroutines and real GC are skip-class infra",
+        "Sparkdown has no coroutines and no garbage collector",
     },
     {
       find: `  assert(count == 0 and next(t) == nil)    -- traversed the whole table
@@ -353,7 +252,7 @@ end
 ]==]
   `,
       reason:
-        "closes the coroutine/GC long-bracket comment opened by the previous patch",
+        "Sparkdown has no coroutines and no garbage collector; this closes the comment the previous patch opens",
     },
   ],
   "strings.luau": [
@@ -361,7 +260,7 @@ end
       find: `assert(loadstring("return 1\\n--comentário sem EOL no final")() == 1)`,
       replace: `assert((function() return 1 end)() == 1)`,
       reason:
-        "no runtime compiler; the loadstring scanner test reduces to its value-level contract",
+        "Sparkdown has no runtime compiler; the scanner test reduces to the value it checks",
     },
   ],
   "pm.luau": [
@@ -382,7 +281,7 @@ end
   return ""
 end`,
       reason:
-        "no runtime compiler; the four chunks this fixture feeds through loadstring are emulated by literal dispatch",
+        "Sparkdown has no runtime compiler; the four chunks this file loads are written as code",
     },
   ],
   "calls.luau": [
@@ -390,26 +289,26 @@ end`,
       find: `  else return x*loadstring("return fat(" .. x-1 .. ")")()`,
       replace: `  else return x*fat(x-1)`,
       reason:
-        "no runtime compiler; loadstring-mediated recursion replaced by direct recursion",
+        "Sparkdown has no runtime compiler; the recursion is direct",
     },
     {
       find: `assert(loadstring "loadstring 'assert(fat(6)==720)' () ")()`,
       replace: `assert(fat(6)==720)`,
       reason:
-        "no runtime compiler; nested loadstring indirection reduced to the assertion it ultimately runs",
+        "Sparkdown has no runtime compiler; the nested chunks reduce to the assertion they run",
     },
     {
       find: `a = loadstring('return fat(5), 3')`,
       replace: `a = function() return fat(5), 3 end`,
       reason:
-        "no runtime compiler; loadstring chunk replaced by a function literal with the same body",
+        "Sparkdown has no runtime compiler; the chunk is a function literal with the same body",
     },
     {
       find: `-- C-stack overflow while handling C-stack overflow`,
       replace: `limitedstack = true -- [sparkdown] JS call stack: take upstream's limited-stack skip path
 -- C-stack overflow while handling C-stack overflow`,
       reason:
-        "stack-overflow recovery is VM-resource-specific; upstream skips these blocks on limited-stack platforms and the JS call stack qualifies",
+        "Sparkdown has no guarantee of Luau's native stack depth; this takes the path upstream takes on a limited-stack build",
     },
   ],
   "math.luau": [
@@ -429,7 +328,7 @@ repeat
   i=i+1
 until i > 1000`,
       reason:
-        "no runtime compiler; the stringify→parse number round-trip is tested via tonumber(tostring(x)) instead of compiling generated source",
+        "Sparkdown has no runtime compiler; the number round trip goes through tonumber(tostring(x))",
     },
   ],
   "sort.luau": [
@@ -439,7 +338,7 @@ if rawget(_G, "_soft") then limit = 5000 end`,
       replace: `limit = 1000 -- [sparkdown] interpreter-scaled workload; upstream's _soft mode similarly reduces it
 if rawget(_G, "_soft") then limit = 1000 end`,
       reason:
-        "workload sizing, not semantics — upstream itself scales this down on slow targets via _soft",
+        "Sparkdown has no interpreter fast enough for upstream's full workload; this takes a size like the one upstream's _soft mode takes",
     },
   ],
   "constructs.luau": [
@@ -458,7 +357,7 @@ f,a = loadstring(f)();`,
 end
 a = { a = 1 , b = 2 >= 1 , } or { 1 };`,
       reason:
-        "no runtime compiler; the loadstring chunk's function + table expression inlined directly (the SETLINE-forcing gsub tests the bytecode compiler, which sparkdown doesn't have)",
+        "Sparkdown has no runtime compiler or bytecode compiler; the chunk's function and table are written as code",
     },
     {
       find: `local i = 0
@@ -486,7 +385,7 @@ until i==c`,
       replace: `-- [sparkdown] permutation tester skipped: compiles 1024 generated
 -- chunks via loadstring (no runtime compiler)`,
       reason:
-        "no runtime compiler; the tester compiles 1024 generated source permutations at runtime",
+        "Sparkdown has no runtime compiler, and the tester compiles 1024 generated sources",
     },
   ],
   "closure.luau": [
@@ -495,13 +394,13 @@ until i==c`,
       replace: `--[==[ [sparkdown] coroutine section disabled (yield/resume/wrap unimplemented)
 -- coroutine tests`,
       reason:
-        "coroutines are unimplemented skip-class infra; the section is commented out so the closure tests on both sides still run",
+        "Sparkdown has no coroutines",
     },
     {
       find: `-- large closure size`,
       replace: `]==]
 -- large closure size`,
-      reason: "closes the long-bracket comment opened by the previous patch",
+      reason: "Sparkdown has no coroutines; this closes the comment the previous patch opens",
     },
     {
       find: `while x[1] do   -- repeat until GC
@@ -513,7 +412,7 @@ end`,
   A = A+1
 end`,
       reason:
-        "sparkdown has no garbage collector or weak tables; the GC-detection loop never terminates, so it is disabled (assertions after it hold for any iteration count)",
+        "Sparkdown has no garbage collector or weak tables, so the loop that waits for a collection never ends; the assertions after it hold for any count",
     },
   ],
   "events.luau": [
@@ -521,7 +420,7 @@ end`,
       find: `testfenv() -- DONT MOVE THIS LINE`,
       replace: `-- [sparkdown] no function environments (setfenv); was: testfenv() -- DONT MOVE THIS LINE`,
       reason:
-        "function environments (setfenv) are a Luau feature sparkdown does not have",
+        "Sparkdown has no function environments (setfenv)",
     },
   ],
 };

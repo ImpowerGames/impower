@@ -1,3 +1,5 @@
+import { nextBeat } from "../../harness/nextBeat";
+import type { SystemConfiguration } from "../../../src/game/core/types/SystemConfiguration";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
@@ -42,6 +44,10 @@ export interface UIHarness {
   releaseAnimations(): number;
   heldExits(): any[];
   releaseExits(count?: number): number;
+  releaseMotionEnded(): number;
+  holdAudioLoads(hold: boolean): void;
+  heldAudioLoads(): any[];
+  releaseAudioLoads(loads?: any[]): number;
 }
 
 export function compileUI(
@@ -133,8 +139,10 @@ export function createHarness(
     holdLayout?: boolean;
     holdAnimations?: boolean;
     holdExits?: boolean;
+    holdMotionEnded?: boolean;
     assets?: File[];
     scripts?: Record<string, string>;
+    progress?: SystemConfiguration["progress"];
   },
 ): UIHarness {
   const { program, errors } = compileUI(source, {
@@ -151,6 +159,7 @@ export function createHarness(
   const game = new Game({
     program: program as any,
     previewFrom: { file: MAIN_URI, line: startLine },
+    progress: opts?.progress,
     now: () => 0,
     setTimeout: ((fn: Function, ms?: number, ...args: any[]) => {
       if (ms != null && ms > 0) {
@@ -177,6 +186,9 @@ export function createHarness(
   const heldLayout: any[] = [];
   const heldAnimations: any[] = [];
   const heldExits: any[] = [];
+  const heldMotionEnded: any[] = [];
+  let holdingAudioLoads = false;
+  const heldAudioLoads: any[] = [];
   const holdsLayout = (msg: any) =>
     opts?.holdLayout === true &&
     msg?.method === "ui/layout" &&
@@ -225,6 +237,10 @@ export function createHarness(
       }
     }
     if (msg && typeof msg === "object" && "id" in msg && "params" in msg) {
+      if (holdingAudioLoads && msg.method === "audio/load") {
+        heldAudioLoads.push(msg);
+        return;
+      }
       if (opts?.holdAssets && msg.method === "assets/load") {
         heldAssetLoads.push(msg);
         return;
@@ -239,6 +255,10 @@ export function createHarness(
       }
       if (opts?.holdAnimations && msg.method === "ui/animate") {
         heldAnimations.push(msg);
+        return;
+      }
+      if (opts?.holdMotionEnded && msg.method === "ui/motion-ended") {
+        heldMotionEnded.push(msg);
         return;
       }
       if (opts?.holdExits && msg.method === "ui/write-image" && msg.params?.reportsExit) {
@@ -283,21 +303,7 @@ export function createHarness(
       game.jumpToFlow(flow);
     },
     nextBeat() {
-      const interpreter: any = game.module.interpreter;
-      const story: any = game.story;
-      let guard = 0;
-      while (story.canContinue && !interpreter.shouldFlush() && guard < 1000) {
-        story.ContinueAsync();
-        if (story.asyncContinueComplete && story.continueShowedSomething) {
-          interpreter.queue(
-            story.currentDisplayInstructions,
-            story.currentChoices.map((c: any) => c.styledText),
-            story.currentStyledText || "",
-          );
-        }
-        guard++;
-      }
-      return interpreter.flush();
+      return nextBeat(game);
     },
     async display(instructions: Instructions, instant: boolean) {
       if (!instructions) {
@@ -445,6 +451,29 @@ export function createHarness(
       }
       return held.length;
     },
+    releaseMotionEnded() {
+      const held = heldMotionEnded.splice(0, heldMotionEnded.length);
+      for (const msg of held) {
+        reply(msg);
+      }
+      return held.length;
+    },
+    holdAudioLoads(hold: boolean) {
+      holdingAudioLoads = hold;
+    },
+    heldAudioLoads() {
+      return [...heldAudioLoads];
+    },
+    releaseAudioLoads(loads?: any[]) {
+      const released = heldAudioLoads.filter(
+        (msg) => !loads || loads.includes(msg),
+      );
+      for (const msg of released) {
+        heldAudioLoads.splice(heldAudioLoads.indexOf(msg), 1);
+        reply(msg);
+      }
+      return released.length;
+    },
   };
 
   return harness;
@@ -454,6 +483,14 @@ export async function flushMicrotasks(rounds = 5): Promise<void> {
   for (let i = 0; i < rounds; i++) {
     await Promise.resolve();
   }
+}
+
+export async function settle(h: { game: unknown }): Promise<void> {
+  for (let tick = 0; tick < 4; tick += 1) {
+    await flushMicrotasks(10);
+    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
+  }
+  await flushMicrotasks(10);
 }
 
 const REGEX_META_RE = /[.*+?^${}()|[\]\\]/g;

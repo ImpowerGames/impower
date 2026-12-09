@@ -1,3 +1,4 @@
+import { nextBeat } from "@impower/spark-engine/test/harness/nextBeat";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { writeBeatText } from "@impower/spark-engine/src/game/core/classes/Coordinator";
@@ -336,24 +337,11 @@ export function createDOMHarness(
       game.jumpToFlow(flow);
     },
     nextBeat() {
-      const interpreter: any = game.module.interpreter;
-      const story: any = game.story;
-      let guard = 0;
-      while (story.canContinue && !interpreter.shouldFlush() && guard < 1000) {
-        story.ContinueAsync();
-        if (story.asyncContinueComplete && story.continueShowedSomething) {
-          interpreter.queue(
-            story.currentDisplayInstructions,
-            story.currentChoices.map((c: any) => c.styledText),
-            story.currentStyledText || "",
-          );
-        }
-        guard++;
-      }
-      return interpreter.flush();
+      return nextBeat(game);
     },
     async display(instructions: Instructions, instant: boolean) {
       const uiMod = game.module.ui;
+      uiMod.reveal();
       if (instructions.choices) {
         const choiceTargets = instructions.choices;
         choiceTargets.forEach((target, index) => {

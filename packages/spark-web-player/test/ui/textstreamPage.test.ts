@@ -128,7 +128,7 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
     expect(el.scrollTop).toBe(el.scrollHeight - 100);
   });
 
-  test("it moves without smooth scrolling under prefers-reduced-motion", async () => {
+  test("it scrolls smoothly under prefers-reduced-motion (I-3248)", async () => {
     const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     (window as any).matchMedia = (query: string) => ({
@@ -142,7 +142,7 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
     await flushMicrotasks(30);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(calls.length).toBeGreaterThan(0);
-    expect(calls.every((call) => call.behavior === "auto")).toBe(true);
+    expect(calls.every((call) => call.behavior === "smooth")).toBe(true);
     delete (window as any).matchMedia;
   });
 });

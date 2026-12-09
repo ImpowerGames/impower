@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -9,6 +8,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
 
 const DEFS = `define RAFFLES as character with
   name = "RAFFLES"
@@ -29,14 +29,14 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
 
 layout note {
   stream {
-    note.memo { text }
+    template.note.memo { text }
   }
 }
 `;
@@ -76,8 +76,6 @@ const said = (entry: StreamEntry): string =>
     .map((event) => event.text)
     .join("");
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const stream = (h: Harness, layout = "phone"): any =>
@@ -103,30 +101,6 @@ async function play(source: string, opts?: Parameters<typeof createHarness>[2]) 
     await tick(h, 0);
   }
   return h;
-}
-
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
-async function typed(h: Harness) {
-  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
-    await tick(h, 100);
-  }
-  expect(coordinator(h)?._finishedExecution).toBe(true);
-}
-
-async function press(h: Harness) {
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
-}
-
-async function click(h: Harness) {
-  await typed(h);
-  await press(h);
 }
 
 async function tickUntil(h: Harness, line: string, limit = 20000, step = 50) {
@@ -158,7 +132,7 @@ describe("a stream that advances by itself gathers its run before showing it (I-
     expect(reserved(h)).toBe(0);
     await waits(h);
 
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("four");
     expect(queued(h)).toEqual(["five"]);
     expect(h.game.module.interpreter.queuedBeats.at(-1)?.choices).toHaveLength(1);
@@ -225,7 +199,7 @@ describe("a stream that advances by itself gathers its run before showing it (I-
     const views = (h.game.module.ui.streams as any)._mounted.get("phone/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false, false]);
     await waits(h);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("four");
   });
 
@@ -288,13 +262,13 @@ end
     expect(entries(h, "note")).toEqual(["first", "second", "third"]);
     expect(reserved(h, "note")).toBe(2);
     await waits(h);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("second");
     expect(reserved(h, "note")).toBe(1);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("third");
     expect(reserved(h, "note")).toBe(0);
-    await click(h);
+    await finishThenPress(h);
     expect(stream(h, "note")).toBeUndefined();
   });
 
@@ -304,7 +278,7 @@ end
     await tickUntil(h, "second");
     expect(reserved(h, "note")).toBe(1);
     await waits(h);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("third");
     await waits(h);
   });
@@ -328,7 +302,7 @@ describe("each wait is one step for stepping back and for saves (I-2743)", () =>
   test("a step back from after a run returns to the wait before it", async () => {
     const h = await play(THREAD);
     await tickUntil(h, "three");
-    await click(h);
+    await finishThenPress(h);
     await tickUntil(h, "five");
     const back = await h.game.rollBack("beat");
     expect(back.moved).toBe(true);
@@ -341,7 +315,7 @@ describe("each wait is one step for stepping back and for saves (I-2743)", () =>
   test("a step back while a run's lines are still advancing returns to the wait before the run", async () => {
     const h = await play(THREAD);
     await tickUntil(h, "three");
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("four");
     expect(coordinator(h)._instructions.auto).toBe(true);
     expect(h.game.history.canRollBack).toBe(true);
@@ -371,7 +345,7 @@ describe("each wait is one step for stepping back and for saves (I-2743)", () =>
     expect(entries(loaded)).toEqual(["one", "two", "three"]);
     expect(reserved(loaded)).toBe(0);
     await waits(loaded);
-    await click(loaded);
+    await finishThenPress(loaded);
     expect(shown(loaded)).toBe("four");
   });
 
@@ -385,7 +359,7 @@ scene start
 end
 `;
     const h = await play(source);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("second");
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
@@ -399,7 +373,7 @@ end
     expect(shown(loaded)).toBe("second");
     expect(entries(loaded, "note")).toEqual(["first", "second", "third"]);
     expect(reserved(loaded, "note")).toBe(1);
-    await click(loaded);
+    await finishThenPress(loaded);
     expect(shown(loaded)).toBe("third");
   });
 });
@@ -439,7 +413,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     const blocks = pauses
       .map(
         ([pause], i) =>
-          `layout log${i} {\n  stream {\n    dialogue { text }\n  }\n}\n\nstream log${i} {\n  advance = auto\n  pause = ${pause}\n}\n`,
+          `layout log${i} {\n  stream {\n    template.dialogue { text }\n  }\n}\n\nstream log${i} {\n  advance = auto\n  pause = ${pause}\n}\n`,
       )
       .join("\n");
     const h = createHarness(`${DEFS}\n${blocks}\nscene start\n  RAFFLES: one\nend\n`, 0, {
@@ -448,7 +422,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     await h.ready;
     expect(h.errors).toEqual([]);
     expect(pauses.map((_, i) => streamSettings(h.game, `log${i}`))).toEqual(
-      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, clear: "never", carry: 0 })),
+      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, clear: "never", carry: 0, stack: "top" })),
     );
   });
 });
@@ -465,13 +439,13 @@ end
     expect(shown(h)).toBe("tick");
     expect(entries(h, "note")).toHaveLength(100);
     expect(reserved(h, "note")).toBe(99);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("tick");
     expect(entries(h, "note")).toHaveLength(100);
     expect(reserved(h, "note")).toBe(98);
   });
 
-  test("an automatic run longer than 100 lines keeps its box for 100 lines and waits at the hundredth", async () => {
+  test("an automatic run longer than 100 lines keeps its box for 100 lines and goes on to the 101st with no click", async () => {
     const lines = Array.from(
       { length: 101 },
       (_, i) => `  RAFFLES: line${i + 1}${i === 100 ? " >" : ""}`,
@@ -483,19 +457,18 @@ end
     expect(entries(h)).toHaveLength(100);
     await tickUntil(h, "line100", 200000, 200);
     expect(entries(h)).toHaveLength(100);
-    expect(coordinator(h)._instructions.auto).toBeUndefined();
-    await waits(h);
-    await click(h);
-    expect(shown(h)).toBe("line101");
+    expect(coordinator(h)._instructions.auto).toBe(true);
+    await tickUntil(h, "line101");
     expect(entries(h)).toHaveLength(101);
+    expect(coordinator(h)._instructions.auto).toBeUndefined();
   });
 });
 
 describe("streams and sounds across a gathered run (I-2743)", () => {
   test("every stream in the layout makes room for the gathered lines", async () => {
     const h = await play(`${DEFS.replace(
-      "layout phone {\n  thread {\n    stream {\n      dialogue.bubble { text }\n    }\n  }\n}",
-      "layout phone {\n  left {\n    stream { dialogue.bubble { text } }\n  }\n  right {\n    stream { dialogue.bubble { text } }\n  }\n}",
+      "layout phone {\n  thread {\n    stream {\n      template.dialogue.bubble { text }\n    }\n  }\n}",
+      "layout phone {\n  left {\n    stream { template.dialogue.bubble { text } }\n  }\n  right {\n    stream { template.dialogue.bubble { text } }\n  }\n}",
     )}\n${AUTO}\nscene start\n  [[open phone]]\n  RAFFLES: one\n  RAFFLES: two\n  RAFFLES: three >\nend\n`);
     expect(shown(h)).toBe("one");
     const lengths = (h.game.module.ui as any)._state.streams;

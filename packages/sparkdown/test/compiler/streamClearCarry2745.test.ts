@@ -29,7 +29,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -91,7 +91,7 @@ describe("the `clear` and `carry` stream settings (I-2745)", () => {
     expect(found.map(({ word, message }) => [word, message.split("\n")[0]])).toEqual([
       [
         "clearing",
-        "`clearing` is not a stream setting. A stream sets `advance`, `pause`, `clear` and `carry`.",
+        "`clearing` is not a stream setting. A stream sets `advance`, `pause`, `clear`, `carry` and `stack`.",
       ],
     ]);
   });

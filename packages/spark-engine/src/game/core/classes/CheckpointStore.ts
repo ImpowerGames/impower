@@ -1,3 +1,7 @@
+import type {
+  SnapshotId,
+  VmSnapshots,
+} from "@impower/sparkdown/src/vm";
 import type { RecencyEntry } from "./RecencySet";
 
 export interface RuntimeCollections {
@@ -6,38 +10,27 @@ export interface RuntimeCollections {
   cde: { selected: boolean }[];
 }
 
-export interface CheckpointHost {
+export interface CheckpointHost
+  extends Pick<
+    VmSnapshots,
+    "captureBeat" | "releaseSnapshot" | "snapshotNeeds" | "snapshotsSize"
+  > {
   snapshotRuntime(): RuntimeCollections;
   drainRuntime(): RuntimeCollections | null;
-  captureImage(keyframe: boolean): unknown;
   saveWithoutStory(): string;
-  storyOfImage(image: unknown): string | null;
+  saveOf(snapshot: SnapshotId): string | null;
   durableExecuted(executed: RecencyEntry[]): RecencyEntry[];
-  imageParts(image: unknown): ImageParts;
-  valueParts(value: unknown): ValueParts;
 }
-
-export interface ImageParts {
-  bytes: number;
-  roots: readonly unknown[];
-  refs: readonly unknown[];
-}
-
-export interface ValueParts {
-  bytes: number;
-  children: readonly unknown[];
-}
-
 
 export interface StoredCheckpoint {
-  readonly image: unknown;
+  readonly snapshot: SnapshotId;
   readonly body: string;
   readonly runtime: RuntimeCollections;
 }
 
-interface ImageEntry {
+interface CheckpointEntry {
   keyframe: boolean;
-  image: unknown;
+  snapshot: SnapshotId;
   body: string;
   rt: RuntimeCollections;
   chainStart: boolean;
@@ -45,7 +38,6 @@ interface ImageEntry {
   folded: boolean;
   pins: number[];
   pinnedBy: number;
-  roots: readonly unknown[];
 }
 
 interface RuntimeChain {
@@ -60,9 +52,9 @@ const RECORD_BYTES = 32;
 
 const NO_RUNTIME: RuntimeCollections = { pe: [], ce: [], cde: [] };
 
-const FOLDED: ImageEntry = {
+const FOLDED: CheckpointEntry = {
   keyframe: false,
-  image: null,
+  snapshot: -1,
   body: "",
   rt: NO_RUNTIME,
   chainStart: false,
@@ -70,11 +62,10 @@ const FOLDED: ImageEntry = {
   folded: true,
   pins: [],
   pinnedBy: 0,
-  roots: [],
 };
 
 export class CheckpointStore {
-  protected _entries: ImageEntry[] = [];
+  protected _entries: CheckpointEntry[] = [];
 
   protected _host: CheckpointHost;
   protected _baseInterval: number;
@@ -83,12 +74,28 @@ export class CheckpointStore {
 
   protected _bytes = 0;
   get bytes(): number {
-    return this._bytes + this.valueBytes();
+    return this._bytes + (this._host.snapshotsSize([...this._holders.keys()]) ?? 0);
   }
 
+  protected _holders = new Map<SnapshotId, number>();
 
-  protected _holders = new Map<unknown, number>();
+  protected _handedOut = new Map<SnapshotId, number>();
 
+  protected _dropped = new Set<SnapshotId>();
+
+  protected readonly _returned = new FinalizationRegistry<SnapshotId>(
+    (snapshot) => {
+      const held = (this._handedOut.get(snapshot) ?? 1) - 1;
+      if (held > 0) {
+        this._handedOut.set(snapshot, held);
+        return;
+      }
+      this._handedOut.delete(snapshot);
+      if (this._dropped.delete(snapshot)) {
+        this._host.releaseSnapshot(snapshot);
+      }
+    },
+  );
 
   protected _foldExhaustedAt = -1;
 
@@ -123,7 +130,7 @@ export class CheckpointStore {
   capture(): void {
     const index = this._entries.length;
     const keyframe = index % this._baseInterval === 0;
-    const image = this._host.captureImage(keyframe);
+    const snapshot = this._host.captureBeat(keyframe ? "keyframe" : "delta");
     const changes = this._host.drainRuntime();
     const body = this._host.saveWithoutStory();
     let chainStart = index === 0 || changes === null;
@@ -146,23 +153,20 @@ export class CheckpointStore {
       rt = changes;
     }
     this._chainEnd = chain;
-    const holder = this._holders.get(image);
+    const holder = this._holders.get(snapshot);
     const pins = new Set<number>();
-    let bytes = ENTRY_BYTES + body.length * 2 + runtimeBytes(rt);
-    let roots: readonly unknown[] = [];
+    const bytes = ENTRY_BYTES + body.length * 2 + runtimeBytes(rt);
     if (holder !== undefined) {
       pins.add(holder);
     } else {
-      const parts = this._host.imageParts(image);
-      bytes += parts.bytes;
-      roots = parts.roots;
-      for (const ref of parts.refs) {
-        const at = this._holders.get(ref);
+      for (const need of this._host.snapshotNeeds(snapshot) ?? []) {
+        const at = this._holders.get(need);
         if (at !== undefined) {
           pins.add(at);
         }
       }
-      this._holders.set(image, index);
+      this._holders.set(snapshot, index);
+      this._dropped.delete(snapshot);
     }
     for (const at of pins) {
       this._entries[at]!.pinnedBy += 1;
@@ -170,7 +174,7 @@ export class CheckpointStore {
     this._bytes += bytes;
     this._entries.push({
       keyframe,
-      image,
+      snapshot,
       body,
       rt,
       chainStart,
@@ -178,36 +182,24 @@ export class CheckpointStore {
       folded: false,
       pins: [...pins],
       pinnedBy: 0,
-      roots,
     });
   }
 
-  protected valueBytes(): number {
-    const seen = new Set<unknown>();
-    const pending: unknown[] = [];
-    for (const entry of this._entries) {
-      if (!entry.folded) {
-        for (const root of entry.roots) {
-          pending.push(root);
-        }
-      }
+  replaceModuleState(index: number, module: string, state: unknown): void {
+    const entry = this._entries[index];
+    if (!entry || entry.folded) {
+      return;
     }
-    let bytes = 0;
-    while (pending.length > 0) {
-      const value = pending.pop();
-      if (seen.has(value)) {
-        continue;
-      }
-      seen.add(value);
-      const parts = this._host.valueParts(value);
-      bytes += parts.bytes;
-      for (const child of parts.children) {
-        if (!seen.has(child)) {
-          pending.push(child);
-        }
-      }
+    const save = JSON.parse(entry.body);
+    if (!save.modules || !Object.hasOwn(save.modules, module)) {
+      return;
     }
-    return bytes;
+    save.modules[module] = state;
+    const body = JSON.stringify(save);
+    const bytes = (body.length - entry.body.length) * 2;
+    entry.body = body;
+    entry.bytes += bytes;
+    this._bytes += bytes;
   }
 
   charge(index: number, bytes: number): void {
@@ -292,8 +284,13 @@ export class CheckpointStore {
         pinned.pinnedBy -= 1;
       }
     }
-    if (this._holders.get(entry.image) === index) {
-      this._holders.delete(entry.image);
+    if (this._holders.get(entry.snapshot) === index) {
+      this._holders.delete(entry.snapshot);
+      if (this._handedOut.has(entry.snapshot)) {
+        this._dropped.add(entry.snapshot);
+      } else {
+        this._host.releaseSnapshot(entry.snapshot);
+      }
     }
   }
 
@@ -342,16 +339,26 @@ export class CheckpointStore {
     if (entry.folded) {
       return null;
     }
-    return { image: entry.image, body: entry.body, runtime: this.runtimeAt(i) };
+    const checkpoint: StoredCheckpoint = {
+      snapshot: entry.snapshot,
+      body: entry.body,
+      runtime: this.runtimeAt(i),
+    };
+    this._handedOut.set(
+      checkpoint.snapshot,
+      (this._handedOut.get(checkpoint.snapshot) ?? 0) + 1,
+    );
+    this._returned.register(checkpoint, checkpoint.snapshot);
+    return checkpoint;
   }
 
-  imageOf(index: number): unknown {
+  snapshotOf(index: number): SnapshotId | undefined {
     const entry = this._entries[index];
-    return entry && !entry.folded ? entry.image : undefined;
+    return entry && !entry.folded ? entry.snapshot : undefined;
   }
 
   jsonOf(checkpoint: StoredCheckpoint): string | null {
-    const story = this._host.storyOfImage(checkpoint.image);
+    const story = this._host.saveOf(checkpoint.snapshot);
     if (story === null) {
       return null;
     }
@@ -365,14 +372,16 @@ export class CheckpointStore {
     return JSON.stringify(save);
   }
 
-  imageAt(index: number): { image: unknown; save: Record<string, any> } | null {
+  snapshotAt(
+    index: number,
+  ): { snapshot: SnapshotId; save: Record<string, any> } | null {
     const entry = this._entries[index];
     if (!entry || entry.folded) {
       return null;
     }
     const save = JSON.parse(entry.body);
     save["runtime"] = runtimeJson(this.runtimeAt(index));
-    return { image: entry.image, save };
+    return { snapshot: entry.snapshot, save };
   }
 
   protected runtimeAt(index: number): RuntimeCollections {
@@ -413,7 +422,7 @@ export class CheckpointStore {
     const entry = this._entries[index]!;
     const replay = () => this.runtimeAt(index);
     return this.jsonOf({
-      image: entry.image,
+      snapshot: entry.snapshot,
       body: entry.body,
       get runtime() {
         return replay();

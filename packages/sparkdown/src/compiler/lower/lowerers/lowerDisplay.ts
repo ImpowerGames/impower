@@ -46,7 +46,7 @@ import {
   SPAN_END,
   readSpanOpen,
   stripStyleCodes,
-} from "../../../runtime/displayStyle";
+} from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
@@ -94,6 +94,12 @@ function buildDisplayCalls(
     return joined;
   };
   const ranges = splitBodyRangeAtBreaks(parent, bodyStart, bodyEnd, ctx, mode);
+  const cueDirectives =
+    lineType === "dialogue" &&
+    getDescendent(
+      "DialogueCharacterDirectives",
+      getDescendent("DialogueCharacter", parent) ?? parent,
+    ) != null;
   if (
     ranges.length === 1 &&
     !ranges[0]!.pause &&
@@ -186,6 +192,7 @@ function buildDisplayCalls(
               ? `${ctx.filePath ?? ""}#${parent.from}`
               : undefined,
             inherit: isContinuation && i > 0,
+            repeats: cueDirectives && i > 0,
             open: divertJoins,
             continues: beatLeads,
           },
@@ -1002,6 +1009,7 @@ const CUE_PARTS: readonly SparkdownNodeName[] = [
   "DialogueCharacterParenthetical",
   "DialogueCharacterSpeaker",
   "DialogueCharacterName",
+  "DialogueCharacterDirectives",
 ];
 
 function readCueSource(
@@ -1009,12 +1017,15 @@ function readCueSource(
   ctx: Pick<LowerContext, "read">,
 ): string | null {
   const cue = getDescendent("DialogueCharacter", node);
-  const name = cue && getDescendent("DialogueCharacterName", cue);
-  if (!cue || !name) return null;
+  const head =
+    cue &&
+    (getDescendent("DialogueCharacterDirectives", cue) ??
+      getDescendent("DialogueCharacterName", cue));
+  if (!cue || !head) return null;
   const to = Math.max(
-    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? name.to),
+    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
   );
-  return readStyledSource(cue, name.from, to, ctx).trim();
+  return readStyledSource(cue, head.from, to, ctx).trim();
 }
 
 export function lowerInlineDialogue(

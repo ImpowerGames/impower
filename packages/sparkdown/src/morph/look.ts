@@ -1,6 +1,6 @@
 import { filterImage, layeredImageShownKeys, resolveImageAttributes } from "../compiler/utils/filterImage";
 import { resolveImageLayers, type ImageLayer } from "../compiler/utils/resolveImageLayers";
-import { morphRefsForStruct, shownLook, shownLookStruct, speechMorphsForStruct, type ShownBefore } from "./channel";
+import { morphRefsForStruct, shownLook, shownLookStruct, speechMorphsForStruct, type ChangeShare, type ShownBefore } from "./channel";
 import { layeredMorphArtwork, layeredMorphRoot, type LayeredMorphArtwork } from "./layered";
 import { morphRestPose } from "./recipe";
 import type { MorphProgramChannel, MorphRecipe, MorphRef } from "./types";
@@ -30,6 +30,7 @@ export interface PictureLook {
   pick?: string;
   refs: MorphRef[];
   conflict?: "overlap";
+  shared?: ChangeShare[];
   plays: boolean;
   artwork?: LayeredMorphArtwork;
   files: LookFile[];
@@ -93,8 +94,10 @@ export function resolvePictureLook(
     return old ? shownBefore(old) : undefined;
   };
   const pictureFrom = from === undefined ? undefined : shownBefore({ src: "", struct: from.struct });
+  const shared: ChangeShare[] = [];
+  const share = (found: ChangeShare[]) => shared.push(...found);
   const refsOf = (layer: ImageLayer, changes = false) =>
-    layer.struct ? morphRefsForStruct(context, channel, layer.struct, decide(pick, layer), changes ? fromOf(layer) : undefined) : [];
+    layer.struct ? morphRefsForStruct(context, channel, layer.struct, decide(pick, layer), changes ? fromOf(layer) : undefined, share) : [];
   const layers: LookLayer[] = visible.map((layer) => {
     const layerPick = decide(pick, layer);
     return { ...layer, ...(layerPick === undefined ? {} : { pick: layerPick }), refs: refsOf(layer, true) };
@@ -105,7 +108,7 @@ export function resolvePictureLook(
         return { ...(filePick === undefined ? {} : { pick: filePick }), refs: refsOf(child) };
       })
     : [];
-  const refs = root ? morphRefsForStruct(context, channel, struct, picturePick, pictureFrom) : [];
+  const refs = root ? morphRefsForStruct(context, channel, struct, picturePick, pictureFrom, share) : [];
   const conflict = refs.length > 1 ? ("overlap" as const) : undefined;
   const plays = refs.length === 1 && !!artwork;
   const ownPosed = (layer: ShownLayer, poseOf: LookPose, layerPick: string | undefined): ShownLayer => {
@@ -157,6 +160,7 @@ export function resolvePictureLook(
     ...(picturePick === undefined ? {} : { pick: picturePick }),
     refs,
     ...(conflict ? { conflict } : {}),
+    ...(shared.length ? { shared } : {}),
     plays,
     ...(artwork ? { artwork } : {}),
     files,

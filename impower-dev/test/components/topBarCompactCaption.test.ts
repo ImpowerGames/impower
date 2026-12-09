@@ -54,11 +54,7 @@ const caption = () => {
     layout: document.documentElement.dataset["layout"],
     text: status?.textContent?.trim(),
     tone: status?.dataset.tone,
-    action: status?.dataset.action,
     glyph: !!status?.querySelector("svg"),
-    syncButton: host!
-      .querySelector("header > div:last-of-type button")
-      ?.getAttribute("aria-label"),
   };
 };
 
@@ -68,12 +64,12 @@ afterEach(async () => {
   host = undefined;
 });
 
-describe("the top bar's Drive caption across layouts", () => {
+describe("the top bar's save caption across layouts", () => {
   it.each([
-    ["synced", "Saved to Google Drive 2m ago"],
-    ["sync_error", "Could not sync project"],
-    ["sync_conflict", "Sync conflict"],
-    ["offline", "Offline · will sync when connected"],
+    ["cached", "Draft saved"],
+    ["importing", "Importing…"],
+    ["load_error", "Draft not saved"],
+    ["export_error", "Could not export project"],
   ] as const)(
     "shows the same %s caption at 1024 as at 1440",
     async (status, text) => {
@@ -82,7 +78,7 @@ describe("the top bar's Drive caption across layouts", () => {
         workspace.current = {
           ...workspace.current,
           project: { ...workspace.current.project, id: "drive-file" },
-          sync: { ...workspace.current.sync, status: "cached" },
+          storage: { ...workspace.current.storage, status: "cached" },
         };
       });
       host = document.body.appendChild(document.createElement("div"));
@@ -90,9 +86,8 @@ describe("the top bar's Drive caption across layouts", () => {
       await act(async () => {
         workspace.current = {
           ...workspace.current,
-          sync: { ...workspace.current.sync, status },
+          storage: { ...workspace.current.storage, status },
         };
-        workspace.syncedAt.value = Date.now() - 2 * 60_000;
       });
 
       const desktop = caption();
@@ -102,9 +97,6 @@ describe("the top bar's Drive caption across layouts", () => {
       expect(desktop.layout).toBe("desktop");
       expect(compact.layout).toBe("compact");
       expect(desktop.text).toBe(text);
-      expect(desktop.syncButton).toBe(
-        status === "sync_conflict" ? "Resolve sync conflict" : "Sync now",
-      );
       expect({ ...compact, layout: undefined }).toEqual({
         ...desktop,
         layout: undefined,

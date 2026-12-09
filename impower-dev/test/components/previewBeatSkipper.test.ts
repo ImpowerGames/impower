@@ -24,6 +24,7 @@ const editorAt = (line: number) => {
 describe("skipping the preview by beat", () => {
   it("moves the caret to the language server's next or previous beat", async () => {
     const { editor, window } = editorAt(4);
+    editor.selectedRange.start.line = 1;
     const beats = [1, 4, 9, 15];
     const ls = {
       getOffsetSourceLocation: vi.fn(async (uri: string, line: number, offset: number) => {

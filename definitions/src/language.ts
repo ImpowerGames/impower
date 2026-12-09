@@ -44,6 +44,12 @@ const SNIPPETS_BUILDS = SNIPPETS_NAMES.flatMap((name) =>
   })),
 );
 
+const STDLIB_NAME = "sparkdown.stdlib";
+const STDLIB_BUILDS = outPaths.map((outPath) => ({
+  inPath: `./yaml/${STDLIB_NAME}.yaml`,
+  outPath: `${outPath}/${STDLIB_NAME}.json`,
+}));
+
 // The original code is licensed under the MIT License
 // Copyright (c) Microsoft Corporation
 // All rights reserved.
@@ -521,6 +527,94 @@ const buildJson = async (inYamlPath: string, outJsonPath: string) => {
   await writeJson(YAML.parse(text), inYamlPath, outJsonPath);
 };
 
+const STDLIB_FUNCTION_KEYS = new Set([
+  "arity",
+  "minArgs",
+  "pure",
+  "validatesArgs",
+  "deprecated",
+]);
+const STDLIB_PURE_TYPES = new Set(["number", "string"]);
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+const isNameList = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every((name) => typeof name === "string" && name.length > 0) &&
+  new Set(value).size === value.length;
+
+const validateStdLib = (stdlib: any, inYamlPath: string): void => {
+  const fail = (message: string): never => {
+    throw new Error(`${inYamlPath}: ${message}`);
+  };
+  const functions = stdlib?.functions;
+  if (functions == null || typeof functions !== "object") {
+    fail("`functions` must be a map of function names to signatures");
+  }
+  for (const [name, signature] of Object.entries<any>(functions)) {
+    for (const key of Object.keys(signature ?? {})) {
+      if (!STDLIB_FUNCTION_KEYS.has(key)) {
+        fail(`\`${name}\` has an unknown key \`${key}\``);
+      }
+    }
+    const { arity, minArgs, pure, validatesArgs, deprecated } = signature;
+    if (arity !== "variadic" && !isCount(arity)) {
+      fail(`\`${name}.arity\` must be a count or \`variadic\``);
+    }
+    if (minArgs !== undefined && (arity !== "variadic" || !isCount(minArgs))) {
+      fail(`\`${name}.minArgs\` must be a count on a variadic function`);
+    }
+    if (
+      pure !== undefined &&
+      pure !== true &&
+      !(
+        Array.isArray(pure) &&
+        pure.length > 0 &&
+        pure.every((type) => STDLIB_PURE_TYPES.has(type))
+      )
+    ) {
+      fail(`\`${name}.pure\` must be \`true\` or a list of number and string`);
+    }
+    if (validatesArgs !== undefined && validatesArgs !== true) {
+      fail(`\`${name}.validatesArgs\` must be \`true\` when present`);
+    }
+    if (deprecated !== undefined && typeof deprecated !== "string") {
+      fail(`\`${name}.deprecated\` must be a message`);
+    }
+  }
+  if (!isNameList(stdlib.constants)) {
+    fail("`constants` must be a list of distinct names");
+  }
+  if (!isNameList(stdlib.methods)) {
+    fail("`methods` must be a list of distinct names");
+  }
+  for (const [receiver, aliases] of Object.entries<any>(
+    stdlib.inkAliases ?? {},
+  )) {
+    for (const [method, alias] of Object.entries<any>(aliases ?? {})) {
+      if (
+        typeof alias?.target !== "string" ||
+        (alias.argCount !== undefined && !isCount(alias.argCount))
+      ) {
+        fail(
+          `\`inkAliases.${receiver}.${method}\` must name a \`target\` and may name an \`argCount\``,
+        );
+      }
+    }
+  }
+};
+
+const buildStdLibJson = async (inYamlPath: string, outJsonPath: string) => {
+  const stdlib = YAML.parse(await fs.promises.readFile(inYamlPath, "utf8"));
+  validateStdLib(stdlib, inYamlPath);
+  const stamped = {
+    _generated_: generatedWarning(inYamlPath, outJsonPath),
+    ...stdlib,
+  };
+  await fs.promises.writeFile(outJsonPath, JSON.stringify(stamped, null, 2));
+};
+
 const buildConfigJson = async (inYamlPath: string, outJsonPath: string) => {
   const config = YAML.parse(await fs.promises.readFile(inYamlPath, "utf8"));
   const variables = YAML.parse(
@@ -703,6 +797,9 @@ const build = async () => {
   );
   await Promise.all(
     SNIPPETS_BUILDS.map(({ inPath, outPath }) => buildJson(inPath, outPath)),
+  );
+  await Promise.all(
+    STDLIB_BUILDS.map(({ inPath, outPath }) => buildStdLibJson(inPath, outPath)),
   );
   console.log(LOG_PREFIX + `build finished`);
 };

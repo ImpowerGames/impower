@@ -4,7 +4,9 @@ import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { chunkId } from "../../src/program/ProgramChunk";
-import { compileScript, MAIN_URI, programCompiler } from "./programHarness";
+import { compileScript, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
+import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 
 function posAt(text: string, offset: number) {
   let line = 0;
@@ -335,7 +337,290 @@ describe("a bad initializer", () => {
     const result = compiled();
     expect(result.program.chunks).toBeUndefined();
     expect(result.logged).toEqual([
-      "StoryException: Ink had errors or warnings. It is strongly suggested that you assign an error handler to story.onError. The first issue was: RUNTIME ERROR: 'main' line 2: attempt to perform arithmetic (add) on number and string",
+      "Error: attempt to perform arithmetic (add) on number and string",
     ]);
+  });
+
+  it("reports an initializer's error at the initializer's line", () => {
+    const text = 'const A = 2\nconst C = A * 3 + "x"\nscene start\n  Hello.\nend\n';
+    const { error } = console;
+    console.error = () => {};
+    try {
+      expect(diagnostics(text)).toEqual([
+        {
+          line: 1,
+          message:
+            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+        },
+      ]);
+    } finally {
+      console.error = error;
+    }
+  });
+
+  it("reports an initializer's warning at the initializer's line and still emits the program", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    expect(program.chunks).toBeDefined();
+    expect(reportsOf(program)).toEqual([JOIN_WARNING_AT(5)]);
+  });
+
+  it("plays a program whose initializer warned, leaving the warning to the compile", () => {
+    const { program } = compileScript(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Played.\n"));
+    const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+    expect(beats.map((beat) => beat.text)).toEqual(["Played.\n"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("lets a story built from a program whose initializer warned carry its declarations to the next program", () => {
+    const s = programSession(WARNING_SCRIPT.replace("scene start\n", "scene start\n  Hello.\n"));
+    const story = new ProgramStory(s.root);
+    const next = s.edit("  Hello.", "  Hello there.");
+    expect(next).not.toBe(story.root);
+    expect(s.compiler.lastProgramBuild!.declarationsChanged).toBe(false);
+    expect(story.declarationsFor(next)).not.toBeNull();
+  });
+
+  it("leaves a starting value's warning to the compile when a story resets under an error handler", () => {
+    const { program } = compileScript(WARNING_SCRIPT);
+    const story = new ProgramStory(program.chunks!);
+    const handled: string[] = [];
+    story.onError = (message) => {
+      handled.push(message);
+    };
+    story.ResetState();
+    expect(story.declarationsRun).toBeGreaterThan(0);
+    expect(handled).toEqual([]);
+  });
+
+  it("reports an initializer's warning and a later initializer's error, and stops", () => {
+    const text = `${WARNING_SCRIPT}store b = a * 3 + "x"\n`;
+    const { error } = console;
+    console.error = () => {};
+    try {
+      const { program } = compileScript(text);
+      expect(program.chunks).toBeUndefined();
+      expect(reportsOf(program)).toEqual([
+        JOIN_WARNING_AT(5),
+        {
+          line: 9,
+          severity: DiagnosticSeverity.Error,
+          message:
+            "The compile stopped at this statement, so no program was made: attempt to perform arithmetic (add) on number and string",
+        },
+      ]);
+    } finally {
+      console.error = error;
+    }
+  });
+
+  it("keeps an initializer's warning through recompiles that do not rerun the initializers", () => {
+    const s = programSession(WARNING_SCRIPT);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    const runs = s.compiler.chunkStore!.initializerRuns;
+    s.edit("scene start\n", "scene start\n  Hello.\n");
+    expect(s.compiler.lastProgramBuild!.declarationsChanged).toBe(false);
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("function trigger()", "\nfunction trigger()");
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(6)]);
+  });
+
+  it("clears an initializer's warning once an edit removes it", () => {
+    const s = programSession(WARNING_SCRIPT);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("continues = true", "continues = false");
+    expect(reportsOf(s.program)).toEqual([]);
+  });
+
+  it("reports no initializer warning while an edit elsewhere leaves the script with no program, and reports it again with the next program", () => {
+    const s = programSession(
+      WARNING_SCRIPT.replace("scene start\n", "store scores = { 1 }\n\nscene start\n  Hello.\n"),
+    );
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    s.edit("  Hello.", "  You have {LIST_COUNT(scores)}.");
+    const broken = s.program;
+    expect(broken.chunks).toBeUndefined();
+    expect(reportsOf(broken).filter(({ severity }) => severity === DiagnosticSeverity.Warning)).toEqual([]);
+    const runs = s.compiler.chunkStore!.initializerRuns;
+    s.edit("  You have {LIST_COUNT(scores)}.", "  Hello.");
+    expect(s.compiler.chunkStore!.initializerRuns).toBe(runs);
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+  });});
+
+const WARNING_SCRIPT =
+  'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n';
+
+const JOIN_WARNING_AT = (line: number) => ({
+  line,
+  severity: DiagnosticSeverity.Warning,
+  message:
+    "This starting value raised a warning when it ran: This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.",
+});
+
+const reportsOf = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => ({
+      line: d.range.start.line,
+      severity: d.severity,
+      message: typeof d.message === "string" ? d.message : d.message.value,
+    }));
+
+const DECLARING_SCRIPT = [
+  "store a = 1",
+  "const K = 2",
+  "define hero as character with",
+  '  name = "Hero"',
+  "end",
+  "store g = f()",
+  "scene start",
+  "  Line {a} {K} {g}.",
+  "end",
+  "",
+  "function f()",
+  "  return 1",
+  "end",
+  "",
+].join("\n");
+
+const quietly = <T>(run: () => T): T => {
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    return run();
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    console.log = log;
+  }
+};
+
+const coldReports = (text: string) => reportsOf(quietly(() => compileScript(text)).program);
+
+describe("the declaration VM a chunk store keeps between compiles", () => {
+  it("is updated in place when a store, const, define or top-level function changes, and stands on the committed root", () => {
+    const s = programSession(DECLARING_SCRIPT);
+    const store = s.compiler.chunkStore!;
+    const vm = store.declarationVm;
+    expect(vm).toBeDefined();
+    expect(vm!.story.root).toBe(store.current);
+    const edits: [string, string][] = [
+      ["store a = 1", "store a = 3"],
+      ["const K = 2", "const K = 4"],
+      ['  name = "Hero"', '  name = "Heroine"'],
+      ["  return 1", "  return 5"],
+    ];
+    for (const [find, replace] of edits) {
+      const runs = store.initializerRuns;
+      const root = s.edit(find, replace);
+      expect(root, find).toBeDefined();
+      expect(s.compiler.lastProgramBuild!.declarationsChanged, find).toBe(true);
+      expect(store.initializerRuns, find).toBe(runs + 1);
+      expect(store.declarationVm, find).toBe(vm);
+      expect(vm!.story.root, find).toBe(root);
+      expect(vm!.global("g"), find).toEqual(
+        expect.objectContaining({ ok: true }),
+      );
+    }
+    expect(globalsOf(new ProgramStory(store.current!), ["a", "K", "g"])).toEqual({
+      a: 3,
+      K: 4,
+      g: 5,
+    });
+    expect(reportsOf(s.program)).toEqual(coldReports(s.text));
+  });
+
+  it("is built again after the table is reseeded, on the reseeded root", () => {
+    const s = programSession(DECLARING_SCRIPT);
+    const store = s.compiler.chunkStore!;
+    const vm = store.declarationVm;
+    s.edit("store a = 1", "store a = 2");
+    expect(store.declarationVm).toBe(vm);
+    s.reseed();
+    expect(store.declarationVm).toBeUndefined();
+    const root = s.edit("store a = 2", "store a = 7");
+    expect(root.generation).toBe(vm!.story.root.generation + 1);
+    const rebuilt = store.declarationVm;
+    expect(rebuilt).toBeDefined();
+    expect(rebuilt).not.toBe(vm);
+    expect(rebuilt!.story.root).toBe(root);
+    expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
+      coldGlobals(s.text, ["a", "g"]),
+    );
+    const next = s.edit("store a = 7", "store a = 8");
+    expect(store.declarationVm).toBe(rebuilt);
+    expect(rebuilt!.story.root).toBe(next);
+    expect(reportsOf(s.program)).toEqual(coldReports(s.text));
+  });
+
+  it("reports a cold compile's initializer errors and warnings through a regression, a fix and a revert", () => {
+    const s = programSession(`${WARNING_SCRIPT}store b = 1\n`);
+    const vm = s.compiler.chunkStore!.declarationVm;
+    expect(reportsOf(s.program)).toEqual([JOIN_WARNING_AT(5)]);
+    const steps: [string, string][] = [
+      ["store b = 1", 'store b = a * 3 + "x"'],
+      ['store b = a * 3 + "x"', "store b = a * 3"],
+      ["continues = true", "continues = false"],
+      ["store b = a * 3", 'store b = a * 3 + "x"'],
+      ["continues = false", "continues = true"],
+      ['store b = a * 3 + "x"', "store b = 1"],
+    ];
+    const outcomes: string[] = [];
+    for (const [find, replace] of steps) {
+      s.edit(find, replace);
+      expect(reportsOf(s.program), replace).toEqual(coldReports(s.text));
+      outcomes.push(
+        s.program.chunks
+          ? `program, ${reportsOf(s.program).length} warning`
+          : "error",
+      );
+    }
+    expect(outcomes).toEqual([
+      "error",
+      "program, 1 warning",
+      "program, 0 warning",
+      "error",
+      "error",
+      "program, 1 warning",
+    ]);
+    expect(s.compiler.chunkStore!.declarationVm).toBe(vm);
+    expect(vm!.story.root).toBe(s.compiler.chunkStore!.current);
+  });
+
+  it("is left on the committed root by a preview compile that changes a declaration", () => {
+    const s = programSession(DECLARING_SCRIPT);
+    const store = s.compiler.chunkStore!;
+    const vm = store.declarationVm;
+    const committed = store.current;
+    const runs = store.initializerRuns;
+    const at = s.text.indexOf("store a = 1");
+    const preview = quietly(() =>
+      s.compiler.previewCompile({
+        textDocument: { uri: MAIN_URI, version: 1 },
+        contentChanges: [
+          {
+            range: {
+              start: posAt(s.text, at),
+              end: posAt(s.text, at + "store a = 1".length),
+            },
+            text: 'store a = 1 + "x"',
+          },
+        ],
+        root: { uri: MAIN_URI },
+      } as never),
+    );
+    expect(store.initializerRuns).toBe(runs + 1);
+    expect(preview.program?.chunks).toBeUndefined();
+    expect(store.current).toBe(committed);
+    expect(store.declarationVm).toBe(vm);
+    expect(vm!.story.root).toBe(committed);
+    const root = s.edit("store a = 1", "store a = 6");
+    expect(store.declarationVm).toBe(vm);
+    expect(vm!.story.root).toBe(root);
+    expect(globalsOf(new ProgramStory(root), ["a", "g"])).toEqual(
+      coldGlobals(s.text, ["a", "g"]),
+    );
+    expect(reportsOf(s.program)).toEqual(coldReports(s.text));
   });
 });

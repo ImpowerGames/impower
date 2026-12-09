@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   moveFile: vi.fn(),
-  recordScriptChange: vi.fn(async () => undefined),
-  recordAssetChange: vi.fn(async () => undefined),
 }));
 
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
@@ -15,10 +13,6 @@ vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
       getRelativePath: (_: string, uri: string) => uri,
     },
     autoRenameFiles: () => false,
-    window: {
-      recordScriptChange: mocks.recordScriptChange,
-      recordAssetChange: mocks.recordAssetChange,
-    },
   },
 }));
 
@@ -47,6 +41,5 @@ describe("undoing a move the workspace refuses", () => {
     expect(snackbar.value?.message).toBe("Couldn't rename b.png: a.png already exists.");
     expect(canUndo.value).toBe(true);
     expect(canRedo.value).toBe(false);
-    expect(mocks.recordScriptChange).not.toHaveBeenCalled();
   });
 });

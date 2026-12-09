@@ -4,7 +4,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
   Workspace: {
-    sync: { google: { getCurrentAccount: async () => null } },
     window: { navigateTo: () => {} },
   },
 }));

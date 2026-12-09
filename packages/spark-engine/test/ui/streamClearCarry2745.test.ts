@@ -3,7 +3,6 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/Spark
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { Game } from "../../src/game/core/classes/Game";
-import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -13,6 +12,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
 
 const DEFS = `define RAFFLES as character with
   name = "RAFFLES"
@@ -25,14 +25,14 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
 
 layout note {
   stream {
-    note.memo { text }
+    template.note.memo { text }
   }
 }
 `;
@@ -68,8 +68,6 @@ const said = (entry: StreamEntry): string =>
     .map((event) => event.text)
     .join("");
 
-const coordinator = (h: Harness): any => (h.game as any)._coordinator;
-
 const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const streamOf = (h: Harness, layout = "phone"): any =>
@@ -98,26 +96,6 @@ async function play(source: string, opts?: Parameters<typeof createHarness>[2]) 
     await tick(h, 0);
   }
   return h;
-}
-
-async function tick(h: Harness, ms: number) {
-  coordinator(h)?.onUpdate({ deltaMS: ms });
-  await flushMicrotasks(5);
-}
-
-async function typed(h: Harness) {
-  for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
-    await tick(h, 100);
-  }
-  expect(coordinator(h)?._finishedExecution).toBe(true);
-}
-
-async function click(h: Harness) {
-  await typed(h);
-  coordinator(h)?.onMessage(
-    EventMessage.type.notification({ type: "pointerdown", button: 0 } as never),
-  );
-  await tick(h, 0);
 }
 
 function stepped(source: string) {
@@ -195,12 +173,14 @@ describe("the stream settings `clear` and `carry` (I-2745)", () => {
       pause: 0.4,
       clear: "run",
       carry: 2,
+      stack: "top",
     });
     expect(streamSettings(h.game, "note")).toEqual({
       advance: "click",
       pause: 0.4,
       clear: "never",
       carry: 0,
+      stack: "top",
     });
   });
 });
@@ -210,7 +190,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
     const h = await play(thread(settings(`${AUTO}\n  clear = run`)));
     await tickUntil(h, "two");
     expect(entries(h)).toEqual(["one", "two"]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("three");
     expect(entries(h)).toEqual(["three", "four"]);
     expect(reserved(h)).toBe(1);
@@ -220,7 +200,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   test("with `clear = never`, the second run keeps every entry of the first", async () => {
     const h = await play(thread(settings(`${AUTO}\n  clear = never`)));
     await tickUntil(h, "two");
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("three");
     expect(entries(h)).toEqual(["one", "two", "three", "four"]);
     expect(carried(h)).toEqual([]);
@@ -229,7 +209,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   test("with `carry = 1`, the newest entry of the first run stays at the top of the second", async () => {
     const h = await play(thread(settings(`${AUTO}\n  clear = run\n  carry = 1`)));
     await tickUntil(h, "two");
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("three");
     expect(entries(h)).toEqual(["two", "three", "four"]);
     expect(carried(h)).toEqual(["two"]);
@@ -241,7 +221,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   test("a carry larger than the run keeps every entry there is", async () => {
     const h = await play(thread(settings(`${AUTO}\n  clear = run\n  carry = 5`)));
     await tickUntil(h, "two");
-    await click(h);
+    await finishThenPress(h);
     expect(entries(h)).toEqual(["one", "two", "three", "four"]);
     expect(carried(h)).toEqual(["one", "two"]);
   });
@@ -249,11 +229,11 @@ describe("a stream that clears at each new run (I-2745)", () => {
   test("with `advance = click` in a layout the author opened, each line is a run and clears the one before", async () => {
     const h = await play(thread(settings("  clear = run\n  carry = 1")));
     expect(entries(h)).toEqual(["one"]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("two");
     expect(entries(h)).toEqual(["one", "two"]);
     expect(carried(h)).toEqual(["one"]);
-    await click(h);
+    await finishThenPress(h);
     expect(entries(h)).toEqual(["two", "three"]);
     expect(carried(h)).toEqual(["two"]);
   });
@@ -307,7 +287,7 @@ describe("`@carried` and `@latest` on the entries of a cleared stream (I-2745)",
     expect(marked(h, "data-carried")).toEqual([false, false]);
     expect(marked(h, "data-latest")).toEqual([false, true]);
     const two = rootIds(h, views(h)[1]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("three");
     await typed(h);
     expect(rootIds(h, views(h)[0])).toEqual(two);
@@ -459,7 +439,7 @@ end
     expect(entries(h, "note")).toEqual(["first", "second"]);
     expect(reserved(h, "note")).toBe(1);
     await tickUntil(h, "second");
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("third");
     expect(entries(h, "note")).toEqual(["third"]);
   });
@@ -472,7 +452,7 @@ describe("a line that continues the newest entry across a clear (I-2745)", () =>
   test("adds to the carried entry instead of copying it, with `carry = 1`", async () => {
     const h = await play(CONTINUED("  clear = run\n  carry = 1"));
     expect(entries(h)).toEqual(["slight problem"]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("slight problem doors locked");
     expect(entries(h)).toEqual(["slight problem doors locked"]);
     expect(carried(h)).toEqual(["slight problem doors locked"]);
@@ -483,7 +463,7 @@ describe("a line that continues the newest entry across a clear (I-2745)", () =>
 
   test("keeps the entry it continues even with `carry = 0`", async () => {
     const h = await play(CONTINUED("  clear = run"));
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("slight problem doors locked");
     expect(entries(h)).toEqual(["slight problem doors locked"]);
   });
@@ -498,12 +478,12 @@ scene start
   RAFFLES: .. three >
 end
 `);
-    await click(h);
+    await finishThenPress(h);
     await typed(h);
     expect(entries(h)).toEqual(["one two"]);
     expect(carried(h)).toEqual(["one two"]);
     expect(marked(h, "data-carried")).toEqual([true]);
-    await click(h);
+    await finishThenPress(h);
     await typed(h);
     expect(entries(h)).toEqual(["one two three"]);
     expect(carried(h)).toEqual(["one two three"]);
@@ -512,13 +492,13 @@ end
 
   test("a step back and forward again keep one entry", async () => {
     const h = await play(CONTINUED("  clear = run\n  carry = 1"));
-    await click(h);
+    await finishThenPress(h);
     expect(entries(h)).toEqual(["slight problem doors locked"]);
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await flushMicrotasks(20);
     expect(shown(h)).toBe("slight problem");
     expect(entries(h)).toEqual(["slight problem"]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("slight problem doors locked");
     expect(entries(h)).toEqual(["slight problem doors locked"]);
     expect(carried(h)).toEqual(["slight problem doors locked"]);
@@ -533,12 +513,12 @@ describe("a line that continues the newest entry across a close (I-2745)", () =>
 end
 
 layout main {
-  cast { actor { portrait #clear { image } } }
+  cast { template.actor { portrait #clear { image } } }
 }
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 
@@ -567,14 +547,14 @@ end
       h.game.module.ui.casts
         .entries("main")
         .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("b");
     expect(pictures()).toEqual(["raffles@happy"]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("b c");
     expect(entries(h)).toEqual(["b c"]);
     expect(carried(h)).toEqual([]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("d");
     expect(entries(h)).toEqual(["b c", "d"]);
     expect(pictures()).toEqual([]);
@@ -587,12 +567,12 @@ describe("a cast picture shown with a carried line (I-2745)", () => {
 end
 
 layout main {
-  cast { actor { portrait #clear { image } } }
+  cast { template.actor { portrait #clear { image } } }
 }
 
 layout phone {
   stream {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }
 }
 
@@ -623,34 +603,35 @@ end
         .entries("main")
         .flatMap((entry: any) => (entry.image?.portrait ?? []).flatMap((event: any) => event.assets ?? []));
     expect(pictures()).toEqual(["raffles@happy"]);
-    await click(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("two");
     expect(entries(h)).toEqual(["one", "two"]);
     expect(pictures()).toEqual(["raffles@happy"]);
-    await click(h);
+    await finishThenPress(h);
     expect(entries(h)).toEqual(["two", "three"]);
     expect(pictures()).toEqual([]);
   });
 });
 
-describe("a run that ends at its hundredth line clears like any other (I-2745)", () => {
+describe("a run longer than 100 lines keeps one page (I-2745)", () => {
+  const COUNT = 101;
+  const ALL = Array.from({ length: COUNT }, (_, i) => `line${i + 1}`);
   const LONG = (() => {
-    const lines = Array.from({ length: 101 }, (_, i) => `  RAFFLES: line${i + 1}`).join("\n");
+    const lines = ALL.map((text) => `  RAFFLES: ${text}`).join("\n");
     return `${DEFS}\n${settings("  advance = auto\n  pause = 0s\n  clear = run\n  carry = 1")}\nscene start\n  [[open phone]]\n${lines}\nend\n`;
   })();
 
-  test("the line after the hundredth starts a fresh page with the hundredth carried", async () => {
+  test("the line after the hundredth adds to the page with no click and no clear", async () => {
     const h = await play(LONG);
     expect(entries(h)).toHaveLength(100);
     await tickUntil(h, "line100", 200000, 200);
     expect(entries(h)).toHaveLength(100);
-    await click(h);
-    expect(shown(h)).toBe("line101");
-    expect(entries(h)).toEqual(["line100", "line101"]);
-    expect(carried(h)).toEqual(["line100"]);
+    await tickUntil(h, "line101");
+    expect(entries(h)).toEqual(ALL);
+    expect(carried(h)).toEqual([]);
   });
 
-  test("the preview on the line after the hundredth shows the carried line and that line", async () => {
+  test("the preview on the line after the hundredth shows every line of the page", async () => {
     const line = LONG.split("\n").findIndex((text) => text.includes("RAFFLES: line101"));
     const h = createHarness(LONG, line, { reactive: true, autoOpenAll: false, connect: false });
     h.game.setStartFrom({ file: MAIN_URI, line });
@@ -660,8 +641,8 @@ describe("a run that ends at its hundredth line clears like any other (I-2745)",
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(entries(h)).toEqual(["line100", "line101"]);
-    expect(carried(h)).toEqual(["line100"]);
+    expect(entries(h)).toEqual(ALL);
+    expect(carried(h)).toEqual([]);
   });
 });
 
@@ -671,7 +652,7 @@ describe("a checkpoint and the preview inside the second run (I-2745)", () => {
   test("a save taken in the second run loads with the carried entry and that run's lines", async () => {
     const h = await play(SOURCE);
     await tickUntil(h, "two");
-    await click(h);
+    await finishThenPress(h);
     await tickUntil(h, "four");
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
@@ -720,7 +701,7 @@ describe("a checkpoint and the preview inside the second run (I-2745)", () => {
     await flushMicrotasks(10);
     expect(shown(loaded)).toBe("two");
     expect(entries(loaded)).toEqual(["one", "two"]);
-    await click(loaded);
+    await finishThenPress(loaded);
     expect(shown(loaded)).toBe("three");
     expect(entries(loaded)).toEqual(["two", "three", "four"]);
     expect(carried(loaded)).toEqual(["two"]);
@@ -732,9 +713,9 @@ describe("a checkpoint and the preview inside the second run (I-2745)", () => {
   test("a step back into the second run shows the carried entry and that run's lines", async () => {
     const h = await play(SOURCE);
     await tickUntil(h, "two");
-    await click(h);
+    await finishThenPress(h);
     await tickUntil(h, "four");
-    await click(h);
+    await finishThenPress(h);
     const back = await h.game.rollBack("beat");
     expect(back.moved).toBe(true);
     await flushMicrotasks(10);

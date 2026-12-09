@@ -65,9 +65,10 @@ const createGame = (
       },
       ui: {
         initialLayoutsOpened: true,
+        premountOpened: () => {},
         page: { shown: () => {} },
         streams: { shown: () => {}, record: () => {}, show: () => {} },
-        casts: { shown: () => {}, record: () => {}, show: () => {} },
+        casts: { shown: () => {}, record: () => {}, show: () => {}, showText: () => {} },
         openedLayoutsAfter: () => ["main"],
         isScreen: () => false,
         screensClosedAfter: () => [],
@@ -76,7 +77,10 @@ const createGame = (
         setMotion: () => {},
         beginLine: () => undefined,
         closeLine: () => {},
+        settleLinePictures: () => {},
         line: () => {},
+        noteImageRecordsBeforeWrite: () => {},
+        takeImageRecordsBeforeWrite: () => undefined,
         beginPresentation: () => 0,
         layoutHolds: () => true,
         getTransientTargets: () => [],
@@ -135,6 +139,8 @@ const createGame = (
         isReady: () => true,
         triggerAll: (_ids: number[], time?: number) =>
           calls.audioTriggerTimes.push(time),
+        awaitStart: () => {},
+        endTurn: () => {},
         outputLatency: overrides.outputLatency ?? 0,
       },
       assets: {

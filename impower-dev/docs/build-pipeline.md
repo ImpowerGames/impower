@@ -34,7 +34,7 @@ needs explicitly.
   `package.json` nor a main — resolvable.) `react`/`react-dom` alias to
   `preact/compat`.
 - **`browserEnvDefine`** — Vite `define` entries replacing `import.meta.env.VITE_*`
-  / `BROWSER_*` at build time. (Standard Vite; replaced an old per-module
+  at build time. (Standard Vite; replaced an old per-module
   `var process = {...}` banner.)
 - **`viteStaticallyRenderedPagesPlugin`** — the dev SSG middleware *and* dev
   worker hot-reload (below).
@@ -57,10 +57,8 @@ there is no custom asset-loader plugin.
 1. **`clean`** — wipe `out/`.
 2. **`copyPublic`** — copy `src/public` → `out/public` (fonts, icons, manifest).
 3. **`buildApi`** — bundle `src/api/index.ts` → `out/api/index.js` (SSR/ESM).
-   This **inlines almost everything**; only `fastify`, `dotenv`, and
-   `googleapis` are left external. (Verify with
-   `grep -oE "from ['\"][^.][^'\"]+" out/api/index.js | sort -u`.) That's why the
-   Docker runtime image needs only those few packages — see *Deployment*.
+   The runtime image installs the remaining external packages. (Verify with
+   `grep -oE "from ['\"][^.][^'\"]+" out/api/index.js | sort -u`.) See *Deployment*.
 4. **`buildPages`** — bundle `src/pages/**/*.ts` browser entries → `out/public`.
 5. **`expandPageComponents`** (the SSG) — for each page HTML shell: leave
    `<div id="root">` empty for the client to render, compile the editor's Tailwind
@@ -157,9 +155,9 @@ uses the single root lockfile):
    `out/api/index.js`), plus `out/`. Entry: `node out/api/index.js`.
 
 `impower-dev.cloudbuild.yaml` builds that image, pushes to Artifact Registry,
-and deploys to Cloud Run. The build-time public config (`VITE_SPARKDOWN_PLAYER_ORIGIN`,
-the public `BROWSER_GOOGLE_*` keys) is passed as `--build-arg`s; the player app
-deploys the same way (static `dist/` served by nginx).
+and deploys to Cloud Run. The build passes the player origin through the
+`VITE_SPARKDOWN_PLAYER_ORIGIN` build argument. The player app serves its static
+`dist/` with nginx.
 
 > **Traffic must serve "latest".** The deploy step is `gcloud run services
 > update --image=…`, which creates a new revision but only migrates traffic if
