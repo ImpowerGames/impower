@@ -4,8 +4,10 @@ import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 interface FireReads {
   fires: number;
+  deferred: number;
   moved: number;
   reads: Record<string, number>;
+  scrollEventReads: Record<string, number>;
 }
 
 const message = (n: number) => `message ${n}`;
@@ -58,7 +60,11 @@ describe("a beat in a long stream fires only prepared motion (I-3292)", () => {
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     expect(result.fires, "beats fired while the thread grew").toBeGreaterThanOrEqual(6);
     expect(result.moved, "beats whose thread slid").toBeGreaterThanOrEqual(6);
+    expect(result.deferred, "beats that fired after the task that prepared them").toBeGreaterThanOrEqual(result.moved);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({});
+    expect(Object.keys(result.scrollEventReads), "reads by scroll listeners after a fired mark").toEqual(
+      Object.keys(result.scrollEventReads).length > 0 ? ["scrollTop"] : [],
+    );
     await page.close();
   }, 300_000);
 });

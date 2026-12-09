@@ -101,13 +101,14 @@ function watchMotion() {
   const motion = ui._layoutMotion;
   const play = motion.play.bind(motion);
   motion.play = (boxes: unknown) => {
-    play(boxes);
+    const started = play(boxes);
     const moving = entriesOf().flatMap((entry) =>
       entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
     );
     if (recording && moving.length > 0) {
       recording.moves.push(framesOf(moving, () => motion.update()));
     }
+    return started;
   };
 }
 
@@ -526,12 +527,15 @@ function measureReads() {
 
 async function readsAfterFire(text: string) {
   const reads: string[] = [];
+  const scrolling: string[] = [];
   let fires = 0;
+  let deferred = 0;
   let moved = 0;
   let firing = false;
+  let applying = false;
   const note = (name: string) => {
     if (firing) {
-      reads.push(name);
+      (window.event?.type === "scroll" ? scrolling : reads).push(name);
     }
   };
   const marks = ui._beatMarks;
@@ -539,6 +543,9 @@ async function readsAfterFire(text: string) {
   marks.fired = function (this: unknown, ...args: unknown[]) {
     fired.apply(this, args);
     fires += 1;
+    if (!applying) {
+      deferred += 1;
+    }
     firing = true;
     setTimeout(() => {
       firing = false;
@@ -547,7 +554,12 @@ async function readsAfterFire(text: string) {
   const applyBeat = ui.applyBeat;
   ui.applyBeat = function (this: unknown, ...args: unknown[]) {
     firing = false;
-    return applyBeat.apply(this, args);
+    applying = true;
+    try {
+      return applyBeat.apply(this, args);
+    } finally {
+      applying = false;
+    }
   };
   const motion = ui._layoutMotion;
   const measure = motion.measure;
@@ -557,16 +569,13 @@ async function readsAfterFire(text: string) {
   };
   const play = motion.play;
   motion.play = function (this: unknown, ...args: unknown[]) {
-    play.apply(this, args);
-    if (motion._motions.size > 0) {
+    const started = play.apply(this, args);
+    if (started) {
       moved += 1;
     }
+    return started;
   };
-  const watch = watchLayoutReads((_el, read) => {
-    if (window.event?.type !== "scroll") {
-      note(read);
-    }
-  }, [...CLIENT_GETTERS, "scrollTop"]);
+  const watch = watchLayoutReads((_el, read) => note(read), [...CLIENT_GETTERS, "scrollTop"]);
   try {
     const landed = () => entriesOf().some((el) => textOf(el) === text && watch.style(el).visibility === "visible");
     for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
@@ -580,11 +589,14 @@ async function readsAfterFire(text: string) {
     motion.play = play;
     watch.restore();
   }
-  const counts: Record<string, number> = {};
-  for (const name of reads) {
-    counts[name] = (counts[name] ?? 0) + 1;
-  }
-  return { fires, moved, reads: counts };
+  const count = (names: string[]) => {
+    const counts: Record<string, number> = {};
+    for (const name of names) {
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  };
+  return { fires, deferred, moved, reads: count(reads), scrollEventReads: count(scrolling) };
 }
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {

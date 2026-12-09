@@ -178,6 +178,24 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(vi.getTimerCount()).toBe(timers);
   });
 
+  test("a beat waits for a later frame exactly when its layout motion says it started motion", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    delete (t.ui as Partial<typeof t.ui>).applyBeatOps;
+    const motion = (t.ui as unknown as { _layoutMotion: { play: () => boolean } })._layoutMotion;
+    let started = true;
+    motion.play = () => started;
+    const moving = { messages: [] };
+    t.ui.applyBeat(moving, [], new Map());
+    expect(t.fired).toEqual([]);
+    t.frame(1017);
+    expect(t.fired).toEqual([moving]);
+    started = false;
+    const still = { messages: [] };
+    t.ui.applyBeat(still, [], new Map());
+    expect(t.fired).toEqual([moving, still]);
+  });
+
   test("a message outside any beat fires a prepared beat before it runs", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
