@@ -561,7 +561,7 @@ export class StoryVm implements Vm {
       }
       return {
         ok: true,
-        values: evaluated.returned.map((value) => copyReturned(value, this.namesFunction)),
+        values: evaluated.returned.map((value) => copyReturned(value, this.namesFlow)),
         ...record,
       };
     });
@@ -1138,7 +1138,7 @@ export class StoryVm implements Vm {
       }
       return {
         ok: true,
-        values: evaluated.returned.map((value) => refReturned(value, this._refs, this.namesFunction)),
+        values: evaluated.returned.map((value) => refReturned(value, this._refs, this.namesFlow)),
         ...record,
       };
     });
@@ -1163,6 +1163,9 @@ export class StoryVm implements Vm {
       });
     });
   }
+
+  protected readonly namesFlow = (value: SymbolValue): boolean =>
+    this._story.NamesSymbol(value.ref) && !this.namesFunction(value);
 
   protected readonly namesFunction = (value: SymbolValue): boolean =>
     this._story.FunctionTargetOf(value) !== null;
