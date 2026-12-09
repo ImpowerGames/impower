@@ -1,4 +1,5 @@
 import { setStructField } from "../../../../../runtime/StructDefinition";
+import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
@@ -40,6 +41,9 @@ export class StructPropertyDefinition extends ParsedObject {
     };
     if (expression instanceof NumberExpression) {
       return expression.value;
+    }
+    if (expression instanceof ClosureExpression) {
+      return undefined;
     }
     if (expression instanceof StringExpression) {
       if (!expression.isSingleString) {

@@ -431,11 +431,11 @@ describe("a malformed packed program is refused with an error that names what is
       /holds the byte string "ÿA" twice among its strings, and a table holds an entry once/,
     ],
     [
-      "a byte string whose bytes are UTF-8",
+      "a byte string with no byte above 0x7F",
       (s) => {
-        s.strings = { base: 0, items: [...s.strings.items, Uint8Array.of(0xc3, 0xa9)] };
+        s.strings = { base: 0, items: [...s.strings.items, Uint8Array.of(0x41, 0x42)] };
       },
-      /holds a byte string at byte \d+ that is UTF-8, and a string that is UTF-8 is written as a text/,
+      /holds a byte string at byte \d+ with no byte above 0x7F, and such a string is written as a text/,
     ],
     [
       "a number held twice",

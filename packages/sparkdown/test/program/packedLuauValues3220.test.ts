@@ -147,7 +147,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     ].join("\n") + "\n",
   );
 
-  it("writes a byte escape as one byte, a source character as its UTF-8 bytes, and two escapes that spell UTF-8 as that character", () => {
+  it("writes a byte escape as one byte and a source character as its UTF-8 bytes", () => {
     const root = compiled(source);
     const bytes = packedBytes(root);
     const [ff, e9, accented, escaped, decimal, mixed] = [0, 1, 2, 3, 4, 5].map((s) =>
@@ -160,7 +160,29 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     expect([...bytes[decimal]!]).toEqual([0xff, 0xe9]);
     expect([...bytes[mixed]!]).toEqual([0xc3, 0xa9, 0xff]);
     expect(e9).not.toBe(accented);
-    expect(escaped).toBe(accented);
+  });
+
+  it("gives a byte string the text whose characters up to U+00FF are its bytes", () => {
+    const root = compiled(source);
+    const [ff, accented, escaped, decimal] = [0, 2, 3, 4].map((s) => strArg(root, s)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    expect(root.table.strings[ff]).toBe("ÿ");
+    expect(root.table.strings[accented]).toBe("é");
+    expect(root.table.strings[escaped]).toBe("Ã©");
+    expect(root.table.strings[decimal]).toBe("ÿé");
+    expect(
+      shown(
+        compiled(
+          scene(
+            'Lengths {#"\\xC3\\xA9"} {utf8.len("\\xC3\\xA9")} {utf8.len("\\xC3\\xA9B€")} {utf8.codepoint("\\xE2\\x82\\xAC")}.\n',
+          ),
+        ),
+      ),
+    ).toEqual(["Lengths 2 1 3 8364.\n"]);
   });
 
   it("loads the bytes back and packs the loaded program to the same file", () => {
@@ -211,5 +233,44 @@ describe("a function value is made by MakeClosure (I-3220)", () => {
     expect(code.filter((line) => line.startsWith("MakeClosure")).length).toBeGreaterThanOrEqual(4);
     expect(code.filter((line) => line.includes("__closure_"))).toEqual([]);
     expect(shown(root)).toEqual(["The result is 6/6/12/7.\n"]);
+  });
+});
+
+describe("a save resumes inside a statement that makes closures (I-3220)", () => {
+  const resumed = (text: string): { exact: boolean; warnings: string[]; rest: string[] } => {
+    const root = compiled(text);
+    const first = new ProgramStory(root);
+    first.Continue();
+    const saved = first.toSave();
+    const second = new ProgramStory(root);
+    second.loadSave(saved);
+    const rest: string[] = [];
+    while (second.canContinue) {
+      const line = second.Continue()?.trim();
+      if (line) rest.push(line);
+    }
+    const report = second.loadedSaveReport!;
+    return { exact: report.exact, warnings: [...report.warnings], rest };
+  };
+
+  it.each([
+    [
+      "two closures passed to a call that pauses",
+      "  & x = apply(function() return 4 end, function() return 6 end)\n  After {x}.\n",
+      "function apply(f, g)\n  display(\"Applying\")\n  return f() + g()\nend\n",
+      "After 10.",
+    ],
+    [
+      "a table of three closures and a call that pauses",
+      "  & t = { a = function() return 1 end, b = function() return 2 end, c = function() return 3 end, v = apply(10) }\n  After {t.a() + t.b() + t.c()} {t.v}.\n",
+      "function apply(v)\n  display(\"Applying\")\n  return v\nend\n",
+      "After 6 10.",
+    ],
+  ])("%s", (_, body, functions, after) => {
+    expect(resumed(`store x = 0\nstore t = nil\nscene start\n${body}end\n${functions}`)).toEqual({
+      exact: true,
+      warnings: [],
+      rest: [after],
+    });
   });
 });

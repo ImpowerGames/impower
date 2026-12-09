@@ -15,7 +15,7 @@ import {
 import type { LowerContext } from "../context";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import { stringLiteralBytes } from "../../utils/stringLiteralValue";
-import { isUtf8, luauBytesText } from "../../../program/luauBytes";
+import { luauStringText } from "../../../program/luauBytes";
 import { nodeWithin, offsetAt, rangeOf, type LuauSource } from "../utils/luauAst";
 import { reportValueInVain } from "../utils/lineContinuation";
 import { validateAssignmentValue } from "../utils/validateAssignmentValue";
@@ -75,9 +75,9 @@ function staticKey(key: AstExpr, ctx: LowerContext): string | number | null {
   }
   if (!(key instanceof AstExprConstantString)) return null;
   const range = rangeOf(key.location, ctx);
-  const bytes = stringLiteralBytes(
+  const value = stringLiteralBytes(
     ctx.read(range.from, range.to),
     key.quoteStyle === QuoteStyle.QuotedRaw,
   );
-  return isUtf8(bytes) ? luauBytesText(bytes) : null;
+  return value.raw ? null : luauStringText(value);
 }

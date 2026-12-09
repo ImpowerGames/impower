@@ -1,7 +1,7 @@
 import { ParsedObject } from "./Object";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { Op } from "../../../../program/ProgramInstructions";
-import { isUtf8, luauBytesText } from "../../../../program/luauBytes";
+import { type LuauBytes, luauStringText } from "../../../../program/luauBytes";
 
 export class Text extends ParsedObject {
   constructor(
@@ -11,8 +11,8 @@ export class Text extends ParsedObject {
     super();
   }
 
-  static ofBytes(bytes: Uint8Array): Text {
-    return new Text(luauBytesText(bytes), isUtf8(bytes) ? null : bytes);
+  static ofBytes(value: LuauBytes): Text {
+    return new Text(luauStringText(value), value.raw ? value.bytes : null);
   }
 
   override get typeName(): string {

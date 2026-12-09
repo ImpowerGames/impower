@@ -1,4 +1,4 @@
-import { byteStringKey, isUtf8, luauBytesText } from "./luauBytes";
+import { byteStringKey, byteStringText, isAscii } from "./luauBytes";
 import type { ProgramTable, ProgramTableSnapshot } from "./ProgramTable";
 
 export const SymbolKind = {
@@ -107,14 +107,14 @@ export const internString = (table: ProgramTable, text: string): number => {
 };
 
 export const internBytes = (table: ProgramTable, bytes: Uint8Array): number => {
-  if (isUtf8(bytes)) {
-    return internString(table, luauBytesText(bytes));
+  if (isAscii(bytes)) {
+    return internString(table, byteStringKey(bytes));
   }
   const key = byteStringKey(bytes);
   let id = table.byteStringIds.get(key);
   if (id === undefined) {
     id = table.strings.length;
-    table.strings.push(luauBytesText(bytes));
+    table.strings.push(byteStringText(bytes));
     table.byteStrings.set(id, bytes);
     table.byteStringIds.set(key, id);
   }

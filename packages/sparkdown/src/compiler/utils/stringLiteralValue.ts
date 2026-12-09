@@ -1,21 +1,26 @@
-import { LuauByteWriter, luauBytesText, textBytes } from "../../program/luauBytes";
+import {
+  type LuauBytes,
+  LuauByteWriter,
+  luauStringText,
+  textBytes,
+} from "../../program/luauBytes";
 
 export function stringLiteralValue(text: string, raw: boolean): string {
-  return luauBytesText(stringLiteralBytes(text, raw));
+  return luauStringText(stringLiteralBytes(text, raw));
 }
 
-export function stringLiteralBytes(text: string, raw: boolean): Uint8Array {
+export function stringLiteralBytes(text: string, raw: boolean): LuauBytes {
   const body = stripQuotes(text.trim());
   if (!raw) return luauEscapedBytes(body);
   const value = body.replace(/\r\n|\r/g, "\n");
-  return textBytes(value.startsWith("\n") ? value.slice(1) : value);
+  return { bytes: textBytes(value.startsWith("\n") ? value.slice(1) : value), raw: false };
 }
 
 export function processLuauEscapes(s: string): string {
-  return luauBytesText(luauEscapedBytes(s));
+  return luauStringText(luauEscapedBytes(s));
 }
 
-export function luauEscapedBytes(s: string): Uint8Array {
+export function luauEscapedBytes(s: string): LuauBytes {
   const out = new LuauByteWriter();
   let i = 0;
   while (i < s.length) {
@@ -33,31 +38,31 @@ export function luauEscapedBytes(s: string): Uint8Array {
     const next = s[i + 1]!;
     switch (next) {
       case "a":
-        out.byte(0x07);
+        out.escape(0x07);
         i += 2;
         break;
       case "b":
-        out.byte(0x08);
+        out.escape(0x08);
         i += 2;
         break;
       case "f":
-        out.byte(0x0c);
+        out.escape(0x0c);
         i += 2;
         break;
       case "n":
-        out.byte(0x0a);
+        out.escape(0x0a);
         i += 2;
         break;
       case "r":
-        out.byte(0x0d);
+        out.escape(0x0d);
         i += 2;
         break;
       case "t":
-        out.byte(0x09);
+        out.escape(0x09);
         i += 2;
         break;
       case "v":
-        out.byte(0x0b);
+        out.escape(0x0b);
         i += 2;
         break;
       case "'":
@@ -75,7 +80,7 @@ export function luauEscapedBytes(s: string): Uint8Array {
       case "x": {
         const hex = s.slice(i + 2, i + 4);
         if (/^[0-9a-fA-F]{2}$/.test(hex)) {
-          out.byte(parseInt(hex, 16));
+          out.escape(parseInt(hex, 16));
           i += 4;
         } else {
           out.text(next);
@@ -96,7 +101,7 @@ export function luauEscapedBytes(s: string): Uint8Array {
         break;
       }
       case "\n":
-        out.byte(0x0a);
+        out.escape(0x0a);
         i += 2;
         break;
       default: {
@@ -105,7 +110,7 @@ export function luauEscapedBytes(s: string): Uint8Array {
           if (m) {
             const code = parseInt(m[0]!, 10);
             if (code <= 255) {
-              out.byte(code);
+              out.escape(code);
               i += 1 + m[0]!.length;
               break;
             }

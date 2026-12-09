@@ -7,7 +7,7 @@ import {
 } from "./byteLayout";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import { BYTE_STRING, TEXT_ALIGNMENT, decodeText } from "./packedText";
-import { isUtf8 } from "./luauBytes";
+import { isAscii } from "./luauBytes";
 import type { PackedString } from "./packedProgram";
 
 export class ByteReader {
@@ -135,10 +135,10 @@ export class ByteReader {
     }
     const start = this._at;
     const bytes = this.bytes((word & ~BYTE_STRING) >>> 0).slice();
-    if (isUtf8(bytes)) {
+    if (isAscii(bytes)) {
       throw new PackedProgramError(
         "malformed",
-        `${this.what} holds a byte string at byte ${start} that is UTF-8, and a string that is UTF-8 is written as a text.`,
+        `${this.what} holds a byte string at byte ${start} with no byte above 0x7F, and such a string is written as a text.`,
       );
     }
     this.align(TEXT_ALIGNMENT);

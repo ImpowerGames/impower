@@ -1,4 +1,4 @@
-import { byteStringKey, luauBytesText } from "./luauBytes";
+import { byteStringKey, byteStringText } from "./luauBytes";
 import type { PackedString } from "./packedProgram";
 import type { ProgramTableExtent, ProgramTableSnapshot } from "./ProgramTable";
 
@@ -74,7 +74,7 @@ const extendStrings = (
       lists.strings.push(item);
     } else {
       lists.byteStrings.set(lists.strings.length, item);
-      lists.strings.push(luauBytesText(item));
+      lists.strings.push(byteStringText(item));
     }
   }
 };
