@@ -141,6 +141,12 @@ describe("the screenplay prints a glued alternator's arms", () => {
     );
   });
 
+  test("a span's tag before the alternator is restored after an arm, as the tags inside it leave it", () => {
+    expect(printedAction("A ^foo <align=left>bar^ .. cycle | one</align> | two .. after")).toBe(
+      printedAction("A ^foo <align=left>bar^ .. cycle | one | two .. after"),
+    );
+  });
+
   test("a tag in a speaker's cue is not open in the dialogue's alternator", () => {
     const printedDialogue = (line: string) =>
       show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "dialogue_content")));

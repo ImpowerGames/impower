@@ -2,6 +2,7 @@ import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import {
   type SpanCode,
   collectDisplaySpans,
+  spanTags,
   writeStyledRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
 import { SCAN_CLOSE, SCAN_OPEN, readTagCode, tagCode } from "../../../sparkdown/src/display/displayStyle";
@@ -77,7 +78,10 @@ export const openTagsBefore = (
       if (node.from < lineStart) return undefined;
       if (node.from >= at) return false;
       if (opaque(node)) return false;
-      if (LINE_ENDS.has(node.name)) {
+      const span = spanTags(node.node, { read });
+      if (span) {
+        open = applyTag(open, span.open);
+      } else if (LINE_ENDS.has(node.name)) {
         open = [];
         beforeSuppression = undefined;
       } else if (node.name === "ChoiceSuppression") {
@@ -90,6 +94,11 @@ export const openTagsBefore = (
         return false;
       }
       return undefined;
+    },
+    leave: (node) => {
+      if (node.from < lineStart || node.to > at || opaque(node)) return;
+      const span = spanTags(node.node, { read });
+      if (span) open = applyTag(open, span.close);
     },
   });
   return open;

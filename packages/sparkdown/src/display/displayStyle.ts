@@ -252,22 +252,27 @@ function closesEarly(
     return token?.kind === "text" && token.text === mark;
   };
   let valueDepth = 0;
+  let rawDepth = 0;
   for (let at = open + 1; at < close; at++) {
     const token = tokens[at]!;
     if (token.kind === "value") valueDepth = Math.max(0, valueDepth + (token.brace === "{" ? 1 : -1));
-    if (valueDepth > 0 || !isMark(at) || isMark(at - 1)) continue;
+    if (token.kind === "raw") rawDepth += 1;
+    if (token.kind === "rawClose") rawDepth = Math.max(0, rawDepth - 1);
+    if (valueDepth > 0 || rawDepth > 0 || !isMark(at) || isMark(at - 1)) continue;
     let end = at;
     while (end < close && isMark(end)) end++;
+    const previous = tokens[at - 1];
+    const escaped = previous?.kind === "text" && previous.text === "\\";
     const before = textBeside(tokens, marks, at, -1, open);
     const following = end < close ? textBeside(tokens, marks, end - 1, 1) : undefined;
     const closes =
+      !escaped &&
       end - at === spanMarks.length &&
       typeof before === "string" &&
       !/\s/.test(before) &&
-      !(mark === "*" && before === "/" && tokens[at - 1]?.kind === "text") &&
       !(following && (WORD_CHARACTER.test(following) || following === mark || (mark === "-" && following === ">")));
     if (closes) return true;
-    at = end;
+    at = end - 1;
   }
   return false;
 }

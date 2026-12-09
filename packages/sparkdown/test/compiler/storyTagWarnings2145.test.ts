@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { writtenText } from "../../src/display/displayStyle";
+import { scanned, tagCode, writtenText } from "../../src/display/displayStyle";
 
 const URI = "inmemory:///main.sd";
 
@@ -136,10 +136,17 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
     ["A <b=1><i=1>* b</b>", "A <b=1><i=1>* b</b>"],
     ["A <b=1>x*²</b>", "A <b=1>x*²</b>"],
     ["A <b=1>a <i=1>b</b> c</i>", "A <b=1>a /b</b> c/"],
+    ["A *hello \\* world* here.", "A *hello \\* world* here."],
+    ["A *hello `5*` world* here.", "A *hello `5*` world* here."],
+    ["A <b=1>a\\/* b</b> here.", "A <b=1>a\\/* b</b> here."],
     ["A <b=1><i=1>a</b> b</i>", "A <b=1>/a</b> b/"],
     ["A /<b=1> word </b>/ here.", "A /<b=1> word </b>/ here."],
   ])("a tag in a mark's form is written as its marks only where they read back as its span: %s", (body, written) => {
     expect(texts(body).map((s) => writtenText(s))).toContain(written);
+  });
+
+  test("an inserted value right after a run of marks is the value's text, not a closer", () => {
+    expect(writtenText(`A ${tagCode("b=1")}hello **${scanned("5* ")} world${tagCode("/b")}`)).toBe("A *hello **5*  world*");
   });
 });
 

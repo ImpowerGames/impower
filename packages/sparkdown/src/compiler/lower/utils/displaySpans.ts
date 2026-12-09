@@ -77,6 +77,12 @@ const spanMark = (
   return search(span);
 };
 
+export function spanTags(node: SyntaxNode, ctx: SourceReader): { open: string; close: string } | undefined {
+  if (!SPAN_NODES.has(node.name)) return undefined;
+  const begin = spanMark(node, "SpanOpenMark");
+  return begin ? markTags(ctx.read(begin.from, begin.to)) : undefined;
+}
+
 export function collectDisplaySpans(
   root: SyntaxNode,
   from: number,
