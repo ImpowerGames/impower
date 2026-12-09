@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
-import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
+import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
 const story = (count: number, settings: string) => {
   const lines = Array.from(
@@ -184,6 +184,8 @@ end
     expect(shown(h)).toBe("l100");
     expect(coordinator(h)._instructions.auto).toBe(true);
     expect(coordinator(h)._instructions.gatherEnds).toBe(true);
+    await typed(h);
+    expect(shown(h)).toBe("l100");
     await press(h);
     expect(shown(h)).toBe("l101");
     expect(entries(h)).toHaveLength(110);
@@ -224,8 +226,7 @@ end
     }
     expect(shown(h)).toBe("l100");
     expect(coordinator(h)._instructions.auto).toBeUndefined();
-    await tick(h, 100);
-    await press(h);
+    await finishThenPress(h);
     expect(shown(h)).toBe("l101");
     expect(entries(h)).toEqual(["l100", "l101"]);
     expect(carried(h)).toEqual(["l100"]);
