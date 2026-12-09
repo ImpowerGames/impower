@@ -59,7 +59,7 @@ function targetPathForLine(program: unknown, line: number): ProgramAddress {
 const BEATS = 50;
 const SCENE = longScene(BEATS);
 
-describe("a route search pays neither per-step cost", () => {
+describe("a route search pays no per-step cost", () => {
   const clockReadsForScene = (beats: number) => {
     const program = compileSrc(longScene(beats));
     const toPath = targetPathForLine(program, beats + 2);

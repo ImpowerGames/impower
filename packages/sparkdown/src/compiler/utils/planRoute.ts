@@ -483,7 +483,7 @@ export interface SearchRunOptions {
 
 export const runSearch = (vm: Vm, options: SearchRunOptions): VmRunResult =>
   vm.run({
-    steps: options.steps,
+    steps: Math.min(options.steps, RUN_TURN_STEPS + 1),
     callbackSteps: options.limit,
     history: "skip",
     tunnelAtBase: options.tunnelAtBase,
@@ -1317,6 +1317,7 @@ const runUntilDecisionOrBranch = (
     }
     charge(Math.max(0, searchedSteps(run, limit, overran) - addresses.length));
     if (overran) {
+      stepBudgetExhausted(budget);
       terminal = true;
       break;
     }

@@ -132,6 +132,53 @@ describe("the planner says how its search ended", () => {
     expect(lastSearchStats.exhaustedBudget).toBe(true);
   }, 120_000);
 
+  test("a resumed search stopped by the step ceiling names the ceiling", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true,
+      seedBuiltinsIntoStory: true,
+      files: [
+        {
+          uri: URI,
+          type: "script",
+          name: "main",
+          ext: "sd",
+          text: plainScene(300),
+          version: 1,
+          languageId: "sparkdown",
+        },
+      ],
+    } as never);
+    const compile = () =>
+      requireChunks(compiler.compile({ textDocument: { uri: URI } }).program);
+    const program = compile();
+    const game: any = newGame(program);
+    game.setStartFrom({ file: URI, line: 3 });
+    const first = game.startAddress!;
+    game.patchAndSimulateRoute(
+      Game.planRoute(game.vm, program.chunks!, "start", first)!,
+    );
+    expect(game.simulation).toBe("success");
+
+    const updated = compile();
+    game.updateProgram(updated);
+    game.setStartFrom({ file: URI, line: 290 });
+    const target = game.startAddress!;
+    const { resumeFrom } = game.routeResumption("start", target);
+    expect(resumeFrom).toBeDefined();
+
+    const route = planRoute(game.vm, updated.chunks!, "start", target, {
+      stayWithinKnot: true,
+      resumeFrom,
+      maxSteps: 100,
+      searchTimeout: Number.MAX_SAFE_INTEGER,
+    });
+
+    expect(route).toBeNull();
+    expect(lastSearchStats.endReason).toBe("max-steps");
+    expect(lastSearchStats.exhaustedBudget).toBe(true);
+  }, 120_000);
+
   test("the wall-clock backstop is reported apart from the work ceilings", () => {
     const program = compileSrc(ENDLESS_LOOP);
     const route = planRoute(
@@ -149,6 +196,27 @@ describe("the planner says how its search ended", () => {
     expect(route).toBeNull();
     expect(lastSearchStats.endReason).toBe("timeout");
     expect(lastSearchStats.exhaustedBudget).toBe(true);
+  }, 120_000);
+
+  test("the wall-clock backstop stops a search long before its step ceiling", () => {
+    const program = compileSrc(ENDLESS_LOOP);
+    const vm = newGame(program).vm;
+    const run = vm.run.bind(vm);
+    let executed = 0;
+    vm.run = (options) => {
+      const result = run(options);
+      executed += result.steps;
+      return result;
+    };
+    const route = planRoute(vm, program.chunks!, "start", NO_SUCH_ADDRESS, {
+      stayWithinKnot: true,
+      maxSteps: 2_000_000,
+      maxNodes: Number.MAX_SAFE_INTEGER,
+      searchTimeout: 5,
+    });
+    expect(route).toBeNull();
+    expect(lastSearchStats.endReason).toBe("timeout");
+    expect(executed).toBeLessThan(200_000);
   }, 120_000);
 });
 

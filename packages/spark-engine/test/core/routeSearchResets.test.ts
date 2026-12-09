@@ -175,4 +175,80 @@ describe("route search resets (#650)", () => {
     const run = game.vm.run();
     expect(run.stop.kind === "beat" && run.stop.beat.text.trim()).toBe("First line here.");
   });
+
+  test("a search that throws leaves the VM reset", () => {
+    const program = compileSrc(SRC);
+    const game = newGame(program);
+    game.setStartFrom({ file: URI, line: TARGET_LINE });
+    const target = game.startAddress!;
+
+    expect(() =>
+      planRoute(game.vm, program.chunks!, "start", target, {
+        callerResetsStory: true,
+        start: {
+          key: "planted",
+          enter: (vm) => {
+            expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+            vm.run();
+            throw new Error("planted failure inside the search");
+          },
+        },
+      }),
+    ).toThrow("planted failure inside the search");
+
+    expect(game.vm.standing()).toMatchObject({ untouched: true, status: "ready" });
+    expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    const run = game.vm.run();
+    expect(run.stop.kind === "beat" && run.stop.beat.text.trim()).toBe("First line here.");
+  });
+});
+
+const TWO_SCENES = `store score = 0
+
+scene start
+  First line here.
+end
+
+scene other
+  Other first line.
+  & score = 10
+  Other second line.
+end
+`;
+
+describe("a search from a start plan", () => {
+  test("on an untouched story evaluates no globals for a scene after the first", () => {
+    const program = compileSrc(TWO_SCENES);
+    const game = newGame(program);
+    expect(game.vm.standing().untouched).toBe(true);
+    const evaluations = countGlobalEvaluations(game);
+    game.setStartFrom({ file: URI, line: 9 });
+    const toPath = game.startAddress!;
+
+    const route = Game.planRoute(game.vm, program.chunks!, "other", toPath, {
+      callerResetsStory: true,
+      startPlans: game.startPlans,
+    });
+
+    expect(route).not.toBeNull();
+    expect(evaluations()).toBe(0);
+  });
+
+  test("on an advanced story evaluates the globals for a scene after the first", () => {
+    const program = compileSrc(TWO_SCENES);
+    const game = newGame(program);
+    expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    game.vm.run();
+    const evaluations = countGlobalEvaluations(game);
+    game.setStartFrom({ file: URI, line: 9 });
+    const toPath = game.startAddress!;
+
+    const route = Game.planRoute(game.vm, program.chunks!, "other", toPath, {
+      callerResetsStory: true,
+      startPlans: game.startPlans,
+    });
+
+    expect(route).not.toBeNull();
+    expect(evaluations()).toBe(1);
+  });
 });

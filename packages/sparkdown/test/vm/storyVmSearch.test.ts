@@ -94,6 +94,21 @@ describe("the story VM's search operations over ProgramStory", () => {
     expect(menu.stop.choices.map((choice) => choice.text)).toEqual(["Go"]);
   });
 
+  test("leaves the story ready after a step-limit stop on the instruction that finished a line", () => {
+    const { vm } = vmOf(LINES);
+    const statuses: string[] = [];
+    while (statuses.at(-1) !== "ready" && statuses.length < 200) {
+      const run = vm.run({ stopAtBeats: false, steps: 1 });
+      expect(run.stop.kind).toBe("stepLimit");
+      statuses.push(vm.standing().status);
+    }
+    expect(statuses.at(-1)).toBe("ready");
+    expect(statuses).toContain("paused");
+
+    const next = vm.run();
+    expect(next.stop.kind === "beat" && next.stop.beat.text.trim()).toBe("Two.");
+  });
+
   test("pauses only before a site with no condition verdict waiting", () => {
     const probe = vmOf(STORY).vm;
     const site = ifSite(probe);

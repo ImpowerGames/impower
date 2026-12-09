@@ -443,6 +443,9 @@ describe("a route search on the program engine", () => {
     expect(lastSearchStats.forkSitesSkipped).toBeGreaterThan(0);
     expect(stats.keyframes - before.keyframes).toBe(2);
     expect(stats.deltas - before.deltas).toBeGreaterThan(5);
+    expect(
+      stats.globals - before.globals - vm.story.variablesState.globalEntries.size,
+    ).toBeLessThan(stats.deltas - before.deltas);
     expect(stats.restores - before.restores).toBe(lastSearchStats.nodesExpanded);
     expect(stats.wholeRestores - before.wholeRestores).toBe(0);
   });
