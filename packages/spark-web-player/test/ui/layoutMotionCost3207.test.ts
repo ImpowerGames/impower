@@ -470,10 +470,11 @@ test("a row of entries whose length changes in the beat slides an entry into vie
       document.getElementById("root")!.replaceChildren(rail);
       rail.scrollLeft = rail.scrollWidth;
       const items = Array.from(row.children) as HTMLElement[];
-      const entering = items[15]!;
+      const entering = items[14]!;
       const before = entering.getBoundingClientRect().left;
       const motion = new w.LayoutMotion();
-      const boxes = motion.measure(document.getElementById("root"), () => true, undefined, { changed: new Set([items[19]]) });
+      const boxes = motion.measure(document.getElementById("root"), () => true, undefined, { changed: new Set([items[18], items[19]]) });
+      items[18]!.remove();
       items[19]!.remove();
       rail.scrollLeft = rail.scrollWidth;
       const after = entering.getBoundingClientRect().left;
@@ -488,9 +489,9 @@ test("a row of entries whose length changes in the beat slides an entry into vie
       const view = rail.getBoundingClientRect();
       return { before, after, start: entering.getBoundingClientRect().left, viewLeft: view.left };
     });
-    expect(result.before, "item 15 starts left of the view").toBeLessThan(result.viewLeft);
-    expect(result.after, "the beat brings item 15 into view").toBeGreaterThanOrEqual(result.viewLeft);
-    expect(Math.abs(result.start - result.before), `item 15 starts at ${result.start} against ${result.before}`).toBeLessThan(0.6);
+    expect(result.before + 60, "item 14 starts clear of the view's left edge").toBeLessThan(result.viewLeft);
+    expect(result.after, "the beat brings item 14 into view").toBeGreaterThanOrEqual(result.viewLeft);
+    expect(Math.abs(result.start - result.before), `item 14 starts at ${result.start} against ${result.before}`).toBeLessThan(0.6);
   } finally {
     await page.close();
   }
