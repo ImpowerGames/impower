@@ -379,6 +379,43 @@ describe("the story VM's debug operations over ProgramStory", () => {
     expect(functionNamesOf(vm, wanted)).toEqual({ fn: null, cap: null, where: null, spot: null, mark: null });
   });
 
+  test("returns a function or flow reference an update removed as a function from call and callTracked", () => {
+    const getters = ["function getFn()", "  return fn", "end", "", "function getWhere()", "  return where", "end"];
+    const kept = ["store fn = nil", "store where = nil", "scene start", "  Beat 1.", "  Beat 2.", "end", "", ...getters];
+    const initial = script(
+      "store fn = nil",
+      "store where = nil",
+      "scene start",
+      "  & fn = helper",
+      "  & where = -> side",
+      "  Beat 1.",
+      "  Beat 2.",
+      "end",
+      "",
+      "scene side",
+      "  Side.",
+      "end",
+      "",
+      "function helper()",
+      "  return 1",
+      "end",
+      "",
+      ...getters,
+    );
+    const session = programSession(initial);
+    const { vm } = testVm(session.root);
+    vm.run();
+    expect(vm.call("getWhere", [])).toMatchObject({ ok: true, values: ["-> side"] });
+    const snapshot = vm.capture("keyframe");
+    vm.setProgramRoot(session.edit(initial, script(...kept)));
+    expect(vm.restore(snapshot).ok).toBe(true);
+    const asFunction = { ok: true, values: [{ kind: "function", function: expect.any(Number) }] };
+    expect(vm.call("getFn", [])).toMatchObject({ ok: true, values: [null] });
+    expect(vm.callTracked("getFn", [])).toMatchObject(asFunction);
+    expect(vm.call("getWhere", [])).toMatchObject({ ok: true, values: [null] });
+    expect(vm.callTracked("getWhere", [])).toMatchObject(asFunction);
+  });
+
   test("gives no name to a function of a run file an update stopped running", () => {
     const main = (text: string, version: number) => ({
       uri: "file:///C:/proj/main.sd",
