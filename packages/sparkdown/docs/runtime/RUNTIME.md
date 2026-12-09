@@ -262,7 +262,7 @@ Images of this state (whole keyframes and deltas, for route search nodes, checkp
 
 ## 7. Functions, calls and operators
 
-**Functions.** A function declared at the top level is a flow; one written inside a statement is a function-body block of that statement's chunk, exported under an anonymous symbol. Either way the entry code binds the parameters with `SetVar` (declare flag, last parameter first) and enters the body (`EnterBlock`). A function value is a `SymbolValue` (`runtime/Value.ts`); a closure is a table holding `__closure_fn` (the symbol value) and `__closure_upvals` ([section 10](../../../../docs/engine/binary-program.md#10-function-values)).
+**Functions.** A function declared at the top level is a flow; one written inside a statement is a function-body block of that statement's chunk, exported under an anonymous symbol. Either way the entry code binds the parameters with `SetVar` (declare flag, last parameter first) and enters the body (`EnterBlock`). A function value is a `SymbolValue` (`runtime/Value.ts`); a closure is a table holding `__closure_fn` (the symbol value), `__closure_upvals` and `__closure_user_arity`, which `MakeClosure` builds from the symbol value and the captured variable pointers that the code before it pushed ([section 10](../../../../docs/engine/binary-program.md#10-function-values)).
 
 **Calls.** The call site pushes its arguments, then:
 
@@ -290,7 +290,7 @@ Images of this state (whole keyframes and deltas, for route search nodes, checkp
 
 A table is an `ObjectValue` (`runtime/Value.ts`), which wraps a `Map<string, AbstractValue>` with a metatable slot and a frozen flag.
 
-- `MakeTable pairs` pops the keys and values a table literal pushed and builds the table (`tableFromPairs`).
+- `MakeTable pairs` pops the keys and values a table literal pushed and builds the table (`tableFromPairs`). A list entry's position and a constant numeric key are pushed as numbers, which the map keys by their text. With the spread flag, which a constructor that ends with an entry without a key sets, the last value's multiple values fill the integer keys from the last key on; otherwise a multiple value gives its first.
 - `Index` pops a key and a base and pushes the member (`indexValue`): a key present in the map is returned directly, and a miss goes through `__index`. A string base is indexed by character, from 1.
 - `StoreIndex` pops a value, a key and a base and writes the member in place (`storeIndex`), through `__newindex` on a miss (a key absent from a frozen table included), and refuses a raw write to a frozen table.
 - The same `Map` is shared by every variable that holds the table, so a write through one is seen through all of them, as in Luau.

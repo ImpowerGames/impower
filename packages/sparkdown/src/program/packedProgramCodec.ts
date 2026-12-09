@@ -17,6 +17,7 @@ import {
   type PackedProgram,
   type PackedRecord,
   type PackedSections,
+  type PackedString,
   type PackedUpdate,
   type SequenceRecord,
 } from "./packedProgram";
@@ -53,6 +54,13 @@ const textItem: ItemCodec<string> = {
   size: 4,
   write: (out, value) => out.text(value),
   read: (input) => input.text(),
+};
+
+const stringItem: ItemCodec<PackedString> = {
+  size: 4,
+  write: (out, value) =>
+    typeof value === "string" ? out.text(value) : out.byteString(value),
+  read: (input) => input.packedString(),
 };
 
 const f64Item: ItemCodec<number> = {
@@ -531,7 +539,7 @@ const RECORDS: { readonly [K in KeyedSectionName]: Codec<PackedRecord<K>> } = {
 };
 
 const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]> } = {
-  strings: listOf(textItem),
+  strings: listOf(stringItem),
   numbers: listOf(f64Item),
   symbols: listOf(textItem),
   countIds: listOf(i32Item),

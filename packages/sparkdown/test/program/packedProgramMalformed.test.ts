@@ -110,11 +110,11 @@ describe("a malformed packed program is refused with an error that names what is
 
   test("a version the reader does not know", () => {
     const { bytes } = compiled();
-    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(3);
-    for (const version of [2, 4]) {
+    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(4);
+    for (const version of [3, 5]) {
       expect(refusal(() => loadProgram(patched(bytes, 8, version)))).toEqual({
         problem: "unknown-version",
-        message: `The packed program is written in version ${version} of the format, and this reader reads version 3.`,
+        message: `The packed program is written in version ${version} of the format, and this reader reads version 4.`,
       });
     }
   });
@@ -419,6 +419,23 @@ describe("a malformed packed program is refused with an error that names what is
         s.strings = { base: 0, items: [...s.strings.items, s.strings.items[0]!] };
       },
       /holds ".*" twice among its strings, and a table holds an entry once/,
+    ],
+    [
+      "a byte string held twice",
+      (s) => {
+        s.strings = {
+          base: 0,
+          items: [...s.strings.items, Uint8Array.of(0xff, 0x41), Uint8Array.of(0xff, 0x41)],
+        };
+      },
+      /holds the byte string "ÿA" twice among its strings, and a table holds an entry once/,
+    ],
+    [
+      "a byte string with no byte above 0x7F",
+      (s) => {
+        s.strings = { base: 0, items: [...s.strings.items, Uint8Array.of(0x41, 0x42)] };
+      },
+      /holds a byte string at byte \d+ with no byte above 0x7F, and such a string is written as a text/,
     ],
     [
       "a number held twice",
@@ -1532,7 +1549,7 @@ describe("an update is refused where it does not apply", () => {
     const loaded = loadProgram(packProgram(first));
     const update = decodePacked(packProgramUpdate(second, first));
     const strings = [...loaded.table.strings];
-    const added = update.sections.strings!.items[0]!;
+    const added = update.sections.strings!.items[0] as string;
     const refused = encodePacked({
       header: update.header,
       sections: { ...update.sections, flowOrder: [99999] },
