@@ -72,7 +72,12 @@ export class StructPropertyDefinition extends ParsedObject {
       }
       const value: Record<string, unknown> = {};
       for (const entry of entries) {
-        const key = typeof entry.key === "number" ? String(entry.key) : entry.key;
+        const key =
+          typeof entry.key === "number"
+            ? String(entry.key)
+            : entry.key instanceof StringExpression && entry.key.isSingleString
+              ? entry.key.toString()
+              : entry.key;
         if (typeof key !== "string") {
           return undefined;
         }

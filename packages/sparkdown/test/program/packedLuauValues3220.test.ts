@@ -233,6 +233,47 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     expect(shown(root)).toEqual(["Keys 1 2.\n"]);
   });
 
+  it("keeps a define table's number, string and byte keys when it holds a struct reference", () => {
+    const root = compiled(
+      [
+        "define unit with",
+        "  power = 0",
+        "end",
+        "",
+        "define sword as unit with",
+        "  power = 5",
+        "end",
+        "",
+        "define hero as unit with",
+        '  gear = { sword, label = "main" }',
+        "  slots = { [10] = sword }",
+        '  mixed = { ["1"] = "a", [1] = sword }',
+        '  marked = { ["\\xff"] = sword }',
+        "end",
+        "",
+        "scene start",
+        "  local label = hero.gear.label",
+        "  Label {label}.",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    const sword = ['Str "$type"', 'Str ""', 'Str "$name"', 'Str "sword"', "MakeTable 2"];
+    const ops = everyInstruction(root).join("\n");
+    expect(ops).toContain(["Int 1", ...sword, 'Str "label"', 'Str "main"', "MakeTable 2"].join("\n"));
+    expect(ops).toContain(["Int 10", ...sword, "MakeTable 1"].join("\n"));
+    expect(ops).toContain(['Str "1"', 'Str "a"', "Int 1", ...sword, "MakeTable 2"].join("\n"));
+    expect(ops).toContain(['Str "ÿ"', ...sword, "MakeTable 1"].join("\n"));
+    expect(packedBytes(root).map((b) => [...b].join(","))).toContain("255");
+    const ref = { $type: "", $name: "sword" };
+    expect(root.tables?.structDefinitions["unit"]?.["hero"]).toMatchObject({
+      gear: { "1": ref, label: "main" },
+      slots: { "10": ref },
+      marked: { "ÿ": ref },
+    });
+    expect(shown(root)).toEqual(["Label main.\n"]);
+  });
+
   it("tells two constants apart by their bytes", () => {
     const escaped = new StringExpression([Text.ofBytes(luauEscapedBytes("\\xff"))]);
     expect(escaped.Equals(new StringExpression([Text.ofBytes(luauEscapedBytes("\\255"))]))).toBe(true);

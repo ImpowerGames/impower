@@ -150,7 +150,7 @@ Values are the engine's value classes, and a pushed constant is a value object c
 | Instruction | Operands | Eval stack | Output | Call stack | Counts |
 | --- | --- | --- | --- | --- | --- |
 | `LineStart` | | | none: its offset is the address a beat is known by (sections 6 and 8) | | |
-| `Text` | arg: string | | appends the text, or adds it to an open capture | | |
+| `Text` | arg: string id, a text or a byte string (section 11) | | appends the string, or adds it to an open capture | | |
 | `Newline` | | | appends a newline under the newline rule, which drops it while a join is pending (section 6) | | |
 | `Out` | | pops 1 | appends its text; Void appends nothing | | |
 | `BeginTag`, `EndTag` | | inside a capture `EndTag` pushes the tag for the next `Choice` | otherwise the tag markers | | |
@@ -597,7 +597,7 @@ The sections follow in the directory's order. Each starts at the first multiple 
 
 The version is one number. It is raised on every change to the layout, there is no minor version, and no field is one a reader may skip. A reader checks the signature, then the version, and refuses a version other than the one it was written for before it reads anything else, with an error that names the version it found and the version it reads.
 
-### Three shapes
+### Shapes
 
 A text is a `u32` byte length, that many bytes, and zero bytes up to the next multiple of 4. The bytes are UTF-8, with one extension: a lone surrogate, which a string of the compiler can hold and UTF-8 has no form for, is written as the three bytes generalized UTF-8 gives its code point, so every string round-trips, a NUL and a leading byte order mark among them. A surrogate pair is always written as the four bytes of its code point, and a reader refuses the two three-byte forms side by side. The length is below 2,147,483,648, so its top bit is 0.
 
