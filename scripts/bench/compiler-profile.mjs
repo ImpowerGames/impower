@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleBench, count, value } from "./benchLauncher.mjs";
 
-function parseArgs(args) {
+export function parseArgs(args) {
   const out = { scenes: 280, edits: 10, warmup: 3 };
   for (let i = 0; i < args.length; i++) {
     const name = args[i];

@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { workspaceAliases } from "../../../scripts/bench/benchLauncher.mjs";
+import { parseArgs as parseCompilerProfileArgs } from "../../../scripts/bench/compiler-profile.mjs";
 import { totalLength, uncovered, within } from "../../../scripts/bench/phaseGaps.mjs";
 import * as bench from "../../../scripts/bench/preview-bench.mjs";
 import { buildLoopFixture, buildPreviewFixture, writePreviewFixture } from "../../../scripts/bench/preview-fixture.mjs";
@@ -557,6 +558,13 @@ if (!esbuildInstalled) {
     }
   });
 }
+
+await check("compiler-profile arguments parse defaults, overrides and reject unknown flags", () => {
+  assert.deepEqual(parseCompilerProfileArgs([]), { scenes: 280, edits: 10, warmup: 3 });
+  assert.deepEqual(parseCompilerProfileArgs(["--scenes", "20", "--edits", "4", "--warmup", "0"]), { scenes: 20, edits: 4, warmup: 0 });
+  assert.throws(() => parseCompilerProfileArgs(["--bogus"]), /unknown argument --bogus/);
+  assert.throws(() => parseCompilerProfileArgs(["--scenes", "1"]), /at least 2/);
+});
 
 if (failures) {
   console.log(`${failures} check(s) failed`);
