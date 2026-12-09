@@ -404,15 +404,59 @@ const spillOf = (entry: Element, nodes: Element[]): Edges => {
 };
 
 const viewOf = (list: HTMLElement, view: Window & typeof globalThis): Edges => {
-  const style = view.getComputedStyle(list);
-  const rect = list.getBoundingClientRect();
-  const x = list.offsetWidth > 0 ? rect.width / list.offsetWidth : 1;
-  const y = list.offsetHeight > 0 ? rect.height / list.offsetHeight : 1;
-  const left = rect.left + list.clientLeft * x;
-  const top = rect.top + list.clientTop * y;
-  const [l, r] = clipsX(style) ? [left, left + list.clientWidth * x] : [0, view.innerWidth];
-  const [t, b] = clipsY(style) ? [top, top + list.clientHeight * y] : [0, view.innerHeight];
-  return { left: l, top: t, right: r, bottom: b };
+  const edges = { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+  for (let el: Element | null = list; el; el = el.parentElement) {
+    const style = view.getComputedStyle(el);
+    const x = clipsX(style);
+    const y = clipsY(style);
+    if (!x && !y) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    const box = el as HTMLElement;
+    const scaleX = box.offsetWidth > 0 ? rect.width / box.offsetWidth : 1;
+    const scaleY = box.offsetHeight > 0 ? rect.height / box.offsetHeight : 1;
+    const left = rect.left + el.clientLeft * scaleX;
+    const top = rect.top + el.clientTop * scaleY;
+    if (x) {
+      edges.left = Math.max(edges.left, left);
+      edges.right = Math.min(edges.right, left + el.clientWidth * scaleX);
+    }
+    if (y) {
+      edges.top = Math.max(edges.top, top);
+      edges.bottom = Math.min(edges.bottom, top + el.clientHeight * scaleY);
+    }
+  }
+  return edges;
+};
+
+const nearest = (still: HTMLElement[], window: Edges, from: number): number => {
+  const first = still[0]!.getBoundingClientRect();
+  const last = still[still.length - 1]!.getBoundingClientRect();
+  const dx = last.left - first.left;
+  const dy = last.top - first.top;
+  if (dx === 0 && dy === 0) {
+    return from;
+  }
+  const reaches = (rect: DOMRect) =>
+    Math.abs(dy) >= Math.abs(dx)
+      ? dy > 0
+        ? rect.bottom >= window.top
+        : rect.top <= window.bottom
+      : dx > 0
+        ? rect.right >= window.left
+        : rect.left <= window.right;
+  let low = 0;
+  let high = still.length - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (reaches(still[middle]!.getBoundingClientRect())) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
 };
 
 const sweptBy = (rect: Edges, shift: LayoutPoint, spill: Edges): Edges => ({
@@ -863,10 +907,11 @@ export default class LayoutMotion {
     view: Window & typeof globalThis,
   ): HTMLElement[] {
     const window = viewOf(list, view);
+    const start = nearest(still, window, from);
     const seen: HTMLElement[] = [];
     for (const step of [-1, 1]) {
-      let last: number | undefined;
-      for (let i = step < 0 ? from : from + 1; i >= 0 && i < still.length; i += step) {
+      let last: DOMRect | undefined;
+      for (let i = step < 0 ? start : start + 1; i >= 0 && i < still.length; i += step) {
         const entry = still[i]!;
         const rect = entry.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) {
@@ -876,12 +921,15 @@ export default class LayoutMotion {
         if (meets(swept, window)) {
           seen.push(entry);
         } else if (
-          last != null &&
-          (step < 0 ? swept.bottom < window.top && rect.top <= last : swept.top > window.bottom && rect.top >= last)
+          last &&
+          ((rect.top < last.top && swept.bottom < window.top) ||
+            (rect.top > last.top && swept.top > window.bottom) ||
+            (rect.left < last.left && swept.right < window.left) ||
+            (rect.left > last.left && swept.left > window.right))
         ) {
           break;
         }
-        last = rect.top;
+        last = rect;
       }
     }
     return seen;

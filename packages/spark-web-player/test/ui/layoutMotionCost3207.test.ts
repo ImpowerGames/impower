@@ -8,6 +8,8 @@ interface Landing {
   measured: number;
   measuredEntries: number;
   movingLast: number;
+  boxReads: number;
+  animations: number;
   inThread: number;
   moved: { index: number; start: number; before: number; after: number; seen: boolean }[];
 }
@@ -130,6 +132,12 @@ const land = async (count: number, css = "", change = "", beat = ""): Promise<La
       const watched = [bubbles.length - 1, bubbles.length - 4, Math.floor(bubbles.length / 2), 0];
       const before = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
       const motion = new w.LayoutMotion();
+      const boxOf = motion.boxOf.bind(motion);
+      let boxReads = 0;
+      motion.boxOf = (...args: unknown[]) => {
+        boxReads += 1;
+        return boxOf(...args);
+      };
       const changed = new Set<Element>(change ? [bubbles[Number(change)]!] : []);
       const boxes: Map<HTMLElement, unknown> = motion.measure(document.getElementById("root"), () => true, undefined, { changed });
       if (change) {
@@ -143,6 +151,7 @@ const land = async (count: number, css = "", change = "", beat = ""): Promise<La
       }
       const after = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
       motion.play(boxes);
+      const animations = document.getAnimations().filter((animation) => !(animation instanceof CSSTransition)).length;
       for (const animation of document.getAnimations()) {
         animation.pause();
         animation.currentTime = 0;
@@ -162,7 +171,7 @@ const land = async (count: number, css = "", change = "", beat = ""): Promise<La
         before: before[i]!,
         after: after[i]!,
       }));
-      return { measured: boxes.size, measuredEntries: bubbles.filter((bubble) => boxes.has(bubble)).length, movingLast: motion.moving(bubbles[bubbles.length - 1]).length, inThread: thread.querySelectorAll("*").length, moved };
+      return { measured: boxes.size, measuredEntries: bubbles.filter((bubble) => boxes.has(bubble)).length, movingLast: motion.moving(bubbles[bubbles.length - 1]).length, boxReads, animations, inThread: thread.querySelectorAll("*").length, moved };
     }, { count, css, change, beat });
   } finally {
     await page.close();
@@ -349,6 +358,9 @@ for (const [name, css] of [
       `measured ${threeHundred.measured} elements at 300 against ${hundred.measured} at 100`,
     ).toBeLessThanOrEqual(hundred.measured + 2);
     expect(hundred.measured, "unchanged bubbles are skipped").toBeLessThan(10);
+    expect(threeHundred.boxReads, `box reads: ${threeHundred.boxReads} at 300 against ${hundred.boxReads} at 100`).toBeLessThanOrEqual(hundred.boxReads + 2);
+    expect(threeHundred.boxReads, "only the entries that can be seen are read").toBeLessThan(40);
+    expect(threeHundred.animations, "only the entries that can be seen slide").toBeLessThan(15);
     expectSeenStartWhereTheyWere(threeHundred);
   }, 120_000);
 }
@@ -385,6 +397,8 @@ test("a scroller laid out in reverse slides the entries that can be seen from wh
     "stream.prepend(bubble); stream.scrollTop = 0;",
   );
   expect(landing.measured, "unchanged bubbles are skipped").toBeLessThan(10);
+  expect(landing.boxReads, "only the entries that can be seen are read").toBeLessThan(40);
+  expect(landing.animations, "only the entries that can be seen slide").toBeLessThan(15);
   expectSeenWhereTheyWere(landing);
 }, 60_000);
 

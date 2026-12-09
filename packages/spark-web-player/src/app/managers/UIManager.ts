@@ -1910,50 +1910,55 @@ export default class UIManager extends Manager {
         changed.add(el);
       }
     };
+    const made = new Set<string>();
+    const peek = (id: string | null | undefined) => (id && made.has(id) ? undefined : this.peekElement(id));
     const points = new Map<Element, Element | null>();
-    const insert = (parent: Element, at: Element | null) => {
-      add(at ?? parent.lastElementChild ?? parent);
-      points.set(parent, at);
-    };
+    const insert = (parent: Element, at: Element | null) => add(at ?? parent.lastElementChild ?? parent);
     let showing = overlay?.__sdShowing;
     for (const op of ops) {
       const msg = op as RequestMessage;
       const p = (msg.params ?? {}) as any;
       if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
-        (p.elements ? (p.elements as string[]).map((id) => this.peekElement(id)) : this.findTargetElements(p.target)).forEach(add);
+        (p.elements ? (p.elements as string[]).map((id) => peek(id)) : this.findTargetElements(p.target)).forEach(add);
       } else if (UpdateElementMessage.type.isRequest(msg)) {
         if (
           p.content != undefined ||
           p.attributes != undefined ||
           Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
         ) {
-          add(this.peekElement(p.element));
+          add(peek(p.element));
         }
       } else if (CreateElementMessage.type.isRequest(msg)) {
         const existing = p.element ? this._elements.get(p.element) : undefined;
         add(existing);
-        const parent = this.peekElement(p.parent);
+        if (p.element && !existing) {
+          made.add(p.element);
+        }
+        const parent = peek(p.parent);
         if (parent) {
           const at = p.before
-            ? (this.peekElement(p.before) ?? null)
+            ? (peek(p.before) ?? null)
             : points.has(parent)
               ? points.get(parent)!
               : (this._placeCursor.get(parent)?.nextElementSibling ?? (this._placeCursor.has(parent) ? null : parent.firstElementChild));
           if (!existing || existing.parentElement !== parent || existing.nextElementSibling !== at) {
             insert(parent, at);
+            points.set(parent, at);
+          } else {
+            points.set(parent, existing.nextElementSibling);
           }
         }
       } else if (DestroyElementMessage.type.isRequest(msg)) {
-        add(this.peekElement(p.element));
+        add(peek(p.element));
       } else if (MoveElementMessage.type.isRequest(msg)) {
-        const element = this.peekElement(p.element);
+        const element = peek(p.element);
         add(element);
         if (element?.parentElement) {
-          insert(element.parentElement, p.before ? (this.peekElement(p.before) ?? null) : null);
+          insert(element.parentElement, p.before ? (peek(p.before) ?? null) : null);
         }
       } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
         for (const effect of p.effects ?? []) {
-          add(this.peekElement(effect.element));
+          add(peek(effect.element));
         }
       } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
         const shown = (op as NotificationMessage).params as ShowingParams;
@@ -1970,7 +1975,7 @@ export default class UIManager extends Manager {
     }
     if (params.sweep && this._passBegun) {
       for (const id of this._staleIds) {
-        add(this.peekElement(id));
+        add(peek(id));
       }
       this._staleImageTargets.forEach(add);
       this._staleTextTargets.forEach(add);

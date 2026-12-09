@@ -4,6 +4,7 @@ import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/
 import { MoveElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { SetThemeMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import { ShowingMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
+import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { AudioClock } from "../../src/app/AudioClock";
 import UIManager from "../../src/app/managers/UIManager";
@@ -98,6 +99,28 @@ describe("the player's prediction of what a beat changes (I-3260)", () => {
     expect(page.changes([fade])?.changed.size).toBe(0);
     const theme = SetThemeMessage.type.request({ variables: [], breakpoints: {} } as any) as IMessage;
     expect(page.changes([theme])).toBeUndefined();
+  });
+
+  test("an entry created in the beat is never searched for when later ops in the beat name it", () => {
+    const page = makePage();
+    page.ui._elements.set("list", page.list);
+    let searches = 0;
+    const find = page.ui.findElement.bind(page.ui);
+    page.ui.findElement = (id: string) => {
+      searches += 1;
+      return find(id);
+    };
+    const write = WriteTextMessage.type.request({ target: "text", elements: ["n20t"], instructions: [] } as any) as IMessage;
+    const latest = UpdateElementMessage.type.request({ element: "n20", attributes: { "data-latest": "" } } as any) as IMessage;
+    page.changes([create("n20", "list"), create("n20t", "n20"), write, latest]);
+    expect(searches).toBe(0);
+  });
+
+  test("a move does not change where the next created entry goes", () => {
+    const page = makePage();
+    page.ui._placeCursor.set(page.list, page.entry(10));
+    const result = page.changes([MoveElementMessage.type.request({ element: "e19", before: null }) as IMessage, create("new", "list")]);
+    expect(result?.changed.has(page.entry(11)), "the entry after the placement cursor").toBe(true);
   });
 
   test("predicting a beat's changes leaves the player's element lookup as it was", () => {
