@@ -842,7 +842,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
   work.check();
   const sample = sampleAdmissionMemory(memory, floorMb, freeMb =>
     Object.assign(new Error(`Free memory ${freeMb} MB is below the ${floorMb} MB base admission floor`), {
-      admissionDeadlineExpired: true, waitable: "memory", freeMb, requiredMb: floorMb, position: null,
+      waitable: "memory", freeMb, requiredMb: floorMb,
     }));
   const { freeMb } = sample;
   work.check(() => sample.expiry(Object.assign(new Error("Admission deadline elapsed during memory sampling"), { admissionDeadlineExpired: true })));

@@ -323,6 +323,59 @@ for (const unknown of [false, true]) await check(`a final held guard preserves t
   }
 });
 
+for (const freeMb of [1024, 8192]) await check(`initial admission keeps the truthful refusal after a retry samples ${freeMb} MB at expiry`, async () => {
+  const root = path.join(scratch, `late-retry-memory-${freeMb}`);
+  const config = options(root);
+  const run = "first attempt holder";
+  const holder = acquire(run, { ...config, memory: () => 12288 });
+  const token = holder.record.token;
+  const clock = boundaryClock(80, 0);
+  let samples = 0, censuses = 0, waits = 0, released = false;
+  try {
+    await assert.rejects(acquireWaiting(run, {
+      ...config, waitMs: 80, pollMs: 1,
+      memory: () => {
+        if (++samples === 1) return 12288;
+        clock.expire();
+        return freeMb;
+      },
+      census: () => { censuses++; return []; },
+      onWait: row => {
+        waits++;
+        assert.equal(row.waiting, "reservation");
+        assert.equal(row.holder.run, run);
+        assert.equal(row.freeMb, 12288);
+        if (freeMb === 1024) {
+          holder.release();
+          released = true;
+        }
+      },
+    }), error => {
+      if (freeMb === 1024) {
+        assert.equal(error.freeMb, 1024);
+        assert.equal(error.requiredMb, 3072);
+        assert.equal(error.holder, undefined);
+        assert.match(error.message, /below the 3072 MB base admission floor.*holders: none/);
+        assert.doesNotMatch(error.message, /Existing suite|12288 MB|queue position/);
+        assert.equal(fs.existsSync(holder.file), false);
+      } else {
+        assert.equal(error.freeMb, 12288);
+        assert.equal(error.holder.run, run);
+        assert.match(error.message, /Existing suite running/);
+        assert.equal(read(holder.file).token, token);
+      }
+      return true;
+    });
+    assert.equal(samples, 2);
+    assert.equal(censuses, 1);
+    assert.equal(waits, 1);
+    assert.equal(fs.readdirSync(root).some(name => name.startsWith("waiting-")), false);
+  } finally {
+    clock.restore();
+    if (!released) holder.release();
+  }
+});
+
 for (const purpose of ["release", "probe cleanup", "manual recovery"]) {
   await check(`${purpose} retries a live guard beyond the original transaction window`, () => {
     const root = path.join(scratch, purpose);
