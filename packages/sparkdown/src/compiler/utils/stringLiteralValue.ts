@@ -116,8 +116,9 @@ export function luauEscapedBytes(s: string): LuauBytes {
             }
           }
         }
-        out.text(next);
-        i += 2;
+        const point = s.codePointAt(i + 1)!;
+        out.codePoint(point);
+        i += point > 0xffff ? 3 : 2;
       }
     }
   }

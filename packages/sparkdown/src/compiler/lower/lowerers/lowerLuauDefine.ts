@@ -64,9 +64,11 @@ import {
   pathNames,
 } from "../expression/lowerExpression";
 import {
+  luauEscapedBytes,
   processLuauEscapes,
   stripQuotes,
 } from "../../utils/stringLiteralValue";
+import { luauStringText } from "../../../program/luauBytes";
 import {
   buildClosureExpression,
   declaredLocalsFrame,
@@ -97,6 +99,7 @@ import {
 
 interface DefineProperty {
   name: string;
+  nameBytes?: Uint8Array;
   key?: Expression;
   expr: Expression;
   scope: string;
@@ -257,13 +260,22 @@ function coerceScalarLiteral(value: DefineValue, ctx: LowerContext): unknown {
   return text;
 }
 
-function expressionToContextValue(expr: Expression | null): unknown {
+class ContextBytes {
+  constructor(readonly bytes: Uint8Array) {}
+}
+
+const nameExpression = (name: string, bytes?: Uint8Array): StringExpression =>
+  new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
+
+function expressionToContextValue(expr: Expression | null, keepBytes = false): unknown {
   if (!expr) return undefined;
   if (expr instanceof NumberExpression) {
     return expr.value;
   }
   if (expr instanceof StringExpression) {
-    return expr.isSingleString ? expr.toString() : undefined;
+    if (!expr.isSingleString) return undefined;
+    const bytes = keepBytes ? expr.bytes : null;
+    return bytes ? new ContextBytes(bytes) : expr.toString();
   }
   if (expr instanceof VariableReference) {
     const path = expr.path;
@@ -290,7 +302,7 @@ function expressionToContextValue(expr: Expression | null): unknown {
     if (isArray) {
       const arr: unknown[] = [];
       for (const entry of entries) {
-        const value = expressionToContextValue(entry.value);
+        const value = expressionToContextValue(entry.value, keepBytes);
         if (value === undefined) return undefined;
         arr.push(value);
       }
@@ -300,7 +312,7 @@ function expressionToContextValue(expr: Expression | null): unknown {
     for (const entry of entries) {
       const key = typeof entry.key === "number" ? String(entry.key) : entry.key;
       if (typeof key !== "string") return undefined;
-      const value = expressionToContextValue(entry.value);
+      const value = expressionToContextValue(entry.value, keepBytes);
       if (value === undefined) return undefined;
       setStructField(obj, key, value);
     }
@@ -332,6 +344,9 @@ function containsStructRef(value: unknown): boolean {
 }
 
 export function contextValueToExpression(value: unknown): Expression {
+  if (value instanceof ContextBytes) {
+    return nameExpression("", value.bytes);
+  }
   if (typeof value === "boolean") {
     return new NumberExpression(value, "bool");
   }
@@ -441,12 +456,17 @@ export function lowerLuauDefine(
   for (const prop of properties) {
     let entryExpr: Expression = prop.expr;
     if (coerceScalarLiteral(prop.value, ctx) === undefined) {
-      const ctxValue = expressionToContextValue(prop.expr);
+      const ctxValue = expressionToContextValue(prop.expr, true);
       if (ctxValue !== undefined && containsStructRef(ctxValue)) {
         entryExpr = contextValueToExpression(ctxValue);
       }
     }
-    entries.push(new ObjectExpressionEntry(prop.key ?? prop.name, entryExpr));
+    entries.push(
+      new ObjectExpressionEntry(
+        prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
+        entryExpr,
+      ),
+    );
   }
   const named = properties.filter((p) => !p.key);
   const cellBindings: DefineCellBinding[] = [];
@@ -469,18 +489,14 @@ export function lowerLuauDefine(
       }
     }
   }
-  const pushNameList = (key: string, names: string[]) => {
-    if (names.length === 0) return;
+  const pushNameList = (key: string, props: DefineProperty[]) => {
+    if (props.length === 0) return;
     entries.push(
       new ObjectExpressionEntry(
         key,
         new ObjectExpression(
-          names.map(
-            (n, i) =>
-              new ObjectExpressionEntry(
-                i + 1,
-                new StringExpression([new Text(n)]),
-              ),
+          props.map(
+            (p, i) => new ObjectExpressionEntry(i + 1, nameExpression(p.name, p.nameBytes)),
           ),
         ),
       ),
@@ -488,15 +504,15 @@ export function lowerLuauDefine(
   };
   pushNameList(
     "__storeProps",
-    named.filter((p) => p.scope === "store").map((p) => p.name),
+    named.filter((p) => p.scope === "store"),
   );
   pushNameList(
     "__readProps",
-    named.filter((p) => p.access === "read").map((p) => p.name),
+    named.filter((p) => p.access === "read"),
   );
   pushNameList(
     "__writeProps",
-    named.filter((p) => p.access === "write").map((p) => p.name),
+    named.filter((p) => p.access === "write"),
   );
 
   const defineExpr = new FunctionCall(new Identifier("__def"), [
@@ -744,6 +760,7 @@ function readPropertyDefinition(
   reported = false,
 ): DefineProperty | null {
   let name: string | null = null;
+  let nameBytes: Uint8Array | undefined;
   let keyExpr: Expression | null = null;
   const bracketAssignment = getDescendent("LuauBracketKeyAssignment", propNode);
   if (bracketAssignment) {
@@ -762,7 +779,9 @@ function readPropertyDefinition(
       key.expr.quoteStyle !== QuoteStyle.QuotedRaw
     ) {
       const range = rangeOf(key.expr.location, ctx);
-      name = processLuauEscapes(stripQuotes(ctx.read(range.from, range.to)));
+      const value = luauEscapedBytes(stripQuotes(ctx.read(range.from, range.to)));
+      name = luauStringText(value);
+      if (value.raw) nameBytes = value.bytes;
     } else if (key) {
       keyExpr = lowerExpression(key.expr, key.source, ctx);
       if (keyExpr) {
@@ -823,6 +842,7 @@ function readPropertyDefinition(
 
   return {
     name,
+    ...(nameBytes ? { nameBytes } : {}),
     ...(keyExpr ? { key: keyExpr } : {}),
     expr,
     scope,

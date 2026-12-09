@@ -53,7 +53,7 @@ import type {
   PackedString,
   PackedUpdate,
 } from "./packedProgram";
-import { byteStringKey } from "./luauBytes";
+import { byteStringText } from "./luauBytes";
 import { decodePacked, isPackedProgram } from "./packedProgramCodec";
 
 export const loadProgram = (bytes: Uint8Array): ProgramRoot => {
@@ -345,7 +345,7 @@ class ProgramLoad {
       if (typeof item === "string") {
         continue;
       }
-      const key = byteStringKey(item);
+      const key = byteStringText(item);
       if (seen.has(key) || (byteStringIds.get(key) ?? extent.strings) < extent.strings) {
         this.refuse(
           "malformed",

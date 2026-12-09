@@ -1,4 +1,4 @@
-import { byteStringKey, byteStringText } from "./luauBytes";
+import { byteStringText } from "./luauBytes";
 import type { PackedString } from "./packedProgram";
 import type { ProgramTableExtent, ProgramTableSnapshot } from "./ProgramTable";
 
@@ -81,9 +81,8 @@ const extendStrings = (
 
 const firstStringIds = (lists: TableLists, from: number): void => {
   for (let id = from; id < lists.strings.length; id += 1) {
-    const bytes = lists.byteStrings.get(id);
-    const key = bytes ? byteStringKey(bytes) : lists.strings[id]!;
-    const ids = bytes ? lists.byteStringIds : lists.stringIds;
+    const key = lists.strings[id]!;
+    const ids = lists.byteStrings.has(id) ? lists.byteStringIds : lists.stringIds;
     if (!ids.has(key)) {
       ids.set(key, id);
     }

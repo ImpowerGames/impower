@@ -10,6 +10,9 @@ import { packProgram } from "../../src/program/packProgram";
 import { decodePacked } from "../../src/program/packedProgramCodec";
 import { firstDifference } from "./packedProgramHarness";
 import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { luauEscapedBytes } from "../../src/compiler/utils/stringLiteralValue";
+import { StringExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
+import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
 
 const compiled = (text: string): ProgramRoot => {
   const { program } = compileScript(text);
@@ -183,6 +186,57 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
         ),
       ),
     ).toEqual(["Lengths 2 1 3 8364.\n"]);
+    expect(
+      shown(
+        compiled(
+          scene(
+            'Bytes {#"\\xE2\\x82\\xAC"} {string.byte("\\xE2\\x82\\xAC", 3)} {#"\\xED\\xA0\\x80\\xED\\xB0\\x80"} {utf8.len("\\xED\\xA0\\x80\\xED\\xB0\\x80")} {#"\\xF0\\x9F\\x98\\x80"}.\n',
+          ),
+        ),
+      ),
+    ).toEqual(["Bytes 3 172 6 nil 4.\n"]);
+  });
+
+  it("reads a character after a backslash that starts no escape whole", () => {
+    expect(luauEscapedBytes("\\\u{1F600}")).toEqual({
+      bytes: Uint8Array.of(0xf0, 0x9f, 0x98, 0x80),
+      raw: false,
+    });
+  });
+
+  it("packs a library constant as its bytes", () => {
+    const root = compiled(scene("local p = utf8.charpattern\nPattern {#p}.\n"));
+    const bytes = packedBytes(root).map((b) => [...b].join(","));
+    expect(bytes).toContain([0x5b, 0x00, 0x2d, 0x7f, 0xc2, 0x2d, 0xf4, 0x5d, 0x5b, 0x80, 0x2d, 0xbf, 0x5d, 0x2a].join(","));
+    expect(shown(root)).toEqual(["Pattern 14.\n"]);
+  });
+
+  it("packs a define's bracket keys and its name lists as their bytes", () => {
+    const root = compiled(
+      [
+        "define d with",
+        '  store ["\\xff"] = 1',
+        '  ["\\xC3\\xA9"] = 2',
+        "end",
+        "",
+        "scene start",
+        '  Keys {d["\\xff"]} {d["\\xC3\\xA9"]}.',
+        "end",
+        "",
+      ].join("\n"),
+    );
+    const bytes = packedBytes(root).map((b) => [...b].join(","));
+    expect(bytes).toContain("255");
+    expect(bytes).toContain([0xc3, 0xa9].join(","));
+    expect(bytes).not.toContain([0xc3, 0xbf].join(","));
+    expect(bytes).not.toContain([0xc3, 0x83, 0xc2, 0xa9].join(","));
+    expect(shown(root)).toEqual(["Keys 1 2.\n"]);
+  });
+
+  it("tells two constants apart by their bytes", () => {
+    const escaped = new StringExpression([Text.ofBytes(luauEscapedBytes("\\xff"))]);
+    expect(escaped.Equals(new StringExpression([Text.ofBytes(luauEscapedBytes("\\255"))]))).toBe(true);
+    expect(escaped.Equals(new StringExpression([new Text(String.fromCharCode(0xff))]))).toBe(false);
   });
 
   it("loads the bytes back and packs the loaded program to the same file", () => {

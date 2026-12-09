@@ -103,6 +103,7 @@ import {
   stringLiteralBytes,
   stripQuotes,
 } from "../../utils/stringLiteralValue";
+import { latin1Bytes } from "../../../program/luauBytes";
 
 const FUNCTION_CALL_SHORTHAND_NODE_LIST: SparkdownNodeName[] = [
   "LuauFunctionCallShorthand",
@@ -400,7 +401,10 @@ function lowerNamePath(
       );
     }
     if (typeof constVal === "string") {
-      return new StringExpression([new Text(constVal)]);
+      const bytes = latin1Bytes(constVal);
+      return new StringExpression([
+        bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(constVal),
+      ]);
     }
     if (typeof constVal === "boolean") {
       return new NumberExpression(constVal, "bool");

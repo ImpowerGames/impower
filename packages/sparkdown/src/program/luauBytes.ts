@@ -33,36 +33,6 @@ const sequenceAt = (bytes: Uint8Array, at: number): number => {
   return 0;
 };
 
-const wideAt = (bytes: Uint8Array, at: number): number => {
-  const lead = bytes[at]!;
-  const second = bytes[at + 1];
-  if (lead >= 0xc4 && lead <= 0xdf) {
-    return continuation(second) ? 2 : 0;
-  }
-  if (lead >= 0xe0 && lead <= 0xef) {
-    return within(second, lead === 0xe0 ? 0xa0 : 0x80, 0xbf) && continuation(bytes[at + 2])
-      ? 3
-      : 0;
-  }
-  if (lead >= 0xf0 && lead <= 0xf4) {
-    return within(second, lead === 0xf0 ? 0x90 : 0x80, lead === 0xf4 ? 0x8f : 0xbf) &&
-      continuation(bytes[at + 2]) &&
-      continuation(bytes[at + 3])
-      ? 4
-      : 0;
-  }
-  return 0;
-};
-
-const codePointOf = (bytes: Uint8Array, at: number, size: number): number => {
-  const lead = bytes[at]!;
-  let point = size === 2 ? lead & 0x1f : size === 3 ? lead & 0x0f : lead & 0x07;
-  for (let k = 1; k < size; k += 1) {
-    point = (point << 6) | (bytes[at + k]! & 0x3f);
-  }
-  return point;
-};
-
 export const isUtf8 = (bytes: Uint8Array): boolean => {
   for (let at = 0; at < bytes.length; ) {
     const size = sequenceAt(bytes, at);
@@ -76,21 +46,6 @@ export const isUtf8 = (bytes: Uint8Array): boolean => {
 
 export const isAscii = (bytes: Uint8Array): boolean => bytes.every((byte) => byte < 0x80);
 
-export const byteStringText = (bytes: Uint8Array): string => {
-  let text = "";
-  for (let at = 0; at < bytes.length; ) {
-    const size = wideAt(bytes, at);
-    if (size === 0) {
-      text += String.fromCharCode(bytes[at]!);
-      at += 1;
-    } else {
-      text += String.fromCodePoint(codePointOf(bytes, at, size));
-      at += size;
-    }
-  }
-  return text;
-};
-
 export interface LuauBytes {
   readonly bytes: Uint8Array;
   readonly raw: boolean;
@@ -99,12 +54,26 @@ export interface LuauBytes {
 export const luauStringText = ({ bytes, raw }: LuauBytes): string =>
   raw ? byteStringText(bytes) : strict.decode(bytes);
 
-export const byteStringKey = (bytes: Uint8Array): string => {
-  let key = "";
+export const byteStringText = (bytes: Uint8Array): string => {
+  let text = "";
   for (const byte of bytes) {
-    key += String.fromCharCode(byte);
+    text += String.fromCharCode(byte);
   }
-  return key;
+  return text;
+};
+
+export const latin1Bytes = (text: string): Uint8Array | null => {
+  const bytes = new Uint8Array(text.length);
+  let high = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const unit = text.charCodeAt(i);
+    if (unit > 0xff) {
+      return null;
+    }
+    high ||= unit >= 0x80;
+    bytes[i] = unit;
+  }
+  return high ? bytes : null;
 };
 
 export const textBytes = (text: string): Uint8Array => encoder.encode(text);

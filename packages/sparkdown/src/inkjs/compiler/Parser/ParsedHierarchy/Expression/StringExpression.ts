@@ -26,6 +26,14 @@ export class StringExpression extends Expression {
     this.AddContent(content);
   }
 
+  get bytes(): Uint8Array | null {
+    const parts = this.content;
+    if (!parts.every((c) => c instanceof Text) || !parts.some((c) => c.bytes)) {
+      return null;
+    }
+    return joinBytes((parts as Text[]).map((c) => c.bytes ?? textBytes(c.text)));
+  }
+
   override get typeName(): string {
     return "String";
   }
@@ -52,12 +60,8 @@ export class StringExpression extends Expression {
         }
         text += c.text;
       }
-      emitter.emit(
-        Op.Str,
-        parts.some((c) => c.bytes)
-          ? emitter.bytes(joinBytes(parts.map((c) => c.bytes ?? textBytes(c.text))))
-          : emitter.string(text),
-      );
+      const bytes = this.bytes;
+      emitter.emit(Op.Str, bytes ? emitter.bytes(bytes) : emitter.string(text));
       return;
     }
     emitter.emit(Op.BeginString);
@@ -94,6 +98,13 @@ export class StringExpression extends Expression {
 
     const thisTxt = this.toString();
     const otherTxt = otherStr.toString();
-    return thisTxt === otherTxt;
+    const thisBytes = this.bytes;
+    const otherBytes = otherStr.bytes;
+    return (
+      thisTxt === otherTxt &&
+      (thisBytes === null || otherBytes === null
+        ? thisBytes === otherBytes
+        : thisBytes.every((byte, i) => byte === otherBytes[i]))
+    );
   }
 }
