@@ -69,8 +69,8 @@
    "styled": "[italic: Moonlight]. and [underline: BANG]. and [strike: struck]!"
   },
   {
-   "line": "A (*a*) and '/b/' and [_c_] and {-d-}",
-   "styled": "A ([bold: a]) and '[italic: b]' and [[underline: c]] and {-d-}"
+   "line": "A (*a*) and '/b/' and [_c_] and (-d-)",
+   "styled": "A ([bold: a]) and '[italic: b]' and [[underline: c]] and ([strike: d])"
   },
   {
    "line": "A *a*, /b/; _c_. -d-? ^e^!",

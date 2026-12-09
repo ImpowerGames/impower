@@ -101,7 +101,7 @@ describe("the screenplay prints the mark pairing corpus as the grammar reads it"
 });
 
 describe("the screenplay prints the title page as the grammar reads it", () => {
-  test("a front matter value's spans are styled and an unclosed mark is text", () => {
+  test("a front matter value's spans are styled, and a span with no closer runs to the end of its line", () => {
     const source = `---\ntitle:\n  **_THE TITLE_**\nnotes:\n  *Open note\n  ends here*\n---\n\n${script("Hi")}`;
     const [meta] = new ScreenplayTypesetter().compose(new ScreenplayParser().parse(source));
     const lines = meta?.tag === "meta" ? Object.values(meta.positions).flat() : [];
@@ -111,7 +111,7 @@ describe("the screenplay prints the title page as the grammar reads it", () => {
         .map((line) => show(printedCells([line])))
         .filter(Boolean);
     expect(shown("meta:title")).toEqual(["[bold centered underline: THE TITLE]"]);
-    expect(shown("meta:notes")).toEqual(["*Open note", "ends here*"]);
+    expect(shown("meta:notes")).toEqual(["[bold: Open note]", "ends here*"]);
   });
 });
 

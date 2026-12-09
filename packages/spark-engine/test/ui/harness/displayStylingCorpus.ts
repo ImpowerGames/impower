@@ -195,11 +195,22 @@ const stylesOfScopes = (scopes: string[], tagged: readonly string[] = []): strin
   return [...new Set([...styles, ...tagged])].sort().join(" ");
 };
 
-const taggedStyles = (source: string, tags: Map<number, string>, lineEnds: Set<number>): string[][] => {
+const taggedStyles = (
+  source: string,
+  tags: Map<number, string>,
+  lineEnds: Set<number>,
+  suppressions: { opens: Set<number>; closes: Set<number> },
+): string[][] => {
   const out: string[][] = [];
   let open: { name: string; style: string | undefined }[] = [];
+  let beforeSuppression: typeof open | undefined;
   for (let i = 0; i < source.length; i++) {
     if (lineEnds.has(i)) open = [];
+    if (suppressions.opens.has(i)) beforeSuppression = [...open];
+    if (suppressions.closes.has(i) && beforeSuppression) {
+      open = beforeSuppression;
+      beforeSuppression = undefined;
+    }
     const content = tags.get(i);
     if (content !== undefined) {
       const tag = readStoryTag(content);
@@ -231,9 +242,11 @@ export function treeReading(source: string): GrammarReading {
   const values = new Map<number, number>();
   const tags = new Map<number, string>();
   const lineEnds = new Set<number>();
+  const suppressions = { opens: new Set<number>(), closes: new Set<number>() };
   const cursor = tree.cursor();
   do {
     const name = cursor.name;
+    const from = name === "Chain" ? source.indexOf("\\", cursor.from) : cursor.from;
     if (
       /^Span(Open|Close)Mark$/.test(name) ||
       /^Escape_c[135]$/.test(name) ||
@@ -241,19 +254,25 @@ export function treeReading(source: string): GrammarReading {
       name === "TextCommand" ||
       name === "Chain"
     ) {
-      for (let i = cursor.from; i < cursor.to; i++) hidden.add(i);
+      for (let i = from; i < cursor.to; i++) hidden.add(i);
     }
     if (name === "TextCommand") {
       tags.set(cursor.from, source.slice(cursor.from + 1, cursor.to - 1));
     }
     if (LINE_ENDS.has(name)) {
-      lineEnds.add(cursor.from);
+      lineEnds.add(from);
+    }
+    if (name === "ChoiceSuppression") {
+      suppressions.opens.add(cursor.from);
+    }
+    if (name === "ChoiceInnerText") {
+      suppressions.closes.add(cursor.from);
     }
     if (name === "LuauInterpolatedStringExpression") {
       values.set(cursor.from, cursor.to);
     }
   } while (cursor.next());
-  return { tree, vscode: [], hidden, values, tagged: taggedStyles(source, tags, lineEnds) };
+  return { tree, vscode: [], hidden, values, tagged: taggedStyles(source, tags, lineEnds, suppressions) };
 }
 
 interface GrammarReading {

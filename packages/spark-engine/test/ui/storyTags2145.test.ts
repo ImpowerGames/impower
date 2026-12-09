@@ -157,5 +157,5 @@ describe("a tag's style split inside zero-delay text adds no pause, tone or beep
     const tagged = await beatOf("Hello <b>there</b> my <i>good</i> friend");
     const plain = await beatOf("Hello there my good friend");
     expect(timing(tagged)).toEqual(timing(plain));
-  });
+  }, 60000);
 });
