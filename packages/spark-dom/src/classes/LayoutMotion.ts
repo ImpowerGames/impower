@@ -443,30 +443,33 @@ const shown = (still: HTMLElement[], from: number, step: number): DOMRect | unde
   return undefined;
 };
 
-const nearest = (still: HTMLElement[], window: Edges, from: number): number => {
+const nearest = (still: HTMLElement[], window: Edges, from: number, vertical: boolean): number => {
   const first = shown(still, 0, 1);
   const last = shown(still, still.length - 1, -1);
   if (!first || !last) {
     return from;
   }
-  const dx = last.left - first.left;
-  const dy = last.top - first.top;
-  if (dx === 0 && dy === 0) {
+  const d = vertical ? last.top - first.top : last.left - first.left;
+  if (d === 0) {
     return from;
   }
   const reaches = (rect: DOMRect) =>
-    Math.abs(dy) >= Math.abs(dx)
-      ? dy > 0
+    vertical
+      ? d > 0
         ? rect.bottom >= window.top
         : rect.top <= window.bottom
-      : dx > 0
+      : d > 0
         ? rect.right >= window.left
         : rect.left <= window.right;
   let low = 0;
   let high = still.length - 1;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (reaches(still[middle]!.getBoundingClientRect())) {
+    const rect = shown(still, middle, 1) ?? shown(still, middle, -1);
+    if (!rect) {
+      return from;
+    }
+    if (reaches(rect)) {
       high = middle;
     } else {
       low = middle + 1;
@@ -813,7 +816,7 @@ export default class LayoutMotion {
       if (before) {
         const seen = new Map<HTMLElement, LayoutBox>();
         if (timing) {
-          for (const entry of this.seenIn(list, still, i, NO_SHIFT, view)) {
+          for (const entry of this.seenIn(list, still, i, NO_SHIFT, view, cross === "width")) {
             const box = entry === still[i] ? before : this.boxOf(entry, pass, root);
             if (box) {
               seen.set(entry, box);
@@ -893,7 +896,7 @@ export default class LayoutMotion {
         const shift = { x: to.x - before.x, y: to.y - before.y };
         if (!grouped) {
           if (differs(shift.x, 0) || differs(shift.y, 0)) {
-            for (const entry of this.seenIn(list, still, still.indexOf(reference), shift, view)) {
+            for (const entry of this.seenIn(list, still, still.indexOf(reference), shift, view, cross === "width")) {
               slide(entry, seen.get(entry), shift);
             }
           }
@@ -922,9 +925,10 @@ export default class LayoutMotion {
     from: number,
     shift: LayoutPoint,
     view: Window & typeof globalThis,
+    vertical: boolean,
   ): HTMLElement[] {
     const window = viewOf(list, view);
-    const start = nearest(still, window, from);
+    const start = nearest(still, window, from, vertical);
     const seen: HTMLElement[] = [];
     for (const step of [-1, 1]) {
       let last: DOMRect | undefined;
@@ -939,10 +943,9 @@ export default class LayoutMotion {
           seen.push(entry);
         } else if (
           last &&
-          ((rect.top < last.top && swept.bottom < window.top) ||
-            (rect.top > last.top && swept.top > window.bottom) ||
-            (rect.left < last.left && swept.right < window.left) ||
-            (rect.left > last.left && swept.left > window.right))
+          (vertical
+            ? (rect.top < last.top && swept.bottom < window.top) || (rect.top > last.top && swept.top > window.bottom)
+            : (rect.left < last.left && swept.right < window.left) || (rect.left > last.left && swept.left > window.right))
         ) {
           break;
         }

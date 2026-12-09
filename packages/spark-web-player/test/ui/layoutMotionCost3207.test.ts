@@ -496,3 +496,45 @@ test("a row of entries whose length changes in the beat slides an entry into vie
     await page.close();
   }
 }, 60_000);
+
+test("an entry pushed sideways out of a clipping list's view does not stop the entries after it from sliding", async () => {
+  const page = await open();
+  try {
+    const moved = await page.evaluate(() => {
+      const w = window as any;
+      const extra = document.createElement("style");
+      extra.textContent = ".stream { overflow-x: hidden; }";
+      document.head.append(extra);
+      const thread = document.querySelector<HTMLElement>(".thread")!;
+      const stream = document.querySelector<HTMLElement>(".stream")!;
+      for (let n = 1; n <= 40; n += 1) {
+        stream.append(w.bubble(n));
+      }
+      const bubbles = Array.from(stream.children) as HTMLElement[];
+      Object.assign(bubbles[38]!.style, { alignSelf: "flex-start", width: "200px", marginLeft: "700px", whiteSpace: "nowrap" });
+      thread.scrollTop = thread.scrollHeight;
+      const watched = [37, 39];
+      const before = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
+      const motion = new w.LayoutMotion();
+      const boxes = motion.measure(document.getElementById("root"), () => true, undefined, { changed: new Set() });
+      stream.append(w.bubble(41));
+      thread.scrollTop = thread.scrollHeight;
+      const after = watched.map((index) => bubbles[index]!.getBoundingClientRect().top);
+      motion.play(boxes);
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      for (const callback of w.frames.splice(0)) {
+        callback(performance.now());
+      }
+      return watched.map((index, i) => ({ index, before: before[i]!, after: after[i]!, start: bubbles[index]!.getBoundingClientRect().top }));
+    });
+    for (const entry of moved) {
+      expect(entry.after, `entry ${entry.index} moves up`).toBeLessThan(entry.before - 1);
+      expect(Math.abs(entry.start - entry.before), `entry ${entry.index} starts at ${entry.start} against ${entry.before}`).toBeLessThan(0.6);
+    }
+  } finally {
+    await page.close();
+  }
+}, 60_000);
