@@ -147,10 +147,10 @@ describe("lowerer synthesis: display() from authored prose", () => {
   });
 
   test("nested spans and mark lengths ride as the grammar reads them", () => {
-    expect(runsOf("A **a *b* c** ~~~d~~~ __e__").runs).toEqual([
+    expect(runsOf("A **a /b/ c** ~~~d~~~ __e__").runs).toEqual([
       { text: "A " },
       { text: "a ", marks: ["**"] },
-      { text: "b", marks: ["**", "*"] },
+      { text: "b", marks: ["**", "/"] },
       { text: " c", marks: ["**"] },
       { text: " " },
       { text: "d", marks: ["~~~"] },
@@ -160,11 +160,11 @@ describe("lowerer synthesis: display() from authored prose", () => {
   });
 
   test("a bold-italic span reads an interpolation after its italic", () => {
-    expect(runsOf("A ***a* {x}** end", `store x = "v"\n`).runs).toEqual([
+    expect(runsOf("A */a/ {x}* end", `store x = "v"\n`).runs).toEqual([
       { text: "A " },
-      { text: "a", marks: ["**", "*"] },
-      { text: " ", marks: ["**"] },
-      { text: "v", marks: ["**"], value: true },
+      { text: "a", marks: ["*", "/"] },
+      { text: " ", marks: ["*"] },
+      { text: "v", marks: ["*"], value: true },
       { text: " end" },
     ]);
   });
@@ -177,8 +177,8 @@ describe("lowerer synthesis: display() from authored prose", () => {
     });
   });
 
-  test("an unclosed mark is literal text", () => {
-    expect(runsOf("A *rest of line").runs).toEqual([{ text: "A *rest of line" }]);
+  test("a mark with no closer styles the rest of its line", () => {
+    expect(runsOf("A *rest of line").runs).toEqual([{ text: "A " }, { text: "rest of line", marks: ["*"] }]);
   });
 
   test("an interpolation inside a span is a value run that keeps the span's marks", () => {

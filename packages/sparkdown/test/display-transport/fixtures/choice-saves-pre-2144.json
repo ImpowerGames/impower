@@ -32,11 +32,11 @@
     "source": "scene start\n  The gate.\n  choose\n    + Cross *far [away] now* x\n      Crossed.\n      done\n  end\nend\n",
     "text": "",
     "choices": [
-      "Cross *far away"
+      "Cross *far* away"
     ],
     "chosen": 0,
     "remaining": [
-      "Cross *far now* x\n",
+      "Cross *far* now* x\n",
       "Crossed.\n",
       ""
     ],

@@ -48,7 +48,7 @@ end
   });
 
   test("leaves `//` with no surrounding space as text", () => {
-    expect(choiceTexts("+ Go http://x")).toEqual(["Go http://x"]);
+    expect(choiceTexts("+ Go this//that")).toEqual(["Go this//that"]);
   });
 
   test("leaves floor division inside an interpolation as code", () => {

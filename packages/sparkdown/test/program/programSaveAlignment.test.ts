@@ -640,11 +640,11 @@ describe("the beats of a save loaded into a release that differs", () => {
 
   it("tell apart two displayed lines that differ after a `//` in bold text", () => {
     placesAt(
-      scene(["P1.", "P2.", "P3.", "Line **a // b**.", "End."]),
-      scene(["P1.", "P2.", "P3.", "Line **a // c**.", "Line **a // b**.", "End."]),
+      scene(["P1.", "P2.", "P3.", "Line *a//b*.", "End."]),
+      scene(["P1.", "P2.", "P3.", "Line *a//c*.", "Line *a//b*.", "End."]),
       3,
       { flow: "start", entry: 4 },
-      ["Line **a // b**.", "End."],
+      ["Line *a//b*.", "End."],
     );
   });
 
