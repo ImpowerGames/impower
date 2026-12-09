@@ -69,7 +69,7 @@ export default class AnimationHold {
   }
 
   release(): void {
-    this._gated = undefined;
+    this.open();
     this.resume();
     this._animations.clear();
   }

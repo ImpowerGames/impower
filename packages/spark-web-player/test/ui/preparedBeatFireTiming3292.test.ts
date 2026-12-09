@@ -25,6 +25,10 @@ async function setup() {
   const internals = ui as unknown as {
     applyBeat: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => void;
     busy: () => boolean;
+    drainWaiting: () => void;
+    flushPendingBeat: (force?: boolean) => void;
+    onDispose: () => void;
+    _waitingBeats: unknown[];
     _beatMarks: { fired: (params: unknown) => void };
   };
   const fired: unknown[] = [];
@@ -41,7 +45,10 @@ async function setup() {
       callback(time);
     }
   };
-  return { ui: internals, fired, frame };
+  const pend = (params: unknown) => {
+    (overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
+  };
+  return { ui: internals, fired, frame, pend };
 }
 
 describe("an animation started while a beat is prepared waits for the beat to fire (I-3292)", () => {
@@ -89,6 +96,15 @@ describe("an animation started while a beat is prepared waits for the beat to fi
     hold.open();
     expect(during.playState).toBe("running");
   });
+
+  test("releasing the hold while the beat is prepared starts the beat's animations", () => {
+    const hold = new AnimationHold();
+    hold.gate();
+    const during = animated();
+    void hold.add(during);
+    hold.release();
+    expect(during.playState).toBe("running");
+  });
 });
 
 describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
@@ -132,5 +148,51 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([first]);
     t.frame(1020);
     expect(t.fired).toEqual([first, second]);
+  });
+
+  test("a message outside any beat fires a prepared beat before it runs", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    const params = { messages: [] };
+    t.ui.applyBeat(params, [], new Map());
+    t.ui.flushPendingBeat(true);
+    expect(t.fired).toEqual([params]);
+    expect(t.ui.busy()).toBe(false);
+  });
+
+  test("a beat that waits behind one just prepared stays queued until that one fires, and is prepared in a later task", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    const first = { messages: [] };
+    const second = { messages: [] };
+    t.pend(first);
+    t.ui._waitingBeats.push(second);
+    t.ui.drainWaiting();
+    expect(t.fired).toEqual([]);
+    expect(t.ui._waitingBeats).toEqual([second]);
+    const applied: unknown[] = [];
+    const applyBeat = t.ui.applyBeat.bind(t.ui);
+    t.ui.applyBeat = (params, ops, plan) => {
+      applied.push(params);
+      applyBeat(params, ops, plan);
+    };
+    t.frame(1017);
+    expect(t.fired).toEqual([first]);
+    expect(applied, "nothing is prepared in the task that fires a beat").toEqual([]);
+    vi.advanceTimersByTime(0);
+    expect(applied).toEqual([second]);
+  });
+
+  test("disposing the manager drops a prepared beat and its timer", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = await setup();
+    const timers = vi.getTimerCount();
+    t.ui.applyBeat({ messages: [] }, [], new Map());
+    expect(vi.getTimerCount()).toBe(timers + 1);
+    t.ui.onDispose();
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(timers);
+    vi.advanceTimersByTime(1000);
+    t.frame(2000);
+    expect(t.fired).toEqual([]);
   });
 });

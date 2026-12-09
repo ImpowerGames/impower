@@ -1060,7 +1060,6 @@ describe("a hide's answer (I-2735)", () => {
     });
     await flushMicrotasks(10);
     expect(answered).toBe(false);
-    await advance(20);
     await advance(350);
     await flushMicrotasks(10);
     expect(answered).toBe(true);

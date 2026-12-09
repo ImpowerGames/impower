@@ -969,7 +969,7 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
-    this._unfired = undefined;
+    this._unfired?.drop();
     this._hold.release();
     for (const id of Object.keys(this._listeners)) {
       this.removeListeners(id);
@@ -1330,7 +1330,7 @@ export default class UIManager extends Manager {
       while (this._waitingBeats.length > 0 && !this._unfired && !this.drawingPending()) {
         const next = this._waitingBeats.shift()!;
         this.flushPendingBeat();
-        if (this.drawingPending()) {
+        if (this._unfired || this.drawingPending()) {
           this._waitingBeats.unshift(next);
           break;
         }
@@ -1785,6 +1785,9 @@ export default class UIManager extends Manager {
   }
 
   protected flushPendingBeat(force = false) {
+    if (force) {
+      this._unfired?.fire();
+    }
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const pending = overlay?.__sdBeat;
     if (overlay && pending) {
@@ -2018,7 +2021,7 @@ export default class UIManager extends Manager {
     veil = false,
     now = false,
   ) {
-    this._unfired?.();
+    this._unfired?.fire();
     const overlay = this.app.overlay;
     const before = veil && overlay ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*"))) : undefined;
     const gated = !before && this.gatesBeat();
@@ -2041,7 +2044,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected _unfired?: () => void;
+  protected _unfired?: { fire: () => void; drop: () => void };
 
   protected gatesBeat(): boolean {
     return true;
@@ -2049,39 +2052,45 @@ export default class UIManager extends Manager {
 
   protected armFire(params: BeatParams, now: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const drop = () => {
+      if (this._unfired === unfired) {
+        this._unfired = undefined;
+        clearTimeout(timer);
+      }
+    };
     const fire = () => {
-      if (this._unfired !== fire) {
+      if (this._unfired !== unfired) {
         return;
       }
-      this._unfired = undefined;
-      clearTimeout(timer);
+      drop();
       this._beatMarks.fired(params);
       this._hold.open();
     };
-    this._unfired = fire;
+    const unfired = { fire, drop };
+    this._unfired = unfired;
     const view = this.app.overlay?.ownerDocument.defaultView;
     if (now || !view?.requestAnimationFrame) {
       fire();
       return;
     }
-    const fireAndDrain = () => {
-      if (this._unfired === fire) {
+    const fireThenDrain = () => {
+      if (this._unfired === unfired) {
         fire();
-        this.drainWaiting();
+        setTimeout(() => this.drainWaiting(), 0);
       }
     };
     const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
     const frame = (time: number) => {
-      if (this._unfired !== fire) {
+      if (this._unfired !== unfired) {
         return;
       }
       if (time < due) {
         view.requestAnimationFrame(frame);
         return;
       }
-      fireAndDrain();
+      fireThenDrain();
     };
-    timer = setTimeout(fireAndDrain, PREPARED_FIRE_LIMIT_MS);
+    timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
     view.requestAnimationFrame(frame);
   }
 
