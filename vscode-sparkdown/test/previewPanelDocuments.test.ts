@@ -191,7 +191,7 @@ describe("the Game Preview panel", () => {
     manager.notifySynthPreview();
     expect(posted).toContainEqual(expect.objectContaining({
       method: "preview/configureSynth",
-      params: expect.objectContaining({ caret: { uri: bellDocument.uri.toString(), line: 2 } }),
+      params: expect.objectContaining({ caret: { uri: bellDocument.uri.toString(), line: 2, character: 4 } }),
     }));
     state.vscode.window.visibleTextEditors = [];
   });

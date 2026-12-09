@@ -18,7 +18,17 @@
         "global",
         "setGlobal",
         "toSave",
-        "loadSave"
+        "loadSave",
+        "capture",
+        "captureBeat",
+        "restore",
+        "releaseSnapshot",
+        "history",
+        "saveValues",
+        "applySaveValues",
+        "loadSaveValues",
+        "savedKey",
+        "placeSavedKey"
       ]
     }
   },
@@ -34,7 +44,16 @@
     { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
     { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
     { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
-    { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } }
+    { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
+    { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
+    { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
+    { "if": { "properties": { "op": { "const": "releaseSnapshot" } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+    { "if": { "properties": { "op": { "const": "history" } } }, "then": { "$ref": "#/$defs/history" } },
+    { "if": { "properties": { "op": { "const": "saveValues" } } }, "then": { "$ref": "#/$defs/saveValues" } },
+    { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },
+    { "if": { "properties": { "op": { "const": "loadSaveValues" } } }, "then": { "$ref": "#/$defs/loadSaveValues" } },
+    { "if": { "properties": { "op": { "const": "savedKey" } } }, "then": { "$ref": "#/$defs/savedKey" } },
+    { "if": { "properties": { "op": { "const": "placeSavedKey" } } }, "then": { "$ref": "#/$defs/placeSavedKey" } }
   ],
   "$defs": {
     "whole": { "type": "integer", "minimum": 0 },
@@ -170,6 +189,175 @@
         "ambientReads": { "$ref": "#/$defs/whole" }
       }
     },
+    "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "literal": { "$ref": "value.schema.json#/$defs/literal" },
+    "skippedValues": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["key", "reason"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "reason": { "enum": ["unknownKey", "wrongType"] } }
+          },
+          {
+            "type": "object",
+            "required": ["form", "reason"],
+            "additionalProperties": false,
+            "properties": { "form": { "$ref": "#/$defs/name" }, "reason": { "enum": ["unknownKey", "wrongType"] } }
+          }
+        ]
+      }
+    },
+    "capture": {
+      "required": ["snapshot"],
+      "additionalProperties": false,
+      "properties": { "op": true, "snapshot": { "$ref": "#/$defs/name" } }
+    },
+    "restore": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                { "additionalProperties": false, "properties": { "kind": { "const": "staleSnapshot" } } },
+                {
+                  "required": ["flow"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "unplaced" }, "flow": { "type": ["string", "null"] } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "releaseSnapshot": {
+      "additionalProperties": false,
+      "properties": { "op": true }
+    },
+    "history": {
+      "required": ["beats"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["snapshot", "waited", "rewindFloor", "decisionsFixed", "decisions"],
+            "additionalProperties": false,
+            "properties": {
+              "snapshot": { "$ref": "#/$defs/name" },
+              "waited": { "type": "boolean" },
+              "rewindFloor": { "type": "boolean" },
+              "decisionsFixed": { "type": "boolean" },
+              "decisions": { "type": "array", "items": { "$ref": "#/$defs/position" } }
+            }
+          }
+        }
+      }
+    },
+    "saveValues": {
+      "required": ["values", "frames"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "value"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "value": { "$ref": "#/$defs/literal" } }
+          }
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["flow", "address", "scopes", "scopeFlows", "links"],
+            "additionalProperties": false,
+            "properties": {
+              "flow": { "type": ["string", "null"] },
+              "address": { "$ref": "#/$defs/placed" },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "additionalProperties": false,
+                    "properties": { "name": { "type": "string" }, "value": { "$ref": "#/$defs/literal" } }
+                  }
+                }
+              },
+              "scopeFlows": { "$ref": "#/$defs/texts" },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "frame", "scope"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "frame": { "$ref": "#/$defs/whole" },
+                    "scope": { "$ref": "#/$defs/whole" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "applySaveValues": {
+      "required": ["skipped"],
+      "additionalProperties": false,
+      "properties": { "op": true, "skipped": { "$ref": "#/$defs/skippedValues" } }
+    },
+    "loadSaveValues": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "unreadable" }, "message": { "type": "string" } }
+                },
+                {
+                  "required": ["format", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "newerFormat" },
+                    "format": { "type": "integer" },
+                    "message": { "type": "string" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "savedKey": {
+      "required": ["found"],
+      "additionalProperties": false,
+      "properties": { "op": true, "found": { "type": "boolean" } }
+    },
+    "placeSavedKey": {
+      "required": ["key"],
+      "additionalProperties": false,
+      "properties": { "op": true, "key": { "type": ["string", "null"] } }
+    },
     "done": {
       "type": "object",
       "required": ["ok"],
@@ -213,6 +401,16 @@
     "start": {
       "oneOf": [
         { "$ref": "#/$defs/done" },
+        {
+          "required": ["ok", "diagnostics", "skipped"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" },
+            "skipped": { "$ref": "#/$defs/skippedValues" }
+          }
+        },
         {
           "$ref": "#/$defs/declined",
           "properties": {

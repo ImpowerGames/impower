@@ -10,9 +10,10 @@ import {
   type AbstractValue,
   NullValue,
   ObjectValue,
-  type SymbolValue,
+  SymbolValue,
   VariablePointerValue,
 } from "../../runtime/Value";
+import { stdLibMarkerName } from "../../runtime/StdLibMarker";
 import type { VariableBinding } from "../../runtime/VariablesState";
 import type {
   Argument,
@@ -115,7 +116,7 @@ import {
   placeStatement,
   statementSave,
 } from "../ProgramSave";
-import { SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
+import { ANONYMOUS_FUNCTION_LABEL, SymbolKind, UNDEFINED_KIND } from "../ProgramSymbols";
 import {
   applyStartPreset,
   bindStartArguments,
@@ -560,7 +561,7 @@ export class StoryVm implements Vm {
       }
       return {
         ok: true,
-        values: evaluated.returned.map((value) => copyReturned(value, this.namesFunction)),
+        values: evaluated.returned.map((value) => copyReturned(value, this.namesFlow)),
         ...record,
       };
     });
@@ -962,6 +963,28 @@ export class StoryVm implements Vm {
     return this.operate(() => variablesOf(this._story, scope, this._refs));
   }
 
+  functionName(fn: number): string | null {
+    return this.operate(() => {
+      const target = this._refs.storyFunction(fn);
+      const closure = target instanceof ObjectValue;
+      const runs = closure ? target.value?.get("__closure_fn") : target;
+      if (runs instanceof SymbolValue) {
+        if (!this._story.NamesSymbol(runs.ref)) {
+          return null;
+        }
+        const label = this._story.FunctionLabel(runs.ref);
+        if (label.split(".").includes(ANONYMOUS_FUNCTION_LABEL)) {
+          return null;
+        }
+        if (this.namesFunction(runs)) {
+          return label;
+        }
+        return closure ? null : `-> ${label}`;
+      }
+      return target ? stdLibMarkerName(target) : null;
+    });
+  }
+
   setVariable(
     scope: VariableScope,
     name: string,
@@ -1115,7 +1138,7 @@ export class StoryVm implements Vm {
       }
       return {
         ok: true,
-        values: evaluated.returned.map((value) => refReturned(value, this._refs, this.namesFunction)),
+        values: evaluated.returned.map((value) => refReturned(value, this._refs, this.namesFlow)),
         ...record,
       };
     });
@@ -1140,6 +1163,9 @@ export class StoryVm implements Vm {
       });
     });
   }
+
+  protected readonly namesFlow = (value: SymbolValue): boolean =>
+    this._story.NamesSymbol(value.ref) && !this.namesFunction(value);
 
   protected readonly namesFunction = (value: SymbolValue): boolean =>
     this._story.FunctionTargetOf(value) !== null;

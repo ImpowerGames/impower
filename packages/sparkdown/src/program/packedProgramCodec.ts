@@ -2,6 +2,7 @@ import { setStructField, type StructDefinitionTable } from "../runtime/StructDef
 import { ByteReader } from "./ByteReader";
 import { ByteWriter } from "./ByteWriter";
 import { PackedProgramError } from "./PackedProgramError";
+import { CHUNK_PART_KINDS, type ChunkPart, type ChunkParts } from "./chunkParts";
 import type { ProgramChunk } from "./ProgramChunk";
 import type { RunFile } from "./ProgramRoot";
 import {
@@ -497,12 +498,36 @@ const structDefinitions: Codec<StructDefinitionTable> = {
   },
 };
 
+const chunkPartsBody: Codec<ChunkParts> = {
+  write(out, parts) {
+    for (const kind of CHUNK_PART_KINDS) {
+      out.u32(parts[kind].length);
+      for (const part of parts[kind]) {
+        out.text(part.fingerprint);
+        out.i32(part.symbol);
+        out.i32(part.block);
+      }
+    }
+  },
+  read(input) {
+    const read = (): ChunkPart[] => {
+      const list = new Array<ChunkPart>(input.count(12));
+      for (let i = 0; i < list.length; i += 1) {
+        list[i] = { fingerprint: input.text(), symbol: input.i32(), block: input.i32() };
+      }
+      return list;
+    };
+    return { functions: read(), alternators: read(), choices: read(), heads: read() };
+  },
+};
+
 const RECORDS: { readonly [K in KeyedSectionName]: Codec<PackedRecord<K>> } = {
   kinds: i32Item,
   labels: textItem,
   runFiles: runFileBody,
   sequences: sequenceBody,
   chunks: chunkBody,
+  chunkParts: chunkPartsBody,
 };
 
 const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]> } = {
@@ -520,6 +545,7 @@ const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]>
   initialization: ids,
   constantNames: arrayOf(textItem),
   structDefinitions,
+  chunkParts: keyedOf(RECORDS.chunkParts),
 };
 
 export const PACKED_SECTION_NAMES = Object.keys(SECTIONS) as readonly (keyof PackedSections)[];

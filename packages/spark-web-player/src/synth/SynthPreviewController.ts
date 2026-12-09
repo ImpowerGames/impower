@@ -6,8 +6,8 @@ import {
   type SynthPreviewPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
 import type { EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
-import type { SynthEditResult, SynthOperation } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { applySynthValues, valueAt, type SynthDraftValues } from "./synthFieldOperations";
+import type { SynthEditResult } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { applySynthValues, removedValues, valueAt, type SynthChange, type SynthDraftValues } from "./synthFieldOperations";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import type { InspectSynthResult, SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
@@ -15,6 +15,16 @@ import type { RenderSynthResult } from "../main/workers/messages/RenderSynthMess
 import { scriptsAt, type SynthAuditionEdit, type SynthAuditionResolution } from "./resolveSynthAudition";
 
 const SAMPLE_RATE = 48_000;
+
+const LANDING_TIMEOUT_MS = 15_000;
+
+const AUDITION_WAIT_MS = 2_000;
+
+type SynthOwner = Pick<NonNullable<InspectSynthResult>, "uri" | "name" | "parent">;
+
+const ownerOf = ({ uri, name, parent }: SynthOwner): SynthOwner => ({ uri, name, parent });
+
+const sameOwner = (a: SynthOwner, b: SynthOwner) => a.uri === b.uri && a.name === b.name && (a.parent ?? null) === (b.parent ?? null);
 
 const targetId = ({ uri, version, projectRevision, name, range }: NonNullable<InspectSynthResult>) =>
   JSON.stringify([uri, version, projectRevision, name, range.start.line, range.start.character]);
@@ -26,6 +36,13 @@ export interface SynthDraft {
   committed: boolean;
 }
 
+interface SynthCommitView {
+  synth: Record<string, unknown>;
+  target: NonNullable<InspectSynthResult>;
+}
+
+export type SynthCommit = SynthChange | ((view: SynthCommitView) => SynthChange | string | undefined);
+
 export interface SynthPreviewState {
   target: NonNullable<InspectSynthResult>;
   audio?: RenderSynthResult;
@@ -34,7 +51,60 @@ export interface SynthPreviewState {
   muted: boolean;
   draft?: SynthDraft;
   line?: number;
+  character?: number;
   edited?: boolean;
+}
+
+export function positionAfter(
+  position: { line: number; character: number },
+  changes: readonly SparkdownDocumentContentChangeEvent[],
+) {
+  let { line, character } = position;
+  for (const change of changes) {
+    if (!("range" in change)) continue;
+    const { start, end } = change.range;
+    const before = (at: { line: number; character: number }) =>
+      at.line < line || (at.line === line && at.character <= character);
+    if (!before(start)) continue;
+    const inserted = change.text.split(/\r\n|\r|\n/);
+    const last = inserted[inserted.length - 1]!.length;
+    const endLine = start.line + inserted.length - 1;
+    const endCharacter = inserted.length > 1 ? last : start.character + last;
+    if (before(end)) {
+      if (end.line === line) character = endCharacter + character - end.character;
+      line += endLine - end.line;
+    } else {
+      line = endLine;
+      character = endCharacter;
+    }
+  }
+  return { line, character };
+}
+
+const lineOf = ({ uri, line, sourceVersion }: SynthPreviewPoint): SynthPreviewPoint =>
+  sourceVersion == null ? { uri, line } : { uri, line, sourceVersion };
+
+export function caretAfter(
+  point: { line: number; character?: number },
+  changes: readonly SparkdownDocumentContentChangeEvent[],
+): { line: number; character?: number } {
+  return point.character == null
+    ? { line: lineAfter(point.line, changes) }
+    : positionAfter({ line: point.line, character: point.character }, changes);
+}
+
+export function lineAfter(line: number, changes: readonly SparkdownDocumentContentChangeEvent[]) {
+  for (const change of changes) {
+    if (!("range" in change) || change.range.start.line > line) continue;
+    const { range } = change;
+    const lines = change.text.split(/\r\n|\r|\n/).length - 1;
+    if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
+      line += lines - (range.end.line - range.start.line);
+    } else if (range.start.line < line) {
+      line = range.start.line + lines;
+    }
+  }
+  return line;
 }
 
 const targetKey = ({ uri, name, parent, range }: NonNullable<InspectSynthResult>) =>
@@ -115,12 +185,16 @@ export class SynthPreviewController {
 
   private draftRecord?: DraftRecord;
   private draftRenders = 0;
-  private gestures = 0;
   private auditionRequests = 0;
   private auditioning?: { uri: string; version: number; scripts?: Readonly<Record<string, number>>; playing: boolean; cancel(): void };
   private removed?: { key: string; version?: number; group: string; values: SynthDraftValues };
   private gestureStart?: { key: string; base: Record<string, string> };
   private editedPoint?: SynthPreviewPoint;
+  private commits: Promise<unknown> = Promise.resolve();
+  private landing?: { owner: SynthOwner; version: number };
+  private landed: (() => boolean)[] = [];
+  private sessions = 0;
+  private lastAudition?: Promise<unknown>;
 
   constructor(private readonly host: SynthPreviewHost) {}
 
@@ -133,6 +207,7 @@ export class SynthPreviewController {
   }
 
   private show(state: SynthPreviewState | null) {
+    if (!state) ++this.sessions;
     this.state = state;
     const draft = this.draftRecord;
     if (draft && (!state || draft.key !== targetKey(state.target) ||
@@ -143,6 +218,49 @@ export class SynthPreviewController {
     this.host.change(state && current && state.target.synth
       ? { ...state, draft: { values: current.values, synth: current.synth, audio: current.audio, committed: current.committed } }
       : state);
+    if (this.landed.length) this.landed = this.landed.filter((settled) => !settled());
+  }
+
+  private settle(): Promise<{ ready: boolean; waited: boolean }> {
+    return new Promise((resolve) => {
+      let done = false;
+      let waited = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let heard: ReturnType<typeof setTimeout> | undefined;
+      const finish = (ready: boolean) => {
+        if (done) return;
+        done = true;
+        if (timer) clearTimeout(timer);
+        if (heard) clearTimeout(heard);
+        this.landed = this.landed.filter((waiting) => waiting !== landed);
+        if (!ready) this.landing = undefined;
+        resolve({ ready, waited });
+      };
+      const wait = () => {
+        timer ??= setTimeout(() => finish(false), LANDING_TIMEOUT_MS);
+      };
+      const landed = () => {
+        const landing = this.landing;
+        const target = this.state?.target;
+        if (landing && target && sameOwner(target, landing.owner) &&
+            (target.version < landing.version || (!target.synth && !target.diagnostic))) return false;
+        this.landing = undefined;
+        if (timer) clearTimeout(timer);
+        const audition = this.lastAudition;
+        if (!audition) {
+          finish(true);
+        } else {
+          heard = setTimeout(() => finish(true), AUDITION_WAIT_MS);
+          void audition.then(() => finish(true), () => finish(true));
+        }
+        return true;
+      };
+      if (!landed()) {
+        waited = true;
+        wait();
+        this.landed.push(landed);
+      }
+    });
   }
 
   private refresh() {
@@ -243,7 +361,6 @@ export class SynthPreviewController {
   }
 
   cancelDraft() {
-    ++this.gestures;
     this.supersedeAuditions();
     this.gestureStart = undefined;
     if (!this.draftRecord || this.draftRecord.committed) return;
@@ -251,15 +368,43 @@ export class SynthPreviewController {
     this.refresh();
   }
 
-  async commit(change: { label: string; operations: SynthOperation[]; values: SynthDraftValues }): Promise<boolean> {
-    const target = this.state?.target;
-    if (!target?.synth || target.diagnostic || !this.host.edit || !this.host.apply) return false;
-    const key = targetKey(target);
+  commit(change: SynthCommit): Promise<boolean> {
+    const shown = this.state?.target;
+    const owner = shown ? ownerOf(shown) : undefined;
+    const session = this.sessions;
     const started = this.gestureStart;
     this.gestureStart = undefined;
-    const gesture = ++this.gestures;
+    const queued = this.commits.then(() => this.settle()).then((settled) => this.commitNow(change, owner, session, started, settled));
+    this.commits = queued.catch(() => undefined);
+    return queued;
+  }
+
+  private async commitNow(
+    commit: SynthCommit,
+    owner: SynthOwner | undefined,
+    session: number,
+    started: SynthPreviewController["gestureStart"],
+    { ready, waited }: { ready: boolean; waited: boolean },
+  ): Promise<boolean> {
+    const target = this.state?.target;
+    if (!owner || session !== this.sessions || !target || !sameOwner(target, owner)) return false;
+    const unwritten = (message: string) => {
+      if (this.state) this.show({ ...this.state, message });
+      return false;
+    };
+    if (!ready) return unwritten("The previous edit has not finished compiling, so this edit was not written.");
+    if (!target.synth || target.diagnostic) {
+      return waited ? unwritten(`${target.diagnostic ?? "The synth could not be read."} This edit was not written.`) : false;
+    }
+    if (!this.host.edit || !this.host.apply) return false;
+    const key = targetKey(target);
+    const draft = this.draftRecord;
+    const base = draft?.committed && draft.key === key && target.version <= draft.version ? draft.synth : target.synth;
+    const change = typeof commit === "function" ? commit({ synth: base, target }) : commit;
+    if (typeof change === "string") return unwritten(change);
+    if (!change) return false;
     this.supersedeAuditions();
-    const current = () => gesture === this.gestures && this.state != null && targetKey(this.state.target) === key;
+    const current = () => session === this.sessions && this.state != null && targetKey(this.state.target) === key;
     const refuse = (message: string) => {
       if (!current()) return false;
       if (this.draftRecord && !this.draftRecord.committed) this.draftRecord = undefined;
@@ -303,15 +448,17 @@ export class SynthPreviewController {
       applied = { applied: false };
     }
     if (!applied.applied) return refuse("The script changed before the edit could be applied.");
+    const landed = applied.version ?? this.host.sourceVersion?.(target.uri);
+    if (landed != null && landed > target.version) {
+      this.landing = { owner: ownerOf(target), version: landed };
+    }
     const removedGroup = change.operations.length === 1 && change.operations[0]!.kind === "reset" &&
       change.operations[0]!.path.length === 1 ? change.operations[0]!.path[0] : undefined;
     this.removed = removedGroup ? {
       key,
       version: applied.version,
       group: removedGroup,
-      values: Object.fromEntries(Object.entries(target.fields ?? {})
-        .filter(([path, source]) => path.startsWith(`${removedGroup}.`) && source.kind === "literal" && !path.endsWith(".on"))
-        .map(([path, source]) => [path, source.value])),
+      values: removedValues(target.fields, removedGroup),
     } : undefined;
     const synth = applySynthValues(target.synth, target.inherited, change.values);
     const previous = this.draftRecord?.key === key ? this.draftRecord : undefined;
@@ -322,7 +469,11 @@ export class SynthPreviewController {
     this.refresh();
     const version = applied.version ?? this.host.sourceVersion?.(target.uri);
     if (current() && version != null) {
-      void this.auditionAt({ uri: target.uri, line: target.range.start.line, version });
+      const audition = this.auditionAt({ uri: target.uri, line: target.range.start.line, version });
+      this.lastAudition = audition;
+      void audition.finally(() => {
+        if (this.lastAudition === audition) this.lastAudition = undefined;
+      });
     }
     return true;
   }
@@ -336,7 +487,6 @@ export class SynthPreviewController {
   }
 
   auditionField({ uri, line, version }: AuditionSynthParams): Promise<SynthAuditionOutcome> {
-    ++this.gestures;
     this.gestureStart = undefined;
     const target = this.state?.target;
     const draft = this.draftRecord;
@@ -602,7 +752,7 @@ export class SynthPreviewController {
     const current = () => request === this.request && this.host.eligible();
     const generation = admitted === undefined ? this.host.sourceGeneration?.(point.uri) : this.shownGeneration;
     try {
-      const result = admitted === undefined ? await this.host.lookup(point) : admitted;
+      const result = admitted === undefined ? await this.host.lookup(lineOf(point)) : admitted;
       if (!current()) return;
       if (admitted === undefined && generation !== this.host.sourceGeneration?.(point.uri)) return;
       this.replacingTarget = false;
@@ -648,6 +798,7 @@ export class SynthPreviewController {
         message: target.diagnostic ?? target.hint,
         audio,
         line: point.line,
+        character: point.character,
         edited: this.editedPoint?.uri === point.uri && this.editedPoint.line === point.line,
       });
       if (target.synth && !audio) {
@@ -722,20 +873,18 @@ export class SynthPreviewController {
         }
         this.point = next;
       } else {
-        let line = point.line;
-        for (const change of changes) {
-          if (!("range" in change) || change.range.start.line > line) continue;
-          const { range } = change;
-          const lines = change.text.split(/\r\n|\r|\n/).length - 1;
-          if (range.end.line < line || (range.end.line === line && range.end.character === 0)) {
-            line += lines - (range.end.line - range.start.line);
-          } else if (range.start.line < line) {
-            line = range.start.line + lines;
-          }
-        }
+        const line = lineAfter(point.line, changes);
         const sourceVersion = point.sourceVersion == null ? undefined : version;
         if (line !== point.line || sourceVersion !== point.sourceVersion) {
           this.point = { uri: point.uri, line, sourceVersion };
+        }
+      }
+    } else if (!this.explicit && point && point.uri === uri && changes) {
+      const moved = caretAfter(point, changes);
+      if (moved.line !== point.line || moved.character !== point.character) {
+        this.point = { ...point, ...moved };
+        if (this.state?.line === point.line && this.state.character === point.character && this.state.target.uri === uri) {
+          this.state = { ...this.state, ...moved };
         }
       }
     }
