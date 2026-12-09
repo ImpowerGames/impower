@@ -70,6 +70,44 @@ describe("`#add` in the editor (I-3171)", () => {
     expect(hover?.value).toContain("Without `#add`, the entry is added when its line starts.");
   });
 
+  test.each([
+    ["the `=`", "=after"],
+    ["`after`", "fter {"],
+  ])("hover over %s of `#add=after` describes the prop", async (_, needle) => {
+    const hover = await hoverAt(inStream("template.dialogue.bubble #add=after { text }"), needle);
+    expect(hover?.marked).toBe("#add=after");
+    expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
+  });
+
+  const inComponent = (head: string) => `component thread {\n  stream {\n    ${head}\n  }\n}\n`;
+
+  test("`add` is offered and described on a template inside a component's stream", async () => {
+    const source = inComponent("template.dialogue.bubble #|");
+    expect(labels(source, "#")).toContain("add");
+    const hover = await hoverAt(inComponent("template.dialogue.bubble #add=after { text }"), "add=");
+    expect(hover?.value).toContain("adds its entry when its line ends instead of when it starts");
+  });
+
+  test.each([
+    ["template.dialogue.bubble #add = af|", "template.dialogue.bubble #add = after"],
+    ['template.dialogue.bubble #add="|', 'template.dialogue.bubble #add="after'],
+  ])("`after` is offered in %s", (head, expected) => {
+    const source = inStream(head);
+    const items = completeAt(source, undefined);
+    expect(items.map((i) => i.label)).toEqual(["after"]);
+    expect(accept(source, items[0]!).text).toBe(inStream(expected));
+  });
+
+  test("`after` is not offered for `#add=` typed inside a string", () => {
+    const found = labels(inStream('template.dialogue.bubble #tooltip="#add=|'));
+    expect(found).not.toContain("after");
+  });
+
+  test("hover over `#add` on an element that is not a stream template says where it applies", async () => {
+    const hover = await hoverAt("layout phone {\n  strip #add=after { text }\n}\n", "add=");
+    expect(hover?.value).toBe("`#add` only applies to a `template` inside a stream.");
+  });
+
   test("hover over `#add` on a cast template says where it applies", async () => {
     const hover = await hoverAt(
       "layout main {\n  cast {\n    template.actor #add=after { portrait { image } }\n  }\n}\n",

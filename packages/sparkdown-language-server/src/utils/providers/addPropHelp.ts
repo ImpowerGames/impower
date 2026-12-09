@@ -3,6 +3,7 @@ import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower/utils
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { notOnCastTemplate, onlyOnStreamTemplate } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
 import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/utils/layoutStreams";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -43,7 +44,11 @@ export const addPropPlace = (
   return owner === "stream" ? "stream-template" : owner === "cast" ? "cast-template" : "elsewhere";
 };
 
-const VALUE_AFTER_PROP = /#add=([A-Za-z]*)$/;
+const VALUE_AFTER_PROP = /#add\s*=\s*"?([A-Za-z]*)$/;
+
+const STREAM_BODIES = new Set(["LuauLayout", "LuauComponent"]);
+
+const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
 
 const VALUE_AFTER_CURSOR = /^[A-Za-z]*/;
 
@@ -54,8 +59,15 @@ export const getAddValueCompletions = (
   cursor: number,
   range: (from: number, to: number) => Range,
 ): CompletionItem[] => {
-  const typed = VALUE_AFTER_PROP.exec(lineBeforeCursor)?.[1];
-  if (typed == null || place !== "stream-template" || !ADD_AFTER.startsWith(typed)) {
+  const match = VALUE_AFTER_PROP.exec(lineBeforeCursor);
+  const typed = match?.[1];
+  if (
+    !match ||
+    typed == null ||
+    place !== "stream-template" ||
+    !ADD_AFTER.startsWith(typed) ||
+    !outsideString(lineBeforeCursor.slice(0, match.index))
+  ) {
     return [];
   }
   const rest = VALUE_AFTER_CURSOR.exec(lineAfterCursor)![0];
@@ -72,12 +84,12 @@ export const getAddValueCompletions = (
 
 export const getAddPropHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const name = stack.find((node) => node.name === "StyleAttributeName");
   const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
+  const name = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
   if (
     !name ||
     !attribute ||
-    !stack.some((node) => node.name === "LuauLayout") ||
+    !stack.some((node) => STREAM_BODIES.has(node.name)) ||
     document.read(name.from, name.to) !== "add"
   ) {
     return null;

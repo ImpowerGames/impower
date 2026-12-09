@@ -35,7 +35,7 @@ const VARIANTS_GUIDE =
 
 const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; streamTemplate?: true }[] = [
   { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
-  { name: "add", documentation: ADD_PROP_DOCUMENTATION, streamTemplate: true },
+  { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
   {
     name: "variant",
     documentation: [

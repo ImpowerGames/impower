@@ -62,7 +62,7 @@ const advancesByItself = (harness: any, beat: any): boolean =>
   new Coordinator(harness.game, beat).shouldContinue() > 0;
 
 describe("spaced `>` break", () => {
-  test("a lone `>` shows an empty box and waits for a click", async () => {
+  test("a lone `>` leaves a `#clear` text element unwritten and waits for a click", async () => {
     const harness = createHarness(
       story(`  HERO: Hi.\n  >\n  HERO: Bye.`),
     );
