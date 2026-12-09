@@ -169,13 +169,20 @@ describe("a glued match or plural with a bare value is reported, asking for brac
     expect(bracketDiagnostics(scene(line)).map((d) => d.marked)).toEqual([marked]);
   });
 
-  test.each(["  + Pick .. plural -1|one=a|other=b .. now", "  + Pick .. plural -1|one=a|other=b .."])(
-    "a negative value in a choice is reported: %s",
-    (line) => {
-      const text = scene("choose", line, "    Done.", "end");
-      expect(bracketDiagnostics(text).map((d) => d.marked)).toEqual(["-1"]);
-    },
-  );
+  test.each([
+    ["  + Pick .. plural -1|one=a|other=b .. now", "-1"],
+    ["  + Pick .. plural -1|one=a|other=b ..", "-1"],
+    ["  + Pick .. plural x|one=a|other=b .. *now*", "x"],
+    ["  + Pick .. plural -1|one=a|other=b .. *now*", "-1"],
+    ["  + Pick *.. plural -1|one=a|other=b .. now*", "-1"],
+  ])("a bare value in a choice is reported: %s", (line, marked) => {
+    const text = scene("choose", line, "    Done.", "end");
+    expect(bracketDiagnostics(text).map((d) => d.marked)).toEqual([marked]);
+  });
+
+  test("a bare set inside a styled span on a display line is reported", () => {
+    expect(bracketDiagnostics(scene("Wait *.. plural -1|one=a|other=b .. now*")).map((d) => d.marked)).toEqual(["-1"]);
+  });
 
   test("struck text of more than one word before a bar is prose, not a value", () => {
     expect(bracketDiagnostics(scene("Wait .. match -a b | x .. now."))).toEqual([]);

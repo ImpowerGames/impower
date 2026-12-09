@@ -122,6 +122,14 @@ describe("the screenplay prints a glued alternator's arms", () => {
   test("a tag opened in an arm ends with its arm, as a span in an arm does", () => {
     expect(printedAction("A .. cycle|<b>one|two .. end")).toBe(printedAction("A .. cycle|*one|two .. end"));
     expect(printedAction("A .. cycle|<b>one|two .. end")).not.toBe(printedAction("A .. cycle|one|two .. end"));
+    expect(printedAction("A .. cycle | <b>one | two .. end")).toBe(printedAction("A .. cycle | *one | two .. end"));
+    expect(printedAction("A .. cycle | <b> one | two .. end")).toBe(printedAction("A .. cycle | *one | two .. end"));
+  });
+
+  test("a tag the line opened before the alternator and an arm closes is open again in the next arm", () => {
+    expect(printedAction("A <b>x .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>x .. cycle | one | two .. after"),
+    );
   });
 });
 

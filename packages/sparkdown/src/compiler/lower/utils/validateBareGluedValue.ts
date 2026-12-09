@@ -30,7 +30,16 @@ const STRUCK_SPANS = nodeNameSet([
 
 const TEXT_UNITS = nodeNameSet(["Word", "Space", "Punctuation", "SpanOpenMark", "SpanCloseMark", "Glue"]);
 
-const CHOICE_TEXT_RUNS = nodeNameSet(["ChoiceStartTextContent", "ChoiceOnlyTextContent", "ChoiceInnerTextContent"]);
+const CHOICE_TEXT_RUNS = nodeNameSet([
+  "ChoiceStartTextContent",
+  "ChoiceOnlyTextContent",
+  "ChoiceInnerTextContent",
+  "ChoiceStartSpanText",
+  "ChoiceOnlySpanText",
+  "ChoiceInnerSpanText",
+]);
+
+const CHOICE_DOTS = nodeNameSet(["ChoiceTextDots"]);
 
 function isMark(node: SyntaxNode | null, mark: string, ctx: LowerContext): boolean {
   return node?.name === "Punctuation" && ctx.read(node.from, node.to) === mark;
@@ -47,10 +56,10 @@ function glueEndingAt(dot: SyntaxNode | null, ctx: LowerContext): boolean {
   return first.to === dot.from && (first.prevSibling === null || isSpace(first.prevSibling, ctx));
 }
 
-function glueStartingAt(dot: SyntaxNode | null, ctx: LowerContext): boolean {
-  const second = dot?.nextSibling ?? null;
-  if (!dot || !second || !isMark(dot, ".", ctx) || !isMark(second, ".", ctx)) return false;
-  return dot.to === second.from && (second.nextSibling === null || isSpace(second.nextSibling, ctx));
+function glueStartsAt(nodes: SyntaxNode[], at: number, ctx: LowerContext): boolean {
+  const [space, dot, second, after] = [nodes[at], nodes[at + 1], nodes[at + 2], nodes[at + 3]];
+  if (!space || !dot || !second || !isSpace(space, ctx) || !isMark(dot, ".", ctx) || !isMark(second, ".", ctx)) return false;
+  return dot.to === second.from && (!after || isSpace(after, ctx));
 }
 
 function skipSpaces(node: SyntaxNode | null, forward: boolean, ctx: LowerContext): SyntaxNode | null {
@@ -70,7 +79,7 @@ function textAfter(keyword: SyntaxNode): SyntaxNode[] {
   const nodes: SyntaxNode[] = [];
   const take = (first: SyntaxNode | null) => {
     for (let at = first; at; at = at.nextSibling) {
-      if (STRUCK_SPANS.has(at.name) || CHOICE_TEXT_RUNS.has(at.name)) textUnits(at, nodes);
+      if (STRUCK_SPANS.has(at.name) || CHOICE_TEXT_RUNS.has(at.name) || CHOICE_DOTS.has(at.name)) textUnits(at, nodes);
       else nodes.push(at);
     }
   };
@@ -100,7 +109,7 @@ function bareGluedValue(keyword: SyntaxNode, ctx: LowerContext): { from: number;
   if (!nodes[at] || !isMark(nodes[at]!, "|", ctx)) return null;
   for (at++; nodes[at]; at++) {
     const node = nodes[at]!;
-    if (node.name === "Glue" || (isSpace(node, ctx) && glueStartingAt(node.nextSibling, ctx))) {
+    if (node.name === "Glue" || glueStartsAt(nodes, at, ctx)) {
       return { from: value.from, to: last.to };
     }
   }

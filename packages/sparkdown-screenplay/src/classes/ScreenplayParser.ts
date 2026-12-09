@@ -27,7 +27,7 @@ import {
 import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
-import { readStyled, withOpenTagsClosed } from "../utils/readStyled";
+import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
 import { isRootFunctionName } from "../utils/rootFunctionName";
 
 const COMPILER_FIELDS = new Set(["typecheck"]);
@@ -142,6 +142,24 @@ const trimReading = (
   for (let index = from; index < to; index++) at.push(placed[index]!);
   for (let index = to; index < written.length; index++) if (isStyleCode(written[index]!)) at.push(placed[index]!);
   return { styled, at };
+};
+
+const trimAcrossCodes = (reading: { styled: string; at?: number[] }): { styled: string; at?: number[] } => {
+  const written = reading.styled;
+  const printed = (character: string) => !isStyleCode(character) && !/\s/.test(character);
+  let from = 0;
+  let to = written.length;
+  while (from < to && !printed(written[from]!)) from++;
+  while (to > from && !printed(written[to - 1]!)) to--;
+  let styled = "";
+  const at: number[] = [];
+  for (let index = 0; index < written.length; index++) {
+    const kept = (index >= from && index < to) || isStyleCode(written[index]!);
+    if (!kept) continue;
+    styled += written[index]!;
+    if (reading.at) at.push(reading.at[index]!);
+  }
+  return reading.at ? { styled, at } : { styled };
 };
 
 const isTextUnprinted = (child: SyntaxNode) => TEXT_UNPRINTED.has(child.name);
@@ -259,7 +277,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       continuesBeforeGlued(node)
         ? join(withoutEndNewline(lines), glued, NEWLINE)
         : join(lines, { text: glued.text.trimStart(), ...trimReading(glued, { end: false }) }, NEWLINE);
-    const readArm = (arm: SyntaxNode, source: number[]): { reading: Reading; ranges: number[] } | undefined => {
+    const readArm = (
+      arm: SyntaxNode,
+      source: number[],
+      before: readonly OpenTag[],
+    ): { reading: Reading; ranges: number[] } | undefined => {
       const outer = sink;
       const ranges: number[] = [];
       const raw = readSkipping(arm, readInto(ranges), isArmUnprinted);
@@ -269,7 +291,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       const trimmed = trimRanges(ranges, raw.length - raw.trimStart().length, raw.length - raw.trimEnd().length);
       source.push(...trimmed);
       return {
-        reading: { text, ...trimReading(withOpenTagsClosed(readStyled(arm, read, isArmUnprinted, undefined, positions))) },
+        reading: { text, ...withTagsRestored(trimAcrossCodes(readStyled(arm, read, isArmUnprinted, undefined, positions)), before) },
         ranges: trimmed,
       };
     };
@@ -278,6 +300,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     const readGlued = (block: SyntaxNode, source: number[]): Reading => {
       const arms: { arm?: { reading: Reading; ranges: number[] }; read: boolean }[] = [];
       const content = block.getChild(`${block.name}_content`);
+      const before = openTagsBefore(block, read, (child) => GLUED_ALTERNATOR_BLOCKS.has(child.name));
       for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
         if (child.name === ALTERNATOR_SEPARATOR) {
           arms.push({ read: false });
@@ -285,7 +308,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           if (arms.length === 0 || arms.at(-1)!.read) arms.push({ read: false });
           const slot = arms.at(-1)!;
           slot.read = true;
-          slot.arm = readArm(child, source);
+          slot.arm = readArm(child, source, before);
         }
       }
       if (arms.length === 0) return NO_TEXT;
@@ -428,7 +451,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
 
         if (name === "LuauSparkdownAlternatorArm") {
           flushText();
-          const arm = readArm(nodeRef.node, textSource);
+          const arm = readArm(nodeRef.node, textSource, []);
           if (arm) {
             action = join(arm.reading, NEWLINE);
             flushText();

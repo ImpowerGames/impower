@@ -178,7 +178,9 @@ const PAIRED_MARK = null;
 
 function shorthandMarks(tokens: WrittenToken[], open: OpenEntry[]): (string | undefined)[] {
   const marks: (string | undefined)[] = [];
-  const stack = open.filter((entry) => !entry.raw).map((entry) => ({ name: entry.name, mark: entry.marks[0] }));
+  const stack: { name: string; mark: string | undefined }[] = open
+    .filter((entry) => !entry.raw)
+    .map((entry) => ({ name: entry.name, mark: entry.marks[0] }));
   tokens.forEach((token, at) => {
     if (token.kind !== "tag") return;
     if (!token.content.startsWith("/")) {
@@ -217,12 +219,13 @@ function readsBackAsSpan(
   open: number,
   close: number | undefined,
   spanMarks: string,
+  textGoesOn: boolean,
 ): boolean {
   const mark = spanMarks[0]!;
   const outside = (character: string | null | undefined) =>
     !character || !(WORD_CHARACTER.test(character) || character === mark);
   const inside = (character: string | null | undefined) =>
-    character === undefined || (character !== PAIRED_MARK && !/\s/.test(character) && character !== mark);
+    character === undefined ? textGoesOn : character !== PAIRED_MARK && !/\s/.test(character) && character !== mark;
   const first = textBeside(tokens, marks, open, 1, close);
   const after = close === undefined ? undefined : textBeside(tokens, marks, close, 1);
   return (
@@ -237,10 +240,11 @@ function readsBackAsSpan(
 
 export function writtenText(
   text: string,
-  open: string[] = [],
+  carried?: string[],
   longest = Infinity,
 ): string {
   if (!STYLE_CODE.test(text)) return text;
+  const open = carried ?? [];
   const tokens = writtenTokens(text, longest);
   const written = new Map<number, string>();
   const entries = open.map(readEntry);
@@ -248,7 +252,7 @@ export function writtenText(
   const settle = (entry: OpenEntry, close: number | undefined) => {
     if (entry.at === undefined || !entry.marks) return;
     const nested = entries.some((other) => other !== entry && !other.raw && other.marks[0] === entry.marks[0]);
-    if (nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks)) entry.marks = "";
+    if (nested || !readsBackAsSpan(tokens, marks, entry.at, close, entry.marks, carried !== undefined)) entry.marks = "";
     written.set(entry.at, entry.marks || `<${entry.content}>`);
   };
   tokens.forEach((token, at) => {

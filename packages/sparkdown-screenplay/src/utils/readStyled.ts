@@ -19,8 +19,30 @@ export interface StyledReading {
   at?: number[];
 }
 
-export const withOpenTagsClosed = (reading: StyledReading): StyledReading => {
-  const open: string[] = [];
+export interface OpenTag {
+  name: string;
+  content: string;
+}
+
+const applyTag = (open: OpenTag[], content: string): OpenTag[] => {
+  if (!isPrintedTag(content)) return open;
+  const tag = readStoryTag(content);
+  if (!tag.closes) return [...open, { name: tag.name, content }];
+  const index = open.findLastIndex((entry) => entry.name === tag.name);
+  return index >= 0 ? open.filter((_, at) => at !== index) : open;
+};
+
+const restoringCodes = (open: readonly OpenTag[], restored: readonly OpenTag[]): string[] => [
+  ...open
+    .filter((entry) => !restored.includes(entry))
+    .reverse()
+    .map((entry) => tagCode(`/${entry.name}`)),
+  ...restored.filter((entry) => !open.includes(entry)).map((entry) => tagCode(entry.content)),
+];
+
+export const withTagsRestored = (reading: StyledReading, before: readonly OpenTag[]): StyledReading => {
+  let open = [...before];
+  const start = open;
   for (let i = 0; i < reading.styled.length; ) {
     const code = readTagCode(reading.styled, i);
     if (!code) {
@@ -28,26 +50,30 @@ export const withOpenTagsClosed = (reading: StyledReading): StyledReading => {
       continue;
     }
     i = code.next;
-    if (!isPrintedTag(code.content)) continue;
-    const tag = readStoryTag(code.content);
-    const index = open.lastIndexOf(tag.name);
-    if (!tag.closes) open.push(tag.name);
-    else if (index >= 0) open.splice(index, 1);
+    open = applyTag(open, code.content);
   }
-  if (open.length === 0) return reading;
-  const closes = open
-    .reverse()
-    .map((name) => tagCode(`/${name}`))
-    .join("");
+  const codes = restoringCodes(open, start).join("");
+  if (!codes) return reading;
   return reading.at
-    ? { styled: reading.styled + closes, at: [...reading.at, ...new Array<number>(closes.length).fill(-1)] }
-    : { styled: reading.styled + closes };
+    ? { styled: reading.styled + codes, at: [...reading.at, ...new Array<number>(codes.length).fill(-1)] }
+    : { styled: reading.styled + codes };
 };
 
-interface OpenTag {
-  name: string;
-  content: string;
-}
+export const openTagsBefore = (
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+  opaque: (child: SyntaxNode) => boolean,
+): OpenTag[] => {
+  let open: OpenTag[] = [];
+  const visit = (parent: SyntaxNode) => {
+    for (let child = parent.firstChild; child && child.from < node.from; child = child.nextSibling) {
+      if (child.name === "TextCommand") open = applyTag(open, read(child.from + 1, child.to - 1));
+      else if (!opaque(child)) visit(child);
+    }
+  };
+  if (node.parent) visit(node.parent);
+  return open;
+};
 
 const suppressionRestores = (
   node: SyntaxNode,
@@ -61,31 +87,16 @@ const suppressionRestores = (
   const visit = (parent: SyntaxNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (child.to <= range.from || child.from >= range.to) continue;
-      if (child.name === "ChoiceSuppression") beforeSuppression = [...open];
+      if (child.name === "ChoiceSuppression") beforeSuppression = open;
       if (child.name === "ChoiceInnerText" && beforeSuppression) {
-        const restored = beforeSuppression;
-        const codes = [
-          ...open
-            .filter((entry) => !restored.includes(entry))
-            .reverse()
-            .map((entry) => tagCode(`/${entry.name}`)),
-          ...restored.filter((entry) => !open.includes(entry)).map((entry) => tagCode(entry.content)),
-        ];
-        for (const code of codes) restores.push({ at: child.from, code, closes: true, depth: -1 });
-        open = restored;
+        for (const code of restoringCodes(open, beforeSuppression)) {
+          restores.push({ at: child.from, code, closes: true, depth: -1 });
+        }
+        open = beforeSuppression;
         beforeSuppression = undefined;
       }
       if (child.name === "TextCommand") {
-        const content = read(child.from + 1, child.to - 1);
-        if (child.from >= range.from && child.to <= range.to && isPrintedTag(content)) {
-          const tag = readStoryTag(content);
-          if (!tag.closes) {
-            open.push({ name: tag.name, content });
-          } else {
-            const index = open.findLastIndex((entry) => entry.name === tag.name);
-            if (index >= 0) open = open.filter((_, at) => at !== index);
-          }
-        }
+        if (child.from >= range.from && child.to <= range.to) open = applyTag(open, read(child.from + 1, child.to - 1));
       } else if (!hidden(child)) {
         visit(child);
       }
