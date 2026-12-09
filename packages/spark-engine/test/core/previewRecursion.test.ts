@@ -1,3 +1,4 @@
+import { CallStack } from "@impower/sparkdown/src/runtime/CallStack";
 import { describe, expect, test } from "vitest";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 
@@ -136,7 +137,7 @@ describe("PLAY that recurses without end (#1072)", () => {
 });
 
 describe("a preview through deep recursion that ends (#1072)", () => {
-  test("shows the value of a 4,000-deep recursion in under twenty seconds", async () => {
+  test("shows the value of a 4,000-deep recursion with bounded call-stack reads", async () => {
     const source = [
       "function count(n)",
       "  if n == 0 then",
@@ -151,9 +152,24 @@ describe("a preview through deep recursion that ends (#1072)", () => {
       "end",
       "",
     ].join("\n");
-    const result = await previewOf(source, 9);
+    const descriptor = Object.getOwnPropertyDescriptor(CallStack.prototype, "elements")!;
+    let elementReads = 0;
+    Object.defineProperty(CallStack.prototype, "elements", {
+      ...descriptor,
+      get() {
+        elementReads++;
+        return descriptor.get!.call(this);
+      },
+    });
+    let result: Awaited<ReturnType<typeof previewOf>>;
+    try {
+      result = await previewOf(source, 9);
+    } finally {
+      Object.defineProperty(CallStack.prototype, "elements", descriptor);
+    }
     expect(result.errors).toEqual([]);
     expect(result.text).toContain("Value 4000.");
-    expect(result.ms).toBeLessThan(20_000);
+    expect(result.advancesUsed).toBeLessThan(100_000);
+    expect(elementReads).toBeLessThan(1_000_000);
   }, 180_000);
 });

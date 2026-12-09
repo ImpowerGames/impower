@@ -18,6 +18,8 @@ Copy a neighboring passing test's imports and fixture syntax. Compiler tests liv
 
 Assert the ticket's behavior rather than patch shape. A file already failing wholesale is not a reproduction; compare its original failure set on the base. If a fixing task needs a package with no harness, read [package setup](references/setup.md) before creating one. A filing task uses a script or driver probe instead.
 
+Assert elapsed wall-clock time only as a hang guard whose limit is at least 100 times the measured passing cost. Measure speed targets in the pull request that meets them and guard them afterwards with a count of the work. Decide scaling growth by counted work, or for work inside a regex engine by interleaved paired samples taken so that a load spike during one sample cannot cross the bound.
+
 ## Resource gate
 
 In `node scripts/test-suite.mjs run <package-dir> <test-file> --wait <seconds>`, `<package-dir>` is a directory such as `packages/sparkdown`, containing a `package.json` file. `run` and `start` refuse invalid package directories before queue admission.
