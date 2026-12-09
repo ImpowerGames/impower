@@ -137,6 +137,47 @@ try {
   adjudicate(undirected3.report);
   pull.checks = [ownRun("FAILURE")];
   assert.ok(evidence().blockers.some((b) => /CI failed on/.test(b)));
+  {
+    const redSha = "d".repeat(40), redUrl = "https://github.com/acme/widgets/actions/runs/77";
+    const redRun = { id: 77, headSha: redSha, status: "completed", conclusion: "failure", createdAt: "2026-12-02T10:00:00Z", url: redUrl };
+    const redJobs = [{ name: "packages (spark-engine)", conclusion: "failure" }, { name: "test-suite", conclusion: "failure" }, { name: "hook-tests", conclusion: "success" }];
+    const after = "2026-12-02T10:30:00Z", before = "2026-12-02T09:30:00Z";
+    const job = (name, state, runCreatedAt) => ownRun(state, { name, runCreatedAt, startedAt: runCreatedAt });
+    const inherited = (when) => [job("packages (spark-engine)", "FAILURE", when), job("test-suite", "FAILURE", when)];
+    const ciBlockers = (ev) => ev.blockers.filter((b) => /CI failed on/.test(b)).map((b) => b.replace(/^CI failed on [0-9a-f]{40}: /, ""));
+    client.mainRuns = () => [redRun];
+    client.mainRunJobs = () => redJobs;
+    pull.checks = [...inherited(after), job("packages (sparkdown)", "SUCCESS", after)];
+    let m = evidence();
+    assert.deepEqual([m.blockers, m.due, m.mainFailures], [[], true, { run: 77, head: redSha, url: redUrl, checks: ["packages (spark-engine)", "test-suite"] }], "jobs main's red push run also failed, on a run created after it, hold no checkpoint and are named as main's own");
+    assert.deepEqual(m.checks.filter((x) => x.result === "failed").map((x) => x.name), ["packages (spark-engine)", "test-suite"], "main's own failures are still reported as failed checks");
+    const extended = structuredClone(record());
+    const extension = rc.decide(extended, { ticket: 42, kind: "extend", assessment: assess({ limit: 4, limitReason: "x" }), evidence: m });
+    assert.match(extension.body, /- CI on the head: packages \(spark-engine\) failed, test-suite failed, packages \(sparkdown\) passed\. Main's own failures, which hold no checkpoint: packages \(spark-engine\), test-suite, the jobs main's push run 77 failed at `d{9}` before this head's run was created \(https:\/\/github\.com\/acme\/widgets\/actions\/runs\/77\)\./, "the published decision says which failed checks are main's own and where main failed them");
+    assert.deepEqual(extended.tickets[42].checkpoints.at(-1).mainFailures, m.mainFailures, "the recorded decision keeps them");
+    assert.throws(() => rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", assessment: assess({ verification: ["x"] }), inspected: m.range.diffSha256, evidence: m }), /Every CI check on [0-9a-f]{40} must have passed: packages \(spark-engine\) failed, test-suite failed; a failure that is main's own clears once main's run is green and the writer has merged main/, "an acceptance still needs every check passed, main's own failures included");
+    pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
+    m = evidence();
+    assert.deepEqual([ciBlockers(m), m.due, m.mainFailures.checks], [["packages (sparkdown) FAILURE"], false, ["packages (spark-engine)", "test-suite"]], "a failed job main's run passed is the head's own failure and holds the checkpoint by itself");
+    pull.checks = [job("packages (spark-engine)", "CANCELLED", after), job("test-suite", "FAILURE", after)];
+    m = evidence();
+    assert.deepEqual([m.mainFailures.checks, ciBlockers(m)], [["test-suite"], ["packages (spark-engine) CANCELLED"]], "a job cancelled on the head shows nothing about main's failure and stays the head's own");
+    pull.checks = inherited(before);
+    m = evidence();
+    assert.deepEqual([m.mainFailures, ciBlockers(m)], [null, ["packages (spark-engine) FAILURE, test-suite FAILURE"]], "a run created before main's red commit landed did not test it, so its failures are the head's own");
+    pull.checks = inherited(undefined);
+    assert.equal(evidence().mainFailures, null, "a run whose creation time was not read is not taken for one that tested main's red commit");
+    pull.checks = inherited(after);
+    client.mainRunJobs = () => { throw new Error("HTTP 502"); };
+    assert.equal(evidence().mainFailures, null, "unread jobs of main's red run name no failure as main's own");
+    client.mainRunJobs = () => redJobs;
+    client.mainRuns = () => [{ ...redRun, id: 78, conclusion: "success", createdAt: "2026-12-02T11:00:00Z" }, redRun];
+    m = evidence();
+    assert.deepEqual([m.mainFailures, ciBlockers(m)], [null, ["packages (spark-engine) FAILURE, test-suite FAILURE"]], "once main is green the same failed checks hold the checkpoint until a run of the head replaces them");
+    delete client.mainRuns;
+    delete client.mainRunJobs;
+    assert.equal(evidence().mainFailures, null, "evidence gathered without main's runs names none");
+  }
   pull.checks = [ownRun("IN_PROGRESS")];
   e = evidence();
   assert.deepEqual(e.blockers, []);
@@ -268,7 +309,12 @@ try {
   assert.deepEqual(classifyChecks([{ name: "lint", workflow: "Other", state: "SUCCESS", startedAt: "2026-12-02T11:00:00Z" }, { name: "lint", workflow: "Other", state: "SKIPPED", startedAt: "2026-12-02T12:00:00Z" }], []).map((x) => x.result), ["skipped"], "only Test Suite checks keep an executed run over a later skipped one");
   let readable;
   assert.doesNotThrow(() => { readable = suiteRunsOf([{ workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/1/job/1" }, { workflowName: "Test Suite", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }], (id) => { if (id === 1) throw new Error("HTTP 404: Not Found"); return { event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; }); }, "reading the runs survives one that can no longer be read");
-  assert.deepEqual([readable.get(1), readable.get(2)], [{ unread: true, event: null, head: null, path: null, prs: [] }, { unread: false, event: "pull_request", head: "h", path: ".github/workflows/test-suite.yml", prs: [500] }], "a run that can no longer be read, such as a deleted one, is marked unread and never aborts the read of the others");
+  assert.deepEqual([readable.get(1), readable.get(2)], [{ unread: true, event: null, head: null, path: null, createdAt: null, prs: [] }, { unread: false, event: "pull_request", head: "h", path: ".github/workflows/test-suite.yml", createdAt: null, prs: [500] }], "a run that can no longer be read, such as a deleted one, is marked unread and never aborts the read of the others");
+  {
+    const timed = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "FAILURE", detailsUrl: "https://github.com/o/r/actions/runs/4/job/4" }, { name: "lint", workflowName: "Other", conclusion: "SUCCESS", detailsUrl: "https://github.com/o/r/actions/runs/5/job/5" }];
+    const read = rollupChecks(timed, suiteRunsOf(timed, () => ({ event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", created_at: "2026-12-02T10:30:00Z", pull_requests: [{ number: 500 }] })));
+    assert.deepEqual([read[0].runCreatedAt, "runCreatedAt" in read[1]], ["2026-12-02T10:30:00Z", false], "a Test Suite check carries the time its run was created, and no other check does");
+  }
   const rollup = [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", startedAt: "2026-12-02T11:00:00Z", detailsUrl: "https://github.com/o/r/actions/runs/2/job/2" }, { name: "test-suite", workflowName: "Test Suite", conclusion: "FAILURE", startedAt: "2026-12-02T12:00:00Z", detailsUrl: "https://github.com/o/r/actions/runs/3/job/3" }];
   const runReader = (failing) => (id) => { if (id === failing) throw new Error("HTTP 503: Service Unavailable"); return { event: "pull_request", head_sha: pull.head, path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }; };
   assert.equal(suiteGate(rollupChecks(rollup, suiteRunsOf(rollup, runReader(null))), { pr: 500, head: pull.head }).result, "failed", "with every run readable the newer failure stands");
@@ -753,9 +799,9 @@ try {
     rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: ghRun }).comments(500, 42);
     assert.deepEqual(calls, ["gh pr view 500 --repo acme/widgets --json state,isDraft,headRefOid,headRefName,statusCheckRollup", `gh api --paginate --slurp repos/${INTERNAL}/issues/42/comments`, "gh api --paginate --slurp repos/acme/widgets/issues/500/comments"]);
     const runCalls = [];
-    const withRun = rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: (cmd, args) => { runCalls.push(args.join(" ")); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/42-thing", statusCheckRollup: [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/9/job/1" }] }) : JSON.stringify({ id: 9, event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", pull_requests: [{ number: 500 }] }); } }).pull(500);
+    const withRun = rc.checkpointClient({ repository: "acme/widgets" }, checkout, { run: (cmd, args) => { runCalls.push(args.join(" ")); return args[0] === "pr" ? JSON.stringify({ state: "OPEN", isDraft: false, headRefOid: "h", headRefName: "feat/42-thing", statusCheckRollup: [{ name: "test-suite", workflowName: "Test Suite", conclusion: "SUCCESS", detailsUrl: "https://github.com/acme/widgets/actions/runs/9/job/1" }] }) : JSON.stringify({ id: 9, event: "pull_request", head_sha: "h", path: ".github/workflows/test-suite.yml", created_at: "2026-12-09T00:40:00Z", pull_requests: [{ number: 500 }] }); } }).pull(500);
     assert.deepEqual(runCalls.slice(1), ["api repos/acme/widgets/actions/runs/9"], "the checkpoint client reads each Test Suite run by its id");
-    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, runUnread: false, event: "pull_request", runHead: "h", runPath: ".github/workflows/test-suite.yml", runPrs: [500] });
+    assert.deepEqual(withRun.checks[0], { name: "test-suite", workflow: "Test Suite", state: "SUCCESS", startedAt: null, completedAt: null, runUnread: false, event: "pull_request", runHead: "h", runPath: ".github/workflows/test-suite.yml", runCreatedAt: "2026-12-09T00:40:00Z", runPrs: [500] });
     assert.equal(rc.checkpointEvidence({ pr: 500, state: rc.roundState([]), pull: withRun, comments: [], git: {}, trusted: [] }).suiteGate.result, "passed");
     assert.equal(rc.postCommand(split, 500, 42, "body.md"), `gh issue comment 42 -R ${INTERNAL} --body-file body.md`);
     assert.equal(rc.postCommand({ repository: "acme/widgets" }, 500, 42, "body.md"), "gh pr comment 500 --body-file body.md", "with one repository the decision is posted on the PR, as before");
