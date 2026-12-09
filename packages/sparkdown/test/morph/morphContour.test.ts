@@ -86,12 +86,29 @@ describe("a spread contour", () => {
     expect(contourOverlapsItself(only(LOOP), true)).toBe(false);
   });
 
-  test("a detailed outline is checked in time for a frame: a 128-curve circle in well under one frame", () => {
+  test("a 128-curve circle flattens and sweeps in bounded work without overlapping itself", () => {
     const contour = only(`${circle(128)}Z`);
-    expect(contourOverlapsItself(contour, false)).toBe(false);
-    const start = performance.now();
-    for (let i = 0; i < 10; i++) contourOverlapsItself(contour, false);
-    expect((performance.now() - start) / 10).toBeLessThan(50);
+    const origHypot = Math.hypot;
+    const origSort = Array.prototype.sort;
+    let hypots = 0;
+    let sortedEdges = 0;
+    Math.hypot = (...args: number[]) => {
+      hypots++;
+      return origHypot(...args);
+    };
+    Array.prototype.sort = function (compareFn?: (a: unknown, b: unknown) => number) {
+      sortedEdges += this.length;
+      return origSort.call(this, compareFn);
+    };
+    try {
+      expect(contourOverlapsItself(contour, false)).toBe(false);
+    } finally {
+      Math.hypot = origHypot;
+      Array.prototype.sort = origSort;
+    }
+    expect(sortedEdges).toBeGreaterThan(128);
+    expect(sortedEdges).toBeLessThanOrEqual(1024);
+    expect(hypots).toBeLessThan(10_000);
   });
 
   test("an edge drawn out to the centre of a 2048-curve circle and back costs a few times the circle alone, not a scan of every edge per piece", () => {
