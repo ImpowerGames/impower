@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
+import { DestroyElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { SetThemeMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import { ShowingMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
@@ -121,6 +122,28 @@ describe("the player's prediction of what a beat changes (I-3260)", () => {
     page.ui._placeCursor.set(page.list, page.entry(10));
     const result = page.changes([MoveElementMessage.type.request({ element: "e19", before: null }) as IMessage, create("new", "list")]);
     expect(result?.changed.has(page.entry(11)), "the entry after the placement cursor").toBe(true);
+  });
+
+  test("an entry created where it already stands moves the next created entry past it", () => {
+    const page = makePage();
+    page.ui._elements.set("list", page.list);
+    page.ui._elements.set("e10", page.entry(10));
+    page.ui._placeCursor.set(page.list, page.entry(9));
+    const result = page.changes([create("e10", "list"), create("new", "list")]);
+    expect(result?.changed.has(page.entry(11)), "the entry the new one goes before").toBe(true);
+  });
+
+  test("a beat that creates, rewrites or removes a style element leaves its changes unknown", () => {
+    const page = makePage();
+    const sheet = document.createElement("style");
+    (sheet as any).__sdId = "sheet";
+    page.overlay.append(sheet);
+    const made = CreateElementMessage.type.request({ element: "other", parent: null, type: "style", name: "style", breakpoints: {} }) as IMessage;
+    const rewritten = UpdateElementMessage.type.request({ element: "sheet", content: { text: ".bubble { min-height: 90px; }" } } as any) as IMessage;
+    const removed = DestroyElementMessage.type.request({ element: "sheet" } as any) as IMessage;
+    expect(page.changes([made]), "created").toBeUndefined();
+    expect(page.changes([rewritten]), "rewritten").toBeUndefined();
+    expect(page.changes([removed]), "removed").toBeUndefined();
   });
 
   test("predicting a beat's changes leaves the player's element lookup as it was", () => {

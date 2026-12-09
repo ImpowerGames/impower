@@ -1926,9 +1926,16 @@ export default class UIManager extends Manager {
           p.attributes != undefined ||
           Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
         ) {
-          add(peek(p.element));
+          const element = peek(p.element);
+          if (element?.tagName === "STYLE") {
+            return undefined;
+          }
+          add(element);
         }
       } else if (CreateElementMessage.type.isRequest(msg)) {
+        if (String(p.type).toLowerCase() === "style") {
+          return undefined;
+        }
         const existing = p.element ? this._elements.get(p.element) : undefined;
         add(existing);
         if (p.element && !existing) {
@@ -1941,15 +1948,20 @@ export default class UIManager extends Manager {
             : points.has(parent)
               ? points.get(parent)!
               : (this._placeCursor.get(parent)?.nextElementSibling ?? (this._placeCursor.has(parent) ? null : parent.firstElementChild));
-          if (!existing || existing.parentElement !== parent || existing.nextElementSibling !== at) {
+          const placed = existing?.parentElement === parent && (p.before ? existing.nextElementSibling === at : existing === at);
+          if (!placed) {
             insert(parent, at);
             points.set(parent, at);
           } else {
-            points.set(parent, existing.nextElementSibling);
+            points.set(parent, existing!.nextElementSibling);
           }
         }
       } else if (DestroyElementMessage.type.isRequest(msg)) {
-        add(peek(p.element));
+        const element = peek(p.element);
+        if (element?.tagName === "STYLE") {
+          return undefined;
+        }
+        add(element);
       } else if (MoveElementMessage.type.isRequest(msg)) {
         const element = peek(p.element);
         add(element);

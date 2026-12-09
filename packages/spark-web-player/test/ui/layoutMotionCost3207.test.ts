@@ -447,3 +447,51 @@ test("a beat that changes the list drops the layout timings recorded for its ent
     await page.close();
   }
 }, 60_000);
+
+test("a row of entries whose length changes in the beat slides an entry into view from where it was", async () => {
+  const page = await open();
+  try {
+    const result = await page.evaluate(() => {
+      const w = window as any;
+      const extra = document.createElement("style");
+      extra.textContent =
+        ".rail { width: 240px; overflow-x: auto; } .row { display: inline-flex; } .item { flex: 0 0 60px; height: 40px; transition-property: layout; transition-duration: 0.38s; transition-timing-function: linear; }";
+      document.head.append(extra);
+      const rail = document.createElement("div");
+      rail.className = "rail";
+      const row = document.createElement("div");
+      row.className = "row";
+      for (let n = 0; n < 20; n += 1) {
+        const item = document.createElement("div");
+        item.className = "item";
+        row.append(item);
+      }
+      rail.append(row);
+      document.getElementById("root")!.replaceChildren(rail);
+      rail.scrollLeft = rail.scrollWidth;
+      const items = Array.from(row.children) as HTMLElement[];
+      const entering = items[15]!;
+      const before = entering.getBoundingClientRect().left;
+      const motion = new w.LayoutMotion();
+      const boxes = motion.measure(document.getElementById("root"), () => true, undefined, { changed: new Set([items[19]]) });
+      items[19]!.remove();
+      rail.scrollLeft = rail.scrollWidth;
+      const after = entering.getBoundingClientRect().left;
+      motion.play(boxes);
+      for (const animation of document.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      for (const callback of w.frames.splice(0)) {
+        callback(performance.now());
+      }
+      const view = rail.getBoundingClientRect();
+      return { before, after, start: entering.getBoundingClientRect().left, viewLeft: view.left };
+    });
+    expect(result.before, "item 15 starts left of the view").toBeLessThan(result.viewLeft);
+    expect(result.after, "the beat brings item 15 into view").toBeGreaterThanOrEqual(result.viewLeft);
+    expect(Math.abs(result.start - result.before), `item 15 starts at ${result.start} against ${result.before}`).toBeLessThan(0.6);
+  } finally {
+    await page.close();
+  }
+}, 60_000);

@@ -314,6 +314,7 @@ interface Shelf {
   before: LayoutBox;
   timing?: LayoutTiming;
   grouped: boolean;
+  cross: "width" | "height";
   seen: Map<HTMLElement, LayoutBox>;
   placeless?: (el: HTMLElement) => boolean;
 }
@@ -430,9 +431,24 @@ const viewOf = (list: HTMLElement, view: Window & typeof globalThis): Edges => {
   return edges;
 };
 
+const ENDPOINT_TRIES = 8;
+
+const shown = (still: HTMLElement[], from: number, step: number): DOMRect | undefined => {
+  for (let i = from, tries = 0; i >= 0 && i < still.length && tries < ENDPOINT_TRIES; i += step, tries += 1) {
+    const rect = still[i]!.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      return rect;
+    }
+  }
+  return undefined;
+};
+
 const nearest = (still: HTMLElement[], window: Edges, from: number): number => {
-  const first = still[0]!.getBoundingClientRect();
-  const last = still[still.length - 1]!.getBoundingClientRect();
+  const first = shown(still, 0, 1);
+  const last = shown(still, still.length - 1, -1);
+  if (!first || !last) {
+    return from;
+  }
   const dx = last.left - first.left;
   const dy = last.top - first.top;
   if (dx === 0 && dy === 0) {
@@ -756,6 +772,7 @@ export default class LayoutMotion {
     }
     const block = BLOCK_FLOW.test(style.display ?? "");
     const grouped = drawsNothing(style) && !clipsX(style) && !clipsY(style);
+    const cross = !block && !(style.flexDirection ?? "").startsWith("column") ? "height" : "width";
     const touched = new Set<Element>();
     for (const el of [...changes.changed, ...this._motions.keys()]) {
       const child = el !== list && list.contains(el) ? childWithin(list, el) : undefined;
@@ -803,7 +820,7 @@ export default class LayoutMotion {
             }
           }
         }
-        return { list, still, reference: still[i]!, before, timing, grouped, seen, placeless };
+        return { list, still, reference: still[i]!, before, timing, grouped, cross, seen, placeless };
       }
     }
     return undefined;
@@ -838,7 +855,7 @@ export default class LayoutMotion {
     const resume = this.suspend();
     try {
       for (const shelf of this._shelves.get(boxes) ?? []) {
-        const { list, still, reference, before, timing, grouped, seen, placeless } = shelf;
+        const { list, still, reference, before, timing, grouped, cross, seen, placeless } = shelf;
         const view = list.ownerDocument.defaultView;
         if (!timing || !view || !list.isConnected) {
           continue;
@@ -862,7 +879,7 @@ export default class LayoutMotion {
           !was ||
           !now ||
           !to ||
-          differs(was.width, now.width) ||
+          differs(was[cross], now[cross]) ||
           changedInsets(was, now).length > 0 ||
           !sameSize(before, to)
         ) {
