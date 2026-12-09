@@ -609,9 +609,11 @@ export class GamePlayerController {
           else if (this._inspectorFollowsCursor) this.followInspectorCaret(point);
         },
         change: (state) => {
+          if (!state && this._inspectorPreview && this._inspectorPreview.type !== type) return;
           if (state) this.cancelLanding();
           if (state) this._inspectorPreview = { type, state, inspector, Panel: registration.Panel };
-          else if (this._inspectorPreview?.type === type) this._inspectorPreview = undefined;
+          else this._inspectorPreview = undefined;
+          if (state) this._inspectors.shown(type);
           options.onInspectorPreview?.(this._inspectorPreview ?? null);
           const showing = this._inspectorPreview?.type;
           if (this._inspectorShowing !== showing) {

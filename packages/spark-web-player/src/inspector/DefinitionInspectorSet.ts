@@ -24,10 +24,16 @@ export class DefinitionInspectorSet {
     return [...this.inspectors.values()];
   }
 
-  private clearOthers(type: string) {
+  private releaseOthers(type: string, retireBefore?: number) {
     for (const [other, inspector] of this.inspectors) {
-      if (other !== type && inspector.showing) inspector.clear();
+      if (other === type) continue;
+      if (retireBefore != null) inspector.retireCommandsBefore(retireBefore);
+      inspector.release();
     }
+  }
+
+  shown(type: string) {
+    this.releaseOthers(type);
   }
 
   get showing() {
@@ -59,8 +65,8 @@ export class DefinitionInspectorSet {
     if (explicit && point) {
       const inspector = type == null ? undefined : this.inspectors.get(type);
       if (!inspector || type == null) return { result: undefined };
-      const result = await inspector.select(point, true, (admitted) => {
-        this.clearOthers(type);
+      const result = await inspector.select(point, true, (admitted, sequence) => {
+        this.releaseOthers(type, sequence);
         admit?.(admitted);
       });
       return { type, result };
@@ -69,15 +75,20 @@ export class DefinitionInspectorSet {
       this.clear();
       return { result: false };
     }
+    let deferred: { type: string; result: DefinitionSelectionResult } | undefined;
     for (const [claim, inspector] of this.inspectors) {
       const result = await inspector.select(point, false, admit);
       if (result === undefined) return { type: claim, result };
-      if (result !== false) {
-        this.clearOthers(claim);
-        return { type: claim, result };
+      if (result === false) continue;
+      if (typeof result === "object" && !result.showing) {
+        deferred ??= { type: claim, result };
+        continue;
       }
+      this.releaseOthers(claim, Number.POSITIVE_INFINITY);
+      return { type: claim, result };
     }
-    return { result: false };
+    if (deferred) this.releaseOthers(deferred.type, Number.POSITIVE_INFINITY);
+    return deferred ?? { result: false };
   }
 
   async compiled(scripts: Readonly<Record<string, number>>, sources?: Readonly<Record<string, number>>) {

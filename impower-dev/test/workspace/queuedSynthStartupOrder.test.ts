@@ -58,7 +58,7 @@ it("sends buffered document changes before an Edit Synth relying on their revisi
     host.querySelector("iframe")!.dispatchEvent(new Event("load"));
     await vi.waitFor(() => expect(f.release).toBeDefined(), { timeout: 12000 });
     expect(f.snapshot[0].version).toBe(1);
-    const point = { uri, line: 1, sourceVersion: 1 };
+    const point = { type: "synth", uri, line: 1, sourceVersion: 1 };
     await act(async () => { requestDefinitionPreview(point); });
     const at = { line: 3, character: 0 };
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({

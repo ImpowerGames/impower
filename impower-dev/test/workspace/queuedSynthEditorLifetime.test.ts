@@ -34,7 +34,7 @@ it("drops a queued point once the script editor switches away from its script or
     languageServerInitializeParams: {} as never, languageServerInitializeResult: { capabilities: {} } as never,
   }), id: "queued-synth" });
   const changed = (uri: string) => sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ type: 2, uri }] }));
-  const a = { uri: "file:///project/voices.sd", sourceVersion: 1, line: 0 };
+  const a = { type: "synth", uri: "file:///project/voices.sd", sourceVersion: 1, line: 0 };
   const b = { ...a, uri: "file:///project/songs.sd" };
   let disposed = false;
   try {

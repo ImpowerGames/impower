@@ -15,6 +15,8 @@ const LANDING_TIMEOUT_MS = 15_000;
 
 const AUDITION_WAIT_MS = 2_000;
 
+let commandSequence = 0;
+
 type DefinitionOwner = Pick<DefinitionTarget, "uri" | "name" | "parent">;
 
 const ownerOf = ({ uri, name, parent }: DefinitionOwner): DefinitionOwner => ({ uri, name, parent });
@@ -145,9 +147,12 @@ interface DefinitionCommand extends DefinitionCommandView {
   interrupted: boolean;
   progress: Promise<void>;
   wake: () => void;
-  readonly admit?: (point: DefinitionPreviewPoint) => void;
+  readonly sequence: number;
+  readonly admit?: DefinitionAdmit;
   readonly settle: (result: DefinitionSelectionResult) => void;
 }
+
+export type DefinitionAdmit = (point: DefinitionPreviewPoint, sequence?: number) => void;
 
 export interface DefinitionPreviewHost<T extends DefinitionTarget, S> {
   lookup(point: DefinitionPreviewPoint): Promise<DefinitionLookupResult<T>>;
@@ -596,7 +601,7 @@ export class DefinitionPreviewController<
     return points;
   }
 
-  async select(point: DefinitionPreviewPoint | undefined, explicit = false, admit?: (point: DefinitionPreviewPoint) => void): Promise<DefinitionSelectionResult> {
+  async select(point: DefinitionPreviewPoint | undefined, explicit = false, admit?: DefinitionAdmit): Promise<DefinitionSelectionResult> {
     if (explicit && point && point !== this.point) {
       if (!this.host.eligible()) return;
       return new Promise<DefinitionSelectionResult>((settle) => {
@@ -604,6 +609,7 @@ export class DefinitionPreviewController<
         const ahead = point.sourceVersion != null && known != null && point.sourceVersion > known;
         const command: DefinitionCommand = {
           point,
+          sequence: ++commandSequence,
           generation: this.host.sourceGeneration?.(point.uri),
           verified: point.sourceVersion == null || point.sourceVersion === known || ahead,
           state: "pending",
@@ -719,7 +725,8 @@ export class DefinitionPreviewController<
     this.shownGeneration = command.generation;
     this.admitting.add(command);
     try {
-      command.settle(await this.display(command.point, true, result, command.admit));
+      const admit = command.admit;
+      command.settle(await this.display(command.point, true, result, admit && ((admitted) => admit(admitted, command.sequence))));
     } finally {
       this.admitting.delete(command);
       this.touch(command);
@@ -738,11 +745,29 @@ export class DefinitionPreviewController<
     for (const command of [...this.pendingCommands]) this.end(command, "retired");
   }
 
+  retireCommandsBefore(sequence: number) {
+    for (const command of [...this.pendingCommands]) {
+      if (command.sequence < sequence) this.end(command, "retired");
+    }
+  }
+
+  release() {
+    ++this.request;
+    this.point = undefined;
+    this.explicit = false;
+    this.explicitTarget = undefined;
+    this.replacingTarget = false;
+    this.interrupted = false;
+    this.forgetOutput();
+    this.cancelOutput(false);
+    if (this.state) this.show(null);
+  }
+
   private async display(
     point: DefinitionPreviewPoint | undefined,
     explicit: boolean,
     admitted: DefinitionLookupResult<T>,
-    admit?: (point: DefinitionPreviewPoint) => void,
+    admit?: DefinitionAdmit,
     retarget = false,
   ): Promise<DefinitionSelectionResult> {
     if (point) admit?.(point);

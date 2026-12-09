@@ -353,21 +353,21 @@ export const takeRequestedDefinitionPreviews = () => {
   return currentQueuedDefinitionPoints(requested, definitionSourceGenerations);
 };
 
-const openSynthSources = new Set<string>();
+const openDefinitionSources = new Set<string>();
 
 const deletedChange: number = 3 satisfies typeof FileChangeType.Deleted;
 
-export const advanceRequestedSynthPreviews = (message: unknown) => {
+export const advanceRequestedDefinitionPreviews = (message: unknown) => {
   if (DidOpenTextDocumentMessage.type.isNotification(message)) {
-    openSynthSources.add(message.params.textDocument.uri);
+    openDefinitionSources.add(message.params.textDocument.uri);
     return;
   }
   if (DidCloseTextDocumentMessage.type.isNotification(message)) {
-    openSynthSources.delete(message.params.textDocument.uri);
+    openDefinitionSources.delete(message.params.textDocument.uri);
     definitionSourceGenerations.replace(message.params.textDocument.uri);
     return;
   }
-  const closed = (uri: string) => !openSynthSources.has(uri);
+  const closed = (uri: string) => !openDefinitionSources.has(uri);
   const replaced = DidDeleteFilesMessage.type.isNotification(message)
     ? message.params.files.map(({ uri }) => uri)
     : DidCreateFilesMessage.type.isNotification(message)
@@ -387,7 +387,7 @@ export const advanceRequestedSynthPreviews = (message: unknown) => {
 
 if (typeof window !== "undefined") {
   window.addEventListener(MessageProtocol.event, (event) => {
-    if (event instanceof CustomEvent) advanceRequestedSynthPreviews(event.detail);
+    if (event instanceof CustomEvent) advanceRequestedDefinitionPreviews(event.detail);
   });
 }
 

@@ -11,7 +11,7 @@ import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdow
 import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
 import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import type { ComponentType } from "preact";
-import type { DefinitionSelectionResult } from "./DefinitionPreviewController";
+import type { DefinitionAdmit, DefinitionSelectionResult } from "./DefinitionPreviewController";
 import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./resolveDefinitionAt";
 
 export interface DefinitionInspector {
@@ -21,8 +21,10 @@ export interface DefinitionInspector {
   select(
     point: DefinitionPreviewPoint | undefined,
     explicit?: boolean,
-    admit?: (point: DefinitionPreviewPoint) => void,
+    admit?: DefinitionAdmit,
   ): Promise<DefinitionSelectionResult>;
+  retireCommandsBefore(sequence: number): void;
+  release(): void;
   compiled(scripts: Readonly<Record<string, number>>, sources?: Readonly<Record<string, number>>): Promise<void>;
   invalidate(uri?: string, changes?: readonly SparkdownDocumentContentChangeEvent[], version?: number): boolean;
   move(point: DefinitionPreviewPoint, edited?: boolean): void;

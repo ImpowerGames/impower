@@ -35,7 +35,7 @@ vi.mock("@impower/jsonrpc/src/browser/classes/Port1MessageConnection", () => ({
 }));
 
 const uri = "file://a/voices.sd";
-const point = { uri, line: 1, sourceVersion: 1 };
+const point = { type: "synth", uri, line: 1, sourceVersion: 1 };
 const edits = () => f.wire.filter(m => m.method === "preview/editDefinition").map(m => [m.connection, m.params]);
 async function setup() {
   const { default: PreviewGame } = await import("../../src/modules/spark-editor/components/preview-game/PreviewGame");
@@ -78,14 +78,14 @@ it("delivers the new mount's command to that mount when the first initialize rep
 
 it("forgets only the deleted script when its URI is reused before the preview's first initialization", async () => {
   const s = await setup();
-  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const kept = { type: "synth", uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
   try {
     s.requestDefinitionPreview(point);
     s.requestDefinitionPreview(kept);
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Deleted }] }));
     f.files[uri] = { uri, text: "define oboe as synth with\n  volume = 1\nend\n", version: 1 };
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Created }] }));
-    const oboe = { uri, line: 0, sourceVersion: 1 };
+    const oboe = { type: "synth", uri, line: 0, sourceVersion: 1 };
     s.requestDefinitionPreview(oboe);
     await s.mount(0);
     f.replies[0]!();
@@ -97,8 +97,8 @@ it("forgets only the deleted script when its URI is reused before the preview's 
 it("keeps a queued point through a save of its open script and drops it once the script is closed or replaced while closed", async () => {
   const s = await setup();
   const voices = "file://a/voices.sd";
-  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
-  const queued = { uri: voices, line: 1, sourceVersion: 1 };
+  const kept = { type: "synth", uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const queued = { type: "synth", uri: voices, line: 1, sourceVersion: 1 };
   const changed = () => sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri: voices, type: FileChangeType.Changed }] }));
   try {
     sendProtocolMessage(DidOpenTextDocumentMessage.type.notification({ textDocument: { uri: voices, text: "", languageId: "sparkdown", version: 1 } }));
@@ -119,12 +119,12 @@ it("keeps a queued point through a save of its open script and drops it once the
 it("forgets a renamed script's queued command and delivers one made in the renamed script", async () => {
   const s = await setup();
   const renamed = "file://a/renamed.sd";
-  const kept = { uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
+  const kept = { type: "synth", uri: "file://a/other.sd", line: 0, sourceVersion: 1 };
   try {
     s.requestDefinitionPreview(point);
     s.requestDefinitionPreview(kept);
     sendProtocolMessage(DidRenameFilesMessage.type.notification({ files: [{ oldUri: uri, newUri: renamed }] }));
-    const moved = { uri: renamed, line: 1, sourceVersion: 1 };
+    const moved = { type: "synth", uri: renamed, line: 1, sourceVersion: 1 };
     s.requestDefinitionPreview(moved);
     await s.mount(0);
     f.replies[0]!();

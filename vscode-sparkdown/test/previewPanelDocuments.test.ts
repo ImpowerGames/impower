@@ -147,7 +147,7 @@ describe("the Game Preview panel", () => {
     const { Position, Range } = await import("./fakeVscode");
     const original = "define coin as synth with\nend\nscene start\n  The light is on.\nend\n";
     const source = document("file:///project/voice.sd", original, 1);
-    const selection = { uri: source.uri.toString(), line: 0 };
+    const selection = { type: "synth", uri: source.uri.toString(), line: 0 };
     manager._connected = true;
     manager._panel.visible = false;
     manager._panel.reveal = vi.fn();
@@ -219,7 +219,7 @@ describe("the Game Preview panel", () => {
       await manager.connectAndInitializeWebview(document);
     };
     try {
-      const open = manager.showPanel({}, closed, { uri, line: selected.line, sourceVersion: 1 });
+      const open = manager.showPanel({}, closed, { type: "synth", uri, line: selected.line, sourceVersion: 1 });
       if (edit !== "none") {
         const at = edit === "later dialogue" ? dialogue : selected;
         const revised = document(uri, initialText.replace(
@@ -241,7 +241,7 @@ describe("the Game Preview panel", () => {
         method: "preview/configureInspector", params: expect.objectContaining({ followsCursor: false }),
       }));
       const edits = posted.slice(openIndex + 1).filter(m => m.method === "preview/editDefinition");
-      expect(edits.map(m => m.params)).toEqual(edit === "selected line" ? [] : [{ uri, line: selected.line, sourceVersion: version }]);
+      expect(edits.map(m => m.params)).toEqual(edit === "selected line" ? [] : [{ type: "synth", uri, line: selected.line, sourceVersion: version }]);
     } finally {
       finish();
       configuration.mockRestore();
@@ -276,9 +276,9 @@ describe("the Game Preview panel", () => {
       await manager.connectAndInitializeWebview(source);
     };
     const queued = [
-      { uri, line: 1, sourceVersion: 1 },
-      { uri: other.uri.toString(), line: 0, sourceVersion: 1 },
-      { uri, line: 4, sourceVersion: 1 },
+      { type: "synth", uri, line: 1, sourceVersion: 1 },
+      { type: "synth", uri: other.uri.toString(), line: 0, sourceVersion: 1 },
+      { type: "synth", uri, line: 4, sourceVersion: 1 },
     ];
     try {
       const open = manager.showPanel({}, voices, queued[0]);
@@ -329,7 +329,7 @@ describe("the Game Preview panel", () => {
     };
     const command = (document: typeof one) => {
       state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
-      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+      return manager.showPanel({}, document, { type: "synth", uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
     };
     try {
       const open = command(one);
@@ -342,8 +342,8 @@ describe("the Game Preview panel", () => {
       finish();
       await open;
       const edits = posted.filter(m => m.method === "preview/editDefinition").map(m => m.params);
-      const first = { uri: one.uri.toString(), line: 1, sourceVersion: 1 };
-      expect(edits).toEqual(second === "kept" ? [first, { uri: two.uri.toString(), line: 1, sourceVersion: 1 }] : [first]);
+      const first = { type: "synth", uri: one.uri.toString(), line: 1, sourceVersion: 1 };
+      expect(edits).toEqual(second === "kept" ? [first, { type: "synth", uri: two.uri.toString(), line: 1, sourceVersion: 1 }] : [first]);
     } finally {
       finish();
       configuration.mockRestore();
@@ -386,7 +386,7 @@ describe("the Game Preview panel", () => {
     };
     const command = (document: typeof one) => {
       state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
-      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+      return manager.showPanel({}, document, { type: "synth", uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
     };
     const uri = { toString: () => one.uri.toString() };
     try {
@@ -399,7 +399,7 @@ describe("the Game Preview panel", () => {
       finish();
       await open;
       const edits = posted.filter(m => m.method === "preview/editDefinition").map(m => m.params);
-      const point = (document: typeof one) => ({ uri: document.uri.toString(), line: 1, sourceVersion: 1 });
+      const point = (document: typeof one) => ({ type: "synth", uri: document.uri.toString(), line: 1, sourceVersion: 1 });
       expect(edits).toEqual(kept ? [point(one), point(two)] : [point(two)]);
     } finally {
       finish();
@@ -439,7 +439,7 @@ describe("the Game Preview panel", () => {
     };
     const command = (document: typeof one) => {
       state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
-      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+      return manager.showPanel({}, document, { type: "synth", uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
     };
     try {
       const open = command(one);
@@ -460,8 +460,8 @@ describe("the Game Preview panel", () => {
       await open;
       const edits = posted.filter(m => m.method === "preview/editDefinition").map(m => m.params);
       expect(edits).toEqual([
-        { uri: two.uri.toString(), line: 1, sourceVersion: 1 },
-        ...(replacement ? [{ uri: replacement.uri.toString(), line: 1, sourceVersion: 1 }] : []),
+        { type: "synth", uri: two.uri.toString(), line: 1, sourceVersion: 1 },
+        ...(replacement ? [{ type: "synth", uri: replacement.uri.toString(), line: 1, sourceVersion: 1 }] : []),
       ]);
     } finally {
       finish();

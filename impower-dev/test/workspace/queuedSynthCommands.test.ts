@@ -64,8 +64,8 @@ const { WorkspaceConstants } = await import("../../src/modules/spark-editor/work
 
 const voices = "file://a/voices.sd";
 const child = "file://a/child.sd";
-const bell = { uri: voices, line: 1, sourceVersion: 1 };
-const flute = { uri: child, line: 1, sourceVersion: 1 };
+const bell = { type: "synth", uri: voices, line: 1, sourceVersion: 1 };
+const flute = { type: "synth", uri: child, line: 1, sourceVersion: 1 };
 
 let host: HTMLDivElement | undefined;
 let win: InstanceType<typeof WorkspaceWindow> | undefined;
@@ -170,9 +170,9 @@ it.each([
   ["as a whole", [{ text: "define replaced as synth with\nend\n" }]],
 ])("advances its queued commands by the shared rule for an edit %s, through the store's own listener", (_name, contentChanges) => {
   const queued = [
-    { uri: voices, line: 1, sourceVersion: 1 },
-    { uri: child, line: 0, sourceVersion: 1 },
-    { uri: voices, line: 4, sourceVersion: 1 },
+    { type: "synth", uri: voices, line: 1, sourceVersion: 1 },
+    { type: "synth", uri: child, line: 0, sourceVersion: 1 },
+    { type: "synth", uri: voices, line: 4, sourceVersion: 1 },
   ];
   for (const point of queued) requestDefinitionPreview(point);
   const before = workspace.requestedDefinitionPreviews.peek();
