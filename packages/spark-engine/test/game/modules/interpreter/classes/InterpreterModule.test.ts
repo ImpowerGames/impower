@@ -265,6 +265,11 @@ describe("InterpreterModule text tags", () => {
       ]);
     });
 
+    it("ends a value's unclosed backtick at a line break inside the value", () => {
+      const result = render(`${scanned("`a\nb *c*")} end`);
+      expect(result.emphasized).toEqual([{ text: "c", emphasis: ["bold"] }]);
+    });
+
     it("leaves a slash and a dash in a value as text", () => {
       const result = render(`${scanned("and/or 2024-01-01 /a/ -b-")} end`);
       expect(result.text).toBe("and/or 2024-01-01 /a/ -b- end");

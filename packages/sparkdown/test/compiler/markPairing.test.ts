@@ -271,11 +271,25 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await readings("A *x \\ y* z")).toEqual(both("A [bold: x] \\ y* z"));
   });
 
-  test("a span closes before a line comment, a tag, an arrow and an alternator's bar", async () => {
+  test("a span closes before a line comment, a tag and an arrow", async () => {
     expect(await readings("A *a // comment")).toEqual(both("A [bold: a] // comment"));
     expect(await readings("A *a # tag")).toEqual(both("A [bold: a] # tag"));
     expect(await readings("A *a -> next")).toEqual(both("A [bold: a] -> next"));
-    expect(await readings("x .. |*a|b| .. y")).toEqual(both("x .. |[bold: a]|b| .. y"));
+  });
+
+  test("a bar or a `..` outside an alternator is text inside a span", async () => {
+    expect(await readings("Press *yes | no* to go.")).toEqual(both("Press [bold: yes | no] to go."));
+    expect(await readings("Press *a|b* now.")).toEqual(both("Press [bold: a|b] now."));
+    expect(await readings("Wait *one .. two* beats.")).toEqual(both("Wait [bold: one .. two] beats."));
+    expect(await choiceReadings("Choose *A | B* now")).toEqual(both("Choose [bold: A | B] now"));
+  });
+
+  test("a span in an alternator's arm closes before the arm's bar and the closing glue", async () => {
+    expect(await readings("x .. cycle|*a|b .. y")).toEqual(both("x .. cycle|[bold: a]|b .. y"));
+    expect(await readings("x .. cycle|a|*b c|d .. y")).toEqual(both("x .. cycle|a|[bold: b c]|d .. y"));
+    expect(await readings("x .. cycle|a|*b c .. y")).toEqual(both("x .. cycle|a|[bold: b c] .. y"));
+    expect(await readings("x .. cycle|/a b|c .. y")).toEqual(both("x .. cycle|[italic: a b]|c .. y"));
+    expect(await choiceReadings("Go .. cycle|*a|b .. now")).toEqual(both("Go .. cycle|[bold: a]|b .. now"));
   });
 
   test("a mark opens no span where nothing but whitespace or the span's end follows it", async () => {

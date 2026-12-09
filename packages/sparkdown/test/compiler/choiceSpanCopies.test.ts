@@ -94,3 +94,45 @@ describe("each choice region's span rules are the display span rules with the re
     },
   );
 });
+
+const ARM_SPANS = SPANS.filter((span) => span !== "Raw");
+
+const asArmDisplay = (value: unknown): unknown => {
+  if (typeof value === "string") {
+    if (value.startsWith("#Arm") && ARM_SPANS.includes(value.slice("#Arm".length))) {
+      return `#${value.slice("#Arm".length)}`;
+    }
+    return value.split("{{ARM_SPAN_END}}").join("{{SPAN_END}}");
+  }
+  if (Array.isArray(value)) return value.map(asArmDisplay);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, asArmDisplay(item)]));
+  }
+  return value;
+};
+
+describe("an alternator arm's span rules are the display span rules that also end at the arm's bar and closing glue", () => {
+  test.each(ARM_SPANS.map((span) => [`Arm${span}`, span] as const))("%s is %s ending at ARM_SPAN_END", (copy, span) => {
+    expect(repository[copy]).toBeDefined();
+    expect(asArmDisplay(repository[copy])).toEqual(repository[span]);
+  });
+
+  test("ArmInlineText reads text as InlineText does, with the arm's span copies", () => {
+    const display = includes("InlineText").flatMap((include) =>
+      include === "#Styling" ? includes("Styling") : include === "#Emphasis" ? includes("Emphasis") : [include],
+    );
+    expect(includes("ArmInlineText").map((include) => asArmDisplay(include))).toEqual(display);
+  });
+
+  test("ARM_SPAN_END ends a span where display text does, and at the arm's bar and closing glue", () => {
+    expect(variables["ARM_SPAN_END"]).toBe("(?:{{SPAN_END}}|{{WS}}*(?:[|]|{{ALTERNATOR_GLUE}}))");
+  });
+
+  test.each(["LuauSparkdownInlineGluedAlternatorArm", "LuauSparkdownAlternatorArm"])(
+    "%s reads its text through ArmInlineText",
+    (arm) => {
+      expect(includes(arm)).toContain("#ArmInlineText");
+      expect(includes(arm)).not.toContain("#InlineText");
+    },
+  );
+});

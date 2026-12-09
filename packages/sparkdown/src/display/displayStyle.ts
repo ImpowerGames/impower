@@ -1,4 +1,4 @@
-import { tagMarks } from "./shorthandTags";
+import { tagMark, tagMarks } from "./shorthandTags";
 
 const SCAN_OPEN_POINT = 0xe000;
 const SCAN_CLOSE_POINT = 0xe001;
@@ -119,18 +119,88 @@ export function writesNothing(text: string): boolean {
   return text.length > 0 && [...text].every((c) => c === SCAN_OPEN || c === SCAN_CLOSE);
 }
 
-const openTagEntry = (name: string) => `${TAG}${name}${TAG}`;
+type WrittenToken =
+  | { kind: "text"; text: string }
+  | { kind: "tag"; content: string }
+  | { kind: "raw"; mark: string }
+  | { kind: "rawClose" }
+  | { kind: "value"; brace: string };
 
-function writtenTag(content: string, open: string[]): string {
-  if (content.startsWith("/")) {
-    const entry = open.findLastIndex((opened) => opened.startsWith(openTagEntry(content.slice(1))));
-    const marks = entry >= 0 ? open.splice(entry, 1)[0]!.slice(content.length + 1) : "";
-    return marks || `<${content}>`;
+interface OpenEntry {
+  name: string;
+  marks: string;
+  raw?: boolean;
+  at?: number;
+  content?: string;
+}
+
+const WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+const tagName = (content: string) => /^[^\s=]*/.exec(content)![0].toLowerCase();
+
+const readEntry = (entry: string): OpenEntry => {
+  if (!entry.startsWith(TAG)) return { name: "", marks: entry, raw: true };
+  const end = entry.indexOf(TAG, 1);
+  return { name: entry.slice(1, end), marks: entry.slice(end + 1) };
+};
+
+const writeEntry = (entry: OpenEntry) => (entry.raw ? entry.marks : `${TAG}${entry.name}${TAG}${entry.marks}`);
+
+function writtenTokens(text: string, longest: number): WrittenToken[] {
+  const tokens: WrittenToken[] = [];
+  for (let i = 0; i < text.length; ) {
+    const c = text[i]!;
+    const tag = readTagCode(text, i);
+    if (tag) {
+      tokens.push({ kind: "tag", content: tag.content });
+      i = tag.next;
+      continue;
+    }
+    const opened = readSpanOpen(text, i, longest);
+    if (opened) {
+      tokens.push({ kind: "raw", mark: opened.mark });
+      i = opened.next;
+      continue;
+    }
+    if (c === SPAN_CLOSE) {
+      tokens.push({ kind: "rawClose" });
+    } else if (c === SCAN_OPEN || c === SCAN_CLOSE) {
+      tokens.push({ kind: "value", brace: c === SCAN_OPEN ? "{" : "}" });
+    } else if (!isStyleCode(c)) {
+      tokens.push({ kind: "text", text: c });
+    }
+    i++;
   }
-  const name = /^[^\s=]*/.exec(content)![0];
-  const shorthand = tagMarks(content);
-  open.push(openTagEntry(name) + (shorthand?.marks ?? ""));
-  return shorthand?.marks ?? `<${content}>`;
+  return tokens;
+}
+
+const PAIRED_MARK = null;
+
+function textBeside(tokens: WrittenToken[], from: number, step: 1 | -1, pair?: number): string | null | undefined {
+  const at = from + step;
+  if (at === pair) return PAIRED_MARK;
+  if (at < 0 || at >= tokens.length) return undefined;
+  const token = tokens[at]!;
+  if (token.kind === "text") return token.text;
+  if (token.kind === "value") return token.brace;
+  if (token.kind === "tag") return tagMark(tagName(token.content.replace(/^\//, ""))) ?? (step > 0 ? "<" : ">");
+  return "`";
+}
+
+function readsBackAsSpan(tokens: WrittenToken[], open: number, close: number | undefined, marks: string): boolean {
+  const mark = marks[0]!;
+  const outside = (character: string | null | undefined) =>
+    !character || !(WORD_CHARACTER.test(character) || character === mark || (mark === "-" && character === ">"));
+  const inside = (character: string | null | undefined) =>
+    character === undefined || (character !== PAIRED_MARK && !/\s/.test(character) && character !== mark);
+  const first = textBeside(tokens, open, 1, close);
+  return (
+    outside(textBeside(tokens, open, -1)) &&
+    inside(first) &&
+    !(mark === "-" && first === ">") &&
+    !(mark === "/" && first === "*") &&
+    (close === undefined || (inside(textBeside(tokens, close, -1, open)) && outside(textBeside(tokens, close, 1))))
+  );
 }
 
 export function writtenText(
@@ -139,31 +209,39 @@ export function writtenText(
   longest = Infinity,
 ): string {
   if (!STYLE_CODE.test(text)) return text;
-  let out = "";
-  for (let i = 0; i < text.length; ) {
-    const c = text[i]!;
-    const tag = readTagCode(text, i);
-    if (tag) {
-      out += writtenTag(tag.content, open);
-      i = tag.next;
-      continue;
+  const tokens = writtenTokens(text, longest);
+  const written = new Map<number, string>();
+  const entries = open.map(readEntry);
+  const settle = (entry: OpenEntry, close: number | undefined) => {
+    if (entry.at === undefined || !entry.marks) return;
+    const nested = entries.some((other) => other !== entry && !other.raw && other.marks[0] === entry.marks[0]);
+    if (nested || !readsBackAsSpan(tokens, entry.at, close, entry.marks)) entry.marks = "";
+    written.set(entry.at, entry.marks || `<${entry.content}>`);
+  };
+  tokens.forEach((token, at) => {
+    if (token.kind === "raw") {
+      entries.push({ name: "", marks: token.mark, raw: true });
+      written.set(at, token.mark);
+    } else if (token.kind === "rawClose") {
+      const span = entries.findLastIndex((entry) => entry.raw);
+      written.set(at, span >= 0 ? entries.splice(span, 1)[0]!.marks : "");
+    } else if (token.kind === "tag" && token.content.startsWith("/")) {
+      const name = tagName(token.content.slice(1));
+      const index = entries.findLastIndex((entry) => !entry.raw && entry.name === name);
+      const entry = index >= 0 ? entries[index] : undefined;
+      if (entry) settle(entry, at);
+      if (index >= 0) entries.splice(index, 1);
+      written.set(at, entry?.marks || `<${token.content}>`);
+    } else if (token.kind === "tag") {
+      const marks = tagMarks(token.content)?.marks ?? "";
+      entries.push({ name: tagName(token.content), marks, at, content: token.content });
+      if (!marks) written.set(at, `<${token.content}>`);
     }
-    const opened = readSpanOpen(text, i, longest);
-    if (opened) {
-      open.push(opened.mark);
-      out += opened.mark;
-      i = opened.next;
-      continue;
-    }
-    if (c === SPAN_CLOSE) {
-      const span = open.findLastIndex((entry) => !entry.startsWith(TAG));
-      out += span >= 0 ? open.splice(span, 1)[0]! : "";
-    } else if (!isStyleCode(c)) {
-      out += c;
-    }
-    i++;
-  }
-  return out;
+  });
+  for (const entry of entries) settle(entry, undefined);
+  open.length = 0;
+  for (const entry of entries) open.push(writeEntry({ name: entry.name, marks: entry.marks, raw: entry.raw }));
+  return tokens.map((token, at) => (token.kind === "text" ? token.text : token.kind === "value" ? "" : (written.get(at) ?? ""))).join("");
 }
 
 export function trimStyledBounds(

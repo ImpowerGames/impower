@@ -75,6 +75,8 @@ export const CORPUS: Case[] = [
   ...TAGS_AS_MARKS,
   ...LINE_BREAKS,
   action("The room is quiet."),
+  action("A <b> /* note */ bold after a comment."),
+  action("<align=center>One <align=left>Two</align></align> end."),
   action("A *word* here."),
   action("A **word** here."),
   action("A ***word*** here."),
@@ -223,7 +225,8 @@ const taggedStyles = (
         }
       }
     }
-    out.push(open.flatMap((entry) => (entry.style ? [entry.style] : [])));
+    const align = open.findLastIndex((entry) => entry.name === "align");
+    out.push(open.flatMap((entry, index) => (entry.style && (entry.name !== "align" || index === align) ? [entry.style] : [])));
   }
   return out;
 };

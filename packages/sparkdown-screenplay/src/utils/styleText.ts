@@ -1,7 +1,6 @@
 import {
   SCAN_CLOSE,
   SCAN_OPEN,
-  SPAN_CLOSE,
   isStyleCode,
   readSpanOpen,
   readTagCode,
@@ -46,7 +45,7 @@ const styleTemplate = (
   if (has("strike")) {
     template.strike = true;
   }
-  if (has("center")) {
+  if (looks.findLast((entry) => entry.name === "align")?.look === "center") {
     template.align = "center";
   }
   if (fromSource) {
@@ -62,7 +61,6 @@ export const styleText = (
 ): FormattedText[] => {
   const textChunks: FormattedText[] = [];
   const looks: { name: string; look: PrintedLook | undefined }[] = [];
-  const spans: string[] = [];
   let source = 0;
   const chars = text.replace("\t", "    ");
   const tab = text.indexOf("\t");
@@ -87,16 +85,13 @@ export const styleText = (
     }
     const opened = readSpanOpen(chars, i);
     if (opened) {
-      spans.push(opened.mark);
       i = opened.next;
       continue;
     }
     const char = chars[i]!;
     const position = placed?.[i];
     i += 1;
-    if (char === SPAN_CLOSE) {
-      spans.pop();
-    } else if (char === SCAN_OPEN) {
+    if (char === SCAN_OPEN) {
       source += 1;
       template = undefined;
     } else if (char === SCAN_CLOSE) {

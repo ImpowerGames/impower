@@ -3,7 +3,14 @@ import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-g
 import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/SparkdownNodeName";
 import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
 import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
-import { isStyleCode, trimStyled, trimStyledBounds } from "../../../sparkdown/src/display/displayStyle";
+import {
+  SCAN_OPEN,
+  hasStyleCodes,
+  isStyleCode,
+  stripStyleCodes,
+  trimStyled,
+  trimStyledBounds,
+} from "../../../sparkdown/src/display/displayStyle";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 import { MetadataTokenType } from "../types/ScreenplayTokenType";
@@ -94,6 +101,26 @@ const join = (...parts: Reading[]): Reading => {
   return parts.some((part) => part.at)
     ? { text, styled, at: { parts: parts.map(placedOf), length: styled.length } }
     : { text, styled };
+};
+
+const printsNothing = (line: string) => !line.includes(SCAN_OPEN) && stripStyleCodes(line).trim() === "";
+
+const withoutUnprintedCodes = (styled: string, at: number[] | undefined): { styled: string; at?: number[] } => {
+  const lines = styled.split("\n");
+  if (!lines.some((line) => hasStyleCodes(line) && printsNothing(line))) return at ? { styled, at } : { styled };
+  let kept = "";
+  const keptAt: number[] = [];
+  let index = 0;
+  lines.forEach((line, number) => {
+    const drop = printsNothing(line);
+    const end = index + line.length + (number < lines.length - 1 ? 1 : 0);
+    for (; index < end; index++) {
+      if (drop && isStyleCode(styled[index]!)) continue;
+      kept += styled[index]!;
+      if (at) keptAt.push(at[index]!);
+    }
+  });
+  return at ? { styled: kept, at: keptAt } : { styled: kept };
 };
 
 const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & { at?: number[] } =>
@@ -656,6 +683,13 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     }
     while (tokens.at(-1)?.tag === "separator") {
       tokens.pop();
+    }
+
+    for (const token of tokens) {
+      if (token.styled === undefined) continue;
+      const kept = withoutUnprintedCodes(token.styled, token.at);
+      token.styled = kept.styled;
+      if (kept.at) token.at = kept.at;
     }
 
     return tokens;

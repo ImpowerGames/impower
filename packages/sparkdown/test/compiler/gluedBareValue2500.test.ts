@@ -162,6 +162,22 @@ describe("a glued match or plural with a bare value is reported, asking for brac
     expect(bracketDiagnostics(text).map((d) => d.marked)).toEqual(["mood"]);
   });
 
+  test.each([
+    ["It is .. plural -1 | one=a | other=b .. today.", "-1"],
+    ["It is .. plural -n|one=a|other=b .. today.", "-n"],
+  ])("a negative value a dash opens a struck span at is reported as the value alone: %s", (line, marked) => {
+    expect(bracketDiagnostics(scene(line)).map((d) => d.marked)).toEqual([marked]);
+  });
+
+  test("a negative value in a choice is reported", () => {
+    const text = scene("choose", "  + Pick .. plural -1|one=a|other=b .. now", "    Done.", "end");
+    expect(bracketDiagnostics(text).map((d) => d.marked)).toEqual(["-1"]);
+  });
+
+  test("struck text of more than one word before a bar is prose, not a value", () => {
+    expect(bracketDiagnostics(scene("Wait .. match -a b | x .. now."))).toEqual([]);
+  });
+
   test("two bare sets on one line are each reported", () => {
     const line = "It is .. match mood|happy=a|other=b .. and .. plural n|one=x|other=y .. today.";
     expect(bracketDiagnostics(scene(line)).map((d) => d.marked)).toEqual(["mood", "n"]);

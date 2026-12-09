@@ -7570,7 +7570,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) {\"->\"}_u_[a]->-> next\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "->_u_a"
+    "-><u=1>u</u>a"
    ],
    "runs": [
     {
@@ -10861,17 +10861,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<-( a --- |<-"
+    "<-( a -- |<-"
    ],
    "runs": [
     {
-     "out": "<-( a --- |<-\nBody.\n",
+     "out": "<-( a -- |<-\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "58af7a0e"
+   "scopes": "bf683a33"
   },
   {
    "id": "plain-choice-976",
@@ -11036,7 +11036,7 @@
    "class": "C",
    "first": "",
    "choices": [
-    "_u_a"
+    "<u=1>u</u>a"
    ],
    "runs": [
     {
@@ -18113,7 +18113,7 @@
    ],
    "runs": [
     {
-     "out": "*a b c*Next.\n",
+     "out": "<b=1>a b c</b>Next.\n",
      "errs": []
     }
    ],
@@ -19430,11 +19430,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) `{x}`*a `{x}`**{x}**\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "`{x}`*a `{x}`**true***"
+    "`{x}`<b=1>a `{x}`**true**</b>"
    ],
    "runs": [
     {
-     "out": "`{x}`*a `{x}`**true***\nBody.\n",
+     "out": "`{x}`<b=1>a `{x}`**true**</b>\nBody.\n",
      "errs": []
     }
    ],
@@ -20941,11 +20941,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *a {#{1}} b* .. {#{{{{1}}}}} {x}**a {`b`} c*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*a 1 b* .. 1 true**a b c***"
+    "*a 1 b* .. 1 true<b=2>a b c*</b>"
    ],
    "runs": [
     {
-     "out": "*a 1 b* .. 1 true**a b c***\nBody.\n",
+     "out": "*a 1 b* .. 1 true<b=2>a b c*</b>\nBody.\n",
      "errs": []
     }
    ],
@@ -21055,11 +21055,11 @@
    "class": "A",
    "first": "",
    "choices": [
-    "1 true**far a away***"
+    "1 true<b=2>far a away*</b>"
    ],
    "runs": [
     {
-     "out": "1 true**far a away***\nBody.\n",
+     "out": "1 true<b=2>far a away*</b>\nBody.\n",
      "errs": []
     }
    ],
@@ -21555,17 +21555,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x {x}*{`a`} `{x}` .. {#{{{{1}}}}}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "true*a `{x}`* .. 1"
+    "true*a `{x}` .. 1*"
    ],
    "runs": [
     {
-     "out": "true*a `{x}`* .. 1\nBody.\n",
+     "out": "true*a `{x}` .. 1*\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ce011614"
+   "scopes": "729be11e"
   },
   {
    "id": "plain-styled-374",
@@ -22236,11 +22236,11 @@
    "class": "A",
    "first": "",
    "choices": [
-    "**true**1 true**Say a***"
+    "**true**1 true<b=2>Say a*</b>"
    ],
    "runs": [
     {
-     "out": "**true**1 true**Say a***\nBody.\n",
+     "out": "**true**1 true<b=2>Say a*</b>\nBody.\n",
      "errs": []
     }
    ],
@@ -22659,7 +22659,7 @@
   {
    "id": "plain-styled-chain-28",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead **{x}***a {`b`} c* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead **true***a b c***\nafter\n|BEAT|",
+   "first": "Lead <b=2>true***a b c*</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],

@@ -382,17 +382,28 @@ variables:
   # lookaround: where a styled span's text ends on its line. Rivals: Break,
   # Carry, Chain, Divert, SparkdownInlineComment, a SparkdownBlockComment or a
   # LuauInterpolatedStringExpression left open on its line, which would carry
-  # the span onto later lines, Glue, the glued alternator blocks with their arms' bar
-  # and closing glue, and Annotation, each of which ends the text a span
-  # reads. A span is a
+  # the span onto later lines, Glue, the glued alternator blocks, and
+  # Annotation, each of which ends the text a span reads. A span is a
   # Scoped rule, and its parent's end is not tried while it is open, so no
   # order or Switch split can stop it there; its own end stops before each of
   # them.
   SPAN_END: (?:{{EOL}}|{{WS}}*{{SPAN_END_MARK}}|{{GLUE}}|{{INLINE_GLUED_ALTERNATOR_START}})
-  SPAN_END_MARK: (?:{{BREAK_MARK}}|{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}|[-][>]|{{LINE_COMMENT_MARK}}|{{BLOCK_COMMENT_RUNS_ON}}|{{CHOICE_OPEN_BRACE}}|[|]|{{ALTERNATOR_GLUE}})
+  SPAN_END_MARK: (?:{{BREAK_MARK}}|{{CHAIN}}{{DISPLAY_CHAIN_SEPARATOR}}|[-][>]|{{LINE_COMMENT_MARK}}|{{BLOCK_COMMENT_RUNS_ON}}|{{CHOICE_OPEN_BRACE}})
+  # lookaround: where a styled span's text ends in an alternator's arm: where
+  # SPAN_END says, and at the arm's bar and the closing glue, which end the
+  # arms of LuauSparkdownInlineGluedAlternatorArm and LuauSparkdownAlternatorArm.
+  # The arm's end is not tried while a span inside it is open, so the arm's
+  # spans (ArmInlineText) are copies whose own end stops there, and a bar or
+  # `..` outside an arm stays text inside a span.
+  ARM_SPAN_END: (?:{{SPAN_END}}|{{WS}}*(?:[|]|{{ALTERNATOR_GLUE}}))
   # lookaround: the span copies and ChoiceSpanMarkText begin at a mark, which a
-  # text segment leaves to them; the dash of an arrow is the region's end
-  # (CHOICE_START_TEXT_END), which the region's end reads first.
+  # text segment (CHOICE_START_TEXT_CHARACTER and its siblings) leaves to them;
+  # the dash of an arrow is the region's end (CHOICE_START_TEXT_END) and stays
+  # in the segment for that end to read. The segment and ChoiceSpanMarkText
+  # are each one Match whose character class reads this variable, so no
+  # patterns order, Switch split or parent end reaches inside them to stop at
+  # the arrow, and no tighter class says "a dash not before `>`" without
+  # looking at the next character.
   CHOICE_SPAN_MARK: (?:[*_`^/]|[-](?![>])|[~][~]|[:][:])
   # lookaround: a run of marks opens a span only where no letter, digit or mark
   # of its own stands before it and text that is neither whitespace nor the
@@ -4500,6 +4511,203 @@ repository:
       - { include: "#EmphasisTilde" }
       - { include: "#SpanRest" }
     end: ({{COLON_CLOSE}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  ArmInlineText:
+    patterns:
+      - { include: "#Escape" }
+      - { include: "#Raw" }
+      - { include: "#Glue" }
+      - { include: "#TextCommand" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#PlainText" }
+
+  # lookaround: as Underline's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ({{UNDERSCORE_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{UNDERSCORE_CLOSE}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Bold's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ({{STAR_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{STAR_CLOSE}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Italic's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ({{SLASH_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{SLASH_CLOSE}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Strikethrough's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ({{DASH_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{DASH_CLOSE}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Centered's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ({{CARET_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{CARET_CLOSE}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as EmphasisTilde's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ({{TILDE_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisColon" }
+      - { include: "#SpanRest" }
+    end: ({{TILDE_CLOSE}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as EmphasisColon's, in an alternator's arm, whose end (ARM_SPAN_END)
+  # also stops at the arm's bar and closing glue.
+  ArmEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ({{COLON_OPEN}})(?!{{ARM_SPAN_END}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#ArmUnderline" }
+      - { include: "#ArmBold" }
+      - { include: "#ArmItalic" }
+      - { include: "#ArmStrikethrough" }
+      - { include: "#ArmCentered" }
+      - { include: "#ArmEmphasisTilde" }
+      - { include: "#SpanRest" }
+    end: ({{COLON_CLOSE}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:

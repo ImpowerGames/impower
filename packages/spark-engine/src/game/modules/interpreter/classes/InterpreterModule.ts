@@ -1102,6 +1102,7 @@ export class InterpreterModule extends Module<
       looks.length = 0;
       effects.length = 0;
       activeMarks.length = 0;
+      raw = false;
       look = undefined;
       alignModifier = "";
       speedModifier = 1;

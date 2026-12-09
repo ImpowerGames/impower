@@ -19,6 +19,10 @@ const NOT_STORY_TEXT = nodeNameSet([
 
 const KEYWORDS = new Set(["match", "plural"]);
 
+const STRUCK = /Strikethrough(?:_|$)|SpanText(?:_c\d+)?$/;
+
+const CHOICE_TEXT_RUN = /^Choice(?:Start|Only|Inner)TextContent(?:_c\d+)?$/;
+
 function isMark(node: SyntaxNode | null, mark: string, ctx: LowerContext): boolean {
   return node?.name === "Punctuation" && ctx.read(node.from, node.to) === mark;
 }
@@ -46,41 +50,41 @@ function skipSpaces(node: SyntaxNode | null, forward: boolean, ctx: LowerContext
   return at;
 }
 
-function closesWithMark(span: SyntaxNode): boolean {
-  for (let end = span.lastChild; end; end = end.lastChild) {
-    if (end.name === "SpanCloseMark") return true;
+function textAfter(keyword: SyntaxNode): SyntaxNode[] {
+  const nodes: SyntaxNode[] = [];
+  const take = (first: SyntaxNode | null) => {
+    for (let at = first; at; at = at.nextSibling) {
+      if (STRUCK.test(at.name)) take(at.firstChild);
+      else nodes.push(at);
+    }
+  };
+  take(keyword.nextSibling);
+  for (let parent = keyword.parent; parent && CHOICE_TEXT_RUN.test(parent.name); parent = parent.parent) {
+    take(parent.nextSibling);
   }
-  return false;
-}
-
-function isSignedValue(node: SyntaxNode): boolean {
-  return node.name === "Strikethrough" && !closesWithMark(node);
+  return nodes;
 }
 
 function isValuePart(node: SyntaxNode, ctx: LowerContext): boolean {
-  if (node.name === "Word" || isSignedValue(node)) return true;
+  if (node.name === "Word" || node.name === "SpanOpenMark" || node.name === "SpanCloseMark") return true;
   return node.name === "Punctuation" && !isSpace(node, ctx) && !isMark(node, "|", ctx);
-}
-
-function unbrokenValueEnd(first: SyntaxNode, ctx: LowerContext): SyntaxNode | null {
-  if (!isValuePart(first, ctx) || isMark(first, "(", ctx)) return null;
-  let last = first;
-  for (let next = first.nextSibling; next && next.from === last.to && isValuePart(next, ctx); next = next.nextSibling) {
-    last = next;
-  }
-  return last;
 }
 
 function bareGluedValue(keyword: SyntaxNode, ctx: LowerContext): { from: number; to: number } | null {
   if (!isSpace(keyword.prevSibling, ctx) || !glueEndingAt(skipSpaces(keyword.prevSibling, false, ctx), ctx)) return null;
-  if (!isSpace(keyword.nextSibling, ctx)) return null;
-  const value = skipSpaces(keyword.nextSibling, true, ctx);
-  const last = value ? unbrokenValueEnd(value, ctx) : null;
-  if (!value || !last) return null;
-  const bar = skipSpaces(last.nextSibling, true, ctx);
-  if (!bar || !isMark(bar, "|", ctx)) return null;
-  for (let at = bar.nextSibling; at; at = at.nextSibling) {
-    if (at.name === "Glue" || (isSpace(at, ctx) && glueStartingAt(at.nextSibling, ctx))) {
+  const nodes = textAfter(keyword);
+  if (!nodes[0] || !isSpace(nodes[0], ctx)) return null;
+  let at = 1;
+  while (nodes[at] && isSpace(nodes[at]!, ctx)) at++;
+  const value = nodes[at];
+  if (!value || !isValuePart(value, ctx) || isMark(value, "(", ctx)) return null;
+  let last = value;
+  for (at++; nodes[at] && nodes[at]!.from === last.to && isValuePart(nodes[at]!, ctx); at++) last = nodes[at]!;
+  while (nodes[at] && isSpace(nodes[at]!, ctx)) at++;
+  if (!nodes[at] || !isMark(nodes[at]!, "|", ctx)) return null;
+  for (at++; nodes[at]; at++) {
+    const node = nodes[at]!;
+    if (node.name === "Glue" || (isSpace(node, ctx) && glueStartingAt(node.nextSibling, ctx))) {
       return { from: value.from, to: last.to };
     }
   }

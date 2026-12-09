@@ -111,6 +111,21 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
     expect(strings.filter((s) => s.includes("<b>"))).toEqual([]);
     expect(strings.map((s) => writtenText(s))).toContain("A <b>word</b> here.");
   });
+
+  test.each([
+    ["A *word* here.", "A *word* here."],
+    ["A <b=1>word</b> here.", "A *word* here."],
+    ["A <b=1>word</B> here.", "A *word* here."],
+    ["A <s>word</S> and <align=center>more</ALIGN>.", "A -word- and ^more^."],
+    ["foo<s>bar</s>baz", "foo<s>bar</s>baz"],
+    ["A <b=1> hello </b> now.", "A <b=1> hello </b> now."],
+    ["A <i=1>x</i>y now.", "A <i=1>x</i>y now."],
+    ["A *a <b=1>b</b> c* d.", "A *a <b=1>b</b> c* d."],
+    ["A <b=2>open to the end", "A **open to the end"],
+    ["A <b=1> open to the end", "A <b=1> open to the end"],
+  ])("a tag in a mark's form is written as its marks only where they read back as its span: %s", (body, written) => {
+    expect(texts(body).map((s) => writtenText(s))).toContain(written);
+  });
 });
 
 describe("a stress or effect tag's strength out of range gets a warning and its default (#3274)", () => {
