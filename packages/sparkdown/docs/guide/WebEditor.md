@@ -38,7 +38,8 @@ the name shows or hides line numbers.
   buttons beside Play step back and forward through it. The preview can also show
   your story as a screenplay.
 - In the stopped Game Preview, place the caret in a synth definition to see its
-  waveform and parameters. Use Play in the inspector to hear the sound and the
+  wave, volume and pitch graphs and its parameters. Use Play in the inspector to
+  hear the sound, hold Play to hear it repeat, try notes on its keyboard, and use the
   Audio menu to control synth and story beat audio independently. Drag a
   slider in the inspector, or a dotted number in a synth definition in the
   script, to change a value. See
