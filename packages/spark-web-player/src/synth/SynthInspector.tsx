@@ -1,8 +1,11 @@
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { useEffect, useRef } from "preact/hooks";
-import { sameSynthDeclaration, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { EnvelopePoints } from "./EnvelopePoints";
+import { POINTS_PATH } from "./envelopePointOperations";
+import { calculatedNote, recordAt, sourceOf, useChange } from "./fieldSources";
+import { sameSynthDeclaration, type SynthCommit, type SynthDeclarationIdentity, type SynthPreviewState } from "./SynthPreviewController";
 import {
   effectChain,
   moveEffect,
@@ -11,7 +14,6 @@ import {
   setField,
   switchModulator,
   valueAt,
-  type SynthChange,
   type SynthDraftValues,
 } from "./synthFieldOperations";
 import { synthParameterPlot } from "./synthParameterPlot";
@@ -21,7 +23,7 @@ export interface SynthEditor {
   beginGesture(paths: readonly string[]): void;
   draftValues(values: SynthDraftValues, begin?: boolean): void;
   cancelDraft(): void;
-  commit(change: SynthChange): Promise<boolean>;
+  commit(change: SynthCommit): Promise<boolean>;
   restorable(group: string): SynthDraftValues | undefined;
 }
 
@@ -223,32 +225,6 @@ const digitsOf = (value: number) => {
 const clean = (value: number, digits = 12) => +value.toFixed(Math.min(20, digits));
 
 const naturalTitle = (text: string) => text[0]!.toUpperCase() + text.slice(1);
-
-function sourceOf(fields: SynthFieldSources | undefined, path: string): SynthFieldSource | undefined {
-  const parts = path.split(".");
-  for (let i = 1; i < parts.length; i++) {
-    const parent = fields?.[parts.slice(0, i).join(".")];
-    if (parent?.kind === "expression") return parent;
-  }
-  return fields?.[path];
-}
-
-function useChange<T extends HTMLElement>(handler: (event: Event) => void) {
-  const ref = useRef<T>(null);
-  const latest = useRef(handler);
-  latest.current = handler;
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const listener = (event: Event) => latest.current(event);
-    element.addEventListener("change", listener);
-    return () => element.removeEventListener("change", listener);
-  }, []);
-  return ref;
-}
-
-const calculatedNote = (source: SynthFieldSource) =>
-  `Calculated on line ${source.range.start.line + 1}. Edit it in the script.`;
 
 function ResetIcon() {
   return (
@@ -461,6 +437,7 @@ export function SynthInspector({
   const fieldsRef = useRef<HTMLDivElement>(null);
   const held = useRef<HeldSynth>({ declaration: state.target });
   const followed = useRef<{ line?: number; property?: string }>();
+  const [pointsOpen, setPointsOpen] = useState(true);
   const { target, draft } = state;
   const fresh = draft?.audio ?? state.audio;
   if (sameSynthDeclaration(held.current.declaration, target)) {
@@ -491,6 +468,26 @@ export function SynthInspector({
       .find((element) => element.dataset["synthGroup"] === section);
     if (group) fieldsRef.current.scrollTop = group.offsetTop;
   }, [target.uri, target.name, target.property, state.line, state.edited, base != null]);
+  const activePoint = recordAt(fields, POINTS_PATH, state.line, state.character);
+  const revealedPoint = useRef<string>();
+  useEffect(() => {
+    const container = fieldsRef.current;
+    if (activePoint == null) revealedPoint.current = undefined;
+    if (activePoint == null || !container) return;
+    const key = JSON.stringify([target.uri, target.name, activePoint]);
+    if (revealedPoint.current === key) return;
+    if (!pointsOpen) {
+      setPointsOpen(true);
+      return;
+    }
+    const row = container.querySelector(`[data-records="synth-envelope-points"] [data-record-row="${activePoint}"]`);
+    if (!row) return;
+    revealedPoint.current = key;
+    const view = container.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < view.top) container.scrollTop -= view.top - top + 6;
+    else if (bottom > view.bottom) container.scrollTop += bottom - view.bottom + 6;
+  }, [activePoint, pointsOpen, target.uri, target.name, base != null]);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) < GROUPS.findIndex((g) => g.key === "tremolo")),
@@ -529,20 +526,28 @@ export function SynthInspector({
             const groupLocal = general ? specs.some(({ key: field }) => fields?.[field]) : groupSource != null;
             const position = chain.indexOf(key);
             const move = (direction: -1 | 1) => {
-              const change = moveEffect(shown, key, direction);
-              if (change?.operations.length) void edit.commit(change);
+              if (!moveEffect(shown, key, direction)?.operations.length) return;
+              void edit.commit((view) => {
+                const change = moveEffect(view.synth, key, direction);
+                return change?.operations.length ? change : undefined;
+              });
             };
-            const toggle = () => void edit.commit(switchModulator(key, !on, target.inherited, fields, on ? undefined : edit.restorable(key)));
+            const toggle = () => void edit.commit((view) => {
+              const next = valueAt(view.synth, `${key}.on`) !== true;
+              return switchModulator(key, next, view.target.inherited, view.target.fields, next ? edit.restorable(key) : undefined);
+            });
             const resetGroup = () => {
               if (!general) {
                 void edit.commit(resetField(key));
                 return;
               }
-              const local = specs.filter(({ key: field }) => fields?.[field]).map(({ key: field }) => field);
-              void edit.commit({
-                label: "Reset General",
-                operations: local.map((field) => ({ kind: "reset", path: [field] })),
-                values: Object.fromEntries(local.map((field) => [field, undefined])),
+              void edit.commit((view) => {
+                const local = specs.filter(({ key: field }) => view.target.fields?.[field]).map(({ key: field }) => field);
+                return {
+                  label: "Reset General",
+                  operations: local.map((field) => ({ kind: "reset", path: [field] })),
+                  values: Object.fromEntries(local.map((field) => [field, undefined])),
+                };
               });
             };
             return (
@@ -619,6 +624,17 @@ export function SynthInspector({
                     </div>
                     {general ? null : <GroupPlot group={key} synth={shown as unknown as Synth} audio={audio} />}
                   </div>
+                ) : null}
+                {key === "envelope" ? (
+                  <EnvelopePoints
+                    shown={shown}
+                    fields={fields}
+                    editable={editable}
+                    editor={edit}
+                    active={activePoint}
+                    open={pointsOpen}
+                    onToggle={() => setPointsOpen((open) => !open)}
+                  />
                 ) : null}
               </section>
             );

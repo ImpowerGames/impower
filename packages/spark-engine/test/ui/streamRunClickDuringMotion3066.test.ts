@@ -25,7 +25,7 @@ layout dialogue in textbox {
 layout phone in textbox {
   thread {
     stream {
-      dialogue.bubble #variant=receive { text }
+      template.dialogue.bubble #variant=receive { text }
     }
   }
 }

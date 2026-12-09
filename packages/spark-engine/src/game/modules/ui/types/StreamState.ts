@@ -3,6 +3,7 @@ import type { TextInstruction } from "../../../core/types/Instruction";
 export interface StreamEntry {
   id?: number;
   template: number;
+  templateKey?: string;
   text: Record<string, TextInstruction[]>;
   variant?: string;
   speaker?: string;

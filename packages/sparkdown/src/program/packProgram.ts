@@ -1,4 +1,5 @@
 import { MAX_COUNT, MAX_ID } from "./byteLayout";
+import { chunkPartsOf, hasChunkParts, type ChunkParts } from "./chunkParts";
 import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, type ProgramChunk } from "./ProgramChunk";
 import {
@@ -190,15 +191,20 @@ const recordOf = (row: SequenceRow): SequenceRecord => ({
 const changedSequences = (
   root: ProgramRoot,
   previous: ProgramRoot | undefined,
-): Pick<PackedSections, "sequences" | "chunks"> => {
+): Pick<PackedSections, "sequences" | "chunks" | "chunkParts"> => {
   const rows: KeyedRecord<SequenceRecord>[] = [];
   const removedRows: number[] = [];
   const chunks: KeyedRecord<ProgramChunk>[] = [];
   const removedChunks: number[] = [];
+  const parts: KeyedRecord<ChunkParts>[] = [];
+  const removedParts: number[] = [];
   const leave = (was: SequenceRow) => {
     for (const chunk of was.arrays.chunks) {
       if (!chunkIn(root, chunkId(chunk))) {
         removedChunks.push(chunkId(chunk));
+        if (partsOf(chunk)) {
+          removedParts.push(chunkId(chunk));
+        }
       }
     }
   };
@@ -240,8 +246,22 @@ const changedSequences = (
       leave(was);
     }
     for (const chunk of row.arrays.chunks) {
-      if (!sameRecord("chunks", chunk, previous && chunkIn(previous, chunkId(chunk)))) {
-        chunks.push({ key: chunkId(chunk), value: chunk });
+      const id = chunkId(chunk);
+      const before = previous && chunkIn(previous, id);
+      const held = partsOf(chunk);
+      const heldBefore = before && partsOf(before);
+      const sameParts =
+        before === chunk ||
+        (held === undefined
+          ? heldBefore === undefined
+          : sameRecord("chunkParts", held, heldBefore));
+      if (!sameParts || !sameRecord("chunks", chunk, before)) {
+        chunks.push({ key: id, value: chunk });
+      }
+      if (held && !sameParts) {
+        parts.push({ key: id, value: held });
+      } else if (!held && heldBefore) {
+        removedParts.push(id);
       }
     }
   }
@@ -254,7 +274,13 @@ const changedSequences = (
   return {
     sequences: { removed: removedRows.sort(ascending), records: rows.sort(byKey) },
     chunks: { removed: removedChunks.sort(ascending), records: chunks.sort(byKey) },
+    chunkParts: { removed: removedParts.sort(ascending), records: parts.sort(byKey) },
   };
+};
+
+const partsOf = (chunk: ProgramChunk): ChunkParts | undefined => {
+  const parts = chunkPartsOf(chunk);
+  return parts && hasChunkParts(parts) ? parts : undefined;
 };
 
 const initializationOf = (root: ProgramRoot): number[] =>
@@ -353,7 +379,7 @@ const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSecti
   const before = previous.parts;
   const { table } = parts;
   const extent = before.table.extent;
-  const { sequences, chunks } = changedSequences(root, previous);
+  const { sequences, chunks, chunkParts } = changedSequences(root, previous);
   const held = valuesOf(root);
   const heldBefore = valuesOf(previous);
   return {
@@ -373,5 +399,6 @@ const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSecti
     structDefinitions: sameDefinitions(held.structDefinitions, heldBefore.structDefinitions)
       ? undefined
       : encodeSection("structDefinitions", held.structDefinitions),
+    chunkParts: changedKeys("chunkParts", chunkParts),
   };
 };

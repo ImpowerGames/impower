@@ -3,10 +3,12 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { baseName, isShellCommandString, programBefore, readCommand } from "./typed-issue-hook.mjs";
+import { installedWindowsNpm, npmOptionKind, parseNpm, verifiesBundledNpm } from "./npm-options.mjs";
 
 const route = "Use node .agents/scripts/filer-worktree.mjs remove --record <absolute-owner.json> --owner <filing-session> for owned filing trees, or the guarded clean-worktrees --remove route for other trees.";
 const literalCleanupRoute = "For scratch cleanup, replace variables or expansions with a quoted absolute literal target and retry the identity checks. Single-file forms: rm -f -- '/absolute/scratch/file.log' (Bash), or Remove-Item -LiteralPath 'C:/absolute/scratch/file.log' -Force (PowerShell). A temporary location does not exempt repositories, worktrees, ownership or links from protection. " + route;
-const setupRoute = "For an ordinary writer worktree, use direct Git Bash: cd \"C:/absolute/worktree\" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci; or direct PowerShell: Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci. To create it, use direct PowerShell: git worktree add -b fix/N-slug 'C:/absolute/worktree' origin/main. Use literal paths; do not wrap these commands in cmd /c.";
+const installRoute = "For an ordinary writer worktree, use direct Git Bash: cd \"C:/absolute/worktree\" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci; or direct PowerShell: Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci. Use literal paths. See .agents/skills/resolve-issue/references/worktree.md for supported log redirects.";
+const setupRoute = installRoute + " To create the worktree, use direct PowerShell: git worktree add -b fix/N-slug 'C:/absolute/worktree' origin/main. Run directly in the named shell.";
 function hasAncestorMetadata(cwd) {
   // workaround(git): discovery silently skips incomplete repository metadata (e.g. a missing HEAD) and reports not a git repository (seen with Git 2.56.0.windows.4)
   for (const start of new Set([path.resolve(cwd), fs.realpathSync.native(cwd)])) {
@@ -94,13 +96,47 @@ const commandName = (name, shell) => shell === "powershell" ? powerShellAliases.
 const shellPrograms = new Set(["bash", "sh", "zsh", "dash", "ksh", "ash", "busybox", "pwsh", "powershell", "cmd", "env", "eval"]);
 const wrappers = new Set(["sudo", "doas", "env", "xargs", "time", "timeout", "nice", "stdbuf", "npx", "nohup", "command", "builtin", "exec", "winpty"]);
 const supportedPrograms = new Set([...shellPrograms, ...wrappers, ...canonicalCmdlets, "fish", "rm", "rmdir", "rd", "del", "erase", "cd", "pushd", "popd", "git", "npm", "ln", "mklink"]);
-const npmValueOptions = new Set(["--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel"]);
+const npmValueOptions = new Set([
+  "--prefix", "-C", "--workspace", "-w", "--registry", "--cache", "--userconfig", "--globalconfig", "--loglevel",
+  "--omit", "--include", "--install-strategy", "--audit-level",
+]);
 const npmDestinationOptions = new Set(["--prefix", "-C", "--workspace", "-w"]);
-const npmBooleanOptions = new Set(["--global", "-g", "--silent", "-s", "--yes", "-y", "--no-audit", "--no-fund", "--ignore-scripts"]);
+const npmPrefixOptions = new Set(["--prefix", "-C"]);
+const npmUsageOptions = new Set(["--help", "--usage", "-h", "-H", "-?"]);
+const npmBooleanOptions = new Set([
+  ...npmUsageOptions, "--global", "-g", "--yes", "-y",
+  "--audit", "--no-audit", "--fund", "--no-fund", "--ignore-scripts", "--foreground-scripts",
+  "--save", "--no-save", "--save-dev", "-D", "--save-prod", "-P", "--save-optional", "-O", "--save-peer", "--save-exact", "-E",
+  "--save-bundle", "-B", "--dry-run", "--package-lock", "--no-package-lock", "--package-lock-only",
+  "--bin-links", "--no-bin-links", "--workspaces", "--include-workspace-root", "--install-links",
+  "--legacy-peer-deps", "--strict-peer-deps", "--global-style", "--offline", "--prefer-offline", "--prefer-online",
+]);
+const npmStandaloneOptions = new Set(["--silent", "-s"]);
+const npmBooleanValue = /^(?:true|false)$/;
+function npmOption(text, next, metadata) {
+  const equal = text.indexOf("=");
+  const flag = equal < 0 ? text : text.slice(0, equal);
+  const kind = npmOptionKind(metadata, flag);
+  const urlOption = kind === "url";
+  const valueOption = kind === null ? npmValueOptions.has(flag) : kind === "value" || urlOption;
+  const booleanOption = (kind === null ? npmBooleanOptions.has(flag) : kind === "boolean") && (equal < 0 || npmBooleanValue.test(text.slice(equal + 1)));
+  const consumesNext = equal < 0 && (valueOption ? Boolean(next && !next.startsWith("-")) : booleanOption && npmBooleanValue.test(next ?? ""));
+  return { equal, flag, valueOption, urlOption, known: valueOption || booleanOption || (equal < 0 && (kind === "standalone" || npmStandaloneOptions.has(text))), consumesNext };
+}
 const npmSetupSelectors = new Set(["install", "add", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "ci", "clean-install", "ic", "install-clean", "isntall-clean"]);
+const npmSetupSelector = text => npmSetupSelectors.has(text?.toLowerCase());
+function npmSelector(candidates, metadata) {
+  let at = 0, uncertain = false;
+  while (candidates[at]?.startsWith("-")) {
+    const { equal, valueOption, known, consumesNext } = npmOption(candidates[at], candidates[at + 1], metadata);
+    if (!known || (valueOption && equal < 0 && !consumesNext)) uncertain = true;
+    at += consumesNext ? 2 : 1;
+  }
+  return { at, uncertain, setup: npmSetupSelector(candidates[at]) || (uncertain && candidates.slice(at).some(npmSetupSelector)) };
+}
 const rawCandidate = (token, command) => token ? command.slice(token.start, token.end).replace(/["']/g, "").replace(/\\(.)/g, "$1") : "";
 const encodedLiteral = (token, command) => token && /\$['"]/.test(command.slice(token.start, token.end));
-function literalArguments(tokens, shell, command) {
+function literalArguments(tokens, shell, command, checkPath = true) {
   const values = [];
   for (const token of tokens) {
     let text = token.text;
@@ -119,10 +155,10 @@ function literalArguments(tokens, shell, command) {
         } else text = literal.text;
       }
       const provider = /^(?:Microsoft\.PowerShell\.Core\\)?FileSystem::/i;
-      if (provider.test(text)) {
+      if (checkPath && provider.test(text)) {
         text = text.replace(provider, "");
         if (!path.isAbsolute(text)) values.error = "Provider-qualified path is not absolute";
-      } else if (/^[\w.\\]+::/.test(text) || (/^[A-Za-z][\w]*:/.test(text) && !/^[A-Za-z]:[\/\\]/.test(text))) {
+      } else if (checkPath && (/^[\w.\\]+::/.test(text) || (/^[A-Za-z][\w]*:/.test(text) && !/^[A-Za-z]:[\/\\]/.test(text)))) {
         values.error = "Cleanup/setup drive or provider identity cannot be verified";
       }
     } else {
@@ -167,31 +203,46 @@ function pathArguments(args, shell, command) {
   }
   return paths;
 }
-function npmSetupTargets(args, shell, command) {
+const literalWebUrl = text => /^https?:\/\//i.test(text) && !/[\s\\`$*?\[<>|&]/.test(text) && URL.canParse(text);
+function npmSetupTargets(args, shell, command, metadata, directories) {
   const targets = [];
+  targets.prefixes = new Set();
+  let literalUsage = true;
   for (let at = 0; at < args.length; at++) {
-    const token = args[at], equal = token.text.indexOf("="), flag = equal < 0 ? token.text : token.text.slice(0, equal);
+    const token = args[at], { equal, flag, valueOption, urlOption, consumesNext } = npmOption(token.text, args[at + 1]?.text, metadata);
+    const webUrl = urlOption && literalWebUrl(equal < 0 ? args[at + 1]?.text : token.text.slice(equal + 1));
     let values;
-    if (npmDestinationOptions.has(flag)) {
+    if (valueOption) {
+      const invalid = npmDestinationOptions.has(flag) ? "npm setup destination is missing or cannot be verified" : "npm option value is missing or cannot be verified";
+      const readValue = operand => literalArguments([operand], shell, command, !webUrl);
       if (equal < 0) {
-        const next = args[++at];
-        if (!next || next.text.startsWith("-")) { targets.error = "npm setup destination is missing or cannot be verified"; continue; }
-        values = literalArguments([next], shell, command);
+        if (!consumesNext) { targets.error = invalid; continue; }
+        values = readValue(args[++at]);
       } else {
         const raw = command.slice(token.start, token.end), prefix = `${flag}=`;
         if (raw.startsWith(prefix)) {
           const valueRaw = raw.slice(prefix.length);
-          values = literalArguments([{ ...token, text: token.text.slice(equal + 1), start: token.start + prefix.length, quoted: /^["']/.test(valueRaw) }], shell, command);
+          values = readValue({ ...token, text: token.text.slice(equal + 1), start: token.start + prefix.length, quoted: /^["']/.test(valueRaw) });
         } else {
           const whole = literalArguments([token], shell, command);
           values = [whole[0]?.slice(equal + 1)];
           if (whole.error) values.error = whole.error;
         }
       }
-      if (!values[0] || values[0].startsWith("-")) values.error = "npm setup destination is missing or cannot be verified";
-    } else values = literalArguments([token], shell, command);
+      if (!values[0] || values[0].startsWith("-")) values.error = invalid;
+      if (npmPrefixOptions.has(flag) && !values.error) targets.prefixes.add(values[0]);
+    } else {
+      values = literalArguments([token], shell, command);
+      const explicit = consumesNext ? args[++at] : null;
+      if (explicit) values.error ??= literalArguments([explicit], shell, command).error;
+      if (shell === "bash" && !token.quoted && /[*?\[]/.test(flag)) literalUsage = false;
+    }
     if (values.error) targets.error = values.error;
-    targets.push(...values.filter(value => typeof value === "string"));
+    if (!webUrl) targets.push(...values.filter(value => typeof value === "string"));
+  }
+  if (targets.prefixes.size && !targets.error && literalUsage) {
+    const parsed = parseNpm(metadata, args.map(token => token.text));
+    if (parsed?.usage && npmSetupSelector(parsed.selector) && verifiesBundledNpm(metadata, directories)) targets.prefixes.clear();
   }
   return targets;
 }
@@ -214,9 +265,9 @@ function setupArguments(args, shell, command) {
   }
   return { operands, redirects };
 }
-function setupTargets(args, shell, command, npm = false) {
+function setupTargets(args, shell, command, npm) {
   const { operands, redirects } = setupArguments(args, shell, command);
-  const targets = npm ? npmSetupTargets(operands, shell, command) : literalArguments(operands, shell, command);
+  const targets = npm ? npmSetupTargets(operands, shell, command, npm.metadata, npm.directories) : literalArguments(operands, shell, command);
   targets.redirects = redirects;
   targets.error ??= redirects.error;
   return targets;
@@ -469,18 +520,16 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
         }
       }
       if (name === "npm") {
-        let at = 0, uncertain = false;
+        const metadata = installedWindowsNpm(token.text, command);
         const candidates = args.map(arg => shell === "bash" && literalArguments([arg], shell, command).error ? rawCandidate(arg, command) : arg.text);
-        while (candidates[at]?.startsWith("-")) {
-          const value = candidates[at], flag = value.split("=")[0];
-          if (npmValueOptions.has(flag)) at += value.includes("=") ? 1 : 2;
-          else { if (!npmBooleanOptions.has(flag)) uncertain = true; at++; }
-        }
+        const { at, uncertain, setup } = npmSelector(candidates, metadata);
+        const nativeSetup = metadata && candidates.some(npmSetupSelector) &&
+          npmSetupSelector(parseNpm(metadata, setupArguments(args, argumentShell, command).operands.map(arg => arg.text))?.selector);
         if (shell === "bash" && (encodedLiteral(args[at], command) || (uncertain && args.slice(at).some(arg => encodedLiteral(arg, command))))) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "Encoded npm operation selector literal cannot be verified" }) });
-        else if (npmSetupSelectors.has(candidates[at]?.toLowerCase()) || (uncertain && candidates.slice(at).some(text => npmSetupSelectors.has(text.toLowerCase())))) {
-          if (uncertain || args[at]?.text !== candidates[at]) emit({ kind: "analysis-limit", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
-          else emit({ kind: "setup", targets: setupTargets(args, argumentShell, command, true) });
-        }
+        else if (setup || nativeSetup) {
+          if (uncertain || args[at]?.text !== candidates[at]) emit({ kind: "npm-setup", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
+          else emit({ kind: "npm-setup", targets: setupTargets(args, argumentShell, command, { metadata, directories: [...possibleCwds] }) });
+        } else if (metadata && npmSelector(candidates, null).setup) emit({ kind: "npm-setup", targets: Object.assign([], { error: "npm setup operation selector cannot be verified" }) });
       }
       if (name === "ln") { const linkSpec = lnLink(args, argumentShell, command); if (linkSpec) emit({ kind: "link-setup", targets: [], linkSpec }); }
       if (name === "mklink") {
@@ -520,16 +569,17 @@ function inspectAt(op) {
   } catch (error) {
     return `Cleanup ownership cannot be checked: ${error.message}. ${route}`;
   }
-  if (op.kind === "cmd-boundary") return (fromRepository || op.contextKnown) ? `Explicit CMD execution is refused in a known repository; use direct PowerShell/Bash or the guarded lifecycle. ${route}` : null;
+  if (op.kind === "cmd-boundary") return (fromRepository || op.contextKnown) ? "Explicit CMD execution is refused in a known repository. Use PowerShell or Git Bash for the intended operation." : null;
+  const retry = op.kind === "npm-setup" ? "" : ` ${op.kind === "delete" ? literalCleanupRoute : route}`;
   const originalPaths = op.linkSpec ? [...(op.linkSpec.operands ?? []), op.linkSpec.directory, op.linkSpec.destination, op.linkSpec.target, op.linkSpec.name] : [...op.targets, ...(op.targets.redirects ?? [])];
-  if ((fromRepository || op.contextKnown) && originalPaths.some(volumeLessRooted)) return `Windows rooted cleanup/setup path has no volume and cannot be verified; use a fully qualified path. ${route}`;
+  if ((fromRepository || op.contextKnown) && originalPaths.some(volumeLessRooted)) return `Windows rooted cleanup/setup path has no volume and cannot be verified; use a fully qualified path.${retry}`;
   if (op.linkSpec) {
     try { op = { ...op, targets: linkPaths(op.linkSpec, op.cwd) }; }
     catch (error) { op = { ...op, targets: Object.assign([], { error: `Link setup identity cannot be checked: ${error.message}` }) }; }
   }
-  if (op.targets.error || op.locationError) return (fromRepository || op.contextKnown) ? `${op.targets.error ?? op.locationError}; direct operation is refused. ${op.kind === "delete" ? literalCleanupRoute : route}` : null;
+  if (op.targets.error || op.locationError) return (fromRepository || op.contextKnown) ? `${op.targets.error ?? op.locationError}; direct operation is refused.${retry}` : null;
   const candidates = targetCandidates(op.targets);
-  if ((fromRepository || op.contextKnown) && candidates.some(text => /[`$*?\[]/.test(text))) return `Cleanup/setup target syntax cannot be verified in this repository. ${op.kind === "delete" ? literalCleanupRoute : route}`;
+  if ((fromRepository || op.contextKnown) && candidates.some(text => /[`$*?\[]/.test(text))) return `Cleanup/setup target syntax cannot be verified in this repository.${retry}`;
   if (op.kind === "delete" && !candidates.length && (fromRepository || op.contextKnown)) return `Cleanup target is missing or cannot be verified. ${route}`;
   for (const candidate of candidates) {
     const target = absoluteLiteral(op.cwd, candidate);
@@ -537,15 +587,19 @@ function inspectAt(op) {
       const id = identity(target);
       const missingRoot = missingRoots.find(tree => under(id.physical, tree) || under(tree, id.physical) || id.traversals.some(link => under(link.source, tree) || under(tree, link.source) || under(link.target, tree) || under(tree, link.target)));
       if (missingRoot) return `Cleanup/setup target ${target} overlaps missing registered checkout ${missingRoot}. ${route}`;
-      const containing = roots.find(tree => under(id.physical, tree));
-      const reachesCheckout = containing || roots.some(tree => under(tree, id.physical)) || id.traversals.some(link => roots.some(tree => under(link.source, tree) || under(link.target, tree)));
+      const containing = roots.filter(tree => under(id.physical, tree));
+      const reachesCheckout = containing.length || roots.some(tree => under(tree, id.physical)) || id.traversals.some(link => roots.some(tree => under(link.source, tree) || under(link.target, tree)));
       if (!reachesCheckout) continue;
       if (op.kind === "link-setup") return `Direct link setup touches registered checkout ${target}. ${route}`;
       if (id.traversals.length) { const link = id.traversals[0]; return `Linked cleanup/setup path refused: ${link.link} -> ${link.target}. ${route}`; }
-      if (containing && owned(containing)) return `Direct setup or cleanup targeting owned filing tree ${containing} is refused. ${route}`;
+      const ownedRoot = containing.find(owned);
+      if (ownedRoot) return `Direct setup or cleanup targeting owned filing tree ${ownedRoot} is refused. ${route}`;
+      if (process.platform === "win32" && op.targets.prefixes?.has(candidate) && containing.some(tree => path.relative(tree, id.physical) === "")) {
+        return `An npm prefix (--prefix or -C) for dependency setup at registered checkout ${id.physical} is refused. Change to the worktree root before running npm.`;
+      }
       if (op.kind !== "delete") continue;
       if (roots.some(tree => under(tree, id.physical))) return `Direct cleanup contains registered checkout ${id.physical}. ${route}`;
-      if (containing && exists(target)) { const reason = links(target); if (reason) return reason; }
+      if (containing.length && exists(target)) { const reason = links(target); if (reason) return reason; }
     } catch (error) { return `Cleanup target identity cannot be checked: ${target}: ${error.message}. ${route}`; }
   }
   return null;
@@ -553,7 +607,7 @@ function inspectAt(op) {
 function inspect(op) {
   const candidates = targetCandidates(op.targets);
   const independentAbsolute = text => path.isAbsolute(text) && !volumeLessRooted(text);
-  const relative = ["setup", "link-setup"].includes(op.kind) || candidates.some(text => !independentAbsolute(text));
+  const relative = ["setup", "npm-setup", "link-setup"].includes(op.kind) || candidates.some(text => !independentAbsolute(text));
   for (const cwd of relative ? op.cwds : [op.cwd]) {
     const reason = inspectAt({ ...op, cwd, locationError: relative ? op.locationError : null });
     if (reason) return reason;
@@ -566,7 +620,10 @@ export function decide(command, shell, cwd = process.cwd()) {
     return decide(command, "bash", cwd) ?? decide(command, "powershell", cwd);
   }
   const ops = operations(command, shell, cwd);
-  const refusal = reason => reason && !ops.some(op => ["delete", "remove", "link-setup"].includes(op.kind)) ? `${reason} ${setupRoute}` : reason;
+  const refusal = (reason, op) => {
+    if (op?.kind === "npm-setup") return `${reason} ${installRoute}`;
+    return ops.some(op => ["delete", "remove", "link-setup"].includes(op.kind)) ? reason : `${reason} ${setupRoute}`;
+  };
   if (ops.length) {
     try {
       const top = real(git(cwd, ["rev-parse", "--show-toplevel"]));
@@ -577,7 +634,7 @@ export function decide(command, shell, cwd = process.cwd()) {
       if (!error.outsideRepository) return refusal(`Cleanup repository discovery cannot be checked: ${error.message}. ${route}`);
     }
   }
-  for (const op of ops) { const reason = inspect(op); if (reason) return refusal(reason); }
+  for (const op of ops) { const reason = inspect(op); if (reason) return refusal(reason, op); }
   return null;
 }
 export async function main() {

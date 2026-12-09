@@ -197,7 +197,13 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             visible: visibleRef.current,
             followsCursor: current.previewFollowsCursor,
             playInspectorAudio: current.previewPlayInspectorAudio,
-            ...(editor ? { caret: { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 } } : {}),
+            ...(editor ? {
+              caret: {
+                uri: editor.uri,
+                line: editor.selectedRange?.end?.line ?? 0,
+                character: editor.selectedRange?.end?.character ?? 0,
+              },
+            } : {}),
           }));
           if (sendRequested) sendRequestedSynths();
         };

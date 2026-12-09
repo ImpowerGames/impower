@@ -208,7 +208,7 @@ describe("the schema of a case's files", () => {
     expect(() => checkedRecord({ ...run, standing: { ...standing, at: 2097152 } }, "record")).toThrow();
     expect(() => checkedRecord({ ...run, standing: { ...standing, at: "a:b.sd:2:1" } }, "record")).toThrow();
     expect(() => checkedRecord({ op: "choose", ok: false, failure: { kind: "noSuchChoice" } }, "record")).toThrow();
-    expect(() => checkedRecord({ op: "restore", ok: true }, "record")).toThrow();
+    expect(() => checkedRecord({ op: "rewind", ok: true }, "record")).toThrow();
   });
 
   test("writes a source position as a portable path, and the beginning only as a menu's site", () => {

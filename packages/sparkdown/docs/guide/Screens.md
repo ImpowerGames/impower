@@ -80,7 +80,7 @@ layout phone {
 }
 ```
 
-A [stream](./Streams.md) entry works the same way: in `stream { dialogue.bubble { framed { dialogue { text } } } }` the entry is named after the kind, so dialogue lines make entries, and each line shows in the inner `dialogue`, inside `framed`.
+A [stream](./Streams.md) entry works the same way: in `stream { template.bubble { framed { dialogue { text } } } }` the template holds an element named after the kind, so dialogue lines make entries, and each line shows in that `dialogue`, inside `framed`.
 
 A layout that opened by itself is still a layout: `[[open dialogue]]` keeps it open until `[[close dialogue]]`, whatever kind the lines after it are.
 
@@ -209,8 +209,8 @@ layout display in textbox {
 layout phone in textbox {
   thread {
     stream {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }

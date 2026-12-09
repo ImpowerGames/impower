@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"capture","kind":"keyframe","as":"one"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"restore","snapshot":"one"},
+  {"op":"run"},
+  {"op":"run"}
+]

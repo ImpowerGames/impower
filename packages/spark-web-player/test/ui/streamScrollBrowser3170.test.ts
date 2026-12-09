@@ -36,7 +36,7 @@ const lines = (from: number, to: number) =>
   ).join("\n");
 
 const STREAM = `stream.messages {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }`;
 
 const thread = ({
@@ -65,7 +65,7 @@ ${
     ${STREAM}${shared ? `\n    ${STREAM}` : ""}${footer ? `\n    notes "Read receipts"` : ""}
   }`
     : `  stream.thread.messages #height=${height}px {
-    dialogue.bubble { text }
+    template.dialogue.bubble { text }
   }`
 }
 }

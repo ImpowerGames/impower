@@ -1,0 +1,10 @@
+[
+  {"op":"createVm","options":{"saveHistory":1}},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"at-w1"},
+  {"op":"setProgram","edit":"edit-1"},
+  {"op":"loadSave","save":"at-w1"},
+  {"op":"run"},
+  {"op":"run"}
+]

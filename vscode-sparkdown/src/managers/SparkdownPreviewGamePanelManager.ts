@@ -100,7 +100,13 @@ const isWebviewHello = (message: unknown) =>
   typeof message === "object" &&
   Object.keys(message).length === 0;
 
-const ROUTE_TOGGLES_STATE_KEY = "sparkdown.gamePreview.routeToggles";
+const sourceCaret = (document: vscode.TextDocument, selection: vscode.Selection): SynthPreviewPoint => ({
+  uri: document.uri.toString(),
+  line: selection.active.line,
+  character: selection.active.character,
+});
+
+const ROUTE_TOGGLES_STATE_KEY ="sparkdown.gamePreview.routeToggles";
 
 const ROUTE_TAB_STATE_KEY = "sparkdown.gamePreview.routeTab";
 
@@ -179,7 +185,7 @@ export class SparkdownPreviewGamePanelManager {
       : this._lastSourceCaret ? undefined
         : vscode.window.visibleTextEditors?.find(({ document }) => document.languageId === "sparkdown");
     const caret = editor
-      ? { uri: editor.document.uri.toString(), line: editor.selection.active.line }
+      ? sourceCaret(editor.document, editor.selection)
       : this._lastSourceCaret;
     if (editor && editor === active) this._lastSourceCaret = caret;
     const panel = this._panel;
@@ -767,7 +773,7 @@ export class SparkdownPreviewGamePanelManager {
   async notifyChangedActiveEditor(editor: vscode.TextEditor) {
     const document = editor.document;
     if (document.languageId !== "sparkdown") return;
-    this._lastSourceCaret = { uri: document.uri.toString(), line: editor.selection.active.line };
+    this._lastSourceCaret = sourceCaret(document, editor.selection);
     if (this._connected && this._panel?.visible && !this._gameRunning &&
         !vscode.debug.activeDebugSession &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
@@ -849,7 +855,7 @@ export class SparkdownPreviewGamePanelManager {
     editor: vscode.TextEditor,
   ) {
     if (editor === vscode.window.activeTextEditor) {
-      this._lastSourceCaret = { uri: document.uri.toString(), line: selectedRange.active.line };
+      this._lastSourceCaret = sourceCaret(document, selectedRange);
     }
     this.sendNotification(DidSelectTextDocumentMessage.type, {
       textDocument: { uri: document.uri.toString() },

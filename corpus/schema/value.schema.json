@@ -31,6 +31,7 @@
           "required": ["entries"],
           "additionalProperties": false,
           "properties": {
+            "partial": { "const": true },
             "entries": {
               "type": "array",
               "items": {
