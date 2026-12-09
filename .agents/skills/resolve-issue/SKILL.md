@@ -50,7 +50,7 @@ For `vscode-sparkdown/` changes and the shared language server, invoke `/drive-v
 
 Read [commit and publishing](references/publishing.md) before publishing. Stage deliberately by path, remove only your scratch files, read the commit back, push and create a draft from its template. Include the closing reference, test evidence, limitations and any known performance cost. Read the PR back.
 
-Opening the draft starts the other workflows; the Test Suite workflow skips a draft and runs when review-pr marks the PR ready for a reviewer and on every push while it is ready, as [commit and publishing](references/publishing.md) describes with its dispatch for an earlier result. Without waiting, read the checks for the current head with `gh pr checks`, cite each as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure as your own correction, even after approval.
+Opening the draft starts the other workflows; the Test Suite workflow skips a draft and runs when review-pr marks the PR ready for a reviewer and on every push while it is ready, as [commit and publishing](references/publishing.md) describes with its dispatch for an earlier result. Without waiting, read the checks for the current head with `gh pr checks`, cite each as passed, failed or pending and whether the package jobs ran in Testing and verification, and fix any failure as your own correction, even after approval, except [main's own](references/ci-evidence.md#a-failure-that-is-mains-own).
 
 ## 8. Adversarial review
 
