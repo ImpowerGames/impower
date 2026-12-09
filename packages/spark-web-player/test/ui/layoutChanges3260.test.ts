@@ -99,4 +99,12 @@ describe("the player's prediction of what a beat changes (I-3260)", () => {
     const theme = SetThemeMessage.type.request({ variables: [], breakpoints: {} } as any) as IMessage;
     expect(page.changes([theme])).toBeUndefined();
   });
+
+  test("predicting a beat's changes leaves the player's element lookup as it was", () => {
+    const page = makePage();
+    const move = UpdateElementMessage.type.request({ element: "e7", attributes: { "data-latest": "" } } as any) as IMessage;
+    const result = page.changes([move, create("e12", "list"), MoveElementMessage.type.request({ element: "e3", before: null }) as IMessage]);
+    expect(result?.changed.has(page.entry(7)), "entry 7 is found").toBe(true);
+    expect([...page.ui._elements.keys()], "no element was remembered").toEqual([]);
+  });
 });

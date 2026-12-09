@@ -1265,15 +1265,24 @@ export default class UIManager extends Manager {
     if (cached) {
       return cached;
     }
+    const found = this.findElement(id);
+    if (found) {
+      this._elements.set(id, found);
+    }
+    return found;
+  }
+
+  protected peekElement(id: string | null | undefined) {
+    return id ? (this._elements.get(id) ?? this.findElement(id)) : this.app.overlay;
+  }
+
+  protected findElement(id: string) {
     let found: HTMLElement | undefined;
     this.app.overlay?.querySelectorAll("*").forEach((node) => {
       if (!found && (node as any).__sdId === id) {
         found = node as HTMLElement;
       }
     });
-    if (found) {
-      this._elements.set(id, found);
-    }
     return found;
   }
 
@@ -1911,22 +1920,22 @@ export default class UIManager extends Manager {
       const msg = op as RequestMessage;
       const p = (msg.params ?? {}) as any;
       if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
-        this.writeTargets(p.target, p.elements).forEach(add);
+        (p.elements ? (p.elements as string[]).map((id) => this.peekElement(id)) : this.findTargetElements(p.target)).forEach(add);
       } else if (UpdateElementMessage.type.isRequest(msg)) {
         if (
           p.content != undefined ||
           p.attributes != undefined ||
           Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
         ) {
-          add(this.getElement(p.element));
+          add(this.peekElement(p.element));
         }
       } else if (CreateElementMessage.type.isRequest(msg)) {
         const existing = p.element ? this._elements.get(p.element) : undefined;
         add(existing);
-        const parent = this.getElement(p.parent);
+        const parent = this.peekElement(p.parent);
         if (parent) {
           const at = p.before
-            ? (this.getElement(p.before) ?? null)
+            ? (this.peekElement(p.before) ?? null)
             : points.has(parent)
               ? points.get(parent)!
               : (this._placeCursor.get(parent)?.nextElementSibling ?? (this._placeCursor.has(parent) ? null : parent.firstElementChild));
@@ -1935,16 +1944,16 @@ export default class UIManager extends Manager {
           }
         }
       } else if (DestroyElementMessage.type.isRequest(msg)) {
-        add(this.getElement(p.element));
+        add(this.peekElement(p.element));
       } else if (MoveElementMessage.type.isRequest(msg)) {
-        const element = this.getElement(p.element);
+        const element = this.peekElement(p.element);
         add(element);
         if (element?.parentElement) {
-          insert(element.parentElement, p.before ? (this.getElement(p.before) ?? null) : null);
+          insert(element.parentElement, p.before ? (this.peekElement(p.before) ?? null) : null);
         }
       } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
         for (const effect of p.effects ?? []) {
-          add(this.getElement(effect.element));
+          add(this.peekElement(effect.element));
         }
       } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
         const shown = (op as NotificationMessage).params as ShowingParams;
@@ -1961,7 +1970,7 @@ export default class UIManager extends Manager {
     }
     if (params.sweep && this._passBegun) {
       for (const id of this._staleIds) {
-        add(this.getElement(id));
+        add(this.peekElement(id));
       }
       this._staleImageTargets.forEach(add);
       this._staleTextTargets.forEach(add);
