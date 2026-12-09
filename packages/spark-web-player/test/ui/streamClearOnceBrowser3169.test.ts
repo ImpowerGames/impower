@@ -36,7 +36,7 @@ end
 layout phone {
   handset {
     stream.thread {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -182,7 +182,7 @@ end
 layout phone {
   handset {
     stream.thread {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }

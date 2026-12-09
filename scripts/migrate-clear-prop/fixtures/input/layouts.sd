@@ -77,14 +77,14 @@ layout chat {
   heading { text }
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
     stream.log #height=240px {
-      dialogue.said {
+      template.dialogue.said {
         character_name { text }
         dialogue { text }
       }
-      action.narrated { text }
+      template.action.narrated { text }
     }
     caption { text }
   }

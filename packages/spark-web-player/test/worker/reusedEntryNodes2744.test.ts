@@ -8,7 +8,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble #opacity=1 {
+      template.dialogue.bubble #opacity=1 {
         text
         continue_indicator { text = ▼ }
       }
@@ -49,7 +49,7 @@ test("a stream entry's node keeps no class, inline style or custom property an e
     const atThird = indicators();
     const game: any = h.workerState.gameState.game!;
     await game.module.ui.style.update("bubble", { "--glow": "1", outline: "1px solid red", opacity: "0" });
-    await game.module.ui.attributes.update("bubble", { class: "dialogue bubble lit" });
+    await game.module.ui.attributes.update("bubble", { class: "template dialogue bubble lit" });
     await settle(20);
     expect(bubbles().every((el) => el.classList.contains("lit"))).toBe(true);
     expect(bubbles().every((el) => el.style.getPropertyValue("--glow") === "1")).toBe(true);

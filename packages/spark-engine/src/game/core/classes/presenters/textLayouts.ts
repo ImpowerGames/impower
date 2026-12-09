@@ -207,10 +207,12 @@ function lineKind(game: Game, instructions: Instructions): TextKind | undefined 
   }
   const name = elementName(line);
   const variant = instructions.variant;
-  const labelled = variant
-    ? variantLayouts(game.program?.sparkle, name, variant)[0]
-    : undefined;
   const speaker = instructions.speaker?.character;
+  const labelled = variant
+    ? variantLayouts(game.program?.sparkle, name, variant).find((layout) =>
+        game.module.ui.layoutClaimsLine(layout, name, { variant, ...(speaker ? { speaker } : {}) }),
+      )
+    : undefined;
   return {
     element: name,
     layout: labelled ?? name,

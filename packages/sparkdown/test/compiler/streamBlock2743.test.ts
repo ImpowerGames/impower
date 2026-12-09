@@ -35,7 +35,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }

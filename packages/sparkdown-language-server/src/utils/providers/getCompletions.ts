@@ -88,7 +88,10 @@ import {
   STREAM_ENTRY_STATE_DOCS,
   streamBlockCompletion,
   streamSettingValueCompletions,
+  TEMPLATE_ELEMENT,
   templatedElementCompletions,
+  templatedOwnerOf,
+  templateElementCompletion,
 } from "./streamElementHelp";
 import { presenceBlockDocumentation, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import {
@@ -1175,7 +1178,11 @@ const addSparkleBodyCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   type: string,
+  owner: string | undefined,
 ) => {
+  if (owner) {
+    completions.set("template", templateElementCompletion(owner));
+  }
   if (type === "screen") {
     completions.set("slot", {
       label: "slot",
@@ -1215,6 +1222,7 @@ const addSparkleBodyCompletions = (
   visit(program?.sparkle?.layouts);
   visit(program?.sparkle?.screens);
   visit(program?.sparkle?.components);
+  tags.delete(TEMPLATE_ELEMENT);
   for (const tag of tags) {
     if (!completions.has(tag)) {
       completions.set(tag, {
@@ -2696,7 +2704,12 @@ const completionsAt = (
       SPARKLE_BODY_TYPES.has(braceDefine.type) &&
       /^\s*(?:[A-Za-z_][\w-]*)?$/.test(entryBefore)
     ) {
-      addSparkleBodyCompletions(completions, program, braceDefine.type);
+      addSparkleBodyCompletions(
+        completions,
+        program,
+        braceDefine.type,
+        templatedOwnerOf(braceBlock, read),
+      );
       return buildCompletions();
     }
     if (

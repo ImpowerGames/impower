@@ -22,8 +22,8 @@ component incoming {
 }
 
 layout phone {
-  stream { incoming.dialogue }
-  ${double ? "stream { incoming.dialogue }" : ""}
+  stream { template.dialogue { incoming } }
+  ${double ? "stream { template.dialogue { incoming } }" : ""}
 }
 
 style bubble {
@@ -67,6 +67,11 @@ const roots = (h: Harness, index = 0): string[] => {
   const ui = uiOf(h);
   const mount = ui.streams._mounted.get(`phone/${index}`)?.[0];
   return mount.entries.map((view: any) => ui.collectNodes(view.group)[0].id);
+};
+const bubbles = (h: Harness, index = 0): string[] => {
+  const ui = uiOf(h);
+  const mount = ui.streams._mounted.get(`phone/${index}`)?.[0];
+  return mount.entries.map((view: any) => ui.collectNodes(view.group)[0].children[0].id);
 };
 
 async function tick(h: Harness, deltaMS: number) {
@@ -131,7 +136,7 @@ test.each([false, true])("two streams on the cleared layout wait for both hides 
 
 async function lateRetirement(setup?: (h: Harness) => void) {
   const h = await start(fixture({ continuation: true }));
-  const kept = roots(h).at(-1)!;
+  const kept = bubbles(h).at(-1)!;
   const ui = uiOf(h);
   setup?.(h);
   await press(h);
