@@ -7,15 +7,15 @@ import { programSnapshotDigest, type ProgramSnapshot } from "../../packages/spar
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
-interface ImageBenchConfig {
+interface SnapshotBenchConfig {
   project: string;
-  candidate: "json" | "image";
+  candidate: "json" | "snapshot";
   samples: number;
   warmup: number;
   json?: string;
 }
 
-const config: ImageBenchConfig = JSON.parse(process.argv[2] ?? "null");
+const config: SnapshotBenchConfig = JSON.parse(process.argv[2] ?? "null");
 if (!config?.project) throw new Error("run through scripts/bench/engine-bench.mjs");
 
 const SCENE = "MAIN";
@@ -38,7 +38,7 @@ function main() {
   if (!program.chunks) throw new Error("the project did not compile");
   const story = new ProgramStory(program.chunks);
   story.onError = () => {};
-  const images = config.candidate === "image";
+  const useSnapshots = config.candidate === "snapshot";
   const run = (): Run => {
     story.ResetState();
     story.ChoosePathString(SCENE);
@@ -54,11 +54,11 @@ function main() {
         if (!story.canContinue) break;
         let t0 = performance.now();
         let fork: unknown;
-        if (images) {
-          const image = story.capture();
-          keys.add(programSnapshotDigest(image));
-          held += image.globals.size + image.tables.size + (image.countIds?.length ?? 0);
-          fork = image;
+        if (useSnapshots) {
+          const snapshot = story.capture();
+          keys.add(programSnapshotDigest(snapshot));
+          held += snapshot.globals.size + snapshot.tables.size + (snapshot.countIds?.length ?? 0);
+          fork = snapshot;
         } else {
           const json = story.state.toJson();
           keys.add(extendSeq("", json));
@@ -68,7 +68,7 @@ function main() {
         nodeMs += performance.now() - t0;
         story.Continue();
         t0 = performance.now();
-        if (images) {
+        if (useSnapshots) {
           keys.add(programSnapshotDigest(story.capture()));
           story.restore(fork as ProgramSnapshot);
         } else {
@@ -102,7 +102,7 @@ function main() {
     heldPerNode: last.held / Math.max(1, last.nodes),
     outputDigest: createHash("sha256").update(JSON.stringify(plain)).digest("hex"),
     microsecondsPerNode: stats(perNode),
-    stats: images ? { ...story.snapshots.stats } : undefined,
+    stats: useSnapshots ? { ...story.snapshots.stats } : undefined,
   };
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   const f = (n: number, d = 1) => n.toFixed(d).padStart(9);
@@ -110,8 +110,8 @@ function main() {
     [
       `candidate ${report.candidate}: scene ${SCENE}, ${report.lines} lines, a search node after each of ${report.nodes}; ${report.samples} samples after ${report.warmup} warm-up`,
       `  output digest ${report.outputDigest}`,
-      images
-        ? `  a node's image holds ${report.heldPerNode.toFixed(1)} globals, tables and count ids on average; ${report.stats!.keyframes} keyframes and ${report.stats!.deltas} deltas over the run`
+      useSnapshots
+        ? `  a node's snapshot holds ${report.heldPerNode.toFixed(1)} globals, tables and count ids on average; ${report.stats!.keyframes} keyframes and ${report.stats!.deltas} deltas over the run`
         : `  a node's JSON is ${Math.round(report.heldPerNode)} characters on average`,
       `  ${"".padEnd(28)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
       `  ${"per node (microseconds)".padEnd(28)} ${f(report.microsecondsPerNode.min, 2)} ${f(report.microsecondsPerNode.median, 2)} ${f(report.microsecondsPerNode.max, 2)}`,
@@ -123,6 +123,6 @@ try {
   main();
   process.exit(0);
 } catch (error) {
-  process.stdout.write(`image bench failed: ${(error as Error)?.stack ?? error}\n`);
+  process.stdout.write(`snapshot bench failed: ${(error as Error)?.stack ?? error}\n`);
   process.exit(1);
 }
