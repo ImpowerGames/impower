@@ -20,6 +20,7 @@ import { isLuauName } from "./luauName";
 import { RESERVED } from "./luauReservedWords";
 import { luauNumberText, quoteLuauString } from "./luauLiteralText";
 import { readPropertyKey } from "./definitionDeclarationAt";
+import { defineBody, defineMemberContent } from "./defineParts";
 
 export type FieldValue = number | string | boolean;
 
@@ -137,8 +138,44 @@ function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to:
   return { kind: "literal", value: literal, text };
 }
 
+function blockValue(document: SparkdownDocument, block: SyntaxNode): Value {
+  const content = block.getChild("LuauDefineBlock_content");
+  const entries: Entry[] = [];
+  for (let child = content?.firstChild; child; child = child.nextSibling) {
+    if (BLOCK_TRIVIA.has(child.name) || child.name.endsWith("Comment")) continue;
+    const entry = child.name === "LuauPropertyDefinition" ? propertyEntry(document, child) : undefined;
+    if (!entry) return { kind: "expression" };
+    entries.push(entry);
+  }
+  return { kind: "table", open: block.from, close: block.to - 1, entries };
+}
+
+const BLOCK_TRIVIA = new Set([
+  "Newline",
+  "ExtraWhitespace",
+  "Whitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "LuauCommaSeparator",
+  "LuauSemicolonSeparator",
+]);
+
 function propertyEntry(document: SparkdownDocument, property: SyntaxNode): Entry | undefined {
   const key = readPropertyKey(document, property);
+  const blockAssignment = property.getChild("LuauPropertyDefinition_content")?.getChild("LuauDefineBlockAssignment");
+  if (blockAssignment) {
+    const block = blockAssignment.getChild("LuauDefineBlockAssignment_content")?.getChild("LuauDefineBlock");
+    if (!key || !block) return undefined;
+    const begin = property.getChild("LuauPropertyDefinition_begin");
+    return {
+      key,
+      from: begin ? begin.to : property.from,
+      to: block.to,
+      valueFrom: block.from,
+      valueTo: block.to,
+      value: blockValue(document, block),
+    };
+  }
   const assignment = findWithin(property, "LuauAssignmentOperation");
   const operator = assignment && findWithin(assignment, "LuauAssignmentOperator");
   if (!key || !assignment || !operator) return undefined;
@@ -173,16 +210,19 @@ export function defineNodeAt(tree: Tree, document: SparkdownDocument, line: numb
 }
 
 function readBody(document: SparkdownDocument, define: SyntaxNode): Body {
-  const header = define.getChild("LuauDefine_begin");
-  const content = define.getChild("LuauDefine_content");
+  const braceBody = defineBody(define);
+  const header = braceBody ? braceBody.getChild("LuauDefineBody_begin") : define.getChild("LuauDefine_begin");
+  const content = defineMemberContent(define);
   const entries: Entry[] = [];
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (child.name !== "LuauPropertyDefinition") continue;
     const entry = propertyEntry(document, child);
     if (entry) entries.push(entry);
   }
-  const closing = define.getChild("LuauDefine_end");
-  const end = closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined;
+  const closing = braceBody ? braceBody.getChild("LuauDefineBody_end") : define.getChild("LuauDefine_end");
+  const end = braceBody
+    ? (closing && closing.to > closing.from ? closing.from : undefined)
+    : (closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined);
   return { define, headerEnd: header?.to ?? define.from, end, entries };
 }
 

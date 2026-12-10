@@ -50,7 +50,7 @@ export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== "LuauDefine") continue;
     const name = descendant(node, "LuauDefineName");
-    const parent = descendant(node, "LuauDefineParentName");
+    const parent = descendant(node, "LuauDefineParentName") ?? descendant(node, "LuauDefineKindName");
     if (!name || !parent || read(name.from, name.to) !== "typecheck" || read(parent.from, parent.to) !== "config") continue;
     for (const property of descendants(node, "LuauPropertyDefinition")) {
       const variable = descendant(property, "LuauVariableName");

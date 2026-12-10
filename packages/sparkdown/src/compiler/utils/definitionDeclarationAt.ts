@@ -5,6 +5,7 @@ import { AstExprConstantString, QuoteStyle } from "../typecheck/Ast";
 import { readLuauExpression } from "../typecheck/readLuauAst";
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
+import { defineMemberContent, parenKeyText, propertyKeyNode } from "./defineParts";
 import { stringLiteralValue } from "./stringLiteralValue";
 
 export interface DefinitionDeclaration {
@@ -19,9 +20,14 @@ export interface DefinitionDeclaration {
 
 export function readPropertyKey(document: SparkdownDocument, property: SyntaxNode): string | undefined {
   const content = property.getChild("LuauPropertyDefinition_content") ?? property;
-  const bracket = content.getChild("LuauBracketKeyAssignment");
+  const fieldKey = propertyKeyNode(property);
+  if (fieldKey?.name === "LuauDefineParenKey") {
+    return parenKeyText(fieldKey, (from, to) => document.read(from, to));
+  }
+  if (fieldKey?.name === "LuauVariableName") return document.read(fieldKey.from, fieldKey.to).trim();
+  const bracket = fieldKey?.name === "LuauTableIndexDeclaration" ? fieldKey : content.getChild("LuauBracketKeyAssignment");
   if (bracket) {
-    const index = findWithin(bracket, "LuauTableIndexDeclaration");
+    const index = bracket.name === "LuauTableIndexDeclaration" ? bracket : findWithin(bracket, "LuauTableIndexDeclaration");
     if (!index) return undefined;
     const { expr, errors } = readLuauExpression(containerValueNodes(index), document.getText());
     if (errors.length || !(expr instanceof AstExprConstantString)) return undefined;
@@ -58,11 +64,11 @@ export function defineDeclarationAt(
       const end = document.positionAt(Math.max(node.from, node.to - 1));
       if (start.line > line || end.line < line) return false;
       const header = node.getChild("LuauDefine_begin");
-      const type = header && findWithin(header, "LuauDefineParentName");
+      const type = header && (findWithin(header, "LuauDefineParentName") ?? findWithin(header, "LuauDefineKindName"));
       const identifier = header && findWithin(header, "LuauDefineName");
       if (!identifier) return false;
       const defineName = document.read(identifier.from, identifier.to).trim();
-      const content = node.getChild("LuauDefine_content");
+      const content = defineMemberContent(node);
       let property: string | undefined;
       for (let child = content?.firstChild; child; child = child.nextSibling) {
         if (child.name !== "LuauPropertyDefinition" || child.from >= to || child.to <= from) continue;

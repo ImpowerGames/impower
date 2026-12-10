@@ -1,0 +1,5 @@
+define style.card {
+  (> text) { a = 1 }
+  (@screen_size(sm)) = { b = 2 }
+  ["> x"] { c = 3 }
+}

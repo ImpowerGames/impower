@@ -13,6 +13,7 @@ import {
   structKeyToken,
 } from "../../utils/braceBlocks";
 import { findChildByName } from "../../utils/findChildByName";
+import { defineKindNode, defineParentNode } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
   VARIABLE_DEFINITION_NAMES,
@@ -315,6 +316,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
   oopHasParent = false;
 
+  oopKind = "";
+
   pendingOOPName: { from: number; to: number; name: string } | null = null;
 
   divertPathParts: string[] = [];
@@ -324,6 +327,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.defineName = "";
     this.inStructural = false;
     this.oopHasParent = false;
+    this.oopKind = "";
     this.pendingOOPName = null;
     this.divertPathParts = [];
   }
@@ -398,6 +402,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.defineName = "";
     this.inStructural = false;
     this.oopHasParent = false;
+    this.oopKind = "";
     this.pendingOOPName = null;
   }
 
@@ -759,7 +764,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauDefine") {
       this.resetDefineState();
       this.inStructural = false;
-      this.oopHasParent = !!getDescendent("LuauDefineParentName", nodeRef.node);
+      this.oopHasParent = !!defineParentNode(nodeRef.node);
+      const kind = defineKindNode(nodeRef.node);
+      this.oopKind = kind ? this.read(kind.from, kind.to).trim() : "";
       return annotations;
     }
     if (STRUCTURAL_TYPE_BY_NODE[nodeRef.name]) {
@@ -785,6 +792,18 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         );
         return annotations;
       }
+      if (!this.oopHasParent && this.oopKind) {
+        this.defineName = name;
+        annotations.push(
+          SparkdownAnnotation.mark<Reference>({
+            declaration: "define_variable_name",
+            symbolIds: [`${this.oopKind}.${name}`],
+            kind: "write",
+            linkable: true,
+          }).range(nodeRef.from, nodeRef.to),
+        );
+        return annotations;
+      }
       if (!this.oopHasParent) {
         this.defineType = name;
         this.defineName = "$default";
@@ -800,6 +819,19 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       }
       this.defineName = name;
       this.pendingOOPName = { from: nodeRef.from, to: nodeRef.to, name };
+      return annotations;
+    }
+    if (nodeRef.name === "LuauDefineKindName") {
+      const kind = this.read(nodeRef.from, nodeRef.to).trim();
+      if (!this.oopHasParent) this.defineType = kind;
+      annotations.push(
+        SparkdownAnnotation.mark<Reference>({
+          declaration: "define_type_name",
+          symbolIds: [kind],
+          kind: "write",
+          selectors: this.typeNameSelector(kind),
+        }).range(nodeRef.from, nodeRef.to),
+      );
       return annotations;
     }
     if (nodeRef.name === "LuauDefineParentName") {
