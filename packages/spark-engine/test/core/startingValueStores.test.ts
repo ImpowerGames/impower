@@ -196,6 +196,21 @@ describe("a store's field whose key is not a name", () => {
     ]);
   });
 
+  test("is listed beside a list's items, which are not fields", () => {
+    const script = [
+      "store list = { 4, 5, [7] = 1, hp = 2 }",
+      "store items = { 4, 5 }",
+      "scene s",
+      "  Value {list[1]} {list[7]} {items[2]}.",
+      "end",
+    ];
+    const listed = routeTo(script, 4).game.startingValueListing("s");
+    const fieldsOf = (name: string) =>
+      listed.items.find((i: any) => i.name === name).fields.map((f: any) => f.key);
+    expect(fieldsOf("list")).toEqual([storeKey("list[7]"), storeKey("list.hp")]);
+    expect(fieldsOf("items")).toEqual([]);
+  });
+
   test("is set by a starting value under that key", () => {
     const { game } = routeTo(lines, 3, {
       s: {

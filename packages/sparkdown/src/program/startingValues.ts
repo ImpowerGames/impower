@@ -24,7 +24,7 @@ import {
   fieldPath,
   isLiteralTable,
   isWholeCount,
-  literalTableFields,
+  storeFieldsOf,
   storeKey,
   type FieldKey,
   visitsKey,
@@ -221,10 +221,8 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
         }
         targets.set(storeKey(name), [name]);
         if (isLiteralTable(first)) {
-          for (const { key: field } of literalTableFields(first).values()) {
-            if (!isLiteralTable(field)) {
-              targets.set(storeKey(fieldPath(name, field)), [name, keyTextOf(field)]);
-            }
+          for (const { key: field } of storeFieldsOf(first)) {
+            targets.set(storeKey(fieldPath(name, field)), [name, keyTextOf(field)]);
           }
         }
       }

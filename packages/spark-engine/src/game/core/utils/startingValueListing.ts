@@ -14,6 +14,7 @@ import {
   literalTableFields,
   literalTypeOf,
   paramKey,
+  storeFieldsOf,
   storeKey,
   visitsKey,
   type Literal,
@@ -215,13 +216,9 @@ export const storeItemsOf = (
       ...(type ? { type } : {}),
       ...(typed ? { declared: true, ...(typed.nullable ? { nullable: true } : {}) } : {}),
     };
-    const fields = isLiteralTable(first) ? [...literalTableFields(first).values()] : [];
-    if (fields.length > 0) {
+    if (isLiteralTable(first) && literalTableFields(first).size > 0) {
       item.fields = [];
-      for (const { key: field, value } of fields) {
-        if (isLiteralTable(field)) {
-          continue;
-        }
+      for (const { key: field, value } of storeFieldsOf(first)) {
         item.fields.push({
           key: storeKey(fieldPath(name, field)),
           group: "stores",

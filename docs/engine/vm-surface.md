@@ -446,7 +446,7 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 | --- | --- | --- |
 | `seed` | the story's random seed | a whole number |
 | `store:<name>` | a declared global that is not a constant; a define instance is named `<Type>.<name>` | any literal |
-| `store:<name><accessor>` | one field the declarations give the table that store holds: `<accessor>` is `.<key>` for a key that is a name and not a reserved word, and `[<key>]` for any other key, written as `formatLiteral` writes it (`store:bag.hp`, `store:bag[7]`, `store:bag["23"]`, `store:bag["a.b"]`, `store:bag["end"]`); a table key has none | any literal; nil removes the field |
+| `store:<name><accessor>` | one field the declarations give the table that store holds: `<accessor>` is `.<key>` for a key that is a name and not a reserved word, and `[<key>]` for any other key, written as `formatLiteral` writes it (`store:bag.hp`, `store:bag[7]`, `store:bag["23"]`, `store:bag["a.b"]`, `store:bag["end"]`); a table key has none, and an item of the table's list, keys 1 to n, which its [literal](#literal) writes without keys, is no field | any literal; nil removes the field |
 | `visits:<flow>` | how many times the scene, branch or label of that qualified name was visited | a whole number, 0 or more |
 | `place:<index>:<line>:<uri>` | the visit count of a once-only option or an alternator: the one at position `index`, counted from 0 in column order, among those on line `line` of the script `uri` | a whole number, 0 or more |
 | `form:<saved form>` | the same kind of count, named by its saved form, which survives edits to the script | a whole number, 0 or more |
