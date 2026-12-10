@@ -73,6 +73,7 @@ import {
 } from "../annotations/getDeclarationScopes";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
+import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
@@ -2050,6 +2051,20 @@ const completionsAt = (
   );
   if (addValues.length > 0) {
     for (const value of addValues) {
+      completions.set(value.label, value);
+    }
+    return buildCompletions();
+  }
+  const fromValues = getFromValueCompletions(
+    propPlace,
+    () => layoutWords(program?.sparkle, leftStack, read, propLineBefore),
+    propLineBefore,
+    propLineAfter,
+    documentCursorOffset,
+    (from, to) => document.range(from, to),
+  );
+  if (fromValues.length > 0) {
+    for (const value of fromValues) {
       completions.set(value.label, value);
     }
     return buildCompletions();
