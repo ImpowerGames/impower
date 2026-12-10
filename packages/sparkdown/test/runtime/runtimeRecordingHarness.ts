@@ -1,7 +1,7 @@
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { TestStory } from "../engineUnderTest";
 import { MAIN_FILE, type Files } from "../corpus/caseFormat";
-import { isCovered, repoPathOf } from "../corpus/coveredFolders";
+import { coverageOf, repoPathOf } from "../corpus/coveredFolders";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { recordedStory, sharedRecorder, type CaseRecorder, type RecordingContext } from "../corpus/recordedStory";
 import { compileMessages, fixtureFiles, fixtureSource } from "./runtimeTestHarness";
@@ -47,7 +47,7 @@ export function makeRuntimeStoryFromSource(source: string, context: RecordingCon
 }
 
 export const runtimeRecorderFor = (context: RecordingContext): CaseRecorder | null =>
-  isCovered(repoPathOf(context.task.file)) ? sharedRecorder : null;
+  coverageOf(repoPathOf(context.task.file)) === "every-test" ? sharedRecorder : null;
 
 export function makeRuntimeStoryFromFiles(files: Files, context: RecordingContext): RecordedRuntimeContext {
   const { story, program } = recordedStory(files, "story", context, runtimeRecorderFor(context));
