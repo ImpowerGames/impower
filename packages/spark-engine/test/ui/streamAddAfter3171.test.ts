@@ -949,9 +949,9 @@ MIA [receive]: later >
   });
 
   test.each([
-    ["no `carry`", "", ["Got it."], []],
-    ["`carry = 1`", "\n  carry = 1", ["doors locked", "Got it."], ["doors locked"]],
-  ] as const)("with `clear = run` and %s the story's end joins the entry to a fresh page", async (_, carry, expected, kept) => {
+    ["no `carry`", "", ["slight problem", "doors locked", "Got it."], []],
+    ["`carry = 1`", "\n  carry = 1", ["slight problem", "doors locked", "Got it."], []],
+  ] as const)("with `clear = run` and %s the story's end joins the entry after the shown page (I-3326)", async (_, carry, expected, kept) => {
     const h = await play(
       script(
         `${AUTO}\n  clear = run${carry}`,
@@ -975,15 +975,17 @@ SAM [send]: Got it. >
 });
 
 describe("a reply with no `>` under `clear = run` (I-3171)", () => {
-  test("with `clear = run` a reply with no `>` that joins at a close joins the shown page (I-3326)", async () => {
+  test.each([
+    ["a close", "[[close phone]]\nSam puts the phone away."],
+    ["the story's end", ""],
+  ])("with `clear = run` a reply with no `>` that joins at %s joins the shown page (I-3326)", async (_, after) => {
     const h = await play(
       script(
         `${AUTO}\n  clear = run`,
         `
 MIA [receive]: one
 SAM [send]: Got it.
-[[close phone]]
-Sam puts the phone away.
+${after}
 `,
       ),
     );
@@ -1001,17 +1003,15 @@ Sam puts the phone away.
     ).toEqual(["one", "Got it."]);
   });
 
-  test.each([
-    ["the story's end", ""],
-    ["narration", "Sam sighs.\nMIA [receive]: later >"],
-  ])("with `clear = run` a reply with no `>` that joins at %s joins a fresh page", async (_, after) => {
+  test("with `clear = run` a reply with no `>` that joins at narration joins a fresh page", async () => {
     const h = await play(
       script(
         `${AUTO}\n  clear = run`,
         `
 MIA [receive]: one
 SAM [send]: Got it.
-${after}
+Sam sighs.
+MIA [receive]: later >
 `,
       ),
     );
@@ -1179,7 +1179,7 @@ Sam puts the phone away.
     expect(bubblePresence(h)).toEqual([]);
   });
 
-  test("with `clear = run` and `carry = 1` the story's end joins the entry at once as the latest, after the carried entry", async () => {
+  test("with `clear = run` and `carry = 1` the story's end keeps the page and joins the entry at once as the latest (I-3326)", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = run\n  carry = 1`,
@@ -1196,13 +1196,14 @@ SAM [send]: Got it. >
     const kept = rootIdsOf(h, "two");
     await pressHeld(h);
     expect(h.game.ending).not.toBeNull();
-    expect(renderedTexts(mountAt(h))).toEqual(["two", "Got it."]);
-    expect(destroyed(h, old[0]!)).toBe(true);
+    expect(renderedTexts(mountAt(h))).toEqual(["one", "two", "Got it."]);
+    expect(destroyed(h, old[0]!)).toBe(false);
+    expect(destroyed(h, kept[0]!)).toBe(false);
     expect(bubblePresence(h)).toEqual([]);
     const latest = ui(h).collectNodes(mountOf(h).entries.at(-1).group)[0].id;
     expect(lastSent(h, latest, "attributes", "data-latest")).toBe("");
     expect(lastSent(h, kept[0]!, "attributes", "data-latest")).toBe(null);
-    expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBe("");
+    expect(carried(h)).toEqual([]);
   });
 
   test("at the story's end the `#clear` draft no longer shows the reply once the reply joins the thread", async () => {
@@ -1307,7 +1308,7 @@ describe("the instant join across a save, a restore, an uncomposed close and oth
 
   test.each([
     ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["two", "Got it."], ["two"]],
+    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["one", "two", "Got it."], []],
   ] as const)("with %s a save taken at the story's end loads with the reply joined once and the draft empty", async (_, settings, expected, kept) => {
     const source = script(
       `${AUTO}${settings}`,
@@ -1706,7 +1707,7 @@ describe("the story's end across a step back, a reconnect and the preview (I-317
 
   test.each([
     ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["two", "Got it."], ["two"]],
+    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["one", "two", "Got it."], []],
   ] as const)(
     "with %s a step back from the story's end shows the reply pending again, and moving on ends with it joined once",
     async (_, settings, ended, kept) => {
@@ -1843,7 +1844,7 @@ ${word}
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(entries(h)).toEqual(["two", "Got it."]);
+    expect(entries(h)).toEqual(["one", "two", "Got it."]);
     expect(textWrittenTo(h, draftIds(h)) ?? "").toBe("");
   });
 
