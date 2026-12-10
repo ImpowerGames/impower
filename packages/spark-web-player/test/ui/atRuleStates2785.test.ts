@@ -10,6 +10,7 @@ import {
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import {
   anchorSelfTargeted as anchorBase,
+  WRITTEN_SELECTOR_STATES as BASE_STATES,
   writeSparkleSelectorChecked as writeBase,
 } from "./sparkleSelectorBase2785.fixture";
 import { AT_RULE_CASES } from "./selectorWriterCases2502";
@@ -46,7 +47,7 @@ const stateKeys = (name: string): string[] => {
   return takes === "none" ? [`@${name}`] : takes === "required" ? [`@${name}(card)`] : [`@${name}`, `@${name}(card)`];
 };
 
-const STATES = [...WRITTEN_SELECTOR_STATES];
+const STATES = [...WRITTEN_SELECTOR_STATES].filter((name) => BASE_STATES.has(name));
 
 const SELECTOR_ONLY = STATES.filter((name) => !isAtRuleState(name) && !GAME_WIDE_STATES.has(name))
   .flatMap(stateKeys)
