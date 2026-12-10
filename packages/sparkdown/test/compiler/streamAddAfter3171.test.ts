@@ -1,0 +1,97 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { addsAfter, layoutStreams } from "../../src/compiler/utils/layoutStreams";
+
+function compile(source: string) {
+  const uri = "file:///main.sd";
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+    ] as never,
+  });
+  const program = compiler.compile({ textDocument: { uri } }).program;
+  return { program, uri };
+}
+
+function diagnostics(source: string): string[] {
+  const { program, uri } = compile(source);
+  return (program.diagnostics?.[uri] ?? []).map((d) => {
+    const message = typeof d.message === "string" ? d.message : d.message.value;
+    return `${d.range.start.line + 1}:${d.range.start.character}: ${message}`;
+  });
+}
+
+function warnings(source: string): string[] {
+  const { program, uri } = compile(source);
+  return (program.diagnostics?.[uri] ?? [])
+    .map((d) => {
+      const message = typeof d.message === "string" ? d.message : d.message.value;
+      return `${d.range.start.line + 1}:${d.range.start.character}: ${message}`;
+    })
+    .filter((line) => line.includes("`#add`"));
+}
+
+const VALUE =
+  "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts\n> e.g. `#add=after`";
+
+describe("the `#add` prop on a stream template (I-3171)", () => {
+  test("`#add=after` on a stream template is accepted and read by the template", () => {
+    const source = `layout phone {
+  stream {
+    template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    template.dialogue.bubble { text }
+  }
+}
+`;
+    expect(warnings(source)).toEqual([]);
+    const { program } = compile(source);
+    const [stream] = layoutStreams(program.sparkle, "phone");
+    expect(stream!.templates.map((template) => addsAfter(template))).toEqual([true, false]);
+  });
+
+  test("`#add` warns outside a stream template, on a cast template, with no value and with another value", () => {
+    expect(
+      warnings(`layout phone {
+  strip #add=after { text }
+  stream {
+    template.dialogue #add { text }
+    template.action #add=before { text }
+    template.heading #add="after" { text }
+    template.title #add={mode} { text }
+  }
+  cast {
+    template.actor #add=after { portrait { image } }
+  }
+}
+`),
+    ).toEqual([
+      "2:8: `#add` only applies to a `template` inside a stream.",
+      `4:22: ${VALUE}`,
+      `5:20: ${VALUE}`,
+      `7:19: ${VALUE}`,
+      "10:19: `#add` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+    ]);
+  });
+});
+
+describe("the guide's `#add=after` section (I-3171)", () => {
+  const guide = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide/Streams.md"), "utf8");
+  const section = guide.slice(
+    guide.indexOf("### Adding an entry when its line ends"),
+    guide.indexOf("## A cast keeps one entry per character"),
+  );
+  const blocks = [...section.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
+
+  test("both examples compile with no diagnostics", () => {
+    expect(blocks).toHaveLength(2);
+    const characters = 'define MIA as character with\n  name = "MIA"\nend\n\ndefine SAM as character with\n  name = "SAM"\nend\n\n';
+    for (const block of blocks) {
+      const scene = block.includes("scene start") ? "" : "\nscene start\n  MIA: hello\nend\n";
+      expect(diagnostics(`${characters}${block}${scene}`), block).toEqual([]);
+    }
+  });
+});

@@ -4456,6 +4456,7 @@ export class Game<T extends M = {}> {
     this._announcedStop = true;
     this.module.ui.style.update("continue_indicator", { display: "none" });
     closeMenuAtEnd(this, this.module.ui.still);
+    this.module.ui.streams.end();
     this.showEndingOnPage(kind);
     if (kind === "fin") {
       this.module.ui.openEnding();
@@ -5607,6 +5608,7 @@ export class Game<T extends M = {}> {
     }
     this.module.ui.style.update("continue_indicator", { display: "none" });
     closeMenuAtEnd(this, true);
+    this.module.ui.streams.end();
     if (ending.kind === "fin") {
       this.module.ui.openEnding();
     }

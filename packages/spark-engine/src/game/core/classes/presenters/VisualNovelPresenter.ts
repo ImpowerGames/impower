@@ -1,3 +1,4 @@
+import { holdsWords } from "../../../modules/ui/utils/streamTemplate";
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
@@ -90,7 +91,9 @@ export class VisualNovelPresenter implements Presenter {
       const written = Object.keys(instructions.text ?? {});
       game.module.ui.text.change(
         "line clear",
-        transientLayers.filter((target) => !written.includes(target)),
+        transientLayers.filter(
+          (target) => !written.includes(target) || !holdsWords(instructions.text?.[target]),
+        ),
       );
       game.module.ui.text.change("line replace", written);
     }
