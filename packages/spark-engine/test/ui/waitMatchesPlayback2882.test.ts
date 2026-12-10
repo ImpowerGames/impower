@@ -128,7 +128,7 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
     expect(held(beat)).toBe(whole);
   });
 
-  it.each(["open", "close", "navigate"])(
+  it.each(["open", "close"])(
     "`[[%s inventory wait]]` with presence styles plays no default animation and holds for none",
     async (verb) => {
       const { beat, played } = await screen(verb, "", true);
@@ -138,6 +138,14 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
       expect(held(beat)).toBe(span(played));
     },
   );
+
+  it("`[[navigate to inventory wait]]` arrives by inventory's presence styles, and the layout it leaves, which has none, by the built-in hide", async () => {
+    const { beat, played } = await screen("navigate", "", true);
+    expect(played.map((a) => a.$name)).not.toContain("show");
+    expect(played.map((a) => a.$name)).toContain("hide");
+    expect(held(beat)).toBe(1.25);
+    expect(held(beat)).toBe(span(played));
+  });
 
   it.each(["using mixed over 2s", "using only_in", "with late_out"])(
     "`[[navigate to inventory %s wait]]` with presence styles holds for what it plays",

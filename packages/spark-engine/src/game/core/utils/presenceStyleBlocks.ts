@@ -3,7 +3,9 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkPr
 
 export type PresenceStyleMotion = "show" | "hide";
 
-export type PresenceLooks = Record<PresenceStyleMotion, boolean>;
+export interface PresenceLooks extends Record<PresenceStyleMotion, boolean> {
+  layout: boolean;
+}
 
 export interface PresenceScope {
   layout?: string;
@@ -17,19 +19,24 @@ const PRESENCE_BLOCKS: Record<PresenceStyleMotion, RegExp> = {
   hide: /@hide(?![\p{L}\p{N}_-])/u,
 };
 
-const NO_LOOKS: PresenceLooks = { show: false, hide: false };
+const NO_LOOKS: PresenceLooks = { show: false, hide: false, layout: false };
+
+const NAMES_LAYOUT = /(^|[\s,])layout([\s,]|$)/;
 
 const styleLooksCache = new WeakMap<object, Map<string, PresenceLooks>>();
 
 const scopeLooksCache = new WeakMap<object, WeakMap<object, Map<string, PresenceLooks>>>();
 
 const looksOfStyle = (style: unknown): PresenceLooks => {
-  const looks: PresenceLooks = { show: false, hide: false };
+  const looks: PresenceLooks = { show: false, hide: false, layout: false };
   const visit = (value: unknown) => {
     if (value == null || typeof value !== "object") {
       return;
     }
     for (const [key, inner] of Object.entries(value)) {
+      if (typeof inner === "string" && key.includes("transition") && NAMES_LAYOUT.test(inner)) {
+        looks.layout = true;
+      }
       if (inner == null || typeof inner !== "object") {
         continue;
       }
@@ -111,11 +118,12 @@ export const presenceLooks = (
   const key = `${scope.layout ?? ""}\n${scope.screen ?? ""}`;
   let looks = cache.get(key);
   if (!looks) {
-    looks = { show: false, hide: false };
+    looks = { show: false, hide: false, layout: false };
     for (const name of scopeNames(sparkle, scope)) {
       const own = styleLooks(styles, name);
       looks.show ||= own.show;
       looks.hide ||= own.hide;
+      looks.layout ||= own.layout;
     }
     cache.set(key, looks);
   }

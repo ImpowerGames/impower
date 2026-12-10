@@ -946,14 +946,14 @@ export class InterpreterModule extends Module<
     const styles = (this.context as unknown as AnimationContext | undefined)?.style;
     const navigates = chunk.control === LayoutVerb.navigate;
     const names = (direction: "enter" | "exit") =>
-      navigates ? (direction === "exit" ? [chunk.target ?? ""] : (chunk.assets ?? [])) : (chunk.assets ?? []);
+      navigates ? (direction === "exit" ? [chunk.target ?? ""] : (chunk.assets ?? [])) : [chunk.target ?? ""];
     return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses, (direction) =>
       names(direction).reduce<PresenceLooks>(
         (looks, layout) => {
           const own = presenceLooks(sparkle, styles, { layout });
-          return { show: looks.show || own.show, hide: looks.hide || own.hide };
+          return { show: looks.show || own.show, hide: looks.hide || own.hide, layout: looks.layout || own.layout };
         },
-        { show: false, hide: false },
+        { show: false, hide: false, layout: false },
       ),
     );
   }

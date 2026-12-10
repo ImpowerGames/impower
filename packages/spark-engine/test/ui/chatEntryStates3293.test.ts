@@ -127,6 +127,40 @@ end
     expect(ui.styled("show", [thread])).toBe(true);
     expect(ui.styled("hide", [thread])).toBe(true);
   });
+
+  test("a line moves layouts only when an open layout's styles name `layout` in a transition, so the built-in chat's do not count while it is closed", async () => {
+    const h = createHarness(
+      `layout card {
+  box.panel {
+    dialogue { text }
+  }
+}
+
+layout phone {
+  stream.thread {
+    template.dialogue.bubble { text }
+  }
+}
+
+style bubble {
+  transition = layout 0.3s
+}
+
+scene start
+  [[open card]]
+  Hello.
+end
+`,
+      0,
+      { autoOpenAll: false },
+    );
+    await h.ready;
+    const ui = h.game.module.ui as any;
+    ui.constructLayoutsFromAst("card");
+    expect(ui.transitionsLayout()).toBe(false);
+    ui.constructLayoutsFromAst("chat");
+    expect(ui.transitionsLayout()).toBe(true);
+  });
 });
 
 describe("the entry states the built-in chat uses (I-3293)", () => {

@@ -1069,8 +1069,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _line?: LineWait;
 
-  protected _layoutStyles?: { styles: unknown; layout: boolean };
-
   protected _inlineLayout = false;
 
   protected _lineRemovals = false;
@@ -3939,29 +3937,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._inlineLayout) {
       return true;
     }
-    const styles = this.context?.style;
-    let cached = this._layoutStyles;
-    if (!cached || cached.styles !== styles) {
-      let layout = false;
-      const visit = (value: unknown, key: string) => {
-        if (layout) {
-          return;
-        }
-        if (typeof value === "string") {
-          layout = key.includes("transition") && namesLayout(value);
-          return;
-        }
-        if (value != null && typeof value === "object") {
-          for (const [inner, child] of Object.entries(value)) {
-            visit(child, inner);
-          }
-        }
-      };
-      visit(styles, "");
-      cached = { styles, layout };
-      this._layoutStyles = cached;
+    for (const layout of this._mountedLayouts.keys()) {
+      if (this.looksOf({ layout }).layout) {
+        return true;
+      }
     }
-    return cached.layout;
+    for (const screen of this._mountedScreens.keys()) {
+      if (this.looksOf({ screen }).layout) {
+        return true;
+      }
+    }
+    return false;
   }
 
   protected startPhase(line: LineWait, phase: MotionPhase): OwnedMotion[] {
