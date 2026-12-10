@@ -1377,10 +1377,11 @@ repository:
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#ChoiceConditional" }
-      - { include: "#ChoiceStartText" }
-      - { include: "#ChoiceSuppression" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
+      - { include: "#ChoiceCue" }
+      - { include: "#ChoiceStartText" }
+      - { include: "#ChoiceSuppression" }
       - { include: "#ExtraWhitespace" }
     # lookaround: `ChoiceStartText` owns the label line after a
     # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
@@ -1414,6 +1415,24 @@ repository:
       5:
         patterns:
           - { include: "#ChoiceUnreadableConditionOpen" }
+
+  # lookaround: ChoiceSuppression reads a `[` that begins the option's text (`* [Wait]: Hello`). Choice tries Divert first, so an arrow there stays a divert, and this rule before ChoiceStartText, which reads the text no cue leads. This rule opens at `\G`, where its whitespace capture starts before a `[` that follows a condition (`* if ready [Wait]: Hello`), so trying ChoiceSuppression first would not hand it that `[`. DIALOGUE_CHARACTER_NAME_CHARACTER keeps reading `[` inside a name for the variant (`BUNNY [send]:`), so tightening it would change InlineDialogue, and Choice's `end:` holds only the line's end. So the name may not begin with `[` or with whitespace, which the whitespace capture would otherwise give back to it. The colon is the unescaped one InlineDialogue ends its cue on.
+  ChoiceCue:
+    match: \G({{WS}}*)((?!{{WS}}|\[){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])({{WS}}+)
+    captures:
+      1:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      2:
+        patterns:
+          - { include: "#Annotation" }
+          - { include: "#DialogueCharacter" }
+      3:
+        patterns:
+          - { include: "#ColonSeparator" }
+      4:
+        patterns:
+          - { include: "#RequiredWhitespace" }
 
   ChoiceUnreadableConditionOpen:
     tag: invalid

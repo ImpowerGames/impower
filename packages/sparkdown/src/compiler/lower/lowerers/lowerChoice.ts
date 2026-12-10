@@ -48,6 +48,7 @@ import {
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
 } from "./lowerDisplay";
+import { readCueSource } from "../utils/cueSource";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import { recordAlternatorSource } from "../utils/statementShape";
 import { statementSource } from "../utils/statementSource";
@@ -139,6 +140,7 @@ export function lowerChoice(
     }
   }
 
+  const cue = getDescendent("ChoiceCue", nodeRef.node);
   const echo = chosenTextAsDisplayCall(
     startContent,
     innerContent,
@@ -150,6 +152,7 @@ export function lowerChoice(
     },
     endsFlow,
     Boolean(carry),
+    (cue && readCueSource(cue, ctx)) || undefined,
     ctx,
   );
   if (echo) {
@@ -264,6 +267,7 @@ function chosenTextAsDisplayCall(
   relowerStart: () => ContentList,
   endsFlow: boolean,
   onward: boolean,
+  character: string | undefined,
   ctx: LowerContext,
 ): {
   inner: ParsedObject[];
@@ -285,15 +289,21 @@ function chosenTextAsDisplayCall(
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
+  const target = character ? "dialogue" : undefined;
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
     const startWords = hasStart ? relowerStart().content.slice() : [];
-    call = buildOrderedDisplayCall([...startWords, ...words], ctx, { open, onward });
+    call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
+      target,
+      character,
+      open,
+      onward,
+    });
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
     const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(undefined, undefined, body, null, ctx, [], {
+    call = buildDisplayCall(target, character, body, null, ctx, [], {
       open,
       onward,
     });

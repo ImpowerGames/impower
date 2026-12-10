@@ -2121,17 +2121,11 @@ const completionsAt = (
       leftStack.some((n) => n?.name === "InlineDialogue_begin")) ||
     leftStack.some((n) => n?.name === "DialogueCharacter")
   ) {
-    const dialogueCharacterNode =
-      getDescendentInsideParent(
-        "DialogueCharacter",
-        "BlockDialogue_begin",
-        leftStack,
-      ) ||
-      getDescendentInsideParent(
-        "DialogueCharacter",
-        "InlineDialogue_begin",
-        leftStack,
-      );
+    const dialogueCharacterNode = getDescendentInsideParent(
+      "DialogueCharacter",
+      ["BlockDialogue_begin", "InlineDialogue_begin", "ChoiceCue"],
+      leftStack,
+    );
     const written =
       dialogueCharacterNode &&
       readSpeakerBeingWritten(

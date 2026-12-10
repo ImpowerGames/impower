@@ -1822,16 +1822,19 @@
           "include": "#ChoiceConditional"
         },
         {
-          "include": "#ChoiceStartText"
-        },
-        {
-          "include": "#ChoiceSuppression"
-        },
-        {
           "include": "#ChoiceDivertWhitespace"
         },
         {
           "include": "#Divert"
+        },
+        {
+          "include": "#ChoiceCue"
+        },
+        {
+          "include": "#ChoiceStartText"
+        },
+        {
+          "include": "#ChoiceSuppression"
         },
         {
           "include": "#ExtraWhitespace"
@@ -1874,6 +1877,42 @@
           "patterns": [
             {
               "include": "#ChoiceUnreadableConditionOpen"
+            }
+          ]
+        }
+      }
+    },
+    "ChoiceCue": {
+      "match": "\\G((?:[^\\S\\n\\r])*)((?!(?:[^\\S\\n\\r])|\\[)(?:(?:(?:(?:\\[\\[(?:(?!(?:(?<!\\\\):(?:(?:[^\\S\\n\\r])|$|(?:[#]+(?=$|(?:[^\\S\\n\\r]))))))[^\\]\\r\\n])*?\\]\\]|[(][(](?:(?!(?:(?<!\\\\):(?:(?:[^\\S\\n\\r])|$|(?:[#]+(?=$|(?:[^\\S\\n\\r]))))))[^)\\r\\n])*?[)][)])(?:(?:[^\\S\\n\\r])*(?:\\[\\[(?:(?!(?:(?<!\\\\):(?:(?:[^\\S\\n\\r])|$|(?:[#]+(?=$|(?:[^\\S\\n\\r]))))))[^\\]\\r\\n])*?\\]\\]|[(][(](?:(?!(?:(?<!\\\\):(?:(?:[^\\S\\n\\r])|$|(?:[#]+(?=$|(?:[^\\S\\n\\r]))))))[^)\\r\\n])*?[)][)]))*)(?!(?:[^\\S\\n\\r])*(?:(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:\\[\\[(?:(?!(?:(?<!\\\\):(?:(?:[^\\S\\n\\r])|$|(?:[#]+(?=$|(?:[^\\S\\n\\r]))))))[^\\]\\r\\n])*?\\]\\]|[(][(](?:(?!(?:(?<!\\\\):(?:(?:[^\\S\\n\\r])|$|(?:[#]+(?=$|(?:[^\\S\\n\\r]))))))[^)\\r\\n])*?[)][)])))(?:[^\\S\\n\\r])*)?(?:\\\\.|[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*])|[^{}:/\\\\\\r\\n])+))((?<!\\\\)[:])((?:[^\\S\\n\\r])+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#Annotation"
+            },
+            {
+              "include": "#DialogueCharacter"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#ColonSeparator"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#RequiredWhitespace"
             }
           ]
         }

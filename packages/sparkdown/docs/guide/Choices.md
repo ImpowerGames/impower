@@ -1,0 +1,40 @@
+# 24. Choices
+
+A `choose` block offers the player a menu. Each option starts with `*`, or with `+` for an option that stays on offer after it is picked, and the lines indented under it run when the player picks it. When an option is picked, its text plays as the next line of the story, its echo.
+
+```sparkdown
+define raffles as character with
+  name = "RAFFLES"
+end
+
+define bunny as character with
+  name = "BUNNY"
+end
+
+scene start
+  RAFFLES: The door's locked.
+  choose
+    * BUNNY [send]: Pick the lock
+      RAFFLES: You know how to pick locks?
+    * BUNNY [send]: [Wait] Let's just wait for help.
+      RAFFLES: Someone will come.
+    * [Say nothing]
+  end
+end
+```
+
+## What the menu shows and what the echo says
+
+Square brackets split an option's text between the menu and the echo. Text before the brackets is in both, text inside them is only in the menu, and text after them is only in the echo. So `* Hello[ there]!` shows `Hello there` in the menu and echoes `Hello!`. An option whose text is all inside the brackets, such as `* [Say nothing]`, echoes nothing.
+
+## An option spoken by a character
+
+An option can start with a speaker cue, written as on a dialogue line: the character's name, then optionally a parenthetical such as `(O.S.)` and a variant in brackets such as `[send]`, then a colon and a space. The menu shows the option's text without the cue. When the option is picked, its echo plays as that character's dialogue line, with the cue's variant, so layouts and styles that look at a line's speaker or variant treat it as they treat that character's other lines. An option without a cue echoes as narration.
+
+In the example above, the first option shows `Pick the lock` in the menu, and picking it plays `BUNNY [send]: Pick the lock`. The brackets work on the text after the cue: the second option shows `Wait` in the menu and plays `BUNNY [send]: Let's just wait for help.`. The third option has no cue and echoes nothing.
+
+A label and a condition come before the cue: `* (lock) if has_pick BUNNY: Pick the lock`.
+
+The option's text starts with a cue wherever a colon followed by a space comes after a name, as on a dialogue line, so `* Note: the door is open` is an option spoken by a character named `Note`. Write `\:` to keep such a colon in the option's text: `* Note\: the door is open` shows and echoes `Note: the door is open`. A colon with no space after it, as in `* Meet at 10:30`, starts no cue. An option that starts with a bracket or an arrow starts with its bracketed text or its divert, not with a cue.
+
+For how a variant changes where and how a line shows, see [Variants](./Variants.md); for the menu's buttons, see "Menus: the `choices` layout" in [Screens & Navigation](./Screens.md).

@@ -1,0 +1,19 @@
+scene start
+  choose
+    * Pick the lock
+      Picked.
+    * [Wait] Let's wait.
+    * Hello[ there]!
+    * [Say nothing]
+    * Pick # quiet[ it] the lock # done
+    * Pick the lock # quiet
+    + (lock) if true Labelled
+    * Note\: the door is open
+    * Meet at 10:30
+    * Go -> next
+  end
+end
+
+scene next
+  done
+end

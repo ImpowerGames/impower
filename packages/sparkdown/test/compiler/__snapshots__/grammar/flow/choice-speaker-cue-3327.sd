@@ -1,0 +1,19 @@
+scene start
+  choose
+    * BUNNY [send]: Pick the lock
+      RAFFLES: You know how to pick locks?
+    * BUNNY [send]: [Wait] Let's just wait for help.
+      RAFFLES: Someone will come.
+    * BUNNY: Pick the lock
+    * BUNNY (O.S.) [send]: Hello[ there]! # quiet
+    * (lock) if true BUNNY: Labelled
+    * Pick the lock
+    * [Say nothing]
+    * [Wait] Let's wait.
+    * Note: the door is open
+    * Note\: the door is open
+    * Meet at 10:30
+    * if true [Wait]: Hello
+    * -> next : later
+  end
+end
