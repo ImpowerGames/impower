@@ -42,7 +42,7 @@ import {
 import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm, type StoryVm } from "./storyVm/StoryVm";
-import type { DeclarationDiagnostic, Diagnostic, Host } from "../vm";
+import type { DeclarationDiagnostic, Define, Diagnostic, Host } from "../vm";
 import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,
@@ -960,6 +960,16 @@ export class ChunkStore {
     return this._declarationVm;
   }
 
+  runtimeDefines(root: ProgramRoot): readonly Define[] {
+    const held = this._declarationVm;
+    const reusable = held && (held.story.root === root || (root === this.current && !this._declarationsFailed));
+    if (!reusable) return createStoryVm(root, DECLARATION_HOST).vm.defines();
+    if (this._heldDefines?.story !== held.story) {
+      this._heldDefines = { story: held.story, defines: held.defines() };
+    }
+    return this._heldDefines.defines;
+  }
+
   protected declare(
     root: ProgramRoot,
     commit: boolean,
@@ -1208,6 +1218,7 @@ export class ChunkStore {
   protected _declarationsFailed = false;
 
   protected _declarationVm: StoryVm | undefined;
+  protected _heldDefines: { story: StoryVm["story"]; defines: readonly Define[] } | undefined;
 
   protected _declarationWarnings: readonly DeclarationDiagnostic[] = [];
 

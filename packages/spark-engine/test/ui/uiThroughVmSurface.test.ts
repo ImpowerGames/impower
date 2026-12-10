@@ -80,7 +80,7 @@ describe("the UI module, the interpreter module and the defines context reach th
   test.each([
     "modules/ui/classes/UIModule.ts",
     "modules/interpreter/classes/InterpreterModule.ts",
-    "core/utils/buildContextFromStory.ts",
+    "../../../sparkdown/src/compiler/utils/buildContextFromStory.ts",
     "core/utils/describeShownBeat.ts",
   ])("%s imports nothing from the VM's program or runtime modules", (file) => {
     expect(vmModulesImportedBy(readFileSync(join(GAME, file), "utf8"))).toEqual([]);

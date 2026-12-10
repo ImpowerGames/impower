@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/Spark
 import { programContent } from "@impower/sparkdown/test/programListing";
 import { programDefinesOf, programStoryOf, requireChunks } from "../harness/compileProgram";
 import { compilePrelude } from "../harness/compilePrelude";
-import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 
 describe("P5 prerequisite: the prelude's story carries builtin __def globals", () => {
   test("the prelude compiles to statement chunks", () => {

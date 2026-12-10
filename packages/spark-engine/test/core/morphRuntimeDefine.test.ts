@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { createHarness } from "../ui/harness/uiTestHarness";
 
 const SRC = `morph blink {

@@ -1,5 +1,6 @@
-import type { Define, Value, ValueMap } from "@impower/sparkdown/src/vm";
-import { MORPH_OWN_FIELDS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import type { Define, Value, ValueMap } from "../../vm";
+import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
+import type { SparkProgram } from "../types/SparkProgram";
 import { applyBuiltinDefaults, inheritDefaults } from "./applyBuiltinDefaults";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
@@ -95,6 +96,19 @@ export function readRuntimeDefine(
   const named = defines.filter((d) => d.name === name && d.type === type);
   const define = named.find((d) => d.within.includes(type)) ?? named.at(-1);
   return define ? inheritDefaults(convertDefine(define), defaults) : undefined;
+}
+
+export function readProgramDefine(
+  defines: readonly Define[],
+  program: SparkProgram,
+  binding: string,
+  defaults: unknown,
+): Record<string, unknown> | undefined {
+  const parent = program.defineBindings?.get(binding)?.parent;
+  if (parent === undefined) return undefined;
+  const qualified = `$${parent}_`;
+  const name = binding.startsWith(qualified) ? binding.slice(qualified.length) : binding;
+  return readRuntimeDefine(defines, name, parent, defaults);
 }
 
 function listAnimationKeyframes(
