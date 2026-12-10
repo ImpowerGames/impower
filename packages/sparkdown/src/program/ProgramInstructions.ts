@@ -49,6 +49,7 @@ export const Op = {
   Tag: 48,
   Choice: 49,
   DeclareValue: 51,
+  MakeClosure: 52,
 } as const;
 
 export type Opcode = (typeof Op)[keyof typeof Op];
@@ -65,6 +66,8 @@ export const ConstValue = {
 } as const;
 
 export const NUM_FLOAT = 1;
+
+export const TABLE_SPREAD = 1;
 
 export const CALL_DISCARD = 1;
 export const CALL_OPEN = 2;

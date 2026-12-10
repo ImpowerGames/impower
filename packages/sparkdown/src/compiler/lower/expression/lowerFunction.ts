@@ -6,11 +6,7 @@ import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argumen
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
-import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
-import {
-  ObjectExpression,
-  ObjectExpressionEntry,
-} from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
+import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { VariablePointerExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/VariablePointerExpression";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
@@ -558,20 +554,11 @@ export function buildClosureExpression(
     new Divert([new Identifier(synthName)]),
     true,
   );
-  const upvalEntries: ObjectExpressionEntry[] = upvals.map(
-    (name, i) =>
-      new ObjectExpressionEntry(
-        String(i),
-        new VariablePointerExpression(name, rootCaptures?.get(name)),
-      ),
+  return new ClosureExpression(
+    fnDivert,
+    upvals.map((name) => new VariablePointerExpression(name, rootCaptures?.get(name))),
+    userArity,
   );
-  const upvalObject = new ObjectExpression(upvalEntries);
-  const arityExpr = new NumberExpression(userArity, "int");
-  return new ObjectExpression([
-    new ObjectExpressionEntry("__closure_fn", fnDivert),
-    new ObjectExpressionEntry("__closure_upvals", upvalObject),
-    new ObjectExpressionEntry("__closure_user_arity", arityExpr),
-  ]);
 }
 
 export interface RootRead {

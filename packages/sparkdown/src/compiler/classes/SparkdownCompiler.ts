@@ -324,11 +324,15 @@ import {
   characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
-import { asSynthDeclaration, declarationKind, defineDeclarationAt, SYNTH_TYPE, type SynthDeclaration, mapDeclarationStart } from "../utils/synthDeclarationAt";
+import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } from "../utils/definitionDeclarationAt";
+import { definitionInspection } from "../utils/definitionInspections";
+import { asSynthDeclaration, declarationKind, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
-import { defineNodeAt, planSynthEdits, synthFieldSources, type SynthEditResult } from "../utils/synthFieldSources";
-import type { EditSynthParams } from "./messages/EditSynthMessage";
-import type { InspectSynthParams, InspectSynthResponse } from "./messages/InspectSynthMessage";
+import { defineNodeAt, planDefinitionEdits, definitionFieldSources, type DefinitionEditResult } from "../utils/definitionFieldSources";
+import type { EditDefinitionParams } from "./messages/EditDefinitionMessage";
+import type { InspectDefinitionParams, InspectDefinitionResponse } from "./messages/InspectDefinitionMessage";
+import type { InspectSynthParams, InspectSynthResponse } from "../utils/synthInspection";
+import type { DefinitionInspection, TypedDefinitionResolver } from "../types/DefinitionInspection";
 import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
 import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
 import { setContextEntry } from "../utils/setContextEntry";
@@ -902,8 +906,8 @@ export class SparkdownCompiler {
   protected _renamedNames: ParsedObject[] = [];
   protected _namesRolledBack: ParsedObject[] = [];
   protected _previewUndo?: (() => void)[];
-  protected _synthDeclarationIds = new Map<string, { line: number; character: number; id: number }[]>();
-  protected _nextSynthDeclarationId = 0;
+  protected _definitionDeclarationIds = new Map<string, { type: string; line: number; character: number; id: number }[]>();
+  protected _nextDefinitionDeclarationId = 0;
   protected _memoHost: StatementMemoHost = {
     enabled: true,
     serving: true,
@@ -1138,7 +1142,7 @@ export class SparkdownCompiler {
 
   addFile(params: AddCompilerFileParams) {
     this._filesEpoch++;
-    this._synthDeclarationIds.delete(params.file.uri);
+    this._definitionDeclarationIds.delete(params.file.uri);
     const result = this.files.add(params);
     const file = params.file;
     if (
@@ -1164,7 +1168,7 @@ export class SparkdownCompiler {
   updateFile(params: UpdateCompilerFileParams) {
     this._filesEpoch++;
     if (this.documents.get(params.file.uri)?.getText() !== (params.file.text || "")) {
-      this._synthDeclarationIds.delete(params.file.uri);
+      this._definitionDeclarationIds.delete(params.file.uri);
     }
     const file = params.file;
     if (
@@ -1191,31 +1195,48 @@ export class SparkdownCompiler {
     const applied = this.documents.update(params);
     if (applied) {
       this.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
-      this.mapSynthDeclarationIds(params.textDocument.uri, params.contentChanges);
+      this.mapDefinitionDeclarationIds(params.textDocument.uri, params.contentChanges);
     }
     return applied;
   }
 
-  protected mapSynthDeclarationIds(uri: string, contentChanges: readonly TextDocumentContentChangeEvent[]) {
-    const known = this._synthDeclarationIds.get(uri);
+  protected mapDefinitionDeclarationIds(uri: string, contentChanges: readonly TextDocumentContentChangeEvent[]) {
+    const known = this._definitionDeclarationIds.get(uri);
     if (!known) return;
     const mapped = known.flatMap((entry) => {
       let position: { line: number; character: number } | null = entry;
       for (const change of contentChanges) {
         position = position && mapDeclarationStart(position, change);
       }
-      return position ? [{ ...position, id: entry.id }] : [];
+      return position ? [{ ...position, type: entry.type, id: entry.id }] : [];
     });
-    this._synthDeclarationIds.set(uri, mapped);
+    this._definitionDeclarationIds.set(uri, mapped);
   }
 
-  protected synthDeclarationId(uri: string, start: { line: number; character: number }, allocate: boolean) {
-    const known = this._synthDeclarationIds.get(uri) ?? [];
-    const entry = known.find((candidate) => candidate.line === start.line && candidate.character === start.character);
+  protected definitionDeclarationId(
+    type: string,
+    uri: string,
+    start: { line: number; character: number },
+    allocate: boolean,
+  ) {
+    const known = this._definitionDeclarationIds.get(uri) ?? [];
+    const entry = known.find((candidate) =>
+      candidate.type === type && candidate.line === start.line && candidate.character === start.character);
     if (entry || !allocate) return entry?.id;
-    const id = ++this._nextSynthDeclarationId;
-    this._synthDeclarationIds.set(uri, [...known, { ...start, id }]);
+    const id = ++this._nextDefinitionDeclarationId;
+    this._definitionDeclarationIds.set(uri, [...known, { type, line: start.line, character: start.character, id }]);
     return id;
+  }
+
+  protected reachesOtherDefinitionType(parent: string | undefined, programs: readonly SparkProgram[]) {
+    const visited = new Set<string>();
+    for (let type = parent; type && type !== SYNTH_TYPE && !visited.has(type);) {
+      if (definitionInspection(type)) return true;
+      visited.add(type);
+      const current: string = type;
+      type = programs.map((program) => program.defineBindings?.get(current)?.parent).find((next) => next != null);
+    }
+    return false;
   }
 
   protected noteDocumentEdits(
@@ -1239,7 +1260,7 @@ export class SparkdownCompiler {
     this.files.remove(params);
     const file = params.file;
     this._lastRootBlocksByUri?.delete(file.uri);
-    this._synthDeclarationIds.delete(file.uri);
+    this._definitionDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
       l?.({ textDocument: { uri: file.uri } });
@@ -1267,6 +1288,46 @@ export class SparkdownCompiler {
     );
   }
 
+  protected readonly _synthInspection: DefinitionInspection = {
+    noun: "synth",
+    inspect: (point, { programs, resolve }) => this.inspectSynth(point, programs, resolve),
+  };
+
+  protected inspectionFor(type: string): DefinitionInspection | undefined {
+    return type === SYNTH_TYPE ? this._synthInspection : definitionInspection(type);
+  }
+
+  protected currentPrograms(uri: string, programs: Iterable<SparkProgram>): SparkProgram[] {
+    const document = this.documents.get(uri);
+    if (!document) return [];
+    return Array.from(programs).filter((candidate) =>
+      Object.hasOwn(candidate.scripts, uri) &&
+      candidate.filesEpoch === this._filesEpoch &&
+      candidate.scripts[uri] === document.version &&
+      Object.entries(candidate.scripts).every(([script, version]) =>
+        this.documents.get(script)?.version === version,
+      ),
+    );
+  }
+
+  inspectDefinition(
+    { type, ...point }: InspectDefinitionParams,
+    programs: Iterable<SparkProgram>,
+    resolve: TypedDefinitionResolver,
+  ): InspectDefinitionResponse {
+    const inspection = this.inspectionFor(type);
+    if (!inspection) return { target: null };
+    const choices = Array.from(programs);
+    return inspection.inspect(point, {
+      documents: this.documents,
+      programs: choices,
+      resolve: (program, binding) => resolve(type, program, binding),
+      currentPrograms: (uri) => this.currentPrograms(uri, choices),
+      declarationError: (declaration, document, program) => this.defineError(declaration, document, program)?.message,
+      declarationId: (uri, start, allocate) => this.definitionDeclarationId(type, uri, start, allocate),
+    });
+  }
+
   inspectSynth(
     params: InspectSynthParams,
     programs: Iterable<SparkProgram>,
@@ -1275,14 +1336,14 @@ export class SparkdownCompiler {
     const response = this.resolveSynthTarget(params, programs, resolve);
     const { uri, line } = params;
     if (response.target) {
-      return { ...response, target: { ...response.target, declarationId: this.synthDeclarationId(uri, response.target.range.start, true) } };
+      return { ...response, target: { ...response.target, declarationId: this.definitionDeclarationId(SYNTH_TYPE, uri, response.target.range.start, true) } };
     }
     if (response.rejected || response.compileUri) return response;
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
     const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
     if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
-    const declarationId = this.synthDeclarationId(uri, found.range.start, false);
+    const declarationId = this.definitionDeclarationId(SYNTH_TYPE, uri, found.range.start, false);
     if (declarationId == null) return response;
     return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
   }
@@ -1300,13 +1361,8 @@ export class SparkdownCompiler {
     const selection = defineDeclarationAt(document, tree, line);
     if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
-    const current = owners.filter((candidate) =>
-      candidate.filesEpoch === this._filesEpoch &&
-      candidate.scripts[uri] === document.version &&
-      Object.entries(candidate.scripts).every(([script, version]) =>
-        this.documents.get(script)?.version === version,
-      ),
-    );
+    const current = this.currentPrograms(uri, owners);
+    if (this.reachesOtherDefinitionType(selection.parent, current)) return { target: null };
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
     const resolving = owners.find(defines);
@@ -1350,6 +1406,11 @@ export class SparkdownCompiler {
     const inherited = defaultSynth
       ? getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined
       : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
+    const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
+      getContextEntry(getCompiledPrelude().context, "typewriter", "dialogue");
+    const cadence = typeof dialogue?.letter_pause === "number" && typeof dialogue?.min_syllable_length === "number"
+      ? { letter_pause: dialogue.letter_pause, min_syllable_length: dialogue.min_syllable_length }
+      : undefined;
     return { target: {
       ...declaration,
       diagnostic,
@@ -1357,7 +1418,8 @@ export class SparkdownCompiler {
       projectRevision,
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
-      ...(define ? { fields: synthFieldSources(document, define) } : {}),
+      ...(cadence && !diagnostic ? { cadence } : {}),
+      ...(define ? { fields: definitionFieldSources(document, define) } : {}),
       ...(inherited && !diagnostic ? { inherited } : {}),
     } };
   }
@@ -1379,7 +1441,9 @@ export class SparkdownCompiler {
     return candidates.find((key) => bindings.has(key) && reachesSynth(key));
   }
 
-  editSynth({ uri, version, line, name, operations }: EditSynthParams): SynthEditResult {
+  editDefinition({ type, uri, version, line, name, operations }: EditDefinitionParams): DefinitionEditResult {
+    const inspection = this.inspectionFor(type);
+    if (!inspection) return { refused: "This definition cannot be edited from the preview." };
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
     if (!document || !tree || document.version !== version) {
@@ -1388,12 +1452,12 @@ export class SparkdownCompiler {
     const selection = defineDeclarationAt(document, tree, line);
     const define = defineNodeAt(tree, document, line);
     if (!selection || selection.name !== name || selection.range.start.line !== line || !define) {
-      return { refused: `The synth ${name} is no longer on line ${line + 1}.` };
+      return { refused: `The ${inspection.noun} ${name} is no longer on line ${line + 1}.` };
     }
-    return planSynthEdits(document, define, operations);
+    return planDefinitionEdits(document, define, operations, inspection.noun);
   }
 
-  private defineError(declaration: SynthDeclaration, document: SparkdownDocument, program?: SparkProgram) {
+  private defineError(declaration: DefinitionDeclaration, document: SparkdownDocument, program?: SparkProgram) {
     const start = document.offsetAt(declaration.range.start);
     const end = document.offsetAt(declaration.range.end);
     const syntax = this.documents.annotations(document.uri).validations.iter(start);

@@ -1,5 +1,4 @@
-import { chunkOfAddress } from "../../program/ProgramChunk";
-import type { ProgramAddress } from "../types/ProgramAddress";
+import { chunkOfAddress, type ProgramAddress } from "../types/ProgramAddress";
 
 export interface RoutePin {
   uri: string;

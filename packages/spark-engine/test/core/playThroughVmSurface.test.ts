@@ -404,7 +404,7 @@ describe("what the game hears of its story outside the VM's runs", () => {
     const game: any = created(program);
     game.setStartFrom({ file: MAIN, line: STAMPED.split("\n").indexOf("  Stamp {stamp}.") });
     const to = game.startAddress;
-    const route = Game.planRoute(game.story, program, game.routeStartOf(to), to);
+    const route = Game.planRoute(game.vm, program.chunks!, game.routeStartOf(to), to);
     expect(route).not.toBeNull();
     game.patchAndSimulateRoute(route!);
     expect(game.simulation).toBe("success");

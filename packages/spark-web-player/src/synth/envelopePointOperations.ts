@@ -3,8 +3,8 @@ import {
   envelopePointLevel,
   envelopePointStops,
 } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
-import type { SynthFieldSources, SynthSetValue } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
-import { valueAt, type SynthChange } from "./synthFieldOperations";
+import type { FieldSources, FieldSetValue } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import { valueAt, type DefinitionChange } from "../inspector/fieldOperations";
 
 export const POINTS_PATH = "envelope.points";
 
@@ -29,15 +29,15 @@ export function envelopePoints(synth: unknown): EnvelopePoint[] {
     : [];
 }
 
-export function pointsWritten(fields: SynthFieldSources | undefined) {
+export function pointsWritten(fields: FieldSources | undefined) {
   return fields?.[POINTS_PATH] != null;
 }
 
-function setValue(value: unknown): SynthSetValue | undefined {
+function setValue(value: unknown): FieldSetValue | undefined {
   if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
   if (Array.isArray(value)) {
     const items = value.map(setValue);
-    return items.every((item) => item !== undefined) ? items as SynthSetValue[] : undefined;
+    return items.every((item) => item !== undefined) ? items as FieldSetValue[] : undefined;
   }
   if (value == null || typeof value !== "object") return undefined;
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
@@ -46,7 +46,7 @@ function setValue(value: unknown): SynthSetValue | undefined {
   }));
 }
 
-function written(points: EnvelopePoint[]): SynthSetValue {
+function written(points: EnvelopePoint[]): FieldSetValue {
   return points.map((point) => {
     const ordered = ["time", "level", ...Object.keys(point).filter((key) => key !== "time" && key !== "level")];
     return Object.fromEntries(ordered.flatMap((key) => {
@@ -62,7 +62,7 @@ export function setEnvelopePoint(
   index: number,
   key: PointKey,
   value: number,
-): SynthChange {
+): DefinitionChange {
   const next = points.map((point, i) => (i === index ? { ...point, [key]: value } : point));
   return {
     label: `Change envelope point ${index + 1} ${key}`,
@@ -102,7 +102,7 @@ export function addEnvelopePoint(
   points: EnvelopePoint[],
   local: boolean,
   maxTime: number,
-): SynthChange & { index: number } {
+): DefinitionChange & { index: number } {
   const { index, point } = nextEnvelopePoint(envelope, points, maxTime);
   const next = [...points.slice(0, index), point, ...points.slice(index)];
   return {
@@ -115,7 +115,7 @@ export function addEnvelopePoint(
   };
 }
 
-export function removeEnvelopePoint(points: EnvelopePoint[], local: boolean, index: number): SynthChange {
+export function removeEnvelopePoint(points: EnvelopePoint[], local: boolean, index: number): DefinitionChange {
   const next = points.filter((_, i) => i !== index);
   return {
     label: `Remove envelope point ${index + 1}`,

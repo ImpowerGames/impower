@@ -266,8 +266,8 @@ describe("the route planner lets go of an open line too", () => {
 
     expect(() =>
       Game.planRoute(
-        game.story,
-        program as any,
+        game.vm,
+        (program as any).chunks,
         anyGame.routeStartOf(toPath),
         toPath,
       ),

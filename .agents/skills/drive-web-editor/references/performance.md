@@ -20,7 +20,7 @@ What makes a timing here honest:
 - Carry a control: a second measurement the change should not affect. If the control moves as much as the candidate, the pair is noise; measure again.
 - Size the fixture until the phase you changed is a visible share of the whole, and check that by timing the phase itself as well as the total. The first fixture reached for is usually too small: a 60-scene and a 400-scene script both put one session's change inside run-to-run noise, and only more content per scene made it readable. If the total moves no more than the control does, the fixture is too small; scale it up rather than concluding there is no effect, and scale what the phase actually processes (content per unit), not just the count of units.
 - Report absolute numbers, not just ratios. "2×" hides whether that is 4ms → 8ms or 400ms → 800ms.
-- Say where the number came from. If no benchmark in the repo covers the path (several do not; `perfProfile.test.ts` drives `SparkdownCompiler`, whose annotate set excludes `formatting` and `semantics`), say the figure comes from a scratch harness and name what it drove.
+- Say where the number came from. If no benchmark in the repo covers the path (several do not; `scripts/bench/compiler-profile.mjs` drives `SparkdownCompiler`, whose annotate set excludes `formatting` and `semantics`), say the figure comes from a scratch harness and name what it drove.
 
 Same shape for a memory or count regression: measure the quantity over a fixed number of operations, before and after, and report both numbers.
 

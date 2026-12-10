@@ -206,6 +206,7 @@ Runs the story until it stops, and says why.
 | `breakpoints` | none | the run stops once it has executed an instruction at one of these addresses |
 | `watches` | `"ignore"` | `"check"` stops the run once an instruction has assigned a watched variable; see [Debug](#debug) |
 | `decisions` | `"take"` | `"pause"` stops the run with `decision` before a decision site that has no condition verdict waiting; see [Search](#search) |
+| `stopAtBeats` | `true` | `false` goes on past a finished line, so the run never stops with `beat`; see [Search](#search) |
 | `within` | none | the name of a scene; the run stops with `left` before an instruction that stands in another scene, while no frame and no waiting thread on the call stack stands in the named one and the flow the instruction is in is not a function |
 
 `steps` and `callDepth` are whole numbers, and one below 1 is taken as 1, so neither limit stops a run before it has executed an instruction. `left` and `decision` are met before an instruction and can: a run repeated at a decision site with no verdict waiting returns the same `decision` and zero `steps`. `callbackSteps` is a whole number of 0 or more; at 0 a library function that calls back into the script ends the story.
@@ -234,7 +235,7 @@ An `ended` stop carries `ending`: `"fin"` when the story reached an end statemen
 
 A `beat` is `text`, the line as plain text; `styledText`, the line with its style and tag codes; `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order. A caller that shows beats passes over one with no text and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `text`, `styledText` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
 
-One instruction can meet several of these at once, and the stop is then the first that applies in this order: `ended`, `choices` or `chose`, `beat`, `breakpoint`, `depthLimit`, `stepLimit`. `breaks` lists what was hit whichever stop is reported, so a breakpoint on the instruction that ends a line is not lost. `left` and `decision` are met before an instruction, not after one. They are looked at only when the instruction before it stopped nothing, and `left` comes first.
+One instruction can meet several of these at once, and the stop is then the first that applies in this order: `ended`, `choices` or `chose`, `beat`, `breakpoint`, `depthLimit`, `stepLimit`. `breaks` lists what was hit whichever stop is reported, so a breakpoint on the instruction that ends a line is not lost. `left` and `decision` are met before an instruction, not after one. They are looked at only when the instruction before it stopped nothing, and `left` comes first. Under `stopAtBeats: false`, a `breakpoint`, `depthLimit` or `stepLimit` stop after an instruction that finished a line leaves the story `ready`, since it stands between two lines.
 
 The rest of the result:
 
@@ -566,6 +567,7 @@ Declared in `VmSearch.ts`. The route planner and the game's route replay force d
 - A condition verdict is `{ kind: "condition", site, value }`. When the story evaluates the condition at a site with a verdict waiting, the condition takes the verdict's value. This holds wherever the condition is evaluated, the declarations included: a `reset`, a `start` whose preset runs them again and a program update that runs them again consume the verdicts waiting at their sites, and the `conditions` they return carry the forced values.
 - A menu verdict is `{ kind: "choice", site, choice }`, where `site` is the menu's site and `choice` is the address of the choice to take. Whenever a menu is showing and a verdict is waiting at its site, the VM consumes the verdict and takes the choice with that address as `choose` would, the first in the menu's order when several share it, and the run stops with `chose`. When the menu shows no choice with that address, the verdict is consumed all the same and the menu waits.
 - A run with `decisions: "pause"` stops before a decision site that has no condition verdict waiting, and takes every other decision without stopping.
+- A search runs with `stopAtBeats: false`: it goes on past every finished line, and the line's text, tags and display tables are not copied out. A run stops at a menu, a decision, a breakpoint, a limit or an ending as it would with beats.
 - A decision site met inside a library function, in the script it calls back, cannot pause the run, which stops only between instructions of the story's own code. What becomes of its condition and of a verdict waiting for it is for [the corpus](#what-the-corpus-settles).
 
 The script is not part of the story. A snapshot and a save do not hold it, and restoring does not move its cursors.
@@ -680,7 +682,7 @@ for (;;) {
 
 `packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
 
-The game's saves, debugger, interface and route planner still drive the story itself until I-3017 to I-3020 move them onto this surface. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
+The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
 Each adapter VM holds a `VmContext` (`runtime/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and a table's printed identity counts from the VM's first table. A `ProgramStory` built without a context, as the benches build one, gets the process host of `runtime/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
 
@@ -840,9 +842,24 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Alternative:** showing every function value as `function`, which keeps the surface as it was and loses what the author wrote.
 
+### A search hands the VM only the verdicts its snapshot has not taken
+
+**Decision:** the planner takes a menu's site from the `choices` stop and keys the menu's verdicts by it, so the site a route records is the site the VM matches. A search node holds only the verdicts still to be taken after its snapshot: a node forked at a decision holds that decision's verdict, and a node resumed from a checkpoint holds none, since the game's resume point stands after every verdict its route took before it. Both planners, the faithful one and the fallback, hand the VM the node's verdicts with `setDecisions` after restoring its snapshot. A Luau condition never pauses a search: the compiler sets `JUMP_DECISION` on the jump of an `if` or `elseif` branch and of a loop's test (`ConditionalSingleBranch.ts`, and `emitTest` in `BinaryProgramWriter.ts`) and `JUMP_LUAU` on a Luau conditional's jump (`TernaryExpression.ts`), and no jump carries both.
+
+**Reason:** a snapshot taken mid-route holds a story that has already taken the verdicts before it. Handing those verdicts again puts them back in the queue of their sites, so a site the route meets a second time takes the first visit's verdict and the search follows a branch it never chose. `routeFallbackOwnVerdicts.test.ts` meets one site twice with different verdicts and checks that each visit runs its own branch.
+
+**Alternative:** handing every verdict of the route and skipping the ones taken by the cursors a snapshot held, which needs the script to be part of the story when it is not.
+
+### A search goes on past finished lines
+
+**Decision:** a run with `stopAtBeats: false` does not stop when a line finishes, and the route planner's search runs pass it. The game's playback keeps the default, and so does `runAhead`, which reads each beat to tell whether a player would see it. A search run executes at most 16,385 instructions, so the planner checks its step budget and its clock between runs at least that often, and a run's `executed` list stays that short, however large the budget.
+
+**Reason:** a `beat` stop builds the line's plain text, styled text and tags and a copy of each display table, and a search reads none of them. Stopping at every line, a search of the benchmark fixture's 6061-step route made 759 runs and took about twice the time it took before the planner ran on this surface; going on past lines, it makes 3 runs and takes the time it took before.
+
+**Alternative:** building a beat only when the caller reads it. A display table cannot be copied late: `display(t)` can hand over a table the script goes on writing, and the next run clears the line's output, so a late copy would read other values.
+
 ### Open points other slices settle
 
-- Whether a menu's site as the planner reads it always equals the one the VM uses, whether a Luau condition can carry the decision flag, and whether the fallback planner replays earlier verdicts after restoring a snapshot taken mid-route: I-3020, recorded here.
 - How a string that is not UTF-8 crosses, and how a table key in a save tells the number 1 from the string `"1"`: I-3032.
 - The layout of the packed program and of an update: I-3015, in `docs/engine/binary-program.md`.
 
@@ -972,8 +989,8 @@ None is on the surface, as I-3011 settles.
 | `cellsWritten` | `watched` of `toSave`'s answer. |
 | `beatImage` | `Standing.status`: a save or a beat capture gives the beat's start while the story is `paused` or `choosing` in a beat whose start is kept. |
 | `position` | `Standing.at`, and the program root's `sceneAt` for the scene. |
-| `LoadJson` | No counterpart: the planner reaches it only with its `stateImages` option turned off, which only a test does, and `restore` puts a search's story back. |
-| `toJson` | No counterpart: the planner reaches it only with its `stateImages` option turned off, which only a test does, and `capture` with `snapshotDigest` gives a search its state and its key. |
+| `LoadJson` | No counterpart: `restore` puts a search's story back. |
+| `toJson` | No counterpart: `capture` with `snapshotDigest` gives a search its state and its key. |
 | `ResetErrors` | No counterpart: diagnostics belong to the result of the operation that raised them. |
 | `generatedChoices` | `raised` of a `decision` stop. |
 

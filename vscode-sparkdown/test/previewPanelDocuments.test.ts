@@ -147,13 +147,13 @@ describe("the Game Preview panel", () => {
     const { Position, Range } = await import("./fakeVscode");
     const original = "define coin as synth with\nend\nscene start\n  The light is on.\nend\n";
     const source = document("file:///project/voice.sd", original, 1);
-    const selection = { uri: source.uri.toString(), line: 0 };
+    const selection = { type: "synth", uri: source.uri.toString(), line: 0 };
     manager._connected = true;
     manager._panel.visible = false;
     manager._panel.reveal = vi.fn();
     await manager.showPanel({}, source, selection);
     expect(manager._panel.reveal).toHaveBeenCalledWith(2, true);
-    const editMessages = () => posted.filter(message => message.method === "preview/editSynth");
+    const editMessages = () => posted.filter(message => message.method === "preview/editDefinition");
     expect.soft(editMessages()).toEqual([]);
     posted.length = 0;
 
@@ -167,9 +167,9 @@ describe("the Game Preview panel", () => {
       expect(posted.pop()).toMatchObject({ method: "textDocument/didChange", params: { textDocument: { version: 2 } } });
     }
     manager._panel.visible = true;
-    manager.notifySynthPreview();
-    manager.notifySynthPreview();
-    expect(posted[0]).toMatchObject({ method: "preview/configureSynth", params: { visible: true } });
+    manager.notifyDefinitionPreview();
+    manager.notifyDefinitionPreview();
+    expect(posted[0]).toMatchObject({ method: "preview/configureInspector", params: { visible: true } });
     expect(editMessages()).toEqual(edit === "before the selection" ? [] : [
       expect.objectContaining({ params: { ...selection, sourceVersion: edit === "none" ? 1 : 2 } }),
     ]);
@@ -188,9 +188,9 @@ describe("the Game Preview panel", () => {
     await manager.notifySelectedEditor(coin.document, coin.selection, false, coin);
     state.vscode.window.activeTextEditor = undefined;
     manager._panel.visible = true;
-    manager.notifySynthPreview();
+    manager.notifyDefinitionPreview();
     expect(posted).toContainEqual(expect.objectContaining({
-      method: "preview/configureSynth",
+      method: "preview/configureInspector",
       params: expect.objectContaining({ caret: { uri: bellDocument.uri.toString(), line: 2, character: 4 } }),
     }));
     state.vscode.window.visibleTextEditors = [];
@@ -219,7 +219,7 @@ describe("the Game Preview panel", () => {
       await manager.connectAndInitializeWebview(document);
     };
     try {
-      const open = manager.showPanel({}, closed, { uri, line: selected.line, sourceVersion: 1 });
+      const open = manager.showPanel({}, closed, { type: "synth", uri, line: selected.line, sourceVersion: 1 });
       if (edit !== "none") {
         const at = edit === "later dialogue" ? dialogue : selected;
         const revised = document(uri, initialText.replace(
@@ -238,10 +238,10 @@ describe("the Game Preview panel", () => {
       expect(posted[openIndex]?.params.textDocument.version).toBe(version);
       expect(posted.filter(m => m.method === "textDocument/didChange")).toHaveLength(edit === "none" ? 0 : 1);
       expect(posted.slice(openIndex + 1)).toContainEqual(expect.objectContaining({
-        method: "preview/configureSynth", params: expect.objectContaining({ followsCursor: false }),
+        method: "preview/configureInspector", params: expect.objectContaining({ followsCursor: false }),
       }));
-      const edits = posted.slice(openIndex + 1).filter(m => m.method === "preview/editSynth");
-      expect(edits.map(m => m.params)).toEqual(edit === "selected line" ? [] : [{ uri, line: selected.line, sourceVersion: version }]);
+      const edits = posted.slice(openIndex + 1).filter(m => m.method === "preview/editDefinition");
+      expect(edits.map(m => m.params)).toEqual(edit === "selected line" ? [] : [{ type: "synth", uri, line: selected.line, sourceVersion: version }]);
     } finally {
       finish();
       configuration.mockRestore();
@@ -256,7 +256,7 @@ describe("the Game Preview panel", () => {
     ["as a whole", undefined],
   ] as const)("advances its queued commands by the shared rule for an edit %s", async (_name, ranges) => {
     const { manager, posted, document } = await load();
-    const { advanceQueuedSynthPoints } = await import("@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages");
+    const { advanceQueuedDefinitionPoints } = await import("@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages");
     const { editor, Position, Range, Selection } = await import("./fakeVscode");
     const uri = "file:///project/voices.sd";
     const text = "define one as synth with\n  volume = 0.3\nend\ndefine two as synth with\n  volume = 0.4\n  pitch = { frequency = 220 }\nend\n";
@@ -276,9 +276,9 @@ describe("the Game Preview panel", () => {
       await manager.connectAndInitializeWebview(source);
     };
     const queued = [
-      { uri, line: 1, sourceVersion: 1 },
-      { uri: other.uri.toString(), line: 0, sourceVersion: 1 },
-      { uri, line: 4, sourceVersion: 1 },
+      { type: "synth", uri, line: 1, sourceVersion: 1 },
+      { type: "synth", uri: other.uri.toString(), line: 0, sourceVersion: 1 },
+      { type: "synth", uri, line: 4, sourceVersion: 1 },
     ];
     try {
       const open = manager.showPanel({}, voices, queued[0]);
@@ -291,15 +291,15 @@ describe("the Game Preview panel", () => {
         : [{ range: new Range(new Position(0, 0), new Position(7, 0)), text: "define replaced as synth with\nend\n" }];
       const revised = document(uri, text, 2);
       state.vscode.workspace.textDocuments = [revised, other];
-      const before = manager._explicitSynths;
+      const before = manager._explicitDefinitions;
       manager.notifyChangedTextDocument(revised, changes);
       finish();
       await open;
-      const expected = advanceQueuedSynthPoints(before, { uri, version: 2 }, changes.map(({ range, text }) => ({
+      const expected = advanceQueuedDefinitionPoints(before, { uri, version: 2 }, changes.map(({ range, text }) => ({
         range: { start: { line: range.start.line, character: range.start.character }, end: { line: range.end.line, character: range.end.character } },
         text,
       }))).map(({ point }) => point);
-      expect(posted.filter(m => m.method === "preview/editSynth").map(m => m.params)).toEqual(expected);
+      expect(posted.filter(m => m.method === "preview/editDefinition").map(m => m.params)).toEqual(expected);
     } finally {
       finish();
       configuration.mockRestore();
@@ -329,7 +329,7 @@ describe("the Game Preview panel", () => {
     };
     const command = (document: typeof one) => {
       state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
-      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+      return manager.showPanel({}, document, { type: "synth", uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
     };
     try {
       const open = command(one);
@@ -341,9 +341,9 @@ describe("the Game Preview panel", () => {
       }
       finish();
       await open;
-      const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
-      const first = { uri: one.uri.toString(), line: 1, sourceVersion: 1 };
-      expect(edits).toEqual(second === "kept" ? [first, { uri: two.uri.toString(), line: 1, sourceVersion: 1 }] : [first]);
+      const edits = posted.filter(m => m.method === "preview/editDefinition").map(m => m.params);
+      const first = { type: "synth", uri: one.uri.toString(), line: 1, sourceVersion: 1 };
+      expect(edits).toEqual(second === "kept" ? [first, { type: "synth", uri: two.uri.toString(), line: 1, sourceVersion: 1 }] : [first]);
     } finally {
       finish();
       configuration.mockRestore();
@@ -386,7 +386,7 @@ describe("the Game Preview panel", () => {
     };
     const command = (document: typeof one) => {
       state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
-      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+      return manager.showPanel({}, document, { type: "synth", uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
     };
     const uri = { toString: () => one.uri.toString() };
     try {
@@ -398,8 +398,8 @@ describe("the Game Preview panel", () => {
       else if (change !== "closed") hooks.change[0]!(uri);
       finish();
       await open;
-      const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
-      const point = (document: typeof one) => ({ uri: document.uri.toString(), line: 1, sourceVersion: 1 });
+      const edits = posted.filter(m => m.method === "preview/editDefinition").map(m => m.params);
+      const point = (document: typeof one) => ({ type: "synth", uri: document.uri.toString(), line: 1, sourceVersion: 1 });
       expect(edits).toEqual(kept ? [point(one), point(two)] : [point(two)]);
     } finally {
       finish();
@@ -439,7 +439,7 @@ describe("the Game Preview panel", () => {
     };
     const command = (document: typeof one) => {
       state.vscode.window.activeTextEditor = editor(document, [new Selection(selected, selected)]);
-      return manager.showPanel({}, document, { uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
+      return manager.showPanel({}, document, { type: "synth", uri: document.uri.toString(), line: selected.line, sourceVersion: 1 });
     };
     try {
       const open = command(one);
@@ -458,10 +458,10 @@ describe("the Game Preview panel", () => {
       }
       finish();
       await open;
-      const edits = posted.filter(m => m.method === "preview/editSynth").map(m => m.params);
+      const edits = posted.filter(m => m.method === "preview/editDefinition").map(m => m.params);
       expect(edits).toEqual([
-        { uri: two.uri.toString(), line: 1, sourceVersion: 1 },
-        ...(replacement ? [{ uri: replacement.uri.toString(), line: 1, sourceVersion: 1 }] : []),
+        { type: "synth", uri: two.uri.toString(), line: 1, sourceVersion: 1 },
+        ...(replacement ? [{ type: "synth", uri: replacement.uri.toString(), line: 1, sourceVersion: 1 }] : []),
       ]);
     } finally {
       finish();

@@ -99,10 +99,11 @@ import { lowerTable } from "./lowerTable";
 import { lowerAlternatorValue, soleLocalAlternators } from "../utils/alternatorValue";
 import { numberLiteralValue } from "../../utils/numberLiteralValue";
 import {
-  processLuauEscapes,
-  stringLiteralValue,
+  luauEscapedBytes,
+  stringLiteralBytes,
   stripQuotes,
 } from "../../utils/stringLiteralValue";
+import { latin1Bytes } from "../../../program/luauBytes";
 
 const FUNCTION_CALL_SHORTHAND_NODE_LIST: SparkdownNodeName[] = [
   "LuauFunctionCallShorthand",
@@ -336,7 +337,7 @@ function lowerMalformedString(
   }
   const range = rangeOf(expr.location, ctx);
   const text = stripQuotes(ctx.read(range.from, range.to).trim());
-  return new StringExpression([new Text(processLuauEscapes(text))]);
+  return new StringExpression([Text.ofBytes(luauEscapedBytes(text))]);
 }
 
 const MALFORMED_STRING = "String literal contains malformed escape sequence";
@@ -400,7 +401,10 @@ function lowerNamePath(
       );
     }
     if (typeof constVal === "string") {
-      return new StringExpression([new Text(constVal)]);
+      const bytes = latin1Bytes(constVal);
+      return new StringExpression([
+        bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(constVal),
+      ]);
     }
     if (typeof constVal === "boolean") {
       return new NumberExpression(constVal, "bool");
@@ -696,11 +700,11 @@ function lowerString(
   ctx: LowerContext,
 ): Expression {
   const range = rangeOf(expr.location, ctx);
-  const value = stringLiteralValue(
+  const bytes = stringLiteralBytes(
     ctx.read(range.from, range.to),
     expr.quoteStyle === QuoteStyle.QuotedRaw,
   );
-  return new StringExpression([new Text(value)]);
+  return new StringExpression([Text.ofBytes(bytes)]);
 }
 
 const INTERPOLATION_NODES = nodeNameSet([
@@ -735,7 +739,7 @@ function lowerInterpolatedString(
   let textBuf = "";
   const flush = () => {
     if (textBuf.length > 0) {
-      parts.push(new Text(processLuauEscapes(textBuf)));
+      parts.push(Text.ofBytes(luauEscapedBytes(textBuf)));
       textBuf = "";
     }
   };

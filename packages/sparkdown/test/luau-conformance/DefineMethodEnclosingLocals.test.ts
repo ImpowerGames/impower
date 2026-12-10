@@ -1,3 +1,4 @@
+import { TreeCursor } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { compileScript, errorsOf, storyBeats } from "../program/programHarness";
@@ -231,16 +232,35 @@ describe("a method of a define written in a function", () => {
 });
 
 describe("defines nested many levels in functions", () => {
-  test("compile in time and read the outermost local", () => {
-    const started = Date.now();
-    const result = run([
-      ...nestedDefines(20),
-      "scene start",
-      "  Got {outer(7)}.",
-      "end",
-    ]);
-    expect(Date.now() - started).toBeLessThan(20000);
-    expect(result).toEqual(got("Got 7."));
+  test("compile in bounded syntax-node reads and read the outermost local", () => {
+    const countReads = (depth: number) => {
+      const getter = Object.getOwnPropertyDescriptor(TreeCursor.prototype, "node")!;
+      let reads = 0;
+      Object.defineProperty(TreeCursor.prototype, "node", {
+        ...getter,
+        get() {
+          reads++;
+          return getter.get!.call(this);
+        },
+      });
+      try {
+        const result = run([
+          ...nestedDefines(depth),
+          "scene start",
+          "  Got {outer(7)}.",
+          "end",
+        ]);
+        return { result, reads };
+      } finally {
+        Object.defineProperty(TreeCursor.prototype, "node", getter);
+      }
+    };
+    const shallow = countReads(10);
+    const deep = countReads(20);
+    expect(shallow.result).toEqual(got("Got 7."));
+    expect(deep.result).toEqual(got("Got 7."));
+    expect(shallow.reads).toBeGreaterThan(0);
+    expect(deep.reads, `depth 10 read ${shallow.reads} nodes, depth 20 read ${deep.reads}`).toBeLessThan(shallow.reads * 8);
   });
 });
 

@@ -1010,6 +1010,7 @@ export function tableFromPairs(
   context: VmContext,
   between: readonly InkObject[],
   first: number,
+  spreadsLast = false,
 ): ObjectValue {
   const entries = new Map<string, AbstractValue>();
   const pairEnd = between.length - 1;
@@ -1031,6 +1032,7 @@ export function tableFromPairs(
     if (!keyObj || keyObj.value === null || !valObj) continue;
     const isLast = i + 1 === pairEnd;
     if (
+      spreadsLast &&
       isLast &&
       valObj instanceof MultiValue &&
       /^[1-9]\d*$/.test(keyObj.value)

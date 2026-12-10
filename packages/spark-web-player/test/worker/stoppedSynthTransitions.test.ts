@@ -1,8 +1,8 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import { expect, it, vi } from "vitest";
 import type AudioManager from "../../src/app/managers/AudioManager";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
@@ -33,8 +33,8 @@ const latch = () => {
 };
 
 const wire = (player: Player, followsCursor: boolean, initialLine = held.line) => {
-  const lookup = async (point: Point) => {
-    return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
+  const lookup = async (_type: string, point: Point) => {
+    return definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point }));
   };
   const compile = vi.fn(async ({ textDocument }: { textDocument: { uri: string } }) => {
     const result = await player.page.sendRequest(CompileProgramMessage.type, { textDocument, startFrom: held });
@@ -42,8 +42,8 @@ const wire = (player: Player, followsCursor: boolean, initialLine = held.line) =
     await player.controller.handleCompiledProgram({ params: result });
   });
   player.controller.registerProtocolHandlers();
-  Object.assign(player.workspace, { inspectSynth: lookup, compileTextDocument: compile });
-  const show = (visible: boolean) => sendProtocolMessage(ConfigureSynthPreview.notification({
+  Object.assign(player.workspace, { inspectDefinition: lookup, compileTextDocument: compile });
+  const show = (visible: boolean) => sendProtocolMessage(ConfigureDefinitionPreview.notification({
     visible, followsCursor, playInspectorAudio: true, caret: { uri: MAIN_URI, line: initialLine },
   }));
   show(true);
@@ -53,11 +53,11 @@ const wire = (player: Player, followsCursor: boolean, initialLine = held.line) =
 const wireAdapter = (player: Player, followsCursor: boolean) => {
   const { compile, show } = wire(player, followsCursor);
   const { adapter, versions } = installWorkspaceAdapter(player);
-  const documentVersion = vi.fn(adapter.synthSourceVersion.bind(adapter));
+  const documentVersion = vi.fn(adapter.sourceVersion.bind(adapter));
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter),
     selectTextDocument: adapter.selectTextDocument.bind(adapter),
-    synthSourceVersion: documentVersion,
+    sourceVersion: documentVersion,
     sourceGeneration: adapter.sourceGeneration.bind(adapter),
   });
   versions.set(MAIN_URI, 1);
@@ -88,8 +88,8 @@ it("runs the latest compiled program during a delayed inspection", async () => {
   const { compile, edit } = wireAdapter(player, false);
   const controller = player.controller;
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(selected));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
     const at = { line: 6, character: 0 };
     await edit({ range: { start: at, end: at }, text: decoy });
     const inspection = holdInspection(player);
@@ -124,12 +124,12 @@ it("keeps a newer caret synth when the original Stop lookup returns late", async
       await edit({ text: dialogue + definitions.replace("330", "660") });
       await compile(palette);
       await compile();
-      await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(660));
+      await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(660));
       inspection.release();
       await stopping;
       await settle();
-      expect(controller._synth.state?.target).toMatchObject({ name: "ripple", version: 2 });
-      expect(controller._synth.state?.audio?.pitch[0]).toBe(660);
+      expect(controller._inspectors.get("synth").state?.target).toMatchObject({ name: "ripple", version: 2 });
+      expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(660);
     } finally {
       inspection.release();
       inspection.restore();
@@ -144,7 +144,7 @@ it.each(["full", "ranged"])("clears a first explicit request after a %s declarat
   const { compile, edit } = wireAdapter(player, false);
   const inspection = holdInspection(player);
   try {
-    sendProtocolMessage(EditSynthInPreview.notification(selected));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected }));
     await inspection.reached;
     await compile(palette);
     if (kind === "full") {
@@ -164,7 +164,7 @@ it.each(["full", "ranged"])("clears a first explicit request after a %s declarat
     await compile();
     inspection.release();
     await settle();
-    expect(player.controller._synth.state).toBeNull();
+    expect(player.controller._inspectors.get("synth").state).toBeNull();
     expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
   } finally {
     inspection.release();
@@ -183,8 +183,8 @@ it.each([false, true])("finishes an initial explicit request after an edit below
     const { edit } = wireAdapter(player, false);
     const inspection = holdInspection(player, otherPending ? 2 : 1);
     try {
-      sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 1 }));
-      if (otherPending) sendProtocolMessage(EditSynthInPreview.notification({ uri: palette, line: 1, sourceVersion: 0 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 4, sourceVersion: 1 }));
+      if (otherPending) sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: palette, line: 1, sourceVersion: 0 }));
       await inspection.reached;
       const start = { line: 7, character: 2 };
       const end = { line: 7, character: "  The harbor is quiet.".length };
@@ -193,8 +193,8 @@ it.each([false, true])("finishes an initial explicit request after an edit below
       await player.controller.handleCompiledProgram({ params });
       inspection.release();
       await vi.waitFor(() => {
-        expect(player.controller._synth.state?.target).toMatchObject({ name: "ripple", version: 2 });
-        expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);
+        expect(player.controller._inspectors.get("synth").state?.target).toMatchObject({ name: "ripple", version: 2 });
+        expect(player.controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330);
       });
       expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is open.");
     } finally {
@@ -213,13 +213,13 @@ it("rejects a queued Edit Synth point from a replaced source version", async () 
   try {
     await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
     await compile();
-    const inspect = vi.spyOn(controller, "editSynthInPreview");
-    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+    const inspect = vi.spyOn(controller, "editDefinitionInPreview");
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
     await inspect.mock.results[0]?.value;
-    expect(controller._synth.state).toBeNull();
+    expect(controller._inspectors.get("synth").state).toBeNull();
     expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
-    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 2 }));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(880));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 2 }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(880));
   } finally {
     player.dispose();
   }
@@ -230,13 +230,13 @@ it("does not retry a stale Edit Synth command after a subsequent disjoint edit",
   const { edit, compile, documentVersion } = wireAdapter(player, false);
   documentVersion.mockReturnValueOnce(undefined);
   const controller = player.controller;
-  const command = vi.spyOn(controller, "editSynthInPreview");
+  const command = vi.spyOn(controller, "editDefinitionInPreview");
   try {
     await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
     await compile();
     const inspection = holdInspection(player);
     try {
-      sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
       await inspection.reached;
       const line = { line: 9, character: 0 };
       await edit({ range: { start: line, end: line }, text: "scene later\n  Later dialogue.\nend\n" });
@@ -244,14 +244,14 @@ it("does not retry a stale Edit Synth command after a subsequent disjoint edit",
       inspection.release();
       await command.mock.results[0]?.value;
       await settle();
-      expect(controller._synth.state).toBeNull();
+      expect(controller._inspectors.get("synth").state).toBeNull();
       expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
     } finally {
       inspection.release();
       inspection.restore();
     }
-    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 3 }));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(880));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 3 }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(880));
   } finally {
     player.dispose();
   }
@@ -262,27 +262,27 @@ it("keeps the accepted synth while an unregistered host revision is rejected by 
   const { documentVersion } = wireAdapter(player, false);
   const controller = player.controller;
   try {
-    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
-    const command = vi.spyOn(controller, "editSynthInPreview");
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
+    const command = vi.spyOn(controller, "editDefinitionInPreview");
     const inspection = holdInspection(player);
     documentVersion.mockReturnValue(undefined);
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 0 }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 4, sourceVersion: 0 }));
     try {
       await inspection.reached;
-      expect.soft(controller._synth.state?.audio?.pitch[0]).toBe(330);
+      expect.soft(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330);
     } finally {
       inspection.release();
       await command.mock.results[0]?.value;
       inspection.restore();
     }
-    expect(controller._synth.state?.audio?.pitch[0]).toBe(330);
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 1 }));
+    expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330);
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 4, sourceVersion: 1 }));
     await vi.waitFor(() => {
-      expect(controller._synth.state?.target.name).toBe("parent_voice");
-      expect(controller._synth.state?.audio?.pitch[0]).toBe(330);
+      expect(controller._inspectors.get("synth").state?.target.name).toBe("parent_voice");
+      expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330);
     });
-    controller.backFromSynth();
+    controller.backFromInspector();
     expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
   } finally {
     player.dispose();
@@ -297,21 +297,21 @@ it.each(["available", "unavailable"])("opens a pending current synth after a sta
     await edit({ text: dialogue + definitions.replace("330", "660") });
     await compile();
     if (mirror === "unavailable") documentVersion.mockReturnValue(undefined);
-    const command = vi.spyOn(controller, "editSynthInPreview");
+    const command = vi.spyOn(controller, "editDefinitionInPreview");
     const inspection = holdInspection(player);
     try {
-      sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 2 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 2 }));
       await inspection.reached;
       expect(inspection.responses[0]?.target).toMatchObject({
         name: "ripple", version: 2, synth: { pitch: { frequency: 660 } },
       });
-      sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
       await command.mock.results[1]?.value;
       expect(inspection.responses[1]).toMatchObject({ rejected: true });
-      expect(controller._synth.state).toBeNull();
+      expect(controller._inspectors.get("synth").state).toBeNull();
       inspection.release();
       await command.mock.results[0]?.value;
-      await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(660));
+      await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(660));
     } finally {
       inspection.release();
       inspection.restore();
@@ -325,19 +325,19 @@ it("keeps the newer valid explicit selection when the older valid reply arrives 
   const player = await openStory();
   wireAdapter(player, false);
   const controller = player.controller;
-  const command = vi.spyOn(controller, "editSynthInPreview");
+  const command = vi.spyOn(controller, "editDefinitionInPreview");
   const inspection = holdInspection(player);
   try {
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 1 }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 4, sourceVersion: 1 }));
     await inspection.reached;
     expect(inspection.responses[0]?.target?.name).toBe("parent_voice");
-    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
     await command.mock.results[1]?.value;
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
     expect(inspection.responses[1]?.target?.name).toBe("ripple");
     inspection.release();
     await command.mock.results[0]?.value;
-    expect(controller._synth.state?.target.name).toBe("ripple");
+    expect(controller._inspectors.get("synth").state?.target.name).toBe("ripple");
   } finally {
     inspection.release();
     inspection.restore();
@@ -350,19 +350,19 @@ it("cancels both pending explicit selections on Back", async () => {
   wireAdapter(player, false);
   const controller = player.controller;
   try {
-    sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
-    const command = vi.spyOn(controller, "editSynthInPreview");
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
+    const command = vi.spyOn(controller, "editDefinitionInPreview");
     const inspection = holdInspection(player, 2);
     try {
-      sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 4, sourceVersion: 1 }));
-      sendProtocolMessage(EditSynthInPreview.notification({ ...selected, sourceVersion: 1 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 4, sourceVersion: 1 }));
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
       await inspection.reached;
       expect(inspection.responses.map(response => response.target?.name)).toEqual(["parent_voice", "ripple"]);
-      controller.backFromSynth();
+      controller.backFromInspector();
       inspection.release();
       await Promise.all(command.mock.results.map(result => result.value));
-      expect(controller._synth.state).toBeNull();
+      expect(controller._inspectors.get("synth").state).toBeNull();
       expect(controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
     } finally {
       inspection.release();
@@ -388,8 +388,8 @@ it("keeps the newest runnable revision after an older inspection completes", asy
     await player.compile();
     await player.select(held.line);
     const { lookup, compile, show } = wire(player, false);
-    Object.assign(player.workspace, { inspectSynth: async (point: Point) => {
-      const result = await lookup(point);
+    Object.assign(player.workspace, { inspectDefinition: async (_type: string, point: Point) => {
+      const result = await lookup("synth", point);
       if (holdNext) {
         holdNext = false;
         started.release();
@@ -397,8 +397,8 @@ it("keeps the newest runnable revision after an older inspection completes", asy
       }
       return result;
     } });
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 7 }));
-    await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 7 }));
+    await vi.waitFor(() => expect(player.controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
     holdNext = true;
     await update(player, { text: dialogue.replace("quiet", "busy") + definitions });
     const older = compile({ textDocument: { uri: MAIN_URI } });
@@ -426,20 +426,20 @@ it("retains the explicit synth after an incremental insertion and declines a dif
     await player.compile();
     await player.select(held.line);
     const { compile, lookup } = wire(player, false);
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 7 }));
-    await vi.waitFor(() => expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 7 }));
+    await vi.waitFor(() => expect(player.controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
 
     const at = { line: 6, character: 0 };
     await update(player, { range: { start: at, end: at }, text: decoy });
     await compile({ textDocument: { uri: MAIN_URI } });
     await vi.waitFor(() => {
-      expect(player.controller._synth.state).toMatchObject({ explicit: true, target: { name: "ripple" } });
-      expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);
+      expect(player.controller._inspectors.get("synth").state).toMatchObject({ explicit: true, target: { name: "ripple" } });
+      expect(player.controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330);
     });
     await update(player, { text: dialogue + definitions + decoy });
     await compile({ textDocument: { uri: MAIN_URI } });
-    expect(await lookup({ uri: MAIN_URI, line: 10 })).toMatchObject({ name: "decoy" });
-    expect(player.controller._synth.state).toBeNull();
+    expect(await lookup("synth", { uri: MAIN_URI, line: 10 })).toMatchObject({ name: "decoy" });
+    expect(player.controller._inspectors.get("synth").state).toBeNull();
     expect(player.controller.getGameState().shownBeatDescription?.words).toBe("The harbor is quiet.");
   } finally {
     player.dispose();
@@ -460,12 +460,12 @@ it.each([{ name: "parent_voice", line: 1 }, { name: "ripple", line: 4 }])(
       const { compileTextDocument } = wireAdapter(player, true);
       expect(await player.controller.startGameAndApp()).toBe(true);
       await player.select(line, palette);
-      expect(player.controller.getGameState().inspectingSynth).toBeUndefined();
+      expect(player.controller.getGameState().inspectingDefinition).toBeUndefined();
       await player.controller.stop();
       expect(compileTextDocument.mock.calls).toEqual([[{ textDocument: { uri: palette } }]]);
       await vi.waitFor(() => {
-        expect(player.controller._synth.state?.target).toMatchObject({ name, uri: palette });
-        expect(player.controller._synth.state?.audio?.pitch[0]).toBe(330);
+        expect(player.controller._inspectors.get("synth").state?.target).toMatchObject({ name, uri: palette });
+        expect(player.controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330);
       });
     } finally {
       player.dispose();
@@ -486,8 +486,8 @@ it("keeps the same loop audible through consecutive dialogue beats", async () =>
     await player.compile();
     await player.select(5);
     const { lookup } = wire(player, true, 5);
-    Object.assign(player.workspace, { inspectSynth: async (point: Point) => {
-      const result = await lookup(point);
+    Object.assign(player.workspace, { inspectDefinition: async (_type: string, point: Point) => {
+      const result = await lookup("synth", point);
       if (point.line === 6) {
         started.release();
         await delayed.promise;

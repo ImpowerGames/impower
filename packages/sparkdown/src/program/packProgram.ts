@@ -21,6 +21,7 @@ import {
   type PackedHeader,
   type PackedRecord,
   type PackedSections,
+  type PackedString,
   type SequenceRecord,
 } from "./packedProgram";
 import {
@@ -97,6 +98,17 @@ const ascending = (a: number, b: number) => a - b;
 const from = <T>(items: readonly T[], base: number, end: number): ListSection<T> => ({
   base,
   items: items.slice(base, end),
+});
+
+const stringsFrom = (
+  table: ProgramTableSnapshot,
+  base: number,
+): ListSection<PackedString> => ({
+  base,
+  items: Array.from(
+    { length: table.extent.strings - base },
+    (_, i) => table.byteStrings.get(base + i) ?? table.strings[base + i]!,
+  ),
 });
 
 const countIdsFrom = (table: ProgramTableSnapshot, base: number): ListSection<number> => ({
@@ -339,7 +351,7 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
   const { parts } = root;
   const { table } = parts;
   return {
-    strings: from(table.strings, 0, table.extent.strings),
+    strings: stringsFrom(table, 0),
     numbers: from(table.numbers, 0, table.extent.numbers),
     symbols: from(table.symbols, 0, table.extent.symbols),
     countIds: countIdsFrom(table, 0),
@@ -383,7 +395,7 @@ const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSecti
   const held = valuesOf(root);
   const heldBefore = valuesOf(previous);
   return {
-    strings: appended("strings", from(table.strings, extent.strings, table.extent.strings)),
+    strings: appended("strings", stringsFrom(table, extent.strings)),
     numbers: appended("numbers", from(table.numbers, extent.numbers, table.extent.numbers)),
     symbols: appended("symbols", from(table.symbols, extent.symbols, table.extent.symbols)),
     countIds: appended("countIds", countIdsFrom(table, extent.symbols)),
