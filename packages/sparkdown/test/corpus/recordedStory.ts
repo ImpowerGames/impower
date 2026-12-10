@@ -226,9 +226,9 @@ shareRecording({
   announce,
 });
 
-const sharedTracks = (path: string, layer: Layer): boolean => {
+export const sharedTracks = (path: string, layer: Layer, recording: boolean = recordingRequested): boolean => {
   if (!isCovered(path)) {
-    return recordingRequested && layer === "luau";
+    return recording;
   }
   if (layer !== "story") {
     throw new Error(
