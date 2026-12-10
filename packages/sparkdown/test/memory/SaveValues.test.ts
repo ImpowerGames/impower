@@ -240,6 +240,20 @@ const SEEDING = lines(
   "end",
 );
 
+const DRAWN_THEN_SEEDING = lines(
+  "store roll = math.random(1, 1000)",
+  "store pinned = pin()",
+  "",
+  "function pin()",
+  "  math.randomseed(42)",
+  "  return 1",
+  "end",
+  "",
+  "scene start",
+  "  Rolled {roll}.",
+  "end",
+);
+
 describe("a reseed", () => {
   test("gives an untouched story a new seed and leaves it untouched, so it draws as a story reset under that seed", (context) => {
     const story = memoryStory(RANDOM, context);
@@ -276,6 +290,31 @@ describe("a reseed", () => {
     const drew = runText(story);
     story.perform({ op: "reset", seed: 5 });
     expect(runText(story)).toBe(drew);
+  });
+
+  test("declines a new seed for a story whose declarations seeded the random generator with the seed they ran under", (context) => {
+    const story = memoryStory(SEEDING, context);
+    story.perform({ op: "reset", seed: 42 });
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    const drew = runText(story);
+    story.perform({ op: "reset", seed: 5 });
+    expect(runText(story)).toBe(drew);
+  });
+
+  test("declines the seed the declarations seeded for a story whose declarations drew before seeding, and takes the seed they ran under", (context) => {
+    const story = memoryStory(DRAWN_THEN_SEEDING, context);
+    expect(valueOf(story, "seed")).toBe(42);
+    expect(story.perform({ op: "reseed", seed: 42 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    expect(story.perform({ op: "reseed", seed: 76 })).toEqual({ op: "reseed", ok: true });
+    const rolled = runText(story);
+    story.perform({ op: "reset", seed: 76 });
+    expect(runText(story)).toBe(rolled);
+    story.perform({ op: "reset", seed: 42 });
+    const rolledUnder42 = runText(story);
+    expect(rolledUnder42).not.toBe(rolled);
+    story.perform({ op: "reset", seed: 76 });
+    expect(story.perform({ op: "start", target: { kind: "beginning" }, preset: { seed: 42, values: [] } })).toMatchObject({ op: "start", ok: true });
+    expect(runText(story)).toBe(rolledUnder42);
   });
 
   test("declines a new seed for a story whose declarations drew, even when the generator's last value is zero", (context) => {

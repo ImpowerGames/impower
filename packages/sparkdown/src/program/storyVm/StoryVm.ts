@@ -278,6 +278,7 @@ const constructStory = (
   let conditions: ConditionTaken[] = [];
   const seed = context.freshSeed();
   const drawsBefore = context.draws;
+  const seedingsBefore = context.seedings;
   const story = SurfaceStory.seeded(
     root,
     {
@@ -293,7 +294,7 @@ const constructStory = (
       conditions = recordConditions(begun);
     },
   );
-  const usedRandom = context.draws !== drawsBefore || story.state.storySeed !== seed;
+  const usedRandom = context.draws !== drawsBefore || context.seedings !== seedingsBefore;
   story.onEvaluateCondition = null;
   story.collapseWhitespace = options.collapseWhitespace ?? true;
   story.processEscapes = options.processEscapes ?? true;
@@ -427,12 +428,13 @@ export class StoryVm implements Vm {
       return { kind: "touched" };
     }
     const story = this._story;
-    if (story.state.storySeed === seed) {
+    if (story.resetSeed === seed) {
       return null;
     }
     if (this._declarationsUsedRandom) {
       return { kind: "drawn" };
     }
+    story.resetSeed = seed;
     story.state.storySeed = seed;
     story.forgetStill();
     return null;
@@ -441,9 +443,9 @@ export class StoryVm implements Vm {
   protected declare(): Declared {
     const story = this._story;
     const conditions = recordConditions(story);
-    const seed = story.resetSeed;
+    const seedingsBefore = this._context.seedings;
     const { counted } = this.script(() => story.ResetState());
-    this._declarationsUsedRandom = counted.draws > 0 || story.state.storySeed !== seed;
+    this._declarationsUsedRandom = counted.draws > 0 || this._context.seedings !== seedingsBefore;
     this.replaced();
     return { diagnostics: story.takeDeclarationDiagnostics(), conditions };
   }
