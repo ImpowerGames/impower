@@ -187,6 +187,30 @@ describe("the host's clock, offset and log", () => {
     });
   });
 
+  test("os.date in local time marks daylight saving in a zone whose year starts in daylight saving", () => {
+    const standard = 10 * 3600;
+    const sydney = (at: number): number =>
+      at >= 1_775_318_400 && at < 1_791_043_200 ? standard : standard + 3600;
+    const stampAt = (unixTime: number): unknown =>
+      vmOf(CLOCK, {}, fixedHost({ unixTime: () => unixTime, localOffset: sydney })).vm.call("stamp", []);
+    expect(stampAt(1_768_435_200)).toMatchObject({
+      ok: true,
+      values: ["2026-01-15 11:00:00", "00:00", 1_768_435_200, 0, 11, true],
+    });
+    expect(stampAt(1_784_073_600)).toMatchObject({
+      ok: true,
+      values: ["2026-07-15 10:00:00", "00:00", 1_784_073_600, 0, 10, false],
+    });
+  });
+
+  test("os.date in local time reports no daylight saving in a zone with one offset all year", () => {
+    const host = fixedHost({ unixTime: () => 1_768_435_200, localOffset: () => -3 * 3600 });
+    expect(vmOf(CLOCK, {}, host).vm.call("stamp", [])).toMatchObject({
+      ok: true,
+      values: ["2026-01-14 21:00:00", "00:00", 1_768_435_200, 0, 21, false],
+    });
+  });
+
   test("os.date in local time at a given time counts its read of the host's time zone", () => {
     const zoned = (offset: number): unknown =>
       vmOf(CLOCK, {}, fixedHost({ localOffset: () => offset })).vm.call("zoned", []);
