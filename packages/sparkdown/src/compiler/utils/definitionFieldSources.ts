@@ -465,9 +465,14 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<FieldOpera
         const expression = firstExpression(entry.value.entries);
         if (expression) return calculated(document, [...op.path, ...expression.path], expression.entry);
         const current = document.read(entry.valueFrom, entry.valueTo);
-        const insert = current.includes("\n") && op.value.length
-          ? multilineText(op.value, indentAt(text, entry.from))
-          : writtenText(op.value);
+        const indent = indentAt(text, entry.from);
+        const notes = commentsIn(text, entry.value.open + 1, entry.value.close).map(({ from, to }) => `${indent}  ${text.slice(from, to)}`);
+        const items = op.value;
+        const insert = notes.length
+          ? `{\n${[...items.map((item, index) => `${indent}  ${writtenText(item)}${index < items.length - 1 ? "," : ""}`), ...notes].join("\n")}\n${indent}}`
+          : current.includes("\n") && items.length
+          ? multilineText(items, indent)
+          : writtenText(items);
         return insert === current ? [] : [{ from: entry.valueFrom, to: entry.valueTo, insert }];
       }
       if (entry.value.kind !== "literal") return calculated(document, op.path, entry);
@@ -595,8 +600,15 @@ function scratchDefine(text: string) {
 const linesOf = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 
 function lineHunks(before: string, after: string): Change[] {
-  const a = linesOf(before);
-  const b = linesOf(after);
+  const all = linesOf(before);
+  const next = linesOf(after);
+  let head = 0;
+  while (head < all.length && head < next.length && all[head] === next[head]) head += 1;
+  let tail = 0;
+  while (tail < all.length - head && tail < next.length - head && all[all.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
+  const skipped = all.slice(0, head).join("").length;
+  const a = all.slice(head, all.length - tail);
+  const b = next.slice(head, next.length - tail);
   const common: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
@@ -604,7 +616,7 @@ function lineHunks(before: string, after: string): Change[] {
     }
   }
   const hunks: Change[] = [];
-  let offset = 0;
+  let offset = skipped;
   let open: Change | undefined;
   let i = 0;
   let j = 0;

@@ -145,20 +145,41 @@ function planPath(
     flatten(path, wanted, plan.values);
     return undefined;
   }
-  if (isTable(wanted) && source.kind === "table") return planChildren(path, wanted, view, plan);
-  if (Array.isArray(wanted) && source.kind === "list" && childrenOf(fields, path).length === wanted.length) {
-    for (const [index, item] of wanted.entries()) {
-      const refused = planPath(join(path, String(index)), item, view, plan);
-      if (refused) return refused;
-    }
-    return undefined;
+  const items = childrenOf(fields, path);
+  if (Array.isArray(wanted) && wanted.length && (source.kind === "list" || (source.kind === "table" && !items.length))) {
+    return planItems(path, wanted, items.length, view, plan);
   }
+  if (isTable(wanted) && source.kind === "table") return planChildren(path, wanted, view, plan);
   if (source.kind === "literal" && same(source.value, wanted)) return undefined;
   if (isTable(wanted)) return `${path} is written as a single value. Edit it in the script.`;
   const written = fieldSetValue(wanted);
   if (written === undefined) return `${path} cannot be written.`;
   plan.operations.push({ kind: "set", path: path.split("."), value: written });
   plan.values[path] = written as DraftValues[string];
+  return undefined;
+}
+
+function planItems(
+  path: string,
+  wanted: readonly unknown[],
+  written: number,
+  view: { current: Table; rolled: Table; fields: FieldSources },
+  plan: Plan,
+): string | undefined {
+  for (let index = 0; index < Math.min(written, wanted.length); index++) {
+    const refused = planPath(join(path, String(index)), wanted[index], view, plan);
+    if (refused) return refused;
+  }
+  for (let index = written - 1; index >= wanted.length; index--) {
+    plan.operations.push({ kind: "reset", path: join(path, String(index)).split(".") });
+  }
+  for (let index = written; index < wanted.length; index++) {
+    const value = fieldSetValue(wanted[index]);
+    if (value === undefined) return `${join(path, String(index))} cannot be written.`;
+    plan.operations.push({ kind: "insert", path: path.split("."), index, value });
+  }
+  for (const key of Object.keys(plan.values)) if (key.startsWith(`${path}.`)) delete plan.values[key];
+  plan.values[path] = fieldSetValue(wanted) as DraftValues[string];
   return undefined;
 }
 

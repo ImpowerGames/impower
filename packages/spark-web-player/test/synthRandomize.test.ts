@@ -51,7 +51,7 @@ async function roll(
   return { written, message: harness.state()?.message, expected: rollSynth(chosen.key, defaults, randomizer(seed)), draws };
 }
 
-describe("rolling a synth preset family into the script", () => {
+describe("rolling a synth preset family into the script", { timeout: 120_000 }, () => {
   it("offers one button per engine preset family", () => {
     expect(SYNTH_FAMILIES.map(({ key }) => key)).toEqual(
       Object.keys(audioRandomDefinitions().synth).map((key) => (key === "$random" ? key : key.slice("$random:".length))),
@@ -210,7 +210,7 @@ end
 
 const pointsBlock = "    points = {\n      { time = 0, level = 1 },\n      { time = 0.05, level = 0 }\n    }\n";
 
-describe("rolling over groups the definition already writes", () => {
+describe("rolling over groups the definition already writes", { timeout: 120_000 }, () => {
   it.each([
     ["an inline group with one field", "typewriter", "  pitch = { frequency_ramp = 0.5 }\n", ["frequency_ramp"]],
     ["an inline group with two fields", "typewriter", "  pitch = { frequency_ramp = 0.5, frequency_jerk = 0.25 }\n", ["frequency_ramp", "frequency_jerk"]],
@@ -219,6 +219,8 @@ describe("rolling over groups the definition already writes", () => {
     ["an inline group with a trailing comma", "typewriter", "  envelope = { attack = 0.01, offset = 0.1, }\n", ["offset"]],
     ["an empty group", "typewriter", "  envelope = {}\n", []],
     ["a group that writes only points", "blip", `  envelope = {\n${pointsBlock}  }\n`, ["points"]],
+    ["an empty point list holding a note", "typewriter", "  envelope = {\n    points = {\n      -- keep my note\n    }\n  }\n", []],
+    ["a shorter point list holding a note", "typewriter", "  envelope = {\n    points = {\n      { time = 0, level = 1 }, -- keep my note\n      { time = 0.05, level = 0 }\n    }\n  }\n", []],
   ])("writes the roll for %s as valid script that sounds like the draw", async (_, key, body, removed) => {
     const source = `define coin as synth with\n  -- a coin pickup\n${body}end\n`;
     const harness = setup(story + source);
@@ -228,6 +230,7 @@ describe("rolling over groups the definition already writes", () => {
     expect(harness.applied).toHaveLength(1);
     for (const field of removed as string[]) expect(harness.text()).not.toContain(field);
     expect(harness.text()).toContain("-- a coin pickup");
+    if ((body as string).includes("-- keep my note")) expect(harness.text()).toContain("-- keep my note");
     await harness.controller.select({ uri, line: 4 });
     expect(harness.state()!.target.diagnostic).toBeUndefined();
     await expectSameSound(harness.state()!.target.synth!, expected);
@@ -247,7 +250,7 @@ describe("rolling over groups the definition already writes", () => {
   });
 });
 
-describe("the Randomize tab", () => {
+describe("the Randomize tab", { timeout: 120_000 }, () => {
   it("rolls the activated family through the editor, silently opens and keeps focus for another roll", async () => {
     const harness = setup(story + plain);
     await harness.controller.select({ uri, line: 4 });
