@@ -24,7 +24,7 @@ export const STYLE_IMAGE_DOCUMENTATION = [
 
 const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
 
-const HOSTS = new Set(["LuauStructBlockProperty", "LuauSparklePropAttribute", "LuauSparkleElement"]);
+const HOSTS = new Set(["LuauStructBlockProperty", "LuauSparklePropAttribute"]);
 
 export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const offset = document.offsetAt(position);

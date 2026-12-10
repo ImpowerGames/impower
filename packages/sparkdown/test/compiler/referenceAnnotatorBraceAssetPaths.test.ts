@@ -139,17 +139,5 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
     expect(warnings(lines("define x as style with", "  background_image = image.nowhere", "end"))).toContain(
       "Cannot find image named `nowhere`",
     );
-    const fromContent = warnings(lines("screen hud {", '  image "nowhere"', "}"));
-    expect(fromContent).not.toEqual([]);
-    expect(fromContent).toEqual(warnings(lines("screen hud {", "  image #image=nowhere", "}")));
-  });
-
-  test("an `image` element's content records the picture it names, as its `#image` prop does", () => {
-    for (const [tree, keyword] of [["screen hud", "screen"], ["layout hud", "layout"], ["component card", "component"]]) {
-      const content = valueReads(lines(`${tree} {`, '  image "ui_box:shape.action"', "}"), "ui_box:shape.action");
-      const prop = valueReads(lines(`${tree} {`, "  image #image=ui_box:shape.action", "}"), "ui_box:shape.action");
-      expect(content, keyword).not.toEqual([]);
-      expect(content, keyword).toEqual(prop);
-    }
   });
 });

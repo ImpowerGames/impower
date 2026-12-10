@@ -1802,7 +1802,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         return annotations;
       }
     }
-    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute" || nodeRef.name === "LuauSparkleElement") {
+    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
       const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
       if (prop?.property === "image" && prop.bound) {
         annotations.push(
