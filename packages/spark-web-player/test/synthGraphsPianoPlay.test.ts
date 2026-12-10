@@ -162,6 +162,18 @@ describe("Wave, Volume and Pitch over one time window", () => {
     expect(figure.hasAttribute("data-panning")).toBe(false);
   });
 
+  it("drops a pan held across a switch to another synth", () => {
+    const { query, click, show, times } = mount();
+    click("Zoom in");
+    act(() => { query(".synth-track-plot").dispatchEvent(pointer("pointerdown", { x: 50 })); });
+    expect(query(".synth-tracks").hasAttribute("data-panning")).toBe(true);
+    show(stateFor("bell", 1));
+    expect(query(".synth-tracks").hasAttribute("data-panning")).toBe(false);
+    act(() => { query(".synth-track-plots").dispatchEvent(pointer("pointermove", { x: 10 })); });
+    expect(query("output").textContent).toBe("1×");
+    expect(times()).toEqual(["0 ms", "100 ms"]);
+  });
+
   it("anchors the wheel, drag and pinch on the plot column, not the label gutter", () => {
     const { query, times, click } = mount();
     const plots = query(".synth-track-plots");

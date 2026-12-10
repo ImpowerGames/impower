@@ -520,6 +520,7 @@ export function SynthInspector({
         {state.explicit ? <button type="button" onClick={onBack}>Back to Game Preview</button> : null}
       </header>
       <SynthTracks
+        key={generation}
         audio={audio}
         window={held.current.window}
         onWindow={(window) => {
