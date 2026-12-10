@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { presenceStyled } from "../../src/game/core/utils/presenceStyleBlocks";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
@@ -67,6 +68,43 @@ async function play(source: string) {
   await flushMicrotasks(10);
   return h;
 }
+
+describe("an arrival or leave look under `@showing(NAME)` counts only while NAME can show (I-3293)", () => {
+  const gated = { bubble: { "@showing(chat)": { "@initial": { opacity: "0" }, "@hide": { opacity: "0" } } } };
+  const open = { bubble: { "@initial": { opacity: "0" } } };
+
+  test("a look gated on a name counts only when the gate holds", () => {
+    for (const motion of ["show", "hide"] as const) {
+      expect(presenceStyled(gated, motion, () => false), motion).toBe(false);
+      expect(presenceStyled(gated, motion, (name) => name === "chat"), motion).toBe(true);
+    }
+  });
+
+  test("an ungated look counts whatever the gates say", () => {
+    expect(presenceStyled(open, "show", () => false)).toBe(true);
+    expect(presenceStyled(open, "hide", () => false)).toBe(false);
+  });
+
+  test("a game that never opens the chat plays a layout's built-in entrance, as it does with no arrival looks at all", async () => {
+    const h = createHarness(
+      `layout card {
+  dialogue { text }
+}
+
+scene start
+  [[open card]]
+  Hello.
+end
+`,
+      0,
+      { autoOpenAll: false },
+    );
+    await h.ready;
+    const ui = h.game.module.ui as any;
+    expect(ui.styled("show")).toBe(false);
+    expect(ui.styled("hide")).toBe(false);
+  });
+});
 
 describe("the entry states the built-in chat uses (I-3293)", () => {
   test("an entry is @typing from its line's start until the line has typed", async () => {

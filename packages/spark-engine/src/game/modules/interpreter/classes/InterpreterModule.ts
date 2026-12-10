@@ -918,7 +918,10 @@ export class InterpreterModule extends Module<
       { ...(line?.using ? { using: line.using } : {}), after: line?.after, over: line?.over, ease: line?.ease },
       ...entries.map((entry) => ({ with: entry.name, ...withTiming(entry) })),
     ];
-    return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses);
+    const layouts = this._game.program?.sparkle?.layouts;
+    return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses, (name) =>
+      Boolean(layouts && Object.hasOwn(layouts, name)),
+    );
   }
 
   protected pictureHold(chunk: Chunk, over: number | undefined): number {

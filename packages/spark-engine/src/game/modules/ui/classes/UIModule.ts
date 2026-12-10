@@ -123,7 +123,7 @@ WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
-import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
+import { presenceStyled } from "../../../core/utils/presenceStyleBlocks";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
@@ -4133,7 +4133,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected styled(presence: PresenceMotion): boolean {
-    return presenceStyleBlocks(this.context?.style as Record<string, unknown> | undefined)[presence];
+    return presenceStyled(
+      this.context?.style as Record<string, unknown> | undefined,
+      presence,
+      (name) => !this.namesLayout(name) || this.layoutOnScreen(name),
+    );
+  }
+
+  protected namesLayout(name: string): boolean {
+    const layouts = this._game.program?.sparkle?.layouts;
+    return Boolean(layouts && Object.hasOwn(layouts, name));
+  }
+
+  protected layoutOnScreen(name: string): boolean {
+    return this._mountedLayouts.has(name) || [...this._retiring].some((retiring) => retiring.name === name);
   }
 
   protected attached(element: Element): boolean {
@@ -7946,7 +7959,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : undefined;
     const arriving = frame && frame !== framed ? frame.element : element;
     const styled =
-      layoutArrivesByStyle(this.context as AnimationContext, "enter", clauses) && !instant && this.moving();
+      layoutArrivesByStyle(this.context as AnimationContext, "enter", clauses, (layout) => this.namesLayout(layout)) && !instant && this.moving();
     const enter = routed
       ? []
       : this.resolveLayoutAnimations("enter", clauses, instant, styled);
@@ -8039,7 +8052,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._leavingRoots.add(element);
     this.streams.joinBeforeClose(name, instant);
     const styled =
-      layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses) && !instant && this.moving();
+      layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses, (layout) => this.namesLayout(layout)) && !instant && this.moving();
     const exit = routed
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);

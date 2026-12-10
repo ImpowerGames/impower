@@ -1,13 +1,19 @@
 export type PresenceStyleMotion = "show" | "hide";
 
+interface PresenceStyleBlocks extends Record<PresenceStyleMotion, boolean> {
+  showing: Record<string, Record<PresenceStyleMotion, boolean>>;
+}
+
 const PRESENCE_BLOCKS: Record<PresenceStyleMotion, RegExp> = {
   show: /@(?:initial|show)(?![\p{L}\p{N}_-])/u,
   hide: /@hide(?![\p{L}\p{N}_-])/u,
 };
 
-const found = new WeakMap<object, Record<PresenceStyleMotion, boolean>>();
+const SHOWING_KEY = /^@showing\(\s*([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)\s*\)$/u;
 
-export const presenceStyleBlocks = (styles: Record<string, unknown> | undefined): Record<PresenceStyleMotion, boolean> => {
+const found = new WeakMap<object, PresenceStyleBlocks>();
+
+const presenceStyleBlocks = (styles: Record<string, unknown> | undefined): PresenceStyleBlocks => {
   const known = styles ? found.get(styles) : undefined;
   if (known) {
     return known;
@@ -19,9 +25,18 @@ export const presenceStyleBlocks = (styles: Record<string, unknown> | undefined)
   return blocks;
 };
 
-const scanPresenceStyleBlocks = (styles: Record<string, unknown> | undefined): Record<PresenceStyleMotion, boolean> => {
-  const blocks: Record<PresenceStyleMotion, boolean> = { show: false, hide: false };
-  const visit = (value: unknown) => {
+export const presenceStyled = (
+  styles: Record<string, unknown> | undefined,
+  motion: PresenceStyleMotion,
+  gateHolds: (name: string) => boolean,
+): boolean => {
+  const blocks = presenceStyleBlocks(styles);
+  return blocks[motion] || Object.entries(blocks.showing).some(([name, gated]) => gated[motion] && gateHolds(name));
+};
+
+const scanPresenceStyleBlocks = (styles: Record<string, unknown> | undefined): PresenceStyleBlocks => {
+  const blocks: PresenceStyleBlocks = { show: false, hide: false, showing: {} };
+  const visit = (value: unknown, showing: string | undefined) => {
     if (value == null || typeof value !== "object") {
       return;
     }
@@ -29,17 +44,22 @@ const scanPresenceStyleBlocks = (styles: Record<string, unknown> | undefined): R
       if (inner == null || typeof inner !== "object") {
         continue;
       }
+      const gate = showing ?? SHOWING_KEY.exec(key)?.[1];
       for (const motion of ["show", "hide"] as const) {
         if (PRESENCE_BLOCKS[motion].test(key)) {
-          blocks[motion] = true;
+          if (gate) {
+            (blocks.showing[gate] ??= { show: false, hide: false })[motion] = true;
+          } else {
+            blocks[motion] = true;
+          }
         }
       }
-      visit(inner);
+      visit(inner, gate);
     }
   };
   for (const [name, style] of Object.entries(styles ?? {})) {
     if (!name.startsWith("$")) {
-      visit(style);
+      visit(style, undefined);
     }
   }
   return blocks;

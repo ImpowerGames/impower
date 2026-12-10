@@ -2,7 +2,7 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/utils/elementMatch";
 import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
-import { presenceStyleBlocks } from "../../../core/utils/presenceStyleBlocks";
+import { presenceStyled } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
@@ -400,7 +400,10 @@ export const layoutArrivesByStyle = (
   context: AnimationContext | undefined,
   direction: "enter" | "exit",
   clauses: LayoutClauses[] | undefined,
-): boolean => !clauses?.some((c) => c.using) && presenceStyleBlocks(context?.style)[direction === "enter" ? "show" : "hide"];
+  isLayout: (name: string) => boolean,
+): boolean =>
+  !clauses?.some((c) => c.using) &&
+  presenceStyled(context?.style, direction === "enter" ? "show" : "hide", (name) => !isLayout(name));
 
 const wholeTransition = (context: AnimationContext | undefined, using: WithInstruction | undefined): Animation[] =>
   using
@@ -426,6 +429,7 @@ export const screenLineEnd = (
   context: AnimationContext | undefined,
   control: string,
   clauses: LayoutClauses[] | undefined,
+  isLayout: (name: string) => boolean,
 ): number => {
   const directions: ("enter" | "exit")[] =
     control === LayoutVerb.open
@@ -438,7 +442,7 @@ export const screenLineEnd = (
   const using = directions.length ? layoutUsing(clauses) : undefined;
   return animationsEnd([
     ...directions.flatMap((direction) =>
-      layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(context, direction, clauses)),
+      layoutAnimations(context, direction, clauses, false, layoutArrivesByStyle(context, direction, clauses, isLayout)),
     ),
     ...wholeTransition(context, using),
     ...(directions.length ? layoutTransitionParts(context, clauses, false) : []),
