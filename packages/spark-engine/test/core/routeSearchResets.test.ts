@@ -293,7 +293,7 @@ const firstLineUnder = (program: unknown, seed: number) => {
   const game = newGame(program);
   game.vm.reset(seed);
   const run = game.vm.run();
-  return run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind;
+  return run.stop.kind === "beat" ? plainText(run.stop.beat.runs).trim() : run.stop.kind;
 };
 
 describe("a search from a start plan", () => {
