@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildChunksFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { keyedStateOf } from "@impower/sparkdown/src/program/ProgramImages";
+import { keyedStateOf } from "@impower/sparkdown/src/program/ProgramSnapshots";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { Game } from "../../src/game/core/classes/Game";
 
@@ -102,7 +102,7 @@ const FIRST_LINE =
   TEXTS[MAIN].split("\n").findIndex((line: string) => line.startsWith("scene ")) + 1;
 
 describe("the checkpoints of a game on the program engine", () => {
-  it("are images, a keyframe every base interval beats and deltas between", () => {
+  it("are snapshots, a keyframe every base interval beats and deltas between", () => {
     const { program } = compiler(TEXTS).compile();
     expect(program.chunks).toBeDefined();
     const game = createGame(program, { checkpointBaseInterval: 10 });
@@ -113,8 +113,8 @@ describe("the checkpoints of a game on the program engine", () => {
     expect(store.length).toBeGreaterThan(80);
     expect(store.stats.keyframes).toBe(Math.ceil(store.length / 10));
     for (let i = 0; i < store.length; i += 1) {
-      const image = (game.vm as StoryVm).imageOf(store.snapshotAt(i)!.snapshot)!;
-      expect(image.keyframe === image).toBe(i % 10 === 0);
+      const snapshot = (game.vm as StoryVm).programSnapshotOf(store.snapshotAt(i)!.snapshot)!;
+      expect(snapshot.keyframe === snapshot).toBe(i % 10 === 0);
     }
   });
 
@@ -123,17 +123,17 @@ describe("the checkpoints of a game on the program engine", () => {
     const game = createGame(program, { checkpointBaseInterval: 50 });
     drive(game);
     const store = game.checkpoints;
-    const images = Array.from(
+    const snapshots = Array.from(
       { length: store.length },
-      (_, i) => (game.vm as StoryVm).imageOf(store.snapshotAt(i)!.snapshot)!,
+      (_, i) => (game.vm as StoryVm).programSnapshotOf(store.snapshotAt(i)!.snapshot)!,
     );
     const sizes: number[] = [];
-    images.forEach((image, i) => {
-      if (image.keyframe === image) {
+    snapshots.forEach((snapshot, i) => {
+      if (snapshot.keyframe === snapshot) {
         return;
       }
-      const before = keyedStateOf(images[i - 1]!);
-      const after = keyedStateOf(image);
+      const before = keyedStateOf(snapshots[i - 1]!);
+      const after = keyedStateOf(snapshot);
       const changed: number[] = [];
       for (let id = 0; id < after.visits.length; id += 1) {
         if (
@@ -143,14 +143,14 @@ describe("the checkpoints of a game on the program engine", () => {
           changed.push(id);
         }
       }
-      expect([...image.countIds!].sort((a, b) => a - b)).toEqual(changed);
+      expect([...snapshot.countIds!].sort((a, b) => a - b)).toEqual(changed);
       sizes.push(
-        image.countIds!.length +
-          image.globals.size +
-          image.tables.size +
-          image.cells.size +
-          image.positional.frames +
-          image.positional.output.length,
+        snapshot.countIds!.length +
+          snapshot.globals.size +
+          snapshot.tables.size +
+          snapshot.cells.size +
+          snapshot.positional.frames +
+          snapshot.positional.output.length,
       );
     });
     const third = Math.floor(sizes.length / 3);

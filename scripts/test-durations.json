@@ -1519,7 +1519,7 @@
     "test/program/programFunctionValueText.test.ts": 4.5,
     "test/program/programFunctions.test.ts": 7.6,
     "test/program/programGatedChoiceText.test.ts": 4.9,
-    "test/program/programImages.test.ts": 7.8,
+    "test/program/programSnapshots.test.ts": 7.8,
     "test/program/programIncludedContent.test.ts": 94.9,
     "test/program/programIncrementalAutoGlobals.test.ts": 232.1,
     "test/program/programIncrementalColdParity.test.ts": 6.4,

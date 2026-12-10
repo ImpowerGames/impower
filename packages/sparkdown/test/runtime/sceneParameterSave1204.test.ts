@@ -6,7 +6,7 @@ const source = "scene start\n  -> s(10)\nend\n\nscene s(a)\n  First {a}.\n  Seco
 const start = () => {
   const ctx = makeRuntimeStoryFromSource(source);
   expect(ctx.errorMessages).toEqual([]);
-  ctx.story.keepBeatImages = true;
+  ctx.story.keepBeatSnapshots = true;
   expect(ctx.story.Continue()).toBe("First 10.\n");
   return ctx;
 };
@@ -24,7 +24,7 @@ describe("a scene entered with its argument saves across its lines", () => {
     const ctx = start();
     const saved = ctx.story.toSave();
     const other = makeRuntimeStoryFromSource(source);
-    other.story.keepBeatImages = true;
+    other.story.keepBeatSnapshots = true;
     other.story.loadSave(saved);
     expect(other.story.currentText?.trim()).toBe("First 10.");
     expect(other.story.Continue()).toBe("Second 10.\n");

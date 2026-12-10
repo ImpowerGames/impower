@@ -367,7 +367,7 @@ end
       });
       const after: unknown[] = [];
       const second = new TestProgramStory(next.program.chunks!, {
-        images: first.images,
+        snapshots: first.snapshots,
       });
       bind(second, after);
       if (carrier === "an execution image") {

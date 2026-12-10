@@ -218,7 +218,7 @@ describe("a save taken inside a choose block", () => {
   const shownOf = (story: ProgramStory) => story.currentText?.trim() ?? "";
   const storyOf = (root: ProgramRoot, options = {}) => {
     const story = new ProgramStory(root, options);
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     return story;
   };

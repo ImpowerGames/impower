@@ -23,7 +23,7 @@ function VariablesStateAccessor<T>(): new () => Pick<T, keyof T> {
 
 type VariableStateValue = boolean | string | number | null;
 
-export interface ImageBarrier {
+export interface SnapshotBarrier {
   table(table: ObjectValue): void;
   prepare(table: ObjectValue): void;
   global(name: string): void;
@@ -205,7 +205,7 @@ export class VariablesState extends VariablesStateAccessor<
           tokenInkObject instanceof ObjectValue &&
           varValValue instanceof ObjectValue
         ) {
-          this.imageBarrier?.prepare(varValValue);
+          this.snapshotBarrier?.prepare(varValValue);
           const target = varValValue.value as Map<string, AbstractValue>;
           for (const [k, v] of tokenInkObject.value as Map<
             string,
@@ -723,7 +723,7 @@ export class VariablesState extends VariablesStateAccessor<
     }
 
     this._globalVariables.set(variableName, value);
-    this.imageBarrier?.global(variableName);
+    this.snapshotBarrier?.global(variableName);
     this.writeWatch?.(null, variableName);
 
     this.recordReactiveGlobalChange(variableName);
@@ -848,12 +848,12 @@ export class VariablesState extends VariablesStateAccessor<
   }
 
   public trackWrites = false;
-  public imageBarrier: ImageBarrier | null = null;
+  public snapshotBarrier: SnapshotBarrier | null = null;
   private _writtenTables = new Set<ObjectValue>();
   private _writtenCells = new Set<VariablePointerValue>();
 
   public WriteBarrier(table: ObjectValue): void {
-    this.imageBarrier?.table(table);
+    this.snapshotBarrier?.table(table);
     if (this.trackWrites) {
       this._writtenTables.add(table);
     }
@@ -861,7 +861,7 @@ export class VariablesState extends VariablesStateAccessor<
   }
 
   public PrepareTableWrite(table: ObjectValue): void {
-    this.imageBarrier?.prepare(table);
+    this.snapshotBarrier?.prepare(table);
     this.watchConstantWrite(table);
   }
 

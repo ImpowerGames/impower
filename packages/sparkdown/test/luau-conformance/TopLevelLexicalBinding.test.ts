@@ -357,7 +357,7 @@ describe("a closure written in the root frame", () => {
       ]),
     );
     story.onError = () => {};
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     expect(quiet(() => story.Continue())?.trim()).toBe("Ready.");
     const frames = () => (story as any).state.callStack.elements.length as number;
     for (let step = 0; frames() < 2 && step < 10000; step += 1) {
