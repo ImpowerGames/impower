@@ -11,7 +11,11 @@ export interface SynthCadence {
   min_syllable_length: number;
 }
 
-export type SynthTarget = SynthDeclaration & DefinitionTarget & { synth?: Record<string, unknown>; cadence?: SynthCadence };
+export type SynthTarget = SynthDeclaration & DefinitionTarget & {
+  synth?: Record<string, unknown>;
+  defaults?: Record<string, unknown>;
+  cadence?: SynthCadence;
+};
 
 export type InspectSynthParams = DefinitionPoint;
 
