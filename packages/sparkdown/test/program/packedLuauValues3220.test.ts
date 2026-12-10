@@ -373,6 +373,18 @@ describe("a save resumes inside a statement that makes closures (I-3220)", () =>
       "function apply(v)\n  display(\"Applying\")\n  return v\nend\n",
       "After 6 10.",
     ],
+    [
+      "a closure capturing one local, made before a statement whose call pauses",
+      "  local k = 4\n  local f = function() return k end\n  & x = apply(f)\n  After {x}.\n",
+      "function apply(f)\n  display(\"Applying\")\n  return f() + 1\nend\n",
+      "After 5.",
+    ],
+    [
+      "a closure capturing several locals, made before a statement whose call pauses",
+      "  local a = 2\n  local b = 30\n  local c = 400\n  local f = function() return a + b + c end\n  & x = apply(f)\n  After {x}.\n",
+      "function apply(f)\n  display(\"Applying\")\n  return f() + 1\nend\n",
+      "After 433.",
+    ],
   ])("%s", (_, body, functions, after) => {
     expect(resumed(`store x = 0\nstore t = nil\nscene start\n${body}end\n${functions}`)).toEqual({
       exact: true,
