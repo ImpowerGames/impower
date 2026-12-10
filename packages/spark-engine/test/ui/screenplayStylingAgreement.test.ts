@@ -192,6 +192,29 @@ describe("the screenplay prints a glued alternator's arms", () => {
       "+ A [centered: foo ]bar[centered:  [] baz[centered: ] {one|two} qux]",
     );
   });
+
+  test("both restores read a line's tags the same way: a span's tags end at a chain, a cue's span is not open in its dialogue, and a suppression undoes its own tags around a span", () => {
+    expect(printedAction("A ^foo <align=left>bar \\ Second .. cycle | one</align> | two .. after")).toBe(
+      printedAction("A ^foo <align=left>bar \\ Second .. cycle | one | two .. after"),
+    );
+    const printedDialogue = (line: string) =>
+      show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "dialogue_content")));
+    expect(printedDialogue("^ALICE^: Hi .. cycle | one</align> | two .. after")).toBe(
+      printedDialogue("^ALICE^: Hi .. cycle | one | two .. after"),
+    );
+    const printedChoice = (text: string) =>
+      show(
+        printedCells(
+          printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
+        ),
+      );
+    expect(printedChoice("Go [<b>a] *b* c .. cycle | one</b> | two .. d")).toBe(
+      printedChoice("Go [<b>a] *b* c .. cycle | one | two .. d"),
+    );
+    expect(printedChoice("Go ^a [b^ c] d .. cycle | one</align> | two .. e")).toBe(
+      printedChoice("Go ^a [b^ c] d .. cycle | one | two .. e"),
+    );
+  });
 });
 
 describe("the screenplay prints choice text as the grammar reads it", () => {

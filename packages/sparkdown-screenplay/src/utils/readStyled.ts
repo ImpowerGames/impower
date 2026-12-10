@@ -1,4 +1,4 @@
-import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   type SpanCode,
   collectDisplaySpans,
@@ -62,47 +62,51 @@ export const withTagsRestored = (reading: StyledReading, before: readonly OpenTa
 
 const LINE_ENDS = new Set(["Break", "Carry", "Chain"]);
 
+const walkOpenTags = (
+  root: SyntaxNode,
+  range: { from: number; to: number },
+  read: (from: number, to: number) => string,
+  opaque: (node: SyntaxNode) => boolean,
+  restored?: (at: number, open: readonly OpenTag[], before: readonly OpenTag[]) => void,
+): OpenTag[] => {
+  let open: OpenTag[] = [];
+  let beforeSuppression: OpenTag[] | undefined;
+  const visit = (parent: SyntaxNode) => {
+    for (let child = parent.childAfter(range.from); child && child.from < range.to; child = child.nextSibling) {
+      const inside = child.from >= range.from;
+      if (child.name === "TextCommand") {
+        if (inside && child.to <= range.to) open = applyTag(open, read(child.from + 1, child.to - 1));
+        continue;
+      }
+      if (opaque(child)) continue;
+      if (inside && LINE_ENDS.has(child.name)) {
+        open = [];
+        beforeSuppression = undefined;
+        continue;
+      }
+      if (inside && child.name === "ChoiceSuppression") beforeSuppression = open;
+      if (inside && child.name === "ChoiceInnerText" && beforeSuppression) {
+        restored?.(child.from, open, beforeSuppression);
+        open = beforeSuppression;
+        beforeSuppression = undefined;
+      }
+      const span = inside ? spanTags(child, { read }) : undefined;
+      if (span) open = applyTag(open, span.open);
+      visit(child);
+      if (span && child.to <= range.to) open = applyTag(open, span.close);
+    }
+  };
+  visit(root);
+  return open;
+};
+
 export const openTagsBefore = (
   tree: Tree,
   lineStart: number,
   at: number,
   read: (from: number, to: number) => string,
-  opaque: (node: SyntaxNodeRef) => boolean,
-): OpenTag[] => {
-  let open: OpenTag[] = [];
-  let beforeSuppression: OpenTag[] | undefined;
-  tree.iterate({
-    from: lineStart,
-    to: at,
-    enter: (node) => {
-      if (node.from < lineStart) return undefined;
-      if (node.from >= at) return false;
-      if (opaque(node)) return false;
-      const span = spanTags(node.node, { read });
-      if (span) {
-        open = applyTag(open, span.open);
-      } else if (LINE_ENDS.has(node.name)) {
-        open = [];
-        beforeSuppression = undefined;
-      } else if (node.name === "ChoiceSuppression") {
-        beforeSuppression = open;
-      } else if (node.name === "ChoiceInnerText" && beforeSuppression) {
-        open = beforeSuppression;
-        beforeSuppression = undefined;
-      } else if (node.name === "TextCommand") {
-        if (node.to <= at) open = applyTag(open, read(node.from + 1, node.to - 1));
-        return false;
-      }
-      return undefined;
-    },
-    leave: (node) => {
-      if (node.from < lineStart || node.to > at || opaque(node)) return;
-      const span = spanTags(node.node, { read });
-      if (span) open = applyTag(open, span.close);
-    },
-  });
-  return open;
-};
+  opaque: (node: SyntaxNode) => boolean,
+): OpenTag[] => walkOpenTags(tree.topNode, { from: lineStart, to: at }, read, opaque);
 
 const suppressionRestores = (
   node: SyntaxNode,
@@ -111,30 +115,9 @@ const suppressionRestores = (
   hidden: (child: SyntaxNode) => boolean,
 ): SpanCode[] => {
   const restores: SpanCode[] = [];
-  let open: OpenTag[] = [];
-  let beforeSuppression: OpenTag[] | undefined;
-  const visit = (parent: SyntaxNode) => {
-    for (let child = parent.firstChild; child; child = child.nextSibling) {
-      if (child.to <= range.from || child.from >= range.to) continue;
-      if (child.name === "ChoiceSuppression") beforeSuppression = open;
-      if (child.name === "ChoiceInnerText" && beforeSuppression) {
-        for (const code of restoringCodes(open, beforeSuppression)) {
-          restores.push({ at: child.from, code, closes: true, depth: -1 });
-        }
-        open = beforeSuppression;
-        beforeSuppression = undefined;
-      }
-      if (child.name === "TextCommand") {
-        if (child.from >= range.from && child.to <= range.to) open = applyTag(open, read(child.from + 1, child.to - 1));
-      } else if (!hidden(child)) {
-        const span = spanTags(child, { read });
-        if (span && child.from >= range.from) open = applyTag(open, span.open);
-        visit(child);
-        if (span && child.to <= range.to) open = applyTag(open, span.close);
-      }
-    }
-  };
-  visit(node);
+  walkOpenTags(node, range, read, hidden, (at, open, before) => {
+    for (const code of restoringCodes(open, before)) restores.push({ at, code, closes: true, depth: -1 });
+  });
   return restores;
 };
 
