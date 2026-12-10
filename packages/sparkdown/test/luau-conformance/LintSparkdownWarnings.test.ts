@@ -21,7 +21,7 @@ describe("an unknown Sparkle prop name", () => {
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
         WARNING,
-        "Unrecognized prop `#colr` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (`background-color`, `gap`, `padding`) or short aliases; use `#--colr` for a custom CSS variable",
+        "Unrecognized prop `#colr` — not a known style property, so it has no effect\n> Sparkle props are style property names (`background_color`, `gap`, `padding`) or short aliases; use `#--colr` for a custom CSS variable",
       ],
     ]);
   });
