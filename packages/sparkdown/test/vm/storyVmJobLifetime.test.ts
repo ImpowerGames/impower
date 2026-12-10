@@ -70,7 +70,7 @@ describe("a dropped story VM within one job", () => {
     ).toBe(0);
   });
 
-  test("leaves no story alive once a keyframe that follows an earlier image is dropped", () => {
+  test("leaves no story alive once a keyframe that follows an earlier snapshot is dropped", () => {
     expect(
       leftAliveBy(ProgramStory, (vm) => {
         vm.run();
@@ -111,7 +111,7 @@ describe("a dropped story VM within one job", () => {
     }
     await new Promise((resolve) => setTimeout(resolve, 0));
     live(ObjectValue);
-    expect(vm.story.images.writtenTables().length).toBeLessThan(1024);
+    expect(vm.story.snapshots.writtenTables().length).toBeLessThan(1024);
   });
 
   test("lets a table the host wrote into go once the story replaces it, and still writes the host's field into the table that replaced it", async () => {
@@ -184,21 +184,21 @@ describe("a live story VM across jobs", () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
     expect(vm.setGlobal("hud", { data: "x".repeat(256 * 1024) })).toEqual({ ok: true });
     const old = vm.capture("keyframe");
-    const oldImage = new WeakRef(vm.imageOf(old)!);
+    const oldSnapshot = new WeakRef(vm.programSnapshotOf(old)!);
     expect(vm.setGlobal("hud", {})).toEqual({ ok: true });
     const latest = vm.capture("keyframe");
     vm.releaseSnapshot(old);
     expect(vm.canRestore(old)).toBe(false);
     await nextJob();
-    expect(oldImage.deref()).toBeUndefined();
-    expect(vm.imageOf(latest)!.link?.target.image ?? null).toBeNull();
+    expect(oldSnapshot.deref()).toBeUndefined();
+    expect(vm.programSnapshotOf(latest)!.link?.target.snapshot ?? null).toBeNull();
     expect(vm.restore(latest)).toEqual({ ok: true });
   });
 
   test("lets a released keyframe go when the next keyframe is captured after the release", async () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
     const before = vm.capture("keyframe");
-    const released = new WeakRef(vm.imageOf(before)!);
+    const released = new WeakRef(vm.programSnapshotOf(before)!);
     vm.releaseSnapshot(before);
     expect(vm.canRestore(before)).toBe(false);
     expect(vm.setGlobal("gold", 5)).toEqual({ ok: true });
@@ -209,10 +209,10 @@ describe("a live story VM across jobs", () => {
     expect(vm.global("gold")).toEqual({ ok: true, value: 5 });
   });
 
-  test("lets a released keyframe go when a save left an unnamed image between it and the next keyframe", async () => {
+  test("lets a released keyframe go when a save left an unnamed snapshot between it and the next keyframe", async () => {
     const { vm } = testVm(ROOT, {}, fixedHost());
     const before = vm.capture("keyframe");
-    const released = new WeakRef(vm.imageOf(before)!);
+    const released = new WeakRef(vm.programSnapshotOf(before)!);
     expect(vm.setGlobal("gold", 5)).toEqual({ ok: true });
     expect(vm.toSaveAt(before, "1.0", "beat").ok).toBe(true);
     const after = vm.capture("keyframe");
@@ -230,7 +230,7 @@ describe("a live story VM across jobs", () => {
     const branches = Array.from({ length: 32 }, (_, i) => {
       expect(vm.setGlobal("gold", i + 2)).toEqual({ ok: true });
       const branch = vm.capture("keyframe");
-      const link = vm.imageOf(branch)!.link;
+      const link = vm.programSnapshotOf(branch)!.link;
       if (!link) throw new Error("the branch keyframe has no bridge");
       const record = new WeakRef(link);
       vm.releaseSnapshot(branch);
@@ -248,7 +248,7 @@ describe("a live story VM across jobs", () => {
     expect(vm.call("scratch", []).ok).toBe(true);
     const after = vm.capture("keyframe");
     const scratch = (() => {
-      const link = vm.imageOf(after)!.link;
+      const link = vm.programSnapshotOf(after)!.link;
       if (!link) throw new Error("the later keyframe has no bridge");
       const [table] = [...(link.target.keys.get(link)?.tables ?? [])];
       if (!table) throw new Error("the bridge recorded no written table");
@@ -261,39 +261,39 @@ describe("a live story VM across jobs", () => {
     expect(vm.restore(after)).toEqual({ ok: true });
   });
 
-  test("lets a released beat image go once a reset drops the history that still recorded it", async () => {
+  test("lets a released beat snapshot go once a reset drops the history that still recorded it", async () => {
     const { vm } = testVm(SCRATCH, {}, fixedHost());
     expect(vm.run().stop.kind).toBe("beat");
     const recorded = vm.history().at(-1)!.snapshot;
     expect(vm.restore(recorded)).toEqual({ ok: true });
-    const recordedImage = new WeakRef(vm.imageOf(recorded)!);
+    const recordedSnapshot = new WeakRef(vm.programSnapshotOf(recorded)!);
     const successor = vm.capture("keyframe");
     vm.releaseSnapshot(recorded);
     expect(vm.canRestore(recorded)).toBe(true);
     vm.reset(1);
     await nextJob();
-    expect(recordedImage.deref()).toBeUndefined();
+    expect(recordedSnapshot.deref()).toBeUndefined();
     expect(vm.history()).toEqual([]);
     expect(vm.restore(successor)).toEqual({ ok: true });
   });
 });
 
-describe("a released beat image the history stops recording", () => {
+describe("a released beat snapshot the history stops recording", () => {
   test("lets it go and cuts the bridge into it once a rewind drops it, without anyone asking for its id", async () => {
     const { vm } = testVm(SCRATCH, {}, fixedHost());
     const start = vm.capture("keyframe");
     expect(vm.run().stop.kind).toBe("beat");
     const recorded = vm.history().at(-1)!.snapshot;
     expect(vm.restore(recorded)).toEqual({ ok: true });
-    const recordedImage = new WeakRef(vm.imageOf(recorded)!);
+    const recordedSnapshot = new WeakRef(vm.programSnapshotOf(recorded)!);
     const successor = vm.capture("keyframe");
     vm.releaseSnapshot(recorded);
     expect(vm.canRestore(recorded)).toBe(true);
     expect(vm.restore(start)).toEqual({ ok: true });
     await nextJob();
-    expect(recordedImage.deref()).toBeUndefined();
+    expect(recordedSnapshot.deref()).toBeUndefined();
     expect(vm.history().map((record) => record.snapshot)).toEqual([start]);
-    expect(vm.imageOf(successor)!.link?.target.image ?? null).toBeNull();
+    expect(vm.programSnapshotOf(successor)!.link?.target.snapshot ?? null).toBeNull();
     expect(vm.restore(successor)).toEqual({ ok: true });
   });
 
@@ -304,9 +304,9 @@ describe("a released beat image the history stops recording", () => {
       const start = vm.capture("keyframe");
       expect(vm.setGlobal("gold", 10)).toEqual({ ok: true });
       const keyframe = vm.capture("keyframe");
-      const keyframeImage = new WeakRef(vm.imageOf(keyframe)!);
+      const keyframeSnapshot = new WeakRef(vm.programSnapshotOf(keyframe)!);
       expect(vm.run().stop.kind).toBe("beat");
-      const beat = new WeakRef(vm.story.history.records.at(-1)!.image);
+      const beat = new WeakRef(vm.story.history.records.at(-1)!.snapshot);
       const successor = vm.capture("keyframe");
       vm.releaseSnapshot(keyframe);
       if (drop === "a rewind") {
@@ -316,48 +316,48 @@ describe("a released beat image the history stops recording", () => {
       }
       await nextJob();
       expect(beat.deref()).toBeUndefined();
-      expect(keyframeImage.deref()).toBeUndefined();
+      expect(keyframeSnapshot.deref()).toBeUndefined();
       expect(vm.canRestore(keyframe)).toBe(false);
       expect(vm.restore(successor)).toEqual({ ok: true });
     },
   );
 });
 
-describe("a beat image nobody owned that a keyframe bridged to", () => {
+describe("a beat snapshot nobody owned that a keyframe bridged to", () => {
   test("loses the bridge into it once the beat that depended on it also leaves the history", async () => {
     const { vm } = testVm(THREE_BEATS, { rewindBeats: 2 }, fixedHost());
     expect(vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
     const kept = vm.capture("keyframe");
     const first = vm.history()[0]!.snapshot;
-    const firstImage = new WeakRef(vm.imageOf(first)!);
-    expect(vm.imageOf(kept)!.link?.target.image).toBe(firstImage.deref());
+    const firstSnapshot = new WeakRef(vm.programSnapshotOf(first)!);
+    expect(vm.programSnapshotOf(kept)!.link?.target.snapshot).toBe(firstSnapshot.deref());
     expect(vm.restore(first)).toEqual({ ok: true });
     expect(vm.run().stop.kind).toBe("beat");
     expect(vm.run().stop.kind).toBe("beat");
     expect(vm.history().map((record) => record.snapshot)).not.toContain(first);
     vm.reset(1);
     await nextJob();
-    expect(vm.imageOf(kept)!.link?.target.image ?? null).toBeNull();
+    expect(vm.programSnapshotOf(kept)!.link?.target.snapshot ?? null).toBeNull();
     expect(vm.restore(kept)).toEqual({ ok: true });
   });
 
   test("is let go, with the released keyframe it came from, when it enters and leaves the history within one run", async () => {
     const { vm } = testVm(THREE_BEATS, { rewindBeats: 1 }, fixedHost());
     const keyframe = vm.capture("keyframe");
-    const keyframeImage = new WeakRef(vm.imageOf(keyframe)!);
+    const keyframeSnapshot = new WeakRef(vm.programSnapshotOf(keyframe)!);
     for (let i = 0; i < 63; i += 1) {
       expect(vm.setGlobal("gold", i + 2)).toEqual({ ok: true });
       vm.releaseSnapshot(vm.capture("delta"));
     }
     expect(vm.setGlobal("gold", 99)).toEqual({ ok: true });
     expect(vm.run().stop.kind).toBe("beat");
-    const ended = vm.story.history.records.at(-1)!.image;
+    const ended = vm.story.history.records.at(-1)!.snapshot;
     expect(ended.keyframe).toBe(ended);
-    expect(ended.link?.target.image ?? null).toBeNull();
+    expect(ended.link?.target.snapshot ?? null).toBeNull();
     vm.releaseSnapshot(keyframe);
     expect(vm.canRestore(keyframe)).toBe(false);
     await nextJob();
-    expect(keyframeImage.deref()).toBeUndefined();
+    expect(keyframeSnapshot.deref()).toBeUndefined();
   });
 });
 

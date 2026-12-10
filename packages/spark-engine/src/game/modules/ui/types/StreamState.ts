@@ -26,6 +26,9 @@ export interface StreamState {
   key?: string;
   beat?: number;
   absorbed?: StreamEntry[];
+  after?: StreamEntry;
+  joined?: StreamEntry;
+  ended?: true;
   styles?: Record<number, Record<string, Record<string, string>>>;
 }
 
@@ -38,4 +41,5 @@ export interface StreamAheadLine {
 export interface StreamRunState {
   lines: number;
   ends?: true;
+  unturned?: true;
 }

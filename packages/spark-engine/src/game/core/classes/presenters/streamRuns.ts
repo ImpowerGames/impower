@@ -4,6 +4,7 @@ import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { getTimeValue } from "../../utils/getTimeValue";
 import type { Game } from "../Game";
+import { writesWords } from "../../../modules/ui/utils/streamTemplate";
 import { layoutEvents, routeLine } from "./textLayouts";
 
 export interface StreamSettings {
@@ -78,7 +79,10 @@ function gatheringsOf(
   const sparkle = game.program?.sparkle;
   const opened = ui.autoLayoutsAfter(events);
   return ui.openedLayoutsAfter(events).flatMap((layout) => {
-    if (!layoutStreams(sparkle, layout).some((node, index) => ui.streams.templateFor(node, routed, { layout, index }) >= 0)) {
+    if (
+      !writesWords(routed.text) ||
+      !layoutStreams(sparkle, layout).some((node, index) => ui.streams.templateFor(node, routed, { layout, index }) >= 0)
+    ) {
       return [];
     }
     const settings = streamSettings(game, layout);

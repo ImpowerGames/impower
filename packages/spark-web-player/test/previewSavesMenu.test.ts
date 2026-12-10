@@ -894,6 +894,61 @@ describe("edits to a save", () => {
     });
   });
 
+  test("keeps a table store and its fields in step when a field's key is not a name", () => {
+    const values = {
+      "store:bag": '{ 4, [23] = 1, ["a.b"] = 2, ["23"] = 3 }',
+      "store:bag[1]": "4",
+      "store:bag[23]": "1",
+      'store:bag["a.b"]': "2",
+      'store:bag["23"]': "3",
+    };
+    expect(withSavedValue(values, "store:bag", '{ 8, [23] = 5, ["a.b"] = 6, ["23"] = 7 }')).toEqual({
+      "store:bag": '{ 8, [23] = 5, ["a.b"] = 6, ["23"] = 7 }',
+      "store:bag[1]": "8",
+      "store:bag[23]": "5",
+      'store:bag["a.b"]': "6",
+      'store:bag["23"]': "7",
+    });
+    expect(withSavedValue(values, 'store:bag["a.b"]', "9")).toEqual({
+      ...values,
+      "store:bag": '{ 4, [23] = 1, ["23"] = 3, ["a.b"] = 9 }',
+      'store:bag["a.b"]': "9",
+    });
+    expect(withSavedValue(values, "store:bag[23]", "nil")).toEqual({
+      ...values,
+      "store:bag": '{ 4, ["a.b"] = 2, ["23"] = 3 }',
+      "store:bag[23]": "nil",
+    });
+    expect(withSavedValue(values, "store:bag[1]", "nil")).toEqual({
+      ...values,
+      "store:bag": '{ [23] = 1, ["a.b"] = 2, ["23"] = 3 }',
+      "store:bag[1]": "nil",
+    });
+  });
+
+  test("keeps a list store and its items in step", () => {
+    const values = { "store:bag": "{ 4, 5, 6 }", "store:bag[1]": "4", "store:bag[2]": "5", "store:bag[3]": "6" };
+    expect(withSavedValue(values, "store:bag[2]", "9")).toEqual({
+      ...values,
+      "store:bag": "{ 4, 9, 6 }",
+      "store:bag[2]": "9",
+    });
+    expect(withSavedValue(values, "store:bag[1]", "nil")).toEqual({
+      ...values,
+      "store:bag": "{ [2] = 5, [3] = 6 }",
+      "store:bag[1]": "nil",
+    });
+    expect(withSavedValue(values, "store:bag[4]", "7")).toEqual({
+      ...values,
+      "store:bag": "{ 4, 5, 6, [4] = 7 }",
+      "store:bag[4]": "7",
+    });
+    expect(withSavedValue(values, "store:bag[0/0]", "7")).toEqual({
+      ...values,
+      "store:bag[0/0]": "7",
+    });
+  });
+
   test("leaves a save whose line is gone unplayable after an edit", async () => {
     const p = player({ refusals: { "saved-1": "The saved line is gone." } });
     await p.withSaves([saved()]);

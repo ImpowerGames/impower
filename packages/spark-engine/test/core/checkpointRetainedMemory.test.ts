@@ -68,7 +68,7 @@ function retainedBySimulation(beats: number) {
   return after - before;
 }
 
-function imageStore() {
+function snapshotStore() {
   const live = { state: new RuntimeState() };
   let snapshots = 0;
   const store = new CheckpointStore(
@@ -109,7 +109,7 @@ function runBeat(state: RuntimeState, n: number) {
 
 describe("a checkpoint's runtime collections are its beat's", () => {
   test("across keyframes, a keyframe holding the changes since the entry before", () => {
-    const { live, store, expected, capture, runtimeOf } = imageStore();
+    const { live, store, expected, capture, runtimeOf } = snapshotStore();
     for (let n = 0; n < 45; n += 1) {
       runBeat(live.state, n);
       capture();
@@ -124,7 +124,7 @@ describe("a checkpoint's runtime collections are its beat's", () => {
   });
 
   test("a keyframe after the collections were replaced starts a chain of its own", () => {
-    const { live, store, expected, capture, runtimeOf } = imageStore();
+    const { live, store, expected, capture, runtimeOf } = snapshotStore();
     for (let n = 0; n < 20; n += 1) {
       runBeat(live.state, n);
       capture();
@@ -141,7 +141,7 @@ describe("a checkpoint's runtime collections are its beat's", () => {
   });
 
   test("a resumption from a truncated store keeps the checkpoints before it and starts a chain with the loaded record", () => {
-    const { live, store, expected, capture, runtimeOf } = imageStore();
+    const { live, store, expected, capture, runtimeOf } = snapshotStore();
     for (let n = 0; n < 33; n += 1) {
       runBeat(live.state, n);
       capture();

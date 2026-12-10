@@ -123,7 +123,7 @@ describe("the then clauses of a choose block emitted again in place", () => {
       expect(story.canContinue).toBe(true);
       if (story.Continue() === "Outer then.\n") break;
     }
-    const image = story.state.toJson();
+    const snapshot = story.state.toJson();
     const edited = s.edit(
       "    + Outer\n",
       [
@@ -143,7 +143,7 @@ describe("the then clauses of a choose block emitted again in place", () => {
     const inner = bodyWith(edited, "Inner then.")!;
     expect(inner.id).not.toBe(before.id);
     const restored = new ProgramStory(edited);
-    restored.state.LoadJson(image);
+    restored.state.LoadJson(snapshot);
     expect(restored.Continue()).toBe("Outer then second.\n");
     const removed = s.edit(
       [

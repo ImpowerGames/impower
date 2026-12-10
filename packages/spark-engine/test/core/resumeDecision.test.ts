@@ -161,10 +161,10 @@ describe("deciding whether Resume advances the story", () => {
     game.start();
     game.clickedToContinue();
     game.step("over");
-    const image = game.programStory.capture();
+    const snapshot = game.programStory.capture();
     game.jumpToFlow("start");
     expect(game.awaitingResume).toBe(false);
-    expect(game.programStory.restore(image)).toBe(true);
+    expect(game.programStory.restore(snapshot)).toBe(true);
     expect(game.awaitingResume).toBe(true);
   });
 

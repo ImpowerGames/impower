@@ -463,7 +463,7 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     expect(vm.global("bag")).toEqual({ ok: true, value: { field: 2 } });
   });
 
-  test("captures a beat afresh when the story stands paused on a ready image and kept no beat start", () => {
+  test("captures a beat afresh when the story stands paused on a ready snapshot and kept no beat start", () => {
     const { vm } = vmOf(script("scene start", "  Hello.", "end"));
     const ready = vm.captureBeat("keyframe");
     expect(vm.run({ within: "elsewhere", history: "skip" })).toMatchObject({ stop: { kind: "left" }, steps: 0 });

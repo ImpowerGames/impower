@@ -315,7 +315,7 @@ end
     },
   );
 
-  test.each(["an execution image", "the state's JSON"])(
+  test.each(["an execution snapshot", "the state's JSON"])(
     "prints a carried wrapper value by the running program's name after restoring %s",
     (carrier) => {
       const wrapper = "__run_file_3a_2f_2f_2fC_3a_2fproj_2fa_2fhelper_2eluau__";
@@ -350,7 +350,7 @@ end
       const first = testStory(result.program.chunks);
       bind(first, []);
       first.Continue();
-      const image = first.capture();
+      const snapshot = first.capture();
       const json = first.state.ToJson();
       compiler.updateDocument({
         textDocument: { uri: "file:///C:/proj/main.sd", version: 2 },
@@ -367,11 +367,11 @@ end
       });
       const after: unknown[] = [];
       const second = new TestProgramStory(next.program.chunks!, {
-        images: first.images,
+        snapshots: first.snapshots,
       });
       bind(second, after);
-      if (carrier === "an execution image") {
-        expect(second.restore(image)).toBe(true);
+      if (carrier === "an execution snapshot") {
+        expect(second.restore(snapshot)).toBe(true);
       } else {
         second.state.LoadJson(json);
       }

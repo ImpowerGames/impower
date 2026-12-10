@@ -5,7 +5,7 @@ import { MultiValue } from "../../runtime/Value";
 import { Void } from "../../runtime/Void";
 import type { DeclarationDiagnostic, Diagnostic } from "../../vm";
 import { addressOf } from "../ProgramChunk";
-import type { ProgramImage } from "../ProgramImages";
+import type { ProgramSnapshot } from "../ProgramSnapshots";
 import { readSave, readSaveValues, type SavedFrameScopes } from "../ProgramSave";
 import { ProgramStory } from "../ProgramStory";
 
@@ -143,8 +143,8 @@ export class SurfaceStory extends ProgramStory {
     return returned;
   }
 
-  override captureBeat(keyframe = false): ProgramImage {
-    const held = this.state.beatImage ?? this.stillImage();
+  override captureBeat(keyframe = false): ProgramSnapshot {
+    const held = this.state.beatSnapshot ?? this.stillSnapshot();
     return super.captureBeat(keyframe && held?.keyframe !== held);
   }
 
@@ -167,7 +167,7 @@ export class SurfaceStory extends ProgramStory {
   }
 
   protected _holding = false;
-  protected _hiddenBase: ProgramImage | null = null;
+  protected _hiddenBase: ProgramSnapshot | null = null;
 
   beginLine(): void {
     this._holding = true;
@@ -184,18 +184,18 @@ export class SurfaceStory extends ProgramStory {
     }
   }
 
-  override capture(keyframe = false): ProgramImage {
+  override capture(keyframe = false): ProgramSnapshot {
     const hidden = this._hiddenBase !== null && this._tracker.base === this._hiddenBase;
     return super.capture(keyframe || hidden);
   }
 
   protected rollingBack<T>(work: () => T, keepOnSuccess: boolean): T {
     const state = this.state;
-    const held = state.beatImage;
+    const held = state.beatSnapshot;
     const currentBeat = this._currentBeat;
     const currentAtStep = this._currentAtStep;
     const ending = this._ending;
-    const still = this.stillImage();
+    const still = this.stillSnapshot();
     const base = still ?? this.capture(true);
     let kept = false;
     try {
@@ -206,7 +206,7 @@ export class SurfaceStory extends ProgramStory {
       if (!kept) {
         this.restoreInPlace(base);
         this._hiddenBase = still ? this._hiddenBase : base;
-        state.beatImage = held;
+        state.beatSnapshot = held;
         this._currentBeat = currentBeat;
         this._currentAtStep = currentAtStep;
         this._ending = ending;

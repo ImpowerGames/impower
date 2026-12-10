@@ -117,7 +117,7 @@ Unlike a `Value`, a literal keeps a number key apart from a string key and keeps
 
 ### Keys in the current VM
 
-A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
+A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is the text it writes for a number as that number (`"23"`, `"-1.5"`, and not `"007"` or `"1.0"`), and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
 
 ## Program
 
@@ -315,7 +315,7 @@ Writes one field of a table in which the host publishes its own state to the scr
 
 The write is the host's and not the story's. No snapshot records it, so restoring a snapshot does not undo it, the write summary does not count it, and a frozen table takes it. The changed set does record the table, so a layout bound to it refreshes.
 
-The current VM differs. It copies a table into a snapshot or a save whole, so a snapshot or save it takes holds a host field's value as it stood. On the VM that wrote the field, the adapter writes the host's live value back after every restore and after every save checked, written or refused, so none of them undoes it there. A `loadSave` or `loadSaveValues` that succeeds replaces the story's tables, and the loaded tables hold the value the save held until the host writes the field again. The difference is one the exemption list of I-3011 carries: the current VM cannot tell the host's field from the story's when it copies a table without a change to how it copies images, which the adapter does not make.
+The current VM differs. It copies a table into a snapshot or a save whole, so a snapshot or save it takes holds a host field's value as it stood. On the VM that wrote the field, the adapter writes the host's live value back after every restore and after every save checked, written or refused, so none of them undoes it there. A `loadSave` or `loadSaveValues` that succeeds replaces the story's tables, and the loaded tables hold the value the save held until the host writes the field again. The difference is one the exemption list of I-3011 carries: the current VM cannot tell the host's field from the story's when it copies a table without a change to how it copies snapshots, which the adapter does not make.
 
 - **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not.
 
@@ -446,11 +446,13 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 | --- | --- | --- |
 | `seed` | the story's random seed | a whole number |
 | `store:<name>` | a declared global that is not a constant; a define instance is named `<Type>.<name>` | any literal |
-| `store:<name>.<field>` | one field the declarations give the table that store holds | any literal; nil removes the field |
+| `store:<name><accessor>` | one field the declarations give the table that store holds: `<accessor>` is `.<key>` for a key that is a name and not a reserved word, and `[<key>]` for any other key, written as `formatLiteral` writes it (`store:bag.hp`, `store:bag[7]`, `store:bag["23"]`, `store:bag["a.b"]`, `store:bag["end"]`); a table key has none, and an item of the table's list, keys 1 to n, which its [literal](#literal) writes without keys, is no field | any literal; nil removes the field |
 | `visits:<flow>` | how many times the scene, branch or label of that qualified name was visited | a whole number, 0 or more |
 | `place:<index>:<line>:<uri>` | the visit count of a once-only option or an alternator: the one at position `index`, counted from 0 in column order, among those on line `line` of the script `uri` | a whole number, 0 or more |
 | `form:<saved form>` | the same kind of count, named by its saved form, which survives edits to the script | a whole number, 0 or more |
 | `local:<frame>:<name>` | the local `name` of frame `frame` of the current thread, the outermost being 0 | any literal |
+
+A field's key keeps its kind, so `store:bag[23]` and `store:bag["23"]` name different fields in a VM that holds both. The current VM holds a key whose text is the text it gives a number as that number, as [Literal](#literal) describes, so it lists and takes such a field by the number's form (`store:bag[23]`), and a string key whose text is no number's (`"007"`) by the string's.
 
 #### `saveValues()`
 
@@ -682,7 +684,7 @@ for (;;) {
 
 `packages/sparkdown/src/program/storyVm` implements `Vm` over `ProgramStory` until I-3032 replaces it. The adapter takes its program by reference: `createStoryVm(root, host, options)` constructs a VM over a `ProgramRoot`, and `setProgramRoot(root, compiled?)` replaces the program and answers as `setProgram` does. `compiled.initializersChanged` is the compile's word that the code the declarations run changed, a top-level function they call included, and makes the declarations run again where comparing the two roots cannot tell. `setProgram` declines every packed update as `malformed`, and the adapter exports no `createVm`. A caller that holds a packed program or update loads it with `loadProgram` or `loadProgramUpdate` and hands the adapter the root it returns, which is how the corpus runner plays packed programs (`corpus/README.md`).
 
-The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `imageOf(snapshot)`, the image behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
+The game's saves, debugger and interface still drive the story itself until I-3017 to I-3019 move them onto this surface; the route planner and the game's route replay reach the VM only through `Vm`. For them the adapter lends `story`, the `ProgramStory` it holds, and `programSnapshotOf(snapshot)`, the `ProgramSnapshot` behind a snapshot id; neither is part of `Vm`. While a `Vm` operation runs, the adapter sets aside an `onError` handler such a caller left on the story, so the operation's result carries the script's errors, and outside its operations the story hands its errors to that handler.
 
 Each adapter VM holds a `VmContext` (`runtime/VmContext.ts`): its host, its counts of draws and ambient reads, and the identities that `tostring` prints for a table and that a table takes as a key. Every `ProgramStory` the VM builds, a replaced program's included, shares it, so the script's `log`, its clock, its local-time reads, `progress` and the seed that construction, `reset` and a replaced program take from `unixTime` all reach that host, and a table's printed identity counts from the VM's first table. A `ProgramStory` built without a context, as the benches build one, gets the process host of `runtime/processHost.ts`, the one file in the VM's directories that reads the machine; `test/vm/vmHost.test.ts` scans for any other.
 
@@ -734,9 +736,9 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** on this surface a capture of the story is a snapshot, and an error or a warning the story raised is a diagnostic. The maintainer decided both in the coordinator's session of I-3011, in the words "Yes rename it." for snapshot and "Yes Diagnostic." for diagnostic, which checkpoint decision 812a9896 on I-3012 records.
 
-**Reason:** image is the engine's word for a picture it shows, and a capture of the story is not one. Diagnostic is the word the compile side has for an error or a warning with a place in the source (`SparkProgram.diagnostics`), which is what the story raises. The current VM keeps its own words, `ProgramImage` and `imageDigest` among them, and so do the keys of a save. [Mapping](#mapping) names each of them beside the operation that replaces it, and the adapter of I-3013 carries one to the other.
+**Reason:** image is the engine's word for a picture it shows, and a capture of the story is not one. Diagnostic is the word the compile side has for an error or a warning with a place in the source (`SparkProgram.diagnostics`), which is what the story raises. The current VM names its captures snapshots too, under its own names such as `ProgramSnapshot` and `programSnapshotDigest`, and the keys of a save keep their text. [Mapping](#mapping) names each of them beside the operation that replaces it, and the adapter of I-3013 carries one to the other.
 
-**Alternative:** the current VM's words on the surface, which gives image two meanings wherever the engine and the VM meet.
+**Alternative:** image for a capture, which gives image two meanings wherever the engine and the VM meet.
 
 ### Failures are values
 
@@ -910,14 +912,14 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `pauseBeforeEvaluatingConditions` | `RunOptions.decisions`. |
 | `pausedBeforeCondition` | `site` of a `decision` stop. |
 | `pausedConditionValue` | `value` of a `decision` stop. |
-| `keepBeatImages` | `RunOptions.history`. |
+| `keepBeatSnapshots` | `RunOptions.history`. |
 | `history` | `history`. The VM keeps it across `setProgram`. |
-| `images` | No counterpart: the VM owns its snapshots and gives out their ids, and keeps them across `setProgram`. |
+| `snapshots` | No counterpart: the VM owns its snapshots and gives out their ids, and keeps them across `setProgram`. |
 | `capture` | `capture`. |
 | `captureBeat` | `captureBeat`. |
 | `canRestore` | `canRestore`. |
 | `restore` | `restore`. |
-| `saveOfImage` | `toSaveAt`. |
+| `saveOfSnapshot` | `toSaveAt`. |
 | `toSave` | `toSave`. |
 | `loadSave` | `loadSave`. |
 | `checkSave` | `checkSave`. |
@@ -935,7 +937,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `tunnelEndedAt` | `tunnelReturn` and `address` of an `ended` stop. |
 | `startsAwayFromStoryStart` | Program root: whether the flow is a branch, or a scene other than the program's beginning. |
 | `pausedJumpValue` | `on` and `value` of a `decision` stop: the value when `on` is `"jump"`. |
-| `loadImage` | `loadSnapshot`. |
+| `loadProgramSnapshot` | `loadSnapshot`. |
 | `loadSaveValues` | `loadSaveValues`, then `saveValues`. |
 | `editedSave` | A `sibling` that calls `loadSave`, `applySaveValues` and `toSave`. |
 | `declarationsCarried` | `declarations` of `setProgram`'s answer. |
@@ -943,7 +945,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `callsMade` | `WriteSummary.calls`. |
 | `currentErrors` | `diagnostics`. |
 | `currentWarnings` | `diagnostics`. |
-| constructor option `images` | No counterpart: `setProgram` keeps the VM's snapshots. |
+| constructor option `snapshots` | No counterpart: `setProgram` keeps the VM's snapshots. |
 | constructor option `history` | No counterpart: `setProgram` keeps the beat history. |
 | constructor option `saveHistory` | `VmOptions.saveHistory`. |
 | constructor option `rewindBeats` | `VmOptions.rewindBeats`. |
@@ -987,7 +989,7 @@ None is on the surface, as I-3011 settles.
 | `visitsMade` | The length of `WriteSummary.visits`. |
 | `cellsRead` | `LoadOptions.watched`. |
 | `cellsWritten` | `watched` of `toSave`'s answer. |
-| `beatImage` | `Standing.status`: a save or a beat capture gives the beat's start while the story is `paused` or `choosing` in a beat whose start is kept. |
+| `beatSnapshot` | `Standing.status`: a save or a beat capture gives the beat's start while the story is `paused` or `choosing` in a beat whose start is kept. |
 | `position` | `Standing.at`, and the program root's `sceneAt` for the scene. |
 | `LoadJson` | No counterpart: `restore` puts a search's story back. |
 | `toJson` | No counterpart: `capture` with `snapshotDigest` gives a search its state and its key. |
@@ -1074,7 +1076,7 @@ None is on the surface, as I-3011 settles.
 | `IntValue` | `Value`, as a number. |
 | `FloatValue` | `Value`, as a number. |
 | `ObjectValue[]` received by `InterpreterModule.ts` | `Beat.display`. |
-| fields of `ProgramImage` read by `imageParts.ts` | `snapshotsSize`, `snapshotNeeds`. |
+| fields of `ProgramSnapshot` read to size a checkpoint | `snapshotsSize`, `snapshotNeeds`. |
 
 ### What the VM asks of its environment
 
@@ -1096,7 +1098,7 @@ None is on the surface, as I-3011 settles.
 | `ambientReads` | `ambientReads` of a run and a call. |
 | `storyDraws` | `draws` of a run and a call. |
 | `executionWatch.listener` | `Host.progress`. |
-| `imageDigest` | `snapshotDigest`. |
+| `programSnapshotDigest` | `snapshotDigest`. |
 | `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reset` with the preset's seed followed by `applySaveValues` with its values, a store's value before the values under it. |
 | `applyStartValues` | The preset of `start`. |
 | `applySaveValueChanges` | `applySaveValues`. |
@@ -1117,9 +1119,9 @@ None is on the surface, as I-3011 settles.
 | `SaveRefused` | `SaveFailure`. |
 | `ProgramChoice.sourcePath` | `Choice.address`. |
 | `RaisedError` | `Diagnostic`. |
-| `image.afterChoice.menu` | `canSaveAt`, `snapshotNeeds`. |
-| `image.positional.position` | `Standing.restsAfter`, read after `restore`. |
-| `ProgramImages.pristineTable`, `pristineCell` | `snapshotsSize`. |
+| `ProgramSnapshot.afterChoice.menu` | `canSaveAt`, `snapshotNeeds`. |
+| `ProgramSnapshot.positional.position` | `Standing.restsAfter`, read after `restore`. |
+| `ProgramSnapshots.pristineTable`, `pristineCell` | `snapshotsSize`. |
 | `ObjectValue.isFrozen` | The `frozen` failure of `setEntry`. |
 | `setBeatFlags` | No counterpart: only tests call it, and nothing else sets a beat's two rewind flags. A save keeps them, so a story that needs a flagged beat loads a save that holds one, and `history` reads them. |
 | `Simulator.saveSnapshot`, `RouteSimulator.decisionsTaken` | `decisionCursors`. |

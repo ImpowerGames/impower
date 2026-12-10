@@ -72,12 +72,12 @@ describe("entering a scene by name binds its parameters", () => {
     const source = "scene entry(first: string)\n  Hello {first}.\n  Bye {first}.\nend\n";
     const ctx = compileInternal(source);
     expect(ctx.errorMessages).toEqual([]);
-    ctx.story.keepBeatImages = true;
+    ctx.story.keepBeatSnapshots = true;
     ctx.story.ChoosePathString("entry");
     expect(ctx.story.Continue()).toBe("Hello nil.\n");
     const saved = ctx.story.toSave();
     const other = compileInternal(source);
-    other.story.keepBeatImages = true;
+    other.story.keepBeatSnapshots = true;
     other.story.loadSave(saved);
     expect(other.story.currentText?.trim()).toBe("Hello nil.");
     expect(other.story.Continue()).toBe("Bye nil.\n");

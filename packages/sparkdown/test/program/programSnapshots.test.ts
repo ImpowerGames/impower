@@ -8,9 +8,9 @@ import { MultiValue, ObjectValue, StringValue } from "../../src/runtime/Value";
 import {
   MAX_BRIDGED_KEYFRAMES,
   MAX_DELTA_DEPTH,
-  ProgramImages,
-  imageDigest,
-} from "../../src/program/ProgramImages";
+  ProgramSnapshots,
+  programSnapshotDigest,
+} from "../../src/program/ProgramSnapshots";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import { countIdOf } from "../../src/program/ProgramSymbols";
@@ -35,7 +35,7 @@ const next = (s: ProgramStory, count: number): string[] => {
 const global = (s: ProgramStory, name: string) =>
   s.variablesState.GetVariableWithName(name);
 
-describe("random draws read the state an image holds", () => {
+describe("random draws read the state a snapshot holds", () => {
   const RANDOM = [
     "store pool = { \"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\", \"h\", \"i\", \"j\" }",
     "",
@@ -60,15 +60,15 @@ describe("random draws read the state an image holds", () => {
     expect(next(s, 12)).toEqual(first);
   });
 
-  it("draws again what it drew from math.random, a shuffle and table:random() after an earlier beat's image is restored", () => {
+  it("draws again what it drew from math.random, a shuffle and table:random() after an earlier beat's snapshot is restored", () => {
     const s = story(RANDOM);
     expect(next(s, 1)).toEqual(["First."]);
-    const image = s.capture();
+    const snapshot = s.capture();
     const first = next(s, 12);
     expect(new Set(first.filter((t) => t.startsWith("Number"))).size).toBe(6);
-    expect(s.restore(image)).toBe(true);
+    expect(s.restore(snapshot)).toBe(true);
     expect(next(s, 12)).toEqual(first);
-    expect(s.restore(image)).toBe(true);
+    expect(s.restore(snapshot)).toBe(true);
     expect(next(s, 12)).toEqual(first);
   });
 });
@@ -155,21 +155,21 @@ describe("a fork, a run and a restore", () => {
     expect(next(s, 2)).toEqual(["Pass 1 4 1.", "Then 0 2 1."]);
     const before = s.state.toJson();
     const shared = global(s, "shared");
-    const image = s.capture();
+    const snapshot = s.capture();
     const run = next(s, 20);
     expect(run.at(-1)).toBe("Done 3 3.");
     expect(s.state.toJson()).not.toBe(before);
-    expect(s.restore(image)).toBe(true);
+    expect(s.restore(snapshot)).toBe(true);
     expect(s.state.toJson()).toBe(before);
     expect(global(s, "shared")).toBe(shared);
     expect(global(s, "other")).toBe(shared);
     expect(next(s, 20)).toEqual(run);
   });
 
-  it("puts back a table's frozen flag, metatable and length hints as the image had them", () => {
+  it("puts back a table's frozen flag, metatable and length hints as the snapshot had them", () => {
     const s = story(WRITES);
     expect(next(s, 1)).toEqual(["First 3 0."]);
-    const image = s.capture();
+    const snapshot = s.capture();
     const meta = global(s, "meta") as ObjectValue;
     const frozen = global(s, "frozen") as ObjectValue;
     const cleared = global(s, "cleared") as ObjectValue;
@@ -183,7 +183,7 @@ describe("a fork, a run and a restore", () => {
     expect(frozen.isFrozen).toBe(true);
     expect(cleared.value!.size).toBe(0);
     expect(hints(cleared)).not.toEqual(clearedHints);
-    expect(s.restore(image)).toBe(true);
+    expect(s.restore(snapshot)).toBe(true);
     expect(meta.metatable).toBeNull();
     expect(frozen.isFrozen).toBe(false);
     expect(cleared.value!.size).toBe(4);
@@ -191,15 +191,15 @@ describe("a fork, a run and a restore", () => {
     expect(global(s, "meta")).toBe(meta);
   });
 
-  it("restores an image taken before a table's first write with its pristine content, in place", () => {
+  it("restores a snapshot taken before a table's first write with its pristine content, in place", () => {
     const s = story(WRITES);
-    const image = s.capture();
+    const snapshot = s.capture();
     const shared = global(s, "shared") as ObjectValue;
     const entries = [...shared.value!.entries()];
     next(s, 4);
     expect(global(s, "other")).toBe(shared);
     expect(shared.value!.size).toBeGreaterThan(entries.length);
-    expect(s.restore(image)).toBe(true);
+    expect(s.restore(snapshot)).toBe(true);
     expect(global(s, "shared")).toBe(shared);
     expect([...shared.value!.entries()]).toEqual(entries);
     expect(global(s, "other")?.toString()).not.toBe(shared.toString());
@@ -209,7 +209,7 @@ describe("a fork, a run and a restore", () => {
 
   it("forks as a delta that holds the changed count ids, globals and tables only", () => {
     const s = story(WRITES);
-    const stats = s.images.stats;
+    const stats = s.snapshots.stats;
     expect(next(s, 1)).toEqual(["First 3 0."]);
     const keyframe = s.capture();
     expect(keyframe.keyframe).toBe(keyframe);
@@ -241,8 +241,8 @@ describe("a fork, a run and a restore", () => {
   });
 });
 
-const sharing = (root: ProgramRoot, images?: ProgramImages) =>
-  new ProgramStory(root, { images });
+const sharing = (root: ProgramRoot, snapshots?: ProgramSnapshots) =>
+  new ProgramStory(root, { snapshots });
 
 describe("a checkpoint within a session", () => {
   const TEXT = [
@@ -270,7 +270,7 @@ describe("a checkpoint within a session", () => {
       expect(next(game, 2)).toEqual(["One.", "Two 1."]);
       const checkpoint = game.captureBeat();
       const edited = s.edit(before, after);
-      const resumed = sharing(edited, game.images);
+      const resumed = sharing(edited, game.snapshots);
       expect(resumed.restore(checkpoint)).toBe(true);
       expect(next(resumed, 10)).toEqual(shown);
     }
@@ -282,7 +282,7 @@ describe("a checkpoint within a session", () => {
     expect(next(game, 2)).toEqual(["One.", "Two 1."]);
     const checkpoint = game.captureBeat();
     const edited = s.edit("  Three {start}.", "  Three again {start}.");
-    const resumed = sharing(edited, game.images);
+    const resumed = sharing(edited, game.snapshots);
     expect(resumed.canRestore(checkpoint)).toBe(true);
     expect(resumed.restore(checkpoint)).toBe(true);
     expect(next(resumed, 10)).toEqual(["Three again 1.", "Four."]);
@@ -298,10 +298,10 @@ describe("a checkpoint within a session", () => {
     const bodyCheckpoint = inBody.captureBeat();
     b.edit("  if x == 1 then", "  if x >= 1 then");
     const both = b.edit("    Two.", "    Two, edited.");
-    const translated = sharing(both, inBody.images);
+    const translated = sharing(both, inBody.snapshots);
     expect(translated.restore(bodyCheckpoint)).toBe(true);
     expect(next(translated, 10)).toEqual(["Two, edited.", "Three.", "After."]);
-    const elsewhere = sharing(gone, game.images);
+    const elsewhere = sharing(gone, game.snapshots);
     const before = elsewhere.state.toJson();
     const steps = elsewhere.stepCount;
     expect(elsewhere.canRestore(checkpoint)).toBe(false);
@@ -355,7 +355,7 @@ describe("a reseed of the program table", () => {
       );
     }
     expect(counts(game, played)).toEqual([1, 1]);
-    const after = sharing(reseeded, game.images);
+    const after = sharing(reseeded, game.snapshots);
     expect(after.restore(ended)).toBe(true);
     expect(counts(after, reseeded)).toEqual([1, 1]);
     const target = after.variablesState.GetVariableWithName("target");
@@ -382,7 +382,7 @@ describe("a reseed of the program table", () => {
         expect(body(reseeded, row.id)).toBe(body(s.root, row.id));
       }
     }
-    const resumed = sharing(reseeded, game.images);
+    const resumed = sharing(reseeded, game.snapshots);
     expect(resumed.restore(checkpoint)).toBe(true);
     expect(next(resumed, 10)).toEqual(["There! 1 1."]);
   });
@@ -427,7 +427,7 @@ describe("a route search on the program engine", () => {
   it("forks snapshots that are deltas, restoring one for each node it expands", () => {
     const root = compileScript(BRANCHES).program.chunks!;
     const { vm } = testVm(root);
-    const before = { ...vm.story.images.stats };
+    const before = { ...vm.story.snapshots.stats };
     const nodes = faithfulBudget.nodes;
     faithfulBudget.nodes = 0;
     let plan;
@@ -436,7 +436,7 @@ describe("a route search on the program engine", () => {
     } finally {
       faithfulBudget.nodes = nodes;
     }
-    const stats = vm.story.images.stats;
+    const stats = vm.story.snapshots.stats;
     expect(plan).toBeNull();
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.nodesExpanded).toBeGreaterThan(5);
@@ -451,21 +451,21 @@ describe("a route search on the program engine", () => {
   });
 });
 
-describe("images along a long run", () => {
-  it("restore any earlier image as it was, across the keyframe a long chain takes", () => {
+describe("snapshots along a long run", () => {
+  it("restore any earlier snapshot as it was, across the keyframe a long chain takes", () => {
     const s = story(WRITES.replace("if hits < 3 then", "if hits < 40 then"));
-    const taken: { image: ReturnType<ProgramStory["capture"]>; json: string }[] = [];
+    const taken: { snapshot: ReturnType<ProgramStory["capture"]>; json: string }[] = [];
     while (s.canContinue) {
       s.Continue();
-      taken.push({ image: s.capture(), json: s.state.toJson() });
+      taken.push({ snapshot: s.capture(), json: s.state.toJson() });
     }
     expect(taken.length).toBeGreaterThan(MAX_DELTA_DEPTH + 10);
-    const keyframes = taken.filter(({ image }) => image.keyframe === image);
+    const keyframes = taken.filter(({ snapshot }) => snapshot.keyframe === snapshot);
     expect(keyframes.length).toBeGreaterThan(1);
-    for (const { image } of keyframes) expect(image.parent).toBeNull();
+    for (const { snapshot } of keyframes) expect(snapshot.parent).toBeNull();
     const order = taken.map((_, i) => (i * 37) % taken.length);
     for (const i of order) {
-      expect(s.restore(taken[i]!.image)).toBe(true);
+      expect(s.restore(taken[i]!.snapshot)).toBe(true);
       expect(s.state.toJson()).toBe(taken[i]!.json);
     }
   });
@@ -509,7 +509,7 @@ describe("the digest and restores a route search reads", () => {
       s.simulator = forcing(verdict);
       expect(next(s, 1)).toEqual(["Same 1."]);
       s.simulator = null;
-      return imageDigest(s.capture());
+      return programSnapshotDigest(s.capture());
     };
     const left = arrive(true);
     const right = arrive(false);
@@ -521,7 +521,7 @@ describe("the digest and restores a route search reads", () => {
 
   it("restores a sibling's fork from a descendant of it by what changed between them, never whole", () => {
     const s = story(WRITES);
-    const stats = s.images.stats;
+    const stats = s.snapshots.stats;
     expect(next(s, 1)).toEqual(["First 3 0."]);
     const fork = s.capture(true);
     const json = s.state.toJson();
@@ -541,7 +541,7 @@ describe("the digest and restores a route search reads", () => {
 
   it("restores a fork across the keyframe a long run took after it by what changed since, never whole", () => {
     const s = story(WRITES.replace("if hits < 3 then", "if hits < 40 then"));
-    const stats = s.images.stats;
+    const stats = s.snapshots.stats;
     expect(next(s, 1)).toEqual(["First 3 0."]);
     const fork = s.capture();
     const json = s.state.toJson();
@@ -562,7 +562,7 @@ describe("the digest and restores a route search reads", () => {
   it("restores a fork whole once more keyframes than it bridges were taken after it, and by what changed while it bridges them", () => {
     const run = (keyframesAfter: number) => {
       const s = story(WRITES.replace("if hits < 3 then", "if hits < 40 then"));
-      const stats = s.images.stats;
+      const stats = s.snapshots.stats;
       expect(next(s, 1)).toEqual(["First 3 0."]);
       const fork = s.capture();
       const json = s.state.toJson();
@@ -581,8 +581,8 @@ describe("the digest and restores a route search reads", () => {
   });
 });
 
-describe("images across engines, aliases and keyframes", () => {
-  it("takes a keyframe after restoring an image of an older table generation, so the counts it remapped stay remapped", () => {
+describe("snapshots across engines, aliases and keyframes", () => {
+  it("takes a keyframe after restoring a snapshot of an older table generation, so the counts it remapped stay remapped", () => {
     const text = [
       "scene early",
       "  Early.",
@@ -607,7 +607,7 @@ describe("images across engines, aliases and keyframes", () => {
     expect(reseeded.table.symbolIds.get("here")).not.toBe(
       played.table.symbolIds.get("here"),
     );
-    const after = sharing(reseeded, game.images);
+    const after = sharing(reseeded, game.snapshots);
     expect(after.restore(ended)).toBe(true);
     const visits = () =>
       after.state.VisitCount(
@@ -660,7 +660,7 @@ describe("images across engines, aliases and keyframes", () => {
       s.simulator = forcing(verdict);
       expect(next(s, 1)).toEqual(["Same."]);
       s.simulator = null;
-      return imageDigest(s.capture());
+      return programSnapshotDigest(s.capture());
     };
     const shared = arrive(true);
     expect(next(s, 1)).toEqual(["Then 1."]);
@@ -672,7 +672,7 @@ describe("images across engines, aliases and keyframes", () => {
 
   it("restores forward across a keyframe the run took, by the keys written between, never whole", () => {
     const s = story(WRITES.replace("if hits < 3 then", "if hits < 40 then"));
-    const stats = s.images.stats;
+    const stats = s.snapshots.stats;
     expect(next(s, 1)).toEqual(["First 3 0."]);
     expect(s.capture().depth).toBe(0);
     let before = s.capture();
@@ -710,7 +710,7 @@ describe("the digest of two arrivals from one keyframe", () => {
       s.simulator = forcing(verdict);
       expect(next(s, 1)).toEqual(["Same."]);
       s.simulator = null;
-      return imageDigest(s.capture());
+      return programSnapshotDigest(s.capture());
     };
     return { s, arrive };
   };
@@ -805,7 +805,7 @@ describe("the digest of two arrivals from one keyframe", () => {
     s.capture(true);
     const digestWith = (values: string[]) => {
       s.state.PushEvaluationStack(new MultiValue(values.map((v) => new StringValue(v))));
-      const digest = imageDigest(s.capture());
+      const digest = programSnapshotDigest(s.capture());
       s.state.PopEvaluationStack();
       return digest;
     };
@@ -813,7 +813,7 @@ describe("the digest of two arrivals from one keyframe", () => {
     expect(digestWith(["a", "b"])).toBe(digestWith(["a", "b"]));
   });
 
-  it("of an image holding a table made since the keyframe stays as it was after the table is written", () => {
+  it("of a snapshot holding a table made since the keyframe stays as it was after the table is written", () => {
     const { s } = arrivals(
       [
         "store t = nil",
@@ -831,10 +831,10 @@ describe("the digest of two arrivals from one keyframe", () => {
       ].join("\n"),
     );
     expect(next(s, 1)).toEqual(["Made."]);
-    const image = s.capture();
-    const before = imageDigest(image);
+    const snapshot = s.capture();
+    const before = programSnapshotDigest(snapshot);
     expect(next(s, 1)).toEqual(["Written 1."]);
     s.capture();
-    expect(imageDigest(image)).toBe(before);
+    expect(programSnapshotDigest(snapshot)).toBe(before);
   });
 });

@@ -24,7 +24,7 @@ import {
   StringValue,
   type VariablePointerValue,
 } from "../runtime/Value";
-import type { ImageTracker, ProgramImage } from "./ProgramImages";
+import type { SnapshotTracker, ProgramSnapshot } from "./ProgramSnapshots";
 import type { VariablesState } from "../runtime/VariablesState";
 import { CallStack } from "../runtime/CallStack";
 import {
@@ -490,16 +490,16 @@ export class ProgramStoryState {
     this.growCounts(id);
     this.visits[id] = this.visits[id]! + 1;
     this.turns[id] = this.currentTurnIndex;
-    this.images?.count(id);
+    this.snapshots?.count(id);
   }
 
   visitsMade = 0;
 
   visitLog: number[] | null = null;
 
-  images: ImageTracker | null = null;
+  snapshots: SnapshotTracker | null = null;
 
-  beatImage: ProgramImage | null = null;
+  beatSnapshot: ProgramSnapshot | null = null;
 
   get root(): ProgramRoot {
     return this._root;
@@ -1697,18 +1697,18 @@ export class ProgramStoryState {
     this._noteChanged();
     this.onBeginLoad?.();
     this.generatedChoices.length = 0;
-    this.images?.reset(null);
-    this.beatImage = null;
+    this.snapshots?.reset(null);
+    this.beatSnapshot = null;
     JsonSerialisation.ResetObjectLoadSession();
-    const images = this.images?.images;
+    const snapshots = this.snapshots?.snapshots;
     JsonSerialisation.SetLoadSessionAnchorResolver((anchor) => {
       const found = this.variablesState.InitTableAtAnchor(anchor);
-      if (found?.restore) images?.keepTable(found.table);
+      if (found?.restore) snapshots?.keepTable(found.table);
       return found;
     });
     JsonSerialisation.SetLoadSessionCellAnchorResolver((anchor) => {
       const found = this.variablesState.InitCellAtAnchor(anchor);
-      if (found?.restore) images?.keepCell(found.cell);
+      if (found?.restore) snapshots?.keepCell(found.cell);
       return found;
     });
   }
@@ -1835,7 +1835,7 @@ export class ProgramStoryState {
     this.growCounts(id);
     if (visits !== null) this.visits[id] = visits;
     if (turn !== null) this.turns[id] = turn;
-    this.images?.count(id);
+    this.snapshots?.count(id);
   }
 
   CountIdOfKey(key: string, generation: number): number {

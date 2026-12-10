@@ -99,7 +99,7 @@ import {
   offsetOfAddress,
   type ProgramChunk,
 } from "../ProgramChunk";
-import { imageDigest, type ProgramImage } from "../ProgramImages";
+import { programSnapshotDigest, type ProgramSnapshot } from "../ProgramSnapshots";
 import { Op, opOf } from "../ProgramInstructions";
 import type { ProgramRoot } from "../ProgramRoot";
 import {
@@ -226,9 +226,9 @@ const writeHostField = (map: HostTable, field: string, value: AbstractValue | nu
   }
 };
 
-const unplacedFlowOf = (image: ProgramImage): string | null => {
-  const root = (image.engine as Partial<SurfaceStory>).root;
-  const at = image.positional.position;
+const unplacedFlowOf = (programSnapshot: ProgramSnapshot): string | null => {
+  const root = (programSnapshot.engine as Partial<SurfaceStory>).root;
+  const at = programSnapshot.positional.position;
   let row = at && root ? root.sequence(at.sequence) : undefined;
   while (row && row.owner >= 0) {
     row = root!.position(row.owner)?.sequence;
@@ -270,7 +270,7 @@ const constructStory = (
   root: ProgramRoot,
   context: VmContext,
   options: VmOptions,
-  carried: Pick<SurfaceStory, "images" | "history"> | null,
+  carried: Pick<SurfaceStory, "snapshots" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
   decisions: DecisionScript | null,
 ): { story: SurfaceStory } & Declared => {
@@ -281,7 +281,7 @@ const constructStory = (
       rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
       saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
       context,
-      ...(carried ? { images: carried.images, history: carried.history } : {}),
+      ...(carried ? { snapshots: carried.snapshots, history: carried.history } : {}),
       ...(declarations ? { declarations } : {}),
     },
     context.freshSeed(),
@@ -293,7 +293,7 @@ const constructStory = (
   story.onEvaluateCondition = null;
   story.collapseWhitespace = options.collapseWhitespace ?? true;
   story.processEscapes = options.processEscapes ?? true;
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   return { story, diagnostics: story.takeDeclarationDiagnostics(), conditions };
 };
 
@@ -321,9 +321,9 @@ export class StoryVm implements Vm {
   protected _changes = false;
   protected readonly _refs = new StoryRefs();
   protected readonly _snapshots = new StorySnapshots(() =>
-    this._story.history.records.map((record) => record.image),
+    this._story.history.records.map((record) => record.snapshot),
   );
-  protected readonly _bridgeable = (image: ProgramImage): boolean => this._snapshots.bridgeable(image);
+  protected readonly _bridgeable = (programSnapshot: ProgramSnapshot): boolean => this._snapshots.bridgeable(programSnapshot);
   protected readonly _decisions = new DecisionScript();
   protected readonly _watches = new StoryWatches();
   protected readonly _hostFields = new Map<HostTable, HostWrite>();
@@ -352,8 +352,8 @@ export class StoryVm implements Vm {
     return this._context.counts;
   }
 
-  imageOf(snapshot: SnapshotId): ProgramImage | null {
-    return this.operate(() => this._snapshots.image(snapshot));
+  programSnapshotOf(snapshot: SnapshotId): ProgramSnapshot | null {
+    return this.operate(() => this._snapshots.programSnapshot(snapshot));
   }
 
   setProgramRoot(
@@ -475,7 +475,7 @@ export class StoryVm implements Vm {
     this.operate(() => {
       this._story.CancelAsyncContinue();
       this._story.ResetCallstack();
-      this._story.state.beatImage = null;
+      this._story.state.beatSnapshot = null;
     });
   }
 
@@ -619,38 +619,38 @@ export class StoryVm implements Vm {
   captureBeat(kind: SnapshotKind): SnapshotId {
     return this.operate(() => {
       const story = this._story;
-      const paused = story.state.beatImage === null && this.status() === "paused";
+      const paused = story.state.beatSnapshot === null && this.status() === "paused";
       const beat = this.keepingHostFields(() => story.captureBeat(kind === "keyframe"));
-      const image =
-        story.state.beatImage === null && this._snapshots.knowsOtherwise(beat, paused)
+      const programSnapshot =
+        story.state.beatSnapshot === null && this._snapshots.knowsOtherwise(beat, paused)
           ? story.capture(kind === "keyframe")
           : beat;
-      return this._snapshots.own(image, paused);
+      return this._snapshots.own(programSnapshot, paused);
     });
   }
 
   canRestore(snapshot: SnapshotId, placement?: SnapshotPlacement): boolean {
     return this.operate(() => {
-      const image = this._snapshots.image(snapshot);
-      return image !== null && this.restorable(image, placement);
+      const programSnapshot = this._snapshots.programSnapshot(snapshot);
+      return programSnapshot !== null && this.restorable(programSnapshot, placement);
     });
   }
 
   restore(snapshot: SnapshotId, placement?: SnapshotPlacement): Done | Failed<RestoreFailure> {
     return this.operate(() => {
       const story = this._story;
-      const image = this._snapshots.image(snapshot);
-      if (!image) {
+      const programSnapshot = this._snapshots.programSnapshot(snapshot);
+      if (!programSnapshot) {
         return fail({ kind: "staleSnapshot" });
       }
-      if (!this.restorable(image, placement)) {
-        return fail({ kind: "unplaced", flow: unplacedFlowOf(image) });
+      if (!this.restorable(programSnapshot, placement)) {
+        return fail({ kind: "unplaced", flow: unplacedFlowOf(programSnapshot) });
       }
       story.CancelAsyncContinue();
-      if (!story.restore(image, placement !== "exact")) {
-        return fail({ kind: "unplaced", flow: unplacedFlowOf(image) });
+      if (!story.restore(programSnapshot, placement !== "exact")) {
+        return fail({ kind: "unplaced", flow: unplacedFlowOf(programSnapshot) });
       }
-      this.restored(image);
+      this.restored(programSnapshot);
       this._untouched = false;
       return DONE;
     });
@@ -659,20 +659,20 @@ export class StoryVm implements Vm {
   loadSnapshot(snapshot: SnapshotId): Done | Failed<LoadSnapshotFailure> {
     return this.operate(() => {
       const story = this._story;
-      const image = this._snapshots.image(snapshot);
-      if (!image) {
+      const programSnapshot = this._snapshots.programSnapshot(snapshot);
+      if (!programSnapshot) {
         return fail({ kind: "staleSnapshot" });
       }
-      const engine = image.engine as Partial<SurfaceStory>;
-      if (image.afterChoice || engine.root !== story.root || !story.canRestore(image, false)) {
+      const engine = programSnapshot.engine as Partial<SurfaceStory>;
+      if (programSnapshot.afterChoice || engine.root !== story.root || !story.canRestore(programSnapshot, false)) {
         return fail({ kind: "unloadable" });
       }
       story.CancelAsyncContinue();
-      if (!story.loadImage(image)) {
+      if (!story.loadProgramSnapshot(programSnapshot)) {
         return fail({ kind: "unloadable" });
       }
-      this._snapshots.notePaused(story.history.newest!.image, this._snapshots.capturedPaused(image));
-      this.restored(image);
+      this._snapshots.notePaused(story.history.newest!.snapshot, this._snapshots.capturedPaused(programSnapshot));
+      this.restored(programSnapshot);
       this._untouched = false;
       return DONE;
     });
@@ -688,22 +688,22 @@ export class StoryVm implements Vm {
 
   snapshotsSize(snapshots: readonly SnapshotId[]): number | null {
     return this.operate(() => {
-      const images: ProgramImage[] = [];
+      const programSnapshots: ProgramSnapshot[] = [];
       for (const id of snapshots) {
-        const image = this._snapshots.image(id);
-        if (!image) {
+        const programSnapshot = this._snapshots.programSnapshot(id);
+        if (!programSnapshot) {
           return null;
         }
-        images.push(image);
+        programSnapshots.push(programSnapshot);
       }
-      return snapshotsSize(this._story.images, images);
+      return snapshotsSize(this._story.snapshots, programSnapshots);
     });
   }
 
   history(): readonly BeatRecord[] {
     return this.operate(() =>
       this._story.history.records.map((record) => ({
-        snapshot: this._snapshots.idOf(record.image),
+        snapshot: this._snapshots.idOf(record.snapshot),
         waited: (record.flags & BEAT_WAITED) !== 0,
         rewindFloor: (record.flags & BEAT_REWIND_FLOOR) !== 0,
         decisionsFixed: (record.flags & BEAT_DECISIONS_FIXED) !== 0,
@@ -716,7 +716,7 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const story = this._story;
       const status = this.status();
-      if ((status === "paused" || status === "choosing") && story.state.beatImage === null) {
+      if ((status === "paused" || status === "choosing") && story.state.beatSnapshot === null) {
         return fail({ kind: "noBeatStart" });
       }
       let cells: ReadonlyMap<VariablePointerValue, number> = new Map();
@@ -738,13 +738,13 @@ export class StoryVm implements Vm {
     history: SaveHistory,
   ): SavedAt | Failed<SaveAtFailure> {
     return this.operate(() => {
-      const image = this._snapshots.image(snapshot);
-      if (!image) {
+      const programSnapshot = this._snapshots.programSnapshot(snapshot);
+      if (!programSnapshot) {
         return fail({ kind: "staleSnapshot" });
       }
-      const save = this.savableAt(image)
+      const save = this.savableAt(programSnapshot)
         ? this.keepingHostFields(() =>
-            this._story.saveOfImage(image, gameVersion, history === "history"),
+            this._story.saveOfSnapshot(programSnapshot, gameVersion, history === "history"),
           )
         : null;
       return save === null ? fail({ kind: "unrestorable" }) : { ok: true, save };
@@ -753,8 +753,8 @@ export class StoryVm implements Vm {
 
   canSaveAt(snapshot: SnapshotId): boolean {
     return this.operate(() => {
-      const image = this._snapshots.image(snapshot);
-      return image !== null && this.savableAt(image);
+      const programSnapshot = this._snapshots.programSnapshot(snapshot);
+      return programSnapshot !== null && this.savableAt(programSnapshot);
     });
   }
 
@@ -982,11 +982,11 @@ export class StoryVm implements Vm {
 
   snapshotDigest(snapshot: SnapshotId): string | null {
     return this.operate(() => {
-      const image = this._snapshots.image(snapshot);
-      if (!image) {
+      const programSnapshot = this._snapshots.programSnapshot(snapshot);
+      if (!programSnapshot) {
         return null;
       }
-      return this._snapshots.capturedPaused(image) ? `${imageDigest(image)}:paused` : imageDigest(image);
+      return this._snapshots.capturedPaused(programSnapshot) ? `${programSnapshotDigest(programSnapshot)}:paused` : programSnapshotDigest(programSnapshot);
     });
   }
 
@@ -1140,7 +1140,7 @@ export class StoryVm implements Vm {
   }
 
   protected attach(): void {
-    this._story.images.bridgeable = this._bridgeable;
+    this._story.snapshots.bridgeable = this._bridgeable;
     const state = this._story.state;
     if (state === this._attached) {
       return;
@@ -1266,8 +1266,8 @@ export class StoryVm implements Vm {
     this._loaded = null;
   }
 
-  protected restored(image: ProgramImage): void {
-    if (this._snapshots.capturedPaused(image)) {
+  protected restored(programSnapshot: ProgramSnapshot): void {
+    if (this._snapshots.capturedPaused(programSnapshot)) {
       this._story.resumeLine();
     }
     for (const [map, fields] of this.hostFields()) {
@@ -1500,12 +1500,12 @@ export class StoryVm implements Vm {
     return null;
   }
 
-  protected restorable(image: ProgramImage, placement: SnapshotPlacement | undefined): boolean {
-    return image.images === this._story.images && this._story.canRestore(image, placement !== "exact");
+  protected restorable(programSnapshot: ProgramSnapshot, placement: SnapshotPlacement | undefined): boolean {
+    return programSnapshot.snapshots === this._story.snapshots && this._story.canRestore(programSnapshot, placement !== "exact");
   }
 
-  protected savableAt(image: ProgramImage): boolean {
-    return this.restorable(image.afterChoice?.menu ?? image, "translated");
+  protected savableAt(programSnapshot: ProgramSnapshot): boolean {
+    return this.restorable(programSnapshot.afterChoice?.menu ?? programSnapshot, "translated");
   }
 
   protected beat(): Beat {
@@ -1627,7 +1627,7 @@ export class StoryVm implements Vm {
     const extra: Diagnostic[] = [];
     const conditions = recordConditions(this._story);
     let breaks: Break[] = [];
-    story.keepBeatImages = (options.history ?? "record") === "record";
+    story.keepBeatSnapshots = (options.history ?? "record") === "record";
     story.endsTunnelAtBase = options.tunnelAtBase === "end";
     story.tunnelEndedAt = null;
     story.pauseBeforeEvaluatingConditions = options.decisions === "pause";
@@ -1701,7 +1701,7 @@ export class StoryVm implements Vm {
         }
       }
     } finally {
-      story.keepBeatImages = true;
+      story.keepBeatSnapshots = true;
       story.endsTunnelAtBase = false;
       story.pauseBeforeEvaluatingConditions = false;
       story.executedLog = null;
