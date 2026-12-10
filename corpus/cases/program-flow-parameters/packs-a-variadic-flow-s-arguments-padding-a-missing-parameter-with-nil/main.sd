@@ -1,0 +1,15 @@
+scene start
+  -> many(1, 2, 3)
+end
+scene many(a, ...)
+  Many {a} {select("#", ...)}.
+  -> few
+end
+scene few
+  <- none
+  -> none
+end
+scene none(a, ...)
+  None {a} {select("#", ...)}.
+  done
+end

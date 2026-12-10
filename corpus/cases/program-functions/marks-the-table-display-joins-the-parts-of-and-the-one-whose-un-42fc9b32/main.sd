@@ -1,0 +1,9 @@
+store shown = { parts = { "Hello ", { tag = "wave" }, "there" } }
+store unjoined = { text = "Again", continues = true }
+scene start
+  One.
+  & display(shown)
+  & display(unjoined)
+  Two.
+  done
+end

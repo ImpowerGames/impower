@@ -1,0 +1,10 @@
+scene start
+  x = 1
+  cycle
+  | if x == 1 then
+      In if.
+    end
+  | Out.
+  end
+  After.
+end

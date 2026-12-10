@@ -1,0 +1,10 @@
+scene start
+  Hi.
+
+branch one
+  local function f()
+    local a = 1
+  Text here.
+  done
+end
+end

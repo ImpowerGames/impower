@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const URI = "inmemory:///main.sd";
 const BRACKETS = /^This line looks like a `(match|plural)` set between `\.\.` marks/;
@@ -10,8 +11,8 @@ const warning = (keyword: string, value: string) =>
 const scene = (...lines: string[]) =>
   ["store n = 2", 'store mood = "happy"', "store player = { mood = \"happy\" }", "", "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
 
-const play = (text: string) => {
-  const ctx = makeRuntimeStoryFromSource(text, URI);
+const play = (text: string, context: RecordingContext) => {
+  const ctx = makeRuntimeStoryFromSource(text, context);
   const warnings = ctx.warningMessages.filter((m: string) => !m.startsWith("No layout element is named `Bob`"));
   return { errors: ctx.errorMessages, warnings, out: ctx.story.ContinueMaximally() };
 };
@@ -108,42 +109,42 @@ const STYLED_CONTEXTS: [string, (line: string) => string[]][] = [
 ];
 
 describe("a glued match or plural with a bare value is reported, asking for brackets (#2500)", () => {
-  test.each(BARE)("%s gets one warning, on its value, and still compiles and plays as on main", (_, line, keyword, value, out) => {
+  test.for(BARE)("%s gets one warning, on its value, and still compiles and plays as on main", ([_, line, keyword, value, out], context) => {
     const text = scene(line);
     expect(bracketDiagnostics(text)).toEqual([{ message: warning(keyword, value), severity: 2, marked: value }]);
-    expect(play(text)).toEqual({ errors: [], warnings: [warning(keyword, value)], out });
+    expect(play(text, context)).toEqual({ errors: [], warnings: [warning(keyword, value)], out });
   });
 
-  test.each(BARE_SPELLINGS)("%s gets one warning, marking the value alone, and no error", (_, line, value) => {
+  test.for(BARE_SPELLINGS)("%s gets one warning, marking the value alone, and no error", ([_, line, value], context) => {
     const text = scene(line);
     expect(bracketDiagnostics(text).map((d) => [d.marked, d.severity])).toEqual([[value, 2]]);
-    expect(play(text).errors).toEqual([]);
+    expect(play(text, context).errors).toEqual([]);
   });
 
-  test.each(BRACKETED)("%s is not reported and plays its arm", (_, line, out) => {
+  test.for(BRACKETED)("%s is not reported and plays its arm", ([_, line, out], context) => {
     expect(bracketDiagnostics(scene(line))).toEqual([]);
-    expect(play(scene(line))).toEqual({ errors: [], warnings: [], out });
+    expect(play(scene(line), context)).toEqual({ errors: [], warnings: [], out });
   });
 
-  test.each(PROSE)("story text %j is not reported and plays as written", (lines, result) => {
+  test.for(PROSE)("story text %j is not reported and plays as written", ([lines, result], context) => {
     expect(bracketDiagnostics(scene(...lines))).toEqual([]);
-    expect(play(scene(...lines))).toEqual(result);
+    expect(play(scene(...lines), context)).toEqual(result);
   });
 
-  test.each(STYLED_CONTEXTS.flatMap(([where, wrap]) => STYLED_PROSE.map((line) => [where, line, wrap(line)] as const)))(
+  test.for(STYLED_CONTEXTS.flatMap(([where, wrap]) => STYLED_PROSE.map((line) => [where, line, wrap(line)] as const)))(
     "styled or interpolated prose in %s, %s, is not reported (6978928707)",
-    (_, __, lines) => {
+    ([_, __, lines], context) => {
       expect(bracketDiagnostics(scene(...lines))).toEqual([]);
-      expect(play(scene(...lines)).errors).toEqual([]);
+      expect(play(scene(...lines), context).errors).toEqual([]);
     },
   );
 
-  test.each([
+  test.for<[string, string]>([
     ["Wait .. plural forms | are hard .. to learn.", "forms"],
     ["Wait .. match don't | stop .. now.", "don't"],
-  ])("one unbroken run between the keyword and a bar, closed by `..`, has the bare form's own shape and gets the warning, playing as written: %s", (line, marked) => {
+  ])("one unbroken run between the keyword and a bar, closed by `..`, has the bare form's own shape and gets the warning, playing as written: %s", ([line, marked], context) => {
     expect(bracketDiagnostics(scene(line)).map((d) => [d.marked, d.severity])).toEqual([[marked, 2]]);
-    const played = play(scene(line));
+    const played = play(scene(line), context);
     expect(played.errors).toEqual([]);
     expect(played.warnings).toHaveLength(1);
     expect(played.out).toBe(`${line}\n`);

@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & if false then total = 7 else total = 8 end
+  after
+end

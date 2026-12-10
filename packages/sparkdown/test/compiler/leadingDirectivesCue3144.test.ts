@@ -2,8 +2,7 @@ import { describe, expect, test } from "vitest";
 import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
 import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
 import { plainText, type DisplayRun } from "../../src/display/displayRuns";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, MAIN_URI, storyBeats } from "../program/programHarness";
+import { compileScript, errorsOf, MAIN_URI, recordedScript, storyBeats, type RecordingContext } from "../program/programHarness";
 
 const DEFS = `define ada as character with
   name = "ADA"
@@ -14,14 +13,15 @@ define a as image with
 end
 `;
 
-function characterOf(line: string): unknown {
-  const { program } = compileScript(`${DEFS}
+function characterOf(line: string, context: RecordingContext): unknown {
+  const source = `${DEFS}
 scene start
   ${line}
 end
-`);
+`;
+  const { program } = compileScript(source);
   expect(errorsOf(program)).toEqual([]);
-  const { beats, errors } = storyBeats(new ProgramStory(program.chunks!));
+  const { beats, errors } = storyBeats(recordedScript(source, context));
   expect(errors).toEqual([]);
   const cues = beats
     .flatMap((beat) => beat.tables as [string, unknown][][])
@@ -43,23 +43,23 @@ end
 const DIRECTIVES = "[[show illustration a]] [[animate backdrop with shake]]";
 
 describe("leading directives before a speaker with a cue (#3144)", () => {
-  test.each([
+  test.for([
     ["ADA [receive]", "2 directives ADA [receive]"],
     ["ADA [angry]", "2 directives ADA [angry]"],
     ["ADA (V.O.) [receive]", "2 directives ADA (V.O.) [receive]"],
     ["??? as ada [receive]", "2 directives ??? as ada [receive]"],
     ["ADA", "2 directives ADA"],
-  ])("the played line's character keeps every directive, the speaker and the cue of `%s`", (cue, expected) => {
-    expect(characterOf(`${DIRECTIVES} ${cue}: Hello there.`)).toBe(expected);
+  ])("the played line's character keeps every directive, the speaker and the cue of `%s`", ([cue, expected], context) => {
+    expect(characterOf(`${DIRECTIVES} ${cue}: Hello there.`, context)).toBe(expected);
   });
 
-  test("three leading directives survive a cue", () => {
+  test("three leading directives survive a cue", (context) => {
     const three = `${DIRECTIVES} [[hide illustration]]`;
-    expect(characterOf(`${three} ADA [receive]: Hello there.`)).toBe("3 directives ADA [receive]");
+    expect(characterOf(`${three} ADA [receive]: Hello there.`, context)).toBe("3 directives ADA [receive]");
   });
 
-  test("a cue with no leading directives is unchanged", () => {
-    expect(characterOf(`ADA [receive]: Hello there.`)).toBe("ADA [receive]");
+  test("a cue with no leading directives is unchanged", (context) => {
+    expect(characterOf(`ADA [receive]: Hello there.`, context)).toBe("ADA [receive]");
   });
 
   test.each([

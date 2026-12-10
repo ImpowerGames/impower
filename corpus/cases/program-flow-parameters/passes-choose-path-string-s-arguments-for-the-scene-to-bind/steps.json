@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"start","target":{"kind":"flow","name":"pair","args":[1,2]}},
+  {"op":"standing"},
+  {"op":"run"}
+]

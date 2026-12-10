@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { BinaryProgramWriter, describeInstruction } from "../../src/program/BinaryProgramWriter";
 import { LINE_START_CONTINUES, Op } from "../../src/program/ProgramInstructions";
@@ -68,12 +68,12 @@ describe("a joined line's part after a click is a beat of its own (I-2801)", () 
     expect(beatLines(rootOf(body))).toEqual(lines);
   });
 
-  it("a join whose parts a branch separates gains no beat", () => {
+  it("a join whose parts a branch separates gains no beat", (context) => {
     const body =
       "choose\n    HERO: A .. >\n    if true then\n      .. B ..\n    end\n    .. C\n    + [Yes]\n      Fine.\n  end";
     const root = rootOf(body);
     expect(beatLines(root)).toEqual([2, 8, 10]);
-    expect(storyBeats(storyOf(root)).beats.map((beat) => beat.text.trim())).toEqual([
+    expect(storyBeats(recordedScript(source(body), context)).beats.map((beat) => beat.text.trim())).toEqual([
       "A",
       "B C",
     ]);

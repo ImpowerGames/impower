@@ -1,0 +1,8 @@
+{
+  "area": "packed-luau-values-3220",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/packedLuauValues3220.test.ts",
+    "test": "table constructors carry typed keys (I-3220) > stores a hexadecimal and a float bracket key under the number it spells"
+  }
+}

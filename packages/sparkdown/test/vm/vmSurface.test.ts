@@ -1061,7 +1061,6 @@ const INVENTORY: Record<string, readonly string[]> = {
     "storyDraws",
     "executionWatch.listener",
     "programSnapshotDigest",
-    "startStoryAt",
     "applyStartValues",
     "applySaveValueChanges",
     "buildDefinesContext",

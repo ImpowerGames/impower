@@ -1,0 +1,13 @@
+scene start
+  choose
+    choose
+      + [Inner A]
+        Inner.
+    then
+      local math = { abs = function() return 5 end }
+    end
+    + [Outer B]
+      local f = function() return math.abs(-1) end
+      Got {math.abs(-1)} {f()}.
+  end
+end

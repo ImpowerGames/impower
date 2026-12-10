@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local chain = 7
+  return chain
+end
+
+scene after
+  After.
+end

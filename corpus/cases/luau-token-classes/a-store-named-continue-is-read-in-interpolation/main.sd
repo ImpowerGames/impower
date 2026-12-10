@@ -1,0 +1,5 @@
+store continue = 1
+
+scene start
+  You have {continue} left.
+end

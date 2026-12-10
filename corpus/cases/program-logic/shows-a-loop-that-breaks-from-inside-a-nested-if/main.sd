@@ -1,0 +1,13 @@
+scene start
+  local n = 0
+  while true do
+    n = n + 1
+    if n > 2 then
+      if n == 3 then
+        break
+      end
+    end
+    Pass {n}.
+  end
+  After {n}.
+end

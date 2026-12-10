@@ -325,7 +325,7 @@ export const caseIdOf = (corpusCase: Pick<CorpusCase, "area" | "name">): string 
 
 export interface UnrecordedTest {
   readonly file: string;
-  readonly test: string;
+  readonly test?: string;
   readonly reason: string;
   readonly fate: string;
 }

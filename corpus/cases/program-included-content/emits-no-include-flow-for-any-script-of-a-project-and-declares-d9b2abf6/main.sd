@@ -1,0 +1,7 @@
+store total = 2
+run start
+
+scene start
+  Main {api.twice(total)} {api.add(1)}.
+  -> S
+end

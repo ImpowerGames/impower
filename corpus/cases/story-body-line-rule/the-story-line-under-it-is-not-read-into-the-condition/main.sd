@@ -1,0 +1,7 @@
+store flag = true
+
+scene start
+  if flag:
+    Went down the true side.
+  end
+end

@@ -1,0 +1,8 @@
+{
+  "area": "program-flow-parameters",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFlowParameters.test.ts",
+    "test": "a flow's parameters on the program engine > packs a variadic flow's arguments, padding a missing parameter with nil"
+  }
+}

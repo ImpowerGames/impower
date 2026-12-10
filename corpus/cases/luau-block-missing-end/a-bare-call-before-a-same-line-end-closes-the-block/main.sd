@@ -1,0 +1,13 @@
+function doThing()
+  local a = 1
+end
+
+function f()
+  doThing end
+
+scene start
+  & f()
+  After the call.
+  Closing line.
+  done
+end

@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & while total < 20 do total = total + 1 end
+  after
+end

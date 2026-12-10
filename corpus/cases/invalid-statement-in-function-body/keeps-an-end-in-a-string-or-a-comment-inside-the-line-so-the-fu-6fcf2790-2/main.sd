@@ -1,0 +1,6 @@
+function greet()
+  Hello there -- the end
+end
+scene start
+  After it.
+end

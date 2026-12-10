@@ -1,0 +1,9 @@
+store total = 0
+
+scene start
+  local function bump()
+    total = total + 1
+  end bump()
+
+  Closing line.
+end

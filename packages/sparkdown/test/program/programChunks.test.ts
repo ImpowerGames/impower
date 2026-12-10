@@ -8,7 +8,7 @@ import {
 } from "../../src/program/ProgramChunk";
 import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/utils/declarationOnly";
 import { unsupportedConstructMessage } from "../../src/compiler/utils/unsupportedConstructMessage";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
 const PREAMBLE_THEN =
   "  if true then\n    * [B]\n    label mid\n    * [C]\n  end\n";
@@ -161,10 +161,10 @@ const SHOWS: Record<string, [string, Shown[], string[]?]> = {
 
 describe("the engine", () => {
   for (const [name, [text, beats, errors = []]] of Object.entries(SHOWS)) {
-    it(`shows ${name}`, () => {
+    it(`shows ${name}`, (context) => {
       const { program } = compileScript(text);
       expect(program.chunks).toBeDefined();
-      const actual = storyBeats(new ProgramStory(program.chunks!));
+      const actual = storyBeats(errors.length > 0 ? new ProgramStory(program.chunks!) : recordedScript(text, context));
       const shown = actual.beats.map((beat, i): Shown => {
         const want = beats[i];
         const text = beat.text.trim();

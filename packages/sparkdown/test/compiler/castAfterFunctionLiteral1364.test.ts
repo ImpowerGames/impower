@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { SyntaxNode } from "@lezer/common";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
@@ -139,8 +139,8 @@ describe("a type assertion after an unparenthesized function literal at story sc
           expect(diagnosticsOf(newCompiler(text))).toEqual([]);
         });
 
-        test(`${JSON.stringify(form)}: the story prints the line after it`, () => {
-          const ctx = makeRuntimeStoryFromSource(text);
+        test(`${JSON.stringify(form)}: the story prints the line after it`, (context) => {
+          const ctx = makeRuntimeStoryFromSource(text, context);
           const errors = [...ctx.errorMessages];
           ctx.story.onError = (message: string) => void errors.push(message);
           expect(ctx.story.Continue()).toBe("Value 5.\n");

@@ -1,0 +1,16 @@
+store open = false
+scene start
+  choose
+    if false then
+      * Hidden
+    end
+    if true then
+      local open = true
+      * Pick
+        -> again
+        label again
+        Inside {open}.
+    end
+  end
+  After {open}.
+end

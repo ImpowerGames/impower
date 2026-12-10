@@ -1,0 +1,3 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:7:5","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"choices","site":"main.sd:6:3","caption":null,"choices":[{"index":0,"address":"main.sd:7:5","text":"Wait .. match <b=1>the colours</b> | or not .. then go.","styledText":"Wait .. match the colours | or not .. then go.","tags":[]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:6:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

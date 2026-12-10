@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-malformed-1954",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionMalformed1954.test.ts",
+    "test": "a choice condition that is clearly code but cannot be read is reported (I-1954) > * if allowed("
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "invalid-statement-in-function-body",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/invalidStatementInFunctionBody.test.ts",
+    "test": "a line in a function body that is not a Luau statement (#1158) > calls the value of a value after a line-ending `=` with a string or table on the next line"
+  }
+}

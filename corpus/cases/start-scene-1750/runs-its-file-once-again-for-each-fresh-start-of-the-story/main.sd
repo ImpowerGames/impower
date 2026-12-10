@@ -1,0 +1,9 @@
+store base = 10
+run helpers
+scene start
+  Loaded {loads} with {derived}.
+  -> forest
+end
+scene forest
+  {greet()} from the forest.
+end

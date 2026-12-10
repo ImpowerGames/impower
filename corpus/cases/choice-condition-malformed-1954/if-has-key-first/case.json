@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-malformed-1954",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionMalformed1954.test.ts",
+    "test": "an unclosed group stays choice text, as on main (I-1954) > * if (has_key First"
+  }
+}

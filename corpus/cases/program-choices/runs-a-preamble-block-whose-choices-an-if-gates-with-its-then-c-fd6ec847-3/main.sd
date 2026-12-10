@@ -1,0 +1,15 @@
+scene start
+  choose
+    choose
+      if true then
+        * Inner
+          Took inner.
+      end
+    then (inner_then)
+      Inner then.
+      Inner then again.
+    end
+    + Outer
+      Took outer.
+  end
+end

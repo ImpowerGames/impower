@@ -1,0 +1,3 @@
+scene start
+  Value {match match("x") | x = "mage" end| mage = "yes" end}.
+end

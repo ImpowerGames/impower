@@ -1,0 +1,7 @@
+function f(flag)
+  if flag
+  then return 1 end
+end
+scene start
+  Before {f(true)}.
+end

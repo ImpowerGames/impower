@@ -1,0 +1,8 @@
+store api = {}
+scene unused
+  Unused.
+end
+function api.f() return 3 end
+scene start
+  Answer {api.f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a script other than main > emits no `$include:` flow for any script of a project, and declares main's globals, then each script's in path order, then the scripts' writes"
+  }
+}

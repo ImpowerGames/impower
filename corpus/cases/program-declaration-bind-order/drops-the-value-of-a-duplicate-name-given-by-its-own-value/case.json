@@ -1,0 +1,8 @@
+{
+  "area": "program-declaration-bind-order",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programDeclarationBindOrder.test.ts",
+    "test": "drops the value of a duplicate name given by its own value"
+  }
+}

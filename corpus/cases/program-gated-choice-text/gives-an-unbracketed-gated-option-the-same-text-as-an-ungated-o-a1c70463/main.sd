@@ -1,0 +1,11 @@
+store key = true
+
+scene start
+  choose
+    * if key Show the key.
+      Shown.
+    * Wait.
+      Waited.
+  end
+  After.
+end

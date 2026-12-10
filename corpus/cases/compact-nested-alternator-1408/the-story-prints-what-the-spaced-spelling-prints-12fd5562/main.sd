@@ -1,0 +1,6 @@
+scene start
+  if cycle match("x") | x = "a" end| "b" end == "b" then
+    Yes.
+  end
+  After.
+end

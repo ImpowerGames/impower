@@ -1,0 +1,6 @@
+function f()
+  local a = 1
+
+scene main
+  Hello there.
+end

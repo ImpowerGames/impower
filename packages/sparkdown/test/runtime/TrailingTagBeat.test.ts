@@ -8,6 +8,7 @@ import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeReco
 import {
   compileScript,
   programSession,
+  recordedScript,
   storyBeats,
 } from "../program/programHarness";
 
@@ -129,7 +130,7 @@ describe("a tag written after a line's text", () => {
     expect(root.locationOf(first)).toMatchObject({ startLine: 2, endLine: 2 });
   });
 
-  test("behaves as the spaced form on every kind of display line", () => {
+  test("behaves as the spaced form on every kind of display line", (context) => {
     const pairs: [touching: string[], spaced: string[]][] = [
       [["^: A TITLE# t"], ["^: A TITLE # t"]],
       [["$: A HALL# t"], ["$: A HALL # t"]],
@@ -152,9 +153,7 @@ describe("a tag written after a line's text", () => {
         ].join("\n");
       };
       const shown = (lines: string[]) =>
-        storyBeats(
-          new ProgramStory(compileScript(script(lines)).program.chunks!),
-        );
+        storyBeats(recordedScript(script(lines), context));
       const label = touching.join(" / ");
       const expected = shown(spaced);
       expect(expected.errors, label).toEqual([]);

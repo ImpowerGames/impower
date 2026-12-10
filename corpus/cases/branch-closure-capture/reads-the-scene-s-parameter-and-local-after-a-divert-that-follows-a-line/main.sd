@@ -1,0 +1,11 @@
+scene start
+  -> main(5)
+end
+scene main(foo)
+  local bar = 7
+  -> b
+  branch b
+    local f = function() return foo + bar end
+    Got {f()}.
+  end
+end

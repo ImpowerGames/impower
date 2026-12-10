@@ -1,0 +1,6 @@
+function f() return 7 end
+function swap() _G.f = function() return 3 end end
+scene start
+  & swap()
+  f is {f()}.
+end

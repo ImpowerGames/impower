@@ -1,0 +1,4 @@
+scene start
+  local v = #"ab" & v = v + 1
+  Value {v}.
+end

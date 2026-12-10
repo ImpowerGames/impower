@@ -1,0 +1,12 @@
+scene start
+  choose
+    do
+      choose
+        * Inner
+          Chose inner.
+      end
+    end
+    * Outer
+  end
+  After.
+end

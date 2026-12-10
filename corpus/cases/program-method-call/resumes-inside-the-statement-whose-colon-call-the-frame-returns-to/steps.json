@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"loadSave","save":"pre-1412"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"}
+]
