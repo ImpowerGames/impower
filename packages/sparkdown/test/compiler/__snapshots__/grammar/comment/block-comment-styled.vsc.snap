@@ -7,7 +7,7 @@ text.source.sparkdown [0..731]
  ├─ string.display.text.chunk.sd [14..38]
  │   ├─ markup.raw.text.sd [14..16]: "Go"
  │   ├─ markup.raw.space.sd [16..17]: " "
- │   ├─ markup.other.italic.sd [17..33]
+ │   ├─ markup.other.bold.sd [17..33]
  │   │   ├─ markup.raw.text.sd [17..18]: "*"
  │   │   ├─ markup.raw.text.sd [18..21]: "far"
  │   │   ├─ comment.block.sd [21..27]
@@ -44,19 +44,16 @@ text.source.sparkdown [0..731]
  │   ├─ markup.raw.text.sd [70..72]: "Go"
  │   ├─ markup.raw.space.sd [72..73]: " "
  │   ├─ markup.other.bold.sd [73..93]
- │   │   ├─ markup.raw.text.sd [73..75]: "**"
- │   │   ├─ markup.other.italic.sd [75..91]
- │   │   │   ├─ markup.raw.text.sd [75..76]: "*"
- │   │   │   ├─ markup.raw.text.sd [76..79]: "far"
- │   │   │   ├─ comment.block.sd [79..85]
- │   │   │   │   ├─ punctuation.whitespace.optional.sd [79..80]: " "
- │   │   │   │   ├─ punctuation.definition.comment.begin.sd [80..82]: "/*"
- │   │   │   │   ├─ comment.block.content.sd [82..83]: "n"
- │   │   │   │   └─ punctuation.definition.comment.end.sd [83..85]: "*/"
- │   │   │   ├─ markup.raw.space.sd [85..86]: " "
- │   │   │   ├─ markup.raw.text.sd [86..90]: "away"
- │   │   │   └─ markup.raw.text.sd [90..91]: "*"
- │   │   └─ markup.raw.text.sd [91..93]: "**"
+ │   │   ├─ markup.raw.text.sd [73..76]: "***"
+ │   │   ├─ markup.raw.text.sd [76..79]: "far"
+ │   │   ├─ comment.block.sd [79..85]
+ │   │   │   ├─ punctuation.whitespace.optional.sd [79..80]: " "
+ │   │   │   ├─ punctuation.definition.comment.begin.sd [80..82]: "/*"
+ │   │   │   ├─ comment.block.content.sd [82..83]: "n"
+ │   │   │   └─ punctuation.definition.comment.end.sd [83..85]: "*/"
+ │   │   ├─ markup.raw.space.sd [85..86]: " "
+ │   │   ├─ markup.raw.text.sd [86..90]: "away"
+ │   │   └─ markup.raw.text.sd [90..93]: "***"
  │   ├─ markup.raw.space.sd [93..94]: " "
  │   └─ markup.raw.text.sd [94..98]: "home"
  ├─ Newline [98..99]: "\n"
@@ -133,24 +130,24 @@ text.source.sparkdown [0..731]
  │   └─ markup.raw.text.sd [206..210]: "home"
  ├─ Newline [210..211]: "\n"
  ├─ punctuation.whitespace.optional.sd [211..213]: "  "
- ├─ string.display.text.chunk.sd [213..218]
+ ├─ string.display.text.chunk.sd [213..228]
  │   ├─ markup.raw.text.sd [213..215]: "Go"
  │   ├─ markup.raw.space.sd [215..216]: " "
- │   ├─ markup.raw.punctuation.sd [216..217]: "*"
- │   └─ markup.raw.punctuation.sd [217..218]: "/"
- ├─ comment.block.sd [218..223]
- │   ├─ punctuation.definition.comment.begin.sd [218..220]: "/*"
- │   ├─ comment.block.content.sd [220..221]: "n"
- │   └─ punctuation.definition.comment.end.sd [221..223]: "*/"
- ├─ string.display.text.chunk.sd [223..228]
- │   ├─ markup.raw.space.sd [223..224]: " "
- │   └─ markup.raw.text.sd [224..228]: "home"
+ │   └─ markup.other.bold.sd [216..228]
+ │       ├─ markup.raw.text.sd [216..217]: "*"
+ │       ├─ markup.raw.punctuation.sd [217..218]: "/"
+ │       ├─ comment.block.sd [218..223]
+ │       │   ├─ punctuation.definition.comment.begin.sd [218..220]: "/*"
+ │       │   ├─ comment.block.content.sd [220..221]: "n"
+ │       │   └─ punctuation.definition.comment.end.sd [221..223]: "*/"
+ │       ├─ markup.raw.space.sd [223..224]: " "
+ │       └─ markup.raw.text.sd [224..228]: "home"
  ├─ Newline [228..229]: "\n"
  ├─ punctuation.whitespace.optional.sd [229..231]: "  "
  ├─ string.display.text.chunk.sd [231..242]
  │   ├─ markup.raw.text.sd [231..233]: "Go"
  │   ├─ markup.raw.space.sd [233..234]: " "
- │   └─ markup.other.italic.sd [234..242]
+ │   └─ markup.other.bold.sd [234..242]
  │       ├─ markup.raw.text.sd [234..235]: "*"
  │       ├─ markup.raw.text.sd [235..241]: "italic"
  │       └─ markup.raw.text.sd [241..242]: "*"
@@ -166,7 +163,7 @@ text.source.sparkdown [0..731]
  ├─ string.display.text.chunk.sd [258..267]
  │   ├─ markup.raw.text.sd [258..260]: "Go"
  │   ├─ markup.raw.space.sd [260..261]: " "
- │   ├─ markup.other.italic.sd [261..264]
+ │   ├─ markup.other.bold.sd [261..264]
  │   │   ├─ markup.raw.text.sd [261..262]: "*"
  │   │   ├─ markup.raw.text.sd [262..263]: "a"
  │   │   └─ markup.raw.text.sd [263..264]: "*"
@@ -178,8 +175,9 @@ text.source.sparkdown [0..731]
  ├─ string.display.text.chunk.sd [270..275]
  │   ├─ markup.raw.text.sd [270..272]: "Go"
  │   ├─ markup.raw.space.sd [272..273]: " "
- │   ├─ markup.raw.punctuation.sd [273..274]: "*"
- │   └─ markup.raw.text.sd [274..275]: "x"
+ │   └─ markup.other.bold.sd [273..275]
+ │       ├─ markup.raw.text.sd [273..274]: "*"
+ │       └─ markup.raw.text.sd [274..275]: "x"
  ├─ comment.block.sd [275..283]
  │   ├─ punctuation.whitespace.optional.sd [275..276]: " "
  │   ├─ punctuation.definition.comment.begin.sd [276..278]: "/*"
@@ -196,20 +194,16 @@ text.source.sparkdown [0..731]
  │   └─ markup.raw.text.sd [298..302]: "home"
  ├─ Newline [302..303]: "\n"
  ├─ punctuation.whitespace.optional.sd [303..305]: "  "
- ├─ string.display.text.chunk.sd [305..326]
+ ├─ string.display.text.chunk.sd [305..312]
  │   ├─ markup.raw.text.sd [305..307]: "Go"
  │   ├─ markup.raw.space.sd [307..308]: " "
- │   ├─ markup.other.italic.sd [308..321]
- │   │   ├─ markup.raw.text.sd [308..309]: "*"
- │   │   ├─ markup.raw.text.sd [309..312]: "far"
- │   │   ├─ markup.raw.space.sd [312..313]: " "
- │   │   ├─ markup.raw.punctuation.sd [313..314]: "/"
- │   │   ├─ markup.raw.punctuation.sd [314..315]: "/"
- │   │   ├─ markup.raw.space.sd [315..316]: " "
- │   │   ├─ markup.raw.text.sd [316..320]: "note"
- │   │   └─ markup.raw.text.sd [320..321]: "*"
- │   ├─ markup.raw.space.sd [321..322]: " "
- │   └─ markup.raw.text.sd [322..326]: "home"
+ │   └─ markup.other.bold.sd [308..312]
+ │       ├─ markup.raw.text.sd [308..309]: "*"
+ │       └─ markup.raw.text.sd [309..312]: "far"
+ ├─ comment.line.double-slash.sd [312..326]
+ │   ├─ punctuation.whitespace.optional.sd [312..313]: " "
+ │   ├─ punctuation.definition.comment.sd [313..315]: "//"
+ │   └─ comment.line.double-slash.content.sd [315..326]: " note* home"
  ├─ Newline [326..327]: "\n"
  ├─ punctuation.whitespace.optional.sd [327..329]: "  "
  ├─ keyword.control.choose.luau [329..335]: "choose"
@@ -220,7 +214,7 @@ text.source.sparkdown [0..731]
  │   └─ string.choice.sd [342..366]
  │       ├─ markup.raw.text.sd [342..344]: "Go"
  │       ├─ markup.raw.space.sd [344..345]: " "
- │       ├─ markup.other.italic.sd [345..361]
+ │       ├─ markup.other.bold.sd [345..361]
  │       │   ├─ markup.raw.text.sd [345..346]: "*"
  │       │   ├─ markup.raw.text.sd [346..349]: "far"
  │       │   ├─ comment.block.sd [349..355]
@@ -267,19 +261,16 @@ text.source.sparkdown [0..731]
  │       ├─ markup.raw.text.sd [428..430]: "Go"
  │       ├─ markup.raw.space.sd [430..431]: " "
  │       ├─ markup.other.bold.sd [431..451]
- │       │   ├─ markup.raw.text.sd [431..433]: "**"
- │       │   ├─ markup.other.italic.sd [433..449]
- │       │   │   ├─ markup.raw.text.sd [433..434]: "*"
- │       │   │   ├─ markup.raw.text.sd [434..437]: "far"
- │       │   │   ├─ comment.block.sd [437..443]
- │       │   │   │   ├─ punctuation.whitespace.optional.sd [437..438]: " "
- │       │   │   │   ├─ punctuation.definition.comment.begin.sd [438..440]: "/*"
- │       │   │   │   ├─ comment.block.content.sd [440..441]: "n"
- │       │   │   │   └─ punctuation.definition.comment.end.sd [441..443]: "*/"
- │       │   │   ├─ markup.raw.space.sd [443..444]: " "
- │       │   │   ├─ markup.raw.text.sd [444..448]: "away"
- │       │   │   └─ markup.raw.text.sd [448..449]: "*"
- │       │   └─ markup.raw.text.sd [449..451]: "**"
+ │       │   ├─ markup.raw.text.sd [431..434]: "***"
+ │       │   ├─ markup.raw.text.sd [434..437]: "far"
+ │       │   ├─ comment.block.sd [437..443]
+ │       │   │   ├─ punctuation.whitespace.optional.sd [437..438]: " "
+ │       │   │   ├─ punctuation.definition.comment.begin.sd [438..440]: "/*"
+ │       │   │   ├─ comment.block.content.sd [440..441]: "n"
+ │       │   │   └─ punctuation.definition.comment.end.sd [441..443]: "*/"
+ │       │   ├─ markup.raw.space.sd [443..444]: " "
+ │       │   ├─ markup.raw.text.sd [444..448]: "away"
+ │       │   └─ markup.raw.text.sd [448..451]: "***"
  │       ├─ markup.raw.space.sd [451..452]: " "
  │       └─ markup.raw.text.sd [452..456]: "home"
  ├─ Newline [456..457]: "\n"
@@ -384,7 +375,7 @@ text.source.sparkdown [0..731]
  │   └─ string.choice.sd [646..655]
  │       ├─ markup.raw.text.sd [646..648]: "Go"
  │       ├─ markup.raw.space.sd [648..649]: " "
- │       ├─ markup.other.italic.sd [649..652]
+ │       ├─ markup.other.bold.sd [649..652]
  │       │   ├─ markup.raw.text.sd [649..650]: "*"
  │       │   ├─ markup.raw.text.sd [650..651]: "a"
  │       │   └─ markup.raw.text.sd [651..652]: "*"
@@ -401,8 +392,9 @@ text.source.sparkdown [0..731]
  │   └─ string.choice.sd [673..686]
  │       ├─ markup.raw.text.sd [673..675]: "Go"
  │       ├─ markup.raw.space.sd [675..676]: " "
- │       ├─ markup.raw.punctuation.sd [676..677]: "*"
- │       ├─ markup.raw.text.sd [677..678]: "x"
+ │       ├─ markup.other.bold.sd [676..678]
+ │       │   ├─ markup.raw.text.sd [676..677]: "*"
+ │       │   └─ markup.raw.text.sd [677..678]: "x"
  │       └─ comment.block.sd [678..686]
  │           ├─ punctuation.whitespace.optional.sd [678..679]: " "
  │           ├─ punctuation.definition.comment.begin.sd [679..681]: "/*"

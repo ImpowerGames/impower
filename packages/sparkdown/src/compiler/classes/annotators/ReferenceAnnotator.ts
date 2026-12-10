@@ -41,6 +41,9 @@ import {
   type SourceDirective,
 } from "../../utils/readDirective";
 import { CHARACTER_ALIAS_ID } from "../../utils/characterAliasOwners";
+import { cueNameSpellings } from "../../utils/cueCharacter";
+import { readCue } from "../../utils/readCue";
+import { readCueSource } from "../../lower/utils/cueSource";
 import { processLuauEscapes } from "../../utils/stringLiteralValue";
 
 export interface Reference {
@@ -1054,19 +1057,21 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       if (cue && getDescendent("DialogueCharacterSpeaker", cue)) {
         return annotations;
       }
-      const name = this.read(nodeRef.from, nodeRef.to);
+      const written = this.read(nodeRef.from, nodeRef.to);
+      const compiled = cue && readCueSource(cue, { read: (from, to) => this.read(from, to) });
+      const spellings = compiled ? cueNameSpellings(readCue(compiled).name.text) : [written];
       annotations.push(
         SparkdownAnnotation.mark<Reference>({
-          symbolIds: [
+          symbolIds: spellings.flatMap((name) => [
             "character." + name,
             "character.?.name=" + name,
             CHARACTER_ALIAS_ID + name,
-          ],
-          selectors: [
-            { types: ["character"], name },
+          ]),
+          selectors: spellings.flatMap((name) => [
+            { types: ["character"], name, displayName: written },
             { types: ["character"], property: "name", value: name },
             { types: ["character"], property: "aliases", value: name },
-          ],
+          ]),
           kind: "read",
           linkable: true,
           firstMatchOnly: true,

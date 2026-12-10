@@ -25,7 +25,7 @@ import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarch
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
-import { writesNothing, writtenText } from "../display/displayStyle";
+import { shorthandText, writesNothing } from "../display/displayStyle";
 import { heldObjectsOf } from "./programFlows";
 import { closureLayoutWords } from "./writtenOffsets";
 import type {
@@ -351,7 +351,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._code.push(encodeWord0(op, flags, aux), arg);
     if (op === Op.Text || op === Op.Str) {
       const text = this.table.strings[arg] ?? "";
-      const written = writtenText(text, this._openMarks, this._source.length);
+      const written = shorthandText(text, this._openMarks, this._source.length);
       if (op === Op.Text && writesNothing(text)) {
         this._unwritten.push(at);
       } else {
@@ -393,7 +393,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   protected stringLayout(text: string): string {
-    return `${Op.Str}:0:0:${JSON.stringify(writtenText(text, this._openMarks, this._source.length))}`;
+    return `${Op.Str}:0:0:${JSON.stringify(shorthandText(text, this._openMarks, this._source.length))}`;
   }
 
   protected closureLayout(captures: number, arity: number): void {

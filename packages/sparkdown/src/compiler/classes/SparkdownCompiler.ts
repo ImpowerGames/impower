@@ -1394,9 +1394,8 @@ export class SparkdownCompiler {
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     const define = defineNodeAt(tree, document, declaration.range.start.line);
     const inheritedBinding = defaultSynth || diagnostic ? undefined : this.synthParentBinding(parent!, program);
-    const inherited = defaultSynth
-      ? getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined
-      : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
+    const defaults = getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined;
+    const inherited = defaultSynth ? defaults : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
     const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
       getContextEntry(getCompiledPrelude().context, "typewriter", "dialogue");
     const cadence = typeof dialogue?.letter_pause === "number" && typeof dialogue?.min_syllable_length === "number"
@@ -1412,6 +1411,7 @@ export class SparkdownCompiler {
       ...(cadence && !diagnostic ? { cadence } : {}),
       ...(define ? { fields: definitionFieldSources(document, define) } : {}),
       ...(inherited && !diagnostic ? { inherited } : {}),
+      ...(defaults && !diagnostic ? { defaults } : {}),
     } };
   }
 
@@ -6676,12 +6676,13 @@ export class SparkdownCompiler {
             found = resolved;
           }
         }
-        const aliasSelector = found
-          ? undefined
-          : reference.selectors.find((s) => s.property === "aliases");
-        const aliasOwners = aliasSelector?.value
-          ? characterAliasOwners(program.context, aliasSelector.value)
-          : [];
+        const aliasMatches = (found ? [] : reference.selectors)
+          .filter((s) => s.property === "aliases" && s.value)
+          .map((s) => characterAliasOwners(program.context, s.value!));
+        const aliasOwners =
+          aliasMatches.find((owners) => owners.length === 1) ??
+          aliasMatches.find((owners) => owners.length > 1) ??
+          [];
         if (
           reference.stylingStringIdentifier &&
           selector?.name &&
@@ -6720,7 +6721,9 @@ export class SparkdownCompiler {
           }
         } else if (aliasOwners.length === 1) {
         } else if (aliasOwners.length > 1) {
-          const cue = aliasSelector!.value;
+          const cue =
+            selector?.displayName ??
+            reference.selectors.find((s) => s.property === "aliases")!.value;
           const either = (items: string[], last: string) =>
             `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`;
           report(

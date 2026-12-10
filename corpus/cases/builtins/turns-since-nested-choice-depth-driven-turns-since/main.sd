@@ -2,7 +2,7 @@ scene start
   -> empty_world
 end
 scene empty_world
-  {count.turns(-> then)} = -1
+  {count.turns(-> then)} = \-1
   choose
     + (then) stuff
   then

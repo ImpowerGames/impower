@@ -1,4 +1,4 @@
-import { writtenText } from "../../display/displayStyle";
+import { shorthandText, writtenText } from "../../display/displayStyle";
 import { readCue } from "./readCue";
 
 export type CharacterNames = Record<string, string>;
@@ -42,6 +42,21 @@ export const cueCharacter = (
   if (reading.speaker) {
     return own(reading.speaker.text);
   }
-  const written = writtenText(reading.name.text);
-  return own(written) ?? own(names[written] || "");
+  const spellings = cueNameSpellings(reading.name.text);
+  const firstOf = (find: (spelling: string) => string | undefined) => {
+    for (const spelling of spellings) {
+      const found = find(spelling);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const named = (spelling: string) => {
+    const key = names[spelling] || "";
+    return characters?.[key]?.name === spelling ? own(key) : undefined;
+  };
+  return firstOf(own) ?? firstOf(named) ?? firstOf((spelling) => own(names[spelling] || ""));
 };
+
+export const cueNameSpellings = (name: string): string[] => [
+  ...new Set([writtenText(name), shorthandText(name)]),
+];

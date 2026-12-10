@@ -1,8 +1,18 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { bootPlayer, flush } from "./playerBoot";
 
+interface Rect {
+  top: number;
+  bottom: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
 interface EntrySample {
   text: string;
+  left: number;
+  width: number;
   classes: string[];
   inner: string[];
   top: number;
@@ -21,6 +31,7 @@ interface EntrySample {
 interface Sample {
   shown: string;
   stream: { top: number; bottom: number; height: number };
+  marks: Record<string, Rect[]>;
   entries: EntrySample[];
 }
 
@@ -101,8 +112,8 @@ let recording: { moves: Sample[][] } | undefined;
 function watchMotion() {
   const motion = ui._layoutMotion;
   const play = motion.play.bind(motion);
-  motion.play = (boxes: unknown) => {
-    const started = play(boxes);
+  motion.play = (boxes: unknown, starts?: unknown) => {
+    const started = play(boxes, starts);
     const moving = entriesOf().flatMap((entry) =>
       entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
     );
@@ -177,16 +188,30 @@ async function finish() {
 }
 
 function sample(): Sample {
-  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
-  const box = stream.getBoundingClientRect();
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream");
+  const box = stream?.getBoundingClientRect() ?? { top: 0, bottom: 0, height: 0 };
   return {
     shown: shown(),
     stream: { top: box.top, bottom: box.bottom, height: box.height },
+    marks: Object.fromEntries(
+      ["draft", "spot"].map((name) => [
+        name,
+        Array.from(document.querySelectorAll<HTMLElement>(`#game-ui .${name}`)).flatMap((el) => {
+          if (el.getClientRects().length === 0) {
+            return [];
+          }
+          const rect = el.getBoundingClientRect();
+          return [{ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height }];
+        }),
+      ]),
+    ),
     entries: entriesOf().map((entry) => {
       const rect = entry.getBoundingClientRect();
       const style = getComputedStyle(entry);
       return {
         text: textOf(entry),
+        left: rect.left,
+        width: rect.width,
         classes: [...entry.classList],
         inner: [...entry.querySelectorAll("*")].flatMap((el) => [...el.classList]),
         top: rect.top,
@@ -615,7 +640,13 @@ async function readsAfterFire(text: string) {
   return { fires, deferred, moved, reads: count(reads), scrollEventReads: count(scrolling) };
 }
 
+function originHeld(selector: string) {
+  const el = document.querySelector<HTMLElement>(`#game-ui ${selector}`);
+  return el ? ui._originBoxes.has(el) : null;
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  originHeld,
   readsAfterFire,
   measureReads,
   across,

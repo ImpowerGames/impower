@@ -34,11 +34,11 @@ export interface TextInstruction extends IInstruction {
   style?: {
     position?: string;
     inset?: string;
-    text_decoration?: string;
-    font_style?: string;
-    font_weight?: string;
-    text_align?: string;
-    white_space?: string;
+    "text-weight"?: string;
+    "text-style"?: string;
+    "text-decoration-line"?: string;
+    "text-align"?: string;
+    "white-space"?: string;
     background_color?: string;
     display?: string;
     animation_name?: string;

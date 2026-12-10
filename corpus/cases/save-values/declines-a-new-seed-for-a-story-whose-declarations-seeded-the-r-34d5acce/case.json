@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "a reseed > declines a new seed for a story whose declarations seeded the random generator with the seed they ran under"
+  }
+}

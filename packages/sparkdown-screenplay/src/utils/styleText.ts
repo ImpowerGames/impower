@@ -1,30 +1,51 @@
 import {
   SCAN_CLOSE,
   SCAN_OPEN,
-  SPAN_CLOSE,
-  SPAN_END,
   isStyleCode,
   readSpanOpen,
-  spanStyle,
-  type SpanStyle,
+  readTagCode,
 } from "../../../sparkdown/src/display/displayStyle";
+import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { FormattedText } from "../types/FormattedText";
 import { TextOptions } from "../types/TextOptions";
 
 export const SOURCE_COLOR = "#808080";
 
-const styleTemplate = (style: SpanStyle, fromSource: boolean, overrides?: TextOptions): Omit<FormattedText, "text"> => {
+type PrintedLook = "bold" | "italic" | "underline" | "strike" | "center";
+
+const PRINTED_TAGS: Readonly<Record<string, (argument: string | undefined) => PrintedLook | undefined>> = {
+  b: () => "bold",
+  i: () => "italic",
+  u: () => "underline",
+  s: () => "strike",
+  align: (argument) => (argument?.trim().toLowerCase() === "center" ? "center" : undefined),
+};
+
+export const isPrintedTag = (content: string): boolean => {
+  const tag = readStoryTag(content);
+  return tag.known && tag.name in PRINTED_TAGS;
+};
+
+const styleTemplate = (
+  looks: readonly { name: string; look: PrintedLook | undefined }[],
+  fromSource: boolean,
+  overrides?: TextOptions,
+): Omit<FormattedText, "text"> => {
   const template: Omit<FormattedText, "text"> = {};
-  if (style.bold) {
+  const has = (look: PrintedLook) => looks.some((entry) => entry.look === look);
+  if (has("bold")) {
     template.bold = true;
   }
-  if (style.italic) {
+  if (has("italic")) {
     template.italic = true;
   }
-  if (style.underline) {
+  if (has("underline")) {
     template.underline = true;
   }
-  if (style.centered) {
+  if (has("strike")) {
+    template.strike = true;
+  }
+  if (looks.findLast((entry) => entry.name === "align")?.look === "center") {
     template.align = "center";
   }
   if (fromSource) {
@@ -39,7 +60,7 @@ export const styleText = (
   at?: number[],
 ): FormattedText[] => {
   const textChunks: FormattedText[] = [];
-  const marks: string[] = [];
+  const looks: { name: string; look: PrintedLook | undefined }[] = [];
   let source = 0;
   const chars = text.replace("\t", "    ");
   const tab = text.indexOf("\t");
@@ -47,27 +68,37 @@ export const styleText = (
     at && tab >= 0 ? [...at.slice(0, tab), ...new Array<number>(4).fill(at[tab]!), ...at.slice(tab + 1)] : at;
   let template: Omit<FormattedText, "text"> | undefined;
   for (let i = 0; i < chars.length; ) {
+    const code = readTagCode(chars, i);
+    if (code) {
+      const tag = readStoryTag(code.content);
+      if (tag.known && tag.name in PRINTED_TAGS) {
+        if (tag.closes) {
+          const index = looks.findLastIndex((entry) => entry.name === tag.name);
+          if (index >= 0) looks.splice(index, 1);
+        } else {
+          looks.push({ name: tag.name, look: PRINTED_TAGS[tag.name]!(tag.argument) });
+        }
+        template = undefined;
+      }
+      i = code.next;
+      continue;
+    }
     const opened = readSpanOpen(chars, i);
     if (opened) {
-      marks.push(opened.mark);
-      template = undefined;
       i = opened.next;
       continue;
     }
     const char = chars[i]!;
     const position = placed?.[i];
     i += 1;
-    if (char === SPAN_CLOSE || char === SPAN_END) {
-      marks.pop();
-      template = undefined;
-    } else if (char === SCAN_OPEN) {
+    if (char === SCAN_OPEN) {
       source += 1;
       template = undefined;
     } else if (char === SCAN_CLOSE) {
       source = Math.max(0, source - 1);
       template = undefined;
     } else if (!isStyleCode(char)) {
-      template ??= styleTemplate(spanStyle(marks), source > 0, overrides);
+      template ??= styleTemplate(looks, source > 0, overrides);
       textChunks.push(position === undefined ? { text: char, ...template } : { text: char, ...template, at: [position] });
     }
   }
