@@ -1,5 +1,5 @@
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
-import { buildDefinesContext, readRuntimeDefine } from "@impower/spark-engine/src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext, readProgramDefine } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import type { TypedDefinitionResolver } from "@impower/sparkdown/src/compiler/types/DefinitionInspection";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
@@ -14,19 +14,6 @@ const DEFINES_HOST: Host = {
   progress: () => {},
 };
 
-const readBinding = (
-  defines: readonly Define[],
-  program: SparkProgram,
-  binding: string,
-  defaults: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined => {
-  const parent = program.defineBindings?.get(binding)?.parent;
-  if (parent === undefined) return undefined;
-  const qualified = `$${parent}_`;
-  const name = binding.startsWith(qualified) ? binding.slice(qualified.length) : binding;
-  return readRuntimeDefine(defines, name, parent, defaults);
-};
-
 export function createDefinitionResolver(currentGame?: () => Game | undefined): TypedDefinitionResolver {
   const programs = new WeakMap<SparkProgram, {
     defines: readonly Define[];
@@ -36,7 +23,7 @@ export function createDefinitionResolver(currentGame?: () => Game | undefined): 
     const game = currentGame?.();
     if (game?.program === program && game.context[type]) {
       const defaults = getContextEntry(game.context, type, "$default");
-      return binding === "$default" ? defaults : readBinding(game.vm.defines(), program, binding, defaults);
+      return binding === "$default" ? defaults : readProgramDefine(game.vm.defines(), program, binding, defaults);
     }
     if (!program.chunks) return undefined;
     let compiled = programs.get(program);
@@ -48,6 +35,6 @@ export function createDefinitionResolver(currentGame?: () => Game | undefined): 
       compiled.defaults.set(type, getContextEntry(buildDefinesContext(compiled.defines, type), type, "$default"));
     }
     const defaults = compiled.defaults.get(type);
-    return binding === "$default" ? defaults : readBinding(compiled.defines, program, binding, defaults);
+    return binding === "$default" ? defaults : readProgramDefine(compiled.defines, program, binding, defaults);
   };
 }

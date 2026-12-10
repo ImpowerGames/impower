@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AudioModule } from "@impower/spark-engine/src/game/modules/audio/classes/AudioModule";
 import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
 import { AudioReleasedMessage } from "@impower/spark-engine/src/game/modules/audio/classes/messages/AudioReleasedMessage";
-import { applyBuiltinDefaults } from "@impower/spark-engine/src/game/core/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
 import { preludeContext } from "@impower/spark-engine/test/harness/compilePrelude";
 import { AudioClock } from "../../src/app/AudioClock";
 import AudioManager from "../../src/app/managers/AudioManager";
