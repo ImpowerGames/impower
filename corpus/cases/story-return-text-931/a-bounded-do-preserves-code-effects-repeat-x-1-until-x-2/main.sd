@@ -1,0 +1,7 @@
+store x = 0
+scene start
+  & do repeat x += 1 until x == 2 end
+  return to the village
+  Value {x}.
+  done
+end

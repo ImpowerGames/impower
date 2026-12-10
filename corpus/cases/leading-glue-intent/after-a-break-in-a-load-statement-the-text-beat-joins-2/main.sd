@@ -1,0 +1,6 @@
+scene start
+  :
+    load overworld
+    > You see a ..
+  .. rusty key.
+end

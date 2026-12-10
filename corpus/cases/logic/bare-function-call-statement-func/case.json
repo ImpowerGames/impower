@@ -1,0 +1,8 @@
+{
+  "area": "logic",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Logic.test.ts",
+    "test": "Logic (ported from inkjs) > bare function-call statement (`& func()`)"
+  }
+}

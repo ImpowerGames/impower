@@ -1,0 +1,11 @@
+store x = 0
+scene start
+& do local identity = function(
+  value
+)
+  return value
+end; x = identity(5) end
+return to the village
+Value {x}.
+done
+end

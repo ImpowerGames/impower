@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   const story: any = ctx.story;
   const runtimeErrors: string[] = [];
@@ -17,8 +17,8 @@ function run(source: string) {
 }
 
 describe("mixed-type operators in story expressions", () => {
-  test("a condition compares values of different types as unequal", () => {
-    const r = run(`store n = 1
+  test("a condition compares values of different types as unequal", (context) => {
+    const r = run(context, `store n = 1
 store s = "1"
 
 scene start
@@ -38,8 +38,8 @@ end`);
     expect(r.lines).toEqual(["unequal", "differ", "same type"]);
   });
 
-  test("an interpolation of a mixed-type equality shows false", () => {
-    const r = run(`store b = true
+  test("an interpolation of a mixed-type equality shows false", (context) => {
+    const r = run(context, `store b = true
 
 scene start
   {b == 1}
@@ -49,8 +49,8 @@ end`);
     expect(r.lines).toEqual(["false", "true"]);
   });
 
-  test("an interpolation of arithmetic on a boolean raises", () => {
-    const r = run(`store b = true
+  test("an interpolation of arithmetic on a boolean raises", (context) => {
+    const r = run(context, `store b = true
 
 scene start
   {b + 1}
@@ -60,8 +60,8 @@ end`);
     );
   });
 
-  test("a condition ordering a number with a string raises", () => {
-    const r = run(`store n = 1
+  test("a condition ordering a number with a string raises", (context) => {
+    const r = run(context, `store n = 1
 store s = "a"
 
 scene start
@@ -74,8 +74,8 @@ end`);
     );
   });
 
-  test("a choice condition with a mixed-type equality hides the choice", () => {
-    const r = run(`store n = 1
+  test("a choice condition with a mixed-type equality hides the choice", (context) => {
+    const r = run(context, `store n = 1
 
 scene start
   choose
@@ -88,8 +88,8 @@ end`);
     expect(r.choices).toEqual(["numeric"]);
   });
 
-  test("a choice condition ordering two booleans raises", () => {
-    const r = run(`store b = true
+  test("a choice condition ordering two booleans raises", (context) => {
+    const r = run(context, `store b = true
 
 scene start
   choose

@@ -1,0 +1,8 @@
+{
+  "area": "nested-block-diagnostics",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/NestedBlockDiagnostics.test.ts",
+    "test": "an empty divert as the last arm of a braced inline alternator > written `-> end`, the arm outputs nothing when it runs"
+  }
+}

@@ -1,0 +1,10 @@
+store a = "Hello"
+store b = "World"
+store greeting = a .. ", " .. b .. "!"
+scene start
+  -> main
+end
+scene main
+  {greeting}
+  done
+end

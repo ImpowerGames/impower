@@ -1,0 +1,9 @@
+scene start
+  -> s.world
+end
+scene s
+  branch world
+    Nested.
+    fin
+  end
+end

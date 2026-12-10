@@ -1,9 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource as makeRecordedStory, type RecordingContext } from "./runtimeRecordingHarness";
 import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
 
 function straight(source: string): { output: string; errors: string[] } {
   const { story, errorMessages } = makeRuntimeStoryFromSource(source);
+  const errors = [...errorMessages];
+  story.onError = (m: string) => errors.push(m);
+  const output = story.ContinueMaximally();
+  return { output, errors };
+}
+
+function straightRecorded(context: RecordingContext, source: string): { output: string; errors: string[] } {
+  const { story, errorMessages } = makeRecordedStory(source, context);
   const errors = [...errorMessages];
   story.onError = (m: string) => errors.push(m);
   const output = story.ContinueMaximally();
@@ -263,7 +272,7 @@ end
     expect(errors).toEqual([]);
   });
 
-  test("a `<-` thread's own local does not close the cell its parent thread still binds", () => {
+  test("a `<-` thread's own local does not close the cell its parent thread still binds", (context) => {
     const source = `scene start
   & local x = 1
   & local get = function() return x end
@@ -277,7 +286,7 @@ scene side
   done
 end
 `;
-    const run = straight(source);
+    const run = straightRecorded(context, source);
     expect(run.errors).toEqual([]);
     expect(run.output).toBe("Result 5.\n");
   });

@@ -1,0 +1,8 @@
+{
+  "area": "luau-reading-agreement",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauReadingAgreement.test.ts",
+    "test": "a return list continued on the next line > returns every value, as Luau reads it"
+  }
+}

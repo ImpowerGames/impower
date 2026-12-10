@@ -1,0 +1,7 @@
+const X = 5
+function run()
+  return X
+end
+scene start
+  Go {run()}.
+end

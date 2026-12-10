@@ -1,0 +1,11 @@
+store t = { 5 }
+
+scene start
+  {next(t)}
+  -> next
+end
+
+scene next
+  Next.
+  fin
+end

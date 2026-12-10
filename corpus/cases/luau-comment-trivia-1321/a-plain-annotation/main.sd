@@ -1,0 +1,4 @@
+scene start
+  local w: --[[c]] number = 5
+  Value {w}.
+end

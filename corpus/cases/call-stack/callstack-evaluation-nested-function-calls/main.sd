@@ -1,0 +1,16 @@
+scene start
+  {six() + two()}
+  done
+end
+
+function two()
+  return 2
+end
+
+function four()
+  return two() + two()
+end
+
+function six()
+  return four() + two()
+end

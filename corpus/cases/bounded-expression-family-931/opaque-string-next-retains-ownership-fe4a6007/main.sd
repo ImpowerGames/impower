@@ -1,0 +1,8 @@
+store x = ""
+scene start
+& do x = [[é😀
+next]] end
+return to the village
+Value {x}.
+done
+end

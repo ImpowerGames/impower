@@ -1,0 +1,8 @@
+{
+  "area": "trailing-tag-beat",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingTagBeat.test.ts",
+    "test": "a tag written after a line's text > is the beat's own, not the next beat's, when it touches the text"
+  }
+}

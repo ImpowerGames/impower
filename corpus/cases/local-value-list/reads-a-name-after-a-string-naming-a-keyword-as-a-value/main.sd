@@ -1,0 +1,8 @@
+function f()
+  local x = 5
+  local k, b = "store", x
+  return k .. b
+end
+scene start
+  Value {f()}.
+end

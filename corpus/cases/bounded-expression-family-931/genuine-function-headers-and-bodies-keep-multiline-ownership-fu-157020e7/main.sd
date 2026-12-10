@@ -1,0 +1,12 @@
+scene start
+Value {f(5)}.
+return to the village
+end
+function f(value)
+  local identity = function(
+    n
+  )
+    return n
+  end
+  return identity(value)
+end

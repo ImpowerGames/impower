@@ -1,0 +1,10 @@
+function f(c)
+  local a, g = 1,
+if c
+then 2
+else 3
+  return g
+end
+scene start
+  Value {f(true)}{f(false)}.
+end

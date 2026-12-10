@@ -1,0 +1,7 @@
+function f()
+  local INCLUDE = 1
+  return INCLUDE
+end
+scene start
+  Go {f()}.
+end

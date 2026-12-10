@@ -1,0 +1,5 @@
+scene start
+  if false then
+    {"beep"}
+  end
+end

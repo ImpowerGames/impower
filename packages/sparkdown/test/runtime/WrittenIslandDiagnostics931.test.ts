@@ -3,7 +3,7 @@ import { testCompiler } from "../engineUnderTest";
 import { parseOfficialTree } from "../compiler/officialAstTestUtils";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const syntaxErrorCode = "SyntaxError";
 const message = (d: { message: unknown }) => typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
@@ -68,8 +68,8 @@ describe("written island syntax diagnostics own authored tokens", () => {
     expect(errors.find(d => message(d) === native.message)!.range.start).toEqual({ line: native.location.begin.line + 1, character: native.location.begin.column });
   });
 
-  test("closed semicolon expression and genuine following function execute", () => {
-    const ctx = makeRuntimeStoryFromSource("store x = 0\nscene start\n& local n = 1; x = math.abs(2)\nThe village waits.\nValue {x} and {f()}.\ndone\nend\nfunction f()\n return 5\nend\n");
+  test("closed semicolon expression and genuine following function execute", (context) => {
+    const ctx = makeRuntimeStoryFromSource("store x = 0\nscene start\n& local n = 1; x = math.abs(2)\nThe village waits.\nValue {x} and {f()}.\ndone\nend\nfunction f()\n return 5\nend\n", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("The village waits.\nValue 2 and 5.\n");
   });
@@ -122,9 +122,9 @@ describe("written island syntax diagnostics own authored tokens", () => {
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
 
-  test("semicolon-separated marked statements preserve their effects and following prose", async () => {
+  test("semicolon-separated marked statements preserve their effects and following prose", async (context) => {
     const source = "store x = 0\nscene start\n& local voice = { say = function(self) return 5 end }; x = voice:say()\nThe village waits.\nValue {x}.\ndone\nend\n";
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("The village waits.\nValue 5.\n");
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
@@ -177,11 +177,11 @@ describe("written island syntax diagnostics own authored tokens", () => {
     expect(published[0]!.range.end).toEqual({ line: 0, character: native[0]!.location.end.column });
   });
 
-  test.each([[true, 1], [false, 5]])("else if remains a valid nested if with outer condition %s", (condition, value) => {
+  test.for([[true, 1], [false, 5]])("else if remains a valid nested if with outer condition %s", ([condition, value], context) => {
     const body = `do if ${condition} then x = 1 else if true then x = 5 end end end`;
     expect(parseOfficialTree(`  ${body}`).errors).toEqual([]);
     const source = `store x = 0\nscene start\n& ${body}\nThe village waits.\nValue {x}.\ndone\nend\n`;
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(`The village waits.\nValue ${value}.\n`);
   });

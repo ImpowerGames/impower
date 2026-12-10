@@ -1,0 +1,8 @@
+{
+  "area": "trailing-comma-value-list",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingCommaValueList.test.ts",
+    "test": "Luau code: a declaration comma before a token that cannot begin a value > a negative value still begins a value"
+  }
+}

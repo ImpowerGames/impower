@@ -1,0 +1,5 @@
+function run() return string.contains("abc", "b") end
+
+scene start
+  Got {run()}.
+end

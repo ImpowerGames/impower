@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { collectDiagnostics, makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   const text = ctx.story.Continue();
@@ -13,7 +13,7 @@ const local = (declaration: string, body: string) =>
   `function f()\n${declaration}\n  ${body}\nend\nscene start\n  Value {f()}.\nend\n`;
 
 describe("Luau code: a declaration list continues after a trailing comma", () => {
-  test.each([
+  test.for([
     ["next line", "  local a, g = 1,\n    2", "return g", "Value 2.\n"],
     ["after a comment", "  local a, g = 1, -- note\n    2", "return g", "Value 2.\n"],
     ["earlier slot untouched", "  local a, g = 1,\n    2", "return a", "Value 1.\n"],
@@ -114,35 +114,35 @@ describe("Luau code: a declaration list continues after a trailing comma", () =>
       "",
       "Value 5.\n",
     ],
-  ])("local: %s", (_name, declaration, body, expected) => {
-    const { errors, text } = run(local(declaration, body));
+  ] as const)("local: %s", ([_name, declaration, body, expected], context) => {
+    const { errors, text } = run(context, local(declaration, body));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test.each([
+  test.for([
     ["on the same line", "function f(...)\n  local a, b = 0, ...\n  return b\nend\n"],
     ["on the next line", "function f(...)\n  local a, b = 0,\n    ...\n  return b\nend\n"],
-  ])("a vararg value %s", (_name, fn) => {
-    const { errors, text } = run(
+  ] as const)("a vararg value %s", ([_name, fn], context) => {
+    const { errors, text } = run(context,
       `${fn}scene start\n  Value {f(7, 8)}.\nend\n`,
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Value 7.\n");
   });
 
-  test.each([
+  test.for([
     ["indented", "    "],
     ["unindented", ""],
-  ])("an if expression on the lines after the comma, %s", (_name, indent) => {
-    const { errors, text } = run(
+  ] as const)("an if expression on the lines after the comma, %s", ([_name, indent], context) => {
+    const { errors, text } = run(context,
       `function f(c)\n  local a, g = 1,\n${indent}if c\n${indent}then 2\n${indent}else 3\n  return g\nend\nscene start\n  Value {f(true)}{f(false)}.\nend\n`,
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Value 23.\n");
   });
 
-  test.each([
+  test.for([
     [
       "its clauses indented",
       "  local a, g = 1,\nif c\n  then 2\n  else 3",
@@ -161,24 +161,24 @@ describe("Luau code: a declaration list continues after a trailing comma", () =>
       "return g * 10 + h",
       "Value 24.\n",
     ],
-  ])("an unindented if expression after the comma: %s", (_name, declaration, body, expected) => {
-    const { errors, text } = run(
+  ] as const)("an unindented if expression after the comma: %s", ([_name, declaration, body, expected], context) => {
+    const { errors, text } = run(context,
       `function f(c)\n${declaration}\n  ${body}\nend\nscene start\n  Value {f(true)}.\nend\n`,
     );
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test("an unindented if after a type annotation stays an if statement", () => {
-    const { errors, text } = run(
+  test("an unindented if after a type annotation stays an if statement", (context) => {
+    const { errors, text } = run(context,
       "function f(c)\n  local v: number\nif c then\n  v = 1\nend\n  return v\nend\nscene start\n  Value {f(true)}.\nend\n",
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Value 1.\n");
   });
 
-  test("a statement after a complete list stays its own statement", () => {
-    const { errors, text } = run(local("  local a, g = 1, 2\n  g = 3", "return g"));
+  test("a statement after a complete list stays its own statement", (context) => {
+    const { errors, text } = run(context, local("  local a, g = 1, 2\n  g = 3", "return g"));
     expect(errors).toEqual([]);
     expect(text).toBe("Value 3.\n");
   });
@@ -328,18 +328,18 @@ describe("narrative body: the declaration ends at its line", () => {
     expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
   });
 
-  test.each([
+  test.for([
     ["store", "store function f()\n  return 7\nend\nscene start\n  Value {f()}.\nend\n"],
     ["const", "const function f()\n  return 7\nend\nscene start\n  Value {f()}.\nend\n"],
     ["local in a scene", "scene start\n  local function f()\n    return 7\n  end\n  Value {f()}.\nend\n"],
-  ])("a %s function is a function, not a declaration", (_name, source) => {
-    const { errors, text } = run(source);
+  ] as const)("a %s function is a function, not a declaration", ([_name, source], context) => {
+    const { errors, text } = run(context, source);
     expect(errors).toEqual([]);
     expect(text).toBe("Value 7.\n");
   });
 
-  test("a keyword can name a define property", () => {
-    const { errors, text } = run("define cfg with\n  repeat = 3\nend\nscene start\n  Value {cfg.repeat}.\nend\n");
+  test("a keyword can name a define property", (context) => {
+    const { errors, text } = run(context, "define cfg with\n  repeat = 3\nend\nscene start\n  Value {cfg.repeat}.\nend\n");
     expect(errors).toEqual([]);
     expect(text).toBe("Value 3.\n");
   });
@@ -377,11 +377,11 @@ describe("Luau code: a declaration comma before a token that cannot begin a valu
     expect(errorMessages).toEqual([missingValue(got)]);
   });
 
-  test.each([
+  test.for([
     ["a negative value", "  local a, g = 1,\n    -2", "Value -2.\n"],
     ["a length", "  local t = { 1, 2 }\n  local a, g = 1,\n    #t", "Value 2.\n"],
-  ])("%s still begins a value", (_name, declaration, expected) => {
-    const { errors, text } = run(local(declaration, "return g"));
+  ] as const)("%s still begins a value", ([_name, declaration, expected], context) => {
+    const { errors, text } = run(context, local(declaration, "return g"));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });

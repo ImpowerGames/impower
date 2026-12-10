@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import {
   makeRuntimeStoryFromFile,
-  makeRuntimeStoryFromSource,
-} from "./runtimeTestHarness";
+  makeRuntimeStoryFromSource, type RecordingContext,
+} from "./runtimeRecordingHarness";
 
 describe("Builtin methods (strings)", () => {
-  test("string method set", () => {
-    const ctx = makeRuntimeStoryFromFile("methods", "string-methods");
+  test("string method set", (context) => {
+    const ctx = makeRuntimeStoryFromFile("methods", "string-methods", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       [
@@ -35,8 +35,8 @@ describe("Builtin methods (strings)", () => {
 });
 
 describe("Chained method calls", () => {
-  test("multi-level method chains return values flow correctly", () => {
-    const ctx = makeRuntimeStoryFromFile("methods", "chained");
+  test("multi-level method chains return values flow correctly", (context) => {
+    const ctx = makeRuntimeStoryFromFile("methods", "chained", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       [
@@ -52,8 +52,8 @@ describe("Chained method calls", () => {
 });
 
 describe("Builtin methods (tables)", () => {
-  test("table method set", () => {
-    const ctx = makeRuntimeStoryFromFile("methods", "table-methods");
+  test("table method set", (context) => {
+    const ctx = makeRuntimeStoryFromFile("methods", "table-methods", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       [
@@ -71,8 +71,8 @@ describe("Builtin methods (tables)", () => {
     );
   });
 
-  test("min / max / random — comparison-based and probabilistic picks", () => {
-    const ctx = makeRuntimeStoryFromFile("methods", "min-max-random");
+  test("min / max / random — comparison-based and probabilistic picks", (context) => {
+    const ctx = makeRuntimeStoryFromFile("methods", "min-max-random", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       [
@@ -88,11 +88,11 @@ describe("Builtin methods (tables)", () => {
     );
   });
 
-  test(":random() returns an element from the array portion", () => {
+  test(":random() returns an element from the array portion", (context) => {
     const src = `store t = {10, 20, 30, 40, 50}\nscene start\n  {t:random()}\nend\n`;
     const valid = new Set([10, 20, 30, 40, 50]);
     for (let i = 0; i < 50; i++) {
-      const ctx = makeRuntimeStoryFromSource(src);
+      const ctx = makeRuntimeStoryFromSource(src, context);
       expect(ctx.errorMessages).toEqual([]);
       const output = ctx.story.ContinueMaximally().trim();
       const picked = parseInt(output, 10);
@@ -100,8 +100,8 @@ describe("Builtin methods (tables)", () => {
     }
   });
 
-  test("set operations (union / intersection / difference / some / every)", () => {
-    const ctx = makeRuntimeStoryFromFile("methods", "set-ops");
+  test("set operations (union / intersection / difference / some / every)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("methods", "set-ops", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       [
@@ -119,26 +119,26 @@ describe("Builtin methods (tables)", () => {
 });
 
 describe("String library methods (I-856)", () => {
-  const run = (expr: string) => {
+  const run = (context: RecordingContext, expr: string) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function run() return ${expr} end\n\nscene start\n  Got {run()}.\nend\n`,
+      `function run() return ${expr} end\n\nscene start\n  Got {run()}.\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     return ctx.story.ContinueMaximally();
   };
 
-  test.each([
+  test.for([
     [`("abc"):byte(1, 2)`, `string.byte("abc", 1, 2)`],
     [`("%d-%s"):format(5, "x")`, `string.format("%d-%s", 5, "x")`],
     [`("abc"):contains("b")`, `string.contains("abc", "b")`],
     [`("i4"):packsize()`, `string.packsize("i4")`],
     [`("i4"):pack(1):len()`, `string.pack("i4", 1):len()`],
     [`("i4"):unpack("abcd")`, `string.unpack("i4", "abcd")`],
-  ])("%s gives what %s gives", (method, library) => {
-    expect(run(method)).toBe(run(library));
+  ] as const)("%s gives what %s gives", ([method, library], context) => {
+    expect(run(context, method)).toBe(run(context, library));
   });
 
-  test("method forms give the library values", () => {
+  test("method forms give the library values", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       [
         `function words()`,
@@ -153,13 +153,13 @@ describe("String library methods (I-856)", () => {
         `  {a} {b} {("%d-%s"):format(5, "x")} {("abc"):contains("b")} {("i4"):packsize()} {words()}`,
         `end`,
         ``,
-      ].join("\n"),
+      ].join("\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("97 98 5-x true 4 a,b\n");
   });
 
-  test("a string's member is its string library function", () => {
+  test("a string's member is its string library function", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       [
         `scene start`,
@@ -167,7 +167,7 @@ describe("String library methods (I-856)", () => {
         `  {s:byte(1)} {s.byte(s, 2)} {type(s.byte)} {type(("x").format)} {type(s.nope)}`,
         `end`,
         ``,
-      ].join("\n"),
+      ].join("\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
@@ -175,7 +175,7 @@ describe("String library methods (I-856)", () => {
     );
   });
 
-  test("a table receiver calls its own field of the same name", () => {
+  test("a table receiver calls its own field of the same name", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       [
         `store t = {}`,
@@ -186,7 +186,7 @@ describe("String library methods (I-856)", () => {
         `  {t:format("f")} / {t:byte()}`,
         `end`,
         ``,
-      ].join("\n"),
+      ].join("\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("own f / own byte\n");

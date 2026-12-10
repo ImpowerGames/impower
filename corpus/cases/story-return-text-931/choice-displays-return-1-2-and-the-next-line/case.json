@@ -1,0 +1,8 @@
+{
+  "area": "story-return-text-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryReturnText931.test.ts",
+    "test": "unmarked return in story scope is ordinary displayed text > choice displays return 1, 2 and the next line"
+  }
+}

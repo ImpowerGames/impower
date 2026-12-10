@@ -1,0 +1,8 @@
+function f()
+  return (
+    branch or true
+  )
+end
+scene start
+  Value {f()}.
+end

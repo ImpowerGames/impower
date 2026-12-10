@@ -1,0 +1,10 @@
+function f()
+  local n = 0
+  for _, define in ipairs({1, 2}) do
+    n = n + define
+  end
+  return n
+end
+scene start
+  Go {f()}.
+end

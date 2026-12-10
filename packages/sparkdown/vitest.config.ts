@@ -7,6 +7,7 @@ export default defineConfig({
   test: {
     sequence: durationShards(),
     include: ["test/**/*.{test,spec}.{ts,tsx}"],
+    setupFiles: ["test/corpus/recordingSetup.ts"],
     exclude: [
       "**/node_modules/**",
       "**/dist/**",

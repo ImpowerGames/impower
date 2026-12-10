@@ -1,0 +1,8 @@
+{
+  "area": "builtin-name-scene-targets",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BuiltinNameSceneTargets.test.ts",
+    "test": "diverts captured by a builtin global > an assignment to the builtin's name in another scene is a warning, and the story runs"
+  }
+}

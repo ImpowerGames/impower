@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeRecordingHarness";
 
 const CHOICE_MARK = "must appear inside a `choose ... end` block";
 const EMPTY_DIVERT = "Empty diverts (->) are only valid on choices";
@@ -64,18 +64,18 @@ describe("diagnostics from statements inside nested blocks", () => {
     expect(diagnosticLines(scene(IN_IF), CHOICE_MARK)).toEqual([3]);
   });
 
-  test("a choice inside choose inside an if block reports no choice-mark error", () => {
+  test("a choice inside choose inside an if block reports no choice-mark error", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      scene("  if n == 0 then\n    choose\n      * [Pick]\n        Picked.\n    end\n  end"),
+      scene("  if n == 0 then\n    choose\n      * [Pick]\n        Picked.\n    end\n  end"), context,
     );
     expect(count(ctx.errorMessages, CHOICE_MARK)).toBe(0);
   });
 
-  test.each([
+  test.for([
     ["directly in the scene", "  ->"],
     ["inside an if block", "  if n == 0 then\n    ->\n  end"],
-  ])("an empty divert %s reports its warning once", (_, body) => {
-    const ctx = makeRuntimeStoryFromSource(scene(body));
+  ] as const)("an empty divert %s reports its warning once", ([_, body], context) => {
+    const ctx = makeRuntimeStoryFromSource(scene(body), context);
     expect(count(ctx.warningMessages, EMPTY_DIVERT)).toBe(1);
   });
 
@@ -95,8 +95,8 @@ const NESTED_EMPTY_DIVERTS: [string, string, number][] = [
 ];
 
 describe("diagnostics from statements inside alternator arms and choose blocks", () => {
-  test.each(NESTED_EMPTY_DIVERTS)("an empty divert %s reports its warning once", (_, body) => {
-    const ctx = makeRuntimeStoryFromSource(scene(body));
+  test.for(NESTED_EMPTY_DIVERTS)("an empty divert %s reports its warning once", ([_, body], context) => {
+    const ctx = makeRuntimeStoryFromSource(scene(body), context);
     expect(count(ctx.warningMessages, EMPTY_DIVERT)).toBe(1);
   });
 
@@ -117,16 +117,16 @@ describe("an empty divert as an arm of a braced inline alternator", () => {
     ]);
   });
 
-  test("the arm outputs nothing, and the next visit takes the next arm", () => {
+  test("the arm outputs nothing, and the next visit takes the next arm", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `store n = 0\nscene start\n  n = n + 1\n${BRACED}\n  if n < 2 then\n    -> start\n  end\n  fin\nend\n`,
+      `store n = 0\nscene start\n  n = n + 1\n${BRACED}\n  if n < 2 then\n    -> start\n  end\n  fin\nend\n`, context,
     );
     expect(runToEnd(ctx.story)).toBe("Two tail\nTwo b tail\n");
   });
 
-  test("an arm with a target still diverts and reports no warning", () => {
+  test("an arm with a target still diverts and reports no warning", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `store n = 0\nscene start\n  Two {queue | -> t | "b" end} tail\n  Done.\n  fin\nend\n\nscene t\n  Target.\n  fin\nend\n`,
+      `store n = 0\nscene start\n  Two {queue | -> t | "b" end} tail\n  Done.\n  fin\nend\n\nscene t\n  Target.\n  fin\nend\n`, context,
     );
     expect(count(ctx.warningMessages, EMPTY_DIVERT)).toBe(0);
     expect(runToEnd(ctx.story)).toBe("Two Target.\n");
@@ -148,40 +148,40 @@ describe("an empty divert as the last arm of a braced inline alternator", () => 
     expect(diagnosticSpans(source, EMPTY_DIVERT)).toEqual([{ line: 2, from: 21, to: 23 }]);
   });
 
-  test.each([
+  test.for([
     ["-> end", '  Two {queue | "a" | -> end} tail'],
     ["->end", '  Two {queue | "a" | ->end} tail'],
-  ])("written `%s`, the arm outputs nothing when it runs", (_, line) => {
-    const ctx = makeRuntimeStoryFromSource(visitTwice(line));
+  ] as const)("written `%s`, the arm outputs nothing when it runs", ([_, line], context) => {
+    const ctx = makeRuntimeStoryFromSource(visitTwice(line), context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("Two a tail\nTwo tail\n");
   });
 
-  test("a last arm with a target still diverts and reports no warning", () => {
-    const ctx = makeRuntimeStoryFromSource(visitTwice('  Two {queue | "a" | -> t end} tail'));
+  test("a last arm with a target still diverts and reports no warning", (context) => {
+    const ctx = makeRuntimeStoryFromSource(visitTwice('  Two {queue | "a" | -> t end} tail'), context);
     expect(count(ctx.warningMessages, EMPTY_DIVERT)).toBe(0);
     expect(runToEnd(ctx.story)).toBe("Two a tail\nTwo Target.\n");
   });
 
-  test("a target whose name begins with a keyword still diverts", () => {
+  test("a target whose name begins with a keyword still diverts", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  Two {queue | -> end-game end} tail\n  fin\nend\n\nscene end-game\n  Over.\n  fin\nend\n`,
+      `scene start\n  Two {queue | -> end-game end} tail\n  fin\nend\n\nscene end-game\n  Over.\n  fin\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("Two Over.\n");
   });
 
-  test("a divert-target value compared in an if condition still parses", () => {
+  test("a divert-target value compared in an if condition still parses", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `store x = -> t\nscene start\n  if x == -> t then\n    Same.\n  end\n  fin\nend\n${T}`,
+      `store x = -> t\nscene start\n  if x == -> t then\n    Same.\n  end\n  fin\nend\n${T}`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("Same.\n");
   });
 
-  test.each(["then", "end"])("a divert-target value may name a label called %s", (label) => {
+  test.for(["then", "end"])("a divert-target value may name a label called %s", (label, context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  choose\n    + (${label}) Pick\n  then\n    {count.turns(-> ${label})} turns\n    fin\n  end\nend\n`,
+      `scene start\n  choose\n    + (${label}) Pick\n  then\n    {count.turns(-> ${label})} turns\n    fin\n  end\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.ContinueMaximally();
@@ -189,9 +189,9 @@ describe("an empty divert as the last arm of a braced inline alternator", () => 
     expect(ctx.story.ContinueMaximally()).toBe("Pick\n0 turns\n");
   });
 
-  test("a table value may hold a divert target to a label called end", () => {
+  test("a table value may hold a divert target to a label called end", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  choose\n    + (end) Pick\n  then\n    local targets = { -> end }\n    if targets[1] == -> end then\n      Same.\n    end\n    fin\n  end\nend\n`,
+      `scene start\n  choose\n    + (end) Pick\n  then\n    local targets = { -> end }\n    if targets[1] == -> end then\n      Same.\n    end\n    fin\n  end\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.ContinueMaximally();

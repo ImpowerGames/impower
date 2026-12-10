@@ -1,0 +1,6 @@
+scene start
+  @hud: A ..
+  queue
+    | .. B > C
+  end
+end

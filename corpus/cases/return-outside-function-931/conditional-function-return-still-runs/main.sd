@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  if true then
+    return 5
+  end
+  return 6
+end

@@ -1,0 +1,8 @@
+scene start
+  -> b
+branch b
+  Before.
+  return 1, 2
+  After.
+end
+end

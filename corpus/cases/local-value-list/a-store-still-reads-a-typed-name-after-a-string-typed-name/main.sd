@@ -1,0 +1,4 @@
+store a: "p" | "q", b: number = "p", 5
+scene start
+  Value {a} {b}.
+end

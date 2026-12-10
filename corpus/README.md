@@ -12,14 +12,15 @@ corpus/
   schema/                      the JSON Schema of each kind of file, and value.schema.json, the values they share
   cases/<area>/<name>/         one case
   exemptions/<area>.jsonl      the cases of an area that the TypeScript VM does not pass
+  unrecorded.jsonl             the tests of the covered folders that have no case, and why
   build/                       packed programs, written by the pack step and not checked in
 ```
 
 An area groups cases about one subject, and a case's name says what it shows. Both are lowercase words and numbers joined by hyphens. A case is named everywhere by `<area>/<name>`. `cases/`, its areas and its cases hold only plain folders and files: a reader refuses a link or junction anywhere under `cases/`, and the harness refuses to write through one.
 
-Every file of a case, every exemption list and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. `expected.jsonl` and each exemption list also end their last line with a line feed. The `.bin` files under `build/` are bytes.
+Every file of a case, every exemption list, `unrecorded.jsonl` and every JSON file under `build/` is UTF-8 text with no byte order mark, whose lines are separated by line feeds alone, with no carriage return anywhere. `expected.jsonl`, each exemption list and `unrecorded.jsonl` also end their last line with a line feed. The `.bin` files under `build/` are bytes.
 
-The format's own JSON files are `case.json`, `steps.json`, `expected.jsonl`, the exemption lists, the positions files and the `update-<n>.json` files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A project file is the story's own text, so only the text rules above apply to it, even when its name ends in `.json`. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
+The format's own JSON files are `case.json`, `steps.json`, `expected.jsonl`, the exemption lists, `unrecorded.jsonl`, the positions files and the `update-<n>.json` files. In them, no object writes the same key twice, and every string and key holds well-formed text, with no lone UTF-16 surrogate written as an escape. A project file is the story's own text, so only the text rules above apply to it, even when its name ends in `.json`. A reader takes every number as the IEEE double nearest to its numeral, and checks a field that must be a whole number against that double, so a numeral too long for a double reads as its rounded value.
 
 ## A case
 
@@ -236,7 +237,7 @@ A case is listed at most once, and only a case the corpus holds is listed. Every
 
 ## Recording a case
 
-Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, `makeRuntimeStoryFromFile(feature, name, context)`, and in recording mode the harness writes the steps the test made and the records the surface returned:
+Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`; a test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
 
 ```sh
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
@@ -246,15 +247,37 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - Before it writes a case, the harness reads the case back from the files it is about to write and replays it, so a written case has replayed with the records it holds.
 - A test that makes a story and never plays it writes no case.
 - A story with a step that ran while the test that made it was not the test vitest was running, its hooks included, is not recorded. So a story another test plays after its own test has finished is not recorded.
-- The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
-- The harness only creates cases. It refuses to write a case whose folder already exists, whatever is there, a link or junction included, and reports the refusal. To record a case again, delete its folder and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
+- The area is the test file's name and the case's name is the test's title, both lowered and joined by hyphens. A name longer than 72 characters is cut and ends in a hash of the whole title. Where two tests of the file that both record a case would take the same name, each takes that name cut the same way, ending in a hash of the test's full name instead: its suites' titles and its own, joined by ` > `. The stories a test played are numbered in the order the test made them, counting only those it played: the second takes the name with `-2` after it, and so on.
+- The harness only creates cases. It writes no case for a test the corpus already holds cases from, whatever names they took, and it refuses to write a case whose folder already exists, whatever is there, a link or junction included; it reports either refusal. To record a test again, delete its cases and run the recording again. The harness writes `case.json` last, so a write that fails part way leaves a folder without it, which a reader refuses and which is deleted the same way.
 - A test may also drive the surface step by step: `perform(step)` plays any step and returns its record, `edit(files)` applies an edit to the project as a `setProgram` step, and `store(name, save)` keeps a save's text as a stored save of the case for a later step to load. `packages/sparkdown/test/memory/memoryRecordingHarness.ts` makes such a story from a test's source.
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
+- When one story a test played cannot be recorded, the test's other stories are not recorded either, so a test is recorded whole or not at all. The harness judges every story of a file, the check of a Luau-layer story against the official VM included, before it writes any case.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
 - A test whose story read the clock or the time zone, or printed a table's identity, during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
 - The harness decides whether a test and its story can be recorded before the case takes its name, so a story that is not recorded never keeps another test from its name.
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.
+
+## Tests with no case
+
+The tests of a covered folder, `packages/sparkdown/test/runtime/`, each have a case or a line in `unrecorded.jsonl`, and never both. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
+
+- a test that passed played no story through the recording harness, or played one that cannot be recorded, and has no line;
+- a test that passed and records its stories has more or fewer cases recorded from it than the stories it played; the cases are counted by the test their `recordedFrom` names, whatever names they took, so a run of some of a file's tests, or one in which another test failed, judges each test the same way;
+- a test that is recorded also has a line;
+- a line names a test the file does not hold;
+- a case recorded from the file names a test the file does not hold, or a test that passed and records no case now.
+
+A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case, so when it passes it needs a line. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. Through its shared recording the harness records the story-layer stories made in a covered folder, and a covered test that records a story of another layer passes its own `CaseRecorder`. Outside the covered folders, the shared recording records every story made in a recording run, as `packages/sparkdown/test/memory/memoryRecordingHarness.ts`'s stories are. The runtime tests' own harness records only from the runtime folder, so the packed-program runs of `packages/sparkdown/test/program/packedRuntimeFixtures.*.test.ts`, which play those tests again, record nothing. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
+
+Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test:
+
+| Field | Holds |
+| --- | --- |
+| `file` | the test file's path in the repository |
+| `test` | the test's full name: its suites' titles and its own, joined by ` > ` |
+| `reason` | what keeps the test from a case: the VM internals it reads, or what the format cannot carry |
+| `fate` | what becomes of the test |
 
 ## Cases of the Luau layer
 
@@ -262,7 +285,7 @@ A case of the `"luau"` layer states what Luau does, so its records come from the
 
 The area `luau-upstream` holds the upstream Luau conformance files vendored under `packages/sparkdown/test/luau-conformance/upstream/conformance/`. Each file is a case named after it, or a skip in `UPSTREAM_SKIPS` of `upstreamCorpus.ts` that names the Luau feature Sparkdown has no form of; a skipped file has no case. A case's `main.sd` declares `store result = conformance_result()`, and `conformance_result` returns what `pcall` of the file's text, as one function's body, returns after the status. Its steps are `createVm` and `global` of `result`, and it expects `"OK"`, the value each file returns when Luau runs it to its end. The file's text is the vendored file with the patches of `upstreamPatches.ts`, each of which rewrites syntax Sparkdown has no form of into syntax it reads the same way, and with every byte that is not part of well-formed UTF-8 written as a `\xNN` escape. `UpstreamConformance.test.ts` checks that each case's files are exactly the ones the vendored file gives and that the official VM runs each patched file to its end and returns `"OK"`; in recording mode it writes the case of each file that has none. A file the TypeScript VM does not return `"OK"` for is on `exemptions/luau-upstream.jsonl`, first differing at step 2, field `value`.
 
-A test records a story of the Luau layer by passing `"luau"` to `recordedStory` of `packages/sparkdown/test/corpus/recordedStory.ts`. When that story is a plain Luau snippet, a single `main.sd` that wraps the snippet the way `conformanceTestHarness.ts` does, with no edits, it is checked against the official VM before its case is written. The snippet's printed lines, whether it ran to its end and the message of the error it raised, without the chunk name and line before it, are compared with what the TypeScript VM's records hold:
+A test outside the covered folders records a story of the Luau layer by passing `"luau"` to `recordedStory` of `packages/sparkdown/test/corpus/recordedStory.ts`, in a recording run; a test may pass its own `CaseRecorder` with an oracle instead. When that story is a plain Luau snippet, a single `main.sd` that wraps the snippet the way `conformanceTestHarness.ts` does, with no edits, it is checked against the official VM before its case is written. The snippet's printed lines, whether it ran to its end and the message of the error it raised, without the chunk name and line before it, are compared with what the TypeScript VM's records hold:
 
 - Where they agree, the case is written as recorded.
 - Where only the text differs, the case is written with Luau's text in place of the TypeScript VM's, and the case goes on its area's exemption list at the first step and field where the TypeScript VM now differs. The exemption's ticket is the one `SPARKDOWN_CORPUS_LUAU_TICKET` names, written `I-<number>`; without it, or when the exemption the case needs cannot be listed (a ticket not written `I-<number>`, or a line the list already holds for the case), the case is not recorded and nothing is written, and the report gives the difference. A printed line holding a line feed counts as the one line its print wrote.

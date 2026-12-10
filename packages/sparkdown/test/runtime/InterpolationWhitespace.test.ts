@@ -1,18 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "./runtimeRecordingHarness";
 
-const render = (source: string): string => {
-  const ctx = makeRuntimeStoryFromSource(source);
+const render = (context: RecordingContext, source: string): string => {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   ctx.story.collapseWhitespace = false;
   return runToEnd(ctx.story);
 };
 
 describe("whitespace around `{...}` interpolation in display bodies", () => {
-  test("a space after an interpolation survives in dialogue", () => {
+  test("a space after an interpolation survives in dialogue", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -22,9 +22,9 @@ end
     ).toBe("The limit is 5 tonight.\n");
   });
 
-  test("a space after an interpolation survives in an action block", () => {
+  test("a space after an interpolation survives in an action block", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   $:
@@ -34,9 +34,9 @@ end
     ).toBe("The limit is 5 tonight.\n");
   });
 
-  test("an interpolation opening the line keeps the space after it", () => {
+  test("an interpolation opening the line keeps the space after it", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -46,9 +46,9 @@ end
     ).toBe("5 is the limit.\n");
   });
 
-  test("several interpolations on one line each keep their spacing", () => {
+  test("several interpolations on one line each keep their spacing", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -58,9 +58,9 @@ end
     ).toBe("a 5 b 5 c\n");
   });
 
-  test("a run of spaces after an interpolation survives whole", () => {
+  test("a run of spaces after an interpolation survives whole", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -70,9 +70,9 @@ end
     ).toBe("The limit is 5  tonight.\n");
   });
 
-  test("an expression interpolation keeps the space after it", () => {
+  test("an expression interpolation keeps the space after it", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -82,9 +82,9 @@ end
     ).toBe("The limit is 6 tonight.\n");
   });
 
-  test("a string-valued interpolation keeps the space after it", () => {
+  test("a string-valued interpolation keeps the space after it", (context) => {
     expect(
-      render(`const N = "Bo"
+      render(context, `const N = "Bo"
 
 scene start
   ALICE:
@@ -94,8 +94,8 @@ end
     ).toBe("Hello Bo there.\n");
   });
 
-  test("a segment spanning two lines keeps line one's spacing and strips line two's indent", () => {
-    const interpolated = render(`const LIMIT = 5
+  test("a segment spanning two lines keeps line one's spacing and strips line two's indent", (context) => {
+    const interpolated = render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -103,7 +103,7 @@ scene start
     and it holds all night.
 end
 `);
-    const literal = render(`scene start
+    const literal = render(context, `scene start
   ALICE:
     The limit is 5 tonight
     and it holds all night.
@@ -114,9 +114,9 @@ end
     expect(interpolated).not.toContain("  and it holds");
   });
 
-  test("text after an inline-glued alternator keeps its leading space", () => {
+  test("text after an inline-glued alternator keeps its leading space", (context) => {
     expect(
-      render(`scene start
+      render(context, `scene start
   ALICE:
     Before .. queue|A|B|C .. After.
 end
@@ -124,16 +124,16 @@ end
     ).toBe("Before A After.\n");
   });
 
-  test("an inline asset directive reaches the engine with its spacing intact", () => {
+  test("an inline asset directive reaches the engine with its spacing intact", (context) => {
     expect(
-      render(`scene start
+      render(context, `scene start
   ALICE:
     The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed.
 end
 `),
     ).toBe("The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed.\n");
     expect(
-      render(`scene start
+      render(context, `scene start
   ALICE:
     The car [[img_car]] drove.
 end
@@ -189,9 +189,9 @@ end
     expect(runToEnd(story)).toBe("The limit is 5 tonight!.\n");
   });
 
-  test("punctuation directly after an interpolation is unaffected", () => {
+  test("punctuation directly after an interpolation is unaffected", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   ALICE:
@@ -201,9 +201,9 @@ end
     ).toBe("The limit is 5, tonight.\n");
   });
 
-  test("a dialogue line with no interpolation is unaffected", () => {
+  test("a dialogue line with no interpolation is unaffected", (context) => {
     expect(
-      render(`scene start
+      render(context, `scene start
   ALICE:
     The limit is 5 tonight.
 end
@@ -211,9 +211,9 @@ end
     ).toBe("The limit is 5 tonight.\n");
   });
 
-  test("a scene-level line with an interpolation is unaffected", () => {
+  test("a scene-level line with an interpolation is unaffected", (context) => {
     expect(
-      render(`const LIMIT = 5
+      render(context, `const LIMIT = 5
 
 scene start
   The limit is {LIMIT} tonight.

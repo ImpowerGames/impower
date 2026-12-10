@@ -1,0 +1,8 @@
+{
+  "area": "sequences",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Sequences.test.ts",
+    "test": "Sequences — empty arms (porting `blanks_in_inline_sequences`) > chain with empty middle arm: `chain | a | | b end`"
+  }
+}

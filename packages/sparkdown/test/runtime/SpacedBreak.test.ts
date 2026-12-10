@@ -3,11 +3,10 @@ import {
   continueShowedSomething,
   displayRouting,
   makeRuntimeStoryFromDirectory,
-  makeRuntimeStoryFromSource,
-} from "./runtimeTestHarness";
-import type { TestStory } from "../engineUnderTest";
+  makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory,
+} from "./runtimeRecordingHarness";
 
-const flagged = (story: TestStory, flag: string): boolean =>
+const flagged = (story: CorpusStory, flag: string): boolean =>
   story.currentDisplayInstructions.some(
     (table) =>
       (table.value?.get(flag) as { value?: unknown } | undefined)?.value ===
@@ -15,7 +14,7 @@ const flagged = (story: TestStory, flag: string): boolean =>
   );
 
 function continueBeats(
-  story: TestStory,
+  story: CorpusStory,
 ): { text: string; routing: string | null; pause: boolean }[] {
   const beats: { text: string; routing: string | null; pause: boolean }[] =
     [];
@@ -32,17 +31,17 @@ function continueBeats(
   return beats;
 }
 
-const storyInStart = (source: string) =>
+const storyInStart = (context: RecordingContext, source: string) =>
   makeRuntimeStoryFromSource(
     `scene start\n${source
       .split("\n")
       .map((line) => (line ? `  ${line}` : line))
-      .join("\n")}end\n`,
+      .join("\n")}end\n`, context,
   );
 
 describe("spaced `>` break", () => {
-  test("a mid-line break splits a dialogue line into two beats with the same cue", () => {
-    const ctx = storyInStart(`HERO: Hi. > Bye.\n`);
+  test("a mid-line break splits a dialogue line into two beats with the same cue", (context) => {
+    const ctx = storyInStart(context, `HERO: Hi. > Bye.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "Hi.\n", routing: "dialogue:HERO", pause: true },
@@ -50,8 +49,8 @@ describe("spaced `>` break", () => {
     ]);
   });
 
-  test("a mid-line break splits every display line type", () => {
-    const ctx = storyInStart(
+  test("a mid-line break splits every display line type", (context) => {
+    const ctx = storyInStart(context,
       `A > B
 ^: C > D
 $: E > F
@@ -76,8 +75,8 @@ $: E > F
     ]);
   });
 
-  test("a lone `>` after a dialogue line is a beat with no text that pauses", () => {
-    const ctx = storyInStart(`HERO: Hi.\n>\nHERO: Bye.\n`);
+  test("a lone `>` after a dialogue line is a beat with no text that pauses", (context) => {
+    const ctx = storyInStart(context, `HERO: Hi.\n>\nHERO: Bye.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "Hi.\n", routing: "dialogue:HERO", pause: false },
@@ -86,8 +85,8 @@ $: E > F
     ]);
   });
 
-  test("`> Hello` is a lone `>` followed by a `Hello` line", () => {
-    const ctx = storyInStart(`> Hello\n`);
+  test("`> Hello` is a lone `>` followed by a `Hello` line", (context) => {
+    const ctx = storyInStart(context, `> Hello\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "\n", routing: "action:", pause: true },
@@ -95,8 +94,8 @@ $: E > F
     ]);
   });
 
-  test("a lone `>` inside a block splits it without an empty beat", () => {
-    const ctx = storyInStart(
+  test("a lone `>` inside a block splits it without an empty beat", (context) => {
+    const ctx = storyInStart(context,
       `HERO:
   Hi.
   >
@@ -110,12 +109,12 @@ $: E > F
     ]);
   });
 
-  test("a break on a glued continuation ends the joined beat", () => {
+  test("a break on a glued continuation ends the joined beat", (context) => {
     for (const source of [
       `HERO: Hi. ..\n.. more > Bye.\n`,
       `HERO: Hi. ..\nHERO: .. more > Bye.\n`,
     ]) {
-      const ctx = storyInStart(source);
+      const ctx = storyInStart(context, source);
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.Continue()).toBe("Hi. more\n");
       expect(displayRouting(ctx.story).find((r) => r.target)).toEqual({
@@ -133,8 +132,8 @@ $: E > F
     }
   });
 
-  test("two breaks in a row keep the empty beat between them", () => {
-    const ctx = storyInStart(`HERO: A > >\nNext.\n`);
+  test("two breaks in a row keep the empty beat between them", (context) => {
+    const ctx = storyInStart(context, `HERO: A > >\nNext.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "A\n", routing: "dialogue:HERO", pause: true },
@@ -143,8 +142,8 @@ $: E > F
     ]);
   });
 
-  test("a block whose body is only `>` adds no beat that waits", () => {
-    const ctx = storyInStart(`HERO:\n  >\nNext.\n`);
+  test("a block whose body is only `>` adds no beat that waits", (context) => {
+    const ctx = storyInStart(context, `HERO:\n  >\nNext.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story).map((beat) => beat.pause)).toEqual([
       false,
@@ -152,12 +151,12 @@ $: E > F
     ]);
   });
 
-  test("a continuation held open by a trailing `..` chain keeps the cue", () => {
+  test("a continuation held open by a trailing `..` chain keeps the cue", (context) => {
     for (const source of [
       `HERO: A ..\n.. B ..\n.. C > D\n`,
       `HERO: A ..\nHERO: .. B ..\n.. C > D\n`,
     ]) {
-      const ctx = storyInStart(source);
+      const ctx = storyInStart(context, source);
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.Continue()).toBe("A B C\n");
       expect(ctx.story.Continue()).toBe("D\n");
@@ -167,8 +166,8 @@ $: E > F
     }
   });
 
-  test("continuations of different files are named apart", () => {
-    const ctx = makeRuntimeStoryFromDirectory("display", "continuation-groups");
+  test("continuations of different files are named apart", (context) => {
+    const ctx = makeRuntimeStoryFromDirectory("display", "continuation-groups", context);
     expect(ctx.errorMessages).toEqual([]);
     const groups = new Set<string>();
     const cues: string[] = [];
@@ -187,8 +186,8 @@ $: E > F
     expect(cues).toEqual(["HERO", "HERO", "EVIL", "EVIL"]);
   });
 
-  test("a line's tags stay with the beat its line-end break ends", () => {
-    const ctx = storyInStart(
+  test("a line's tags stay with the beat its line-end break ends", (context) => {
+    const ctx = storyInStart(context,
       `HERO:\n  Hi. > # first\n  Bye. # second\n`,
     );
     expect(ctx.errorMessages).toEqual([]);
@@ -198,24 +197,24 @@ $: E > F
     expect(ctx.story.currentTags).toEqual(["second"]);
   });
 
-  test("a picture line ending in `>` pauses", () => {
-    const ctx = storyInStart(`[[cg_sunset]] >\nNext.\n`);
+  test("a picture line ending in `>` pauses", (context) => {
+    const ctx = storyInStart(context, `[[cg_sunset]] >\nNext.\n`);
     expect(ctx.errorMessages).toEqual([]);
     const beats = continueBeats(ctx.story);
     expect(beats.map((beat) => beat.pause)).toEqual([true, false]);
     expect(beats[1]!.text).toBe("Next.\n");
   });
 
-  test("`\\>` writes a literal spaced `>`", () => {
-    const ctx = storyInStart(`HERO: Hi \\> Bye.\n`);
+  test("`\\>` writes a literal spaced `>`", (context) => {
+    const ctx = storyInStart(context, `HERO: Hi \\> Bye.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "Hi > Bye.\n", routing: "dialogue:HERO", pause: false },
     ]);
   });
 
-  test("each `>` of `>>` and the `>` of `>=` is a break", () => {
-    const ctx = storyInStart(`HERO: c >> d, e >= f.\n`);
+  test("each `>` of `>>` and the `>` of `>=` is a break", (context) => {
+    const ctx = storyInStart(context, `HERO: c >> d, e >= f.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "c\n", routing: "dialogue:HERO", pause: true },
@@ -225,16 +224,16 @@ $: E > F
     ]);
   });
 
-  test("the `>` that closes a text command is not a break", () => {
-    const ctx = storyInStart(`HERO: Go <wait 1 > now.\n`);
+  test("the `>` that closes a text command is not a break", (context) => {
+    const ctx = storyInStart(context, `HERO: Go <wait 1 > now.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
       { text: "Go <wait 1 > now.\n", routing: "dialogue:HERO", pause: false },
     ]);
   });
 
-  test("`>` stays literal in expressions and choice text", () => {
-    const ctx = storyInStart(
+  test("`>` stays literal in expressions and choice text", (context) => {
+    const ctx = storyInStart(context,
       `HERO: {2 > 1} is true.
 choose
   + [Go > there] You go > there.

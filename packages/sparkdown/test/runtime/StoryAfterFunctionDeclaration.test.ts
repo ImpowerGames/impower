@@ -1,13 +1,13 @@
 
 import { describe, expect, test } from "vitest";
 import { flowListings, pushesString } from "../programListing";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
 const LESS = `function less(a, b)\n  return a < b\nend\n`;
 const LOCAL_LESS = `  local function less(a, b)\n    return a < b\n  end\n`;
 
-function linesFromTop(source: string): string[] {
-  const ctx = makeRuntimeStoryFromSource(source);
+function linesFromTop(context: RecordingContext, source: string): string[] {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   const lines: string[] = [];
   while (ctx.story.canContinue) {
@@ -20,8 +20,8 @@ function linesFromTop(source: string): string[] {
   return lines;
 }
 
-function namedContainers(source: string): Record<string, string[]> {
-  const ctx = makeRuntimeStoryFromSource(source);
+function namedContainers(context: RecordingContext, source: string): Record<string, string[]> {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   return Object.fromEntries(flowListings(ctx.root));
 }
@@ -33,34 +33,34 @@ const holds = (flow: string[] | undefined, text: string) =>
   pushesString(flow ?? [], text);
 
 describe("story lines after a function declaration", () => {
-  test("lines after a function declared first play from the top", () => {
+  test("lines after a function declared first play from the top", (context) => {
     expect(
-      linesFromTop(`${LESS}\nscene start\n  A\n  B\n  C\nend\n`),
+      linesFromTop(context, `${LESS}\nscene start\n  A\n  B\n  C\nend\n`),
     ).toEqual(["A\n", "B\n", "C\n"]);
   });
 
-  test("lines after a function declared below a store play from the top", () => {
+  test("lines after a function declared below a store play from the top", (context) => {
     expect(
-      linesFromTop(
+      linesFromTop(context,
         `store t = {3, 1, 2}\n${LESS}\nscene start\n  A\n  B\n  C\nend\n`,
       ),
     ).toEqual(["A\n", "B\n", "C\n"]);
   });
 
-  test("lines around a function declared between story lines all play from the top", () => {
+  test("lines around a function declared between story lines all play from the top", (context) => {
     expect(
-      linesFromTop(`scene start\n  A\n${LOCAL_LESS}  B\n  C\nend\n`),
+      linesFromTop(context, `scene start\n  A\n${LOCAL_LESS}  B\n  C\nend\n`),
     ).toEqual(["A\n", "B\n", "C\n"]);
   });
 
-  test("the function can be called from the lines after it", () => {
+  test("the function can be called from the lines after it", (context) => {
     expect(
-      linesFromTop(`${LESS}\nscene start\n  {less(1, 2)}\nend\n`),
+      linesFromTop(context, `${LESS}\nscene start\n  {less(1, 2)}\nend\n`),
     ).toEqual(["true\n"]);
   });
 
-  test("the function's container holds only its own body", () => {
-    const named = namedContainers(
+  test("the function's container holds only its own body", (context) => {
+    const named = namedContainers(context,
       `${LESS}\nscene start\n  A\n  B\n  C\nend\n`,
     );
     expect(named["less"]).toBeDefined();
@@ -69,9 +69,9 @@ describe("story lines after a function declaration", () => {
     }
   });
 
-  test("lines of a function's body that are not Luau statements are each reported as an error", () => {
+  test("lines of a function's body that are not Luau statements are each reported as an error", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function greet\n  Hello there.\n  How are you?\nend\n\nscene start\n  Line one.\n  done\nend\n`,
+      `function greet\n  Hello there.\n  How are you?\nend\n\nscene start\n  Line one.\n  done\nend\n`, context,
     );
     expect(ctx.errorMessages.map((m) => m.split("\n")[0])).toEqual([
       "Expected identifier after '.' on the same line",
@@ -83,9 +83,9 @@ describe("story lines after a function declaration", () => {
     ]);
   });
 
-  test("a function whose body is only lines of words ends at its `end`, and the line after it plays from the top", () => {
+  test("a function whose body is only lines of words ends at its `end`, and the line after it plays from the top", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function greet\n  Hello there.\n  How are you?\nend\n\nscene start\n  After it.\nend\n`,
+      `function greet\n  Hello there.\n  How are you?\nend\n\nscene start\n  After it.\nend\n`, context,
     );
     expect(ctx.errorMessages.map((m) => m.split("\n")[0])).toEqual([
       "Expected identifier after '.' on the same line",
@@ -107,9 +107,9 @@ describe("story lines after a function declaration", () => {
     expect(holds(named.get("greet"), "After it.")).toBe(false);
   });
 
-  test("a line of a function's body that is not a Luau statement leaves the lines after its `end` playing from the top", () => {
+  test("a line of a function's body that is not a Luau statement leaves the lines after its `end` playing from the top", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function greet()\n  local x = 1\n  How are you?\nend\n\nscene start\n  After it.\nend\n`,
+      `function greet()\n  local x = 1\n  How are you?\nend\n\nscene start\n  After it.\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([INCOMPLETE, INCOMPLETE, INCOMPLETE, "Expected identifier when parsing expression, got '?'"]);
     const lines: string[] = [];
@@ -124,17 +124,17 @@ describe("story lines after a function declaration", () => {
     expect(holds(named.get("greet"), "After it.")).toBe(false);
   });
 
-  test("lines after a function declared inside a scene stay in the scene", () => {
+  test("lines after a function declared inside a scene stay in the scene", (context) => {
     const source = `scene start\n  A\n${LOCAL_LESS}  B\n  C\nend\n`;
-    expect(linesFromTop(source)).toEqual(["A\n", "B\n", "C\n"]);
-    const named = namedContainers(source);
+    expect(linesFromTop(context, source)).toEqual(["A\n", "B\n", "C\n"]);
+    const named = namedContainers(context, source);
     for (const text of ["A", "B", "C"]) {
       expect(holds(named["start"], text), `start holds ${text}`).toBe(true);
       expect(holds(named["less"], text), `less holds ${text}`).toBe(false);
     }
   });
 
-  test("a branch after a function declared inside a scene belongs to the scene", () => {
+  test("a branch after a function declared inside a scene belongs to the scene", (context) => {
     const source = `scene start
   -> s.world
 end
@@ -149,13 +149,13 @@ scene s
   end
 end
 `;
-    expect(linesFromTop(source)).toEqual(["Nested nil.\n"]);
+    expect(linesFromTop(context, source)).toEqual(["Nested nil.\n"]);
   });
 
-  test("a divert after a function declared inside a scene leads on to the next scene", () => {
+  test("a divert after a function declared inside a scene leads on to the next scene", (context) => {
     const source = `scene start\n  A\n${LOCAL_LESS}  -> two\nend\n\nscene two\n  B\nend\n`;
-    expect(linesFromTop(source)).toEqual(["A\n", "B\n"]);
-    const named = namedContainers(source);
+    expect(linesFromTop(context, source)).toEqual(["A\n", "B\n"]);
+    const named = namedContainers(context, source);
     expect(holds(named["two"], "B")).toBe(true);
     expect(holds(named["less"], "B")).toBe(false);
   });

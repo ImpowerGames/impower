@@ -1,0 +1,8 @@
+function f()
+  local t = {system = 4}
+  t.system = t.system + 1
+  return t.system
+end
+scene start
+  Go {f()}.
+end

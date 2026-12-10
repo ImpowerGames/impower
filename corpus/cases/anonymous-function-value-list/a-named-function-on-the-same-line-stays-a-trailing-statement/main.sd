@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local x = 5 function h() return 3 end
+  return x + h()
+end

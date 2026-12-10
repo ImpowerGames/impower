@@ -1,0 +1,11 @@
+scene start
+  & local f = -> there.inner
+  -> f
+
+end
+scene there
+  branch inner
+    Arrived.
+    fin
+  end
+end

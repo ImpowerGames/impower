@@ -1,0 +1,8 @@
+{
+  "area": "string-sub-start-index",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StringSubStartIndex.test.ts",
+    "test": "string.sub start index > an absent or nil end index means to the end"
+  }
+}

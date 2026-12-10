@@ -1,0 +1,8 @@
+{
+  "area": "const-multi-declaration",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ConstMultiDeclaration.test.ts",
+    "test": "a top-level const with more than one name or value > commas inside a single value (call arguments) are not extra values"
+  }
+}

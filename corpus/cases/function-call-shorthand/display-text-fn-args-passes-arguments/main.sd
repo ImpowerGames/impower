@@ -1,0 +1,8 @@
+scene start
+  You have {{fmt(3, 7)}} left.
+end
+
+function fmt(a, b)
+  return a .. "/" .. b
+end
+

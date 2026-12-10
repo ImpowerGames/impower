@@ -1,0 +1,12 @@
+scene start
+  Top level content
+  -> DONE
+end
+
+scene somewhere
+  -> DONE
+end
+
+function test()
+  return -> somewhere
+end

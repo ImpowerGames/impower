@@ -1,0 +1,10 @@
+function f()
+  local store = 1
+  store = store + 1
+  local function g() return 2 end
+  local t = {store = g}
+  return store + t.store()
+end
+scene start
+  Go {f()}.
+end

@@ -1,0 +1,7 @@
+store x = 5
+scene start
+  & x += 1
+  {x}
+  & x -= 1
+  {x}
+end

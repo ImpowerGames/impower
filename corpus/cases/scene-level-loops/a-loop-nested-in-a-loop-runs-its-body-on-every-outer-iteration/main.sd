@@ -1,0 +1,17 @@
+function tick()
+  n = n + 1
+  return false
+end
+store n = 0
+store seen = 0
+scene start
+  while n < 2 do
+    n = n + 1
+    for i = 1, 3 do
+      seen = seen + 1
+    end
+  end
+  n is {n}, seen is {seen}.
+  fin
+
+end

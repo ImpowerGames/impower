@@ -1,0 +1,8 @@
+{
+  "area": "luau-forms-the-converter-reads",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauFormsTheConverterReads.test.ts",
+    "test": "an operator after a property link that follows a method call (#1293) > in a local's value, takes the operation"
+  }
+}

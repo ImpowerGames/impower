@@ -1,0 +1,9 @@
+function f()
+  type F = () -> --[[c]] <T>(T) -> T
+  local id: F = function(v) return v end
+  local w = id(5)
+  return w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,5 @@
+function run() return ("i4"):packsize() end
+
+scene start
+  Got {run()}.
+end

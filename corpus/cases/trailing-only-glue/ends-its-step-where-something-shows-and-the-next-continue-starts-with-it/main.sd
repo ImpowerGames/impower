@@ -1,0 +1,11 @@
+scene start
+  choose
+    Pick.
+    & aside()
+    * One
+  end
+end
+function aside()
+  print("Aside.")
+  print("More.")
+end

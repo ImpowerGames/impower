@@ -1,0 +1,11 @@
+function f()
+  local n = 0
+  for i = 1, 3 do
+    n = n + 1
+    local a, b = cycle | break end
+  end
+  return n
+end
+scene start
+  Value {f()}.
+end

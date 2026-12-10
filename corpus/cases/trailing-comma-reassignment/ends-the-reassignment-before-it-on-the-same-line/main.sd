@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  a = 5 t["["] = 7
+  return a * 10 + t["["]
+end
