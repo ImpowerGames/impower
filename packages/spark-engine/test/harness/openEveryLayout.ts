@@ -27,4 +27,14 @@ export function openEveryLayout(game: Game): void {
       ),
     );
   };
+  const constructStatic = ui.constructLayouts.bind(ui);
+  ui.constructLayouts = (...names: string[]) => {
+    if (names.length > 0) {
+      return constructStatic(...names);
+    }
+    const layouts = (game.context as Record<string, any>)["layout"] ?? {};
+    return constructStatic(
+      ...Object.keys(layouts).filter((name) => !layouts[name]?.["$screen"] && name !== CHAT_LAYOUT),
+    );
+  };
 }

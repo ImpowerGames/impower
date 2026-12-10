@@ -114,6 +114,29 @@ ${STORY}`);
     expect(program.styles?.chat_avatar).toMatchObject({ width: "48px", height: "48px" });
   });
 
+  test.each([false, true])(
+    "an author's `stream chat` and `stream exchange` blocks change the built-in streams with no diagnostic (builtins seeded: %s)",
+    (seedBuiltinsIntoStory) => {
+      const text = `stream chat {
+  advance = click
+}
+
+stream exchange {
+  pause = 1s
+}
+
+${STORY}`;
+      const { program } = compileScript(text, { seedBuiltinsIntoStory } as never);
+      const found = Object.values(program.diagnostics ?? {})
+        .flat()
+        .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+        .filter((message) => !message.startsWith(NO_END));
+      expect(found).toEqual([]);
+      expect((program as any).context?.["stream"]?.["chat"]).toMatchObject({ advance: "click", stack: "bottom" });
+      expect((program as any).context?.["stream"]?.["exchange"]).toMatchObject({ advance: "auto", pause: "1s" });
+    },
+  );
+
   const AVATAR_STORY = (avatar: string) => `define RAFFLES as character with
   name = "Raffles"
   avatar = "${avatar}"

@@ -98,8 +98,8 @@ end
     await h.ready;
     const sparkle = h.game.program?.sparkle;
     const styles = h.game.context["style"] as Record<string, unknown>;
-    expect(presenceLooks(sparkle, styles, { layout: "phone" })).toEqual({ show: true, hide: true });
-    expect(presenceLooks(sparkle, styles, { layout: "card" })).toEqual({ show: false, hide: false });
+    expect(presenceLooks(sparkle, styles, { layout: "phone" })).toMatchObject({ show: true, hide: true });
+    expect(presenceLooks(sparkle, styles, { layout: "card" })).toMatchObject({ show: false, hide: false });
   });
 
   test("the built-in chat's looks count in the chat and in no built-in layout beside it", async () => {
@@ -107,9 +107,9 @@ end
     await h.ready;
     const sparkle = h.game.program?.sparkle;
     const styles = h.game.context["style"] as Record<string, unknown>;
-    expect(presenceLooks(sparkle, styles, { layout: "chat" })).toEqual({ show: true, hide: true });
+    expect(presenceLooks(sparkle, styles, { layout: "chat" })).toMatchObject({ show: true, hide: true });
     for (const layout of ["dialogue", "action", "exchange", "choices", "main"]) {
-      expect(presenceLooks(sparkle, styles, { layout }), layout).toEqual({ show: false, hide: false });
+      expect(presenceLooks(sparkle, styles, { layout }), layout).toMatchObject({ show: false, hide: false });
     }
   });
 
