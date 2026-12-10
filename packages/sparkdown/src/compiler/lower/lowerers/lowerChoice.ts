@@ -416,7 +416,7 @@ function appendNodeContent(
 function withoutLeadingWhitespace(pieces: readonly RunPiece[]): RunPiece[] {
   const out = [...pieces];
   while (typeof out[0] === "string") {
-    const text = out[0].replace(/^\s+/, "");
+    const text = out[0].trimStart();
     if (text) {
       out[0] = text;
       break;
