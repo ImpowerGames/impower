@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "../../../../../src/game/core/classes/Game";
-import { applyBuiltinDefaults } from "../../../../../src/game/core/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
 import { AudioModule } from "../../../../../src/game/modules/audio/classes/AudioModule";
 
 class ReadyProbeAudioModule extends AudioModule {

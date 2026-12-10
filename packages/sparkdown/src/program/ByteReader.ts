@@ -6,7 +6,9 @@ import {
   QUIET_NAN_LOW_WORD,
 } from "./byteLayout";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
-import { TEXT_ALIGNMENT, decodeText } from "./packedText";
+import { BYTE_STRING, TEXT_ALIGNMENT, decodeText } from "./packedText";
+import { isAscii } from "./luauBytes";
+import type { PackedString } from "./packedProgram";
 
 export class ByteReader {
   protected _view: DataView;
@@ -122,6 +124,25 @@ export class ByteReader {
     }
     this.align(TEXT_ALIGNMENT);
     return text;
+  }
+
+  packedString(): PackedString {
+    const at = this._at;
+    const word = this.u32();
+    if ((word & BYTE_STRING) === 0) {
+      this._at = at;
+      return this.text();
+    }
+    const start = this._at;
+    const bytes = this.bytes((word & ~BYTE_STRING) >>> 0).slice();
+    if (isAscii(bytes)) {
+      throw new PackedProgramError(
+        "malformed",
+        `${this.what} holds a byte string at byte ${start} with no byte above 0x7F, and such a string is written as a text.`,
+      );
+    }
+    this.align(TEXT_ALIGNMENT);
+    return bytes;
   }
 
   align(size: number): void {

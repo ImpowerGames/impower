@@ -2,9 +2,14 @@ import type {
   ChooseFailure,
   Ending,
   GlobalFailure,
+  RestoreFailure,
   SaveFailure,
+  SaveReadFailure,
   SaveWriteFailure,
   SetGlobalFailure,
+  SkippedValue,
+  SnapshotKind,
+  SnapshotPlacement,
   Standing,
   VmOptions,
 } from "../../src/vm";
@@ -14,6 +19,8 @@ export const MARKS_FILE = "case.json";
 export const STEPS_FILE = "steps.json";
 export const EXPECTED_FILE = "expected.jsonl";
 export const EDITS_FOLDER = "edits";
+export const SAVES_FOLDER = "saves";
+export const STORED_SAVE_EXTENSION = ".json";
 
 export const STORY_FIELDS: ReadonlySet<string> = new Set(["text", "styledText", "display", "values", "value"]);
 
@@ -50,7 +57,7 @@ export type PlainLiteral =
   | number
   | string
   | SpecialNumber
-  | { readonly entries: readonly PlainLiteralEntry[] };
+  | { readonly entries: readonly PlainLiteralEntry[]; readonly partial?: true };
 
 export type PlainLiteralEntry =
   | { readonly value: PlainLiteral }
@@ -78,11 +85,20 @@ export interface RunStepOptions {
   readonly tunnelAtBase?: "error" | "end";
 }
 
+export type SaveValueChange =
+  | { readonly key: string; readonly value: PlainLiteral }
+  | { readonly form: string; readonly value: PlainLiteral };
+
+export interface StartPresetStep {
+  readonly seed: number;
+  readonly values: readonly SaveValueChange[];
+}
+
 export type Step =
   | { readonly op: "createVm"; readonly options?: VmOptions }
   | { readonly op: "setProgram"; readonly edit: string }
   | { readonly op: "reset"; readonly seed?: number }
-  | { readonly op: "start"; readonly target: StartTargetStep }
+  | { readonly op: "start"; readonly target: StartTargetStep; readonly preset?: StartPresetStep }
   | { readonly op: "run"; readonly options?: RunStepOptions }
   | { readonly op: "choose"; readonly index: number }
   | { readonly op: "call"; readonly name: string; readonly args: readonly Plain[] }
@@ -90,7 +106,17 @@ export type Step =
   | { readonly op: "global"; readonly name: string }
   | { readonly op: "setGlobal"; readonly name: string; readonly value: Plain }
   | { readonly op: "toSave"; readonly gameVersion: string; readonly as: string }
-  | { readonly op: "loadSave"; readonly save: string };
+  | { readonly op: "loadSave"; readonly save: string }
+  | { readonly op: "capture"; readonly kind: SnapshotKind; readonly as: string }
+  | { readonly op: "captureBeat"; readonly kind: SnapshotKind; readonly as: string }
+  | { readonly op: "restore"; readonly snapshot: string; readonly placement?: SnapshotPlacement }
+  | { readonly op: "releaseSnapshot"; readonly snapshot: string }
+  | { readonly op: "history"; readonly as: string }
+  | { readonly op: "saveValues" }
+  | { readonly op: "applySaveValues"; readonly changes: readonly SaveValueChange[] }
+  | { readonly op: "loadSaveValues"; readonly save: string }
+  | { readonly op: "savedKey"; readonly key: string; readonly as: string }
+  | { readonly op: "placeSavedKey"; readonly form: string };
 
 export type StepOp = Step["op"];
 
@@ -179,6 +205,36 @@ export interface LoadReportRecord {
   readonly chosen: "taken" | "unplaced" | null;
 }
 
+export interface BeatHistoryRecord {
+  readonly snapshot: string;
+  readonly waited: boolean;
+  readonly rewindFloor: boolean;
+  readonly decisionsFixed: boolean;
+  readonly decisions: readonly Position[];
+}
+
+export interface SaveValueRecord {
+  readonly key: string;
+  readonly value: PlainLiteral;
+}
+
+export interface SavedLocalRecord {
+  readonly name: string;
+  readonly value?: PlainLiteral;
+}
+
+export interface SavedFrameRecord {
+  readonly flow: string | null;
+  readonly address: Position | null;
+  readonly scopes: readonly (readonly SavedLocalRecord[])[];
+  readonly scopeFlows: readonly string[];
+  readonly links: readonly { readonly name: string; readonly frame: number; readonly scope: number }[];
+}
+
+export type SkippedValueRecord =
+  | { readonly key: string; readonly reason: SkippedValue["reason"] }
+  | { readonly form: string; readonly reason: SkippedValue["reason"] };
+
 interface Declined<Op extends StepOp, Failure> {
   readonly op: Op;
   readonly ok: false;
@@ -199,6 +255,12 @@ export type StepRecord =
     }
   | { readonly op: "reset"; readonly diagnostics: readonly DeclarationDiagnosticRecord[] }
   | { readonly op: "start"; readonly ok: true }
+  | {
+      readonly op: "start";
+      readonly ok: true;
+      readonly diagnostics: readonly DeclarationDiagnosticRecord[];
+      readonly skipped: readonly SkippedValueRecord[];
+    }
   | Declined<"start", { readonly kind: "unknownFlow"; readonly name: string }>
   | ({
       readonly op: "run";
@@ -223,7 +285,23 @@ export type StepRecord =
       readonly chose: MenuTakenRecord | null;
       readonly diagnostics: readonly DiagnosticRecord[];
     }
-  | Declined<"loadSave", SaveFailure>;
+  | Declined<"loadSave", SaveFailure>
+  | { readonly op: "capture"; readonly snapshot: string }
+  | { readonly op: "captureBeat"; readonly snapshot: string }
+  | { readonly op: "restore"; readonly ok: true }
+  | Declined<"restore", RestoreFailure>
+  | { readonly op: "releaseSnapshot" }
+  | { readonly op: "history"; readonly beats: readonly BeatHistoryRecord[] }
+  | {
+      readonly op: "saveValues";
+      readonly values: readonly SaveValueRecord[];
+      readonly frames: readonly SavedFrameRecord[];
+    }
+  | { readonly op: "applySaveValues"; readonly skipped: readonly SkippedValueRecord[] }
+  | { readonly op: "loadSaveValues"; readonly ok: true }
+  | Declined<"loadSaveValues", SaveReadFailure>
+  | { readonly op: "savedKey"; readonly found: boolean }
+  | { readonly op: "placeSavedKey"; readonly key: string | null };
 
 export type RecordOf<Op extends StepOp> = Extract<StepRecord, { op: Op }>;
 
@@ -235,6 +313,7 @@ export interface CorpusCase {
   readonly marks: CaseMarks;
   readonly project: Files;
   readonly edits: ReadonlyMap<string, Files>;
+  readonly saves?: Files;
   readonly steps: readonly Step[];
   readonly expected: readonly StepRecord[];
 }

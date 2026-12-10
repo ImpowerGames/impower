@@ -97,6 +97,7 @@ export const toPlainLiteral = (literal: Literal): PlainLiteral => {
           ? { key: toPlainLiteral(entry.key) as Exclude<PlainLiteral, null>, value: toPlainLiteral(entry.value) }
           : { value: toPlainLiteral(entry.value) },
     ),
+    ...(literal.partial ? { partial: true as const } : {}),
   };
 };
 
@@ -114,5 +115,6 @@ export const fromPlainLiteral = (plain: PlainLiteral): Literal => {
           ? { key: fromPlainLiteral(entry.key) as Exclude<Literal, null>, value: fromPlainLiteral(entry.value) }
           : { value: fromPlainLiteral(entry.value) },
     ),
+    ...(plain.partial ? { partial: true } : {}),
   };
 };

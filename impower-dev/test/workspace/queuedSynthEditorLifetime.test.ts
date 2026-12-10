@@ -11,7 +11,7 @@ if (!globalThis.localStorage) {
     getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value),
   } });
 }
-const { requestSynthPreview, takeRequestedSynthPreviews } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
+const { requestDefinitionPreview, takeRequestedDefinitionPreviews } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
 
 Range.prototype.getClientRects ??= () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
@@ -34,24 +34,24 @@ it("drops a queued point once the script editor switches away from its script or
     languageServerInitializeParams: {} as never, languageServerInitializeResult: { capabilities: {} } as never,
   }), id: "queued-synth" });
   const changed = (uri: string) => sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ type: 2, uri }] }));
-  const a = { uri: "file:///project/voices.sd", sourceVersion: 1, line: 0 };
+  const a = { type: "synth", uri: "file:///project/voices.sd", sourceVersion: 1, line: 0 };
   const b = { ...a, uri: "file:///project/songs.sd" };
   let disposed = false;
   try {
     editor.setup();
     await load(a.uri);
-    requestSynthPreview(a);
+    requestDefinitionPreview(a);
     changed(a.uri);
-    expect(takeRequestedSynthPreviews()).toEqual([a]);
-    requestSynthPreview(a);
+    expect(takeRequestedDefinitionPreviews()).toEqual([a]);
+    requestDefinitionPreview(a);
     await load(b.uri);
     changed(a.uri);
-    expect(takeRequestedSynthPreviews()).toEqual([]);
-    requestSynthPreview(b);
+    expect(takeRequestedDefinitionPreviews()).toEqual([]);
+    requestDefinitionPreview(b);
     editor.dispose();
     disposed = true;
     changed(b.uri);
-    expect(takeRequestedSynthPreviews()).toEqual([]);
+    expect(takeRequestedDefinitionPreviews()).toEqual([]);
     expect(announced).toEqual([
       `textDocument/didOpen ${a.uri}`, `textDocument/didClose ${a.uri}`,
       `textDocument/didOpen ${b.uri}`, `textDocument/didClose ${b.uri}`,

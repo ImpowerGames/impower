@@ -29,14 +29,14 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
 
 layout note {
   stream {
-    note.memo { text }
+    template.note.memo { text }
   }
 }
 `;
@@ -413,7 +413,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     const blocks = pauses
       .map(
         ([pause], i) =>
-          `layout log${i} {\n  stream {\n    dialogue { text }\n  }\n}\n\nstream log${i} {\n  advance = auto\n  pause = ${pause}\n}\n`,
+          `layout log${i} {\n  stream {\n    template.dialogue { text }\n  }\n}\n\nstream log${i} {\n  advance = auto\n  pause = ${pause}\n}\n`,
       )
       .join("\n");
     const h = createHarness(`${DEFS}\n${blocks}\nscene start\n  RAFFLES: one\nend\n`, 0, {
@@ -467,8 +467,8 @@ end
 describe("streams and sounds across a gathered run (I-2743)", () => {
   test("every stream in the layout makes room for the gathered lines", async () => {
     const h = await play(`${DEFS.replace(
-      "layout phone {\n  thread {\n    stream {\n      dialogue.bubble { text }\n    }\n  }\n}",
-      "layout phone {\n  left {\n    stream { dialogue.bubble { text } }\n  }\n  right {\n    stream { dialogue.bubble { text } }\n  }\n}",
+      "layout phone {\n  thread {\n    stream {\n      template.dialogue.bubble { text }\n    }\n  }\n}",
+      "layout phone {\n  left {\n    stream { template.dialogue.bubble { text } }\n  }\n  right {\n    stream { template.dialogue.bubble { text } }\n  }\n}",
     )}\n${AUTO}\nscene start\n  [[open phone]]\n  RAFFLES: one\n  RAFFLES: two\n  RAFFLES: three >\nend\n`);
     expect(shown(h)).toBe("one");
     const lengths = (h.game.module.ui as any)._state.streams;

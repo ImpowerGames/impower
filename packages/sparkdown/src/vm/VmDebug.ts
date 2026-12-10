@@ -1,6 +1,6 @@
 import type { ProgramAddress } from "../compiler/types/ProgramAddress";
 import type { Done, Failed } from "./Failed";
-import type { Literal, TableId, ValueRef } from "./Value";
+import type { FunctionId, Literal, TableId, ValueRef } from "./Value";
 
 export interface Watch {
   readonly scope: string | null;
@@ -54,6 +54,7 @@ export interface VmDebug {
   threads(): readonly ThreadInfo[];
   frames(thread: number): readonly Frame[] | null;
   variables(scope: VariableScope): readonly Variable[] | null;
+  functionName(fn: FunctionId): string | null;
   setVariable(
     scope: VariableScope,
     name: string,

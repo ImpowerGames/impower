@@ -74,8 +74,8 @@ layout exchange in textbox {
     character_name.exchange_name #variant=right { stroke; text }
   }
   stream.exchange_lines {
-    dialogue.exchange_line #variant=left { stroke; text }
-    dialogue.exchange_line #variant=right { stroke; text }
+    template.dialogue.exchange_line #variant=left { stroke; text }
+    template.dialogue.exchange_line #variant=right { stroke; text }
   }
 }
 
@@ -86,14 +86,33 @@ stream exchange {
 
 Its lines are a stream that advances by itself ([Streams](./Streams.md#a-stream-that-advances-by-itself)), so the whole exchange is gathered and its box is sized once. Each name appears when its side's first line starts, because an element is on screen only while it has content, and both stay until the exchange closes. The screenplay prints the two sides side by side, while the game types them in turn, each line starting after the one before it has finished.
 
+To show each speaker's name above every line they say instead of in one row, put the name in the line's template, beside a `dialogue` element that holds the words:
+
+```sparkdown
+layout exchange in textbox {
+  stream.exchange_lines {
+    template.exchange_line #variant=left {
+      character_name { stroke; text }
+      dialogue { stroke; text }
+    }
+    template.exchange_line #variant=right {
+      character_name { stroke; text }
+      dialogue { stroke; text }
+    }
+  }
+}
+```
+
+The words keep their own element so each outline stays on the text it belongs to, and the built-in `exchange_line` style lays the `dialogue` inside a line out at the line's own width and side.
+
 A message thread uses the same rules with other names:
 
 ```sparkdown
 layout phone {
   thread {
     stream {
-      dialogue.bubble.incoming #variant=receive { text }
-      dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
     }
   }
 }
@@ -106,6 +125,8 @@ end
 ```
 
 The first line opens `phone`, and the action line closes it. To keep the phone up through narration, write `[[open phone]]` first; it then stays until `[[close phone]]`, and the labelled lines go to it.
+
+In a stream, `#variant` and `#speaker` go on the `template` and choose which lines it takes ([Streams and Casts](./Streams.md#a-stream-adds-an-entry-for-each-line)). On an element inside a template they limit nothing, and the editor warns that they limit the lines of an entry only on its `template`.
 
 When two layouts limit elements of one kind to one variant, the editor warns "`left` dialogue lines could open `exchange` or `duel`. Limit only one layout's elements to a variant." and the line opens the one written first, which for a built-in layout is the built-in.
 

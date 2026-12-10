@@ -1,0 +1,12 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"captureBeat","kind":"keyframe","as":"two"},
+  {"op":"run"},
+  {"op":"history","as":"before"},
+  {"op":"setProgram","edit":"edit-1"},
+  {"op":"history","as":"after"},
+  {"op":"restore","snapshot":"two","placement":"exact"},
+  {"op":"run"}
+]

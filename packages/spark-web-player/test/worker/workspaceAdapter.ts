@@ -1,4 +1,5 @@
-import { InspectSynthMessage, type InspectSynthResponse } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/utils/synthInspection";
 import { vi } from "vitest";
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import { installWorkspaceWorker } from "../../src/main/workers/installWorkspaceWorker";
@@ -34,7 +35,7 @@ export const holdInspection = (player: Player, count = 1) => {
   const responses: InspectSynthResponse[] = [];
   const spy = vi.spyOn(player.link, "request").mockImplementation(async (method, params) => {
     const response = await request(method, params);
-    if (method === InspectSynthMessage) {
+    if (method === InspectDefinitionMessage) {
       responses.push(response as InspectSynthResponse);
       if (responses.length <= count) {
         if (responses.length === count) arrive();

@@ -32,16 +32,12 @@ export const BLOCK_THEN = 16;
 export const BLOCK_FLAGS_MASK = 0xff;
 export const BLOCK_SCOPE_SHIFT = 8;
 
-export const ADDRESS_OFFSETS = 2 ** 21;
-
-export const addressOf = (id: number, offset: number): number =>
-  id * ADDRESS_OFFSETS + offset;
-
-export const chunkOfAddress = (address: number): number =>
-  Math.floor(address / ADDRESS_OFFSETS);
-
-export const offsetOfAddress = (address: number): number =>
-  address % ADDRESS_OFFSETS;
+export {
+  ADDRESS_OFFSETS,
+  addressOf,
+  chunkOfAddress,
+  offsetOfAddress,
+} from "../compiler/types/ProgramAddress";
 
 export const codeWords = (chunk: ProgramChunk): number =>
   chunk[H_CODE_WORDS]!;

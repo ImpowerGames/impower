@@ -1,4 +1,4 @@
-import { classifyChecks, countedChecks, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
+import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, mainFailures, rollupChecks, suiteGate, suiteRunsOf } from "./suite-run.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,17 +10,16 @@ import { assertLiveWatch } from "./watch-liveness.mjs";
 import { reviewJobFiles } from "../../scripts/review-job-root.mjs";
 import { readJournalRows, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
+import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, sameWords as sameText, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { branchTicket, heldRequest, releaseRaised, launchDirOf, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
+import { branchTicket, heldRequest, releaseRaised, launchDirOf, mainState, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
 export const MAX_REVIEW_ROUNDS = 10;
 export const KINDS = ["finish", "repair", "extend", "accept-unreviewed", "maintainer"];
 export const ASSESSMENT_FIELDS = ["mechanisms", "regressions", "repairOptions", "residualRisk", "coverage", "nextRoundValue", "rationale", "next"];
 export const DISPOSITIONS = ["accepted", "rejected", "covered", "deferred", "none", "open"];
-const MARK = "orchestrate-issues-checkpoint";
 const MAX_COMMENT = 65536;
-const BLOCK = new RegExp(`<!-- ${MARK}\\r?\\n([\\s\\S]*?)\\r?\\n-->`, "g");
 const SHA = /^[0-9a-f]{40}$/;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const byTime = (a, b) => Date.parse(a.time) - Date.parse(b.time);
@@ -77,7 +76,7 @@ export function roundState(journals) {
     roundsSeen: accounting.rounds.map((r) => r.round), changedPlans: accounting.rounds.flatMap((r) => r.changed.map((c) => ({ round: r.round, file: c.file, planned: r.plan, declared: c.declared }))),
     reports: accounting.completions.flatMap((c) => c.comments.map((comment) => ({ round: c.round, reviewerId: c.reviewerId, attempt: c.attempt, reviewedHead: c.reviewedHead, comment }))),
     launches: accounting.launches, completions: accounting.completions,
-    plans: journals.filter((j) => j.plan).map(({ file, plan }) => ({ file, limit: plan.reviewRoundLimit ?? FIRST_CHECKPOINT_ROUND, authorization: plan.extendedReviewAuthorization ?? null })),
+    plans: journals.filter((j) => j.plan).map(({ file, plan }) => ({ file, round: Math.max(0, ...Object.values(plan.steps).filter((s) => s?.role === "review" && Number.isSafeInteger(s.round)).map((s) => s.round)), limit: plan.reviewRoundLimit ?? FIRST_CHECKPOINT_ROUND, authorization: plan.extendedReviewAuthorization ?? null })),
     blockers,
   };
 }
@@ -93,21 +92,9 @@ function malformed(d) {
   if (!isSha(d.head) || (d.reviewedHead !== null && !isSha(d.reviewedHead))) return "no head or reviewed head";
   if (d.range != null && (typeof d.range !== "object" || !isSha(d.range.from) || !isSha(d.range.to) || !Array.isArray(d.range.commits) || !d.range.commits.every(isSha) || !isHash(d.range.diffSha256))) return "a malformed range";
   if (d.kind === "extend" && (!Number.isSafeInteger(d.limit) || d.limit <= d.round || d.limit > MAX_REVIEW_ROUNDS || !present(d.authority))) return "an extension outside the ten-round bound or without its authority";
+  if (d.ratifies !== undefined && (!Array.isArray(d.ratifies) || !d.ratifies.length || !d.ratifies.every((r) => Number.isSafeInteger(r) && r > FIRST_CHECKPOINT_ROUND && r <= MAX_REVIEW_ROUNDS) || !Number.isSafeInteger(d.released?.request))) return "a ratification without its rounds or the maintainer request whose answer gives it";
   if (d.kind === "accept-unreviewed" && (d.range == null || !present(d.authority))) return "an acceptance without its range or authority";
   return null;
-}
-function unfenced(text) {
-  let open = null;
-  return text.split("\n").map((row) => {
-    if (open) {
-      const close = row.match(/^ {0,3}(`+|~+)\s*\r?$/);
-      if (close && close[1][0] === open[0] && close[1].length >= open.length) open = null;
-      return "";
-    }
-    const start = row.match(/^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/);
-    if (start) { open = start[1]; return ""; }
-    return row;
-  }).join("\n");
 }
 const RECORD_ONLY = new Set(["state", "body", "bodySha256", "blockSha256", "published", "abandoned"]);
 export function restore(comments, { trusted = [], record = null, pr = null } = {}) {
@@ -149,24 +136,34 @@ export function restore(comments, { trusted = [], record = null, pr = null } = {
   return [...parsed.filter((d) => !recorded.includes(d)), ...recorded];
 }
 const byPosted = (a, b) => Date.parse(a.postedAt ?? 0) - Date.parse(b.postedAt ?? 0);
-const words = (text) => String(text).replace(/\s+/g, " ").trim();
-const sameText = (a, b) => typeof a === "string" && typeof b === "string" && words(a) === words(b);
 const inEffect = (decisions) => decisions.filter((d) => d.effective);
 
-export function audit(state, decisions) {
-  const violations = [];
+export function uncoveredRounds(state, decisions) {
   const effective = inEffect(decisions);
   const extensions = effective.filter((d) => d.trusted && d.kind === "extend");
-  for (let r = FIRST_CHECKPOINT_ROUND + 1; r <= state.startedRound; r++) {
+  const ratified = new Set(effective.filter((d) => d.trusted).flatMap((d) => d.ratifies ?? []));
+  const uncovered = [];
+  for (let r = FIRST_CHECKPOINT_ROUND + 1; r <= Math.min(state.startedRound, MAX_REVIEW_ROUNDS); r++) {
     const first = state.launches.find((l) => l.round === r);
-    if (!first) continue;
-    if (r > MAX_REVIEW_ROUNDS) { violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`); continue; }
+    if (!first || ratified.has(r)) continue;
     const launch = Date.parse(first.time);
     const inForce = effective.filter((d) => Date.parse(d.decidedAt ?? d.postedAt) <= launch).at(-1);
     const covers = inForce && inForce.trusted && inForce.kind === "extend" && inForce.round === r - 1 && inForce.limit >= r;
-    if (!covers) violations.push(`round ${r} launched at ${first.time} with no published extension, decided at the checkpoint after round ${r - 1}, that covers it${inForce && (inForce.kind !== "extend" || !inForce.trusted) ? `; the decision in force then was ${inForce.id} (${inForce.kind} after round ${inForce.round}${inForce.trusted ? "" : `, untrusted: ${inForce.untrusted}`})` : ""}`);
-    else if (!(Date.parse(inForce.publishedAt) <= launch)) violations.push(`round ${r} launched at ${first.time}, before extension ${inForce.id} was published at ${inForce.publishedAt}`);
+    if (!covers) uncovered.push({ round: r, launch: true, text: `round ${r} launched at ${first.time} with no published extension, decided at the checkpoint after round ${r - 1}, that covers it${inForce && (inForce.kind !== "extend" || !inForce.trusted) ? `; the decision in force then was ${inForce.id} (${inForce.kind} after round ${inForce.round}${inForce.trusted ? "" : `, untrusted: ${inForce.untrusted}`})` : ""}` });
+    else if (!(Date.parse(inForce.publishedAt) <= launch)) uncovered.push({ round: r, launch: true, text: `round ${r} launched at ${first.time}, before extension ${inForce.id} was published at ${inForce.publishedAt}` });
   }
+  for (const p of state.plans) {
+    if (p.limit <= FIRST_CHECKPOINT_ROUND || ratified.has(p.round)) continue;
+    if (!extensions.some((d) => d.limit >= p.limit && sameText(d.authority, p.authorization))) uncovered.push({ round: p.round, launch: false, text: `${p.file} sets reviewRoundLimit ${p.limit} without a published extension whose limit and authority it carries` });
+  }
+  return uncovered;
+}
+
+export function audit(state, decisions) {
+  const violations = [];
+  const uncovered = uncoveredRounds(state, decisions);
+  for (let r = MAX_REVIEW_ROUNDS + 1; r <= state.startedRound; r++) if (state.launches.some((l) => l.round === r)) violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`);
+  violations.push(...uncovered.filter((u) => u.launch).map((u) => u.text));
   for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
   const events = [
     ...state.completions.map((c) => ({ ...c, kind: "reached" })),
@@ -190,10 +187,7 @@ export function audit(state, decisions) {
     const planned = state.completions.find((c) => c.round === l.round)?.plannedRoundReviewers;
     if (planned && l.reviewerId && !planned.includes(l.reviewerId)) violations.push(`${l.file} launched reviewer ${l.reviewerId} in round ${l.round}, which planned ${planned.join(", ")}; an added reviewer needs a new round`);
   }
-  for (const p of state.plans) {
-    if (p.limit <= FIRST_CHECKPOINT_ROUND) continue;
-    if (!extensions.some((d) => d.limit >= p.limit && sameText(d.authority, p.authorization))) violations.push(`${p.file} sets reviewRoundLimit ${p.limit} without a published extension whose limit and authority it carries`);
-  }
+  violations.push(...uncovered.filter((u) => !u.launch).map((u) => u.text));
   return violations;
 }
 
@@ -210,7 +204,7 @@ export function acceptanceApplies(decisions, head) {
 
 
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
-export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}` }) {
+export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}`, mainCi = null }) {
   const blockers = [...state.blockers];
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
   const missing = [...postedReviewRounds(comments)].filter((r) => !state.roundsSeen.includes(r)).sort((a, b) => a - b);
@@ -225,23 +219,29 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
     if (!adjudication) blockers.push(`report ${r.comment} (round ${r.round}, ${r.reviewerId ?? "reviewer"}) has no adjudication comment naming it`);
     return { ...r, adjudication: adjudication?.id ?? null, adjudicatedAt: adjudication?.created_at ?? null };
   });
-  const checks = classifyChecks(countedChecks(pull.checks, { pr, head: pull.head }), []).map((c) => ({ name: c.name, state: c.state, result: c.result === "skipped" ? "passed" : c.result }));
+  const counted = countedChecks(pull.checks, { pr, head: pull.head });
+  const classified = classifyChecks(counted, []);
+  const checks = classified.map((c) => ({ name: c.name, state: c.state, result: c.result === "skipped" ? "passed" : c.result }));
   const gate = suiteGate(pull.checks, { pr, head: pull.head });
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
-  const failed = checks.filter((c) => c.result === "failed");
+  const fromMain = mainFailures(counted, mainCi);
+  const failed = classified.filter((c) => c.result === "failed" && !(c.workflow === SUITE_WORKFLOW && fromMain.includes(c.name)));
   if (ci && failed.length) blockers.push(`CI failed on ${pull.head}: ${failed.map((c) => `${c.name} ${c.state}`).join(", ")}`);
   const range = state.reviewedHead ? git.range(state.reviewedHead, pull.head) : null;
   if (range && !range.ancestor) blockers.push(`the reviewed head ${state.reviewedHead} is not an ancestor of ${pull.head}; the history was rewritten`);
   const decisions = restore(comments, { trusted, record, pr });
   const violations = audit(state, decisions);
+  const ratifiable = uncoveredRounds(state, decisions).filter((u) => u.round > FIRST_CHECKPOINT_ROUND && u.round <= MAX_REVIEW_ROUNDS);
+  const rest = violations.filter((v) => !ratifiable.some((u) => u.text === v));
   const extension = decisions.filter((d) => d.trusted && d.kind === "extend").at(-1);
   return {
     pr, head: pull.head, branch: pull.branch, completedRound: state.completedRound, startedRound: state.startedRound, limit: Math.max(FIRST_CHECKPOINT_ROUND, extension?.limit ?? 0),
-    reviewedHead: state.reviewedHead, plannedReviewers: state.plannedReviewers, range, checks, suiteGate: gate, reports,
+    reviewedHead: state.reviewedHead, plannedReviewers: state.plannedReviewers, range, checks, suiteGate: gate, mainFailures: fromMain.length ? { run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, checks: fromMain } : null, reports,
     lastExit: state.launches.map((l) => l.exitedAt).filter(Boolean).sort().at(-1) ?? null, lastAdjudication: reports.map((r) => r.adjudicatedAt).filter(Boolean).sort().at(-1) ?? null,
     decisions: decisions.map(({ id, kind, round, head, comment, trusted: t, malformed }) => ({ id, kind, round, head, comment, trusted: t, ...(malformed && { malformed }) })),
     inForce: inForceOf(decisions),
     audit: violations, blockers: floor ? [...blockers, floor] : blockers, due: !floor && !blockers.length && !violations.length, acceptanceDue: !blockers.length && !violations.length,
+    ratifiable: ratifiable.length ? { rounds: [...new Set(ratifiable.map((u) => u.round))].sort((a, b) => a - b), due: !floor && !blockers.length && !rest.length, acceptanceDue: !blockers.length && !rest.length } : null,
   };
 }
 
@@ -281,13 +281,14 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
   if (kind !== "maintainer" && !held && maintainerRequest !== undefined) throw new Error("--maintainer-request belongs to a decision of kind maintainer, or to the decision after one, which names that decision's request");
   const accepting = kind === "accept-unreviewed";
   if (e.completedRound < (accepting ? 1 : FIRST_CHECKPOINT_ROUND)) throw new Error(accepting ? `No review round is complete on PR #${e.pr}; an acceptance follows a completed round` : `No formal checkpoint before round ${FIRST_CHECKPOINT_ROUND}: round ${e.completedRound} is the last complete round, and the writer's ordinary review continues; only an acceptance of verified final corrections may be decided before it`);
-  const due = e.due || (accepting && e.acceptanceDue);
+  const released = kind !== "maintainer" && held ? releaseRaised(held, maintainerRequest, number, `decide ${kind}`, { fallback: true }) : null;
+  const ratifies = released && e.ratifiable && !["withdrawn", "went-ahead"].includes(released.state) ? e.ratifiable.rounds : null;
+  const due = e.due || (accepting && e.acceptanceDue) || Boolean(ratifies && (e.ratifiable.due || (accepting && e.ratifiable.acceptanceDue)));
   if (kind !== "maintainer" && !due) throw new Error(`No checkpoint is due on PR #${e.pr}: ${[...e.blockers, ...e.audit].join("; ")}`);
   const earlier = ticket.checkpoints ?? [];
   const unsettled = earlier.find((d) => d.state === "intent");
   if (unsettled) throw new Error(`Decision ${unsettled.id} is not published; publish it and record published, or record abandon with evidence that it was never posted`);
   const previous = earlier.filter((d) => d.state !== "abandoned").at(-1);
-  const released = kind !== "maintainer" && held ? releaseRaised(held, maintainerRequest, number, `decide ${kind}`, { fallback: true }) : null;
   if (previous && previous.round > e.completedRound) throw new Error(`Decision ${previous.id} was made after round ${previous.round}, but the journals now show round ${e.completedRound}; a count never goes back`);
   checkAssessment(kind, a, e);
   const extra = {};
@@ -302,11 +303,12 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
   if (kind === "maintainer" && !present(a.question)) throw new Error("A maintainer decision records the question in question");
   if (kind === "maintainer") extra.maintainerRequest = heldRequest(record, maintainerRequest, number, { what: "A checkpoint decision of kind maintainer", kinds: ["decision"] });
   if (released) extra.released = { request: released.request, state: released.state };
+  if (ratifies) extra.ratifies = ratifies;
   if (kind === "accept-unreviewed") {
     if (!e.range || e.head === e.reviewedHead || !e.range.commits.length) throw new Error(`Nothing after ${e.reviewedHead} is unreviewed; finish through ordinary readiness instead`);
     if (!present(record.invocation?.text)) throw new Error("The run record holds no invocation to authorize an acceptance");
     const notPassed = e.checks.filter((c) => c.result !== "passed");
-    if (!e.checks.length || notPassed.length) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : "none has started"}`);
+    if (!e.checks.length || notPassed.length) throw new Error(`Every CI check on ${e.head} must have passed: ${notPassed.length ? notPassed.map((c) => `${c.name} ${c.result}`).join(", ") : "none has started"}${e.mainFailures ? "; a failure that is main's own clears once main's run is green and the writer has merged main" : ""}`);
     if (e.suiteGate?.result !== "passed") throw new Error(`The PR's own Test Suite run must have passed on ${e.head}, a pull_request run of that head naming PR #${e.pr} whose test-suite gate succeeded; it is ${e.suiteGate?.result ?? "missing"}${e.suiteGate?.state ? ` (${e.suiteGate.state})` : ""}. A draft's run skips the gate and a dispatched run never counts: mark the PR ready on that head and let its run finish`);
     if (inspected !== e.range.diffSha256) throw new Error(`--inspected must be the SHA-256 of the unreviewed diff you read (${e.range.from}..${e.range.to}), which evidence prints; it is ${inspected ?? "missing"}`);
     if (!Array.isArray(a.verification) || !a.verification.length || !a.verification.every(present)) throw new Error("An acceptance lists the verification that passed on the final head in verification");
@@ -317,7 +319,7 @@ export function decide(record, { ticket: number, kind, assessment: a, inspected,
     round: e.completedRound, limitBefore: e.limit, reviewedHead: e.reviewedHead, head: e.head,
     range: e.range ? { from: e.range.from, to: e.range.to, base: e.range.base, commits: e.range.commits.map((c) => c.sha), diffSha256: e.range.diffSha256 } : null,
     reports: e.reports.map(({ comment, round, reviewerId, adjudication }) => ({ comment, round, reviewerId, adjudication })),
-    checks: e.checks.map(({ name, result }) => ({ name, result })), due, blockers: e.blockers, audit: e.audit, ...extra, assessment: a,
+    checks: e.checks.map(({ name, result }) => ({ name, result })), ...(e.mainFailures && { mainFailures: e.mainFailures }), due, blockers: e.blockers, audit: e.audit, ...extra, assessment: a,
   };
   const body = renderDecision(decision, e);
   if (body.length > MAX_COMMENT) throw new Error(`The decision's comment would be ${body.length} characters, beyond GitHub's ${MAX_COMMENT}; shorten the assessment`);
@@ -345,7 +347,7 @@ export function renderDecision(d, e) {
       : `- Round state: no checkpoint is due, so this question reaches the maintainer before the review gates hold: ${[...d.blockers, ...d.audit].map(line).join("; ")}. Reports and their adjudications: ${d.reports.map((r) => `${r.comment} ${r.adjudication ? `in ${r.adjudication}` : "not adjudicated"}`).join(", ") || "none"}.`,
     `- Independently reviewed through \`${d.reviewedHead}\`${d.due ? "" : " (the last reviewer to complete; the round's coverage is as stated above)"}.`,
     `- Head \`${d.head}\`. ${commits.length ? `Unreviewed: \`${d.range.from.slice(0, 9)}..${d.range.to.slice(0, 9)}\`, ${commits.length} commit${commits.length > 1 ? "s" : ""} (${commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${line(c.subject)}${c.via ? ` (merged in by \`${c.via.slice(0, 9)}\`)` : c.merge === "base" ? " (base merge, shown as its remerge diff)" : c.merge ? " (merge of commits no review saw, shown in full)" : ""}`).join("; ")}), diff SHA-256 \`${d.range.diffSha256}\`.` : "Nothing after the reviewed head is unreviewed."}`,
-    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.`,
+    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.${d.mainFailures ? ` Main's own failures, which hold no checkpoint: ${d.mainFailures.checks.join(", ")}, the jobs main's push run ${d.mainFailures.run} failed at \`${String(d.mainFailures.head).slice(0, 9)}\` before this head's run was created${d.mainFailures.url ? ` (${d.mainFailures.url})` : ""}. The head's own result on them follows a merge of main once main's run is green.` : ""}`,
     `- Findings across all rounds: ${counts || "none"}; unresolved: ${open.length ? open.map((f) => `${f.comment} (${line(f.finding)})`).join(", ") : "none"}.`,
     `- Shared mechanisms: ${line(a.mechanisms)}`,
     `- Defects introduced by corrections: ${line(a.regressions)}`,
@@ -359,6 +361,7 @@ export function renderDecision(d, e) {
     ...(d.kind === "repair" ? [`- Repair scope: ${line(a.scope)} Verification change: ${line(a.verificationChange)} The round count stays at ${d.round}; the coordinator reassesses the changed risk once the repair is verified, before choosing the next action.`] : []),
     ...(d.kind === "accept-unreviewed" ? [`- Verification on the head: ${a.verification.map(line).join("; ")}.`, `- This is the coordinator's exception for an orchestrated parent issue: not ordinary readiness and not an independent review. Reviewed code ends at \`${d.reviewedHead}\`; the range above is accepted unreviewed. It applies to head \`${d.head}\` only: any later push invalidates it and needs a new checkpoint.`] : []),
     ...(d.kind === "maintainer" ? [`- Question for the maintainer: ${line(a.question)} ${d.maintainerRequest ? `Filed as maintainer request #${d.maintainerRequest.number} (${d.maintainerRequest.url}); this ticket waits for its answer` : "This ticket waits for the answer"}; independent tickets continue.`] : []),
+    ...(d.ratifies ? [`- Ratified: round${d.ratifies.length > 1 ? "s" : ""} ${d.ratifies.join(", ")} launched without a published extension that covers ${d.ratifies.length > 1 ? "them" : "it"}; maintainer request #${d.released.request}'s recorded answer, which releases this decision, settles ${d.ratifies.length > 1 ? "them" : "it"}. The audit entries above stay in the decision's record.`] : []),
     ...(d.kind === "finish" ? ["- Ordinary review-pr readiness decides the PR; this decision grants nothing beyond it."] : []),
     "",
     `<!-- ${MARK}`,
@@ -446,6 +449,8 @@ export function checkpointClient(names, checkout, { run = (cmd, args) => execFil
       return { state: p.state, isDraft: p.isDraft, head: p.headRefOid, branch: p.headRefName, checks: rollupChecks(p.statusCheckRollup, runs) };
     },
     comments: (pr, ticket) => { const t = thread(pr, ticket); return JSON.parse(run("gh", ["api", "--paginate", "--slurp", `repos/${t.repo}/issues/${t.number}/comments`])).flat(); },
+    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRunJobs: (id) => JSON.parse(run("gh", ["api", "--paginate", "--slurp", `repos/${code}/actions/runs/${id}/jobs?per_page=100`])).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
   };
 }
 
@@ -481,7 +486,7 @@ export function gatherEvidence({ record, ticket, pr, client, git }) {
   git.fetch(pr);
   const state = roundState(readJournals(path.join(`${record.checkout}.review-jobs`, `pr-${pr}`)));
   const names = repositoriesOf(record);
-  return checkpointEvidence({ pr, state, pull, comments: client.comments(pr, ticket), git, trusted: trustedCoordinators(record, ticket), record, ...(names.split && { where: threadName(names.thread(pr, ticket)) }) });
+  return checkpointEvidence({ pr, state, pull, comments: client.comments(pr, ticket), git, trusted: trustedCoordinators(record, ticket), record, mainCi: client.mainRuns ? mainState(client) : null, ...(names.split && { where: threadName(names.thread(pr, ticket)) }) });
 }
 
 function parse(argv) {

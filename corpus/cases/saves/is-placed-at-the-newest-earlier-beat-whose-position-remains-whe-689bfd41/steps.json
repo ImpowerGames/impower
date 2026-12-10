@@ -1,0 +1,13 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"at-three"},
+  {"op":"setProgram","edit":"edit-1"},
+  {"op":"loadSave","save":"at-three"},
+  {"op":"global","name":"n"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"}
+]

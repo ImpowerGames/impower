@@ -14,6 +14,8 @@ export interface ProgramEmitter {
   jumpBack(op: number, label: ProgramLabel, flags?: number): void;
   bind(label: ProgramLabel): void;
   string(text: string): number;
+  bytes(value: Uint8Array): number;
+  tableKey(key: number): void;
   number(value: number): number;
   variable(name: string): number;
   recordRead(value: string): void;

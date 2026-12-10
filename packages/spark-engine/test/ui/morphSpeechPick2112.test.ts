@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { blinkScript, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
-import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { compileUI, createHarness } from "./harness/uiTestHarness";
 
 const ART = {

@@ -18,6 +18,13 @@ const writes = (
   }
 };
 
+export const closureLayoutWords = (captures: number): number => 2 * (captures + 6);
+
+const writtenWords = (chunk: ProgramChunk, offset: number): number =>
+  opOf(chunk[HEADER_WORDS + offset]!) === Op.MakeClosure
+    ? closureLayoutWords(chunk[HEADER_WORDS + offset + 1]!)
+    : 2;
+
 export interface WrittenOffset {
   written: number;
   unwritten: number;
@@ -32,7 +39,7 @@ export function writtenOffset(
   let unwritten = 0;
   for (let at = 0; at < offset && at < codeWords(chunk); at += 2) {
     if (writes(chunk, strings, at)) {
-      written += 2;
+      written += writtenWords(chunk, at);
       unwritten = 0;
     } else {
       unwritten += 1;
@@ -49,7 +56,7 @@ export function codeOffset(
   const words = codeWords(chunk);
   let at = 0;
   for (let count = 0; count < written && at < words; at += 2) {
-    if (writes(chunk, strings, at)) count += 2;
+    if (writes(chunk, strings, at)) count += writtenWords(chunk, at);
   }
   for (let k = 0; k < unwritten && at < words && !writes(chunk, strings, at); k += 1) {
     at += 2;

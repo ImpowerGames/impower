@@ -1,32 +1,33 @@
-import type { SimulatorSnapshot } from "../../runtime/Simulator";
-import { ErrorType } from "../../runtime/Error";
-import type { ProgramStory as Story } from "../../program/ProgramStory";
-import { StepLimitExceeded } from "../../runtime/StoryException";
-import { imageDigest } from "../../program/ProgramImages";
-import { type StartSetting } from "../../program/startingValueLiterals";
-import { TOP_LEVEL_START, type ProgramAddress } from "../types/ProgramAddress";
+import type { ProgramRoot } from "../../program/ProgramRoot";
+import type { DecisionCursors, Vm } from "../../vm";
+import type { ProgramAddress } from "../types/ProgramAddress";
 import {
-  buildRouteSimulator,
   DEFAULT_MAX_NODES,
   DEFAULT_MAX_STEPS,
   DEFAULT_SEARCH_TIMEOUT,
   enterStart,
   extendSeq,
   lastSearchStats,
+  noteSearchError,
+  overranBy,
+  runSearch,
+  searchedAddresses,
+  searchedSteps,
+  SearchStates,
+  searchErrorsOf,
+  searchWithin,
+  verdictOf,
   type ChoiceOverride,
   type ConditionOverride,
   type RouteChoice,
   type RouteOverride,
   type RoutePlan,
   type RouteResumePoint,
+  type RouteStart,
   type RouteStep,
   type SearchCutReason,
-  type SearchError,
   type SearchOptions,
   type SearchState,
-  exitedKnot,
-  storyPositions,
-  type StoryPositions,
 } from "./planRoute";
 import {
   gateWinsMenu,
@@ -47,37 +48,6 @@ interface FallbackNode {
   overrides: RouteOverride[];
 }
 
-interface StatePort {
-  fork(): { state: SearchState; key: string };
-  restore(state: SearchState): void;
-}
-
-const statePort = (story: Story, images: boolean): StatePort => {
-  if (images) {
-    const program = story;
-    return {
-      fork: () => {
-        const image = program.capture();
-        return { state: image, key: imageDigest(image) };
-      },
-      restore: (state) => {
-        if (typeof state === "string") {
-          story.state.LoadJson(state);
-        } else if (!program.restore(state)) {
-          throw new Error("A search node's image names a position the program does not hold.");
-        }
-      },
-    };
-  }
-  return {
-    fork: () => {
-      const json = story.state.toJson();
-      return { state: json, key: extendSeq("", json) };
-    },
-    restore: (state) => story.state.LoadJson(state as string),
-  };
-};
-
 interface FallbackRunResult {
   hitTarget: boolean;
   steps: RouteStep[];
@@ -94,6 +64,17 @@ interface SearchBudget {
   deadlineTime: number;
   cut: SearchCutReason | null;
   visited: Set<string>;
+}
+
+interface FallbackSearch {
+  readonly vm: Vm;
+  readonly states: SearchStates;
+  readonly budget: SearchBudget;
+  readonly target: ProgramAddress | null;
+  readonly within: string | undefined;
+  readonly tunnelAtBase: "error" | "end";
+  readonly pinned: PinnedOptions;
+  readonly raisedErrors: Set<string>;
 }
 
 const stepBudgetExhausted = (budget: SearchBudget): boolean => {
@@ -117,19 +98,22 @@ const searchBudgetExhausted = (budget: SearchBudget): boolean => {
 };
 
 const pendingOverrideSignature = (
-  overrides: RouteOverride[],
-  snapshot: SimulatorSnapshot,
+  overrides: readonly RouteOverride[],
+  cursors: DecisionCursors,
 ): string => {
+  const taken = new Map<string, number>();
+  for (const { site, taken: count } of cursors.conditions) {
+    taken.set(`condition:${site}`, count);
+  }
+  for (const { site, taken: count } of cursors.choices) {
+    taken.set(`choice:${site}`, count);
+  }
   const skippedPerSite = new Map<string, number>();
   let signature = "";
   for (const override of overrides) {
     const site = `${override.kind}:${override.site}`;
-    const replayed =
-      (override.kind === "condition"
-        ? snapshot.conditionPointer[override.site]
-        : snapshot.choicePointer[override.site]) ?? 0;
     const skipped = skippedPerSite.get(site) ?? 0;
-    if (skipped < replayed) {
+    if (skipped < (taken.get(site) ?? 0)) {
       skippedPerSite.set(site, skipped + 1);
       continue;
     }
@@ -139,26 +123,26 @@ const pendingOverrideSignature = (
 };
 
 const claimForkSite = (
-  budget: SearchBudget,
+  search: FallbackSearch,
   site: ProgramAddress,
   stateKey: string,
-  overrides: RouteOverride[],
-  snapshot: SimulatorSnapshot,
+  overrides: readonly RouteOverride[],
 ): boolean => {
   const key = `${site}|${stateKey}|${pendingOverrideSignature(
     overrides,
-    snapshot,
+    search.vm.decisionCursors(),
   )}`;
-  if (budget.visited.has(key)) {
+  if (search.budget.visited.has(key)) {
     lastSearchStats.forkSitesSkipped += 1;
     return false;
   }
-  budget.visited.add(key);
+  search.budget.visited.add(key);
   return true;
 };
 
 export const planRouteFallback = (
-  story: Story,
+  vm: Vm,
+  root: ProgramRoot,
   from: string,
   to: ProgramAddress,
   options?: SearchOptions,
@@ -180,50 +164,29 @@ export const planRouteFallback = (
     cut: null,
     visited: new Set(),
   };
-  const fromKnotName = from.split(".")[0] || undefined;
-  const positions = storyPositions(story);
 
   let routePlan: RoutePlan | null = null;
   let nodeErrored = false;
   const startingSteps = budget.stepsRemaining;
   const queue: FallbackNode[] = [];
-
-  const port = statePort(story, options?.stateImages !== false);
-  const prevOnError = story.onError;
-  const prevOnExecute = story.onExecute;
-  const prevOnMakeChoice = story.onMakeChoice;
-  const prevOnEvaluateCondition = story.onEvaluateCondition;
-  const beatImages = story as unknown as { keepBeatImages?: boolean };
-  const prevKeepBeatImages = beatImages.keepBeatImages;
-  if (prevKeepBeatImages !== undefined) {
-    beatImages.keepBeatImages = false;
-  }
+  const states = new SearchStates(vm);
+  const search: FallbackSearch = {
+    vm,
+    states,
+    budget,
+    target: to,
+    within: searchWithin(from, options),
+    tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
+    pinned: options?.pins ?? NO_PINS,
+    raisedErrors: new Set<string>(),
+  };
 
   try {
     queue.push(
       options?.resumeFrom
         ? makeResumeNode(options.resumeFrom)
-        : makeStartNode(story, from, port, options?.start),
+        : makeStartNode(vm, states, from, options?.start),
     );
-
-    const raisedErrors = new Set<string>();
-    story.onError = (message, type, _source, raised) => {
-      if (type !== ErrorType.Error) {
-        return;
-      }
-      const error: SearchError = {
-        message: raised?.message ?? message,
-        address: positions.errorAddress(raised),
-      };
-      const key = `${error.address} ${error.message}`;
-      if (!raisedErrors.has(key)) {
-        raisedErrors.add(key);
-        lastSearchStats.errors.push(error);
-      }
-    };
-    story.onExecute = null;
-    story.onMakeChoice = NOOP;
-    story.onEvaluateCondition = NOOP;
 
     while (queue.length) {
       if (searchBudgetExhausted(budget)) {
@@ -234,18 +197,7 @@ export const planRouteFallback = (
 
       const node = isBfs ? queue.shift()! : queue.pop()!;
       try {
-        const result = runUntilDecisionOrBranch(
-          story,
-          port,
-          node,
-          positions,
-          fromKnotName,
-          to,
-          options?.stayWithinKnot !== false,
-          options?.functions || [],
-          budget,
-          options?.pins ?? NO_PINS,
-        );
+        const result = runUntilDecisionOrBranch(search, node);
 
         if (result.hitTarget) {
           routePlan = {
@@ -274,18 +226,11 @@ export const planRouteFallback = (
       : (budget.cut ?? (nodeErrored ? "errored" : "exhausted"));
   } finally {
     try {
-      if (!routePlan || !options?.callerResetsStory) {
-        resetStory(story);
-      } else {
-        story.CancelAsyncContinue();
-      }
+      states.releaseAll();
     } finally {
-      story.onError = prevOnError;
-      story.onExecute = prevOnExecute;
-      story.onMakeChoice = prevOnMakeChoice;
-      story.onEvaluateCondition = prevOnEvaluateCondition;
-      if (prevKeepBeatImages !== undefined) {
-        beatImages.keepBeatImages = prevKeepBeatImages;
+      vm.setDecisions([]);
+      if (!routePlan || !options?.callerResetsStory) {
+        vm.reset();
       }
     }
   }
@@ -294,27 +239,14 @@ export const planRouteFallback = (
 };
 
 const runUntilDecisionOrBranch = (
-  story: Story,
-  port: StatePort,
+  search: FallbackSearch,
   node: FallbackNode,
-  positions: StoryPositions,
-  fromKnotName: string | undefined,
-  target: ProgramAddress | null,
-  stayWithinKnot: boolean,
-  functions: string[],
-  budget: SearchBudget,
-  pinned: PinnedOptions,
 ): FallbackRunResult => {
-  port.restore(node.state);
-  story.state.ResetErrors();
-  story.endedAt = null;
-
-  const prevPauseBeforeEvaluatingConditions =
-    story.pauseBeforeEvaluatingConditions;
-  const prevSimulator = story.simulator;
-
-  const simulator = buildRouteSimulator(node.overrides);
-  story.simulator = simulator;
+  const { vm, states, budget, target, pinned } = search;
+  states.restore(node.state);
+  states.drop(node.state);
+  vm.setDecisions(node.overrides.map(verdictOf));
+  let awaitingChoice = node.overrides.some((o) => o.kind === "choice");
 
   const branches: FallbackNode[] = [];
   let hitTarget = false;
@@ -323,192 +255,161 @@ const runUntilDecisionOrBranch = (
   let seq = node.seq;
   const stepsEncountered: RouteStep[] = [];
 
-  try {
-    while (true) {
-      if (stepBudgetExhausted(budget)) {
-        terminal = true;
-        break;
-      }
-      budget.stepsRemaining -= 1;
+  const passed = (previous: ProgramAddress | undefined): boolean => {
+    budget.stepsRemaining -= 1;
+    if (
+      previous !== undefined &&
+      (stepsEncountered.length === 0 ||
+        previous !== stepsEncountered.at(-1)?.address)
+    ) {
+      seq = extendSeq(seq, previous);
+      stepsEncountered.push({
+        checkpoint: undefined,
+        decision: node.decisions.length - 1,
+        address: previous,
+        seq,
+      });
+    }
+    return previous !== undefined && previous === target;
+  };
 
-      const previous = positions.previous();
-
-      if (previous !== undefined) {
-        if (
-          stepsEncountered.length === 0 ||
-          previous !== stepsEncountered.at(-1)?.address
-        ) {
-          seq = extendSeq(seq, previous);
-          stepsEncountered.push({
-            checkpoint: undefined,
-            decision: node.decisions.length - 1,
-            address: previous,
-            seq,
-          });
-        }
-      }
-
-      if (previous !== undefined && previous === target) {
+  let standingPassed = true;
+  while (true) {
+    if (stepBudgetExhausted(budget)) {
+      terminal = true;
+      break;
+    }
+    if (standingPassed) {
+      standingPassed = false;
+      if (passed(vm.standing().previous ?? undefined)) {
         hitTarget = true;
         terminal = true;
         break;
       }
+    }
 
-      if (!story.canContinue && story.currentChoices.length > 0) {
-        const site = previous ?? TOP_LEVEL_START;
-        if (simulator.willForceChoice(site)) {
-          const forcedSourcePath = simulator?.forceChoice(site);
-          const forced = story.currentChoices.find(
-            (choice) => choice.sourcePath === forcedSourcePath,
-          );
-          if (forced) {
-            story.ChooseChoice(forced);
-          }
-        } else {
-          stepsEncountered.pop();
-          const fork = port.fork();
-          const forkState = fork.state;
-          if (
-            !claimForkSite(
-              budget,
-              site,
-              fork.key,
-              node.overrides,
-              simulator.saveSnapshot(),
-            )
-          ) {
-            terminal = true;
-            break;
-          }
-          const options = story.currentChoices.map((c) => c.text);
-          const sources = story.currentChoices.map((c) => c.sourcePath);
-          const pinnedHere =
-            pinned.offers.size > 0
-              ? pinnedAtMenu(
-                  pinned,
-                  sources,
-                  pinnedOfferCounts(node.choices, pinned),
-                )
-              : [];
-          const first = pinnedHere[0] ?? 0;
-          const order = [
-            first,
-            ...story.currentChoices.map((_, i) => i).filter((i) => i !== first),
-          ];
-          for (const i of order) {
-            const choice = story.currentChoices[i]!;
-            branches.push(
-              forkChoice(
-                forkState,
-                node,
-                stepsEncountered,
-                {
-                  kind: "choice",
-                  site,
-                  value: choice.sourcePath,
-                },
-                {
-                  options,
-                  selected: i,
-                  sources,
-                },
-              ),
-            );
-          }
-          break;
-        }
-      }
-
-      if (!story.canContinue) {
-        terminal = true;
-        break;
-      }
-
-      if (stayWithinKnot && exitedKnot(story, positions, fromKnotName, functions)) {
-        terminal = true;
-        break;
-      }
-
-      story.pauseBeforeEvaluatingConditions = true;
-
-      const stepsBefore = story.stepCount;
-      story.stepLimit = stepsBefore + 1 + budget.stepsRemaining;
-      let stopped = false;
-      try {
-        story.ContinueAsync();
-      } catch (e) {
-        if (!(e instanceof StepLimitExceeded)) {
-          throw e;
-        }
-        stopped = true;
-      } finally {
-        story.stepLimit = null;
-        budget.stepsRemaining -= Math.max(0, story.stepCount - stepsBefore - 1);
-      }
-      if (stopped) {
-        budget.cut ??= "max-steps";
-        terminal = true;
-        break;
-      }
-
-      if (story.pausedBeforeCondition !== null) {
-        stepsEncountered.pop();
-
-        const fork = port.fork();
-        const forkState = fork.state;
-        if (
-          !claimForkSite(
-            budget,
-            story.pausedBeforeCondition,
-            fork.key,
-            node.overrides,
-            simulator.saveSnapshot(),
-          )
-        ) {
-          terminal = true;
-          break;
-        }
-
-        const programVerdict = story.pausedConditionValue;
-        const forkVerdict = (value: boolean) =>
-          forkCondition(
-            forkState,
-            node,
-            stepsEncountered,
-            {
-              kind: "condition",
-              site: story.pausedBeforeCondition!,
-              value,
-            },
-            programVerdict,
-          );
-        const site = story.pausedBeforeCondition!;
-        const counts = pinned.sites.has(site)
-          ? pinnedOfferCounts(node.choices, pinned)
-          : null;
-        const gate =
-          counts !== null &&
-          pinsNextOffer(pinned, String(site), counts.get(String(site)) ?? 0) &&
-          gateWinsMenu(
-            pinned,
-            story.state.generatedChoices.map((c) => c.sourcePath),
-            counts,
-          );
-        if (gate) {
-          branches.push(forkVerdict(true));
-          branches.push(forkVerdict(false));
-        } else {
-          const natural = story.pausedJumpValue;
-          for (const value of natural === false ? [false, true] : [true, false]) {
-            branches.push(forkVerdict(value));
-          }
-        }
+    const limit = Math.max(0, budget.stepsRemaining);
+    const run = runSearch(vm, {
+      steps: limit + 1,
+      limit,
+      target,
+      within: search.within,
+      tunnelAtBase: search.tunnelAtBase,
+    });
+    const overran = overranBy(run, limit);
+    for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {
+      noteSearchError(search.raisedErrors, error);
+    }
+    const addresses = searchedAddresses(run, limit, overran);
+    for (const address of addresses) {
+      if (passed(address)) {
+        hitTarget = true;
         break;
       }
     }
-  } finally {
-    story.pauseBeforeEvaluatingConditions = prevPauseBeforeEvaluatingConditions;
-    story.simulator = prevSimulator;
+    if (hitTarget) {
+      terminal = true;
+      break;
+    }
+    budget.stepsRemaining -= Math.max(
+      0,
+      searchedSteps(run, limit, overran) - addresses.length,
+    );
+    if (overran) {
+      budget.cut ??= "max-steps";
+      terminal = true;
+      break;
+    }
+    const stop = run.stop;
+
+    if (stop.kind === "chose") {
+      awaitingChoice = false;
+      continue;
+    }
+
+    if (stop.kind === "choices") {
+      if (awaitingChoice) {
+        terminal = true;
+        break;
+      }
+      const site = stop.site;
+      stepsEncountered.pop();
+      const fork = states.fork();
+      const forkState = fork.state;
+      if (!claimForkSite(search, site, fork.key, node.overrides)) {
+        states.settle(forkState);
+        terminal = true;
+        break;
+      }
+      const options = stop.choices.map((c) => c.text);
+      const sources = stop.choices.map((c) => String(c.address));
+      const pinnedHere =
+        pinned.offers.size > 0
+          ? pinnedAtMenu(pinned, sources, pinnedOfferCounts(node.choices, pinned))
+          : [];
+      const first = pinnedHere[0] ?? 0;
+      const order = [first, ...sources.map((_, i) => i).filter((i) => i !== first)];
+      for (const i of order) {
+        branches.push(
+          forkChoice(
+            states,
+            forkState,
+            node,
+            stepsEncountered,
+            { kind: "choice", site, value: sources[i]! },
+            { options, selected: i, sources },
+          ),
+        );
+      }
+      states.settle(forkState);
+      break;
+    }
+
+    if (stop.kind === "ended" || stop.kind === "left") {
+      terminal = true;
+      break;
+    }
+
+    if (stop.kind === "decision") {
+      stepsEncountered.pop();
+      const site = stop.site;
+      const fork = states.fork();
+      const forkState = fork.state;
+      if (!claimForkSite(search, site, fork.key, node.overrides)) {
+        states.settle(forkState);
+        terminal = true;
+        break;
+      }
+
+      const programVerdict = stop.value;
+      const forkVerdict = (value: boolean) =>
+        forkCondition(
+          states,
+          forkState,
+          node,
+          stepsEncountered,
+          { kind: "condition", site, value },
+          programVerdict,
+        );
+      const counts = pinned.sites.has(site)
+        ? pinnedOfferCounts(node.choices, pinned)
+        : null;
+      const gate =
+        counts !== null &&
+        pinsNextOffer(pinned, String(site), counts.get(String(site)) ?? 0) &&
+        gateWinsMenu(pinned, stop.raised.map(String), counts);
+      if (gate) {
+        branches.push(forkVerdict(true));
+        branches.push(forkVerdict(false));
+      } else {
+        const natural = stop.on === "jump" ? stop.value : null;
+        for (const value of natural === false ? [false, true] : [true, false]) {
+          branches.push(forkVerdict(value));
+        }
+      }
+      states.settle(forkState);
+      break;
+    }
   }
 
   return {
@@ -522,19 +423,17 @@ const runUntilDecisionOrBranch = (
   };
 };
 
-const resetStory = (story: Story) => {
-  story.ResetState();
-};
-
 const makeStartNode = (
-  story: Story,
+  vm: Vm,
+  states: SearchStates,
   from: string,
-  port: StatePort,
-  start?: StartSetting,
+  start?: RouteStart,
 ): FallbackNode => {
-  enterStart(story, from, start);
+  enterStart(vm, from, start);
+  const { state } = states.fork();
+  states.hold(state);
   return {
-    state: port.fork().state,
+    state,
     seq: "",
     steps: [],
     decisions: [],
@@ -551,10 +450,11 @@ const makeResumeNode = (resumeFrom: RouteResumePoint): FallbackNode => ({
   decisions: [...resumeFrom.decisions],
   conditions: [...resumeFrom.conditions],
   choices: [...resumeFrom.choices],
-  overrides: [...resumeFrom.decisions],
+  overrides: [],
 });
 
 const forkCondition = (
+  states: SearchStates,
   state: SearchState,
   parent: FallbackNode,
   stepsEncountered: RouteStep[],
@@ -566,6 +466,7 @@ const forkCondition = (
   } else if (ov.value !== programVerdict) {
     ov = { ...ov, departs: true };
   }
+  states.hold(state);
   return {
     state,
     seq: stepsEncountered.at(-1)?.seq ?? parent.seq,
@@ -573,17 +474,19 @@ const forkCondition = (
     decisions: [...parent.decisions, ov],
     conditions: [...parent.conditions, { selected: ov.value }],
     choices: [...parent.choices],
-    overrides: [...parent.overrides, ov],
+    overrides: [ov],
   };
 };
 
 const forkChoice = (
+  states: SearchStates,
   state: SearchState,
   parent: FallbackNode,
   stepsEncountered: RouteStep[],
   ov: ChoiceOverride,
   choice: RouteChoice,
 ): FallbackNode => {
+  states.hold(state);
   return {
     state,
     seq: stepsEncountered.at(-1)?.seq ?? parent.seq,
@@ -591,7 +494,7 @@ const forkChoice = (
     decisions: [...parent.decisions, ov],
     conditions: [...parent.conditions],
     choices: [...parent.choices, choice],
-    overrides: [...parent.overrides, ov],
+    overrides: [ov],
   };
 };
 
@@ -599,5 +502,3 @@ const now = () =>
   typeof performance !== "undefined" && performance.now
     ? performance.now()
     : Date.now();
-
-const NOOP = () => {};

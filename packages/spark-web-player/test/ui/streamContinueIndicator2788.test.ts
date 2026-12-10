@@ -14,7 +14,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text; continue_indicator }
+      template.dialogue.bubble { text; continue_indicator }
     }
   }
   continue_indicator

@@ -46,7 +46,7 @@ function planTo(game: Game, program: any, line: number) {
   game.setStartFrom({ file: URI, line });
   const to = game.startAddress!;
   const from = game.routeStartOf(to);
-  return Game.planRoute(game.story, program, from, to)!;
+  return Game.planRoute(game.vm, program.chunks!, from, to)!;
 }
 
 const LINEAR = `store score = 0

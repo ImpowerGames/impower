@@ -37,14 +37,14 @@ const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true }[] = 
   {
     name: "variant",
     documentation: [
-      "`#variant=NAME` limits this element to lines labelled `NAME` in their cue's brackets, as `BUNNY [NAME]:` is labelled `NAME`.",
+      "`#variant=NAME` limits this element to lines labelled `NAME` in their cue's brackets, as `BUNNY [NAME]:` is labelled `NAME`. On a stream's `template` it chooses the lines that template takes; on an element inside a template it limits nothing.",
       `[Variants](${VARIANTS_GUIDE})`,
     ].join("\n\n"),
   },
   {
     name: "speaker",
     documentation: [
-      "`#speaker=NAME` limits this element to lines the character defined as `NAME` speaks.",
+      "`#speaker=NAME` limits this element to lines the character defined as `NAME` speaks. On a stream's `template` it chooses the lines that template takes, and on a cast's `template` it makes that character's entry; on an element inside a template it limits nothing.",
       `[Variants](${VARIANTS_GUIDE})`,
     ].join("\n\n"),
   },

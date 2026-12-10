@@ -1,8 +1,8 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { expect, it, vi } from "vitest";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
@@ -41,17 +41,17 @@ async function open() {
   versions.set(child, 1);
   versions.set(other, 1);
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter),
-    synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter),
+    sourceVersion: adapter.sourceVersion.bind(adapter),
     sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: ({textDocument}: {textDocument: {uri: string}}) => compile(textDocument.uri),
   });
   controller.registerProtocolHandlers();
-  window.addEventListener("blur", controller._synth.blur);
-  window.addEventListener("focus", controller._synth.focus);
-  sendProtocolMessage(ConfigureSynthPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
+  window.addEventListener("blur", controller._inspectors.get("synth").blur);
+  window.addEventListener("focus", controller._inspectors.get("synth").focus);
+  sendProtocolMessage(ConfigureDefinitionPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
   const command = (version = 1, uri = child, line = 1) =>
-    sendProtocolMessage(EditSynthInPreview.notification({ uri, line, sourceVersion: version }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri, line, sourceVersion: version }));
   const notice = (params: ReturnType<typeof below>) => sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
   const update = async (params: ReturnType<typeof below>) => {
     versions.set(params.textDocument.uri, params.textDocument.version);
@@ -62,10 +62,10 @@ async function open() {
     notice(params);
     await update(params);
   };
-  const pressed = vi.spyOn(controller, "editSynthInPreview");
-  const record = () => controller._synth.commands[0];
-  const target = () => controller._synth.state?.target?.name;
-  const audio = () => controller._synth.state?.audio?.pitch[0];
+  const pressed = vi.spyOn(controller, "editDefinitionInPreview");
+  const record = () => controller._inspectors.get("synth").commands[0];
+  const target = () => controller._inspectors.get("synth").state?.target?.name;
+  const audio = () => controller._inspectors.get("synth").state?.audio?.pitch[0];
   const words = () => controller.getGameState().shownBeatDescription?.words;
   return { player, controller, adapter, versions, command, compile, rawCompile, notice, update, edit, pressed, record, target, audio, words };
 }
@@ -124,7 +124,7 @@ it("loads the new held dialogue after Back retires the inspection the compile wa
     expect(params.program.scripts[owner]).toBe(2);
     let loaded = false;
     loading = f.controller.handleCompiledProgram({ params }).then(() => { loaded = true; });
-    f.controller.backFromSynth();
+    f.controller.backFromInspector();
     await f.pressed.mock.results[0]!.value;
     await settle(45);
     const beforeRelease = { record: record.state, loaded, words: f.words() };
@@ -145,9 +145,9 @@ it("keeps the load behind the one in-flight lookup across blur and focus, withou
   let inspections = 0;
   const request = f.player.link.request.bind(f.player.link);
   const gate = vi.spyOn(f.player.link, "request").mockImplementation(async (type, params) => {
-    if (type === InspectSynthMessage) inspections += 1;
+    if (type === InspectDefinitionMessage) inspections += 1;
     const response = await request(type, params);
-    if (type === InspectSynthMessage && permits.length < 1) await new Promise<void>(resolve => permits.push(resolve));
+    if (type === InspectDefinitionMessage && permits.length < 1) await new Promise<void>(resolve => permits.push(resolve));
     return response;
   });
   let load: Promise<void> | undefined;
@@ -192,7 +192,7 @@ it("re-runs rather than strands a parked command when its own edit compiles befo
     f.notice(below(2));
     await vi.waitFor(() => expect(record.state).toBe("admitted"));
     await settle();
-    expect(f.controller._synth.commands).toEqual([]);
+    expect(f.controller._inspectors.get("synth").commands).toEqual([]);
     expect(f.target()).toBe("flute");
   } finally {
     held.restore();
@@ -247,7 +247,7 @@ it("survives coalesced edits and another root then uses the latest revision", as
     expect(program.scripts[child]).toBe(3);
     await vi.waitFor(() => expect(f.audio()).toBe(320));
     expect(record.state).toBe("admitted");
-    expect(f.controller._synth.state.target.version).toBe(3);
+    expect(f.controller._inspectors.get("synth").state.target.version).toBe(3);
   } finally {
     held.restore();
     f.player.dispose();
@@ -262,7 +262,7 @@ it.each(["active", "window", "source"].flatMap(state => ["delete", "run"].map(ac
       f.command();
       f.command(1, owner, 5);
       await held.reached;
-      const [childRecord, ownerRecord] = [...f.controller._synth.commands];
+      const [childRecord, ownerRecord] = [...f.controller._inspectors.get("synth").commands];
       if (state === "window") {
         window.dispatchEvent(new Event("blur"));
         held.release();
@@ -302,7 +302,7 @@ it("updates the game after Back from an already visible inspector with a second 
   try {
     f.command();
     await held.reached;
-    expect(f.controller._synth.state.explicit).toBe(true);
+    expect(f.controller._inspectors.get("synth").state.explicit).toBe(true);
     const update = { textDocument: { uri: owner, version: 2 }, contentChanges: [{ text: main.replace("We wait.", "We arrived.") }] };
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(update));
     f.versions.set(owner, 2);
@@ -310,7 +310,7 @@ it("updates the game after Back from an already visible inspector with a second 
     const params = await f.rawCompile();
     let loaded = false;
     loading = f.controller.handleCompiledProgram({ params }).then(() => { loaded = true; });
-    f.controller.backFromSynth();
+    f.controller.backFromInspector();
     await f.pressed.mock.results[1]!.value;
     await settle(45);
     const observed = { screen: f.target(), words: f.words(), loaded };
@@ -363,7 +363,7 @@ it("processes an ordinary pair of coalesced edits using the adapter's own compil
       f.notice(params);
       await f.adapter.changeTextDocument(params);
     }
-    await vi.waitFor(() => expect(f.controller._synth.state?.target?.version).toBe(3), {timeout: 6000});
+    await vi.waitFor(() => expect(f.controller._inspectors.get("synth").state?.target?.version).toBe(3), {timeout: 6000});
     held.release();
     await f.pressed.mock.results[0]!.value;
     await vi.waitFor(() => expect(f.audio()).toBe(320));

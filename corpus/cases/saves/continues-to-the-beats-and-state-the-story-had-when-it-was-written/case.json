@@ -1,0 +1,8 @@
+{
+  "area": "saves",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Saves.test.ts",
+    "test": "a save written and loaded into the same program > continues to the beats and state the story had when it was written"
+  }
+}

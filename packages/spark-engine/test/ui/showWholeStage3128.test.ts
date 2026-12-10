@@ -94,7 +94,7 @@ layout dialogue in textbox {
 layout phone in textbox {
   thread {
     stream {
-      dialogue.bubble #variant=receive { text }
+      template.dialogue.bubble #variant=receive { text }
     }
   }
 }
@@ -762,7 +762,7 @@ screen textbox {
 layout dialogue in textbox {
   dialogue #clear { text }
   cast {
-    actor {
+    template.actor {
       portrait #clear { image }
       dialogue { text }
     }
@@ -811,7 +811,7 @@ screen textbox {
 
 layout dialogue in textbox {
   dialogue #clear { text }
-  cast { actor { portrait { image } } }
+  cast { template.actor { portrait { image } } }
 }
 
 scene start
@@ -842,7 +842,7 @@ screen textbox {
 
 layout dialogue in textbox {
   dialogue #clear { text }
-  cast { actor { dialogue { text } } }
+  cast { template.actor { dialogue { text } } }
 }
 
 style frame { transition = layout 0.2s }

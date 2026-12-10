@@ -16,7 +16,8 @@ import {
 } from "../../workspace/playRefusal";
 import route from "../../workspace/route/RouteStore";
 import { storyScriptOf } from "../../workspace/useActiveEditor";
-import workspace, { requestSynthPreview } from "../../workspace/WorkspaceStore";
+import workspace, { requestDefinitionPreview } from "../../workspace/WorkspaceStore";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import { playsGame } from "../../workspace/settings/settingsSchema";
 import Preview from "../preview/Preview";
@@ -53,7 +54,7 @@ export default function StoryPreview({
   const preview = snapshot?.preview;
   const explicitSynth = canInspectSynth && !preferences.previewFollowsCursor &&
     snapshot?.preview.kind === "synth"
-      ? { uri: snapshot.uri, line: snapshot.line, sourceVersion: snapshot.preview.version }
+      ? { type: SYNTH_TYPE, uri: snapshot.uri, line: snapshot.line, sourceVersion: snapshot.preview.version }
       : null;
   const copy = stripCopy(
     preview?.kind === "synth" && !showSynth ? workspace.previewShownBeatDescription.value ?? undefined : preview,
@@ -119,7 +120,7 @@ export default function StoryPreview({
       openLabel={explicitSynth ? "Edit Synth" : undefined}
       onOpen={() => void withWorkspace((win) => {
         if (explicitSynth) {
-          requestSynthPreview(explicitSynth);
+          requestDefinitionPreview(explicitSynth);
         }
         win.openFullView();
       })}

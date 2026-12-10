@@ -26,11 +26,19 @@ define coin as synth with
 end
 ```
 
-With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its waveform and effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the waveform, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
+With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its sound over time and its effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the graphs, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
 
-Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see its waveform, then close the preview to return to the script.
+Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see the inspector, then close the preview to return to the script.
 
-Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the waveform available. If the browser asks for another gesture, press **Play** again.
+Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Hold it with the mouse, a finger, Space or Enter to hear the sound repeat at the pace dialogue voices it: after a short pause the note repeats every syllable, which is the dialogue typewriter's minimum syllable length or the envelope's length in letters, whichever is longer, times its letter pause. A short character beep repeats every 75 ms. Releasing stops the repeats and lets the last note finish. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the graphs available. If the browser asks for another gesture, press **Play** again.
+
+### Reading the graphs
+
+Below the inspector's header, **Wave**, **Volume** and **Pitch** show the rendered sound on one time axis: the waveform, the effective volume, and the pitch against piano-key rows. **Scales** shows the range of each graph. Zoom with the mouse wheel, a two-finger pinch or the **+** and **−** buttons, and drag a zoomed graph or use the arrows to move earlier or later. All three graphs keep the same interval, and the zoom stays while you change values.
+
+### Trying notes
+
+The **Pitch** group has a two-octave keyboard, **Try a note**. Pressing a key plays the synth at that note right away, and sliding across the keys plays each key you enter. The arrows above the keys change the octaves shown. Trying notes never changes the script. When the last note you tried differs from the synth's base pitch, the right side offers **Use C♯4 as base pitch** (named for that note), which writes `pitch.frequency` as one edit that one Undo reverts. Otherwise it shows the current base pitch. A calculated frequency cannot be set this way, and the action names the line to edit.
 
 ### Changing a synth's values
 
@@ -39,6 +47,8 @@ In **Edit**, each group lists its fields with a slider, the exact value and its 
 In Story's script editor, numbers that set a synth value are underlined with dots. Drag one sideways to change it. The number and the preview follow the pointer without editing the script, and releasing writes one edit and plays the sound once. A click without dragging places the caret, and dragging up or down selects text.
 
 In VS Code, put the caret on a synth value and run **Sparkdown: Increase Value** or **Sparkdown: Decrease Value** to change it by one step. Each run is one edit and plays the sound once. The commands have no default shortcut; bind them in Keyboard Shortcuts.
+
+Below the Envelope controls and graph, **Envelope points** lists each `envelope.points` record as a numbered row with its **Time (ms)** and **Level (%)**. Select the list title to collapse or expand it. Typing a value writes it into that record in seconds or as a fraction, so 48.125 ms becomes `time = 0.048125` and 52.5% becomes `level = 0.525`. A value outside 0–5000 ms or 0–100% is refused at its row and changes nothing. **+ Add point** inserts a point in the widest gap at the level the envelope already has there, so adding it leaves the sound unchanged. The × on a row removes that record. Removing the last point the definition writes removes `points` and the inherited points apply again. Editing an inherited point copies the inherited list into the definition. Each change is one edit and one Undo, and plays the sound once if **Play inspector audio** is on. Putting the caret on a record in the script highlights its row. In Story's script editor, a point's numbers are dotted and can be dragged like any other synth value.
 
 Each optional effect has a switch. Switching on an effect the definition does not mention adds `name = { on = true }`. Switching off an effect you turned on removes its whole block, and switching it back on before any other change restores the numbers and choices it had. A calculated value such as `rate = 3 * 3` is not restored; Undo brings back the exact block. When the parent synth turns an effect on, switching it off writes `on = false` instead. Tremolo, Ring, Wah-wah, Bitcrush and Delay process the sound in the order their cards appear. The arrows beside them move an effect earlier or later by writing `order` values. The reset buttons on a field, on a group and at the bottom of the list remove those values from the definition so the inherited ones apply again.
 

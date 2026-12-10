@@ -26,7 +26,7 @@ export const replayCase = (
   corpusCase: CorpusCase,
   source: CaseSource = new CaseProgram(corpusCase.project, corpusCase.edits),
 ): void => {
-  const player = new CasePlayer(source);
+  const player = new CasePlayer(source, corpusCase.saves);
   corpusCase.steps.forEach((step, index) => {
     const difference = firstDifference(
       plainOf(corpusCase.expected[index]!),

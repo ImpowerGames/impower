@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
@@ -46,20 +46,20 @@ async function setup() {
     return program;
   };
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter), sourceGeneration: adapter.sourceGeneration.bind(adapter),
-    synthSourceVersion: adapter.synthSourceVersion.bind(adapter), compileTextDocument: adapter.compileTextDocument.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter), sourceGeneration: adapter.sourceGeneration.bind(adapter),
+    sourceVersion: adapter.sourceVersion.bind(adapter), compileTextDocument: adapter.compileTextDocument.bind(adapter),
   });
   c.registerProtocolHandlers();
   await compile();
   await player.select(1, root);
-  sendProtocolMessage(ConfigureSynthPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
-  const press = (uri: string, version: number) => sendProtocolMessage(EditSynthInPreview.notification({ uri, sourceVersion: version, line: 1 }));
+  sendProtocolMessage(ConfigureDefinitionPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
+  const press = (uri: string, version: number) => sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri, sourceVersion: version, line: 1 }));
   const open = (uri: string, version: number, text: string) => adapter.openTextDocument({ textDocument: { uri, version, text, languageId: "sparkdown" } });
   const disk = (text: string, version: number, slow?: Promise<void>) => Object.assign(adapter, {
     getFileText: async () => { await slow; return text; }, getFileVersion: async () => version,
     getFileSrc: async (uri: string) => uri, getFileLanguageId: async () => "sparkdown",
   });
-  const pitch = () => c._synth.state?.audio?.pitch[0];
+  const pitch = () => c._inspectors.get("synth").state?.audio?.pitch[0];
   const ready = (hz: number) => vi.waitFor(() => expect(pitch()).toBe(hz), { timeout: 4000 });
   const dispose = async () => { await settle(90); player.dispose(); };
   return { player, adapter, c, host, wire, compile, press, open, disk, pitch, ready, dispose };
@@ -94,7 +94,7 @@ it("keeps an editor's unsaved text and revision when a closed-file read finishes
     await f.compile();
     f.press(child, 2);
     await f.ready(770);
-    expect(f.adapter.synthSourceVersion(child)).toBe(2);
+    expect(f.adapter.sourceVersion(child)).toBe(2);
   } finally { slow.release(); await f.dispose(); }
 }, 30000);
 
@@ -105,7 +105,7 @@ it("does not show a reply for a discarded buffer after the script was closed and
     await f.compile();
     const held = holdInspection(f.player);
     try {
-      const command = vi.spyOn(f.c, "editSynthInPreview");
+      const command = vi.spyOn(f.c, "editDefinitionInPreview");
       f.press(child, 2);
       await held.reached;
       expect(held.responses[0]?.target?.name).toBe("unsaved");
@@ -117,7 +117,7 @@ it("does not show a reply for a discarded buffer after the script was closed and
       await Reflect.get(f.adapter, "_documentUpdates");
       held.release();
       await command.mock.results[0]!.value;
-      expect(f.c._synth.state?.target.name).not.toBe("unsaved");
+      expect(f.c._inspectors.get("synth").state?.target.name).not.toBe("unsaved");
     } finally { held.restore(); }
   } finally { await f.dispose(); }
 }, 30000);
@@ -136,7 +136,7 @@ it("keeps a command for a reopened successor when the previous script's deletion
     await bumped.wait;
     await f.open(child, 1, voice(880, "tuba"));
     f.press(child, 1);
-    const record = f.c._synth.commands[0]!;
+    const record = f.c._inspectors.get("synth").commands[0]!;
     expect(record.generation).toBe(3);
     slow.release();
     await outstanding;
@@ -159,7 +159,7 @@ it("opens the recreated synth after an open script was deleted and recreated on 
     await f.compile();
     f.press(child, 1);
     await f.ready(200);
-    expect(f.c._synth.state?.target.name).toBe("tuba");
+    expect(f.c._inspectors.get("synth").state?.target.name).toBe("tuba");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -172,7 +172,7 @@ it("keeps a command for an open new script when the watcher confirms its creatio
     const held = holdInspection(f.player);
     try {
       f.press(moved, 1);
-      const record = f.c._synth.commands[0]!;
+      const record = f.c._inspectors.get("synth").commands[0]!;
       await held.reached;
       const creating = f.adapter.createFile(moved);
       held.release();
@@ -200,7 +200,7 @@ it("keeps showing a synth refreshed from a same-name replacement through a later
     await f.compile();
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(edit));
     await f.compile();
-    expect(f.c._synth.showing).toBe(true);
+    expect(f.c._inspectors.get("synth").showing).toBe(true);
     await f.ready(880);
   } finally { await f.dispose(); }
 }, 30000);

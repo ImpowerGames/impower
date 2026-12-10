@@ -1,4 +1,5 @@
 import { MAX_COUNT, MAX_ID } from "./byteLayout";
+import { chunkPartsOf, hasChunkParts, type ChunkParts } from "./chunkParts";
 import { PackedProgramError } from "./PackedProgramError";
 import { chunkId, type ProgramChunk } from "./ProgramChunk";
 import {
@@ -20,6 +21,7 @@ import {
   type PackedHeader,
   type PackedRecord,
   type PackedSections,
+  type PackedString,
   type SequenceRecord,
 } from "./packedProgram";
 import {
@@ -96,6 +98,17 @@ const ascending = (a: number, b: number) => a - b;
 const from = <T>(items: readonly T[], base: number, end: number): ListSection<T> => ({
   base,
   items: items.slice(base, end),
+});
+
+const stringsFrom = (
+  table: ProgramTableSnapshot,
+  base: number,
+): ListSection<PackedString> => ({
+  base,
+  items: Array.from(
+    { length: table.extent.strings - base },
+    (_, i) => table.byteStrings.get(base + i) ?? table.strings[base + i]!,
+  ),
 });
 
 const countIdsFrom = (table: ProgramTableSnapshot, base: number): ListSection<number> => ({
@@ -190,15 +203,20 @@ const recordOf = (row: SequenceRow): SequenceRecord => ({
 const changedSequences = (
   root: ProgramRoot,
   previous: ProgramRoot | undefined,
-): Pick<PackedSections, "sequences" | "chunks"> => {
+): Pick<PackedSections, "sequences" | "chunks" | "chunkParts"> => {
   const rows: KeyedRecord<SequenceRecord>[] = [];
   const removedRows: number[] = [];
   const chunks: KeyedRecord<ProgramChunk>[] = [];
   const removedChunks: number[] = [];
+  const parts: KeyedRecord<ChunkParts>[] = [];
+  const removedParts: number[] = [];
   const leave = (was: SequenceRow) => {
     for (const chunk of was.arrays.chunks) {
       if (!chunkIn(root, chunkId(chunk))) {
         removedChunks.push(chunkId(chunk));
+        if (partsOf(chunk)) {
+          removedParts.push(chunkId(chunk));
+        }
       }
     }
   };
@@ -240,8 +258,22 @@ const changedSequences = (
       leave(was);
     }
     for (const chunk of row.arrays.chunks) {
-      if (!sameRecord("chunks", chunk, previous && chunkIn(previous, chunkId(chunk)))) {
-        chunks.push({ key: chunkId(chunk), value: chunk });
+      const id = chunkId(chunk);
+      const before = previous && chunkIn(previous, id);
+      const held = partsOf(chunk);
+      const heldBefore = before && partsOf(before);
+      const sameParts =
+        before === chunk ||
+        (held === undefined
+          ? heldBefore === undefined
+          : sameRecord("chunkParts", held, heldBefore));
+      if (!sameParts || !sameRecord("chunks", chunk, before)) {
+        chunks.push({ key: id, value: chunk });
+      }
+      if (held && !sameParts) {
+        parts.push({ key: id, value: held });
+      } else if (!held && heldBefore) {
+        removedParts.push(id);
       }
     }
   }
@@ -254,7 +286,13 @@ const changedSequences = (
   return {
     sequences: { removed: removedRows.sort(ascending), records: rows.sort(byKey) },
     chunks: { removed: removedChunks.sort(ascending), records: chunks.sort(byKey) },
+    chunkParts: { removed: removedParts.sort(ascending), records: parts.sort(byKey) },
   };
+};
+
+const partsOf = (chunk: ProgramChunk): ChunkParts | undefined => {
+  const parts = chunkPartsOf(chunk);
+  return parts && hasChunkParts(parts) ? parts : undefined;
 };
 
 const initializationOf = (root: ProgramRoot): number[] =>
@@ -313,7 +351,7 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
   const { parts } = root;
   const { table } = parts;
   return {
-    strings: from(table.strings, 0, table.extent.strings),
+    strings: stringsFrom(table, 0),
     numbers: from(table.numbers, 0, table.extent.numbers),
     symbols: from(table.symbols, 0, table.extent.symbols),
     countIds: countIdsFrom(table, 0),
@@ -353,11 +391,11 @@ const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSecti
   const before = previous.parts;
   const { table } = parts;
   const extent = before.table.extent;
-  const { sequences, chunks } = changedSequences(root, previous);
+  const { sequences, chunks, chunkParts } = changedSequences(root, previous);
   const held = valuesOf(root);
   const heldBefore = valuesOf(previous);
   return {
-    strings: appended("strings", from(table.strings, extent.strings, table.extent.strings)),
+    strings: appended("strings", stringsFrom(table, extent.strings)),
     numbers: appended("numbers", from(table.numbers, extent.numbers, table.extent.numbers)),
     symbols: appended("symbols", from(table.symbols, extent.symbols, table.extent.symbols)),
     countIds: appended("countIds", countIdsFrom(table, extent.symbols)),
@@ -373,5 +411,6 @@ const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSecti
     structDefinitions: sameDefinitions(held.structDefinitions, heldBefore.structDefinitions)
       ? undefined
       : encodeSection("structDefinitions", held.structDefinitions),
+    chunkParts: changedKeys("chunkParts", chunkParts),
   };
 };

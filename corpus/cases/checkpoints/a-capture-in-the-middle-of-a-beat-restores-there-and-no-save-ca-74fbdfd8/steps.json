@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run","options":{"steps":2}},
+  {"op":"capture","kind":"delta","as":"inside"},
+  {"op":"run"},
+  {"op":"restore","snapshot":"inside"},
+  {"op":"toSave","gameVersion":"","as":"inside-save"},
+  {"op":"run"}
+]

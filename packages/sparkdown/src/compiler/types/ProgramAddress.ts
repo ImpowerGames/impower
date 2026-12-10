@@ -2,6 +2,19 @@ export type ProgramAddress = number;
 
 export const TOP_LEVEL_START: ProgramAddress = -1;
 
+export const START_FLOW_NAME = "start";
+
+export const ADDRESS_OFFSETS = 2 ** 21;
+
+export const addressOf = (id: number, offset: number): number =>
+  id * ADDRESS_OFFSETS + offset;
+
+export const chunkOfAddress = (address: number): number =>
+  Math.floor(address / ADDRESS_OFFSETS);
+
+export const offsetOfAddress = (address: number): number =>
+  address % ADDRESS_OFFSETS;
+
 export interface SourceLocation {
   uri: string;
   startLine: number;

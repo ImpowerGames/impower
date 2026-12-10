@@ -36,7 +36,7 @@ layout dialogue in textbox {
 layout handset in textbox {
   thread {
     stream {
-      dialogue.bubble #variant=message { text }
+      template.dialogue.bubble #variant=message { text }
     }
   }
 }

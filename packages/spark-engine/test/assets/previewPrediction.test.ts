@@ -255,7 +255,7 @@ const checkpointFor = (story: string, line: number): string | null => {
   sim.setStartFrom({ file: MAIN_URI, line });
   const to = sim.startAddress!;
   const from = sim.routeStartOf(to);
-  const route = Game.planRoute(sim.story, program as any, from, to);
+  const route = Game.planRoute(sim.vm, (program as any).chunks, from, to);
   return route ? sim.patchAndSimulateRoute(route) : null;
 };
 

@@ -55,6 +55,7 @@ export interface RunOptions {
   readonly watches?: "ignore" | "check";
   readonly decisions?: "take" | "pause";
   readonly within?: string;
+  readonly stopAtBeats?: boolean;
 }
 
 export interface Menu {

@@ -10,20 +10,21 @@ import { ChangeRoutePinsMessage } from "@impower/spark-editor-protocol/src/proto
 import { ChangeStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ChangeStartingValuesMessage";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import {
-  advanceQueuedSynthPoints,
-  currentQueuedSynthPoints,
-  queueSynthPoint,
-  SynthSourceGenerations,
-  ApplySynthEdit,
-  AuditionSynth,
-  type AuditionSynthParams,
+  advanceQueuedDefinitionPoints,
+  currentQueuedDefinitionPoints,
+  queueDefinitionPoint,
+  DefinitionSourceGenerations,
+  ApplyDefinitionEdit,
+  AuditionDefinition,
+  type AuditionDefinitionParams,
   ChangePreviewAudioPreference,
-  ConfigureSynthPreview,
-  EditSynthInPreview,
-  type ApplySynthEditParams,
-  type QueuedSynthPoint,
-  type SynthPreviewPoint,
-} from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+  ConfigureDefinitionPreview,
+  EditDefinitionInPreview,
+  type ApplyDefinitionEditParams,
+  type QueuedDefinitionPoint,
+  type DefinitionPreviewPoint,
+  type TypedDefinitionPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DeleteSavesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DeleteSavesMessage";
 import {
   DidChangeRouteTogglesMessage,
@@ -100,7 +101,13 @@ const isWebviewHello = (message: unknown) =>
   typeof message === "object" &&
   Object.keys(message).length === 0;
 
-const ROUTE_TOGGLES_STATE_KEY = "sparkdown.gamePreview.routeToggles";
+const sourceCaret = (document: vscode.TextDocument, selection: vscode.Selection): DefinitionPreviewPoint => ({
+  uri: document.uri.toString(),
+  line: selection.active.line,
+  character: selection.active.character,
+});
+
+const ROUTE_TOGGLES_STATE_KEY ="sparkdown.gamePreview.routeToggles";
 
 const ROUTE_TAB_STATE_KEY = "sparkdown.gamePreview.routeTab";
 
@@ -168,43 +175,43 @@ export class SparkdownPreviewGamePanelManager {
   protected _listeners = new Set<(message: any) => void>();
 
   protected _gameRunning = false;
-  protected _explicitSynths: QueuedSynthPoint[] = [];
-  protected _sourceGenerations = new SynthSourceGenerations();
-  protected _lastSourceCaret?: SynthPreviewPoint;
+  protected _explicitDefinitions: QueuedDefinitionPoint<TypedDefinitionPoint>[] = [];
+  protected _sourceGenerations = new DefinitionSourceGenerations();
+  protected _lastSourceCaret?: DefinitionPreviewPoint;
 
-  notifySynthPreview() {
+  notifyDefinitionPreview() {
     const game = vscode.workspace.getConfiguration("sparkdown.game");
     const active = vscode.window.activeTextEditor;
     const editor = active?.document.languageId === "sparkdown" ? active
       : this._lastSourceCaret ? undefined
         : vscode.window.visibleTextEditors?.find(({ document }) => document.languageId === "sparkdown");
     const caret = editor
-      ? { uri: editor.document.uri.toString(), line: editor.selection.active.line }
+      ? sourceCaret(editor.document, editor.selection)
       : this._lastSourceCaret;
     if (editor && editor === active) this._lastSourceCaret = caret;
     const panel = this._panel;
     if (!panel) return;
     const visible = panel.visible && !vscode.debug.activeDebugSession;
-    panel.webview.postMessage(ConfigureSynthPreview.notification({
+    panel.webview.postMessage(ConfigureDefinitionPreview.notification({
       visible,
       followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
       playInspectorAudio: game.get<boolean>("previewPlayInspectorAudio") !== false,
       ...(caret ? { caret } : {}),
     }));
     if (visible && this._connected && !this._gameRunning) {
-      const queued = currentQueuedSynthPoints(this._explicitSynths, this._sourceGenerations);
-      this._explicitSynths = [];
-      for (const point of queued) panel.webview.postMessage(EditSynthInPreview.notification(point));
+      const queued = currentQueuedDefinitionPoints(this._explicitDefinitions, this._sourceGenerations);
+      this._explicitDefinitions = [];
+      for (const point of queued) panel.webview.postMessage(EditDefinitionInPreview.notification(point));
     }
   }
 
-  auditionSynth(params: AuditionSynthParams) {
+  auditionDefinition(params: AuditionDefinitionParams) {
     const panel = this._panel;
     if (!panel || !this._connected || this._gameRunning) return;
-    panel.webview.postMessage(AuditionSynth.request(params));
+    panel.webview.postMessage(AuditionDefinition.request(params));
   }
 
-  protected async applySynthEdit(params: ApplySynthEditParams): Promise<{ applied: boolean; version?: number }> {
+  protected async applyDefinitionEdit(params: ApplyDefinitionEditParams): Promise<{ applied: boolean; version?: number }> {
     const { textDocument, edits } = params;
     const document = vscode.workspace.textDocuments.find(
       (candidate) => candidate.uri.toString() === textDocument.uri,
@@ -312,17 +319,17 @@ export class SparkdownPreviewGamePanelManager {
   async showPanel(
     context: vscode.ExtensionContext,
     document: vscode.TextDocument | undefined,
-    explicitSynth?: SynthPreviewPoint,
+    explicitDefinition?: TypedDefinitionPoint,
   ) {
-    if (explicitSynth && (this._gameRunning || vscode.debug.activeDebugSession)) return;
-    if (!explicitSynth) this._explicitSynths = [];
-    else this._explicitSynths = queueSynthPoint(this._explicitSynths, explicitSynth.sourceVersion == null && document
-      ? { ...explicitSynth, sourceVersion: document.version }
-      : explicitSynth, this._sourceGenerations);
+    if (explicitDefinition && (this._gameRunning || vscode.debug.activeDebugSession)) return;
+    if (!explicitDefinition) this._explicitDefinitions = [];
+    else this._explicitDefinitions = queueDefinitionPoint(this._explicitDefinitions, explicitDefinition.sourceVersion == null && document
+      ? { ...explicitDefinition, sourceVersion: document.version }
+      : explicitDefinition, this._sourceGenerations);
     if (this._panel) {
       const viewColumn = this._viewColumn;
-      this._panel.reveal(viewColumn, !!explicitSynth);
-      this.notifySynthPreview();
+      this._panel.reveal(viewColumn, !!explicitDefinition);
+      this.notifyDefinitionPreview();
     } else {
       if (
         vscode.window.tabGroups.activeTabGroup.activeTab?.label ===
@@ -345,7 +352,7 @@ export class SparkdownPreviewGamePanelManager {
     const viewColumn = this._viewColumn;
     const panel = window.createWebviewPanel(viewType, panelTitle, {
       viewColumn,
-      preserveFocus: this._explicitSynths.length > 0,
+      preserveFocus: this._explicitDefinitions.length > 0,
     }, {
       enableScripts: true,
       retainContextWhenHidden: true,
@@ -371,18 +378,18 @@ export class SparkdownPreviewGamePanelManager {
       );
       this._panel = undefined;
       this._connected = false;
-      this._explicitSynths = [];
+      this._explicitDefinitions = [];
       this._gameRunning = false;
       this._initializations += 1;
       this._onDidDisposePanel.fire();
     });
-    panel.onDidChangeViewState(() => this.notifySynthPreview());
+    panel.onDidChangeViewState(() => this.notifyDefinitionPreview());
     this.registerFileWatchers();
     this.readWorkspaceFiles();
     panel.webview.html = this.getWebviewContent(panel.webview, context);
     panel.webview.onDidReceiveMessage(async (message) => {
-      if (ApplySynthEdit.isRequest(message)) {
-        await this.answerRequest(ApplySynthEdit, message.id, () => this.applySynthEdit(message.params));
+      if (ApplyDefinitionEdit.isRequest(message)) {
+        await this.answerRequest(ApplyDefinitionEdit, message.id, () => this.applyDefinitionEdit(message.params));
         return;
       }
       if (ChangePreviewAudioPreference.isNotification(message)) {
@@ -593,7 +600,7 @@ export class SparkdownPreviewGamePanelManager {
       }
       if (GameStartedMessage.type.isNotification(message)) {
         this._gameRunning = true;
-        this._explicitSynths = [];
+        this._explicitDefinitions = [];
         this.sendStartingDisplayMode();
         this.notifyChangedColorTheme();
         if (!vscode.debug.activeDebugSession) {
@@ -708,7 +715,7 @@ export class SparkdownPreviewGamePanelManager {
       }
     }
     this._connected = true;
-    this.notifySynthPreview();
+    this.notifyDefinitionPreview();
     this._onDidConnectPanel.fire();
   }
 
@@ -767,7 +774,7 @@ export class SparkdownPreviewGamePanelManager {
   async notifyChangedActiveEditor(editor: vscode.TextEditor) {
     const document = editor.document;
     if (document.languageId !== "sparkdown") return;
-    this._lastSourceCaret = { uri: document.uri.toString(), line: editor.selection.active.line };
+    this._lastSourceCaret = sourceCaret(document, editor.selection);
     if (this._connected && this._panel?.visible && !this._gameRunning &&
         !vscode.debug.activeDebugSession &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
@@ -824,7 +831,7 @@ export class SparkdownPreviewGamePanelManager {
       range: getServerRange(c.range),
       text: c.text,
     }));
-    this._explicitSynths = advanceQueuedSynthPoints(this._explicitSynths, textDocument, contentChanges);
+    this._explicitDefinitions = advanceQueuedDefinitionPoints(this._explicitDefinitions, textDocument, contentChanges);
     this.sendNotification(DidChangeTextDocumentMessage.type, {
       textDocument,
       contentChanges,
@@ -839,7 +846,7 @@ export class SparkdownPreviewGamePanelManager {
     });
     this.sendStartingDisplayMode();
     this.sendBeatPlayback();
-    this.notifySynthPreview();
+    this.notifyDefinitionPreview();
   }
 
   async notifySelectedEditor(
@@ -849,7 +856,7 @@ export class SparkdownPreviewGamePanelManager {
     editor: vscode.TextEditor,
   ) {
     if (editor === vscode.window.activeTextEditor) {
-      this._lastSourceCaret = { uri: document.uri.toString(), line: selectedRange.active.line };
+      this._lastSourceCaret = sourceCaret(document, selectedRange);
     }
     this.sendNotification(DidSelectTextDocumentMessage.type, {
       textDocument: { uri: document.uri.toString() },

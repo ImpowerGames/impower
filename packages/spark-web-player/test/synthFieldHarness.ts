@@ -1,12 +1,13 @@
-import type { ApplySynthEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import type { ApplyDefinitionEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
-import { resolveSynthAudition, waitForVersion, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
+import { waitForVersion } from "../src/inspector/resolveDefinitionAt";
+import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/resolveSynthAudition";
 
 export const uri = "file:///main.sd";
 export const story = "scene start\n  A coin.\nend\n";
@@ -23,7 +24,7 @@ const offsetAt = (text: string, { line, character }: { line: number; character: 
   return offset + character;
 };
 
-const applyEdits = (text: string, edits: ApplySynthEditParams["edits"]) =>
+const applyEdits = (text: string, edits: ApplyDefinitionEditParams["edits"]) =>
   [...edits]
     .sort((a, b) => offsetAt(text, b.range.start) - offsetAt(text, a.range.start))
     .reduce((out, { range, newText }) =>
@@ -72,7 +73,7 @@ export function setup(
     createGain: () => ({ gain: { value: 1 }, disconnect: vi.fn() }),
     destination: {},
   };
-  const applied: ApplySynthEditParams[] = [];
+  const applied: ApplyDefinitionEditParams[] = [];
   const states: (SynthPreviewState | null)[] = [];
   const render = vi.fn(async (synth: Synth, sampleRate: number) => {
     const buffer = renderSynthOneShot(synth, sampleRate);
@@ -118,13 +119,13 @@ export function setup(
       { uri: script, version: at, generation: expected },
       500,
     ),
-    inspect: async (params) => synthLookupResult(compiler.inspectSynth(params, [program], resolveSynth)),
+    inspect: async (params) => definitionLookupResult(compiler.inspectSynth(params, [program], resolveSynth)),
     compile: async () => compiles(),
     render: (synth, sampleRate) => render(synth, sampleRate),
   };
   let controller!: SynthPreviewController;
   controller = new SynthPreviewController({
-    lookup: async (point) => synthLookupResult(compiler.inspectSynth(point, [program], resolveSynth)),
+    lookup: async (point) => definitionLookupResult(compiler.inspectSynth(point, [program], resolveSynth)),
     render,
     context: () => context as unknown as AudioContext,
     sampleRate: () => 48_000,
@@ -132,7 +133,7 @@ export function setup(
     audition: (edit) => resolveSynthAudition(auditionSource, edit),
     change: (state) => states.push(state),
     edit: async (params) => {
-      const planned = compiler.editSynth(params);
+      const planned = compiler.editDefinition({ type: "synth", ...params });
       await duringEdit();
       return planned;
     },

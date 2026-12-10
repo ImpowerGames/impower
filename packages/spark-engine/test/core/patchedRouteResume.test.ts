@@ -56,7 +56,7 @@ function planTo(game: Game, program: any, line: number) {
   game.setStartFrom({ file: URI, line });
   const to = game.startAddress!;
   const from = game.routeStartOf(to);
-  return Game.planRoute(game.story, program, from, to)!;
+  return Game.planRoute(game.vm, program.chunks!, from, to)!;
 }
 
 describe("a route replayed from the previous route's checkpoints", () => {
@@ -117,7 +117,7 @@ end
     const pinnedTo = (line: number) => {
       game.setStartFrom({ file: URI, line });
       const to = game.startAddress!;
-      return Game.planRoute(game.story, program, game.routeStartOf(to), to, {
+      return Game.planRoute(game.vm, program.chunks!, game.routeStartOf(to), to, {
         pins: game.pinnedOptions,
       })!;
     };

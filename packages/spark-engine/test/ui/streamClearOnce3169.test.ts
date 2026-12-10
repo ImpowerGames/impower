@@ -15,7 +15,7 @@ end
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
@@ -432,7 +432,7 @@ component incoming {
 
 layout phone {
   stream {
-    incoming.dialogue
+    template.dialogue { incoming }
   }
 }
 
@@ -520,7 +520,7 @@ end
     expect(lastSent(h, indicator, "style", "opacity")).toBe("0");
   });
 
-  test("an entry carried through two clears keeps its carried mark on a root that replaces it during the second leave", async () => {
+  test("an entry carried through two clears keeps its carried mark on its template when the element inside it is replaced during the second leave", async () => {
     const source = BOUNDARIES.replace("carry = 1", "carry = 2")
       .replace("BUNNY: kept .. >", "BUNNY: kept >")
       .replace("BUNNY: .. and more", "BUNNY: last >\n  [[clear phone]] RAFFLES: next");
@@ -550,6 +550,6 @@ end
     )?.params.element;
     expect(replacement).toBeDefined();
     expect(replacement).not.toBe(kept);
-    expect(lastSent(h, replacement, "attributes", "data-carried")).toBe("");
+    expect(lastSent(h, kept, "attributes", "data-carried")).toBe("");
   });
 });

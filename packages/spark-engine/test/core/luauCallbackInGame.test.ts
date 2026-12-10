@@ -167,7 +167,8 @@ end
       line: LOOPING_CALLBACK.split("\n").indexOf("  B"),
     });
     const route = planRoute(
-      new Game({ program: program as any } as any).story,
+      new Game({ program: program as any } as any).vm,
+      program.chunks!,
       "start",
       locator.startAddress!,
       { maxSteps: 5000, searchTimeout: Number.MAX_SAFE_INTEGER },
@@ -197,8 +198,8 @@ end
     game.setStartFrom({ file: URI, line: source.split("\n").indexOf("  B") });
     const toPath = anyGame.startAddress!;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       anyGame.routeStartOf(toPath),
       toPath,
     );
@@ -298,7 +299,8 @@ end
       line: GROWING_FOREACH.split("\n").indexOf("  B"),
     });
     const route = planRoute(
-      new Game({ program: program as any } as any).story,
+      new Game({ program: program as any } as any).vm,
+      program.chunks!,
       "start",
       locator.startAddress!,
       { maxSteps: 5000, searchTimeout: Number.MAX_SAFE_INTEGER },
@@ -343,7 +345,7 @@ end
     locator.setStartFrom({ file: URI, line: targetLine });
     const toPath = locator.startAddress!;
 
-    const route = Game.planRoute(newGame().story, program, "start", toPath);
+    const route = Game.planRoute(newGame().vm, program.chunks!, "start", toPath);
     expect(lastSearchStats.endReason).toBe("found");
     expect(route).not.toBeNull();
   }, 120_000);

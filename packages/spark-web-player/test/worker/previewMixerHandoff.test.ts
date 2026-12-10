@@ -1,7 +1,7 @@
 import type { AudioPlayerUpdate } from "@impower/spark-engine/src/game/modules/audio/types/AudioPlayerUpdate";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import { expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { stubMedia } from "../ui/mediaStubs";
@@ -115,8 +115,8 @@ it("keeps the accepted movie's late fade-in audio route through synth inspection
     await player.compile();
     await player.select(5);
     controller.registerProtocolHandlers();
-    Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) => {
-      const result = synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
+    Object.assign(player.workspace, { inspectDefinition: async (_type: string, point: { uri: string; line: number }) => {
+      const result = definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point }));
       if (point.line === 9) {
         lookupStarted.release();
         await finishLookup.promise;
@@ -124,7 +124,7 @@ it("keeps the accepted movie's late fade-in audio route through synth inspection
       return result;
     } });
     const configure = (followsCursor: boolean) =>
-      sendProtocolMessage(ConfigureSynthPreview.notification({
+      sendProtocolMessage(ConfigureDefinitionPreview.notification({
         visible: true, followsCursor, caret: { uri: MAIN_URI, line: 5 }, playInspectorAudio: true,
       }));
     configure(true);
@@ -151,7 +151,7 @@ it("keeps the accepted movie's late fade-in audio route through synth inspection
     await vi.waitFor(() => expect(movie.paused).toBe(false));
     finishLookup.release();
     await lookup.previewed;
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
     expect(audio.movieSounding(movie)).toBe(false);
     configure(false);
     expect(player.overlay.querySelector(".cutscene video")).toBe(movie);
@@ -183,7 +183,7 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
   });
   const controller = player.controller;
   const configure = (visible: boolean, followsCursor: boolean) =>
-    sendProtocolMessage(ConfigureSynthPreview.notification({
+    sendProtocolMessage(ConfigureDefinitionPreview.notification({
       visible, followsCursor, caret: { uri: MAIN_URI, line: 4 }, playInspectorAudio: true,
     }));
   const playAudio = (enabled: boolean) => controller.handleSetPlayAudio({ id: 1, params: { enabled } });
@@ -199,8 +199,8 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     await player.compile();
     await player.select(4);
     controller.registerProtocolHandlers();
-    Object.assign(player.workspace, { synthSourceVersion: player.version, inspectSynth: async (point: { uri: string; line: number }) => {
-      const result = synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point));
+    Object.assign(player.workspace, { sourceVersion: player.version, inspectDefinition: async (_type: string, point: { uri: string; line: number }) => {
+      const result = definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point }));
       if (point.line === 5) {
         inspected.release();
         await inspect.promise;
@@ -229,8 +229,8 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     expect(audio.movieSounding(retired)).toBe(false);
     expect(controller.getGameState().shownBeatDescription?.words).toBe("Harbor still.");
 
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 9 }));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 9 }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
     display.release();
     inspect.release();
     await Promise.all([pending.previewed, playing]);
@@ -252,15 +252,15 @@ it("retires a superseded replay and keeps an accepted movie until the preview ch
     const accepted = currentMovie()!;
     expect(accepted).not.toBe(retired);
     expect(audio.movieSounding(accepted)).toBe(true);
-    const command = vi.spyOn(controller, "editSynthInPreview");
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 9, sourceVersion: player.version() }));
-    await vi.waitFor(() => expect(controller._synth.state?.audio?.pitch[0]).toBe(330));
+    const command = vi.spyOn(controller, "editDefinitionInPreview");
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 9, sourceVersion: player.version() }));
+    await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio?.pitch[0]).toBe(330));
     expect(audio.movieSounding(accepted)).toBe(false);
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 5, sourceVersion: player.version() - 1 }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 5, sourceVersion: player.version() - 1 }));
     await command.mock.results[1]?.value;
-    expect.soft(controller._synth.state?.target.name).toBe("ripple");
+    expect.soft(controller._inspectors.get("synth").state?.target.name).toBe("ripple");
     expect.soft(audio.movieSounding(accepted), "an obsolete command cannot unmute the held movie").toBe(false);
-    controller.backFromSynth();
+    controller.backFromInspector();
     expect(currentMovie()).toBe(accepted);
     expect(audio.movieSounding(accepted)).toBe(true);
     configure(false, false);

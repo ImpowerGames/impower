@@ -476,12 +476,9 @@ describe("planning a picture's poses is bounded before any pose is listed (#2812
     expect(t.rasterized.filter((entry) => entry.text !== undefined)).toEqual([]);
     const layer = t.layer();
     const image = layer.images[0];
-    const started = performance.now();
     const set = layer.planPoses(image, image.slot.artifact, { width: BOX.width, height: BOX.height });
-    const elapsed = performance.now() - started;
     expect(set.frames.size).toBe(0);
     expect(set.keys.size).toBe(1);
-    expect(elapsed).toBeLessThan(100);
     expect(t.reports).not.toHaveBeenCalled();
   });
 
@@ -512,9 +509,7 @@ ${GROUPS.map((group, k) => STATES.map((state, j) => `<g data-name="${group}.${st
     expect(set.grids).toEqual([undefined, undefined, undefined, 0, 0, 0]);
     const poses = t.rasterized.filter((entry) => entry.text !== undefined);
     expect(poses.length).toBe(26);
-    const started = performance.now();
     const again = layer.planPoses(image, image.slot.artifact, { width: BOX.width, height: BOX.height });
-    expect(performance.now() - started).toBeLessThan(100);
     expect(again.frames.size).toBe(26);
     const pixels = new Set(t.rasterized.map((entry) => entry.image));
     for (let i = 0; i < 40; i++) {

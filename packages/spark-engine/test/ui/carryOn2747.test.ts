@@ -31,14 +31,14 @@ layout main {
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }
 
 layout note {
   stream {
-    note.memo { text }
+    template.note.memo { text }
   }
 }
 `;

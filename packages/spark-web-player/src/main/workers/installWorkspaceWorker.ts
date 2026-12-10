@@ -10,16 +10,20 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
-import { InspectSynthMessage, synthLookupResult, type InspectSynthParams, type SynthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
-import { EditSynthMessage, type EditSynthParams } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
-import type { SynthEditResult } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import { InspectDefinitionMessage, definitionLookupResult, type DefinitionLookupResult, type DefinitionPoint, type DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import { EditDefinitionMessage, type DefinitionEdit } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
-import { resolveSynthAudition, waitForVersion, type SynthAuditionEdit, type SynthAuditionResolution } from "../../synth/resolveSynthAudition";
-import type { RenderSynthResult } from "./messages/RenderSynthMessage";
-import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
+import {
+  resolveDefinitionAt,
+  waitForVersion,
+  type DefinitionPreparation,
+  type DefinitionSettleEdit,
+  type DefinitionSettlement,
+} from "../../inspector/resolveDefinitionAt";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -185,21 +189,21 @@ export function installWorkspaceWorker(
       );
     }
 
-    synthSourceVersion(uri: string) {
+    sourceVersion(uri: string) {
       return this._documentVersions.get(uri) ?? this._watchedFiles.get(uri)?.version ?? undefined;
     }
 
-    async inspectSynth(params: InspectSynthParams): Promise<SynthLookupResult> {
+    async inspectDefinition(type: string, point: DefinitionPoint): Promise<DefinitionLookupResult> {
       await this._documentUpdates;
       await this.compilerReady();
-      const version = this._documentVersions.get(params.uri);
-      while (this._documentVersions.get(params.uri) === version) {
+      const version = this._documentVersions.get(point.uri);
+      while (this._documentVersions.get(point.uri) === version) {
         await this._documentUpdates;
         const filesRevision = this._filesRevision;
         await this._fileUpdates;
         const requested = new Map(this._documentVersions);
-        const response = await this.gameLink.request(InspectSynthMessage, params);
-        if (this._documentVersions.get(params.uri) !== version || response.rejected) return;
+        const response = await this.gameLink.request(InspectDefinitionMessage, { type, ...point });
+        if (this._documentVersions.get(point.uri) !== version || response.rejected) return;
         if (this._filesRevision !== filesRevision) continue;
         const { target } = response;
         const scripts = target && (target.scripts ?? { [target.uri]: target.version });
@@ -207,29 +211,30 @@ export function installWorkspaceWorker(
           if (Object.keys(scripts).some(uri => this._documentVersions.get(uri) !== requested.get(uri))) continue;
           return;
         }
-        return synthLookupResult(response);
+        return definitionLookupResult(response);
       }
       return undefined;
     }
 
-    async editSynth(params: EditSynthParams): Promise<SynthEditResult> {
+    async editDefinition(type: string, edit: DefinitionEdit): Promise<DefinitionEditResult> {
       await this._documentUpdates;
       await this.compilerReady();
-      if (this._documentVersions.get(params.uri) !== params.version) {
+      if (this._documentVersions.get(edit.uri) !== edit.version) {
         return { refused: "The script changed before the edit could be applied." };
       }
-      return this.gameLink.request(EditSynthMessage, params);
+      return this.gameLink.request(EditDefinitionMessage, { type, ...edit });
     }
 
-    auditionSynth(
-      edit: SynthAuditionEdit,
-      render: (synth: Synth, sampleRate: number) => Promise<RenderSynthResult | undefined>,
-    ): Promise<SynthAuditionResolution> {
+    settleDefinition<T extends DefinitionTarget, R>(
+      type: string,
+      edit: DefinitionSettleEdit,
+      preparation: DefinitionPreparation<T, R>,
+    ): Promise<DefinitionSettlement<T, R>> {
       const versions = {
-        version: (uri: string) => this.synthSourceVersion(uri),
+        version: (uri: string) => this.sourceVersion(uri),
         generation: (uri: string) => this.sourceGeneration(uri),
       };
-      return resolveSynthAudition({
+      return resolveDefinitionAt<T, R>({
         ...versions,
         settled: async () => {
           await this._documentUpdates;
@@ -239,9 +244,9 @@ export function installWorkspaceWorker(
           this._changeWaiters.add(wake);
           return () => this._changeWaiters.delete(wake);
         }, { uri, version, generation }, AUDITION_WAIT_MS),
-        inspect: (params) => this.inspectSynth(params),
+        inspect: (point) => this.inspectDefinition(type, point) as Promise<DefinitionLookupResult<T>>,
         compile: (uri) => this.compile(this.compileEntryFor(uri), false),
-        render,
+        ...preparation,
       }, edit);
     }
 

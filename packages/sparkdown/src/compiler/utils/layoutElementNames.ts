@@ -1,5 +1,6 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode } from "../types/SparkleNode";
+import { TEMPLATE_TAG } from "./layoutStreams";
 import { controlFlowBodies } from "./layoutTree";
 import {
   isUniversalSubject,
@@ -39,7 +40,9 @@ export const layoutElementNames = (program: SparkProgram | undefined): LayoutEle
       const classes = node["classes"];
       if (Array.isArray(classes)) {
         for (const c of classes) {
-          if (typeof c === "string" && !classed.has(c)) classed.set(c, `${node["tag"]}.${classes.join(".")}`);
+          if (typeof c !== "string") continue;
+          if (node["tag"] === TEMPLATE_TAG) add(c);
+          else if (!classed.has(c)) classed.set(c, `${node["tag"]}.${classes.join(".")}`);
         }
       }
     }
