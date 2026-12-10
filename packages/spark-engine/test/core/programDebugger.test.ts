@@ -2086,8 +2086,8 @@ describe("a choose block's caption on the program engine", () => {
     sim.game.setStartFrom({ file: MAIN, line: 2 });
     const to = sim.game.startAddress!;
     const route = Game.planRoute(
-      sim.game.story,
-      sim.program as never,
+      sim.game.vm,
+      (sim.program as any).chunks,
       sim.game.routeStartOf(to),
       to,
     );
@@ -2122,8 +2122,8 @@ describe("a choose block's caption on the program engine", () => {
     sim.game.setStartFrom({ file: MAIN, line: 4 });
     const to = sim.game.startAddress!;
     const route = Game.planRoute(
-      sim.game.story,
-      sim.program as never,
+      sim.game.vm,
+      (sim.program as any).chunks,
       sim.game.routeStartOf(to),
       to,
     );

@@ -1,0 +1,8 @@
+{
+  "area": "checkpoints",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Checkpoints.test.ts",
+    "test": "capturing and restoring the story > a released snapshot that nothing else holds is stale, and so is a released beat once a reset empties the history"
+  }
+}

@@ -19,6 +19,7 @@ import {
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
 import { StagePresenter } from "./presenters/StagePresenter";
 import {
+  layoutEvents,
   openInitialLayouts,
   presentsText,
   routeLine,
@@ -518,6 +519,7 @@ export class Coordinator<G extends Game> {
 
     if (!this._routed) {
       this._routed = true;
+      game.module.ui.premountOpened(layoutEvents(this._instructions));
       this._instructions = routeLine(game, this._instructions);
     }
     const instructions = this._instructions;

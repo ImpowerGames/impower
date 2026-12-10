@@ -226,9 +226,9 @@ shareRecording({
   announce,
 });
 
-const sharedTracks = (path: string, layer: Layer): boolean => {
+export const sharedTracks = (path: string, layer: Layer, recording: boolean = recordingRequested): boolean => {
   if (!isCovered(path)) {
-    return recordingRequested && layer === "luau";
+    return recording;
   }
   if (layer !== "story") {
     throw new Error(
@@ -244,11 +244,17 @@ export const recordedStory = (
   context: RecordingContext,
   recorder: CaseRecorder | null = sharedRecorder,
 ): RecordedStory => {
-  const program = new CaseProgram(
-    new Map([...sources].map(([path, text]) => [path, withTestExternals(text)])),
-  );
   const tracking = recorder === sharedRecorder && !sharedTracks(repoPathOf(context.task.file), layer) ? null : recorder;
-  const story = new CorpusStory(program, sources, () => getCurrentTest() === context.task);
+  const externals = (files: Files): Files =>
+    new Map([...files].map(([path, text]) => [path, withTestExternals(text)]));
+  const edits = new Map<string, Files>();
+  const program = new CaseProgram(externals(sources), edits);
+  const story = new CorpusStory(
+    program,
+    sources,
+    () => getCurrentTest() === context.task,
+    (name, files) => edits.set(name, externals(files)),
+  );
   tracking?.track(context, story, layer);
   if (tracking === sharedRecorder) {
     context.onTestFinished(() => story.seal());

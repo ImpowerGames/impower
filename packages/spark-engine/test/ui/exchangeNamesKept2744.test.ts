@@ -31,8 +31,8 @@ const DUEL = SOURCE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]
   character_name.duel_name #variant=west { text }
   character_name.duel_name #variant=east { text }
   stream {
-    dialogue #variant=west { text }
-    dialogue #variant=east { text }
+    template.dialogue #variant=west { text }
+    template.dialogue #variant=east { text }
   }
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ByteWriter } from "../../src/program/ByteWriter";
+import { chunkPartsOf, recordChunkParts } from "../../src/program/chunkParts";
 import { PackedProgramError } from "../../src/program/PackedProgramError";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
@@ -109,11 +110,11 @@ describe("a malformed packed program is refused with an error that names what is
 
   test("a version the reader does not know", () => {
     const { bytes } = compiled();
-    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(2);
-    for (const version of [1, 3]) {
+    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(4);
+    for (const version of [3, 5]) {
       expect(refusal(() => loadProgram(patched(bytes, 8, version)))).toEqual({
         problem: "unknown-version",
-        message: `The packed program is written in version ${version} of the format, and this reader reads version 2.`,
+        message: `The packed program is written in version ${version} of the format, and this reader reads version 4.`,
       });
     }
   });
@@ -420,6 +421,23 @@ describe("a malformed packed program is refused with an error that names what is
       /holds ".*" twice among its strings, and a table holds an entry once/,
     ],
     [
+      "a byte string held twice",
+      (s) => {
+        s.strings = {
+          base: 0,
+          items: [...s.strings.items, Uint8Array.of(0xff, 0x41), Uint8Array.of(0xff, 0x41)],
+        };
+      },
+      /holds the byte string "ÿA" twice among its strings, and a table holds an entry once/,
+    ],
+    [
+      "a byte string with no byte above 0x7F",
+      (s) => {
+        s.strings = { base: 0, items: [...s.strings.items, Uint8Array.of(0x41, 0x42)] };
+      },
+      /holds a byte string at byte \d+ with no byte above 0x7F, and such a string is written as a text/,
+    ],
+    [
       "a number held twice",
       (s) => {
         s.numbers = { base: 0, items: [0, -0, 1.5, -0] };
@@ -511,7 +529,7 @@ describe("a malformed packed program is refused with an error that names what is
     const stringsAt = view.getUint32(directory, true);
     const numbersAt = view.getUint32(directory + 8, true);
     expect(stringsAt % 8).toBe(0);
-    expect(stringsAt).toBeGreaterThan(directory + 14 * 8);
+    expect(stringsAt).toBeGreaterThan(directory + 15 * 8);
     const padded = bytes.slice();
     padded[stringsAt - 1] = 1;
     expect(refusal(() => loadProgram(padded))?.message).toContain(
@@ -1531,7 +1549,7 @@ describe("an update is refused where it does not apply", () => {
     const loaded = loadProgram(packProgram(first));
     const update = decodePacked(packProgramUpdate(second, first));
     const strings = [...loaded.table.strings];
-    const added = update.sections.strings!.items[0]!;
+    const added = update.sections.strings!.items[0] as string;
     const refused = encodePacked({
       header: update.header,
       sections: { ...update.sections, flowOrder: [99999] },
@@ -1725,7 +1743,14 @@ describe("an update's records replace the program's by key, whatever else the up
     const again = {
       ...held,
       arrays: {
-        chunks: held.arrays.chunks.map((chunk) => chunk.slice()),
+        chunks: held.arrays.chunks.map((chunk) => {
+          const copy = chunk.slice();
+          const parts = chunkPartsOf(chunk);
+          if (parts) {
+            recordChunkParts(copy, parts);
+          }
+          return copy;
+        }),
         lineStarts: [...held.arrays.lineStarts],
       },
     };

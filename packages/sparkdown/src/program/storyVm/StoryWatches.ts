@@ -4,6 +4,7 @@ import type { VariableBinding, VariablesState } from "../../runtime/VariablesSta
 import type { Watch, WatchedCapture } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
 import { isStoryFunction, isStoryTable } from "./storyValues";
+import { processToken } from "../../runtime/processHost";
 
 interface Followed {
   readonly watch: Watch;
@@ -18,12 +19,10 @@ interface Followed {
 
 const lineages = new WeakMap<VariablePointerValue, number>();
 
-const freshLineage = (): number => 1 + Math.floor(Math.random() * (Number.MAX_SAFE_INTEGER - 1));
-
 const lineageOf = (cell: VariablePointerValue): number => {
   let lineage = lineages.get(cell);
   if (lineage === undefined) {
-    lineage = freshLineage();
+    lineage = processToken();
     lineages.set(cell, lineage);
   }
   return lineage;

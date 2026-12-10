@@ -57,7 +57,7 @@ const actor = `define RAFFLES as character with
   name = "RAFFLES"
 end
 `;
-const layout = (name: string, templates = "dialogue { text }") => `layout ${name} {
+const layout = (name: string, templates = "template.dialogue { text }") => `layout ${name} {
   thread { stream { ${templates} } }
 }
 `;
@@ -149,7 +149,7 @@ end
   });
 
   test("a layout that opened by itself beside one the script opened", async () => {
-    const h = await start(`${actor}${layout("note", "note { text }; dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note", "1s")}
+    const h = await start(`${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note", "1s")}
 scene start
   [[open phone]]
   @note: one
@@ -190,7 +190,7 @@ end
   });
 });
 
-const MIXED = `${actor}${layout("note", "note { text }; dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
+const MIXED = `${actor}${layout("note", "template.note { text }; template.dialogue { text }")}${layout("phone")}${settings("phone")}${settings("note")}
 scene start
   [[open phone]]
   @note: one
@@ -285,7 +285,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a layout named %s that opens by itself gathers its run", async (name) => {
-    const h = await start(`${layout(name, `note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
+    const h = await start(`${layout(name, `template.note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
 scene start
   @${name}: one
   @${name}: two >

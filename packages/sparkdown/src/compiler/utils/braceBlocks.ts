@@ -153,6 +153,7 @@ export function sparkleElementKeyParts(element: SyntaxNode): {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       switch (child.name) {
         case "LuauSparkleElementName":
+        case "LuauSparkleEntryElementName":
         case "BuiltinComponentName":
           name ??= child;
           break;

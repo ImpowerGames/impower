@@ -1,3 +1,4 @@
+import { CHUNK_PART_KINDS, chunkPartsOf, hasChunkParts, recordChunkParts, type ChunkParts } from "./chunkParts";
 import { LoadedTable, type TableGrowth } from "./LoadedTable";
 import { PackedProgramError, type PackedProgramProblem } from "./PackedProgramError";
 import {
@@ -49,8 +50,10 @@ import type {
   ListSection,
   PackedHeader,
   PackedSections,
+  PackedString,
   PackedUpdate,
 } from "./packedProgram";
+import { byteStringText } from "./luauBytes";
 import { decodePacked, isPackedProgram } from "./packedProgramCodec";
 
 export const loadProgram = (bytes: Uint8Array): ProgramRoot => {
@@ -169,6 +172,7 @@ class ProgramLoad {
       runFiles: this.entries("runFiles", this._was.runFiles),
     };
     this.checkReferences(stored, symbols);
+    this.recordParts(symbols);
     this.checkLabels(growth.symbols);
     this.checkInitialization(sequences, stored.initialization);
     const flows = this.flows(sequences);
@@ -300,7 +304,7 @@ class ProgramLoad {
       symbols: this.appended("symbols", this._sections.symbols, extent.symbols),
       countIds: this.appended("countIds", this._sections.countIds, extent.symbols),
     };
-    this.checkTexts("strings", growth.strings, was.stringIds, extent.strings);
+    this.checkStrings(growth.strings);
     this.checkNumbers(growth.numbers);
     this.checkTexts("symbols", growth.symbols, was.symbolIds, extent.symbols);
     if (growth.symbols.length !== growth.countIds.length) {
@@ -326,6 +330,30 @@ class ProgramLoad {
       );
     }
     return growth;
+  }
+
+  protected checkStrings(added: readonly PackedString[]): void {
+    const { stringIds, byteStringIds, extent } = this._was.table;
+    this.checkTexts(
+      "strings",
+      added.filter((item): item is string => typeof item === "string"),
+      stringIds,
+      extent.strings,
+    );
+    const seen = new Set<string>();
+    for (const item of added) {
+      if (typeof item === "string") {
+        continue;
+      }
+      const key = byteStringText(item);
+      if (seen.has(key) || (byteStringIds.get(key) ?? extent.strings) < extent.strings) {
+        this.refuse(
+          "malformed",
+          `holds the byte string ${JSON.stringify(key)} twice among its strings, and a table holds an entry once.`,
+        );
+      }
+      seen.add(key);
+    }
   }
 
   protected checkTexts(
@@ -368,6 +396,74 @@ class ProgramLoad {
       } else {
         seen.add(number);
       }
+    }
+  }
+
+  protected partsBefore(id: number): ChunkParts | undefined {
+    const chunk = this.chunkBefore(id);
+    const parts = chunk && chunkPartsOf(chunk);
+    return parts && hasChunkParts(parts) ? parts : undefined;
+  }
+
+  protected recordParts(symbols: number): void {
+    const section = this._sections.chunkParts ?? { removed: [], records: [] };
+    const removed = new Set(section.removed);
+    const dropped = new Set(this._sections.chunks?.removed ?? []);
+    for (const id of removed) {
+      if (!this.partsBefore(id)) {
+        this.refuse("out-of-range", `removes the parts of chunk ${id}, and the program holds no parts for it.`);
+      }
+      if (!dropped.has(id) && !this._carried.has(id)) {
+        this.refuse("malformed", `removes the parts of chunk ${id} and leaves the chunk as it was.`);
+      }
+    }
+    for (const id of dropped) {
+      if (this.partsBefore(id) && !removed.has(id)) {
+        this.refuse("malformed", `removes chunk ${id} and leaves its parts in the program.`);
+      }
+    }
+    const records = new Map(section.records.map(({ key, value }) => [key, value]));
+    for (const [id, parts] of records) {
+      if (!this._carried.has(id)) {
+        this.refuse("malformed", `holds the parts of chunk ${id} without the chunk, and a chunk's parts travel with it.`);
+      }
+      if (!hasChunkParts(parts)) {
+        this.refuse("malformed", `holds a record of parts for chunk ${id} that names no part, and a chunk with no part has no record.`);
+      }
+    }
+    for (const [id, chunk] of this._carried) {
+      const given = records.get(id);
+      const parts = given ?? (removed.has(id) ? undefined : this.partsBefore(id));
+      if (parts) {
+        this.checkParts(id, chunk, parts, symbols, given ? "gives" : "keeps");
+        recordChunkParts(chunk, parts);
+      }
+    }
+  }
+
+  protected checkParts(
+    id: number,
+    chunk: ProgramChunk,
+    parts: ChunkParts,
+    symbols: number,
+    how: "gives" | "keeps",
+  ): void {
+    const blocks = blockCount(chunk);
+    for (const kind of CHUNK_PART_KINDS) {
+      parts[kind].forEach((part, index) => {
+        if (part.symbol < -1 || part.symbol >= symbols) {
+          this.refuse(
+            "out-of-range",
+            `${how} part ${index} of the ${kind} of chunk ${id} symbol ${part.symbol}, and the program holds ${symbols} symbols.`,
+          );
+        }
+        if (part.block < -1 || part.block >= blocks) {
+          this.refuse(
+            "out-of-range",
+            `${how} part ${index} of the ${kind} of chunk ${id} block ${part.block}, and the chunk has ${blocks} blocks.`,
+          );
+        }
+      });
     }
   }
 

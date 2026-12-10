@@ -1,0 +1,8 @@
+{
+  "area": "saves",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Saves.test.ts",
+    "test": "a save loaded into an edited program > is placed at the newest earlier beat whose position remains when its newest statement was deleted, with that beat's state"
+  }
+}

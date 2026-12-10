@@ -1,0 +1,8 @@
+[
+  {"op":"createVm"},
+  {"op":"start","target":{"kind":"flow","name":"other"}},
+  {"op":"run"},
+  {"op":"captureBeat","kind":"keyframe","as":"elsewhere"},
+  {"op":"setProgram","edit":"edit-1"},
+  {"op":"restore","snapshot":"elsewhere"}
+]

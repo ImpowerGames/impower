@@ -22,7 +22,7 @@ component incoming {
 }
 
 layout phone {
-  stream { incoming.dialogue }
+  stream { template.dialogue { incoming } }
 }
 
 style bubble {
@@ -111,6 +111,7 @@ const page = (h: Harness) => {
   return mount?.entries?.map((view: any, index: number) => ({
     text: ui.streams.entries("phone")[index]?.text.dialogue?.map((e: any) => e.text).join(""),
     id: ui.collectNodes(view.group)[0]?.id,
+    bubble: ui.collectNodes(view.group)[0]?.children[0]?.id,
     reserved: Boolean(view.reserved),
     carried: Boolean(view.carried),
   }));
@@ -167,7 +168,7 @@ test("a reactive retirement started while the removal beat is realizing is final
   let retired: string | undefined;
   ui.endCompose = (...args: unknown[]) => {
     if (ui._compose?.adopted && !retired) {
-      const bubble = page(h)[0].id;
+      const bubble = page(h)[0].bubble;
       queueMicrotask(() => {
         (h.game.story as any).variablesState.$("alternate", true);
         h.game.module.ui.refreshLayouts();

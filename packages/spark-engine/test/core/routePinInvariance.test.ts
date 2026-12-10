@@ -419,7 +419,7 @@ describe("pinning an option the route already takes changes only its kind", () =
       game.setRoutePins(pins);
       game.setStartFrom({ file: URI, line: target });
       const to = game.startAddress;
-      return Game.planRoute(game.story, game.program, game.routeStartOf(to), to, {
+      return Game.planRoute(game.vm, game.program.chunks!, game.routeStartOf(to), to, {
         maxSteps: 400_000,
         pins: game.pinnedOptions,
       })!;

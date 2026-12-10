@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { diagnoseDetailed, lintInFunction } from "../luau-conformance/diagnosticTestHarness";
 import { STDLIB } from "../../src/runtime/StdLib";
+import { VmContext } from "../../src/runtime/VmContext";
 
 const lints = (source: string) => diagnoseDetailed(source).filter((d) => d.code === "FormatString");
 const inFunction = (body: string) => lints(`& run()\nfunction run(s, f, p)\n${body}\nend\n`).map((d) => d.message);
@@ -95,6 +96,7 @@ describe("FormatString in Sparkdown", () => {
 
 class Rejected extends Error {}
 const story = {
+  context: new VmContext(),
   Error(message: string): never {
     throw new Rejected(message);
   },

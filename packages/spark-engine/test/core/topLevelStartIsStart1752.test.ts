@@ -81,7 +81,7 @@ describe("the top-level start is the first address of start (I-1752)", () => {
     const to = programLocator(program as any).addressAt(MAIN, 6)!;
     const game: any = newGame(program);
     expect(game.routeStartsOf(to)).toEqual([START_FLOW_NAME]);
-    const route = Game.planRoute(game.story, program as any, START_FLOW_NAME, to);
+    const route = Game.planRoute(game.vm, (program as any).chunks, START_FLOW_NAME, to);
     expect(route?.from).toBe("start");
     game.jumpToFlow(route!.from);
     expect(String(game.story.Continue() ?? "").trim()).toBe("Start beat.");

@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage, synthLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectDefinitionMessage, definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/utils/synthInspection";
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import { DisplayPreviewMessage, type DisplayPreviewParams } from "../src/main/workers/messages/DisplayPreviewMessage";
@@ -273,7 +274,7 @@ end` }],
     try {
       await player.compile();
       await player.select(1);
-      const { target } = await player.page.sendRequest(InspectSynthMessage, { uri: MAIN_URI, line: 4 });
+      const { target } = await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", uri: MAIN_URI, line: 4 }) as InspectSynthResponse;
       if (diagnostic) {
         expect(target?.diagnostic).toEqual(expect.stringContaining(diagnostic));
         expect(target?.synth).toBeUndefined();
@@ -329,15 +330,15 @@ end` }],
       await player.compile();
       player.controller.registerProtocolHandlers();
       Object.assign(player.workspace, {
-        inspectSynth: async (point: { uri: string; line: number }) =>
-          synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)),
+        inspectDefinition: async (_type: string, point: { uri: string; line: number }) =>
+          definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point })),
       });
       const configure = (followsCursor: boolean, line: number) =>
-        sendProtocolMessage(ConfigureSynthPreview.notification({
+        sendProtocolMessage(ConfigureDefinitionPreview.notification({
           visible: true, followsCursor, playInspectorAudio: true, caret: { uri: MAIN_URI, line },
         }));
       configure(true, 4);
-      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBe(true));
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingDefinition).toBe(true));
       configure(false, 4);
       configure(true, 2);
       await vi.waitFor(() => {
@@ -346,6 +347,34 @@ end` }],
           shownBeatDescription: { words: "Second." },
         });
       });
+    } finally {
+      player.dispose();
+    }
+  }, 120_000);
+
+  it("follows the host caret's column into the second record of a one-line points list", async () => {
+    const tap = "define tap as synth with\n  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }\nend\n";
+    const text = story + tap;
+    const line = 4;
+    const character = text.split("\n")[line]!.indexOf("0.046");
+    const player = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text }],
+      startFrom: { file: MAIN_URI, line: 1 },
+    });
+    try {
+      await player.compile();
+      player.controller.registerProtocolHandlers();
+      Object.assign(player.workspace, {
+        inspectDefinition: async (_type: string, point: { uri: string; line: number }) =>
+          definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point })),
+      });
+      sendProtocolMessage(ConfigureDefinitionPreview.notification({
+        visible: true, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line, character },
+      }));
+      await vi.waitFor(() => expect(player.controller._inspectors.get("synth").state?.target.name).toBe("tap"));
+      expect(player.controller._inspectors.get("synth").state).toMatchObject({ line, character });
+      const rendered = renderToString(h(SynthInspector, { state: player.controller._inspectors.get("synth").state, onPlay() {}, onBack() {} }));
+      expect(rendered).toMatch(/data-record-row="1"[^>]*data-active/);
     } finally {
       player.dispose();
     }
@@ -362,11 +391,11 @@ end` }],
     try {
       await player.compile();
       const inspect = (point: { uri: string; line: number }) =>
-        player.page.sendRequest(InspectSynthMessage, point);
-      Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) =>
-        synthLookupResult(await inspect(point)) });
-      player.controller._synthVisible = true;
-      player.controller._synthFollowsCursor = true;
+        player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point }) as Promise<InspectSynthResponse>;
+      Object.assign(player.workspace, { inspectDefinition: async (_type: string, point: { uri: string; line: number }) =>
+        definitionLookupResult(await inspect(point)) });
+      player.controller._inspectorVisible = true;
+      player.controller._inspectorFollowsCursor = true;
       const compileOther = vi.spyOn(player.workspace, "compileTextDocument").mockImplementation(async () => {
         const result = await player.page.sendRequest(CompileProgramMessage.type, {
           textDocument: { uri: loose },
@@ -377,26 +406,26 @@ end` }],
       await player.controller.handleSelectedCompilerDocument(selection(loose, 3));
       expect(compileOther).toHaveBeenCalledWith({ textDocument: { uri: loose } });
       await vi.waitFor(() => {
-        expect(player.controller._synth.state).toMatchObject({
+        expect(player.controller._inspectors.get("synth").state).toMatchObject({
           target: { uri: loose, name: "bell" },
           audio: { sampleRate: 48_000 },
         });
-        expect(player.controller._synth.state.audio.samples.some((sample: number) => sample !== 0)).toBe(true);
+        expect(player.controller._inspectors.get("synth").state.audio.samples.some((sample: number) => sample !== 0)).toBe(true);
       });
-      const renderer = player.controller._synth.state.audio;
+      const renderer = player.controller._inspectors.get("synth").state.audio;
       const other = await player.page.sendRequest(CompileProgramMessage.type, {
         textDocument: { uri: MAIN_URI },
         startFrom: { file: loose, line: 3 },
       });
       expect(Object.hasOwn(other.program.scripts, loose)).toBe(false);
       await player.controller.handleCompiledProgram({ params: other });
-      expect(player.controller._synth.state.audio).toBe(renderer);
+      expect(player.controller._inspectors.get("synth").state.audio).toBe(renderer);
       expect((await inspect({ uri: loose, line: 3 })).target?.synth).toMatchObject({ shape: "sine" });
       await player.controller.handleRemovedCompilerFile(RemovedCompilerFileMessage.type.notification({
         textDocument: { uri: loose },
       }));
-      expect(player.controller.getGameState().inspectingSynth).toBeUndefined();
-      expect(player.controller._synth.state).toBeNull();
+      expect(player.controller.getGameState().inspectingDefinition).toBeUndefined();
+      expect(player.controller._inspectors.get("synth").state).toBeNull();
     } finally {
       player.dispose();
     }
@@ -413,8 +442,8 @@ end` }],
       await player.select(1);
       player.controller.registerProtocolHandlers();
       Object.assign(player.workspace, {
-        inspectSynth: async (at: { uri: string; line: number }) =>
-          synthLookupResult(await player.page.sendRequest(InspectSynthMessage, at)),
+        inspectDefinition: async (_type: string, at: { uri: string; line: number }) =>
+          definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...at })),
         compileTextDocument: async (params: { textDocument: { uri: string } }) => {
           const compiled = await player.page.sendRequest(CompileProgramMessage.type, {
             ...params, startFrom: { file: MAIN_URI, line: 1 },
@@ -422,12 +451,12 @@ end` }],
           await player.controller.handleCompiledProgram({ params: compiled });
         },
       });
-      sendProtocolMessage(ConfigureSynthPreview.notification({
+      sendProtocolMessage(ConfigureDefinitionPreview.notification({
         visible: true, followsCursor: false, playInspectorAudio: true,
       }));
-      sendProtocolMessage(EditSynthInPreview.notification({ uri: loose, line: 4 }));
-      await vi.waitFor(() => expect(player.controller._synth.state?.audio).toBeDefined());
-      const state = player.controller._synth.state;
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: loose, line: 4 }));
+      await vi.waitFor(() => expect(player.controller._inspectors.get("synth").state?.audio).toBeDefined());
+      const state = player.controller._inspectors.get("synth").state;
       expect(player.controller.getGameState().shownBeatDescription?.words).toBe("A bell.");
       expect(state).toMatchObject({
         explicit: true, target: { name: "coin", synth: { pitch: { frequency: 880 } } },
@@ -458,13 +487,13 @@ end` }],
       await player.select(5);
       player.controller.registerProtocolHandlers();
       let lookupPending: Promise<void> | undefined;
-      const inspect = vi.fn(async (position: { uri: string; line: number }) => {
+      const inspect = vi.fn(async (_type: string, position: { uri: string; line: number }) => {
         await lookupPending;
-        return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, position));
+        return definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...position }));
       });
-      Object.assign(player.workspace, { inspectSynth: inspect });
+      Object.assign(player.workspace, { inspectDefinition: inspect });
       const configure = (visible: boolean, line: number) =>
-        sendProtocolMessage(ConfigureSynthPreview.notification({
+        sendProtocolMessage(ConfigureDefinitionPreview.notification({
           visible, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line },
         }));
       configure(true, 5);
@@ -473,18 +502,18 @@ end` }],
       });
       await vi.waitFor(() => expect(output.sounding()).toEqual(["audio.theme"]));
       await player.select(7);
-      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBe(true));
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingDefinition).toBe(true));
       expect(output.sounding()).toEqual([]);
       configure(false, 7);
-      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBeUndefined());
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingDefinition).toBeUndefined());
       expect(output.sounding()).toEqual([]);
       inspect.mockClear();
       lookupPending = new Promise<void>((resolve) => { release = resolve; });
       configure(true, 7);
-      await vi.waitFor(() => expect(inspect).toHaveBeenCalledWith({ uri: MAIN_URI, line: 7 }));
+      await vi.waitFor(() => expect(inspect).toHaveBeenCalledWith("synth", { uri: MAIN_URI, line: 7 }));
       expect(output.sounding()).toEqual([]);
       release();
-      await vi.waitFor(() => expect(player.controller.getGameState().inspectingSynth).toBe(true));
+      await vi.waitFor(() => expect(player.controller.getGameState().inspectingDefinition).toBe(true));
       expect(output.sounding()).toEqual([]);
     } finally {
       release();
@@ -505,10 +534,10 @@ end` }],
       await player.compile();
       await player.select(6);
       player.controller.registerProtocolHandlers();
-      const inspectSynth = vi.fn(async (point: { uri: string; line: number }) =>
-        synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)));
-      Object.assign(player.workspace, { inspectSynth });
-      sendProtocolMessage(ConfigureSynthPreview.notification({
+      const inspectDefinition = vi.fn(async (_type: string, point: { uri: string; line: number }) =>
+        definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point })));
+      Object.assign(player.workspace, { inspectDefinition });
+      sendProtocolMessage(ConfigureDefinitionPreview.notification({
         visible: true, followsCursor: true, playInspectorAudio: true, caret: { uri: MAIN_URI, line: 6 },
       }));
       await player.controller.handleSetPlayAudio({
@@ -531,7 +560,7 @@ end` }],
       );
       expect.soft(heard.every((mix) => mix.includes("audio.theme"))).toBe(true);
       await player.select(9);
-      expect(player.controller.getGameState().inspectingSynth).toBe(true);
+      expect(player.controller.getGameState().inspectingDefinition).toBe(true);
       expect(output.sounding()).toEqual([]);
       heard.length = 0;
       await player.select(4);
@@ -567,16 +596,16 @@ end` }],
       await player.select(6);
       controller.registerProtocolHandlers();
       let deferQuiet = true;
-      const inspectSynth = vi.fn(async (position: { uri: string; line: number }) => {
+      const inspectDefinition = vi.fn(async (_type: string, position: { uri: string; line: number }) => {
         if (position.line === 4 && deferQuiet) await quietLookup;
-        return synthLookupResult(await player.page.sendRequest(InspectSynthMessage, position));
+        return definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...position }));
       });
-      Object.assign(player.workspace, { inspectSynth });
+      Object.assign(player.workspace, { inspectDefinition });
       const configure = (visible: boolean, followsCursor: boolean, line: number, playInspectorAudio = true) =>
-        sendProtocolMessage(ConfigureSynthPreview.notification({
+        sendProtocolMessage(ConfigureDefinitionPreview.notification({
           visible, followsCursor, playInspectorAudio, caret: { uri: MAIN_URI, line },
         }));
-      const edit = (line = 8) => sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line }));
+      const edit = (line = 8) => sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line }));
       const playBeatAudio = (enabled: boolean) => controller.handleSetPlayAudio({
         jsonrpc: "2.0", method: "preview/setPlayAudio", id: 1, params: { enabled },
       });
@@ -591,7 +620,7 @@ end` }],
         apply(open);
         trace.push({ phase, open, oldLoop: oldLoop.sounding, audible: audio.sounding() });
       };
-      const inspectReady = () => vi.waitFor(() => expect(controller._synth.state?.audio).toBeDefined());
+      const inspectReady = () => vi.waitFor(() => expect(controller._inspectors.get("synth").state?.audio).toBeDefined());
 
       phase = "horizontal caret";
       const caret = { line: 6, character: 12 };
@@ -604,14 +633,14 @@ end` }],
 
       phase = "quiet lookup overtaken by explicit synth";
       const quiet = controller.handleSelectedCompilerDocument(selection(MAIN_URI, 4));
-      await vi.waitFor(() => expect(inspectSynth).toHaveBeenCalledWith({ uri: MAIN_URI, line: 4 }));
+      await vi.waitFor(() => expect(inspectDefinition).toHaveBeenCalledWith("synth", { uri: MAIN_URI, line: 4 }));
       expect(oldLoop.sounding).toBe(true);
       phase = "explicit synth overtakes quiet lookup";
       edit();
       await inspectReady();
       expect(oldLoop.sounding).toBe(false);
       edit(9);
-      await vi.waitFor(() => expect(controller._synth.state?.target.name).toBe("chime"));
+      await vi.waitFor(() => expect(controller._inspectors.get("synth").state?.target.name).toBe("chime"));
       expect(oldLoop.sounding).toBe(false);
       releaseQuiet();
       await quiet;
@@ -622,9 +651,9 @@ end` }],
       edit();
       await inspectReady();
       expect(oldLoop.sounding).toBe(false);
-      controller.backFromSynth();
+      controller.backFromInspector();
       await settle();
-      expect(controller.getGameState().inspectingSynth).toBeUndefined();
+      expect(controller.getGameState().inspectingDefinition).toBeUndefined();
       expect.soft(oldLoop.sounding).toBe(true);
 
       phase = "following resumes before the synth lookup completes";
@@ -636,7 +665,7 @@ end` }],
       configure(true, true, 8);
       await inspectReady();
       configure(true, true, 8, false);
-      expect(controller._synth.state.muted).toBe(true);
+      expect(controller._inspectors.get("synth").state.muted).toBe(true);
       expect(oldLoop.sounding).toBe(false);
 
       phase = "quiet destination applied";
@@ -720,17 +749,17 @@ end` }],
       await player.compile();
       await player.select(5);
       player.controller.registerProtocolHandlers();
-      Object.assign(player.workspace, { inspectSynth: async (at: { uri: string; line: number }) =>
-        synthLookupResult(await player.page.sendRequest(InspectSynthMessage, at)) });
-      sendProtocolMessage(ConfigureSynthPreview.notification({
+      Object.assign(player.workspace, { inspectDefinition: async (_type: string, at: { uri: string; line: number }) =>
+        definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...at })) });
+      sendProtocolMessage(ConfigureDefinitionPreview.notification({
         visible: true, followsCursor: false, playInspectorAudio: true,
       }));
       await player.controller.handleSetPlayAudio({
         jsonrpc: "2.0", method: "preview/setPlayAudio", id: 1, params: { enabled: true },
       });
       await vi.waitFor(() => expect(output.sounding()).toEqual(["audio.theme"]));
-      sendProtocolMessage(EditSynthInPreview.notification({ uri: MAIN_URI, line: 8 }));
-      await vi.waitFor(() => expect(player.controller._synth.state?.audio).toBeDefined());
+      sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: MAIN_URI, line: 8 }));
+      await vi.waitFor(() => expect(player.controller._inspectors.get("synth").state?.audio).toBeDefined());
       expect(output.sounding()).toEqual([]);
       const previous = output.sourcesOf("audio.theme")[0]!;
       const mixer = player.controller._app.audio;
@@ -1044,14 +1073,14 @@ end` }],
     let state: SynthPreviewState | null = null;
     try {
       await player.compile();
-      Object.assign(player.workspace, { inspectSynth: async (point: { uri: string; line: number }) =>
-        synthLookupResult(await player.page.sendRequest(InspectSynthMessage, point)) });
+      Object.assign(player.workspace, { inspectDefinition: async (_type: string, point: { uri: string; line: number }) =>
+        definitionLookupResult(await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", ...point })) });
       const controller = new GamePlayerController(player.controller.host, player.controller.refs, {
-        onSynthPreview(next) { state = next; },
+        onInspectorPreview(next) { state = (next?.state as SynthPreviewState | undefined) ?? null; },
       }) as any;
       controller._mounted = true;
-      controller._synthVisible = true;
-      await controller._synth.select({ uri: MAIN_URI, line: 3 });
+      controller._inspectorVisible = true;
+      await controller._inspectors.get("synth").select({ uri: MAIN_URI, line: 3 });
       await vi.waitFor(() => expect(state?.audio).toBeDefined());
       const unavailable = new DOMException("Audio device unavailable", "NotSupportedError");
       vi.stubGlobal("AudioContext", class { constructor() { throw unavailable; } });
@@ -1061,7 +1090,7 @@ end` }],
         void result.catch(() => {});
         return result;
       });
-      await controller._synth.play();
+      await controller._inspectors.get("synth").play();
       expect(state).toMatchObject({ message: "Audition unavailable" });
       expect(warning).toHaveBeenCalledWith("Could not play the selected synth", expect.anything(), unavailable);
     } finally {

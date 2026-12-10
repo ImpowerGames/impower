@@ -12,7 +12,7 @@ import {
   parseCase,
   writeCaseFiles,
 } from "./caseFiles";
-import { caseIdOf, type CorpusCase, type Exemption, type Layer, type RecordedFrom } from "./caseFormat";
+import { caseIdOf, type CorpusCase, type Exemption, type Files, type Layer, type RecordedFrom } from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
 import { firstMalformedString } from "./corpusText";
 import { checkAgainstLuau, plainLuauOf } from "./luauOracleCheck";
@@ -54,16 +54,23 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
       return `its external ${name} returns more than one value or a table, and a case holds an external as one constant`;
     }
   }
-  for (const [path, text] of story.sources) {
+  const texts: [string, string][] = [
+    ...[...story.sources].map(([path, text]): [string, string] => [`source ${path}`, text]),
+    ...[...story.edits].flatMap(([edit, files]) =>
+      [...files].map(([path, text]): [string, string] => [`edit ${edit} of ${path}`, text]),
+    ),
+    ...[...story.storedSaves].map(([name, text]): [string, string] => [`stored save ${name}`, text]),
+  ];
+  for (const [what, text] of texts) {
     if (text.includes("\r")) {
-      return `its source ${path} holds a carriage return, and a case's files end their lines with line feeds alone`;
+      return `its ${what} holds a carriage return, and a case's files end their lines with line feeds alone`;
     }
   }
   if (firstMalformedString(story.records) !== null) {
     return "the VM returned a string with a lone UTF-16 surrogate, which a case cannot carry";
   }
   if (story.ambientReads > 0) {
-    return "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host";
+    return "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM";
   }
   return null;
 };
@@ -85,17 +92,20 @@ export const judgeCase = (
   identity: CaseIdentity,
   oracle: LuauOracle | null = null,
 ): JudgedCase => {
+  const constantExternals = (files: Files): Files =>
+    new Map(
+      [...files].map(([path, text]) => [
+        path,
+        withExternalBodies(text, (name) => constantBodyOf(story.externalResults.get(name) ?? [])),
+      ]),
+    );
   const recorded: CorpusCase = {
     area: identity.area,
     name: identity.name,
     marks: { area: identity.area, layer: identity.layer, recordedFrom: identity.recordedFrom },
-    project: new Map(
-      [...story.sources].map(([path, text]) => [
-        path,
-        withExternalBodies(text, (name) => constantBodyOf(story.externalResults.get(name) ?? [])),
-      ]),
-    ),
-    edits: new Map(),
+    project: constantExternals(story.sources),
+    edits: new Map([...story.edits].map(([edit, files]) => [edit, constantExternals(files)])),
+    ...(story.storedSaves.size > 0 ? { saves: story.storedSaves } : {}),
     steps: story.steps,
     expected: story.records,
   };

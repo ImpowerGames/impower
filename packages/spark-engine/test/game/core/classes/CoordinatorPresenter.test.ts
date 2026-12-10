@@ -65,6 +65,7 @@ const createGame = (previewing?: boolean) => {
     image: recorder("image"),
     style: recorder("style"),
     initialLayoutsOpened: true,
+    premountOpened: () => {},
     page: { shown: () => {} },
     streams: { shown: () => {}, record: () => {}, show: () => {} },
     casts: { shown: () => {}, record: () => {}, show: () => {}, showText: () => {} },

@@ -50,6 +50,15 @@
       "additionalProperties": false,
       "properties": {
         "op": { "const": "start" },
+        "preset": {
+          "type": "object",
+          "required": ["seed", "values"],
+          "additionalProperties": false,
+          "properties": {
+            "seed": { "type": "integer" },
+            "values": { "$ref": "#/$defs/saveValueChanges" }
+          }
+        },
         "target": {
           "oneOf": [
             {
@@ -154,6 +163,106 @@
         "save": { "$ref": "#/$defs/name" }
       }
     },
+    "saveValueChanges": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["key", "value"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "value": { "$ref": "value.schema.json#/$defs/literal" } }
+          },
+          {
+            "type": "object",
+            "required": ["form", "value"],
+            "additionalProperties": false,
+            "properties": { "form": { "$ref": "#/$defs/name" }, "value": { "$ref": "value.schema.json#/$defs/literal" } }
+          }
+        ]
+      }
+    },
+    "capture": {
+      "type": "object",
+      "required": ["op", "kind", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "enum": ["capture", "captureBeat"] },
+        "kind": { "enum": ["keyframe", "delta"] },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "restore": {
+      "type": "object",
+      "required": ["op", "snapshot"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "restore" },
+        "snapshot": { "$ref": "#/$defs/name" },
+        "placement": { "enum": ["translated", "exact"] }
+      }
+    },
+    "releaseSnapshot": {
+      "type": "object",
+      "required": ["op", "snapshot"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "releaseSnapshot" },
+        "snapshot": { "$ref": "#/$defs/name" }
+      }
+    },
+    "history": {
+      "type": "object",
+      "required": ["op", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "history" },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "saveValues": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": { "op": { "const": "saveValues" } }
+    },
+    "applySaveValues": {
+      "type": "object",
+      "required": ["op", "changes"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "applySaveValues" },
+        "changes": { "$ref": "#/$defs/saveValueChanges" }
+      }
+    },
+    "loadSaveValues": {
+      "type": "object",
+      "required": ["op", "save"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "loadSaveValues" },
+        "save": { "$ref": "#/$defs/name" }
+      }
+    },
+    "savedKey": {
+      "type": "object",
+      "required": ["op", "key", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "savedKey" },
+        "key": { "type": "string" },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "placeSavedKey": {
+      "type": "object",
+      "required": ["op", "form"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "placeSavedKey" },
+        "form": { "$ref": "#/$defs/name" }
+      }
+    },
     "laterStep": {
       "type": "object",
       "required": ["op"],
@@ -170,7 +279,17 @@
             "global",
             "setGlobal",
             "toSave",
-            "loadSave"
+            "loadSave",
+            "capture",
+            "captureBeat",
+            "restore",
+            "releaseSnapshot",
+            "history",
+            "saveValues",
+            "applySaveValues",
+            "loadSaveValues",
+            "savedKey",
+            "placeSavedKey"
           ]
         }
       },
@@ -185,7 +304,16 @@
         { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
         { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
         { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
-        { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } }
+        { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
+        { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
+        { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
+        { "if": { "properties": { "op": { "const": "releaseSnapshot" } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+        { "if": { "properties": { "op": { "const": "history" } } }, "then": { "$ref": "#/$defs/history" } },
+        { "if": { "properties": { "op": { "const": "saveValues" } } }, "then": { "$ref": "#/$defs/saveValues" } },
+        { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },
+        { "if": { "properties": { "op": { "const": "loadSaveValues" } } }, "then": { "$ref": "#/$defs/loadSaveValues" } },
+        { "if": { "properties": { "op": { "const": "savedKey" } } }, "then": { "$ref": "#/$defs/savedKey" } },
+        { "if": { "properties": { "op": { "const": "placeSavedKey" } } }, "then": { "$ref": "#/$defs/placeSavedKey" } }
       ]
     }
   }

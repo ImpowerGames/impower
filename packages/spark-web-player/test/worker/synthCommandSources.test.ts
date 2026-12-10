@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
 import { holdInspection, installWorkspaceAdapter } from "./workspaceAdapter";
 
@@ -40,7 +40,7 @@ async function open(extra: { uri: string; text: string }[] = []) {
   adapter.loadConfiguration({ scriptFiles: "**/*.sd" });
   Reflect.get(adapter, "markProjectLoaded").call(adapter);
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter), synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter), sourceVersion: adapter.sourceVersion.bind(adapter),
     sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: ({ textDocument }: { textDocument: { uri: string } }) => compile(textDocument.uri),
   });
@@ -49,13 +49,13 @@ async function open(extra: { uri: string; text: string }[] = []) {
     getFileSrc: async (uri: string) => uri, getFileLanguageId: async () => "sparkdown",
   });
   c.registerProtocolHandlers();
-  const follow = (enabled: boolean) => sendProtocolMessage(ConfigureSynthPreview.notification({
+  const follow = (enabled: boolean) => sendProtocolMessage(ConfigureDefinitionPreview.notification({
     visible: true, followsCursor: enabled, playInspectorAudio: true, caret: { uri: child, line: 1 },
   }));
   follow(false);
-  const press = () => sendProtocolMessage(EditSynthInPreview.notification({ uri: child, line: 1, sourceVersion: 1 }));
-  const pitch = () => c._synth.state?.audio?.pitch[0];
-  const label = () => c._synth.state?.target.name;
+  const press = () => sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: child, line: 1, sourceVersion: 1 }));
+  const pitch = () => c._inspectors.get("synth").state?.audio?.pitch[0];
+  const label = () => c._inspectors.get("synth").state?.target.name;
   return { player, c, raw, compile, adapter, connection, disk, follow, press, pitch, label };
 }
 
@@ -76,7 +76,7 @@ it("does not fall back to another owner when the held owner defines the parent a
     await compile(dock);
     await player.select(1, dock);
     await player.held();
-    const inspect = () => player.link.request(InspectSynthMessage, { uri: flute, sourceVersion: 1, line: 0 });
+    const inspect = () => player.link.request(InspectDefinitionMessage, { type: "synth", uri: flute, sourceVersion: 1, line: 0 });
     expect((await inspect()).target).toBeNull();
     await compile(port);
     await settle(15);
@@ -95,9 +95,9 @@ it("opens a synth in a script whose creation on disk is handled after the editor
     const creating = f.adapter.createFile(renamed);
     await f.adapter.openTextDocument({ textDocument: { uri: renamed, text: lyre, version: 1, languageId: "sparkdown" } });
     await creating;
-    expect(f.adapter.synthSourceVersion(renamed)).toBe(1);
+    expect(f.adapter.sourceVersion(renamed)).toBe(1);
     expect((await f.compile(root)).scripts[renamed]).toBe(1);
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: renamed, line: 1, sourceVersion: 1 }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: renamed, line: 1, sourceVersion: 1 }));
     await vi.waitFor(() => expect(f.pitch()).toBe(450), { timeout: 8000 });
     expect(f.label()).toBe("lyre");
   } finally { f.player.dispose(); }
@@ -122,7 +122,7 @@ it("counts every replacement in one watched-file message before the next message
 
 it("resolves the child through the held owner when two current owners resolve its parent differently", async () => {
   const f = await open([{ uri: harbor, text: harborText }]);
-  const inspected = vi.spyOn(f.player.workspace as unknown as { inspectSynth: (point: unknown) => Promise<unknown> }, "inspectSynth");
+  const inspected = vi.spyOn(f.player.workspace as unknown as { inspectDefinition: (_type: string, point: unknown) => Promise<unknown> }, "inspectDefinition");
   try {
     expect(Object.keys((await f.raw(harbor)).program.scripts).sort()).toEqual([harbor, child]);
     expect((await f.compile(root)).scripts).toHaveProperty([harbor], 1);
@@ -161,7 +161,7 @@ it("a deleted file's higher compiled revision cannot admit a lookup early after 
     await vi.waitFor(() => expect(f.pitch()).toBe(320));
     await edit(2);
     await edit(3);
-    expect(f.c._synth.state.target.version).toBe(3);
+    expect(f.c._inspectors.get("synth").state.target.version).toBe(3);
     Reflect.get(f.adapter, "_watchedFiles").set(child, { uri: child, type: "script", version: 3 });
     await f.adapter.deleteFile(child);
     expect(f.label()).toBeUndefined();
@@ -171,7 +171,7 @@ it("a deleted file's higher compiled revision cannot admit a lookup early after 
     await f.adapter.openTextDocument({ textDocument: { uri: child, text: created.text!, languageId: "sparkdown", version: 1 } });
     await f.compile(root);
     await settle(180);
-    const ready = await f.adapter.inspectSynth({ uri: child, line: 1, sourceVersion: 1 });
+    const ready = await f.adapter.inspectDefinition("synth", { uri: child, line: 1, sourceVersion: 1 });
     expect(ready).toMatchObject({ name: "oboe", version: 1 });
     const held = holdInspection(f.player);
     try {
@@ -193,7 +193,7 @@ it("a deleted file's higher compiled revision cannot admit a lookup early after 
 it("releases the author command when a replacement's compile is already waiting as the old reply arrives", async () => {
   const f = await open();
   const held = holdInspection(f.player);
-  const command = vi.spyOn(f.c, "editSynthInPreview");
+  const command = vi.spyOn(f.c, "editDefinitionInPreview");
   try {
     f.press();
     await held.reached;
@@ -226,7 +226,7 @@ it("clears an explicitly inspected declaration after a closed-file replacement r
     await f.adapter.changeFile(child);
     expect((await f.compile(root)).scripts[child]).toBe(2);
     await settle();
-    expect(f.c.getGameState().inspectingSynth).not.toBe(true);
+    expect(f.c.getGameState().inspectingDefinition).not.toBe(true);
   } finally {
     f.player.dispose();
   }

@@ -23,7 +23,7 @@ end
 layout main {
   stage {
     cast {
-      actor {
+      template.actor {
         portrait { image }
       }
     }
@@ -33,7 +33,7 @@ layout main {
 layout phone {
   thread {
     stream {
-      dialogue.bubble { text }
+      template.dialogue.bubble { text }
     }
   }
 }

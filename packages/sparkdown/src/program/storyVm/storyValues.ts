@@ -1,5 +1,6 @@
 import { tableFromPairs } from "../../runtime/evaluation";
 import type { InkObject } from "../../runtime/Object";
+import type { VmContext } from "../../runtime/VmContext";
 import { stdLibMarkerMapName } from "../../runtime/StdLibMarker";
 import {
   AbstractValue,
@@ -118,17 +119,17 @@ const copyOutOrUndefined = (
 export const copyOut = (value: InkObject | null | undefined): Value =>
   copyOutOrUndefined(value, new Set()) ?? null;
 
-export type NamesFunction = (value: SymbolValue) => boolean;
+export type NamesFlow = (value: SymbolValue) => boolean;
 
-const flowText = (one: InkObject | null | undefined, namesFunction: NamesFunction): string | null =>
-  one instanceof SymbolValue && !namesFunction(one) ? `-> ${one.valueObject}` : null;
+const flowText = (one: InkObject | null | undefined, namesFlow: NamesFlow): string | null =>
+  one instanceof SymbolValue && namesFlow(one) ? `-> ${one.valueObject}` : null;
 
-export const copyReturned = (value: InkObject | null | undefined, namesFunction: NamesFunction): Value => {
+export const copyReturned = (value: InkObject | null | undefined, namesFlow: NamesFlow): Value => {
   const one = single(value);
-  return flowText(one, namesFunction) ?? copyOut(one);
+  return flowText(one, namesFlow) ?? copyOut(one);
 };
 
-export const copyIn = (value: Value): AbstractValue => {
+export const copyIn = (value: Value, context: VmContext): AbstractValue => {
   if (value === null) {
     return new NullValue();
   }
@@ -136,19 +137,19 @@ export const copyIn = (value: Value): AbstractValue => {
     const pairs: AbstractValue[] = [];
     value.forEach((item, i) => {
       if (item !== null) {
-        pairs.push(new IntValue(i + 1), copyIn(item));
+        pairs.push(new IntValue(i + 1), copyIn(item, context));
       }
     });
-    return tableFromPairs(pairs, 0);
+    return tableFromPairs(context, pairs, 0);
   }
   if (typeof value === "object") {
     const pairs: AbstractValue[] = [];
     for (const [key, item] of Object.entries(value as ValueMap)) {
       if (item !== null) {
-        pairs.push(new StringValue(key), copyIn(item));
+        pairs.push(new StringValue(key), copyIn(item, context));
       }
     }
-    return tableFromPairs(pairs, 0);
+    return tableFromPairs(context, pairs, 0);
   }
   return StoryValue.Create(value) as AbstractValue;
 };
@@ -167,10 +168,10 @@ export const refOut = (value: InkObject | null | undefined, refs: StoryRefs): Va
 export const refReturned = (
   value: InkObject | null | undefined,
   refs: StoryRefs,
-  namesFunction: NamesFunction,
+  namesFlow: NamesFlow,
 ): ValueRef => {
   const one = single(value);
-  const text = flowText(one, namesFunction);
+  const text = flowText(one, namesFlow);
   return text !== null ? { kind: "value", value: text } : refOut(one, refs);
 };
 
@@ -179,10 +180,14 @@ export interface RefTargets {
   storyFunction(id: number): StoryFunction | null;
 }
 
-export const argumentIn = (argument: Argument, targets: RefTargets): AbstractValue | null => {
+export const argumentIn = (
+  argument: Argument,
+  targets: RefTargets,
+  context: VmContext,
+): AbstractValue | null => {
   switch (argument.kind) {
     case "value":
-      return copyIn(argument.value);
+      return copyIn(argument.value, context);
     case "table":
       return targets.table(argument.table);
     case "function":

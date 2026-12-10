@@ -8,7 +8,16 @@ import { caseNameOfTest } from "./caseNames";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
 import { REPO_ROOT } from "./corpusRoot";
-import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason } from "./recordedStory";
+import { runtimeRecorderFor } from "../runtime/runtimeRecordingHarness";
+import {
+  announce,
+  CaseRecorder,
+  passedFinally,
+  recordedStory,
+  sharedRecorder,
+  sharedTracks,
+  testUnrecordableReason,
+} from "./recordedStory";
 import { replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
@@ -352,11 +361,11 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-script-reads-the-clock",
-        "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host",
+        "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM",
       ],
       [
         "a-test-whose-script-reads-the-clock-while-its-vm-is-made",
-        "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host",
+        "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM",
       ],
       [
         "a-test-whose-vm-returns-half-of-a-surrogate-pair",
@@ -471,6 +480,20 @@ describe("the story object a recorded test drives", () => {
     );
   });
 
+  test("records every story made outside the covered folders in a recording run, and none outside one", () => {
+    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", "story", true)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/luau-conformance/Strings.test.ts", "luau", true)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", "story", false)).toBe(false);
+    expect(sharedTracks("packages/sparkdown/test/runtime/Choices.test.ts", "story", false)).toBe(true);
+  });
+
+  test("leaves the runtime tests unrecorded when a test file outside their folder plays them again", (context) => {
+    const at = (path: string): typeof context =>
+      ({ ...context, task: { ...context.task, file: { ...context.task.file, filepath: join(REPO_ROOT, path) } } }) as unknown as typeof context;
+    expect(runtimeRecorderFor(at("packages/sparkdown/test/runtime/Choices.test.ts"))).toBe(sharedRecorder);
+    expect(runtimeRecorderFor(at("packages/sparkdown/test/program/packedRuntimeFixtures.1of2.test.ts"))).toBeNull();
+  });
+
   test("refuses what the surface cannot do", (context) => {
     const { story } = recordedStory(GREETING, "story", context, null);
     expect(() => story.ChoosePathString("start", false)).toThrow(/empty call stack/);
@@ -514,6 +537,47 @@ describe("a case with an edit step", () => {
     const read = readCase(corpusRoot, corpusCase);
     expect(read).toEqual(corpusCase);
     replayCase(read);
+  });
+});
+
+describe("a recorded test that loads a save it stores and edits its project", () => {
+  const greeting = (closing: string): Files =>
+    project("scene start", "  Hello.", "  -> closing", "end", "scene closing", `  ${closing}`, "end");
+  const BEFORE = greeting("Again.");
+  const AFTER = greeting("Once more.");
+  let written = "";
+
+  test("a test that loads a save another story wrote and then edits its project", (context) => {
+    const { story: writer } = recordedStory(BEFORE, "story", context, null);
+    expect(writer.Continue()).toBe("Hello.\n");
+    written = writer.state.ToJson();
+    const { story } = recordedStory(BEFORE, "story", context, recording);
+    story.perform({ op: "createVm" });
+    const save = story.store("greeted", written);
+    expect(story.perform({ op: "loadSave", save })).toMatchObject({ ok: true });
+    expect(story.edit(AFTER)).toMatchObject({ ok: true });
+    const shown: string[] = [];
+    for (let record = story.perform({ op: "run" }); ; record = story.perform({ op: "run" })) {
+      if (record.stop.kind !== "beat") {
+        break;
+      }
+      shown.push(record.stop.beat.text);
+    }
+    expect(shown).toContain("Once more.\n");
+    expect(shown).not.toContain("Again.\n");
+  });
+
+  test("records the stored save and the edit in its case, and the case replays", () => {
+    finishRecording();
+    const recorded = readCase(corpusRoot, caseNamed("a-test-that-loads-a-save-another-story-wrote-and-then-edits-its-project"));
+    expect(recorded.saves).toEqual(new Map([["greeted", written]]));
+    expect(recorded.edits).toEqual(new Map([["edit-1", AFTER]]));
+    expect(recorded.steps.slice(0, 3)).toEqual([
+      { op: "createVm" },
+      { op: "loadSave", save: "greeted" },
+      { op: "setProgram", edit: "edit-1" },
+    ]);
+    replayCase(recorded);
   });
 });
 

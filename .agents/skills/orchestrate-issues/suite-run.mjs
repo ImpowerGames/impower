@@ -11,14 +11,14 @@ export function suiteRunsOf(rollup, readRun) {
   return new Map(ids.map((id) => {
     let r = null, unread = false;
     try { r = readRun(id); } catch { unread = true; }
-    return [id, { unread, event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
+    return [id, { unread, event: r?.event ?? null, head: r?.head_sha ?? null, path: r?.path ?? null, createdAt: r?.created_at ?? null, prs: (r?.pull_requests ?? []).map((p) => p.number).filter(Number.isSafeInteger) }];
   }));
 }
 
 export function rollupChecks(rollup, runs = new Map()) {
   return (rollup ?? []).map((c) => {
     const run = c.workflowName === SUITE_WORKFLOW ? runs.get(runOf(c.detailsUrl)) : undefined;
-    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { runUnread: run?.unread === true, event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runPrs: run?.prs ?? [] }) };
+    return { name: c.name ?? c.context, workflow: c.workflowName ?? null, state: c.conclusion || c.state || c.status, startedAt: c.startedAt ?? null, completedAt: c.completedAt ?? null, ...(c.workflowName === SUITE_WORKFLOW && { runUnread: run?.unread === true, event: run?.event ?? null, runHead: run?.head ?? null, runPath: run?.path ?? null, runCreatedAt: run?.createdAt ?? null, runPrs: run?.prs ?? [] }) };
   });
 }
 
@@ -39,7 +39,7 @@ export function foreignReason(c, { pr, head }) {
 const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
 const PENDING = new Set(["", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED"]);
 
-export function classifyChecks(checks, required) {
+function latestChecks(checks) {
   const when = (c) => Date.parse(c.startedAt ?? c.completedAt ?? "") || 0;
   const latest = new Map();
   for (const c of checks) {
@@ -49,11 +49,22 @@ export function classifyChecks(checks, required) {
     const runOverSkipped = gate && seen && String(seen.state ?? "").toUpperCase() === "SKIPPED" && String(c.state ?? "").toUpperCase() !== "SKIPPED";
     if (!seen || runOverSkipped || (!skippedOverRun && when(c) >= when(seen))) latest.set(key, c);
   }
-  return [...latest.values()].map((c) => {
-    const s = String(c.state ?? "").toUpperCase();
-    const result = PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
-    return { name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result, required: required.includes(c.name) };
-  });
+  return [...latest.values()];
+}
+
+const resultOf = (c) => {
+  const s = String(c.state ?? "").toUpperCase();
+  return PASSED.has(s) ? "passed" : s === "SKIPPED" ? "skipped" : PENDING.has(s) ? "pending" : "failed";
+};
+
+export function classifyChecks(checks, required) {
+  return latestChecks(checks).map((c) => ({ name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result: resultOf(c), required: required.includes(c.name) }));
+}
+
+export function mainFailures(checks, mainCi) {
+  if (mainCi?.verdict !== "red" || !Array.isArray(mainCi.failedJobs)) return [];
+  const redSince = Date.parse(mainCi.createdAt ?? "");
+  return latestChecks(checks).filter((c) => c.workflow === SUITE_WORKFLOW && String(c.state ?? "").toUpperCase() === "FAILURE" && mainCi.failedJobs.includes(c.name) && Date.parse(c.runCreatedAt ?? "") >= redSince).map((c) => c.name);
 }
 
 export function suiteGate(checks, where) {

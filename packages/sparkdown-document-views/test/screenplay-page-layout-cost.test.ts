@@ -6,7 +6,7 @@ import { LARGE_SCREENPLAY } from "./fixtures/largeScreenplay";
 
 const LINE = "    The author reads another quiet line in the hall.";
 
-const LINES = 10000;
+const LINES = 2000;
 
 const oneBlock = ["scene s", "  :", ...Array.from({ length: LINES }, () => LINE), "end", ""].join("\n");
 
@@ -17,16 +17,39 @@ const manyBlocks = [
   "",
 ].join("\n");
 
-const fastest = (script: string) => {
+const copiedWork = (script: string) => {
   const parser = new ScreenplayParser();
   const tree = parser.buildTree(script);
-  let best = Infinity;
-  for (let round = 0; round < 3; round++) {
-    const start = performance.now();
+  const origJoin = Array.prototype.join;
+  const origConcat = Array.prototype.concat;
+  const origSlice = Array.prototype.slice;
+  let joinedChars = 0;
+  let concatElems = 0;
+  let sliceElems = 0;
+  Array.prototype.join = function (sep?: string) {
+    for (let i = 0; i < this.length; i++) {
+      if (typeof this[i] === "string") joinedChars += this[i].length;
+    }
+    return origJoin.call(this, sep);
+  };
+  Array.prototype.concat = function (...items: unknown[]) {
+    concatElems += this.length;
+    for (const item of items) concatElems += Array.isArray(item) ? item.length : 1;
+    return origConcat.apply(this, items);
+  };
+  Array.prototype.slice = function (...args: [number?, number?]) {
+    const res = origSlice.apply(this, args);
+    sliceElems += res.length;
+    return res;
+  };
+  try {
     screenplayPageLayout(tree, script, {});
-    best = Math.min(best, performance.now() - start);
+  } finally {
+    Array.prototype.join = origJoin;
+    Array.prototype.concat = origConcat;
+    Array.prototype.slice = origSlice;
   }
-  return best;
+  return joinedChars + concatElems + sliceElems;
 };
 
 const nodeReads = (run: () => void) => {
@@ -61,9 +84,9 @@ describe("the page layout's cost", () => {
   });
 
   it("grows with the script, not with the square of a block's length", () => {
-    fastest(manyBlocks);
-    const many = fastest(manyBlocks);
-    const one = fastest(oneBlock);
-    expect(one, `one ${LINES}-line block took ${one.toFixed(1)} ms; the same lines in blocks of ten took ${many.toFixed(1)} ms`).toBeLessThan(many * 4);
-  });
+    const many = copiedWork(manyBlocks);
+    const one = copiedWork(oneBlock);
+    expect(many).toBeGreaterThan(0);
+    expect(one, `one ${LINES}-line block copied ${one} items; the same lines in blocks of ten copied ${many}`).toBeLessThan(many * 4);
+  }, 60_000);
 });

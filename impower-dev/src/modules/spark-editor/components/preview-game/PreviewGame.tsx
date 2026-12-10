@@ -1,6 +1,6 @@
 import { useComputed } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
-import workspace, { takeRequestedSynthPreviews } from "../../workspace/WorkspaceStore";
+import workspace, { takeRequestedDefinitionPreviews } from "../../workspace/WorkspaceStore";
 import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
@@ -9,8 +9,8 @@ import { createAspectRatioSync } from "./aspectRatioSync";
 import { showSnackbar } from "../../utils/snackbar";
 import { createPlayerPreferenceSync, playerUrl } from "./playerPreferences";
 import { installPreviewInspector } from "./previewInspect";
-import { ApplySynthEdit, ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
-import { applySynthEdit } from "../../workspace/applySynthEdit";
+import { ApplyDefinitionEdit, ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import { applyDefinitionEdit } from "../../workspace/applyDefinitionEdit";
 
 const SPARKDOWN_PLAYER_ORIGIN =
   import.meta.env.VITE_SPARKDOWN_PLAYER_ORIGIN || "";
@@ -66,11 +66,11 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const preferences = workspaceSettings.preferences.value;
-  const requestedSynths = workspace.requestedSynthPreviews.value;
-  const configureSynthRef = useRef<() => void>();
+  const requestedDefinitions = workspace.requestedDefinitionPreviews.value;
+  const configureInspectorRef = useRef<() => void>();
   useEffect(() => {
-    configureSynthRef.current?.();
-  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedSynths]);
+    configureInspectorRef.current?.();
+  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedDefinitions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -183,25 +183,31 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           (message) => iframeChannelRef.current?.postMessage(message),
           () => Workspace.window.getRoutePins(),
         );
-        const sendRequestedSynths = () => {
+        const sendRequestedDefinitions = () => {
           const connection = iframeChannelRef.current;
-          if (!connection || !initializedRef.current || !visibleRef.current || !workspace.requestedSynthPreviews.peek().length) return;
-          for (const point of takeRequestedSynthPreviews()) connection.postMessage(EditSynthInPreview.notification(point));
+          if (!connection || !initializedRef.current || !visibleRef.current || !workspace.requestedDefinitionPreviews.peek().length) return;
+          for (const point of takeRequestedDefinitionPreviews()) connection.postMessage(EditDefinitionInPreview.notification(point));
         };
-        const configureSynth = (sendRequested = true) => {
+        const configureInspector = (sendRequested = true) => {
           const current = workspaceSettings.preferences.peek();
           const connection = iframeChannelRef.current;
           if (!connection || !initializedRef.current) return;
           const editor = Workspace.window.getActiveEditorForPane("logic");
-          connection.postMessage(ConfigureSynthPreview.notification({
+          connection.postMessage(ConfigureDefinitionPreview.notification({
             visible: visibleRef.current,
             followsCursor: current.previewFollowsCursor,
             playInspectorAudio: current.previewPlayInspectorAudio,
-            ...(editor ? { caret: { uri: editor.uri, line: editor.selectedRange?.end?.line ?? 0 } } : {}),
+            ...(editor ? {
+              caret: {
+                uri: editor.uri,
+                line: editor.selectedRange?.end?.line ?? 0,
+                character: editor.selectedRange?.end?.character ?? 0,
+              },
+            } : {}),
           }));
-          if (sendRequested) sendRequestedSynths();
+          if (sendRequested) sendRequestedDefinitions();
         };
-        configureSynthRef.current = configureSynth;
+        configureInspectorRef.current = configureInspector;
 
         const aspectRatioSync = createAspectRatioSync(
           previewAspectRatioFor(
@@ -217,8 +223,8 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
         const onChannelMessage = async (e: MessageEvent) => {
           const message = e.data;
           preferences.received(message);
-          if (ApplySynthEdit.isRequest(message)) {
-            iframeChannelRef.current?.sendResponse(message, () => applySynthEdit(message.params));
+          if (ApplyDefinitionEdit.isRequest(message)) {
+            iframeChannelRef.current?.sendResponse(message, () => applyDefinitionEdit(message.params));
             return;
           }
           if (ChangeStartingValuesMessage.type.isRequest(message)) {
@@ -346,11 +352,11 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           });
           preferences.initialized();
           initializedRef.current = true;
-          configureSynth(false);
+          configureInspector(false);
           aspectRatioSync.initialized();
           initializing.resolve();
           await initializing.promise;
-          if (!cancelled) sendRequestedSynths();
+          if (!cancelled) sendRequestedDefinitions();
           setupInFlight = false;
           if (!cancelled) {
             Workspace.window.connectPlayer();
@@ -433,7 +439,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
             Workspace.window.syncGameEnded(true);
           }
           if (DidChangeGameStateMessage.type.is(message)) {
-            workspace.previewInspectingSynth.value = message.params.inspectingSynth === true;
+            workspace.previewInspectingDefinition.value = message.params.inspectingDefinition === true;
             const {
               launchState,
               paused,
@@ -502,8 +508,8 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
         }
 
         cleanup = () => {
-          workspace.previewInspectingSynth.value = false;
-          configureSynthRef.current = undefined;
+          workspace.previewInspectingDefinition.value = false;
+          configureInspectorRef.current = undefined;
           Workspace.window.disconnectPlayer();
           preferences.dispose();
           disposeFollowsCursor();

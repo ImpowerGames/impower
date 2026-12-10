@@ -190,7 +190,7 @@ const KINDS: Kind[] = [
     kind: "an element inside a stream",
     element: "dialogue",
     layout: (c) =>
-      `layout textbox {\n  textbox { dialogue${c} { text } }\n}\n\nlayout log {\n  stream { dialogue.bubble${c} { text } }\n}\n`,
+      `layout textbox {\n  textbox { dialogue${c} { text } }\n}\n\nlayout log {\n  stream { template.dialogue.bubble${c} { text } }\n}\n`,
     names: ["dialogue"],
     slot: "dialogue",
     stream: true,
@@ -226,7 +226,7 @@ const SITES: Site[] = [
       const ui: any = h.game.module.ui;
       const touched = new Set(ui.findElements(kind.slot).map((el: any) => el.id));
       if (kind.stream) {
-        expect(ui.getTransientTargets()).not.toContain("dialogue bubble");
+        expect(ui.getTransientTargets()).not.toContain("template dialogue bubble");
       }
       return ui
         .getTransientTargets()

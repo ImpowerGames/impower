@@ -59,53 +59,29 @@ function targetPathForLine(program: unknown, line: number): ProgramAddress {
 const BEATS = 50;
 const SCENE = longScene(BEATS);
 
-describe("a route search pays neither per-step cost", () => {
-  test("the execution hook is suppressed with null, and restored afterwards", () => {
-    const program = compileSrc(SCENE);
-    const toPath = targetPathForLine(program, BEATS + 2);
-    expect(toPath).not.toBe(TOP_LEVEL_START);
-
-    const game = newGame(program);
-    const story = game.story as any;
-
-    const ownersHook = (arg1: string | undefined) => void arg1;
-    story.onExecute = ownersHook;
-
-    const assigned: unknown[] = [];
-    let current: unknown = story.onExecute;
-    Object.defineProperty(story, "onExecute", {
-      configurable: true,
-      get: () => current,
-      set: (value: unknown) => {
-        assigned.push(value);
-        current = value;
-      },
-    });
-
-    const route = planRoute(story, "start", toPath, { stayWithinKnot: true });
-    expect(route).toBeTruthy();
-
-    const duringSearch = assigned.slice(0, -1);
-    expect(duringSearch.length).toBeGreaterThan(0);
-    expect(duringSearch.every((value) => value === null)).toBe(true);
-
-    expect(story.onExecute).toBe(ownersHook);
-  }, 120_000);
-
+describe("a route search pays no per-step cost", () => {
   const clockReadsForScene = (beats: number) => {
     const program = compileSrc(longScene(beats));
     const toPath = targetPathForLine(program, beats + 2);
     expect(toPath).not.toBe(TOP_LEVEL_START);
     const game = newGame(program);
 
-    const originalGetTime = Date.prototype.getTime;
+    const host = (game.story as any).context.host;
+    const original = { ...host };
     let reads = 0;
+    for (const name of ["unixTime", "clock", "localOffset"] as const) {
+      host[name] = (...args: unknown[]) => {
+        reads += 1;
+        return original[name](...args);
+      };
+    }
+    const originalGetTime = Date.prototype.getTime;
     Date.prototype.getTime = function (this: Date) {
       reads += 1;
       return originalGetTime.call(this);
     };
     try {
-      const route = planRoute(game.story, "start", toPath, {
+      const route = planRoute(game.vm, program.chunks!, "start", toPath, {
         stayWithinKnot: true,
       });
       expect(route).toBeTruthy();
@@ -113,6 +89,7 @@ describe("a route search pays neither per-step cost", () => {
       return { reads, steps: route!.steps.length };
     } finally {
       Date.prototype.getTime = originalGetTime;
+      Object.assign(host, original);
     }
   };
 

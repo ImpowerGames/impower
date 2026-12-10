@@ -4,7 +4,7 @@ import {
   configurePlayerCompiler,
 } from "../../../../scripts/bench/benchProject";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { programDefinesOf } from "../harness/compileProgram";
 
 function context(files: any[]) {
