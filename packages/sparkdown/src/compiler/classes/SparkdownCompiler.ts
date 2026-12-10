@@ -1,6 +1,6 @@
 /// <reference path="../../sd-raw.d.ts" />
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
@@ -328,6 +328,8 @@ import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } 
 import { definitionInspection } from "../utils/definitionInspections";
 import { asSynthDeclaration, declarationKind, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
+import { buildDefinesContext, readProgramDefine } from "../utils/buildContextFromStory";
+import { inheritDefaults } from "../utils/applyBuiltinDefaults";
 import { defineNodeAt, planDefinitionEdits, definitionFieldSources, type DefinitionEditResult } from "../utils/definitionFieldSources";
 import type { EditDefinitionParams } from "./messages/EditDefinitionMessage";
 import type { InspectDefinitionParams, InspectDefinitionResponse } from "./messages/InspectDefinitionMessage";
@@ -1380,24 +1382,13 @@ export class SparkdownCompiler {
     }
     const ownError = this.defineError(declaration, document, program)?.message;
     if (!program) return { target: { ...declaration, diagnostic: ownError }, compileUri };
-    const { name, parent, defaultSynth } = declaration;
-    const binding = defaultSynth ? "$default"
-      : [name, `$${parent}_${name}`].find((key) => {
-        const match = program.defineBindings?.get(key);
-        return match?.parent === parent && match?.site?.uri === uri &&
-          match?.site?.line === declaration.range.start.line;
-      });
+    const { parent, defaultSynth } = declaration;
+    const binding = this.synthBinding(declaration, program);
     const projectRevision = program.changes?.id;
     const diagnosticText = ownError ?? this.inheritedSynthError(declaration, program);
     const synth = !diagnosticText && binding ? resolve(program, binding) : undefined;
-    const schema = this._config.definitions?.schemas?.["synth"]?.["$schema"];
-    const strings = {
-      shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
-      directions: Array.isArray(schema?.arpeggio?.direction) ? schema.arpeggio.direction : undefined,
-    };
     const diagnostic = diagnosticText ??
-      (synth ? invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, "synth", "$default"), strings)
-        : "The synth definition is incomplete.");
+      (synth ? this.invalidSynth(synth) : "The synth definition is incomplete.");
     const frequency = synth?.["frequency"];
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
@@ -1422,6 +1413,74 @@ export class SparkdownCompiler {
       ...(define ? { fields: definitionFieldSources(document, define) } : {}),
       ...(inherited && !diagnostic ? { inherited } : {}),
     } };
+  }
+
+  private synthBinding({ uri, name, parent, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
+    if (defaultSynth) return "$default";
+    return [name, `$${parent}_${name}`].find((key) => {
+      const match = program.defineBindings?.get(key);
+      return match?.parent === parent && match?.site?.uri === uri && match?.site?.line === range.start.line;
+    });
+  }
+
+  private invalidSynth(synth: Record<string, unknown>): string | undefined {
+    const schema = this._config.definitions?.schemas?.[SYNTH_TYPE]?.["$schema"];
+    return invalidSynthField(synth, getContextEntry(getCompiledPrelude().context, SYNTH_TYPE, "$default"), {
+      shapes: Array.isArray(schema?.shape) ? schema.shape : undefined,
+      directions: Array.isArray(schema?.arpeggio?.direction) ? schema.arpeggio.direction : undefined,
+    });
+  }
+
+  validateSynthFields(program: SparkProgram) {
+    const uri = program.uri;
+    profile("start", this._profilerId, "validateSynthFields", uri);
+    const bindings = program.defineBindings;
+    const reachesSynth = (parent: string) => {
+      const visited = new Set<string>();
+      for (let type: string | undefined = parent; type && !visited.has(type); type = bindings?.get(type)?.parent) {
+        if (type === SYNTH_TYPE) return true;
+        visited.add(type);
+      }
+      return false;
+    };
+    const sites = [...(bindings?.values() ?? [])].filter(({ parent }) => reachesSynth(parent)).map(({ site }) => site);
+    const declarations: { declaration: SynthDeclaration; document: SparkdownDocument; tree: Tree }[] = [];
+    for (const site of [program.authoredDefaultSynth, ...sites]) {
+      if (!site || site.uri === BUILTINS_PRELUDE_URI) continue;
+      const document = this.documents.get(site.uri);
+      const tree = this.documents.tree(site.uri);
+      const declaration = document && tree ? asSynthDeclaration(defineDeclarationAt(document, tree, site.line), program) : null;
+      if (declaration && document && tree && declaration.range.start.line === site.line) {
+        declarations.push({ declaration, document, tree });
+      }
+    }
+    const defines = declarations.length > 0 && program.chunks ? this._chunkStore?.runtimeDefines(program.chunks) : undefined;
+    if (defines) {
+      const defaults = inheritDefaults(
+        getContextEntry(buildDefinesContext(defines, SYNTH_TYPE), SYNTH_TYPE, "$default"),
+        getContextEntry(getCompiledPrelude().context, SYNTH_TYPE, "$default"),
+      );
+      const resolve = (binding: string) =>
+        binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults);
+      for (const { declaration, document, tree } of declarations) {
+        if (this.defineError(declaration, document, program)) continue;
+        const binding = this.synthBinding(declaration, program);
+        const synth = binding ? resolve(binding) : undefined;
+        const message = synth ? this.invalidSynth(synth) : undefined;
+        if (!message) continue;
+        const parentBinding = declaration.defaultSynth ? undefined : this.synthParentBinding(declaration.parent!, program);
+        const parentSynth = parentBinding ? resolve(parentBinding) : undefined;
+        if (parentSynth && this.invalidSynth(parentSynth) === message) continue;
+        const header = defineNodeAt(tree, document, declaration.range.start.line)?.getChild("LuauDefine_begin");
+        ((program.diagnostics ??= {})[document.uri] ??= []).push({
+          range: header ? document.range(header.from, header.to) : declaration.range,
+          severity: DiagnosticSeverity.Error,
+          message,
+          source: LANGUAGE_NAME,
+        });
+      }
+    }
+    profile("end", this._profilerId, "validateSynthFields", uri);
   }
 
   private synthParentBinding(parent: string, program: SparkProgram): string | undefined {
@@ -2131,6 +2190,7 @@ export class SparkdownCompiler {
       this.validateLints(program);
       this.validateTypes(program);
       this.validateStores(program);
+      this.validateSynthFields(program);
     }
     if (this._unsupported) {
       this.reportUnsupportedConstruct(this._unsupported, program, onDiagnostic);
