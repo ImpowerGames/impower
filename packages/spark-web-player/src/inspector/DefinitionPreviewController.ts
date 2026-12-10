@@ -21,7 +21,7 @@ type DefinitionOwner = Pick<DefinitionTarget, "uri" | "name" | "parent">;
 
 const ownerOf = ({ uri, name, parent }: DefinitionOwner): DefinitionOwner => ({ uri, name, parent });
 
-const sameOwner = (a: DefinitionOwner, b: DefinitionOwner) => a.uri === b.uri && a.name === b.name && (a.parent ?? null) === (b.parent ?? null);
+const targetKey = ({ uri, name, parent }: DefinitionOwner) => JSON.stringify([uri, name, parent ?? null]);
 
 export const targetId = ({ uri, version, projectRevision, name, range }: DefinitionTarget) =>
   JSON.stringify([uri, version, projectRevision, name, range.start.line, range.start.character]);
@@ -103,8 +103,6 @@ export function lineAfter(line: number, changes: readonly SparkdownDocumentConte
   }
   return line;
 }
-
-const targetKey = ({ uri, name, parent }: DefinitionOwner) => JSON.stringify([uri, name, parent ?? null]);
 
 export type DefinitionDeclarationIdentity = Pick<DefinitionTarget, "uri" | "name" | "declarationId">;
 
@@ -307,7 +305,7 @@ export class DefinitionPreviewController<
       const landed = () => {
         const landing = this.landing;
         const target = this.state?.target;
-        if (landing && target && sameOwner(target, landing.owner) &&
+        if (landing && target && targetKey(target) === targetKey(landing.owner) &&
             (target.version < landing.version || (!this.valueOf(target) && !target.diagnostic))) return false;
         this.landing = undefined;
         if (timer) clearTimeout(timer);
@@ -461,7 +459,7 @@ export class DefinitionPreviewController<
     { ready, waited }: { ready: boolean; waited: boolean },
   ): Promise<boolean> {
     const target = this.state?.target;
-    if (!owner || session !== this.sessions || !target || !sameOwner(target, owner)) return false;
+    if (!owner || session !== this.sessions || !target || targetKey(target) !== targetKey(owner)) return false;
     const unwritten = (message: string) => {
       if (this.state) this.show({ ...this.state, message });
       return false;

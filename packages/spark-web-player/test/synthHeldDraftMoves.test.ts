@@ -20,7 +20,8 @@ describe("a held synth draft whose declaration moves", () => {
 
     await controller.play();
     expect(played).toHaveLength(1);
-    expect(played[0]![0]).toBe(state()!.draft!.audio!.samples[0]);
+    expect(played[0]).toBe(state()!.draft!.audio!.samples);
+    expect(played[0]).not.toBe(state()!.audio?.samples);
     expect(state()?.draft?.synth).toMatchObject({ envelope: { attack: 0.02 } });
 
     expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
@@ -43,6 +44,8 @@ describe("a held synth draft whose declaration moves", () => {
 
     await controller.play();
     expect(played).toHaveLength(1);
+    expect(played[0]).toBe(state()!.draft!.audio!.samples);
+    expect(played[0]).not.toBe(state()!.audio?.samples);
     expect(state()?.draft?.synth).toMatchObject({ envelope: { attack: 0.02 } });
 
     expect(await controller.commit(setField("envelope.attack", 0.02, 0.001))).toBe(true);
