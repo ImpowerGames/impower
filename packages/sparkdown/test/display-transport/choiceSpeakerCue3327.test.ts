@@ -231,14 +231,26 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     for (const next of ["RAFFLES: Someone will come.", "The door stays locked."]) {
       const script = (option: string) =>
         `scene start\n  choose\n    ${option}\n  end\nend\n\nscene next\n  ${next}\n  done\nend\n`;
-      const cued = play(script("* BUNNY [send]: [Say nothing] -> next"));
-      const plain = play(script("* [Say nothing] -> next"));
-      expect(cued.menus).toEqual([["Say nothing"]]);
-      expect(cued.shown).toEqual(plain.shown);
-      for (const s of cued.shown) {
-        for (const table of s.tables) expect(table["character"]).not.toBe("BUNNY [send]");
+      for (const [cuedOption, plainOption] of [
+        ["* BUNNY [send]: [Say nothing] -> next", "* [Say nothing] -> next"],
+        ["* BUNNY [send]: # quiet[Say nothing] -> next", "* # quiet[Say nothing] -> next"],
+        ["* BUNNY [send]: [Say nothing] # quiet -> next", "* [Say nothing] # quiet -> next"],
+      ]) {
+        const cued = play(script(cuedOption!));
+        const plain = play(script(plainOption!));
+        expect(cued.menus, cuedOption).toEqual(plain.menus);
+        expect(cued.shown, cuedOption).toEqual(plain.shown);
+        for (const s of cued.shown) {
+          for (const table of s.tables) expect(table["character"], cuedOption).not.toBe("BUNNY [send]");
+        }
       }
     }
+  });
+
+  test("an option whose text after the cue is only a tag behaves as the same option without a cue", () => {
+    const cued = play(chooseScript(["* BUNNY [send]: # quiet[Say nothing]"]));
+    const plain = play(chooseScript(["* # quiet[Say nothing]"]));
+    expect(cued.shown).toEqual(plain.shown);
   });
 
   test("a bracket holding a comment, an arrow, a tag or an interpolation before a colon is no variant, so the option reads no cue", () => {
@@ -258,11 +270,17 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
       "* Pick [one -> next]: later",
       "* Pick [one # tag]: later",
       "* Pick [one {x}]: later",
+      "* Pick [<wait=1>Wait]: next",
+      "* Pick [<i>Wait]: next",
+      "* BUNNY [send] (quietly): Pick the lock",
     ]) {
       expect(cueOf(option), option).toBeNull();
     }
     expect(cueOf("* BUNNY [<]: Pick the lock")).toBe("BUNNY [<]: ");
+    expect(cueOf("* BUNNY [>]: Pick the lock")).toBe("BUNNY [>]: ");
     expect(cueOf("* BUNNY [two words]: Pick the lock")).toBe("BUNNY [two words]: ");
+    expect(cueOf("* BUNNY [send-1]: Pick the lock")).toBe("BUNNY [send-1]: ");
+    expect(cueOf("* MARY-JANE [send]: Pick the lock")).toBe("MARY-JANE [send]: ");
   });
 
   test("a space before the colon reads no cue", () => {
@@ -313,7 +331,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
   });
 
   test("a cue's warnings on a choice are the ones the same cue has on a dialogue line, at the same place in the cue", () => {
-    for (const cue of ["BUNNY [two words]: ", "NOBODY: ", "BUNNY (O.S.) []: "]) {
+    for (const cue of ["BUNNY [two words]: ", "NOBODY: ", "BUNNY (O.S.) []: ", "BUNNY [send-1]: ", "BUNNY [send/now]: "]) {
       const onChoice = diagnosticsOf(`${DEFINES}scene start\n  choose\n    * ${cue}Pick the lock\n  end\nend\n`, "    * ");
       const onDialogue = diagnosticsOf(`${DEFINES}scene start\n  ${cue}Pick the lock\nend\n`, "  ");
       expect(onChoice.length).toBeGreaterThan(0);

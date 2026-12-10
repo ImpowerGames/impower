@@ -25,5 +25,8 @@ scene start
     * Pick [one -> next]: later
     * Pick [one # tag]: later
     * Pick [one {x}]: later
+    * BUNNY [send-1]: Pick the lock
+    * Pick [<wait=1>Wait]: next
+    * BUNNY [send] (quietly): Pick the lock
   end
 end

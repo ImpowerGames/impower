@@ -289,7 +289,8 @@ function chosenTextAsDisplayCall(
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
-  const speaker = hasStart || writesWords(words) ? character : undefined;
+  const speaker =
+    writesWords(start.content) || writesWords(words) ? character : undefined;
   const target = speaker ? "dialogue" : undefined;
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;

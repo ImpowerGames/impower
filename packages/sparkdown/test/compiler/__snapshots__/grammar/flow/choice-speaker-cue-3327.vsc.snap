@@ -1,4 +1,4 @@
-text.source.sparkdown [0..838]
+text.source.sparkdown [0..950]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
@@ -463,8 +463,70 @@ text.source.sparkdown [0..838]
  │   ├─ markup.raw.space.sd [821..822]: " "
  │   └─ markup.raw.text.sd [822..827]: "later"
  ├─ Newline [827..828]: "\n"
- ├─ punctuation.whitespace.optional.sd [828..830]: "  "
- ├─ keyword.control.end.luau [830..833]: "end"
- ├─ Newline [833..834]: "\n"
- ├─ keyword.control.end.luau [834..837]: "end"
- └─ Newline [837..838]: "\n"
+ ├─ entity.choice.sd [828..863]
+ │   ├─ punctuation.whitespace.optional.sd [828..832]: "    "
+ │   ├─ keyword.operator.expression.list.sd [832..834]: "* "
+ │   ├─ entity.name.type.dialogue.character.name.sd [834..839]
+ │   │   └─ markup.raw.text.sd [834..839]: "BUNNY"
+ │   ├─ constant.character.escape.dialogue.character.position.sd [839..848]
+ │   │   ├─ punctuation.whitespace.sd [839..840]: " "
+ │   │   ├─ punctuation.definition.position.sd [840..841]: "["
+ │   │   ├─ entity.name.label.dialogue.character.variant.sd [841..847]: "send-1"
+ │   │   └─ punctuation.definition.position.sd [847..848]: "]"
+ │   ├─ meta.template.expression.operator.colon.sd [848..849]: ":"
+ │   ├─ punctuation.whitespace.required.sd [849..850]: " "
+ │   └─ string.choice.sd [850..863]
+ │       ├─ markup.raw.text.sd [850..854]: "Pick"
+ │       ├─ markup.raw.space.sd [854..855]: " "
+ │       ├─ markup.raw.text.sd [855..858]: "the"
+ │       ├─ markup.raw.space.sd [858..859]: " "
+ │       └─ markup.raw.text.sd [859..863]: "lock"
+ ├─ Newline [863..864]: "\n"
+ ├─ entity.choice.sd [864..895]
+ │   ├─ punctuation.whitespace.optional.sd [864..868]: "    "
+ │   ├─ keyword.operator.expression.list.sd [868..870]: "* "
+ │   ├─ string.choice.sd [870..875]
+ │   │   ├─ markup.raw.text.sd [870..874]: "Pick"
+ │   │   └─ markup.raw.space.sd [874..875]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [875..876]: "["
+ │   ├─ string.choice.sd [876..888]
+ │   │   ├─ meta.text.sd [876..884]
+ │   │   │   ├─ keyword.operator.expression.begin.tag.sd [876..877]: "<"
+ │   │   │   ├─ keyword.style.control.keyword.sd [877..881]: "wait"
+ │   │   │   ├─ keyword.operator.assignment.sd [881..882]: "="
+ │   │   │   ├─ meta.argument.sd [882..883]
+ │   │   │   │   └─ constant.numeric.decimal.luau [882..883]: "1"
+ │   │   │   └─ keyword.operator.expression.end.tag.sd [883..884]: ">"
+ │   │   └─ markup.raw.text.sd [884..888]: "Wait"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [888..889]: "]"
+ │   ├─ markup.raw.punctuation.sd [889..890]: ":"
+ │   ├─ markup.raw.space.sd [890..891]: " "
+ │   └─ markup.raw.text.sd [891..895]: "next"
+ ├─ Newline [895..896]: "\n"
+ ├─ entity.choice.sd [896..939]
+ │   ├─ punctuation.whitespace.optional.sd [896..900]: "    "
+ │   ├─ keyword.operator.expression.list.sd [900..902]: "* "
+ │   ├─ string.choice.sd [902..908]
+ │   │   ├─ markup.raw.text.sd [902..907]: "BUNNY"
+ │   │   └─ markup.raw.space.sd [907..908]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [908..909]: "["
+ │   ├─ string.choice.sd [909..913]
+ │   │   └─ markup.raw.text.sd [909..913]: "send"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [913..914]: "]"
+ │   ├─ markup.raw.space.sd [914..915]: " "
+ │   ├─ markup.raw.punctuation.sd [915..916]: "("
+ │   ├─ markup.raw.text.sd [916..923]: "quietly"
+ │   ├─ markup.raw.punctuation.sd [923..924]: ")"
+ │   ├─ markup.raw.punctuation.sd [924..925]: ":"
+ │   ├─ markup.raw.space.sd [925..926]: " "
+ │   ├─ markup.raw.text.sd [926..930]: "Pick"
+ │   ├─ markup.raw.space.sd [930..931]: " "
+ │   ├─ markup.raw.text.sd [931..934]: "the"
+ │   ├─ markup.raw.space.sd [934..935]: " "
+ │   └─ markup.raw.text.sd [935..939]: "lock"
+ ├─ Newline [939..940]: "\n"
+ ├─ punctuation.whitespace.optional.sd [940..942]: "  "
+ ├─ keyword.control.end.luau [942..945]: "end"
+ ├─ Newline [945..946]: "\n"
+ ├─ keyword.control.end.luau [946..949]: "end"
+ └─ Newline [949..950]: "\n"
