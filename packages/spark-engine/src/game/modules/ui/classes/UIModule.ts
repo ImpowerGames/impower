@@ -51,6 +51,7 @@ import {
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
+import { hyphenateName } from "../../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import type {
   Binding,
   BodyNode,
@@ -6161,9 +6162,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const attrVal = this.propToAttr(resolved, boolean);
-      attributes[toDataAttributeName(prop)] = attrVal;
+      const attribute = toDataAttributeName(prop);
+      attributes[attribute] = attrVal;
       if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop, propValue, boolean, last: attrVal, deps });
+        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
       }
     }
     const el = this.createElement(
@@ -6264,9 +6266,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
       const attrVal = this.propToAttr(resolved, boolean);
-      attributes[toDataAttributeName(prop)] = attrVal;
+      const attribute = toDataAttributeName(prop);
+      attributes[attribute] = attrVal;
       if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop, propValue, boolean, last: attrVal, deps });
+        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
       }
     }
     const el = this.createElement(
@@ -6324,10 +6327,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         };
         continue;
       }
-      attributes[toDataAttributeName(prop)] = attrVal;
+      const attribute = toDataAttributeName(prop);
+      attributes[attribute] = attrVal;
       if (this.isReactiveProp(propValue)) {
         reactive.push({
-          prop,
+          prop: attribute,
           propValue,
           boolean: BOOLEAN_ATTRIBUTES.has(prop),
           last: attrVal,
@@ -6390,10 +6394,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.resolveShown(propValue, scope.env),
       );
       const attrVal = this.propToAttr(resolved, boolean);
-      attributes[prop] = attrVal;
+      const attribute = hyphenateName(prop);
+      attributes[attribute] = attrVal;
       if (prop === "value") hasValue = true;
       if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop, propValue, boolean, last: attrVal, deps });
+        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
       }
     }
     if (!hasValue && node.content) {
@@ -7127,10 +7132,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const next = this.propToAttr(resolved, entry.boolean);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
-          const attribute = toDataAttributeName(entry.prop);
-          this.relimit(entry.element, attribute, next);
+          this.relimit(entry.element, entry.prop, next);
           this.updateElement(entry.element, {
-            attributes: { [attribute]: next },
+            attributes: { [entry.prop]: next },
           });
         }
       }

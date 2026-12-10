@@ -60,6 +60,39 @@ describe("underscore spellings of inline props render as their hyphen spellings 
     expect(score.getAttribute("style") ?? "").not.toContain("aria");
   });
 
+  test("every element kind emits underscore attribute props with hyphens, at mount and after its binding changes", async () => {
+    const h = await render(`store role = "first"
+layout form {
+  box.panel #data_role={role} #aria_label={role}
+  input #data_role={role} #aria_label={role}
+  textarea #data_role={role} #aria_label={role}
+  dropdown #data_role={role} #aria_label={role} {
+    option "Easy" #value="easy" #data_role={role} #aria_label={role} #data_ui_handler="x" #label="E"
+  }
+}
+`);
+    const selectors = [".panel", "input", "textarea", "select", "option"];
+    const read = () =>
+      selectors.map((selector) => {
+        const el = h.overlay.querySelector(selector)!;
+        return {
+          selector,
+          role: el.getAttribute("data-role"),
+          label: el.getAttribute("aria-label"),
+          underscored: [...el.attributes].map((a) => a.name).filter((name) => name.includes("_")),
+        };
+      });
+    expect(read()).toEqual(selectors.map((selector) => ({ selector, role: "first", label: "first", underscored: [] })));
+    const option = h.overlay.querySelector("option")!;
+    expect(option.hasAttribute("data-ui-handler")).toBe(false);
+    expect(option.getAttribute("label")).toBe("E");
+    const game = h.game as any;
+    game.story.variablesState.$("role", "second");
+    game.module.ui.refreshLayouts();
+    await flushMicrotasks();
+    expect(read()).toEqual(selectors.map((selector) => ({ selector, role: "second", label: "second", underscored: [] })));
+  });
+
   test("a style written with underscore attribute and state names writes the hyphen CSS", async () => {
     const h = await render(`
 style card {

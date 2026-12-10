@@ -79,7 +79,7 @@ const RESERVED_ATTRIBUTES = new Set([
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>
-  RESERVED_ATTRIBUTES.has(prop.toLowerCase());
+  RESERVED_ATTRIBUTES.has(hyphenateName(prop).toLowerCase());
 
 export const isAttributeProp = (written: string): boolean => {
   const prop = hyphenateName(written);
