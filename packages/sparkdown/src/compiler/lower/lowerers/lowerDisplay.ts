@@ -35,7 +35,8 @@ import {
   buildUnjoinedWarning,
   separateTags,
 } from "../utils/displayCall";
-import { collectDisplaySpans, readStyledSource } from "../utils/displaySpans";
+import { collectDisplaySpans } from "../utils/displaySpans";
+import { readCueSource } from "../utils/cueSource";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import {
   SPAN_CLOSE,
@@ -993,30 +994,6 @@ function readIdentifier(
   const node = getDescendent(name, nodeRef.node);
   if (!node) return null;
   return ctx.read(node.from, node.to).trim();
-}
-
-const CUE_PARTS: readonly SparkdownNodeName[] = [
-  "DialogueCharacterPosition",
-  "DialogueCharacterParenthetical",
-  "DialogueCharacterSpeaker",
-  "DialogueCharacterName",
-  "DialogueCharacterDirectives",
-];
-
-function readCueSource(
-  node: SyntaxNode,
-  ctx: Pick<LowerContext, "read">,
-): string | null {
-  const cue = getDescendent("DialogueCharacter", node);
-  const head =
-    cue &&
-    (getDescendent("DialogueCharacterDirectives", cue) ??
-      getDescendent("DialogueCharacterName", cue));
-  if (!cue || !head) return null;
-  const to = Math.max(
-    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
-  );
-  return readStyledSource(cue, head.from, to, ctx).trim();
 }
 
 export function lowerInlineDialogue(
