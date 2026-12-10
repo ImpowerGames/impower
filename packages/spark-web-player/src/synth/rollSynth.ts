@@ -81,7 +81,10 @@ const join = (path: string, key: string) => (path ? `${path}.${key}` : key);
 
 const disabled = (rolled: Table, path: string) => {
   const parts = path.split(".");
-  return parts.some((_, index) => valueAt(rolled, `${parts.slice(0, index + 1).join(".")}.on`) === false && index < parts.length - 1);
+  return parts.slice(0, -1).some((_, index) => {
+    const toggle = `${parts.slice(0, index + 1).join(".")}.on`;
+    return toggle !== path && valueAt(rolled, toggle) === false;
+  });
 };
 
 const containsExpression = (fields: FieldSources, path: string) =>
@@ -116,7 +119,7 @@ function planPath(
   const { current, rolled, fields } = view;
   const source = fields[path];
   const relevant = !disabled(rolled, path);
-  const effective = wanted === undefined ? valueAt(rolled, path) : wanted;
+  const effective = valueAt(rolled, path);
   if (source && containsExpression(fields, path)) {
     if (!relevant || same(valueAt(current, path), effective)) return undefined;
     if (source.kind === "table" && (wanted === undefined || isTable(wanted))) return planChildren(path, wanted as Table | undefined, view, plan);

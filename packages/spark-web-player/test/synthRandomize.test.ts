@@ -182,6 +182,35 @@ end
     expect(harness.start).not.toHaveBeenCalled();
   });
 
+  it("refuses a roll that would switch off an effect whose switch is calculated", async () => {
+    const source = `define coin as synth with
+  pitch = { frequency = 660 }
+  delay = { on = 1 == 1, length = 0.2 }
+end
+`;
+    const harness = setup(story + source);
+    const { written } = await roll(harness, family("blip"), 2);
+    expect(written).toBe(false);
+    expect(harness.state()?.message).toBe("delay.on is calculated on line 6. Edit it in the script. The Blip roll was not written.");
+    expect(harness.applied).toHaveLength(0);
+    expect(harness.text()).toBe(story + source);
+    expect(harness.start).not.toHaveBeenCalled();
+  });
+
+  it("keeps a calculated table whose value already matches the roll", async () => {
+    const harness = setup(story + plain);
+    await harness.controller.select({ uri, line: 4 });
+    const target = harness.state()!.target;
+    const range = target.fields!["pitch"]!.range;
+    const rolled = rollSynth("typewriter", target.defaults!, randomizer(2));
+    expect(rolled["lowpass"]).toMatchObject({ on: true, cutoff_ramp: 0 });
+    const synth = { ...target.synth!, lowpass: structuredClone(rolled["lowpass"]) };
+    const view = { synth, target: { ...target, fields: { ...target.fields, lowpass: { kind: "expression" as const, range } } } };
+    const change = rollChange(typewriter, view, randomizer(2));
+    expect(typeof change).toBe("object");
+    expect((change as { operations: { path: readonly string[] }[] }).operations.some(({ path }) => path[0] === "lowpass")).toBe(false);
+  });
+
   it("refuses a roll for a stale target with no write or audition", async () => {
     const harness = setup(story + plain);
     await harness.controller.select({ uri, line: 4 });
