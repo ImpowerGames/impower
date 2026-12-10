@@ -128,6 +128,33 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
     }
   });
 
+  test("a scale set in the base typewriter reaches every builtin variant typewriter", async () => {
+    let context: any;
+    const h = createHarness(
+      `${MIA}${typewriter({ bold_pitch_scale: 0, italic_pause_scale: 7 })}\n\nscene start\n  MIA:\n    Hi.\nend\n`,
+      0,
+      { beforeConnect: (game) => (context = game.context) },
+    );
+    await h.ready;
+    const variants = [
+      "title",
+      "heading",
+      "transitional",
+      "dialogue",
+      "action",
+      "character_name",
+      "character_parenthetical",
+      "portrait",
+    ];
+    for (const name of variants) {
+      expect(context.typewriter[name], name).toMatchObject({
+        bold_pitch_scale: 0,
+        bold_pause_scale: 10,
+        italic_pause_scale: 7,
+      });
+    }
+  });
+
   test.each([["-there-"], ["<s>there</s>"]])(
     "non-zero strikethrough scales stress %s",
     async (word) => {
