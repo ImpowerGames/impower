@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   checkStartingValue,
+  fieldAccessor,
+  fieldKeyOf,
+  fieldPath,
+  splitFieldPath,
   paramKey,
   storeKey,
   type StartingValues,
@@ -203,6 +207,34 @@ describe("a store's field whose key is not a name", () => {
       },
     });
     expect(shown(game)).toContain("Value 50 70 20 30 100.");
+  });
+
+  test("is read back from every key form it is written in", () => {
+    const keys = [
+      "hp",
+      "end",
+      "a.b",
+      "a]b",
+      "a[1]",
+      'say "hi"',
+      "line\nbreak",
+      "007",
+      "",
+      23,
+      -1.5,
+      1e25,
+      -0,
+      Infinity,
+      -Infinity,
+      true,
+    ];
+    for (const key of keys) {
+      expect(fieldKeyOf(fieldAccessor(key))).toEqual(key);
+      expect(splitFieldPath(fieldPath("companion.O", key))).toEqual({ store: "companion.O", key });
+    }
+    expect(["[0/0]", ".end", '["hp"]', "[07]", "[1.0]", ".a.b", "[{ }]"].map(fieldKeyOf)).toEqual(
+      Array(7).fill(undefined),
+    );
   });
 
   test("comes after its store in a preset's order", () => {

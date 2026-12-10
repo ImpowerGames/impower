@@ -926,6 +926,29 @@ describe("edits to a save", () => {
     });
   });
 
+  test("keeps a list store and its items in step", () => {
+    const values = { "store:bag": "{ 4, 5, 6 }", "store:bag[1]": "4", "store:bag[2]": "5", "store:bag[3]": "6" };
+    expect(withSavedValue(values, "store:bag[2]", "9")).toEqual({
+      ...values,
+      "store:bag": "{ 4, 9, 6 }",
+      "store:bag[2]": "9",
+    });
+    expect(withSavedValue(values, "store:bag[1]", "nil")).toEqual({
+      ...values,
+      "store:bag": "{ [2] = 5, [3] = 6 }",
+      "store:bag[1]": "nil",
+    });
+    expect(withSavedValue(values, "store:bag[4]", "7")).toEqual({
+      ...values,
+      "store:bag": "{ 4, 5, 6, [4] = 7 }",
+      "store:bag[4]": "7",
+    });
+    expect(withSavedValue(values, "store:bag[0/0]", "7")).toEqual({
+      ...values,
+      "store:bag[0/0]": "7",
+    });
+  });
+
   test("leaves a save whose line is gone unplayable after an edit", async () => {
     const p = player({ refusals: { "saved-1": "The saved line is gone." } });
     await p.withSaves([saved()]);

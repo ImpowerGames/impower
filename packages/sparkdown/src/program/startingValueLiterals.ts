@@ -206,7 +206,12 @@ export const fieldKeyOf = (accessor: string): FieldKey | undefined => {
     return undefined;
   }
   const parsed = parseLiteral(accessor.slice(1, -1));
-  if (!parsed.ok || parsed.value === null || isLiteralTable(parsed.value)) {
+  if (
+    !parsed.ok ||
+    parsed.value === null ||
+    isLiteralTable(parsed.value) ||
+    Number.isNaN(parsed.value)
+  ) {
     return undefined;
   }
   return fieldAccessor(parsed.value) === accessor ? parsed.value : undefined;
