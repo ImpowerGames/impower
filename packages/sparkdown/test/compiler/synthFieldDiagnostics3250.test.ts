@@ -125,4 +125,22 @@ end
     expect(edit(STORY + bad.replace('"slow"', "0.02"))).toEqual([]);
     expect(edit(STORY + bad.replace('attack = "slow"', "decay = {}"))).toEqual(["envelope.decay expects a finite number."]);
   });
+
+  test("a synth in another script is reported in that script, and its child in this one is not", () => {
+    const SYNTHS = "file:///project/synths.sd";
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: true,
+      files: [
+        { uri: URI, type: "script", name: "main", ext: "sd", text: STORY + "define bigcoin as coin with\n  volume = 0.5\nend\n", version: 1, languageId: "sparkdown" },
+        { uri: SYNTHS, type: "script", name: "synths", ext: "sd", text: "define coin as synth with\n  envelope = { attack = \"slow\" }\nend\n", version: 1, languageId: "sparkdown" },
+      ],
+    });
+    const program = compiler.compile({ textDocument: { uri: URI } }).program;
+    const synthProblems = (uri: string) => (program.diagnostics?.[uri] ?? [])
+      .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, line: range.start.line }))
+      .filter(({ message }) => message.endsWith("expects a finite number."));
+    expect(synthProblems(SYNTHS)).toEqual([{ message: "envelope.attack expects a finite number.", line: 0 }]);
+    expect(synthProblems(URI)).toEqual([]);
+  });
 });

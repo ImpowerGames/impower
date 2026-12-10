@@ -1252,6 +1252,7 @@ export class ChunkStore {
     const remap = reseedProgramTable(this.table, { symbols: live });
     renumberAnonymousSymbols(this.table);
     this._declarationVm = undefined;
+    this._heldDefines = undefined;
     this._readers = new Map();
     this._committedFacts = new Map();
     this._committedLabels = new Map();
