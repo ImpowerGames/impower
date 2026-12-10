@@ -3818,6 +3818,182 @@ style exchange_line {
   }
 }
 
+style chat_window {
+  position = absolute
+  inset = 0
+  display = flex
+  flex_direction = column
+  width = 100%
+  max_width = 480px
+  margin = 0 auto
+  background_color = slate_10
+  color = slate_95
+  text_size = 1rem
+  text_leading = 1.4
+}
+
+style chat_thread {
+  flex = 1
+  min_height = 0
+  display = flex
+  flex_direction = column
+  gap = 8px
+  padding = 16px
+  overflow_y = auto
+  pointer_events = auto
+}
+
+style chat_message {
+  display = flex
+  flex_direction = column
+  align_items = flex-start
+  align_self = flex-start
+  max_width = 80%
+  opacity = 1
+  transition_property = opacity, translate, layout
+  transition_duration = 0.38s
+  @initial {
+    opacity = 0
+    translate = 0 12px
+  }
+  @hide {
+    opacity = 0
+    transition_duration = 0.22s
+  }
+  @typing {
+    > chat_row > chat_bubble > chat_typing {
+      display = flex
+    }
+    > chat_row > chat_bubble > chat_text {
+      display = none
+    }
+  }
+  @speaker_repeated {
+    > chat_name {
+      display = none
+    }
+  }
+  #variant=send {
+    align_items = flex-end
+    align_self = flex-end
+    > chat_name {
+      display = none
+    }
+    > chat_row > chat_avatar {
+      display = none
+    }
+    > chat_row > chat_bubble {
+      background_color = sky_40
+      color = white
+    }
+  }
+}
+
+style chat_name {
+  margin_left = 44px
+  margin_bottom = 2px
+  text_size = 0.75rem
+  text_weight = 600
+  opacity = 0.7
+}
+
+style chat_row {
+  display = flex
+  flex_direction = row
+  align_items = flex-end
+  gap = 8px
+}
+
+style chat_avatar {
+  position = relative
+  flex_shrink = 0
+  width = 36px
+  height = 36px
+  border_radius = 50%
+  overflow = hidden
+  > image >> * {
+    background_size = cover
+  }
+}
+
+style chat_bubble {
+  padding = 8px 12px
+  border_radius = 16px
+  background_color = slate_30
+  color = slate_95
+  overflow_wrap = anywhere
+}
+
+style chat_typing {
+  display = none
+  flex_direction = row
+  gap = 4px
+  padding = 6px 0
+}
+
+style chat_dot {
+  width = 0
+  height = 0
+  border = 3px solid
+  border_radius = 50%
+  opacity = 0.4
+  animation = 1s infinite chat_dot_pulse
+  @nth-child(2) {
+    animation_delay = 0.15s
+  }
+  @nth-child(3) {
+    animation_delay = 0.3s
+  }
+}
+
+style chat_note {
+  align_self = center
+  max_width = 80%
+  padding = 4px 0
+  text_align = center
+  text_size = 0.8rem
+  font_style = italic
+  opacity = 0.7
+  transition_property = opacity, layout
+  transition_duration = 0.38s
+  @initial {
+    opacity = 0
+  }
+  @hide {
+    opacity = 0
+    transition_duration = 0.22s
+  }
+}
+
+style chat_replies {
+  display = flex
+  flex_direction = row
+  flex_wrap = wrap
+  justify_content = flex-end
+  align_items = flex-end
+  gap = 8px
+  min_height = 56px
+  padding = 8px 16px 12px
+  border_top = 1px solid slate_30
+  pointer_events = auto
+}
+
+style chat_reply {
+  width = auto
+  max_width = 100%
+  padding = 8px 14px
+  border_radius = 16px
+  border = 1px solid sky_70
+  background_color = transparent
+  color = sky_80
+  text_align = left
+  cursor = pointer
+  @hovered {
+    background_color = sky_40
+    color = white
+  }
+}
+
 style continue_indicator {
   opacity = 0
   line_height = 1
@@ -4065,6 +4241,61 @@ layout exchange in textbox {
 
 stream exchange {
   advance = auto
+}
+
+layout chat {
+  chat_window {
+    stream.chat_thread {
+      template.dialogue.chat_message {
+        character_name.chat_name {
+          text
+        }
+        chat_row {
+          avatar.chat_avatar {
+            image
+          }
+          chat_bubble {
+            chat_typing {
+              chat_dot
+              chat_dot
+              chat_dot
+            }
+            dialogue.chat_text {
+              text
+            }
+          }
+        }
+      }
+      template.action.chat_note {
+        text
+      }
+    }
+    chat_replies {
+      choice.0.chat_reply #clear {
+        text
+      }
+      choice.1.chat_reply #clear {
+        text
+      }
+      choice.2.chat_reply #clear {
+        text
+      }
+      choice.3.chat_reply #clear {
+        text
+      }
+      choice.4.chat_reply #clear {
+        text
+      }
+      choice.5.chat_reply #clear {
+        text
+      }
+    }
+  }
+}
+
+stream chat {
+  advance = auto
+  stack = bottom
 }
 
 layout choices {
@@ -4335,6 +4566,32 @@ animation bounce {
     delay = 0
     duration = 0
     easing = "ease"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+  }
+}
+
+animation chat_dot_pulse {
+  target = layer.self
+  keyframes {
+    {
+      opacity = 0.4
+      transform = "none"
+    }
+    {
+      opacity = 1
+      transform = "translateY(-3px)"
+    }
+    {
+      opacity = 0.4
+      transform = "none"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0
+    easing = "ease-in-out"
     iterations = "infinite"
     fill = "none"
     direction = "normal"
@@ -5423,6 +5680,7 @@ end
 define character with
   ["$link"] = { image = {}, audio = {}, synth = {}, typewriter = {}, inflection = {}, prosody = {} }
   name = ""
+  avatar = ""
   aliases = {}
 end
 

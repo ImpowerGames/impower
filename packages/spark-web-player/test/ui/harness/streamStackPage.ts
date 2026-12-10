@@ -74,7 +74,8 @@ const entriesOf = () =>
   Array.from(document.querySelector<HTMLElement>("#game-ui .stream")?.children ?? []) as HTMLElement[];
 
 const textOf = (entry: Element) =>
-  (entry.querySelector(":scope > .text") ?? entry.querySelector(".text"))?.textContent ?? "";
+  (entry.querySelector(":scope > .text") ?? entry.querySelector(".dialogue > .text") ?? entry.querySelector(".text"))
+    ?.textContent ?? "";
 
 function framesOf(animations: Animation[], redraw = () => {}): Sample[] {
   const end = Math.max(
@@ -209,6 +210,21 @@ function sample(): Sample {
 async function until(text: string) {
   for (let elapsed = 0; elapsed < 30000 && shown() !== text; elapsed += 20) {
     await tick(20);
+  }
+  if (shown() !== text) {
+    throw new Error(`never reached "${text}", at "${shown()}"`);
+  }
+  return finish();
+}
+
+async function hurry(text: string, step = 200) {
+  for (let elapsed = 0; elapsed < 600000 && shown() !== text; elapsed += step) {
+    for (const animation of document.getAnimations()) {
+      if (Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))) {
+        animation.finish();
+      }
+    }
+    await tick(step);
   }
   if (shown() !== text) {
     throw new Error(`never reached "${text}", at "${shown()}"`);
@@ -623,6 +639,7 @@ async function readsAfterFire(text: string) {
   hiddenMove,
   evaluate,
   until,
+  hurry,
   start,
   tick,
   line,

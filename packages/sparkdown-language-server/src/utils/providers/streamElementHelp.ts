@@ -79,6 +79,10 @@ export const STREAM_ENTRY_STATE_DOCS: Readonly<Record<string, string>> = {
   latest: "`@latest` is true on the newest entry of a stream, and on the entry of whoever is speaking now in a cast.",
   carried:
     "`@carried` is true on a stream entry that was kept through a clear, by the stream's `carry` setting. It is no longer `@latest` once a newer entry arrives.",
+  speaker_repeated:
+    "`@speaker_repeated` is true on a stream entry whose line has the same speaker as the entry just before it. An entry after a line with no speaker, or the first entry, is never `@speaker_repeated`.",
+  typing:
+    "`@typing` is true on a stream entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line.",
 };
 
 const TEMPLATED_ELEMENTS: ReadonlyMap<string, string> = new Map([

@@ -854,11 +854,15 @@ interface EntryLabels {
 
 type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "labels">;
 
+const AVATAR_ELEMENT = "avatar";
+
 interface StreamEntryView {
   group: ReactiveGroup;
   scope: ReactiveScope;
   reserved?: boolean;
   carried?: boolean;
+  repeated?: boolean;
+  avatar?: string;
 }
 
 interface Presented {
@@ -10738,8 +10742,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _reveals = new Map<string, Presented>();
 
+      protected _typing = new Map<StreamEntryView, Presented>();
+
+      protected _typed = new WeakSet<Presented>();
+
       get active(): boolean {
         return this._mounted.size > 0;
+      }
+
+      typed(): void {
+        for (const [view, reveal] of this._typing) {
+          this._typed.add(reveal);
+          this.mark(view, "data-typing", null);
+        }
+        this._typing.clear();
       }
 
       protected _presented?: { instant: boolean; time?: number; lag?: number };
@@ -11577,6 +11593,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           mount.latest = latest;
         }
+        const shownEntries = $._state.streams?.[mount.key]?.entries ?? [];
+        mount.entries.forEach((view, index) => {
+          const speaker = shownEntries[index]?.speaker;
+          const repeated = Boolean(speaker) && shownEntries[index - 1]?.speaker === speaker;
+          if (repeated !== Boolean(view.repeated)) {
+            view.repeated = repeated;
+            this.mark(view, "data-speaker-repeated", repeated ? "" : null);
+          }
+        });
       }
 
       protected signatureOf(stream: StreamState | undefined, entry: StreamEntry): string {
@@ -11729,6 +11754,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 }
                 if (mount.awaitingLeave ? view.carried : entry.carried) {
                   this.mark(view, "data-carried", "");
+                }
+                if (view.repeated) {
+                  this.mark(view, "data-speaker-repeated", "");
                 }
               }
             });
@@ -11925,7 +11953,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected mark(
         view: StreamEntryView,
-        attribute: "data-latest" | "data-carried" | typeof STREAM_RESERVED_ATTRIBUTE,
+        attribute:
+          | "data-latest"
+          | "data-carried"
+          | "data-typing"
+          | "data-speaker-repeated"
+          | typeof STREAM_RESERVED_ATTRIBUTE,
         value: string | null,
       ): void {
         if (attribute === "data-carried") {
@@ -11933,6 +11966,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         for (const root of $.collectNodes(view.group)) {
           $.updateElement(root, { attributes: { [attribute]: value } });
+        }
+      }
+
+      protected writeAvatar(
+        view: StreamEntryView,
+        roots: Element[],
+        entry: StreamEntry,
+        replaced?: (el: Element) => boolean,
+      ): void {
+        const character = entry.speaker
+          ? (getContextEntry($.context, "character", entry.speaker) as { avatar?: unknown } | undefined)
+          : undefined;
+        const avatar = typeof character?.avatar === "string" ? character.avatar : "";
+        const elements = roots.flatMap((root) =>
+          root.isMatch(AVATAR_ELEMENT)
+            ? [root, ...$.searchForAll(root, AVATAR_ELEMENT)]
+            : $.searchForAll(root, AVATAR_ELEMENT),
+        );
+        const stale = replaced ? elements.filter(replaced) : view.avatar === avatar ? [] : elements;
+        view.avatar = avatar;
+        for (const el of stale) {
+          void $.image.writeStyle(AVATAR_ELEMENT, el, avatar || undefined, [], true, false);
         }
       }
 
@@ -11982,6 +12037,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             false,
             reveal.held === true,
           );
+        }
+        const view = mount.entries[index]!;
+        this.writeAvatar(view, roots, entry, replaced);
+        const typing = wrote && !instant && reveal.held !== true && !this._typed.has(reveal);
+        if (typing !== this._typing.has(view)) {
+          if (typing) {
+            this._typing.set(view, reveal);
+          } else {
+            this._typing.delete(view);
+          }
+          this.mark(view, "data-typing", typing ? "" : null);
         }
         return wrote;
       }
