@@ -113,11 +113,14 @@
       "is",
       "where",
       "host",
-      "host-context"
+      "host-context",
+      "host_context"
     ],
     "NTH_SELECTOR_FUNCTION_NAMES": [
       "nth-child",
-      "nth-last-child"
+      "nth_child",
+      "nth-last-child",
+      "nth_last_child"
     ],
     "SELECTOR_AT_RULE_NAMES": [
       "container",
@@ -9883,7 +9886,7 @@
       "match": "([>]|[+]|[~]|[*]|[&]|[\\^])"
     },
     "RecursiveSelectorFunction": {
-      "begin": "([@])((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:has|not|is|where|host|host-context)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?=[(])",
+      "begin": "([@])((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:has|not|is|where|host|host-context|host_context)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))(?=[(])",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -9942,7 +9945,7 @@
     },
     "NthSelectorFunction": {
       "brackets": true,
-      "begin": "([@])((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:nth-child|nth-last-child)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))([(])((?:[^\\S\\n\\r])*)",
+      "begin": "([@])((?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:nth-child|nth_child|nth-last-child|nth_last_child)(?![0-9_\\p{L}]|[@][0-9_\\p{L}]))([(])((?:[^\\S\\n\\r])*)",
       "beginCaptures": {
         "1": {
           "patterns": [

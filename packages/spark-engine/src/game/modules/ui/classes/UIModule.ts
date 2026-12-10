@@ -6324,7 +6324,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         };
         continue;
       }
-      attributes[prop] = attrVal;
+      attributes[toDataAttributeName(prop)] = attrVal;
       if (this.isReactiveProp(propValue)) {
         reactive.push({
           prop,
@@ -7127,9 +7127,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const next = this.propToAttr(resolved, entry.boolean);
         if (this._refreshAll || next !== entry.last) {
           entry.last = next;
-          this.relimit(entry.element, entry.prop, next);
+          const attribute = toDataAttributeName(entry.prop);
+          this.relimit(entry.element, attribute, next);
           this.updateElement(entry.element, {
-            attributes: { [entry.prop]: next },
+            attributes: { [attribute]: next },
           });
         }
       }
