@@ -2,11 +2,12 @@ import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../utils/unsupportedConstructM
 import { identifierAt } from "../utils/debugMetadata";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
+  type ChoiceText,
   choiceTextMarkerKind,
   choiceTextMarkers,
   readChoiceText,
 } from "../../utils/readChoiceText";
-import { stripStyleCodes, trimStyled, writesNothing } from "../../../display/displayStyle";
+import { trimStyled, writesNothing } from "../../../display/displayStyle";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -152,7 +153,7 @@ export function lowerChoice(
     },
     endsFlow,
     Boolean(carry),
-    (cue && readCueSource(cue, ctx)) || undefined,
+    (cue && echoWritesWords(text) && readCueSource(cue, ctx)) || undefined,
     ctx,
   );
   if (echo) {
@@ -289,23 +290,21 @@ function chosenTextAsDisplayCall(
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
-  const speaker =
-    writesWords(start.content) || writesWords(words) ? character : undefined;
-  const target = speaker ? "dialogue" : undefined;
+  const target = character ? "dialogue" : undefined;
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
     const startWords = hasStart ? relowerStart().content.slice() : [];
     call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
       target,
-      character: speaker,
+      character,
       open,
       onward,
     });
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
     const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(target, speaker, body, null, ctx, [], {
+    call = buildDisplayCall(target, character, body, null, ctx, [], {
       open,
       onward,
     });
@@ -315,16 +314,36 @@ function chosenTextAsDisplayCall(
   return { inner: out, startEcho, repeatsStartContent: !tagged };
 }
 
-function writesWords(words: readonly ParsedObject[]): boolean {
-  let inTag = false;
-  for (const obj of words) {
-    if (obj instanceof Tag) {
-      inTag = obj.isStart;
-    } else if (!inTag && !(obj instanceof Text && !stripStyleCodes(obj.text).trim())) {
-      return true;
+const ECHO_WORDS: ReadonlySet<string> = nodeNameSet([
+  "Word",
+  "Punctuation",
+  "Escape",
+  "ChoiceSpanMarkText",
+]);
+
+const ECHO_SILENT: ReadonlySet<string> = nodeNameSet([
+  "AudioCommand",
+  "ImageCommand",
+  "TextCommand",
+]);
+
+function echoWritesWords(text: ChoiceText): boolean {
+  const writes = (node: SyntaxNode, from: number, to: number): boolean => {
+    if (node.to <= from || node.from >= to) return false;
+    if (ECHO_SILENT.has(node.name)) return false;
+    const marker = choiceTextMarkerKind(node);
+    if (marker === "tag" || marker === "comment") return false;
+    if (marker === "expr" || isInlineGluedAlternator(node)) return true;
+    if (ECHO_WORDS.has(node.name)) return true;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (writes(child, from, to)) return true;
     }
-  }
-  return false;
+    return false;
+  };
+  return (
+    text.start.some((part) => writes(part.node, part.node.from, part.to)) ||
+    (text.inner !== null && writes(text.inner, text.inner.from + 1, text.inner.to))
+  );
 }
 
 const isSpace = (c: string) => c === " " || c === "\t";

@@ -93,6 +93,35 @@ describe("a choice option's speaker cue in the editor (I-3327)", () => {
     expect(out).toBe(formatted);
   });
 
+  const nestedScene = (block: string, line: string) => `${DEFS}
+scene start
+  RAFFLES: Ready?
+  local ready = true
+  ${block}
+    choose
+      ${line}
+    end
+  end
+end
+`;
+
+  test.each(["if ready then", "for i = 1, 1 do", "while ready do", "do"])(
+    "inside `%s`, completion in a choice option offers what it offers at the scene's top level",
+    (block) => {
+      for (const line of ["* RA@1", "* MASKED MAN as r@1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1"]) {
+        const nested = complete(nestedScene(block, line), { program });
+        const top = complete(scene(line), { program });
+        expect(nested.labels, line).toEqual(top.labels);
+        expect(
+          nested.items.map((i: any) => i.insertText ?? i.textEdit?.newText),
+          line,
+        ).toEqual(top.items.map((i: any) => i.insertText ?? i.textEdit?.newText));
+      }
+      expect(characterLabels(complete(nestedScene(block, "* RA@1"), { program }).labels)).toEqual(["RAFFLES"]);
+      expect(complete(nestedScene(block, "* BUNNY: RA@1"), { program }).labels).toEqual([]);
+    },
+  );
+
   test("words typed after a choice cue offer no character", () => {
     expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);
   });

@@ -236,6 +236,9 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
         ["* BUNNY [send]: <wait=1>[Say nothing] -> next", "* <wait=1>[Say nothing] -> next"],
         ["* BUNNY [send]: /* note */ # quiet[Say nothing] -> next", "* /* note */ # quiet[Say nothing] -> next"],
         ["* BUNNY [send]: [Say nothing] # quiet -> next", "* [Say nothing] # quiet -> next"],
+        ["* BUNNY [send]: [Say nothing] ((play chime)) -> next", "* [Say nothing] ((play chime)) -> next"],
+        ["* BUNNY [send]: ((play chime)) [Say nothing] -> next", "* ((play chime)) [Say nothing] -> next"],
+        ["* BUNNY [send]: [Say nothing] [[show bg]] -> next", "* [Say nothing] [[show bg]] -> next"],
       ]) {
         const cued = play(script(cuedOption!));
         const plain = play(script(plainOption!));

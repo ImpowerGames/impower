@@ -3098,6 +3098,19 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const choiceStartText = leftStack.find((n) => n.name === "ChoiceStartText");
+  const choiceNode = leftStack.find((n) => n.name === "Choice");
+  if (choiceStartText && choiceNode) {
+    if (!getDescendent("ChoiceCue", choiceNode.node)) {
+      const cueStart = cueStartBeingWritten(choiceStartText);
+      if (cueStart.speakerEndsCue || isCursorAfterNodeText(choiceStartText)) {
+        addCueStartCompletions(choiceStartText, cueStart);
+        return buildCompletions();
+      }
+    }
+    return undefined;
+  }
+
   const rootLevelNode = leftStack.at(-2);
 
   if (rootLevelNode) {
@@ -3356,16 +3369,6 @@ const completionsAt = (
           }
         }
       }
-      return buildCompletions();
-    }
-  }
-
-  const choiceStartText = leftStack.find((n) => n.name === "ChoiceStartText");
-  const choiceNode = leftStack.find((n) => n.name === "Choice");
-  if (choiceStartText && choiceNode && !getDescendent("ChoiceCue", choiceNode.node)) {
-    const cueStart = cueStartBeingWritten(choiceStartText);
-    if (cueStart.speakerEndsCue || isCursorAfterNodeText(choiceStartText)) {
-      addCueStartCompletions(choiceStartText, cueStart);
       return buildCompletions();
     }
   }
