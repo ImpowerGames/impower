@@ -12,7 +12,7 @@ export const MODES = {
   program: { entry: "programStepBench.ts", project: "beats", candidates: ["program-step", "program-line", "surface-run"] },
   symbols: { entry: "chunkSymbolBench.ts", project: "route", candidates: ["symbol", "direct"] },
   order: { entry: "chunkOrderBench.ts", project: "route", candidates: ["flat-copy", "flat-splice", "tree-copy"] },
-  images: { entry: "imageBench.ts", project: "chunks", candidates: ["json", "image"] },
+  snapshots: { entry: "snapshotBench.ts", project: "chunks", candidates: ["json", "snapshot"] },
   search: { entry: "routeSearchBench.ts", project: "route" },
 };
 
@@ -127,15 +127,15 @@ async function main(args) {
         console.log(`symbols: in a table of ${reports[0].symbols} symbols, a divert through the symbol table costs ${(symbol - direct).toFixed(2)} nanoseconds more than one resolved at compile time, by the medians (${symbol.toFixed(2)} against ${direct.toFixed(2)})`);
         console.log("");
       }
-      if (mode === "images" && reports.length === candidates.length) {
+      if (mode === "snapshots" && reports.length === candidates.length) {
         const problem = outputMismatch(reports);
         if (problem) {
-          console.error(`images: ${problem}`);
+          console.error(`snapshots: ${problem}`);
           failed = true;
         } else {
           const report = (candidate) => reports.find((r) => r.candidate === candidate);
-          const [json, image] = [report("json"), report("image")].map((r) => r.microsecondsPerNode.median);
-          console.log(`images: the 2 candidates produced identical lines (${reports[0].lines} lines) through ${reports[0].nodes} search nodes; a node costs ${image.toFixed(2)} microseconds on an image against ${json.toFixed(2)} on the JSON round trip, by the medians`);
+          const [json, snapshot] = [report("json"), report("snapshot")].map((r) => r.microsecondsPerNode.median);
+          console.log(`snapshots: the 2 candidates produced identical lines (${reports[0].lines} lines) through ${reports[0].nodes} search nodes; a node costs ${snapshot.toFixed(2)} microseconds on a snapshot against ${json.toFixed(2)} on the JSON round trip, by the medians`);
           console.log("");
         }
       }

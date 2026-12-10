@@ -746,7 +746,7 @@ The probe checks the lines as well. The compiled JSON tree carries no source lin
 
 ## Measurements
 
-The figures in this section and in Measured, below, were taken while the current engine existed, and the candidates that ran it went with it (#705): the `kinds`, `step`, `proto`, `chunks`, `emit` and `ready` modes, the engine candidates of `program` and `search`, the #314 candidate of `order`, and the preview and language server benchmarks' `--chunks` and `--compare`. The commands below are as they ran then; the program engine's halves still run, as `--mode program`, `symbols`, `order`, `images` and `search`, and `preview-bench.mjs` and `language-server-bench.mjs` without the flags.
+The figures in this section and in Measured, below, were taken while the current engine existed, and the candidates that ran it went with it (#705): the `kinds`, `step`, `proto`, `chunks`, `emit` and `ready` modes, the engine candidates of `program` and `search`, the #314 candidate of `order`, and the preview and language server benchmarks' `--chunks` and `--compare`. The commands below are as they ran then; the program engine's halves still run, as `--mode program`, `symbols`, `order`, `snapshots` and `search`, and `preview-bench.mjs` and `language-server-bench.mjs` without the flags.
 
 Taken 2026-09-21 on an Intel i7-9750H, Windows 11, Node 23.6.0, in one sitting with the benchmark scripts as commit 1e3111448 holds them, at 83b5f1855's engine. Processor load from other sessions read 17 to 43 percent through the runs, so the machine was not idle: read the ratios, and treat a difference of a few nanoseconds as a bound. Every figure is min / median / max over 12 samples after 4 warm-up samples, one candidate per process, from a bundle built without function names.
 
