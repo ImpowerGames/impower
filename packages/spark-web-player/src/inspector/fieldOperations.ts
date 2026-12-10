@@ -29,6 +29,19 @@ export const valueAt = (table: unknown, path: string): unknown => {
   return value;
 };
 
+export function fieldSetValue(value: unknown): FieldSetValue | undefined {
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) {
+    const items = value.map(fieldSetValue);
+    return items.every((item) => item !== undefined) ? items as FieldSetValue[] : undefined;
+  }
+  if (!isTable(value)) return undefined;
+  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
+    const written = key.startsWith("$") ? undefined : fieldSetValue(item);
+    return written === undefined ? [] : [[key, written]];
+  }));
+}
+
 const clone = <T>(value: T): T => (value === undefined ? value : structuredClone(value));
 
 export function applyDefinitionValues(resolved: Table, inherited: Table | undefined, values: DraftValues): Table {

@@ -1,0 +1,10 @@
+store pinned = pin()
+
+function pin()
+  math.randomseed(42)
+  return 1
+end
+
+scene start
+  Drew {math.random(1, 1000)}.
+end

@@ -365,6 +365,99 @@ style history {
 
 The line in the box is never in the backlog at the same time, so the backlog holds only what the reader has already passed.
 
+### Starting level with another element
+
+A template with `#from=NAME` makes its entry start level with the element `NAME` names and move to its own place, so a reply added with `#add=after` rises from the strip it was typed in:
+
+```sparkdown
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+      continue_indicator "▶"
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  clear = run
+  stack = bottom
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+style outgoing {
+  @initial { opacity = 1; translate = 0 0 }
+}
+
+style draft {
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  MIA [receive]: could try picking it
+  SAM [send]: Got it. > >
+  [[close phone]]
+  Sam puts the phone away.
+end
+```
+
+A click on the first reply empties the draft, fades the two messages, and the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The `outgoing` style sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
+
+The word names an element by its name or by one of its classes, as a `style NAME` block does (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first in layout order, in the stream's own layout, that carries the word; the entry itself does not count.
+
+- The entry starts at the place the element had just before the entry arrived, so an element the same beat empties still gives its place. At a send, the click that adds the bubble also empties the `#clear` draft, and the bubble starts where the draft was.
+- On the stream's stacking direction the entry's centre starts at that element's centre. Across the stream it is at its own place throughout, and it has its final size throughout.
+- The move takes the duration, easing and delay of the entry's `layout` transition. With no `layout` in its transition the entry is at its own place at once.
+- The entry's `@initial` and `@show` play as any entry's do.
+- When the element was not on screen just before the entry arrived, the entry arrives as any entry does.
+
+With `#add=after` the entry moves when it is added, which is when its line ends. At a clear the leaving entries play `@hide` and are removed; then the box moves to its new size, the carried entries move and the entry travels from the named element, together; then the next line starts. A close of the stream's layout starts after the move ends, so `SAM [send]: Got it. >` followed by `[[close phone]]` shows the bubble rise into the thread before the phone closes.
+
+A template without `#add=after` moves its entry when its line starts. In a gathered run the room kept for the entry stays at the entry's place, and the entry travels to it. Here each of SAM's lines types in a status bar at the top of the screen and drops from it into the log:
+
+```sparkdown
+layout log {
+  screen_top {
+    status.typing #variant=send { text }
+  }
+  stream.history {
+    template.dialogue.said #variant=send #from=typing { text }
+    template.dialogue.heard #variant=receive { text }
+  }
+}
+
+style said {
+  transition-property = layout
+  transition-duration = 0.3s
+}
+```
+
+The preview on a line, a step back and a loaded save show the entry at its own place with no move, and a click during a run leaves it at its own place.
+
+`#from` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies. `#from` with no value, or with a word that no element written in the same layout carries, gets a warning such as "No element in `phone` has the name or class `drft`."
+
 ## A cast keeps one entry per character
 
 A stream keeps one copy of a template for each line; a `cast` keeps one for each character. Each copy is an entry, and it belongs to its character for as long as it stays:
