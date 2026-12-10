@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createHarness } from "./harness/uiTestHarness";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const source = (keys: string) => `style base {
   padding = 4px
@@ -33,6 +33,12 @@ const wire = (messages: any[]): any[] =>
 const play = async (keys: string) => {
   const harness = createHarness(source(keys));
   await harness.ready;
+  let beat = harness.nextBeat();
+  while (beat) {
+    await harness.display(beat, true);
+    await flushMicrotasks();
+    beat = harness.nextBeat();
+  }
   const stylesEl = harness
     .snapshotFiltered("ui/create")
     .find((m: any) => m.params?.name === "style-styles") as any;

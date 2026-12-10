@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { anchorSelfTargeted, getCSSSelector } from "@impower/spark-dom/src/utils/getStyleContent";
+import { getThemeVariableName } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { ColorSchemeHost } from "../../src/app/ColorSchemeHost";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
@@ -72,7 +73,7 @@ const resolveRole = (css: string, style: string, property: string, scheme: strin
   return variant ?? declaration(body, property);
 };
 
-const paletteName = (value: string | undefined) => /--theme-color-([a-z]+_\d+)/.exec(value ?? "")?.[1];
+const paletteVariable = (value: string | undefined) => /--theme-color-[a-z]+-\d+/.exec(value ?? "")?.[0];
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -156,7 +157,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
         expect(attribute(h)).toBe(expected);
         const css = stylesheet(h);
         for (const [role, values] of Object.entries(ROLES)) {
-          expect(paletteName(resolveRole(css, role, values.property, attribute(h))), role).toBe(values[expected]);
+          expect(paletteVariable(resolveRole(css, role, values.property, attribute(h))), role).toBe(getThemeVariableName("color", values[expected]));
         }
       });
     }
@@ -183,7 +184,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
     expect(current === page).toBe(true);
     expect([...current.children].map((el) => el.textContent)).toEqual(entries);
     expect(stylesheet(h)).toBe(cssBefore);
-    expect(paletteName(resolveRole(cssBefore, "ink", "color", attribute(h)))).toBe("slate_90");
+    expect(paletteVariable(resolveRole(cssBefore, "ink", "color", attribute(h)))).toBe(getThemeVariableName("color", "slate_90"));
   });
 
   test("a simulated scheme from the preview wins over the device, and holds for the next run", async () => {
@@ -259,8 +260,8 @@ describe("only the page roles change between schemes (#2062)", () => {
   test("an author's own ink applies in both schemes", async () => {
     const h = await mount(`${config("system")}${STORY}\nstyle ink {\n  text-color = red_50\n}\n`, 1);
     const css = stylesheet(h);
-    expect(paletteName(resolveRole(css, "ink", "color", "light"))).toBe("red_50");
-    expect(paletteName(resolveRole(css, "ink", "color", "dark"))).toBe("red_50");
-    expect(paletteName(resolveRole(css, "accent", "color", "dark"))).toBe("orange_80");
+    expect(paletteVariable(resolveRole(css, "ink", "color", "light"))).toBe(getThemeVariableName("color", "red_50"));
+    expect(paletteVariable(resolveRole(css, "ink", "color", "dark"))).toBe(getThemeVariableName("color", "red_50"));
+    expect(paletteVariable(resolveRole(css, "accent", "color", "dark"))).toBe(getThemeVariableName("color", "orange_80"));
   });
 });
