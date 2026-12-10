@@ -88,17 +88,19 @@ text.source.sparkdown [0..261]
  │       └─ keyword.other.component.builtin.name.sd [130..135]: "label"
  ├─ Newline [135..136]: "\n"
  ├─ meta.layout.luau [136..159]
- │   └─ meta.embedded.block.luau [136..159]
- │       ├─ entity.name.type.class.view.sd [136..141]: "store"
- │       ├─ punctuation.whitespace.sd [141..142]: " "
- │       ├─ variable.other.property.define.sd [142..147]: "trust"
- │       ├─ invalid.illegal.struct-colon.sd [147..148]: ":"
- │       ├─ punctuation.whitespace.sd [148..149]: " "
- │       ├─ string.unquoted.identifier.sd [149..155]: "number"
- │       ├─ markup.raw.whitespace.separator.sd [155..156]: " "
- │       ├─ string.unquoted.char.sd [156..157]: "="
- │       ├─ markup.raw.whitespace.separator.sd [157..158]: " "
- │       └─ constant.numeric.sd [158..159]: "5"
+ │   ├─ meta.embedded.block.luau [136..149]
+ │   │   ├─ entity.name.type.class.view.sd [136..141]: "store"
+ │   │   ├─ punctuation.whitespace.sd [141..142]: " "
+ │   │   ├─ invalid.illegal.sparkle-block-assign.sd [142..147]: "trust"
+ │   │   ├─ invalid.illegal.sparkle-block-assign.sd [147..148]: ":"
+ │   │   └─ punctuation.whitespace.sd [148..149]: " "
+ │   ├─ meta.embedded.block.luau [149..155]: "number"
+ │   ├─ meta.embedded.block.luau [155..156]
+ │   │   └─ punctuation.whitespace.sd [155..156]: " "
+ │   ├─ meta.embedded.block.luau [156..157]: "="
+ │   ├─ meta.embedded.block.luau [157..158]
+ │   │   └─ punctuation.whitespace.sd [157..158]: " "
+ │   └─ meta.embedded.block.luau [158..159]: "5"
  ├─ Newline [159..160]: "\n"
  ├─ meta.layout.luau [160..173]
  │   └─ meta.embedded.block.luau [160..173]

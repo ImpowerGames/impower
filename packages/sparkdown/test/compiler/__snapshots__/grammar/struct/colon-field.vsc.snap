@@ -71,12 +71,12 @@ text.source.sparkdown [0..222]
  │       └─ punctuation.definition.template-expression.begin.sd [111..112]: "{"
  ├─ Newline [112..113]: "\n"
  ├─ meta.layout.luau [113..129]
- │   └─ meta.embedded.block.luau [113..129]
- │       ├─ punctuation.whitespace.sd [113..117]: "    "
- │       ├─ keyword.other.component.builtin.name.sd [117..122]: "image"
- │       ├─ invalid.illegal.struct-colon.sd [122..123]: ":"
- │       ├─ punctuation.whitespace.sd [123..124]: " "
- │       └─ string.unquoted.identifier.sd [124..129]: "black"
+ │   ├─ meta.embedded.block.luau [113..124]
+ │   │   ├─ punctuation.whitespace.sd [113..117]: "    "
+ │   │   ├─ invalid.illegal.sparkle-block-assign.sd [117..122]: "image"
+ │   │   ├─ invalid.illegal.sparkle-block-assign.sd [122..123]: ":"
+ │   │   └─ punctuation.whitespace.sd [123..124]: " "
+ │   └─ meta.embedded.block.luau [124..129]: "black"
  ├─ Newline [129..130]: "\n"
  ├─ meta.layout.luau [130..133]
  │   └─ meta.embedded.block.luau [130..133]

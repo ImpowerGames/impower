@@ -1895,23 +1895,17 @@ repository:
     match: ([}])
 
   # lookaround: `(?!{{WS}}*[{])` steps aside for `LuauStructBlock`
-  # (`timing = { … }`) and, in a layout body (`LuauSparkleBlockEntries`),
-  # `LuauSparkleElement` (`row = { … }`). Without it the property reads
-  # `name =` with an empty value and the braces become a list block
-  # (fixtures struct/animation-brace-keyframes and
-  # sparkle/layout-brace-blocks). Reordering does not replace it: in a
-  # struct body `LuauStructBlock` could go after
-  # `LuauStructInvalidHeader` and before the property only if
-  # `STRUCT_BLOCK_HEADER` also stopped at `=` (else it reads
-  # `a = 1, b { … }` as one header), and in a layout body the element must
-  # come after the property so `image = "black"` stays a property, which
-  # leaves `row = { … }` to this rule. The value may be empty while an
+  # (`timing = { … }`). Without it the property reads `name =` with an
+  # empty value and the braces become a list block (fixture
+  # struct/animation-brace-keyframes). Reordering does not replace it:
+  # `LuauStructBlock` could go after `LuauStructInvalidHeader` and before
+  # the property only if `STRUCT_BLOCK_HEADER` also stopped at `=` (else it
+  # reads `a = 1, b { … }` as one header). The value may be empty while an
   # author types (`key =`), so the value variable cannot refuse the brace,
   # and a property is a match, so no end can carry it. Splitting out a
-  # narrower `name = {` rule to try first would copy `LuauStructBlock` in
-  # struct bodies and `LuauSparkleElement` in layout bodies, and its begin
-  # would still have to look for the brace, as `LuauStructBlock`'s
-  # `(?=[{])` does.
+  # narrower `name = {` rule to try first would copy `LuauStructBlock`, and
+  # its begin would still have to look for the brace, as
+  # `LuauStructBlock`'s `(?=[{])` does.
   LuauStructBlockProperty:
     match: ({{STRUCT_BLOCK_PROPERTY_KEY}})({{ASSIGN_EQUAL_OPERATOR}}|{{WS}}*[:]{{WS}}+)(?!{{WS}}*[{])({{STRUCT_BLOCK_VALUE}}?)({{WS}}*[/][/][^\n]*)?
     captures:
@@ -2045,7 +2039,7 @@ repository:
       - { include: "#LuauSparkleBlockFor" }
       - { include: "#LuauSparkleBlockMatch" }
       - { include: "#LuauStructBlockItemMark" }
-      - { include: "#LuauStructBlockProperty" }
+      - { include: "#LuauSparkleBlockAssign" }
       - { include: "#LuauStructInvalidHeader" }
       - { include: "#LuauSparkleElement" }
       - { include: "#LuauSparkleElementBlock" }
@@ -2068,7 +2062,7 @@ repository:
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
       - { include: "#LuauSparkleElementBlock" }
-    end: (?<=[}])(?!{{WS}}*{{STRUCT_BLOCK_EQUAL}}?[{])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
+    end: (?<=[}])(?!{{WS}}*[{])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
 
   LuauSparkleElementContinuation:
     begin: ^(?={{SPARKLE_CONTINUATION_START}})({{WS}}*)
@@ -2085,7 +2079,7 @@ repository:
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
       - { include: "#LuauSparkleElementBlock" }
-    end: (?<=[}])(?!{{WS}}*{{STRUCT_BLOCK_EQUAL}}?[{])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
+    end: (?<=[}])(?!{{WS}}*[{])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
 
   LuauSparkleElementParts:
     match: ((?:{{SPARKLE_HEAD_TOKEN}})+)
@@ -2518,12 +2512,73 @@ repository:
           - { include: "#PunctuationParenClose" }
 
   LuauSparkleElementAssign:
-    match: (?=[^{])({{WS}}*(?:[=]{{WS}}*)?)(?=[{])
+    match: ({{WS}}+)(?=[{])
     captures:
       1:
         patterns:
-          - { include: "#AssignEqualOperator" }
           - { include: "#Whitespace" }
+
+  LuauSparkleBlockAssign:
+    begin: ({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=](?![=])|[:](?={{WS}}))
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauSparkleBlockAssignName" }
+      2:
+        patterns:
+          - { include: "#Whitespace" }
+      3:
+        patterns:
+          - { include: "#LuauSparkleBlockAssignOperator" }
+    patterns:
+      - { include: "#LuauComment" }
+      - { include: "#LuauStructBlockSlashComment" }
+      - { include: "#LuauSparkleBlockAssignBraces" }
+      - { include: "#LuauSparkleBlockAssignString" }
+      - { include: "#LuauSparkleBlockAssignText" }
+      - { include: "#Whitespace" }
+    end: (?=[;,}]|$)|(?={{SPARKLE_BLOCK_BAIL}})
+
+  LuauSparkleBlockAssignName:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-assign.sd
+    match: (.+)
+
+  LuauSparkleBlockAssignOperator:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-assign.sd
+    match: ([=:])
+
+  LuauSparkleBlockAssignBraces:
+    brackets: true
+    begin: ([{])
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauStructBlockOpen" }
+    patterns:
+      - { include: "#LuauComment" }
+      - { include: "#LuauStructBlockSlashComment" }
+      - { include: "#LuauSparkleBlockAssignBraces" }
+      - { include: "#LuauSparkleBlockAssignString" }
+      - { include: "#LuauSparkleBlockAssignText" }
+      - { include: "#LuauStructBlockSeparator" }
+      - { include: "#LuauStructBlockEntryComma" }
+      - { include: "#Whitespace" }
+      - { include: "#Newline" }
+    end: ([}])|(?={{SPARKLE_BLOCK_BAIL}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauStructBlockClose" }
+
+  LuauSparkleBlockAssignString:
+    tag: string
+    name: string.quoted.double.sd
+    match: ({{STRUCT_BLOCK_QUOTED}})
+
+  LuauSparkleBlockAssignText:
+    match: ((?:[^\s{}";,/-]|[/](?![/])|[-](?![-]))+)
 
   LuauSparkleElementBlock:
     brackets: true

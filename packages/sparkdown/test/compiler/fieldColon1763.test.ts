@@ -41,7 +41,6 @@ describe("a field written with `:`", () => {
     ["an `animation`", "animation after {\n  duration: 2\n  timing {\n    delay: 1\n  }\n}\n", [1, 3]],
     ["a `theme`", "theme base {\n  primary: red\n  colors {\n    secondary: blue\n  }\n}\n", [1, 3]],
     ["a `style`", "style panel {\n  width: 100%\n}\n", [1]],
-    ["a `layout`", "layout main {\n  column {\n    image: black\n    text \"a\"\n  }\n}\n", [2]],
     ["a `define`", "define config with\n  speed: 2\n  name : \"x\"\nend\n", [1, 2]],
     ["a `define` keyed by reserved words, modifiers and brackets", "define config with\n  if : 3\n  repeat: 3\n  local : 3\n  store: \"s\"\n  [\"speed\"] : { 1 }\nend\n", [1, 2, 3, 4, 5]],
   ])("in %s is reported on its colon alone", (_, text, lines) => {

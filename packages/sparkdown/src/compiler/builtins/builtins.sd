@@ -3964,7 +3964,7 @@ layout loading {
 
 layout ending {
   end_mark {
-    text = ■
+    text "■"
   }
 }
 
@@ -3972,7 +3972,7 @@ layout main {
   stage {
     animation
     backdrop {
-      image = transparent
+      image "transparent"
     }
     portrait #clear {
       image
@@ -3990,7 +3990,7 @@ screen textbox {
       slot
     }
     continue_indicator {
-      text = ▼
+      text "▼"
     }
   }
 }

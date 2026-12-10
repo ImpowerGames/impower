@@ -1,0 +1,29 @@
+layout hud {
+  image = "black"
+  color = white
+  stage = {
+    backdrop { image "black" }
+  }
+  text = Hello {who}
+  text = [[a{b}]]
+  row { title = "x"; text "after" }
+  image: black
+  "title" = "x"
+  column #value = {x} #child_gap=16 @click={ go() } {
+    text "Score"
+  }
+}
+
+component card {
+  image = "black"
+  color = white
+  stage = { text "a" }
+}
+
+screen main {
+  image = "black"
+  color = white
+  stage = {
+    text "a"
+  }
+}

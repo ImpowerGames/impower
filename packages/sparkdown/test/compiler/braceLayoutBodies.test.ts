@@ -368,12 +368,6 @@ describe("one-line blocks and the optional `=`", () => {
     expect(struct.title).toEqual({ stroke: {}, text: {} });
   });
 
-  test("`row = { … }` lowers as `row { … }`", () => {
-    expect(
-      lowered(`layout hud {\n  row = { text "a" }\n}\n`, "layout", "hud"),
-    ).toEqual(lowered(`layout hud {\n  row { text "a" }\n}\n`, "layout", "hud"));
-  });
-
   test("`#value = {x}` is still a binding", () => {
     const { tree } = lowered(
       `layout hud {\n  row { input #value = {x} }\n}\n`,
@@ -818,7 +812,7 @@ layout after {
         .sort((a, b) => (a[1] as number) - (b[1] as number)),
     ).toEqual([
       ["Invalid syntax", 2, "-"],
-      ["Expected '=' when parsing field, got ':'", 3, ":"],
+      [expect.stringMatching(/^A line in a layout, component or screen is an element or a control block:/), 3, ":"],
       ["Invalid syntax", 4, "{"],
     ]);
   });
