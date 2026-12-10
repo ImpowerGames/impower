@@ -46,9 +46,9 @@ export const addPropPlace = (
 
 const VALUE_AFTER_PROP = /#add\s*=\s*"?([A-Za-z]*)$/;
 
-const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
+export const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
-const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
+export const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
 
 const VALUE_AFTER_CURSOR = /^[A-Za-z]*/;
 
@@ -82,7 +82,13 @@ export const getAddValueCompletions = (
   ];
 };
 
-export const getAddPropHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
+export const streamTemplatePropHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  prop: string,
+  documentation: string,
+): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
   const name = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
@@ -90,19 +96,22 @@ export const getAddPropHover = (document: SparkdownDocument, tree: Tree, positio
     !name ||
     !attribute ||
     !stack.some((node) => STREAM_BODIES.has(node.name)) ||
-    document.read(name.from, name.to) !== "add"
+    document.read(name.from, name.to) !== prop
   ) {
     return null;
   }
   const place = addPropPlace(stack, (from, to) => document.read(from, to));
   const value =
     place === "stream-template"
-      ? ADD_PROP_DOCUMENTATION
+      ? documentation
       : place === "cast-template"
-        ? notOnCastTemplate("add")
-        : onlyOnStreamTemplate("add");
+        ? notOnCastTemplate(prop)
+        : onlyOnStreamTemplate(prop);
   return {
     contents: { kind: MarkupKind.Markdown, value },
     range: document.range(attribute.from, attribute.to),
   };
 };
+
+export const getAddPropHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null =>
+  streamTemplatePropHover(document, tree, position, "add", ADD_PROP_DOCUMENTATION);

@@ -82,7 +82,7 @@ describe("the guide's `#add=after` section (I-3171)", () => {
   const guide = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide/Streams.md"), "utf8");
   const section = guide.slice(
     guide.indexOf("### Adding an entry when its line ends"),
-    guide.indexOf("## A cast keeps one entry per character"),
+    guide.indexOf("### Starting level with another element"),
   );
   const blocks = [...section.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
 
