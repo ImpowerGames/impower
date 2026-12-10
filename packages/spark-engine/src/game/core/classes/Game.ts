@@ -5608,6 +5608,7 @@ export class Game<T extends M = {}> {
     }
     this.module.ui.style.update("continue_indicator", { display: "none" });
     closeMenuAtEnd(this, true);
+    this.module.ui.streams.end();
     if (ending.kind === "fin") {
       this.module.ui.openEnding();
     }

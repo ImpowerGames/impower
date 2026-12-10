@@ -11796,13 +11796,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if ($.context?.system?.simulating || !this.ended()) {
           return;
         }
-        const composed = $.beginCompose("display");
+        const composed = $.beginCompose("display") ? $._compose : undefined;
         this.clearEnded();
         for (const [id, stream] of joined) {
           this.joinNow(id, stream);
         }
         if (composed) {
-          void $.endCompose();
+          $.sendCompose(composed);
         }
       }
 

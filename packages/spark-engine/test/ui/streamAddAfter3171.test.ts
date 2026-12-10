@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
@@ -1751,7 +1752,7 @@ SAM [send]: Got it. >
     expect(drafts).toHaveLength(1);
     expect(entries(h)).toEqual(["one", "Got it."]);
     expect(textWrittenTo(h, drafts) ?? "").toBe("");
-    expect(drafts.every((id) => lastSent(h, id, "style", "display") !== null)).toBe(true);
+    expect(drafts.every((id) => lastSent(h, id, "style", "display") === "none")).toBe(true);
   });
 
   test("the preview on the story's last line shows the reply in the draft and not yet in the thread", async () => {
@@ -1774,5 +1775,99 @@ SAM [send]: Got it. >
     await flushMicrotasks(30);
     expect(entries(h)).toEqual(["one", "two"]);
     expect(textWrittenTo(h, draftIds(h))).toBe("Got it.");
+  });
+});
+
+describe("the story's end on a preview of its ending, and beside the ending layout (I-3171)", () => {
+  const textWrittenTo = (h: Harness, ids: readonly string[]): string | undefined => {
+    let text: string | undefined;
+    for (const m of sent(h)) {
+      if (m?.method === "ui/write-text" && (m.params?.elements ?? []).some((id: string) => ids.includes(id))) {
+        text = (m.params.instructions ?? []).map((i: any) => i.text).join("");
+      }
+    }
+    return text;
+  };
+
+  test.each([
+    ["fin", "fin"],
+    ["done", "out"],
+  ] as const)("the preview on a `%s` line after a reply joins the reply and empties the draft", async (word, kind) => {
+    const source = script(
+      `${AUTO}\n  clear = run\n  carry = 1`,
+      `
+MIA [receive]: one
+MIA [receive]: two
+SAM [send]: Got it. >
+${word}
+`,
+      MOVING,
+    );
+    const line = source.split("\n").findIndex((row) => row.trim() === word);
+    expect(line).toBeGreaterThan(0);
+    const h = createHarness(source, line, { reactive: true, autoOpenAll: false, connect: false });
+    const game = h.game as any;
+    h.game.setStartFrom({ file: MAIN_URI, line }, "last");
+    const to = game.startAddress as number;
+    const route = Game.planRoute(h.game.vm, game.program.chunks, game.routeStartOf(to), to);
+    expect(route).toBeTruthy();
+    h.game.patchAndSimulateRoute(route!);
+    expect(h.game.simulation).toBe("success");
+    expect(h.game.routeTargetEnding?.kind).toBe(kind);
+    h.game.previewEnding = h.game.routeTargetEnding;
+    await h.reconnect();
+    await flushMicrotasks(10);
+    await h.preview(line);
+    await flushMicrotasks(30);
+    expect(entries(h)).toEqual(["two", "Got it."]);
+    expect(textWrittenTo(h, draftIds(h)) ?? "").toBe("");
+  });
+
+  test("a `fin` after a reply opens the ending layout with its own arrival, after the reply's beat", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+fin
+`,
+        `${MOVING}
+define ui as config with
+  ending_transition = ""
+end
+
+layout ending {
+  panel {
+    text "The End"
+  }
+}
+
+style ending {
+  transition = opacity 0.4s
+  @initial { opacity = 0 }
+}
+`,
+      ),
+      "Got it.",
+    );
+    await pressHeld(h);
+    await flushMicrotasks(20);
+    expect(h.game.ending?.kind).toBe("fin");
+    const ending = ui(h)._mountedLayouts.get("ending")?.element;
+    expect(ending).toBeDefined();
+    expect(presenceSent(h, "show", [ending.id])).toHaveLength(1);
+    expect(lastSent(h, ending.id, "attributes", "data-presence")).toBe("initial");
+    const beat = h.messages.findIndex(
+      (m: any) =>
+        m?.method === "ui/beat" &&
+        wire([m]).some((x) => x?.method === "ui/create" && /bubble_outgoing-\d+$/.test(x.params?.element)),
+    );
+    const finished = h.messages.findIndex((m: any) => m?.method === "game/finished");
+    expect(beat).toBeGreaterThan(-1);
+    expect(finished).toBeGreaterThan(beat);
+    expect(wire([h.messages[beat]]).some((x) => x?.method === "ui/create" && x.params?.element === ending.id)).toBe(
+      false,
+    );
   });
 });
