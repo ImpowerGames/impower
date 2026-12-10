@@ -2,6 +2,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/class
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { beforeAll, describe, expect, test } from "vitest";
 import { getReferences } from "../../src/utils/providers/getReferences";
+import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
 import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///provider.sd";
@@ -63,8 +64,88 @@ describe("a choice option's speaker cue in the editor (I-3327)", () => {
     expect(onChoice.insertText ?? onChoice.textEdit?.newText).toBe("RAFFLES: ");
   });
 
+  test.each([
+    ["a sound command opening an option", "((@1", "((@1"],
+    ["a sound command after an option's words", "Pick ((@1", "Pick ((@1"],
+    ["a sound command after a choice cue", "BUNNY: ((@1", "BUNNY: ((@1"],
+  ])("completion in %s offers what it offers on a display line", (_label, onChoice, onDisplay) => {
+    const choiceLabels = complete(scene(`* ${onChoice}`), { program }).labels;
+    const displayLabels = complete(dialogue(onDisplay), { program }).labels;
+    expect(choiceLabels).toContain("play");
+    expect(choiceLabels).toEqual(displayLabels);
+  });
+
   test("words typed after a choice cue offer no character", () => {
     expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);
+  });
+
+  const renameAt = (source: string, at: string, newName: string) => {
+    const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+    documents.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
+    const workspace = {
+      annotations: (uri: string) => documents.annotations(uri),
+      document: (uri: string) => documents.get(uri),
+      tree: (uri: string) => documents.tree(uri),
+      uris: () => [...documents.keys()],
+      compilerConfig: undefined,
+      findFiles: () => [],
+    } as any;
+    const document = documents.get(URI)!;
+    try {
+      const edits = getRenameEdits(
+        undefined,
+        document,
+        documents.tree(URI),
+        compileProject(source),
+        workspace,
+        newName,
+        document.positionAt(source.indexOf(at) + 1),
+      );
+      let text = source;
+      const changes = [...(edits?.changes?.[URI] ?? [])].sort(
+        (a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start),
+      );
+      for (const change of changes) {
+        text = text.slice(0, document.offsetAt(change.range.start)) + change.newText + text.slice(document.offsetAt(change.range.end));
+      }
+      return { text, refusal: null as string | null };
+    } catch (error) {
+      return { text: source, refusal: String((error as Error).message) };
+    }
+  };
+
+  const WITH_CHOICE_CUE = `${DEFS}
+scene start
+  BUNNY: Hi.
+  choose
+    * BUNNY [send]: Pick the lock
+  end
+end
+`;
+
+  test.each(["BUNNY <1>", "BUNNY #1", "(BUNNY)", "BUNNY [x]"])(
+    "renaming a character a choice cue names to %s, which no choice cue can hold, is refused",
+    (newName) => {
+      for (const at of ["BUNNY: Hi.", "BUNNY [send]: Pick"]) {
+        const { text, refusal } = renameAt(WITH_CHOICE_CUE, at, newName);
+        expect(refusal).toMatch(/not a valid cue name for a choice option/);
+        expect(text).toBe(WITH_CHOICE_CUE);
+      }
+    },
+  );
+
+  test("renaming a character a choice cue names to a name a choice cue can hold rewrites the cue and keeps it a cue", () => {
+    const { text, refusal } = renameAt(WITH_CHOICE_CUE, "BUNNY [send]: Pick", "BUNNY TWO");
+    expect(refusal).toBeNull();
+    expect(text).toContain("    * BUNNY TWO [send]: Pick the lock");
+    expect(text).toContain("  BUNNY TWO: Hi.");
+  });
+
+  test("a name only a dialogue line can hold is still accepted when no choice cue names the character", () => {
+    const source = `${DEFS}\nscene start\n  BUNNY: Hi.\nend\n`;
+    const { text, refusal } = renameAt(source, "BUNNY: Hi.", "BUNNY <1>");
+    expect(refusal).toBeNull();
+    expect(text).toContain("  BUNNY <1>: Hi.");
   });
 
   test.each([

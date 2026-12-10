@@ -3277,20 +3277,19 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go : <>\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<>"
+    "Go : <>"
    ],
    "runs": [
     {
-     "out": "<>\nBody.\n",
+     "out": "Go : <>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "2@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
-    "2@4:6-4:8 {\"value\":\"Cannot find character named `Go`\",\"kind\":\"markdown\"}"
+    "2@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "eb7845f6"
+   "scopes": "acca4134"
   },
   {
    "id": "plain-choice-196",
@@ -5466,20 +5465,19 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) -- - : [ {\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "["
+    "-- - : ["
    ],
    "runs": [
     {
-     "out": "[\nBody.\n",
+     "out": "-- - : [\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "2@4:12-4:16 {\"value\":\"Cannot find character named `-- -`\",\"kind\":\"markdown\"}"
+    "1@4:21-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "05c5c60f"
+   "scopes": "9f28a9d3"
   },
   {
    "id": "plain-choice-333",
@@ -9153,19 +9151,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x Go : :\\]){x}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    ":])true"
+    "Go : :])true"
    ],
    "runs": [
     {
-     "out": ":])true\nBody.\n",
+     "out": "Go : :])true\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
-   "diags": [
-    "2@4:11-4:13 {\"value\":\"Cannot find character named `Go`\",\"kind\":\"markdown\"}"
-   ],
-   "scopes": "06cb2e1e"
+   "diags": [],
+   "scopes": "a42c6c32"
   },
   {
    "id": "plain-choice-561",
@@ -9419,14 +9415,19 @@
   {
    "id": "plain-choice-577",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x = : -> -- -- home\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Body.\n|BEAT|",
-   "choices": [],
-   "runs": [],
-   "rt": [],
-   "diags": [
-    "2@4:17-4:18 {\"value\":\"Cannot find character named `=`\",\"kind\":\"markdown\"}"
+   "first": "",
+   "choices": [
+    "= :"
    ],
-   "scopes": "6a555eea"
+   "runs": [
+    {
+     "out": "= :\nBody.\n",
+     "errs": []
+    }
+   ],
+   "rt": [],
+   "diags": [],
+   "scopes": "7d031ef3"
   },
   {
    "id": "plain-choice-578",

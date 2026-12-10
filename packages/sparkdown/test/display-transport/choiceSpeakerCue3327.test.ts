@@ -3,6 +3,7 @@ import { continueShowedSomething } from "../runtime/runtimeTestHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
 import { writtenText } from "../../src/display/displayStyle";
+import { parseSource } from "../compiler/grammarSnapshot";
 
 interface Played {
   menus: string[][];
@@ -224,6 +225,50 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     );
     expect(menus).toEqual([]);
     expect(shown.map((s) => s.tables)).toEqual([[{ target: "action", text: "Next." }]]);
+  });
+
+  test("a fully suppressed cued option that diverts leaves the next line its own speaker", () => {
+    for (const next of ["RAFFLES: Someone will come.", "The door stays locked."]) {
+      const script = (option: string) =>
+        `scene start\n  choose\n    ${option}\n  end\nend\n\nscene next\n  ${next}\n  done\nend\n`;
+      const cued = play(script("* BUNNY [send]: [Say nothing] -> next"));
+      const plain = play(script("* [Say nothing] -> next"));
+      expect(cued.menus).toEqual([["Say nothing"]]);
+      expect(cued.shown).toEqual(plain.shown);
+      for (const s of cued.shown) {
+        for (const table of s.tables) expect(table["character"]).not.toBe("BUNNY [send]");
+      }
+    }
+  });
+
+  test("a bracket holding a comment, an arrow, a tag or an interpolation before a colon is no variant, so the option reads no cue", () => {
+    const cueOf = (option: string) => {
+      const source = chooseScript([option]);
+      let cue: string | null = null;
+      parseSource(source).iterate({
+        enter: (node) => {
+          if (node.name === "ChoiceCue") cue = source.slice(node.from, node.to);
+        },
+      });
+      return cue;
+    };
+    for (const option of [
+      "* Pick [one // todo]: check",
+      "* Pick [one /* note ]: check */",
+      "* Pick [one -> next]: later",
+      "* Pick [one # tag]: later",
+      "* Pick [one {x}]: later",
+    ]) {
+      expect(cueOf(option), option).toBeNull();
+    }
+    expect(cueOf("* BUNNY [<]: Pick the lock")).toBe("BUNNY [<]: ");
+    expect(cueOf("* BUNNY [two words]: Pick the lock")).toBe("BUNNY [two words]: ");
+  });
+
+  test("a space before the colon reads no cue", () => {
+    const { menus, shown } = play(chooseScript(["* BUNNY : Pick the lock"]));
+    expect(menus).toEqual([["BUNNY : Pick the lock"]]);
+    expect(shown[0]!.tables[0]).not.toHaveProperty("character");
   });
 
   test("a colon inside a suppression bracket reads no cue", () => {

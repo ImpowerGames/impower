@@ -1805,6 +1805,46 @@ const completionsAt = (
     }));
   };
 
+  const cueStartBeingWritten = (contentNode: SyntaxNode | undefined) => {
+    const written =
+      contentNode &&
+      readSpeakerBeingWritten(
+        read(contentNode.from, documentCursorOffset).trimStart(),
+        read(documentCursorOffset, contentNode.to),
+      );
+    const speakerEndsCue =
+      written && written.endsCue ? cueBeingTyped(written.name, program) : false;
+    return { written, speakerEndsCue };
+  };
+
+  const addCueStartCompletions = (
+    contentNode: GrammarSyntaxNode<SparkdownNodeName> | undefined,
+    { written, speakerEndsCue }: ReturnType<typeof cueStartBeingWritten>,
+  ) => {
+    if (written && speakerEndsCue) {
+      addSpeakerCompletions(
+        completions,
+        program,
+        document.range(
+          documentCursorOffset - written.typed.length,
+          documentCursorOffset + written.rest.length + written.tail.length,
+        ),
+        `${written.tail.trimEnd()}: `,
+      );
+    } else {
+      addCharacterCompletions(
+        completions,
+        scripts,
+        document.uri,
+        contentNode,
+        "",
+        ": ",
+        true,
+        program,
+      );
+    }
+  };
+
   const showingTyped = leftStack.some((node) => node.name === "SimpleSelectorFunction")
     ? SHOWING_ARGUMENT_BEFORE.exec(
         read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
@@ -2150,46 +2190,6 @@ const completionsAt = (
       );
     }
     return buildCompletions();
-  }
-
-  const choiceStartText = leftStack.find((n) => n?.name === "ChoiceStartText");
-  const choiceNode = leftStack.find((n) => n?.name === "Choice");
-  if (
-    choiceStartText &&
-    choiceNode &&
-    !getDescendent("ChoiceCue", choiceNode.node)
-  ) {
-    const written = readSpeakerBeingWritten(
-      read(choiceStartText.from, documentCursorOffset).trimStart(),
-      read(documentCursorOffset, choiceStartText.to),
-    );
-    const speakerEndsCue =
-      written && written.endsCue ? cueBeingTyped(written.name, program) : false;
-    if (written && speakerEndsCue) {
-      addSpeakerCompletions(
-        completions,
-        program,
-        document.range(
-          documentCursorOffset - written.typed.length,
-          documentCursorOffset + written.rest.length + written.tail.length,
-        ),
-        `${written.tail.trimEnd()}: `,
-      );
-      return buildCompletions();
-    }
-    if (isCursorAfterNodeText(choiceStartText)) {
-      addCharacterCompletions(
-        completions,
-        scripts,
-        document.uri,
-        choiceStartText,
-        "",
-        ": ",
-        true,
-        program,
-      );
-      return buildCompletions();
-    }
   }
 
   if (leftStack[0]?.name === "WriteMark") {
@@ -3244,17 +3244,8 @@ const completionsAt = (
     ) {
       const contentNode = leftStack.find((n) => n.name === "ImplicitAction");
       const text = getNodeText(contentNode).trimStart();
-      const written =
-        contentNode &&
-        readSpeakerBeingWritten(
-          read(contentNode.from, documentCursorOffset).trimStart(),
-          read(documentCursorOffset, contentNode.to),
-        );
-      const speakerEndsCue =
-        written && written.endsCue
-          ? cueBeingTyped(written.name, program)
-          : false;
-      if (speakerEndsCue || isCursorAfterNodeText(contentNode)) {
+      const cueStart = cueStartBeingWritten(contentNode);
+      if (cueStart.speakerEndsCue || isCursorAfterNodeText(contentNode)) {
         if (text === "@") {
           addScreenElementReferenceCompletions(
             completions,
@@ -3269,27 +3260,8 @@ const completionsAt = (
           addSnippet(completions, "heading", "$:", ": ");
         } else if (text === "%") {
           addSnippet(completions, "transitional", "%:", ": ");
-        } else if (written && speakerEndsCue) {
-          addSpeakerCompletions(
-            completions,
-            program,
-            document.range(
-              documentCursorOffset - written.typed.length,
-              documentCursorOffset + written.rest.length + written.tail.length,
-            ),
-            `${written.tail.trimEnd()}: `,
-          );
         } else {
-          addCharacterCompletions(
-            completions,
-            scripts,
-            document.uri,
-            contentNode,
-            "",
-            ": ",
-            true,
-            program,
-          );
+          addCueStartCompletions(contentNode, cueStart);
         }
 
         addTriggeredKeywordCompletions(
@@ -3369,6 +3341,16 @@ const completionsAt = (
           }
         }
       }
+      return buildCompletions();
+    }
+  }
+
+  const choiceStartText = leftStack.find((n) => n.name === "ChoiceStartText");
+  const choiceNode = leftStack.find((n) => n.name === "Choice");
+  if (choiceStartText && choiceNode && !getDescendent("ChoiceCue", choiceNode.node)) {
+    const cueStart = cueStartBeingWritten(choiceStartText);
+    if (cueStart.speakerEndsCue || isCursorAfterNodeText(choiceStartText)) {
+      addCueStartCompletions(choiceStartText, cueStart);
       return buildCompletions();
     }
   }

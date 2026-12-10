@@ -6,7 +6,7 @@ import {
   choiceTextMarkers,
   readChoiceText,
 } from "../../utils/readChoiceText";
-import { trimStyled, writesNothing } from "../../../display/displayStyle";
+import { stripStyleCodes, trimStyled, writesNothing } from "../../../display/displayStyle";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -289,21 +289,22 @@ function chosenTextAsDisplayCall(
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
-  const target = character ? "dialogue" : undefined;
+  const speaker = hasStart || writesWords(words) ? character : undefined;
+  const target = speaker ? "dialogue" : undefined;
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
     const startWords = hasStart ? relowerStart().content.slice() : [];
     call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
       target,
-      character,
+      character: speaker,
       open,
       onward,
     });
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
     const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(target, character, body, null, ctx, [], {
+    call = buildDisplayCall(target, speaker, body, null, ctx, [], {
       open,
       onward,
     });
@@ -311,6 +312,18 @@ function chosenTextAsDisplayCall(
   const out: ParsedObject[] = [call];
   if (arrow.length > 0) out.push(...tail);
   return { inner: out, startEcho, repeatsStartContent: !tagged };
+}
+
+function writesWords(words: readonly ParsedObject[]): boolean {
+  let inTag = false;
+  for (const obj of words) {
+    if (obj instanceof Tag) {
+      inTag = obj.isStart;
+    } else if (!inTag && !(obj instanceof Text && !stripStyleCodes(obj.text).trim())) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const isSpace = (c: string) => c === " " || c === "\t";

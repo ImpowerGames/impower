@@ -20,5 +20,10 @@ scene start
     * Pick the lock -> next # note: later
     * Go <b: x> now
     * ((play chime)) BUNNY: Pick the lock
+    * BUNNY [<]: Pick the lock
+    * Pick [one // todo]: check
+    * Pick [one -> next]: later
+    * Pick [one # tag]: later
+    * Pick [one {x}]: later
   end
 end
