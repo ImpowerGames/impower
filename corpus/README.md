@@ -97,6 +97,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace` | `createVm(program, host, options)` with the case's packed program and the host above |
 | `setProgram` | `edit`, the name of a folder under `edits/` | `setProgram(update)` with the packed update of this step |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
+| `reseed` | `seed`, a whole number | `reseed(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
 | `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history` and `tunnelAtBase` | `run(options)` |
 | `choose` | `index` | `choose(index)` |
@@ -147,6 +148,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `createVm` | `"ok": true` and `diagnostics`, a list of [declaration diagnostics](#shared-shapes) | `vm` |
 | `setProgram` | `"ok": true`, `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, a list of declaration diagnostics | |
 | `reset` | `diagnostics`, a list of declaration diagnostics | |
+| `reseed` | `ok` | |
 | `start` | `ok`; for a start with a preset, on success `diagnostics`, a list of declaration diagnostics, and `skipped`, a list of skipped values | for a start with no preset, `diagnostics` and `skipped`, which are empty |
 | `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses`, which are empty for a run that asks for none of them |
 | `choose` | `ok` | |
