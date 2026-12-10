@@ -397,7 +397,7 @@ end
 
 - The thread scrolls, with the newest message at the bottom. Its stream advances by itself and stacks from the bottom (see [Stacking from the bottom](#stacking-from-the-bottom)), so every message stays, the thread follows the newest one, and it stays where the reader is while they scroll up to reread.
 - Each message slides up into place and the messages above it move up.
-- A line is not typed letter by letter. While it would be typing, its bubble shows three moving dots, and when the line has typed, the whole message replaces them. A click shows the whole message at once, as it shows a whole line anywhere.
+- A line is not typed letter by letter. While it would be typing, its bubble shows three moving dots, and when the line has typed, the whole message replaces them. The bubble already has its message's size while the dots show, so nothing in the thread moves when the words appear. A click shows the whole message at once, as it shows a whole line anywhere.
 - A `[send]` line is the player's own message: it sits on the right, with no name and no avatar. Every other speaker's line sits on the left, with the speaker's `avatar` beside the bubble and the speaker's name above it. The name shows only when the speaker changes, so two messages in a row from Raffles show his name once.
 - A line with no speaker shows as a small centred note with no bubble.
 - A menu's options show as replies in a strip under the thread. The strip keeps the height of one reply when it is empty, so the thread does not move when replies appear. Write the reply the player sends as a `[send]` line under its option, with the option's own text in brackets so it is not shown twice.
@@ -446,7 +446,7 @@ A `stream chat { }` block changes how the thread advances, such as a longer `pau
 
 The chat's look comes from three states of an entry, which any stream's entries have:
 
-- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chat_typing` and hides `chat_text` under it.
+- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chat_typing` over the bubble and hides `chat_text` under it, keeping its room.
 - `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chat_name` under it. An entry after a line with no speaker is never `@speaker_repeated`.
 - `#variant=send` selects the player's own messages.
 

@@ -127,7 +127,7 @@ describe("the built-in chat layout (I-3293)", () => {
     expect(css).toMatch(/&\[data-variant=send\] \{[^]*?>\.chat_row>\.chat_avatar \{\s*display: none;/);
     expect(css).toMatch(/&\[data-speaker-repeated\] \{\s*>\.chat_name \{\s*display: none;/);
     expect(css).toMatch(
-      /&\[data-typing\] \{\s*>\.chat_row>\.chat_bubble>\.chat_typing \{\s*display: flex;\s*\}\s*>\.chat_row>\.chat_bubble>\.chat_text \{\s*display: none;/,
+      /&\[data-typing\] \{\s*>\.chat_row>\.chat_bubble>\.chat_typing \{\s*display: flex;\s*\}\s*>\.chat_row>\.chat_bubble>\.chat_text \{\s*visibility: hidden;/,
     );
   });
 });

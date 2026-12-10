@@ -3865,7 +3865,7 @@ style chat_message {
       display = flex
     }
     > chat_row > chat_bubble > chat_text {
-      display = none
+      visibility = hidden
     }
   }
   @speaker_repeated {
@@ -3917,6 +3917,7 @@ style chat_avatar {
 }
 
 style chat_bubble {
+  position = relative
   padding = 8px 12px
   border_radius = 16px
   background_color = slate_30
@@ -3926,9 +3927,12 @@ style chat_bubble {
 
 style chat_typing {
   display = none
+  position = absolute
+  inset = 0
   flex_direction = row
+  align_items = center
   gap = 4px
-  padding = 6px 0
+  padding = 0 12px
 }
 
 style chat_dot {
@@ -4247,8 +4251,10 @@ layout chat {
   chat_window {
     stream.chat_thread {
       template.dialogue.chat_message {
-        character_name.chat_name {
-          text
+        chat_name {
+          character_name {
+            text
+          }
         }
         chat_row {
           avatar.chat_avatar {
@@ -4260,8 +4266,10 @@ layout chat {
               chat_dot
               chat_dot
             }
-            dialogue.chat_text {
-              text
+            chat_text {
+              dialogue {
+                text
+              }
             }
           }
         }
