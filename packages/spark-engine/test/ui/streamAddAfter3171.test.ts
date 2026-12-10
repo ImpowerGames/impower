@@ -975,8 +975,33 @@ SAM [send]: Got it. >
 });
 
 describe("a reply with no `>` under `clear = run` (I-3171)", () => {
+  test("with `clear = run` a reply with no `>` that joins at a close joins the shown page (I-3326)", async () => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it.
+[[close phone]]
+Sam puts the phone away.
+`,
+      ),
+    );
+    await tickUntil(h, "Got it.");
+    const mount = mountOf(h);
+    expect(rootIdsOf(h, "one")).toHaveLength(1);
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
+    }
+    expect(
+      mount.rendered.map((signature: string) =>
+        textOf(JSON.parse(signature.slice(signature.indexOf(":", signature.indexOf(":") + 1) + 1))),
+      ),
+    ).toEqual(["one", "Got it."]);
+  });
+
   test.each([
-    ["a close", "[[close phone]]\nSam puts the phone away."],
     ["the story's end", ""],
     ["narration", "Sam sighs.\nMIA [receive]: later >"],
   ])("with `clear = run` a reply with no `>` that joins at %s joins a fresh page", async (_, after) => {
@@ -991,17 +1016,12 @@ ${after}
       ),
     );
     await tickUntil(h, "Got it.");
-    const old: string[] = rootIdsOf(h, "one");
-    expect(old).toHaveLength(1);
+    expect(rootIdsOf(h, "one")).toHaveLength(1);
     await finishThenPress(h);
     for (let i = 0; i < 10; i += 1) {
       await tick(h, 50);
     }
-    if (after.startsWith("[[close")) {
-      expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
-    } else {
-      expect(h.game.module.ui.streams.entries("phone").map(textOf)).toEqual(["Got it."]);
-    }
+    expect(h.game.module.ui.streams.entries("phone").map(textOf)).toEqual(["Got it."]);
   });
 });
 
@@ -1099,12 +1119,13 @@ describe("a close and the story's end join the entry at once (I-3171)", () => {
       (id) => lastSent(h, id, "style", "display") === "none" && lastSent(h, id, "attributes", "text") === null,
     );
 
-  test("with `clear = run` a close removes the old page and shows the entry complete before the layout's exit, with no motion of their own", async () => {
+  test("with `clear = run` a close keeps the page and shows the entry complete after it before the layout's exit, with no motion of their own (I-3326)", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = run\n  carry = 1`,
         `
 MIA [receive]: one
+MIA [receive]: two
 SAM [send]: Got it. >
 [[close phone]]
 Sam puts the phone away.
@@ -1114,9 +1135,12 @@ Sam puts the phone away.
       "Got it.",
     );
     const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const old = rootIdsOf(h, "one");
+    const mount = mountAt(h);
+    const old = [...rootIdsOf(h, "one"), ...rootIdsOf(h, "two")];
     await pressHeld(h);
-    expect(destroyed(h, old[0]!)).toBe(true);
+    expect(old).toHaveLength(2);
+    expect(old.some((id) => destroyed(h, id))).toBe(false);
+    expect(renderedTexts(mount)).toEqual(["one", "two", "Got it."]);
     expect(outgoing(h)).toHaveLength(1);
     expect(lastSent(h, outgoing(h)[0]!, "style", "display")).not.toBe("none");
     expect(bubblePresence(h)).toEqual([]);

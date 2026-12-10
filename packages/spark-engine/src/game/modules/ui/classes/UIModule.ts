@@ -10922,7 +10922,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         this._closing.clear();
         for (const [id, stream] of before) {
-          if ((!live[id] || live[id].restart?.closed) && this.joinPending(stream, streamAt(id))) {
+          if ((!live[id] || live[id].restart?.closed) && this.joinPending(stream, streamAt(id), true)) {
             this._closing.set(id, stream);
           }
         }
@@ -11770,13 +11770,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
-      protected joinPending(stream: StreamState, at: StreamAt): boolean {
+      protected joinPending(stream: StreamState, at: StreamAt, closing = false): boolean {
         const node = layoutStreams($._game.program?.sparkle, at.layout)[at.index];
         if (!stream.after || !node) {
           return false;
         }
         const settings = streamSettings($._game, at.layout);
-        const turns = settings.clear === "run";
+        const turns = !closing && settings.clear === "run";
         this.recordStream(
           stream,
           node,
