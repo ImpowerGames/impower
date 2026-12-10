@@ -28,6 +28,7 @@ export interface StreamState {
   absorbed?: StreamEntry[];
   after?: StreamEntry;
   joined?: StreamEntry;
+  ended?: true;
   styles?: Record<number, Record<string, Record<string, string>>>;
 }
 

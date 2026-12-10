@@ -8019,7 +8019,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!entry) {
       return;
     }
-    this.streams.joinBeforeClose(name);
+    this.streams.joinBeforeClose(name, instant);
     const frame = entry.screen
       ? this._mountedScreens.get(entry.screen)
       : undefined;
@@ -9622,6 +9622,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
       }
 
+      empty(target: string, within: (el: Element) => boolean, clearsSaved: boolean): void {
+        const marked = $.clearReach(target, "marked");
+        if (clearsSaved && $.fullyMarked(target)) {
+          delete $._state.text?.[target];
+          delete $._state.lineText?.[target];
+          delete $._state.textWritten?.[target];
+          this.#presented.delete(target);
+        }
+        for (const el of marked.filter((el) => within(el) && $.contentsOf(el).has("text"))) {
+          const contents = $.contentsOf(el);
+          contents.delete("text");
+          $.settleMark(el);
+          this.hide(target, el, contents.size > 0);
+        }
+      }
+
       protected hide(target: string, targetEl: Element, keepShown: boolean) {
         if (!keepShown) {
           $.noteContent("text", [targetEl], true);
@@ -10932,6 +10948,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ahead: StreamEntry[],
         at: StreamAt,
       ): void {
+        if (options.repeat && stream.ended) {
+          return;
+        }
+        delete stream.ended;
         const started = stream.entries.slice(
           0,
           stream.entries.length - (stream.reserved ?? 0),
@@ -11379,7 +11399,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           this._mounted.set(key, live);
-          for (const mount of live) {
+          for (const mount of live.filter((m) => $.partTargetLive(m.element))) {
             this.render(mount, presented, rewriteFrom, arriving, fresh);
           }
         }
@@ -11759,30 +11779,42 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           [],
           at,
         );
+        stream.ended = true;
         return true;
       }
 
       end(): void {
-        for (const [id, stream] of Object.entries($._state.streams ?? {})) {
-          if (this.joinPending(stream, streamAt(id))) {
-            this.joinNow(id, stream);
-          }
+        const joined = Object.entries($._state.streams ?? {}).filter(([id, stream]) =>
+          this.joinPending(stream, streamAt(id)),
+        );
+        if (
+          $.context?.system?.simulating ||
+          !Object.values($._state.streams ?? {}).some((stream) => stream.ended)
+        ) {
+          return;
+        }
+        this.emptyDrafts(() => true, true);
+        for (const [id, stream] of joined) {
+          this.joinNow(id, stream);
         }
       }
 
-      joinBeforeClose(layout: string): void {
-        for (const [key, stream] of [...this._closing]) {
-          if (streamAt(key).layout === layout) {
-            this._closing.delete(key);
-            this.joinNow(key, stream);
-          }
+      joinBeforeClose(layout: string, instant: boolean): void {
+        const joined = [...this._closing].filter(([key]) => streamAt(key).layout === layout);
+        for (const [key] of joined) {
+          this._closing.delete(key);
+        }
+        const root = $._mountedLayouts.get(layout)?.element;
+        if (instant || joined.length === 0 || !root || $.context?.system?.simulating) {
+          return;
+        }
+        this.emptyDrafts((el) => $.isWithin(el, root), false);
+        for (const [key, stream] of joined) {
+          this.joinNow(key, stream);
         }
       }
 
       protected joinNow(key: string, stream: StreamState): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
         const kept = new Set(stream.entries.map((entry) => entry.id));
         for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
           for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
@@ -11794,49 +11826,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               mount.rendered.splice(i, 1);
             }
           }
-          const root = $._mountedLayouts.get(mount.at.layout)?.element;
-          if (root) {
-            this.emptyDrafts(root);
-          }
           this.render(mount, { instant: true }, undefined, false, false, stream);
         }
       }
 
-      protected emptyDrafts(root: Element): void {
-        const streams = new Set([...this._mounted.values()].flat().map((mount) => mount.element));
-        const drafts: Element[] = [];
-        const collect = (el: Element) => {
-          if (streams.has(el)) {
-            return;
+      protected emptyDrafts(reach: (el: Element) => boolean, clearsSaved: boolean): void {
+        const mounts = [...this._mounted.values()].flat().map((mount) => mount.element);
+        const within = (el: Element) => reach(el) && !mounts.some((mount) => $.isWithin(el, mount));
+        for (const [el, leave] of [...$._leaving]) {
+          if (leave.kind === "text" && within(el)) {
+            $._leaving.delete(el);
+            leave.hide(false);
           }
-          if ($._clearMarked.has(el) && ($.contentsOf(el).size > 0 || $._leaving.has(el))) {
-            drafts.push(el);
-            return;
+        }
+        for (const [el, motion] of [...$._presence]) {
+          if (motion.presence === "hide" && motion.leave?.kind === "text" && within(el)) {
+            $._presence.delete(el);
+            motion.leave.hide(false);
           }
-          el.children.forEach(collect);
-        };
-        collect(root);
-        if (drafts.length === 0) {
-          return;
         }
-        for (const el of drafts) {
-          $.contentsOf(el).delete("text");
-          $.noteHidden(el, true);
-          $.updateElement(el, { style: { display: "none" }, attributes: { text: null, ...$.settleMark(el) } });
-        }
-        $.flushUIBatch();
         for (const target of Object.keys($._state.text ?? {})) {
-          const written = $.textElements(target).filter((el) => drafts.includes(el));
-          if (written.length > 0) {
-            void $.emitSettled(
-              WriteTextMessage.type.request({
-                target,
-                instructions: [],
-                instant: true,
-                elements: written.map((el) => el.id),
-              }),
-            );
-          }
+          $.text.empty(target, within, clearsSaved);
         }
       }
 
