@@ -8019,7 +8019,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!entry) {
       return;
     }
-    this.streams.joinBeforeClose(name, instant);
     const frame = entry.screen
       ? this._mountedScreens.get(entry.screen)
       : undefined;
@@ -8034,6 +8033,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const element = leaving?.element ?? entry.element;
     this._leavingRoots.add(element);
+    this.streams.joinBeforeClose(name, instant);
     const styled =
       layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses) && !instant && this.moving();
     const exit = routed
@@ -9622,19 +9622,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
       }
 
-      empty(target: string, within: (el: Element) => boolean, clearsSaved: boolean): void {
-        const marked = $.clearReach(target, "marked");
-        if (clearsSaved && $.fullyMarked(target)) {
-          delete $._state.text?.[target];
-          delete $._state.lineText?.[target];
-          delete $._state.textWritten?.[target];
-          this.#presented.delete(target);
-        }
-        for (const el of marked.filter((el) => within(el) && $.contentsOf(el).has("text"))) {
+      empty(target: string, within: (el: Element) => boolean): void {
+        const elements = $.clearReach(target, "marked").filter(
+          (el) => within(el) && $.contentsOf(el).has("text"),
+        );
+        for (const el of elements) {
           const contents = $.contentsOf(el);
           contents.delete("text");
-          $.settleMark(el);
-          this.hide(target, el, contents.size > 0);
+          const keepShown = contents.size > 0;
+          const presence = $.settleMark(el);
+          if (keepShown) {
+            $.updateElement(el, { attributes: presence });
+          } else {
+            $.noteHidden(el, true);
+          }
+          $._slots.delete(el);
+          this.hide(target, el, keepShown);
         }
       }
 
@@ -11187,7 +11190,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const [layout, ahead] of Object.entries($._state.streamAhead ?? {})) {
           const mounted = $._mountedLayouts.get(layout);
           const root = mounted?.element;
-          if (!root || !$.attached(root)) {
+          if (!root || !$.partTargetLive(root)) {
             continue;
           }
           const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;
@@ -11374,6 +11377,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._presented = { instant, time, lag: $._game.settledStoryLag() };
         this.sync(this._presented, undefined, !instant, true);
         this.hold();
+        if (!$.context?.system?.simulating && this.ended()) {
+          this.clearEnded();
+        }
       }
 
       restore(): void {
@@ -11787,16 +11793,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const joined = Object.entries($._state.streams ?? {}).filter(([id, stream]) =>
           this.joinPending(stream, streamAt(id)),
         );
-        if (
-          $.context?.system?.simulating ||
-          !Object.values($._state.streams ?? {}).some((stream) => stream.ended)
-        ) {
+        if ($.context?.system?.simulating || !this.ended()) {
           return;
         }
-        this.emptyDrafts(() => true, true);
+        const composed = $.beginCompose("display");
+        this.clearEnded();
         for (const [id, stream] of joined) {
           this.joinNow(id, stream);
         }
+        if (composed) {
+          void $.endCompose();
+        }
+      }
+
+      protected ended(): boolean {
+        return Object.values($._state.streams ?? {}).some((stream) => stream.ended);
+      }
+
+      protected clearEnded(): void {
+        void $.text.change("line clear", $.getTransientTargets());
+        this.finishLeaves(this.outsideStreams());
       }
 
       joinBeforeClose(layout: string, instant: boolean): void {
@@ -11808,7 +11824,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (instant || joined.length === 0 || !root || $.context?.system?.simulating) {
           return;
         }
-        this.emptyDrafts((el) => $.isWithin(el, root), false);
+        const outside = this.outsideStreams();
+        const within = (el: Element) => $.isWithin(el, root) && outside(el);
+        this.finishLeaves(within);
+        for (const target of Object.keys($._state.text ?? {})) {
+          $.text.empty(target, within);
+        }
         for (const [key, stream] of joined) {
           this.joinNow(key, stream);
         }
@@ -11830,9 +11851,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected emptyDrafts(reach: (el: Element) => boolean, clearsSaved: boolean): void {
+      protected outsideStreams(): (el: Element) => boolean {
         const mounts = [...this._mounted.values()].flat().map((mount) => mount.element);
-        const within = (el: Element) => reach(el) && !mounts.some((mount) => $.isWithin(el, mount));
+        return (el) => !mounts.some((mount) => $.isWithin(el, mount));
+      }
+
+      protected finishLeaves(within: (el: Element) => boolean): void {
         for (const [el, leave] of [...$._leaving]) {
           if (leave.kind === "text" && within(el)) {
             $._leaving.delete(el);
@@ -11844,9 +11868,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $._presence.delete(el);
             motion.leave.hide(false);
           }
-        }
-        for (const target of Object.keys($._state.text ?? {})) {
-          $.text.empty(target, within, clearsSaved);
         }
       }
 

@@ -1302,10 +1302,10 @@ SAM [send]: Got it. >
     expect(entries(h)).toEqual(expected);
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
-    const loaded = createHarness(source, 0, { autoOpenAll: false });
-    await loaded.ready;
+    const loaded = createHarness(source, 0, { autoOpenAll: false, connect: false });
     loaded.game.context.system.previewing = undefined;
     expect(loaded.game.loadToResume(saved!.data)).toBe(true);
+    await loaded.reconnect();
     loaded.game.start();
     await flushMicrotasks(20);
     for (let i = 0; i < 5; i += 1) {
@@ -1313,7 +1313,11 @@ SAM [send]: Got it. >
     }
     expect(entries(loaded)).toEqual(expected);
     expect(carried(loaded)).toEqual(kept);
-    expect(draftIds(loaded).every((id) => drafted(loaded, id) === "none")).toBe(true);
+    const drafts: string[] = draftIds(loaded);
+    expect(drafts).toHaveLength(1);
+    expect(drafts.every((id) => drafted(loaded, id) === "none")).toBe(true);
+    expect(draftText(loaded) ?? "").toBe("");
+    expect(ui(loaded)._state.text?.dialogue).toBeUndefined();
   });
 
   test("a restore at the story's end leaves the `#clear` draft empty", async () => {
@@ -1456,5 +1460,210 @@ end
     expect(drafted(h, banner.id)).not.toBe("none");
     expect([...ui(h).contentsOf(banner)]).toEqual(["image"]);
     expect(draftIds(h).every((id) => drafted(h, id) === "none")).toBe(true);
+  });
+});
+
+describe("the story's end clears like the next line, and a closing layout's draft stays out of the next run (I-3171)", () => {
+  const PHONE_HIDE = `${MOVING}\nstyle phone {\n  @hide { opacity = 0 }\n}\n`;
+  const textWrittenTo = (h: Harness, ids: readonly string[]): string | undefined => {
+    let text: string | undefined;
+    for (const m of sent(h)) {
+      if (m?.method === "ui/write-text" && (m.params?.elements ?? []).some((id: string) => ids.includes(id))) {
+        text = (m.params.instructions ?? []).map((i: any) => i.text).join("");
+      }
+    }
+    return text;
+  };
+
+  test("a restore at the story's end leaves the draft empty when another layout holds an unmarked target of the same name", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+`,
+        `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`,
+      ),
+      "Got it.",
+    );
+    const drafts: string[] = draftIds(h);
+    expect(ui(h).fullyMarked("dialogue")).toBe(false);
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    h.reset();
+    await h.game.restore();
+    await flushMicrotasks(20);
+    expect(textWrittenTo(h, drafts) ?? "").toBe("");
+    expect(drafts.every((id) => lastSent(h, id, "style", "display") !== null)).toBe(true);
+  });
+
+  test("a restore at the story's end keeps the words of an element that is not `#clear`", async () => {
+    const source = `define MIA as character with
+  name = "MIA"
+end
+
+define SAM as character with
+  name = "SAM"
+end
+
+layout phone {
+  handset {
+    header {
+      dialogue.last_received #variant=receive { text }
+    }
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+    }
+  }
+}
+
+${DRAFT_HIDE}
+${MOVING}
+stream phone {
+${AUTO}
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: one
+  SAM [send]: Got it. >
+end
+`;
+    const h = await startHeld(source, "Got it.");
+    const received: string[] = ui(h).findIds("last_received");
+    expect(received).toHaveLength(1);
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    h.reset();
+    await h.game.restore();
+    await flushMicrotasks(20);
+    expect(textWrittenTo(h, received)).toBe("one");
+  });
+
+  test("a close and reopen on a beat whose run goes on leaves the closing layout's draft empty", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]] [[open phone]] MIA [receive]: fresh
+SAM [send]: next >
+`,
+        PHONE_HIDE,
+      ),
+      "Got it.",
+    );
+    const [old] = draftIds(h);
+    expect(old).toBeDefined();
+    await pressHeld(h);
+    expect(lastSent(h, old!, "style", "display")).toBe("none");
+    expect(lastSent(h, old!, "attributes", "data-held-room")).toBeUndefined();
+    expect(textWrittenTo(h, [old!]) ?? "").toBe("");
+  });
+
+  test("at the story's end the joined bubble is created and written in one beat message", async () => {
+    const h = await startHeld(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+`,
+        MOVING,
+      ),
+      "Got it.",
+    );
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    const root = sent(h).find(
+      (m) => m?.method === "ui/create" && /bubble_outgoing-\d+$/.test(m.params?.element),
+    )?.params.element as string | undefined;
+    expect(root).toBeDefined();
+    const together = h.messages.filter((m: any) => {
+      const inner = wire([m]);
+      return (
+        m?.method === "ui/beat" &&
+        inner.some((x) => x?.method === "ui/create" && x.params?.element === root) &&
+        inner.some(
+          (x) =>
+            x?.method === "ui/write-text" &&
+            (String(x.params?.target).startsWith(root!) ||
+              (x.params?.elements ?? []).some((id: string) => id.startsWith(root!))) &&
+            (x.params?.instructions ?? []).map((i: any) => i.text).join("") === "Got it.",
+        )
+      );
+    });
+    expect(together).toHaveLength(1);
+  });
+
+  test("a close that empties a `#clear` element still showing a picture ends its arrival look", async () => {
+    const source = `define MIA as character with
+  name = "MIA"
+end
+
+define SAM as character with
+  name = "SAM"
+end
+
+define avatar as image with
+  src = "avatar.png"
+end
+
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        image
+        text
+      }
+    }
+  }
+}
+
+layout speech {
+  character_name { text }
+  dialogue { text }
+}
+
+style draft {
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+${PHONE_HIDE}
+stream phone {
+${AUTO}
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: one
+  [[show draft avatar]]
+  SAM [send]: Got it. >
+  [[close phone]] [[open speech]] MIA: Hello.
+end
+`;
+    const h = await startHeld(source, "Got it.");
+    const draft = ui(h).findElements("draft")[0];
+    expect([...ui(h).contentsOf(draft)].sort()).toEqual(["image", "text"]);
+    ui(h)._presence.set(draft, { presence: "show" });
+    ui(h).updateElement(draft, { attributes: { "data-presence": "initial" } });
+    ui(h).flushUIBatch();
+    h.reset();
+    await pressHeld(h);
+    expect(lastSent(h, draft.id, "attributes", "data-presence")).toBe(null);
+    expect(lastSent(h, draft.id, "attributes", "text")).toBe(null);
   });
 });
