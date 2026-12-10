@@ -365,94 +365,6 @@ style history {
 
 The line in the box is never in the backlog at the same time, so the backlog holds only what the reader has already passed.
 
-## The built-in chat
-
-`chat` is a built-in layout for a story told as a phone conversation. Open it, give each character an `avatar` picture, and write ordinary lines:
-
-```sparkdown
-define RAFFLES as character with
-  name = "Raffles"
-  avatar = "raffles_face"
-end
-
-define BUNNY as character with
-  name = "Bunny"
-  avatar = "bunny_face"
-end
-
-scene start
-  [[open chat]]
-  RAFFLES: slight problem
-  RAFFLES: doors locked
-  The lights flicker.
-  BUNNY [send]: Anything you can do about it?
-  choose
-    * [Pick the lock]
-      BUNNY [send]: Pick the lock.
-    * [Wait for help]
-      BUNNY [send]: Someone will come.
-  end
-end
-```
-
-- The thread scrolls, with the newest message at the bottom. Its stream advances by itself and stacks from the bottom (see [Stacking from the bottom](#stacking-from-the-bottom)), so every message stays, the thread follows the newest one, and it stays where the reader is while they scroll up to reread.
-- Each message slides up into place and the messages above it move up.
-- A line is not typed letter by letter. While it would be typing, its bubble shows three moving dots, and when the line has typed, the whole message replaces them. The bubble already has its message's size while the dots show, so nothing in the thread moves when the words appear. A click shows the whole message at once, as it shows a whole line anywhere.
-- A `[send]` line is the player's own message: it sits on the right, with no name and no avatar. Every other speaker's line sits on the left, with the speaker's `avatar` beside the bubble and the speaker's name above it. The name shows only when the speaker changes, so two messages in a row from Raffles show his name once.
-- A line with no speaker shows as a small centred note with no bubble.
-- A menu's options show as replies in a strip under the thread. The strip keeps the height of one reply when it is empty, so the thread does not move when replies appear. Write the reply the player sends as a `[send]` line under its option, with the option's own text in brackets so it is not shown twice.
-
-A character's `avatar` names a picture, as `[[show portrait raffles_face]]` would, and a name no picture has gets the warning "Cannot find image named `raffles_fcae`". A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
-
-`chat` is opened like any layout, and closed with `[[close chat]]`. While it is open it takes every line of dialogue and narration and every menu, so the text box does not show for them.
-
-### Restyling the chat
-
-Each part of the chat is an element with a style of its own, and a `style` block with the same name changes it, as for any built-in layout:
-
-```sparkdown
-style chat_bubble {
-  background-color = #3a3a3c
-  padding = 10px 16px
-}
-
-style chat_avatar {
-  width = 48px
-  height = 48px
-}
-
-style chat_thread {
-  gap = 12px
-}
-```
-
-| Style | What it is |
-| --- | --- |
-| `chat_window` | The whole chat: its width, background and text colour. |
-| `chat_thread` | The stream that holds the messages: its spacing and padding. |
-| `chat_message` | One message: its side, its arrival and its states. |
-| `chat_row` | The avatar and the message, side by side. |
-| `chat_body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
-| `chat_name` | The speaker's name above an incoming message. |
-| `chat_avatar` | The speaker's picture. |
-| `chat_bubble` | The bubble around the message. |
-| `chat_typing` | The row of dots shown while a line types. |
-| `chat_dot` | One dot. Its motion is the `chat_dot_pulse` animation. |
-| `chat_text` | The message's words. |
-| `chat_note` | A line with no speaker. |
-| `chat_replies` | The strip of replies under the thread. |
-| `chat_reply` | One reply. |
-
-A `stream chat { }` block changes how the thread advances, such as a longer `pause` between messages (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
-
-The chat's look comes from three states of an entry, which any stream's entries have:
-
-- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chat_typing` over the bubble and hides `chat_text` under it, keeping its room.
-- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chat_name` under it. An entry after a line with no speaker is never `@speaker_repeated`.
-- `#variant=send` selects the player's own messages.
-
-An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.dialogue.bubble { avatar { image }; text }`.
-
 ## A cast keeps one entry per character
 
 A stream keeps one copy of a template for each line; a `cast` keeps one for each character. Each copy is an entry, and it belongs to its character for as long as it stays:
@@ -553,3 +465,91 @@ An emptied entry stays, unseen, until another character's entry arrives or the s
 Saves and checkpoints keep the entries, with each character's framing and pose. The preview on a line and a step back show the cast the game would have at that line, with each kept pose already reached.
 
 The built-in `main` layout keeps its plain `portrait` slot. Write a `layout main` of your own to use a cast.
+
+## The built-in chat
+
+`chat` is a built-in layout for a story told as a phone conversation. Open it, give each character an `avatar` picture, and write ordinary lines:
+
+```sparkdown
+define RAFFLES as character with
+  name = "Raffles"
+  avatar = "raffles_face"
+end
+
+define BUNNY as character with
+  name = "Bunny"
+  avatar = "bunny_face"
+end
+
+scene start
+  [[open chat]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  The lights flicker.
+  BUNNY [send]: Anything you can do about it?
+  choose
+    * [Pick the lock]
+      BUNNY [send]: Pick the lock.
+    * [Wait for help]
+      BUNNY [send]: Someone will come.
+  end
+end
+```
+
+- The thread scrolls, with the newest message at the bottom. Its stream advances by itself and stacks from the bottom (see [Stacking from the bottom](#stacking-from-the-bottom)), so every message stays, the thread follows the newest one, and it stays where the reader is while they scroll up to reread.
+- Each message slides up into place and the messages above it move up.
+- A line is not typed letter by letter. While it would be typing, its bubble shows three moving dots, and when the line has typed, the whole message replaces them. The bubble already has its message's size while the dots show, so nothing in the thread moves when the words appear. A click shows the whole message at once, as it shows a whole line anywhere.
+- A `[send]` line is the player's own message: it sits on the right, with no name and no avatar. Every other speaker's line sits on the left, with the speaker's `avatar` beside the bubble and the speaker's name above it. The name shows only when the speaker changes, so two messages in a row from Raffles show his name once.
+- A line with no speaker shows as a small centred note with no bubble.
+- A menu's options show as replies in a strip under the thread. The strip keeps the height of one reply when it is empty, so the thread does not move when replies appear. Write the reply the player sends as a `[send]` line under its option, with the option's own text in brackets so it is not shown twice.
+
+A character's `avatar` names a picture, as `[[show portrait raffles_face]]` would, and a name no picture has gets the warning "Cannot find image named `raffles_fcae`". A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
+
+`chat` is opened like any layout, and closed with `[[close chat]]`. While it is open it takes every line of dialogue and narration and every menu, so the text box does not show for them.
+
+### Restyling the chat
+
+Each part of the chat is an element with a style of its own, and a `style` block with the same name changes it, as for any built-in layout:
+
+```sparkdown
+style chat_bubble {
+  background-color = #3a3a3c
+  padding = 10px 16px
+}
+
+style chat_avatar {
+  width = 48px
+  height = 48px
+}
+
+style chat_thread {
+  gap = 12px
+}
+```
+
+| Style | What it is |
+| --- | --- |
+| `chat_window` | The whole chat: its width, background and text colour. |
+| `chat_thread` | The stream that holds the messages: its spacing and padding. |
+| `chat_message` | One message: its side, its arrival and its states. |
+| `chat_row` | The avatar and the message, side by side. |
+| `chat_body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
+| `chat_name` | The speaker's name above an incoming message. |
+| `chat_avatar` | The speaker's picture. |
+| `chat_bubble` | The bubble around the message. |
+| `chat_typing` | The row of dots shown while a line types. |
+| `chat_dot` | One dot. Its motion is the `chat_dot_pulse` animation. |
+| `chat_text` | The message's words. |
+| `chat_note` | A line with no speaker. |
+| `chat_replies` | The strip of replies under the thread. |
+| `chat_reply` | One reply. |
+
+A `stream chat { }` block changes how the thread advances, such as a longer `pause` between messages (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+
+The chat's look comes from three states of an entry, which any stream's entries have:
+
+- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chat_typing` over the bubble and hides `chat_text` under it, keeping its room.
+- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chat_name` under it. An entry after a line with no speaker is never `@speaker_repeated`.
+- `#variant=send` selects the player's own messages.
+
+An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.dialogue.bubble { avatar { image }; text }`.
