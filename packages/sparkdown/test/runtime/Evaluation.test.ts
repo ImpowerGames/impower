@@ -3,39 +3,40 @@ import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
   runToEnd,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
 
 describe("Evaluation (ported from inkjs)", () => {
-  test("arithmetic", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "arithmetic");
+  test("arithmetic", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "arithmetic", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe(
       "36\n2\n3\n2.3333333333333335\n2.3333333333333335\n8\n8\n",
     );
   });
 
-  test("floor division (Luau `//`)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "floor-division");
+  test("floor division (Luau `//`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "floor-division", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("3\n2\n-4\n3\n");
   });
 
-  test("string concatenation (Luau `..`)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "concat");
+  test("string concatenation (Luau `..`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "concat", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("Hello, World!\n");
   });
 
-  test("comparison operators (~=, <, <=, >=)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "comparison-ops");
+  test("comparison operators (~=, <, <=, >=)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "comparison-ops", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe(
       "true\nfalse\ntrue\nfalse\ntrue\nfalse\ntrue\nfalse\n",
     );
   });
 
-  test("compound assignment (all variants)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "compound-assignment");
+  test("compound assignment (all variants)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "compound-assignment", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe(
       [
@@ -52,33 +53,33 @@ describe("Evaluation (ported from inkjs)", () => {
     );
   });
 
-  test("operator associativity and precedence (Luau)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "associativity");
+  test("operator associativity and precedence (Luau)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "associativity", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe(
       ["512", "5", "5", "7", "14", "9", "9", "-4", "36", "0", ""].join("\n"),
     );
   });
 
-  test("exponentiation (Luau `^`)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "exponentiation");
+  test("exponentiation (Luau `^`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "exponentiation", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("8\n1024\n1\n2\n512\n");
   });
 
-  test("literal unary", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "literal-unary");
+  test("literal unary", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "literal-unary", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("-1\nfalse\nfalse\n");
   });
 
-  test("increment / decrement (compound assignment)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "increment");
+  test("increment / decrement (compound assignment)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "increment", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("6\n5\n");
   });
 
-  test("EvaluateFunction returning a divert target", () => {
+  test("EvaluateFunction returning a divert target", (context) => {
     const src = `scene start
   Top level content
   -> DONE
@@ -92,7 +93,7 @@ function test()
   return -> somewhere
 end
 `;
-    const ctx = makeRuntimeStoryFromSource(src);
+    const ctx = makeRuntimeStoryFromSource(src, context);
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.Continue();
     const returned = ctx.story.EvaluateFunction("test") as string;
@@ -108,7 +109,7 @@ function add(x, y)
   return x + y
 end
 `;
-    const ctx = makeRuntimeStoryFromSource(src);
+    const ctx = internal.makeRuntimeStoryFromSource(src);
     expect(ctx.errorMessages).toEqual([]);
     const r = ctx.story.EvaluateFunction("add", [1, 2], true) as {
       output: string;
@@ -120,27 +121,27 @@ end
 });
 
 describe("Evaluation — ported from ink fixture rewrites", () => {
-  test("factorial recursive (rewrite of inkjs `factorial_recursive.ink`)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "factorial-recursive");
+  test("factorial recursive (rewrite of inkjs `factorial_recursive.ink`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "factorial-recursive", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("120\n");
   });
 
   test("evaluation stack leaks (rewrite of inkjs `evaluation_stack_leaks.ink`)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "stack-leaks");
+    const ctx = internal.makeRuntimeStoryFromFile("evaluation", "stack-leaks");
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("else\nelse\nhi\n");
     expect(ctx.story.state.evaluationStack.length).toBe(0);
   });
 
-  test("basic string literals — variable + inline `{\"world\"}` literal", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "basic-string-literals");
+  test("basic string literals — variable + inline `{\"world\"}` literal", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "basic-string-literals", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Hello world 1\nHello world 2.\n");
   });
 
   test("EvaluateFunction with interleaved Continue() (host-driven function calls)", () => {
-    const ctx = makeRuntimeStoryFromFile(
+    const ctx = internal.makeRuntimeStoryFromFile(
       "evaluation",
       "evaluating-functions-from-host",
     );
@@ -174,8 +175,8 @@ describe("Evaluation — ported from ink fixture rewrites", () => {
     expect(ctx.story.Continue()).toBe("Three\n");
   });
 
-  test("EvaluateFunction mid-narrative preserves call-stack state across calls", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "function-variable-state");
+  test("EvaluateFunction mid-narrative preserves call-stack state across calls", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "function-variable-state", context);
     expect(ctx.errorMessages).toEqual([]);
 
     expect(ctx.story.Continue()).toBe("Start\n");
@@ -187,8 +188,8 @@ describe("Evaluation — ported from ink fixture rewrites", () => {
     expect(ctx.story.Continue()).toBe("End\n");
   });
 
-  test("factorial by reference (table param as pseudo-ref)", () => {
-    const ctx = makeRuntimeStoryFromFile("evaluation", "factorial-by-reference");
+  test("factorial by reference (table param as pseudo-ref)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("evaluation", "factorial-by-reference", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("120\n");
   });

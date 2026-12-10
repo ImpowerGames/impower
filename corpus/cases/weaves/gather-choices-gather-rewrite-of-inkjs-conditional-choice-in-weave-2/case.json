@@ -1,0 +1,8 @@
+{
+  "area": "weaves",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Weaves.test.ts",
+    "test": "Weaves (ported from inkjs) > gather + choices + gather (rewrite of inkjs `conditional_choice_in_weave_2`)"
+  }
+}

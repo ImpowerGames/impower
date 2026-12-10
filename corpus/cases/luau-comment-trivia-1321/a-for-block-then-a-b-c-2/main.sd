@@ -1,0 +1,5 @@
+store x = 0
+scene start
+  for i = 1, 1 do x = i end --[[ a ]] --[=[ b ]=] -- c
+  Values {x}.
+end

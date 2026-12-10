@@ -1,0 +1,9 @@
+function f()
+  local w = 0
+  local g = function(v) w = v end
+  g --[[c]] (2)
+  return w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,14 @@
+scene start
+
+  choose
+    Pick.
+    if true then
+      & ring()
+    end
+    * One
+  end
+end
+
+function ring(...)
+  
+end

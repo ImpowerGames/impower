@@ -1,0 +1,13 @@
+store t = {"a", "b"}
+store x = true
+scene start
+  choose
+    + Go [x {t[1]} -> next
+      Body.
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

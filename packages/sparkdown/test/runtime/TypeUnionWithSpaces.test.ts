@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { checkLuau, describeDiagnostic } from "../luau-conformance/typecheckTestHarness";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const syntax = (source: string) =>
   checkLuau(`type A = number\ntype B = string\n${source}`).syntaxDiagnostics.map(
@@ -24,17 +24,17 @@ describe("a type union written with spaces", () => {
     expect(syntax(source)).toEqual([]);
   });
 
-  test("the annotated local still gets its value", () => {
+  test("the annotated local still gets its value", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function f()\n  local x: number | string = 1\n  return x\nend\nscene start\n  Value {f()}.\nend\n`,
+      `function f()\n  local x: number | string = 1\n  return x\nend\nscene start\n  Value {f()}.\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 1.\n");
   });
 
-  test("an alternator's arms after a typed local still separate at `|`", () => {
+  test("an alternator's arms after a typed local still separate at `|`", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function f()\n  local x: number | string = 2\n  return x\nend\nscene start\n  Value {f()} {queue | "a" | "b" end}.\nend\n`,
+      `function f()\n  local x: number | string = 2\n  return x\nend\nscene start\n  Value {f()} {queue | "a" | "b" end}.\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 2 a.\n");

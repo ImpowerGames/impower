@@ -1,0 +1,6 @@
+scene start
+  ALICE: A ..
+  queue
+    | .. B > C
+  end
+end

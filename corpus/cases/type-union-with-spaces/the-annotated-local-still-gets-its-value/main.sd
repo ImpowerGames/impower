@@ -1,0 +1,7 @@
+function f()
+  local x: number | string = 1
+  return x
+end
+scene start
+  Value {f()}.
+end

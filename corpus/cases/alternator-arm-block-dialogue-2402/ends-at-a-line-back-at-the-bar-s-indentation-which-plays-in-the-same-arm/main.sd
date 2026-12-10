@@ -1,0 +1,8 @@
+scene start
+  cycle
+    | GUIDE:
+        Welcome back.
+    Narration after.
+    | Other line.
+  end
+end

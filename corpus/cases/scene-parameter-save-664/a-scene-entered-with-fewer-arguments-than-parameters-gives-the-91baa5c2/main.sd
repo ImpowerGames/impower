@@ -1,0 +1,5 @@
+scene entry(first: string, second: string)
+  {first} and {second}.
+end
+scene start
+end

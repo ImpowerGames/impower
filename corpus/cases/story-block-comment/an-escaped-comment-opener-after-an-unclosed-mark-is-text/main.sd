@@ -1,0 +1,5 @@
+scene start
+  Go *x \/* open
+  Next.
+  done
+end

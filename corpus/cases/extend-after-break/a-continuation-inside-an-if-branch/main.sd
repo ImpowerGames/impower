@@ -1,0 +1,7 @@
+scene start
+  A .. >
+  if true then
+    .. B
+  end
+  After.
+end

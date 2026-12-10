@@ -1,0 +1,6 @@
+function m()
+  return 1
+end --[[ a ]] --[=[ b ]=] -- c
+scene start
+  Values {m()}.
+end

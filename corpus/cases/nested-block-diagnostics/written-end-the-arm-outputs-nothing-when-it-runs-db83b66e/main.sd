@@ -1,0 +1,14 @@
+store n = 0
+scene start
+  n = n + 1
+  Two {queue | "a" | -> end} tail
+  if n < 2 then
+    -> start
+  end
+  fin
+end
+
+scene t
+  Target.
+  fin
+end

@@ -1,0 +1,3 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"3 B\n","styledText":"3 B\n","tags":["tag"],"display":[{"target":"action","text":"3 ","glue":true,"tags":["tag"]},{"text":"B","continues":true,"group":"__group$start$0"}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:1","previous":"main.sd:3:5","restsAfter":"main.sd:3:5","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

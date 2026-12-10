@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { parseCase, readCase, readExemptions } from "./caseFiles";
 import type { Files, Plain } from "./caseFormat";
-import { areaOfTestFile, caseNameOfTest } from "./caseNames";
+import { areaOfTestFile, caseNameOfTest, titlesShareCaseName } from "./caseNames";
 import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
 import { firstDifference } from "./compareRecords";
 import { fromPlain, fromPlainLiteral, isSpecialNumber, toPlain, toPlainLiteral } from "./plainValues";
@@ -32,6 +32,12 @@ describe("values a case holds as JSON", () => {
     const plain = toPlain(value);
     expect(plain).toEqual({ $$number: "nan", $$$: 1, $$: 2, plain: null });
     expect(fromPlain(plain)).toEqual(value);
+  });
+
+  test("refuses an object that is not plain data, which the surface takes no value of", () => {
+    expect(() => toPlain(new Map([["a", 1]]) as never)).toThrow(/no plain form/);
+    expect(() => toPlain({ inner: new Date(0) } as never)).toThrow(/no plain form/);
+    expect(toPlain(Object.assign(Object.create(null) as object, { a: 1 }) as never)).toEqual({ a: 1 });
   });
 
   test("refuses a map key with one dollar sign, which no case writes", () => {
@@ -557,5 +563,16 @@ describe("the name a recorded case takes", () => {
 
   test("names a title with no letter or digit by its hash", () => {
     expect(caseNameOfTest("→ ✓", 1)).toMatch(/^case-[0-9a-f]{8}$/);
+  });
+
+  test("ends a name two tests of a file would share in a hash of each test's full name", () => {
+    expect(titlesShareCaseName("true + 1", "true == 1")).toBe(true);
+    expect(titlesShareCaseName("true + 1", "true")).toBe(false);
+    const plus = caseNameOfTest("true + 1", 1, "Booleans > true + 1");
+    const equals = caseNameOfTest("true == 1", 1, "Booleans > true == 1");
+    expect(plus).toMatch(/^true-1-[0-9a-f]{8}$/);
+    expect(equals).toMatch(/^true-1-[0-9a-f]{8}$/);
+    expect(plus).not.toBe(equals);
+    expect(caseNameOfTest("true + 1", 2, "Booleans > true + 1")).toBe(`${plus}-2`);
   });
 });

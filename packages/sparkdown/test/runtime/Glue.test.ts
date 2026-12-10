@@ -4,12 +4,11 @@ import {
   displayRouting,
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
-  runToEnd,
-} from "./runtimeTestHarness";
-import type { TestStory } from "../engineUnderTest";
+  runToEnd, type CorpusStory,
+} from "./runtimeRecordingHarness";
 
 type Routing = { target?: string; character?: string };
-function beatsWithRouting(story: TestStory): [string, Routing[]][] {
+function beatsWithRouting(story: CorpusStory): [string, Routing[]][] {
   const beats: [string, Routing[]][] = [];
   while (story.canContinue) {
     const text = story.Continue() ?? "";
@@ -20,39 +19,39 @@ function beatsWithRouting(story: TestStory): [string, Routing[]][] {
 }
 
 describe("Glue (ported from inkjs)", () => {
-  test("simple glue across multiple lines", () => {
-    const ctx = makeRuntimeStoryFromFile("glue", "simple-glue");
+  test("simple glue across multiple lines", (context) => {
+    const ctx = makeRuntimeStoryFromFile("glue", "simple-glue", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("Some content with glue.\n");
   });
 
-  test("trailing glue across multiple lines", () => {
-    const ctx = makeRuntimeStoryFromFile("glue", "trailing-glue");
+  test("trailing glue across multiple lines", (context) => {
+    const ctx = makeRuntimeStoryFromFile("glue", "trailing-glue", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("Some content with glue.\n");
   });
 
-  test("multi-line content inside `if cond then ... end` (left-right glue)", () => {
-    const ctx = makeRuntimeStoryFromFile("glue", "left-right-glue-matching");
+  test("multi-line content inside `if cond then ... end` (left-right glue)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("glue", "left-right-glue-matching", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("A line.\nAnother line.\n");
   });
 });
 
 describe("Glue — ported from ink fixture rewrites", () => {
-  test("inline interpolation of function-return string (rewrite of inkjs `implicit_inline_glue.ink`)", () => {
+  test("inline interpolation of function-return string (rewrite of inkjs `implicit_inline_glue.ink`)", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "glue",
-      "inline-function-return-in-interp",
+      "inline-function-return-in-interp", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("I have five eggs.\n");
   });
 
-  test("inline conditional that emits nothing trims trailing space (rewrite of inkjs `implicit_inline_glue_b.ink`)", () => {
+  test("inline conditional that emits nothing trims trailing space (rewrite of inkjs `implicit_inline_glue_b.ink`)", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "glue",
-      "inline-conditional-empty-then",
+      "inline-conditional-empty-then", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("A\nX\n");
@@ -85,17 +84,17 @@ describe("Glue - across all display statement types", () => {
     const p = prefix ? `${prefix} ` : "";
     const own = label === "action" ? {} : routing;
 
-    test(`trailing \`..\` joins two ${label} lines into one beat`, () => {
+    test(`trailing \`..\` joins two ${label} lines into one beat`, (context) => {
       const ctx = makeRuntimeStoryFromSource(
-        inStart(`${p}first ..\n${p}.. second.\n`),
+        inStart(`${p}first ..\n${p}.. second.\n`), context,
       );
       expect(ctx.errorMessages).toEqual([]);
       expect(beatsWithRouting(ctx.story)).toEqual([[JOINED, [routing, own]]]);
     });
 
-    test(`touching \`..\` joins two ${label} lines with no space`, () => {
+    test(`touching \`..\` joins two ${label} lines with no space`, (context) => {
       const ctx = makeRuntimeStoryFromSource(
-        inStart(`${p}first..\n${p}..second.\n`),
+        inStart(`${p}first..\n${p}..second.\n`), context,
       );
       expect(ctx.errorMessages).toEqual([]);
       expect(beatsWithRouting(ctx.story)).toEqual([
@@ -103,9 +102,9 @@ describe("Glue - across all display statement types", () => {
       ]);
     });
 
-    test(`a \`..\` on one side only leaves two ${label} lines apart`, () => {
+    test(`a \`..\` on one side only leaves two ${label} lines apart`, (context) => {
       const ctx = makeRuntimeStoryFromSource(
-        inStart(`${p}first ..\n${p}second.\n`),
+        inStart(`${p}first ..\n${p}second.\n`), context,
       );
       expect(ctx.errorMessages).toEqual([]);
       expect(beatsWithRouting(ctx.story)).toEqual([
@@ -115,9 +114,9 @@ describe("Glue - across all display statement types", () => {
     });
   }
 
-  test("a chain of trailing `..` joins three dialogue lines into one beat", () => {
+  test("a chain of trailing `..` joins three dialogue lines into one beat", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      inStart("ALICE: a ..\nALICE: .. b ..\nALICE: .. c.\n"),
+      inStart("ALICE: a ..\nALICE: .. b ..\nALICE: .. c.\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(beatsWithRouting(ctx.story)).toEqual([
@@ -125,17 +124,17 @@ describe("Glue - across all display statement types", () => {
     ]);
   });
 
-  test("trailing `..` joins mid-body lines within a block dialogue", () => {
+  test("trailing `..` joins mid-body lines within a block dialogue", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      inStart("ALICE:\n  first ..\n  .. second.\n"),
+      inStart("ALICE:\n  first ..\n  .. second.\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(beatsWithRouting(ctx.story)).toEqual([[JOINED, [ALICE]]]);
   });
 
-  test("touching `..` joins mid-body lines within a block dialogue", () => {
+  test("touching `..` joins mid-body lines within a block dialogue", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      inStart("ALICE:\n  first..\n  ..second.\n"),
+      inStart("ALICE:\n  first..\n  ..second.\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(beatsWithRouting(ctx.story)).toEqual([
@@ -143,9 +142,9 @@ describe("Glue - across all display statement types", () => {
     ]);
   });
 
-  test("a non-glued multi-line block dialogue still keeps its line breaks", () => {
+  test("a non-glued multi-line block dialogue still keeps its line breaks", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      inStart("ALICE:\n  one.\n  two.\n"),
+      inStart("ALICE:\n  one.\n  two.\n"), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(beatsWithRouting(ctx.story)).toEqual([["one.\ntwo.\n", [ALICE]]]);

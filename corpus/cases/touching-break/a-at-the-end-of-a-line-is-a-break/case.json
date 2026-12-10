@@ -1,0 +1,8 @@
+{
+  "area": "touching-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TouchingBreak.test.ts",
+    "test": "a `>` break that touches the words around it > `A>` at the end of a line is a break"
+  }
+}

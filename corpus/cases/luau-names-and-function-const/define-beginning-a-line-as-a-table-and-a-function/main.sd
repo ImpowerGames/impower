@@ -1,0 +1,16 @@
+function f()
+  local define = {n = 1}
+  define.n = define.n + 1
+  define["n"] = define["n"] + 1
+  return define.n
+end
+function g()
+  local n = 0
+  local function define(k) n = n + k end
+  define(2)
+  define (3)
+  return n
+end
+scene start
+  Go {f()} {g()}.
+end

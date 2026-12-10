@@ -1,0 +1,6 @@
+function f()
+  return "p" .. (cycle | local n = 0 while true do n = n + 1 if n == 2 then break end end n end)
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,15 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  & n = n + 1
+  plural(n) | one = apple | other = apples end
+  if n < 3 then
+    -> again
+  end
+  fin
+
+end
+store n = 0
+store lang = { current = "en" }

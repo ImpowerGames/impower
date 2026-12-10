@@ -1,0 +1,7 @@
+function f()
+  local z =
+  return 1
+end
+scene start
+  Sum is {10 + f()}.
+end

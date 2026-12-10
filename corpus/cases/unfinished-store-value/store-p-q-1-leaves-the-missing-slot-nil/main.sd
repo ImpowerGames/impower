@@ -1,0 +1,4 @@
+store p, q = 1
+scene start
+  p is {p}, q is {q == nil}.
+end

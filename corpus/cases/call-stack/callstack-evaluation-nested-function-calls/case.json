@@ -1,0 +1,8 @@
+{
+  "area": "call-stack",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/CallStack.test.ts",
+    "test": "CallStack (ported from inkjs) > callstack evaluation (nested function calls)"
+  }
+}

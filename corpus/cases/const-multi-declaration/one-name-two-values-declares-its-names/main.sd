@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  const a = 1, 2
+  return a
+end

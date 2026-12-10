@@ -1,0 +1,7 @@
+function f()
+  const a, INCLUDE = 1, 2
+  return a + INCLUDE
+end
+scene start
+  Go {f()}.
+end

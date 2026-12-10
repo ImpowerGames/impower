@@ -1,0 +1,8 @@
+{
+  "area": "methods",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Methods.test.ts",
+    "test": "Builtin methods (tables) > set operations (union / intersection / difference / some / every)"
+  }
+}

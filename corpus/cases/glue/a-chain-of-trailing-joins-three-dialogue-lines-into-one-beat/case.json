@@ -1,0 +1,8 @@
+{
+  "area": "glue",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Glue.test.ts",
+    "test": "Glue - across all display statement types > a chain of trailing `..` joins three dialogue lines into one beat"
+  }
+}

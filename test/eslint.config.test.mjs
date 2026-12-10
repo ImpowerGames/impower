@@ -78,7 +78,7 @@ test("an inline disable comment cannot lift the boundary", async () => {
 });
 
 test("no tracked script file is ignored by the lint", async () => {
-  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", windowsHide: true })
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 })
     .split("\0")
     .filter((file) => SCRIPT.test(file));
   assert.ok(tracked.length > 1000, `only ${tracked.length} tracked script files`);

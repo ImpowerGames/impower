@@ -1,0 +1,8 @@
+{
+  "area": "column-zero-compile-checks",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ColumnZeroCompileChecks.test.ts",
+    "test": "repeated parameter names > `_` may repeat"
+  }
+}

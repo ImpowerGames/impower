@@ -1,0 +1,4 @@
+scene start
+  @hud: A ..
+  @hud: .. B
+end

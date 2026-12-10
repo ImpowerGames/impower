@@ -218,7 +218,8 @@ function quoted(unit: Unit): string {
     text.length >= 2 &&
     text.startsWith("'") &&
     text.endsWith("'") &&
-    !text.includes('"')
+    !text.includes('"') &&
+    !text.includes("{")
   ) {
     return `"${text.slice(1, -1).split("\\'").join("'")}"`;
   }

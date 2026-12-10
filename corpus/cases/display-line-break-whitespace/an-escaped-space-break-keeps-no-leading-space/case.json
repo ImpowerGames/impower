@@ -1,0 +1,8 @@
+{
+  "area": "display-line-break-whitespace",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/DisplayLineBreakWhitespace.test.ts",
+    "test": "display line-break whitespace > an escaped space break keeps no leading space"
+  }
+}

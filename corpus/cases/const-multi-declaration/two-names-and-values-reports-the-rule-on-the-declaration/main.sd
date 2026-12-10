@@ -1,0 +1,4 @@
+const a, g = 1, 2
+scene start
+  Value {a} {g}.
+end

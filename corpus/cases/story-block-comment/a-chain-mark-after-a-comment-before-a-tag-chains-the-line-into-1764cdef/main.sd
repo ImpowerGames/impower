@@ -1,0 +1,5 @@
+scene start
+  One /* c */ # tag \
+  two
+  done
+end

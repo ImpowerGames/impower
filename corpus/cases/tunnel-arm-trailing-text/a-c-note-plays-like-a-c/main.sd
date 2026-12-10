@@ -1,0 +1,17 @@
+scene start
+  -> a -> c // note
+  done
+
+end
+scene a
+  In a.
+  ->->
+end
+scene b
+  In b.
+  ->->
+end
+scene c
+  In c.
+  done
+end

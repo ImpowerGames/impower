@@ -1,0 +1,11 @@
+store x = 99
+function make(x)
+  return function()
+    do local x = 1 end
+    return match x | other = x end
+  end
+end
+scene start
+  local g = make(7)
+  Value {g()}.
+end

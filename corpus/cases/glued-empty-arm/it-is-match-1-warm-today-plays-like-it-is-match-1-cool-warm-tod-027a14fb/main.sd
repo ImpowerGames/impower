@@ -1,0 +1,7 @@
+scene start
+  for i = 1, 4 do
+    It is .. match(1) | | warm .. today.
+  end
+  After.
+  done
+end

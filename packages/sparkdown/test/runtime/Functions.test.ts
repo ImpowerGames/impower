@@ -3,22 +3,22 @@ import {
   collectDiagnosticsFromFile,
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 
 describe("Functions — clean-compile invariants", () => {
-  test("function param shadowing a gather label in another scene is allowed", () => {
+  test("function param shadowing a gather label in another scene is allowed", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "functions",
-      "argument-shouldnt-conflict-with-gather",
+      "argument-shouldnt-conflict-with-gather", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toEqual([]);
   });
 
-  test("compound assignment with function-call rhs (`& x += one()`) compiles cleanly", () => {
+  test("compound assignment with function-call rhs (`& x += one()`) compiles cleanly", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "functions",
-      "function-and-increment-together",
+      "function-and-increment-together", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.warningMessages).toEqual([]);
@@ -39,15 +39,15 @@ describe("Functions — clean-compile invariants", () => {
     ).toBe(true);
   });
 
-  test("function parameters shadow a global function or store of their name", () => {
+  test("function parameters shadow a global function or store of their name", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "functions",
-      "argument-name-collisions",
+      "argument-name-collisions", context,
     );
     expect(ctx.errorMessages).toEqual([]);
   });
 
-  test.each([
+  test.for([
     [
       "two stores of one name",
       "store global_var = 5\nstore global_var = 1\nscene start\n  done\nend\n",
@@ -56,16 +56,16 @@ describe("Functions — clean-compile invariants", () => {
       "a store declared in the function beside its parameter",
       "function f(global_var)\n  store global_var = 5\n  return global_var\nend\nscene start\n  done\nend\n",
     ],
-  ])("%s still collides", (_label, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ] as const)("%s still collides", ([_label, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages.join("\n")).toContain(
       "Duplicate identifier `global_var`",
     );
   });
 
-  test("a local at the top level beside a store is refused", () => {
+  test("a local at the top level beside a store is refused", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "store global_var = 5\nlocal global_var = 1\nscene start\n  done\nend\n",
+      "store global_var = 5\nlocal global_var = 1\nscene start\n  done\nend\n", context,
     );
     expect(ctx.errorMessages).toEqual([
       "local declaration must be inside a scene, branch or function; use store or const at the top level",

@@ -1,0 +1,8 @@
+{
+  "area": "anonymous-function-value-list",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/AnonymousFunctionValueList.test.ts",
+    "test": "anonymous function in a declaration value list > local: function first"
+  }
+}

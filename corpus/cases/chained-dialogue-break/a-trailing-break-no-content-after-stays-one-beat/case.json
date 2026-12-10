@@ -1,0 +1,8 @@
+{
+  "area": "chained-dialogue-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChainedDialogueBreak.test.ts",
+    "test": "chained dialogue `>` break > a trailing break (no content after) stays one beat"
+  }
+}

@@ -1,0 +1,5 @@
+const K = 3
+store a, b = 1, K
+scene start
+  Value {a} {b}.
+end

@@ -1,0 +1,8 @@
+function f()
+  return "x{queue | "a" | "b" end}"
+end
+scene start
+  1 {f()}.
+  2 {f()}.
+  3 {f()}.
+end

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 const URI = "inmemory:///return.sd";
 function diagnostics(text: string) {
@@ -13,20 +13,20 @@ const returns = ["return", "return 5", "return 1, 2", "& return", "& return 5", 
 
 describe("story text and explicitly marked returns", () => {
   for (const ret of returns) {
-    test.each([
+    test.for([
       ["scene", `scene start\n  Before.\n  ${ret}\n  After.\nend\n`, 2, 2],
       ["branch", `scene start\n  -> b\nbranch b\n  Before.\n  ${ret}\n  After.\nend\nend\n`, 4, 2],
       ["scene last statement", `scene start\n  ${ret}\nend\n`, 1, 2],
       ["scene conditional", `scene start\n  if true then\n    ${ret}\n  end\nend\n`, 2, 4],
       ["scene loop", `scene start\n  while true do\n    ${ret}\n  end\nend\n`, 2, 4],
-    ] as const)(`${ret} at %s follows its story or code context`, (_scope, source, line, column) => {
+    ] as const)(`${ret} at %s follows its story or code context`, ([_scope, source, line, column], context) => {
       const ds = diagnostics(source);
       const misplaced = ds.filter((d) => /Return statements can only/.test(messageOf(d)));
       if (!ret.startsWith("& ")) {
         expect(misplaced.map(messageOf)).toEqual([]);
         expect(ds.filter((d) => d.severity === 1).map(messageOf)).toEqual([]);
         if (_scope !== "scene loop") {
-          const ctx = makeRuntimeStoryFromSource(source);
+          const ctx = makeRuntimeStoryFromSource(source, context);
           expect(ctx.errorMessages).toEqual([]);
           expect(ctx.story.ContinueMaximally()).toContain(`${ret}\n`);
         }
@@ -57,17 +57,17 @@ describe("returns at the top level of a script", () => {
 });
 
 describe("valid return control", () => {
-  test("multiple values and bare returns retain their function behavior", () => {
-    const ctx = makeRuntimeStoryFromSource("scene start\n  Value {f()}.\nend\nfunction f()\n  local function empty() return end\n  empty()\n  local a, b = pair()\n  return a + b\nend\nfunction pair()\n  return 2, 3\nend\n");
+  test("multiple values and bare returns retain their function behavior", (context) => {
+    const ctx = makeRuntimeStoryFromSource("scene start\n  Value {f()}.\nend\nfunction f()\n  local function empty() return end\n  empty()\n  local a, b = pair()\n  return a + b\nend\nfunction pair()\n  return 2, 3\nend\n", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
   });
-  test.each([
+  test.for([
     ["single", "return 5", "Value 5.\n"],
     ["conditional", "if true then\n    return 5\n  end\n  return 6", "Value 5.\n"],
     ["loop", "while true do\n    return 5\n  end\n  return 6", "Value 5.\n"],
-  ])("%s function return still runs", (_name, body, output) => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n  Value {f()}.\nend\nfunction f()\n  ${body}\nend\n`);
+  ] as const)("%s function return still runs", ([_name, body, output], context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n  Value {f()}.\nend\nfunction f()\n  ${body}\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(output);
   });
@@ -76,23 +76,23 @@ describe("valid return control", () => {
     ["anonymous", "local f = function() return 5 end"],
     ["multiple", "local function f() return 5, 6 end"],
   ]) {
-    test.each([
+    test.for([
       ["function", `scene start\n  Value {g()}.\nend\nfunction g()\n  ${declaration}\n  return f()\nend\n`],
       ["scene", `scene start\n  & ${declaration}\n  Value {f()}.\n  done\nend\n`],
       ["branch", `scene start\n  -> b\nbranch b\n  & ${declaration}\n  Value {f()}.\n  done\nend\nend\n`],
-    ])(`a ${name} function in %s is permitted`, (_scope, source) => {
-      const ctx = makeRuntimeStoryFromSource(source);
+    ] as const)(`a ${name} function in %s is permitted`, ([_scope, source], context) => {
+      const ctx = makeRuntimeStoryFromSource(source, context);
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
     });
   }
-  test("a scene tunnel returns control to its caller", () => {
-    const ctx = makeRuntimeStoryFromSource("scene start\n  Before.\n  -> b ->\n  After.\n  done\nend\nscene b\n  During.\n  ->->\nend\n");
+  test("a scene tunnel returns control to its caller", (context) => {
+    const ctx = makeRuntimeStoryFromSource("scene start\n  Before.\n  -> b ->\n  After.\n  done\nend\nscene b\n  During.\n  ->->\nend\n", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Before.\nDuring.\nAfter.\n");
   });
-  test("a branch tunnel returns control to its caller", () => {
-    const ctx = makeRuntimeStoryFromSource("scene start\n  Before.\n  -> b ->\n  After.\n  done\nbranch b\n  During.\n  ->->\nend\nend\n");
+  test("a branch tunnel returns control to its caller", (context) => {
+    const ctx = makeRuntimeStoryFromSource("scene start\n  Before.\n  -> b ->\n  After.\n  done\nbranch b\n  During.\n  ->->\nend\nend\n", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Before.\nDuring.\nAfter.\n");
   });

@@ -1,0 +1,10 @@
+function f()
+  local g = function(v) return v * 3 end
+  local s = function(v) return v .. "!" end
+  local t = function(v) return v[1] end
+  local w = t --[[c]] {2}
+  return w
+end
+scene start
+  Value {f()}.
+end

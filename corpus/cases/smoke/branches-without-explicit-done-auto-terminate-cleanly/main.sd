@@ -1,0 +1,8 @@
+scene start
+  -> main.opener
+end
+scene main
+  branch opener
+    Greetings.
+  end
+end

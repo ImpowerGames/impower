@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > a comment inside a styled span > in choice text, a comment that opens inside a span may run onto a later line"
+  }
+}

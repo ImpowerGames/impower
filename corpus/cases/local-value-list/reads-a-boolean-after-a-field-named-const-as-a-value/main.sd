@@ -1,0 +1,9 @@
+function f()
+  local t = {}
+  t.const = 1
+  local a, b, c = 1, t.const, true
+  return tostring(c)
+end
+scene start
+  Value {f()}.
+end

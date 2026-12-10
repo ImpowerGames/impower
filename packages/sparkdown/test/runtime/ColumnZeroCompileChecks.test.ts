@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 
 describe("a scene named after a builtin function", () => {
-  test("is diverted to, and calls still reach the builtin", () => {
+  test("is diverted to, and calls still reach the builtin", (context) => {
     const ctx = makeRuntimeStoryFromSource(`store t = { 5 }
 
 scene start
@@ -15,7 +15,7 @@ scene next
   Next.
   fin
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("1\nNext.\n");
   });
@@ -31,7 +31,7 @@ end
     ]);
   });
 
-  test("a function with that name is still an error", () => {
+  test("a function with that name is still an error", (context) => {
     const ctx = makeRuntimeStoryFromSource(`function next(a)
   return 1
 end
@@ -39,7 +39,7 @@ end
 scene start
   Hello.
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([
       "`next` cannot be used for the name of a function because it's a built in function",
     ]);
@@ -47,7 +47,7 @@ end
 });
 
 describe("a parameter diverted to", () => {
-  test("needs no divert-target annotation", () => {
+  test("needs no divert-target annotation", (context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start
   -> go(-> there)
 end
@@ -60,14 +60,14 @@ scene there
   Arrived.
   fin
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Arrived.\n");
   });
 });
 
 describe("repeated parameter names", () => {
-  test("`_` may repeat", () => {
+  test("`_` may repeat", (context) => {
     const ctx = makeRuntimeStoryFromSource(`function f(_, _, b)
   return b
 end
@@ -75,12 +75,12 @@ end
 scene start
   {f(1, 2, 3)}
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("3\n");
   });
 
-  test("any other repeated name is an error", () => {
+  test("any other repeated name is an error", (context) => {
     const ctx = makeRuntimeStoryFromSource(`function f(a, a)
   return a
 end
@@ -88,7 +88,7 @@ end
 scene start
   Hello.
 end
-`);
+`, context);
     expect(ctx.errorMessages).toEqual([
       "Multiple arguments with the same name: `a`",
     ]);

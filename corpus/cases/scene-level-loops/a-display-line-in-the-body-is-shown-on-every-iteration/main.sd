@@ -1,0 +1,15 @@
+function tick()
+  n = n + 1
+  return false
+end
+store n = 0
+store seen = 0
+scene start
+  while n < 3 do
+    n = n + 1
+    Step {n}.
+  end
+  Done.
+  fin
+
+end

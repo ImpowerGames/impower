@@ -1,0 +1,8 @@
+{
+  "area": "bounded-expression-family-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BoundedExpressionFamily931.test.ts",
+    "test": "closed narrative expression family > a marked divert value retains its target and non-Luau category"
+  }
+}

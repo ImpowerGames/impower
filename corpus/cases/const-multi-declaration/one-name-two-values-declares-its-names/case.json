@@ -1,0 +1,8 @@
+{
+  "area": "const-multi-declaration",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ConstMultiDeclaration.test.ts",
+    "test": "a const inside a function reads as Luau reads it > one name, two values declares its names"
+  }
+}

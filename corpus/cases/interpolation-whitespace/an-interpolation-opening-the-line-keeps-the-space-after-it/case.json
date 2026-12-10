@@ -1,0 +1,8 @@
+{
+  "area": "interpolation-whitespace",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/InterpolationWhitespace.test.ts",
+    "test": "whitespace around `{...}` interpolation in display bodies > an interpolation opening the line keeps the space after it"
+  }
+}

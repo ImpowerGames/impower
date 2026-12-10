@@ -1,0 +1,10 @@
+function f()
+  local b = 1
+  local a, g = 1,
+    b == 1
+  local c, h = 1, b == 2
+  return tostring(g) .. tostring(h)
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,10 @@
+store x = 0
+scene start
+& local n = 1; x = math.abs(2)
+The village waits.
+Value {x} and {f()}.
+done
+end
+function f()
+ return 5
+end

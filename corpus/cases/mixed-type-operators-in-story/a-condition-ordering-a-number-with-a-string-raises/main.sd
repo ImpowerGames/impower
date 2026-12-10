@@ -1,0 +1,8 @@
+store n = 1
+store s = "a"
+
+scene start
+  if n < s then
+    {"less"}
+  end
+end

@@ -1,0 +1,10 @@
+scene start
+  Before.
+  -> b ->
+  After.
+  done
+end
+scene b
+  During.
+  ->->
+end

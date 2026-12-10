@@ -1,0 +1,10 @@
+function f()
+  local t = {}
+  t.store = 1
+  local y = 9
+  local a, b, c = 1, t.store, y
+  return c
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,9 @@
+function f()
+  local function CONST()
+    return 3
+  end
+  return CONST()
+end
+scene start
+  Go {f()}.
+end

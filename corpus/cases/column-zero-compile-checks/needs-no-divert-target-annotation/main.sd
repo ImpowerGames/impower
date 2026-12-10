@@ -1,0 +1,12 @@
+scene start
+  -> go(-> there)
+end
+
+scene go(target)
+  -> target
+end
+
+scene there
+  Arrived.
+  fin
+end

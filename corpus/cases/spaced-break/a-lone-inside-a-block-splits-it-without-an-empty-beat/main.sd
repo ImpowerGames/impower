@@ -1,0 +1,6 @@
+scene start
+  HERO:
+    Hi.
+    >
+    Bye.
+end
