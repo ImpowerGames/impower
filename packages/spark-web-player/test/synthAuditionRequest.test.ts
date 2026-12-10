@@ -215,7 +215,7 @@ describe("synth audition requests in the preview", () => {
     type(original.replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     type(original);
     controller.invalidate(uri, [{ text: original }], 3);
     gates.release(0.04);
@@ -230,7 +230,7 @@ describe("synth audition requests in the preview", () => {
     type(text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const first = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     type(text().replace("attack = 0.040", "attack = 0.050"));
     const second = controller.auditionField({ uri, line: 4, version: 3 });
     expect(await second).toBe("played");
@@ -247,7 +247,7 @@ describe("synth audition requests in the preview", () => {
     type(text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     await controller.select({ uri, line: 4 });
     controller.draftValues({ "envelope.attack": 0.06 }, true);
     gates.release(0.04);
@@ -263,7 +263,7 @@ describe("synth audition requests in the preview", () => {
     type(text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     generation = 2;
     gates.release(0.04);
     expect(await outcome).toBe("superseded");
@@ -278,7 +278,7 @@ describe("synth audition requests in the preview", () => {
     hidden.type(hidden.text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = hidden.controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(hidden.render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     eligible = false;
     gates.release(0.04);
     expect(await outcome).toBe("superseded");
@@ -290,7 +290,7 @@ describe("synth audition requests in the preview", () => {
     run.type(run.text().replace("attack = 0.010", "attack = 0.040"));
     runGates.hold(0.04);
     const running = run.controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(run.render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await runGates.started(0.04);
     run.controller.clear();
     runGates.release(0.04);
     expect(await running).toBe("superseded");
@@ -307,14 +307,19 @@ describe("synth audition requests in the preview", () => {
     expect(state()?.target.scripts).toHaveProperty([palette]);
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
+    let begin!: () => void;
+    const started = new Promise<void>((resolve) => { begin = resolve; });
     const renderNow = render.getMockImplementation()!;
     render.mockImplementation(async (synth, sampleRate) => {
-      if (synth.volume === 0.4) await held;
+      if (synth.volume === 0.4) {
+        begin();
+        await held;
+      }
       return renderNow(synth, sampleRate);
     });
     type(text().replace("volume = 0.3", "volume = 0.4"));
     const outcome = controller.auditionField({ uri, line: 3, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.volume === 0.4)).toBe(true));
+    await started;
     retype(palette, parent.replace("0.010", "0.030"));
     release();
     expect(await outcome).toBe("superseded");
@@ -340,14 +345,14 @@ describe("synth audition requests in the preview", () => {
     const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
     let activate!: () => void;
     const activation = new Promise<void>((resolve) => { activate = resolve; });
-    const { controller, start, resume, type, text, retype } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
+    const { controller, start, resumed, type, text, retype } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
       extra: [{ uri: palette, text: parent }],
       activation,
     });
     await controller.select({ uri, line: 3 });
     type(text().replace("volume = 0.3", "volume = 0.4"));
     const outcome = controller.auditionField({ uri, line: 3, version: 2 });
-    await vi.waitFor(() => expect(resume).toHaveBeenCalled());
+    await resumed(1);
     retype(palette, parent.replace("0.010", "0.030"));
     activate();
     expect(await outcome).toBe("superseded");
@@ -357,21 +362,22 @@ describe("synth audition requests in the preview", () => {
   it("settles an edit as superseded when a new drag begins or audio is muted while audio activates", async () => {
     let activate!: () => void;
     const activation = new Promise<void>((resolve) => { activate = resolve; });
-    const { controller, start, resume, type, text } = setup(undefined, { activation });
+    const { controller, start, resumed, type, text } = setup(undefined, { activation });
+    const attempts = vi.spyOn(controller as unknown as { start: () => Promise<boolean> }, "start");
     await controller.select({ uri, line: 4 });
     type(text().replace("attack = 0.010", "attack = 0.040"));
     const dragged = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+    await resumed(1);
     controller.draftValues({ "envelope.attack": 0.05 }, true);
-    expect(await Promise.race([dragged, new Promise((resolve) => setTimeout(() => resolve("pending"), 300))])).toBe("superseded");
+    expect(await dragged).toBe("superseded");
     controller.cancelDraft();
     type(text().replace("attack = 0.040", "attack = 0.050"));
     const muted = controller.auditionField({ uri, line: 4, version: 3 });
-    await vi.waitFor(() => expect(resume).toHaveBeenCalledTimes(2));
+    await resumed(2);
     controller.setAudio(false);
-    expect(await Promise.race([muted, new Promise((resolve) => setTimeout(() => resolve("pending"), 300))])).toBe("superseded");
+    expect(await muted).toBe("superseded");
     activate();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await Promise.all(attempts.mock.results.map(({ value }) => value))).toEqual([false, false]);
     expect(start).not.toHaveBeenCalled();
   });
 
@@ -384,7 +390,7 @@ describe("synth audition requests in the preview", () => {
     type(text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     controller.invalidate(other, [{ text: bell }], 2);
     gates.release(0.04);
     expect(await outcome).toBe("played");
@@ -400,7 +406,7 @@ describe("synth audition requests in the preview", () => {
     type(text().replace("attack = 0.010", "attack = 0.040"));
     gates.hold(0.04);
     const outcome = controller.auditionField({ uri, line: 4, version: 2 });
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.04)).toBe(true));
+    await gates.started(0.04);
     controller.remove(other);
     gates.release(0.04);
     expect(await outcome).toBe("played");
@@ -423,11 +429,21 @@ describe("synth audition requests in the preview", () => {
   });
 
   it("rejects an edit that never arrives once the wait's bound has passed", async () => {
-    const { controller, start } = setup();
+    const { controller, start } = setup(undefined, { waitMs: 500 });
     await controller.select({ uri, line: 4 });
-    const startedAt = Date.now();
-    expect(await controller.auditionField({ uri, line: 4, version: 2 })).toBe("rejected");
-    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(450);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let outcome: string | undefined;
+      const audition = controller.auditionField({ uri, line: 4, version: 2 });
+      void audition.then((settled) => { outcome = settled; });
+      await vi.advanceTimersByTimeAsync(499);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(outcome).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await audition).toBe("rejected");
+    } finally {
+      vi.useRealTimers();
+    }
     expect(start).not.toHaveBeenCalled();
   });
 
@@ -445,7 +461,7 @@ describe("synth audition requests in the preview", () => {
     gates.hold(0.035);
     const next = controller.auditionField({ uri: other, line: 1, version: 2 });
     expect(stop).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(render.mock.calls.some(([synth]) => synth.envelope.attack === 0.035)).toBe(true));
+    await gates.started(0.035);
     expect(stop).toHaveBeenCalledTimes(1);
     gates.release(0.035);
     expect(await next).toBe("played");
@@ -454,15 +470,12 @@ describe("synth audition requests in the preview", () => {
 
   it("plays an edit that arrives after unrelated changes to other scripts", async () => {
     const other = "file:///other.sd";
-    const { controller, start, played, render, type, text, retype } = setup(undefined, { extra: [{ uri: other, text: story }] });
+    const { controller, start, played, render, type, text, retype, waited } = setup(undefined, { extra: [{ uri: other, text: story }] });
     gateRenders(render);
     await controller.select({ uri, line: 4 });
     const outcome = controller.auditionField({ uri, line: 4, version: 2 });
-    for (let change = 0; change < 3; change++) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      retype(other, `${story}-- ${change}\n`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waited(1);
+    for (let change = 0; change < 3; change++) retype(other, `${story}-- ${change}\n`);
     type(text().replace("attack = 0.010", "attack = 0.040"));
     expect(await outcome).toBe("played");
     expect(start).toHaveBeenCalledTimes(1);
