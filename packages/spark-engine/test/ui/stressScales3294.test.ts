@@ -128,6 +128,14 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
     }
   });
 
+  test("zeroing lilt_pause_scale in the base typewriter drops the pause after a ~ run", async () => {
+    const line = "Hello~ there my friend";
+    const lilted = await tonesOf(line);
+    const flat = await tonesOf(line, typewriter({ lilt_pause_scale: 0 }));
+    expect(flat.map(([, bend]) => bend)).toEqual(lilted.map(([, bend]) => bend));
+    expect(lilted.at(-1)![0] - flat.at(-1)![0]).toBeCloseTo(LETTER_PAUSE * 9, 9);
+  });
+
   test("a scale set in the base typewriter reaches every builtin variant typewriter", async () => {
     let context: any;
     const h = createHarness(
