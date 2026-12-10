@@ -29,7 +29,7 @@ const rootOf = (): ProgramRoot => compileScript(SCRIPT).program.chunks!;
 
 const storyOf = (root: ProgramRoot): ProgramStory => {
   const story = new ProgramStory(root);
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   return story;
 };
 

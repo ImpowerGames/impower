@@ -136,24 +136,24 @@ function startGame(program: SparkProgram, options: Record<string, unknown>) {
   return game;
 }
 
-const imageOf = (game: Game, entry: { snapshot: number }): unknown =>
-  (game.vm as StoryVm).imageOf(entry.snapshot);
+const programSnapshotOf = (game: Game, entry: { snapshot: number }): unknown =>
+  (game.vm as StoryVm).programSnapshotOf(entry.snapshot);
 
-const liveImages = (game: Game): unknown[] =>
+const liveSnapshots = (game: Game): unknown[] =>
   ((game.checkpoints as any)._entries as any[])
     .filter((entry) => !entry.folded)
-    .map((entry) => imageOf(game, entry));
+    .map((entry) => programSnapshotOf(game, entry));
 
-const reachableImages = (roots: unknown[]): Set<any> => {
+const reachableSnapshots = (roots: unknown[]): Set<any> => {
   const seen = new Set<any>();
   const pending = [...roots] as any[];
   while (pending.length > 0) {
-    const image = pending.pop();
-    if (!image || seen.has(image)) {
+    const snapshot = pending.pop();
+    if (!snapshot || seen.has(snapshot)) {
       continue;
     }
-    seen.add(image);
-    pending.push(image.parent, image.keyframe, image.afterChoice?.menu);
+    seen.add(snapshot);
+    pending.push(snapshot.parent, snapshot.keyframe, snapshot.afterChoice?.menu);
   }
   return seen;
 };
@@ -215,8 +215,8 @@ describe("the store's count and its folding", () => {
     }
     expect((game.story.currentText ?? "").trim()).toBe(`Beat ${beats - 1}.`);
     const strings = new Set<string>();
-    for (const image of reachableImages(liveImages(game))) {
-      for (const value of image.globals.values()) {
+    for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
+      for (const value of snapshot.globals.values()) {
         if (typeof value?.value === "string" && value.value.length >= size) {
           strings.add(value.value);
         }
@@ -232,7 +232,7 @@ describe("the store's count and its folding", () => {
     expect(game.checkpoints.stats.folded).toBeGreaterThan(0);
   });
 
-  test("no folded checkpoint's image stays held by a live one", () => {
+  test("no folded checkpoint's snapshot stays held by a live one", () => {
     const game = startGame(compileSource(menus(80)), {});
     for (let i = 0; i < 80; i += 1) {
       game.clickedToContinue();
@@ -240,17 +240,17 @@ describe("the store's count and its folding", () => {
       game.clickedToContinue();
     }
     const entries = (game.checkpoints as any)._entries as any[];
-    const images = entries.map((entry) => imageOf(game, entry));
+    const snapshots = entries.map((entry) => programSnapshotOf(game, entry));
     const budget = Math.floor(game.checkpoints.bytes * 0.75);
     const folded = game.checkpoints.fold(
       budget,
       (game as any)._run.first.checkpoint,
     );
     expect(folded.length).toBeGreaterThan(0);
-    const live = new Set(liveImages(game));
-    const held = reachableImages([...live]);
+    const live = new Set(liveSnapshots(game));
+    const held = reachableSnapshots([...live]);
     expect(
-      folded.filter((i) => held.has(images[i]) && !live.has(images[i])),
+      folded.filter((i) => held.has(snapshots[i]) && !live.has(snapshots[i])),
     ).toEqual([]);
   });
 });
@@ -278,15 +278,15 @@ describe("the count of tables a checkpoint holds", () => {
     }
     expect((game.story.currentText ?? "").trim()).toBe(`Beat ${beats - 1}.`);
     const keys = new Set<string>();
-    for (const image of reachableImages(liveImages(game))) {
-      for (const copy of image.tables.values()) {
+    for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
+      for (const copy of snapshot.tables.values()) {
         for (const key of copy.entries?.keys() ?? []) {
           if (key.length >= size) {
             keys.add(key);
           }
         }
       }
-      for (const value of image.globals.values()) {
+      for (const value of snapshot.globals.values()) {
         if (value?.value instanceof Map) {
           for (const key of value.value.keys()) {
             if (typeof key === "string" && key.length >= size) {
@@ -334,8 +334,8 @@ describe("the count of what checkpoints hold beyond the globals", () => {
     const live = (game.story.state.variablesState as any).globalEntries.get("payload");
     expect(live.value.size).toBe(1);
     const keys = new Set<string>();
-    for (const image of reachableImages(liveImages(game))) {
-      for (const copy of image.tables.values()) {
+    for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
+      for (const copy of snapshot.tables.values()) {
         for (const key of copy.entries?.keys() ?? []) {
           if (key.length >= size) {
             keys.add(key);
@@ -373,8 +373,8 @@ describe("the count of what checkpoints hold beyond the globals", () => {
     }
     expect((game.story.currentText ?? "").trim()).toBe("Beat 29.");
     const strings = new Set<string>();
-    for (const image of reachableImages(liveImages(game))) {
-      for (const thread of image.positional.threads) {
+    for (const snapshot of reachableSnapshots(liveSnapshots(game))) {
+      for (const thread of snapshot.positional.threads) {
         for (const frame of thread.elements) {
           for (const scope of frame.scopes) {
             for (const value of scope.values()) {
@@ -435,8 +435,8 @@ describe("the count of values that change after their checkpoint", () => {
     expect((game.story.currentText ?? "").trim()).toBe("Beat 19.");
     expect(game.checkpoints.stats.folded).toBeGreaterThan(0);
     const held = new Set<string>();
-    for (const image of liveImages(game) as any[]) {
-      for (const value of image.globals.values()) {
+    for (const snapshot of liveSnapshots(game) as any[]) {
+      for (const value of snapshot.globals.values()) {
         if (value?.value instanceof Map) {
           const text = value.value.get("extra")?.value;
           if (typeof text === "string" && text.length >= size) {
@@ -503,8 +503,8 @@ describe("the count of a table changed between measurements", () => {
       }
       expect((game.story.currentText ?? "").trim()).toBe("After.");
       const held = new Set<string>();
-      for (const image of liveImages(game) as any[]) {
-        for (const value of image.globals.values()) {
+      for (const snapshot of liveSnapshots(game) as any[]) {
+        for (const value of snapshot.globals.values()) {
           for (const entry of value?.value?.values?.() ?? []) {
             const text = entry?.value;
             if (typeof text === "string" && text.length >= size) {

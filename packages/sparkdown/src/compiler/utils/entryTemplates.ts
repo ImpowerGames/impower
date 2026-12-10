@@ -1,6 +1,13 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode } from "../types/SparkleNode";
-import { droppedEntries, isTemplated, templateKinds, templateKindsOf, type TemplateCaller } from "./layoutStreams";
+import {
+  addsAfter,
+  droppedEntries,
+  isTemplated,
+  templateKinds,
+  templateKindsOf,
+  type TemplateCaller,
+} from "./layoutStreams";
 import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
 
 type Sparkle = SparkProgram["sparkle"];
@@ -43,6 +50,9 @@ export const notOnCastTemplate = (key: string) =>
   key === "variant"
     ? "`#variant` only applies to a `template` inside a stream. A cast's `template` is chosen by `#speaker` when a character's entry is made, and a style's `#variant=` block still selects the entry by its character's newest line."
     : `\`#${key}\` only applies to a \`template\` inside a stream, so it has no effect on a cast's \`template\`.`;
+
+export const ADD_VALUE =
+  "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts\n> e.g. `#add=after`";
 
 export const onlyOnTemplateItself = (key: string) =>
   `\`#${key}\` limits the lines of an entry only on its \`template\`, so it limits nothing on an element inside one.`;
@@ -90,6 +100,10 @@ export function entryTemplateWarnings(
       const takes = takesLine(taken.kinds) || (taken.readsCallerSlot && takesThroughCallers());
       if (!takes) {
         warnings.push({ at: node, code: "template-kind", message: templateTakesNoLine() });
+      }
+      const add = Object.hasOwn(node.props ?? {}, "add") ? node.props["add"] : undefined;
+      if (add && !addsAfter(node)) {
+        warnings.push({ at: add, code: "template-prop", message: ADD_VALUE });
       }
     } else {
       for (const key of CAST_IGNORED_PROPS) {

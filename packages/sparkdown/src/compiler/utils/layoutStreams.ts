@@ -129,6 +129,13 @@ export const writtenTemplateLabel: TemplateLabelOf = (template, key) => {
   return prop?.kind === "literal" && prop.value !== "" ? String(prop.value) : undefined;
 };
 
+export const ADD_AFTER = "after";
+
+export const addsAfter = (template: ElementNode | undefined): boolean => {
+  const prop = template && Object.hasOwn(template.props ?? {}, "add") ? template.props["add"] : undefined;
+  return prop?.kind === "literal" && prop.value === ADD_AFTER;
+};
+
 const limits = (template: ElementNode, key: TemplateLabel): boolean =>
   Object.hasOwn(template.props ?? {}, key);
 

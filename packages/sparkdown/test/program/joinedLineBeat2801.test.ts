@@ -51,7 +51,7 @@ const beatLines = (root: ProgramRoot): number[] => {
 
 const storyOf = (root: ProgramRoot, errors: string[] = [], options = {}) => {
   const story = new ProgramStory(root, options);
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   story.onError = (message) => {
     errors.push(message);
   };

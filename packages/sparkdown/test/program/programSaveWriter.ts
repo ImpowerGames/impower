@@ -11,7 +11,7 @@ if (process.argv.includes("--scenarios")) {
     for (const [name, scenario] of Object.entries(SAVE_SCENARIOS)) {
       const root = programSession(scenario.script).root;
       const story = new ProgramStory(root, { saveHistory: scenario.saveHistory });
-      story.keepBeatImages = true;
+      story.keepBeatSnapshots = true;
       story.onError = () => {};
       let shown = 0;
       while (story.canContinue && shown < scenario.beats) {
@@ -42,7 +42,7 @@ if (process.argv.includes("--scenarios")) {
   session.reseed();
   const root = session.edit(extra, "");
   const story = new ProgramStory(root);
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   story.onError = () => {};
   const shown: string[] = [];
   while (story.canContinue && shown.length < 2) {

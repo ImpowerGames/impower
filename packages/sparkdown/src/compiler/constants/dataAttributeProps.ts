@@ -4,6 +4,8 @@ export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 
 export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker"]);
 
+export const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear", "add"]);
+
 export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
   ["busy", "aria-busy"],
   ["invalid", "aria-invalid"],

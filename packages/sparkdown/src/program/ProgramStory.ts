@@ -63,12 +63,12 @@ import {
   type SaveReport,
 } from "./ProgramSave";
 import {
-  ImageTracker,
-  ProgramImages,
-  captureImage,
-  restoreImage,
-  type ProgramImage,
-} from "./ProgramImages";
+  SnapshotTracker,
+  ProgramSnapshots,
+  captureSnapshot,
+  restoreSnapshot,
+  type ProgramSnapshot,
+} from "./ProgramSnapshots";
 import {
   CALL_ARGS_UNKNOWN,
   CALL_METHOD,
@@ -234,21 +234,21 @@ export class BeatHistory {
     return this.records[this.records.length - 1];
   }
 
-  push(image: ProgramImage, flags: number, provisional = false): BeatRecord {
+  push(snapshot: ProgramSnapshot, flags: number, provisional = false): BeatRecord {
     const newest = this.newest;
-    if (newest?.image === image) {
+    if (newest?.snapshot === snapshot) {
       this.provisional &&= provisional;
       return newest;
     }
     if (newest && this.provisional) {
-      (newest as { image: ProgramImage }).image = image;
-      image.beat = newest;
+      (newest as { snapshot: ProgramSnapshot }).snapshot = snapshot;
+      snapshot.beat = newest;
       this.provisional = provisional;
       return newest;
     }
-    const was = image.beat as BeatRecord | undefined;
+    const was = snapshot.beat as BeatRecord | undefined;
     const record: BeatRecord = {
-      image,
+      snapshot,
       flags: flags | (was?.flags ?? 0),
       decisions: [...(was?.decisions ?? [])],
       ...(was?.root ? { root: was.root } : {}),
@@ -256,7 +256,7 @@ export class BeatHistory {
     if (this.root) {
       translateDecisions(record, this.root, this.root);
     }
-    image.beat = record;
+    snapshot.beat = record;
     this.records.push(record);
     if (this.records.length > Math.max(1, this.limit)) {
       this.records.splice(0, this.records.length - Math.max(1, this.limit));
@@ -265,25 +265,25 @@ export class BeatHistory {
     return record;
   }
 
-  recordOf(image: ProgramImage): BeatRecord | undefined {
+  recordOf(snapshot: ProgramSnapshot): BeatRecord | undefined {
     for (let i = this.records.length - 1; i >= 0; i -= 1) {
-      if (this.records[i]!.image === image) return this.records[i];
+      if (this.records[i]!.snapshot === snapshot) return this.records[i];
     }
     return undefined;
   }
 
-  upTo(image: ProgramImage): BeatRecord[] | undefined {
+  upTo(snapshot: ProgramSnapshot): BeatRecord[] | undefined {
     for (let i = this.records.length - 1; i >= 0; i -= 1) {
-      if (this.records[i]!.image === image) return this.records.slice(0, i + 1);
+      if (this.records[i]!.snapshot === snapshot) return this.records.slice(0, i + 1);
     }
     return undefined;
   }
 
-  truncateTo(image: ProgramImage): void {
+  truncateTo(snapshot: ProgramSnapshot): void {
     for (let i = this.records.length - 1; i >= 0; i -= 1) {
       const record = this.records[i]!;
-      if (record.image === image || record === image.beat) {
-        (record as { image: ProgramImage }).image = image;
+      if (record.snapshot === snapshot || record === snapshot.beat) {
+        (record as { snapshot: ProgramSnapshot }).snapshot = snapshot;
         this.records.length = i + 1;
         this.provisional = false;
         return;
@@ -291,18 +291,18 @@ export class BeatHistory {
     }
     let kept = 0;
     while (kept < this.records.length) {
-      const taken = this.records[kept]!.image;
-      if (taken.images !== image.images || taken.id >= image.id) break;
+      const taken = this.records[kept]!.snapshot;
+      if (taken.snapshots !== snapshot.snapshots || taken.id >= snapshot.id) break;
       kept += 1;
     }
     this.records.length = kept;
     this.provisional = false;
   }
 
-  replaceImage(was: ProgramImage, now: ProgramImage): void {
+  replaceSnapshot(was: ProgramSnapshot, now: ProgramSnapshot): void {
     const record = this.recordOf(was);
     if (record) {
-      (record as { image: ProgramImage }).image = now;
+      (record as { snapshot: ProgramSnapshot }).snapshot = now;
       now.beat = record;
     }
   }
@@ -311,7 +311,7 @@ export class BeatHistory {
     this.records.length = 0;
     this.records.push(...records.slice(-Math.max(1, this.limit)));
     for (const record of this.records) {
-      record.image.beat = record;
+      record.snapshot.beat = record;
       if (this.root) record.root ??= this.root;
     }
     this.provisional = provisional;
@@ -411,10 +411,10 @@ export class ProgramStory implements StoryEngine {
   protected _recursiveContinueCount = 0;
   protected _stateIsPristine = false;
 
-  readonly images: ProgramImages;
-  protected _tracker: ImageTracker;
-  protected _imagesOn = false;
-  keepBeatImages = false;
+  readonly snapshots: ProgramSnapshots;
+  protected _tracker: SnapshotTracker;
+  protected _snapshotsOn = false;
+  keepBeatSnapshots = false;
   readonly history: BeatHistory;
   saveHistory: number;
   protected _chosenAt: BeatRecord | null = null;
@@ -427,7 +427,7 @@ export class ProgramStory implements StoryEngine {
   constructor(
     readonly root: ProgramRoot,
     options: {
-      images?: ProgramImages;
+      snapshots?: ProgramSnapshots;
       history?: BeatHistory;
       saveHistory?: number;
       rewindBeats?: number;
@@ -448,8 +448,8 @@ export class ProgramStory implements StoryEngine {
       this.history.provisional = false;
     }
     this.saveHistory = options.saveHistory ?? 16;
-    this.images = options.images ?? new ProgramImages();
-    this._tracker = new ImageTracker(this.images);
+    this.snapshots = options.snapshots ?? new ProgramSnapshots();
+    this._tracker = new SnapshotTracker(this.snapshots);
     this.resetState(options.declarations);
   }
 
@@ -484,86 +484,86 @@ export class ProgramStory implements StoryEngine {
     return this._declarationsCarried;
   }
 
-  enableImages(): void {
-    if (!this._imagesOn) {
-      this._imagesOn = true;
-      this.attachImages();
+  enableSnapshots(): void {
+    if (!this._snapshotsOn) {
+      this._snapshotsOn = true;
+      this.attachSnapshots();
     }
   }
 
-  protected attachImages(): void {
+  protected attachSnapshots(): void {
     const state = this._state;
-    state.images = this._tracker;
-    state.variablesState.imageBarrier = this._tracker;
+    state.snapshots = this._tracker;
+    state.variablesState.snapshotBarrier = this._tracker;
     state.callStack.cellBarrier = this._tracker.cell;
     this._tracker.reset(null);
   }
 
-  capture(keyframe = false): ProgramImage {
-    this.enableImages();
-    const image = captureImage(this._state, this._tracker, this, keyframe);
-    this.notMovedSince(image);
-    return image;
+  capture(keyframe = false): ProgramSnapshot {
+    this.enableSnapshots();
+    const snapshot = captureSnapshot(this._state, this._tracker, this, keyframe);
+    this.notMovedSince(snapshot);
+    return snapshot;
   }
 
-  protected _stillImage: ProgramImage | null = null;
+  protected _stillSnapshot: ProgramSnapshot | null = null;
   protected _stillAtStep = -1;
 
-  protected notMovedSince(image: ProgramImage | null): void {
-    this._stillImage = image;
+  protected notMovedSince(snapshot: ProgramSnapshot | null): void {
+    this._stillSnapshot = snapshot;
     this._stillAtStep = this.stepCount;
   }
 
-  protected stillImage(): ProgramImage | null {
+  protected stillSnapshot(): ProgramSnapshot | null {
     const tracker = this._tracker;
-    const image = this._stillImage;
-    return image &&
-      tracker.base === image &&
+    const snapshot = this._stillSnapshot;
+    return snapshot &&
+      tracker.base === snapshot &&
       this._stillAtStep === this.stepCount &&
       tracker.tables.size === 0 &&
       tracker.cells.size === 0 &&
       tracker.globals.size === 0 &&
       tracker.counts.size === 0
-      ? image
+      ? snapshot
       : null;
   }
 
-  captureBeat(keyframe = false): ProgramImage {
-    const held = this._state.beatImage;
+  captureBeat(keyframe = false): ProgramSnapshot {
+    const held = this._state.beatSnapshot;
     if (!held) {
-      const still = this.stillImage();
-      const image = (!keyframe && still) || this.capture(keyframe);
-      this.adoptBeat(image, still);
+      const still = this.stillSnapshot();
+      const snapshot = (!keyframe && still) || this.capture(keyframe);
+      this.adoptBeat(snapshot, still);
       if (this._chosenAt) {
-        image.afterChoice = { menu: this._chosenAt.image, address: this._chosenAddress };
+        snapshot.afterChoice = { menu: this._chosenAt.snapshot, address: this._chosenAddress };
       }
-      return image;
+      return snapshot;
     }
     if (!keyframe) {
       return held;
     }
     const live = this.capture();
     this.restoreInPlace(held);
-    const image = this.capture(true);
+    const snapshot = this.capture(true);
     this.restoreInPlace(live);
-    this._state.beatImage = image;
-    this.history.replaceImage(held, image);
-    return image;
+    this._state.beatSnapshot = snapshot;
+    this.history.replaceSnapshot(held, snapshot);
+    return snapshot;
   }
 
-  restore(image: ProgramImage, translate = true): boolean {
-    if (!this.restoreInPlace(image, translate)) {
+  restore(snapshot: ProgramSnapshot, translate = true): boolean {
+    if (!this.restoreInPlace(snapshot, translate)) {
       return false;
     }
-    this.history.truncateTo(image);
-    this._currentBeat = (image.beat as BeatRecord | undefined) ?? null;
+    this.history.truncateTo(snapshot);
+    this._currentBeat = (snapshot.beat as BeatRecord | undefined) ?? null;
     this._currentAtStep = this.stepCount;
-    const after = image.afterChoice;
+    const after = snapshot.afterChoice;
     if (after) {
       const menu = after.menu;
-      const chosen = this.choiceHere(image);
+      const chosen = this.choiceHere(snapshot);
       this._chosenAt =
-        this.history.records.find((record) => record.image === menu || record === menu.beat) ??
+        this.history.records.find((record) => record.snapshot === menu || record === menu.beat) ??
         this.recordFor(menu, chosen);
       this._chosenAddress = chosen ?? -1;
     } else {
@@ -572,43 +572,43 @@ export class ProgramStory implements StoryEngine {
     return true;
   }
 
-  protected restoreInPlace(image: ProgramImage, translate = true): boolean {
-    this.enableImages();
+  protected restoreInPlace(snapshot: ProgramSnapshot, translate = true): boolean {
+    this.enableSnapshots();
     if (
-      !restoreImage(
+      !restoreSnapshot(
         this._state,
         this._tracker,
         this,
-        image,
+        snapshot,
         translate ? this.translator : undefined,
       )
     ) {
       return false;
     }
-    this.notMovedSince(image);
+    this.notMovedSince(snapshot);
     this._stateIsPristine = false;
-    this._state.beatImage = null;
+    this._state.beatSnapshot = null;
     return true;
   }
 
-  protected readonly translator = (image: ProgramImage) => {
-    const engine = image.engine;
+  protected readonly translator = (snapshot: ProgramSnapshot) => {
+    const engine = snapshot.engine;
     if (!(engine instanceof ProgramStory) || engine.root === this.root) {
       return undefined;
     }
     return translatePositional(
       this._state,
       engine.root,
-      image.positional,
-      image.generation,
+      snapshot.positional,
+      snapshot.generation,
     );
   };
 
-  canRestore(image: ProgramImage, translate = true): boolean {
+  canRestore(snapshot: ProgramSnapshot, translate = true): boolean {
     return (
-      image.images === this.images &&
-      (this._state.placePositional(image.positional) !== undefined ||
-        (translate && this.translator(image) !== undefined))
+      snapshot.snapshots === this.snapshots &&
+      (this._state.placePositional(snapshot.positional) !== undefined ||
+        (translate && this.translator(snapshot) !== undefined))
     );
   }
 
@@ -617,7 +617,7 @@ export class ProgramStory implements StoryEngine {
   }
 
   setBeatFlags(flags: number): void {
-    const held = this._state.beatImage;
+    const held = this._state.beatSnapshot;
     const current =
       this.currentBeat() ??
       (held ? (this.history.recordOf(held) ?? (held.beat as BeatRecord | undefined)) : undefined);
@@ -630,14 +630,14 @@ export class ProgramStory implements StoryEngine {
     return this._currentBeat && this._currentAtStep === this.stepCount ? this._currentBeat : null;
   }
 
-  protected adoptBeat(image: ProgramImage, still: ProgramImage | null): void {
+  protected adoptBeat(snapshot: ProgramSnapshot, still: ProgramSnapshot | null): void {
     const beat = this.currentBeat() ?? (still?.beat as BeatRecord | undefined);
-    if (!beat || image.beat === beat) {
+    if (!beat || snapshot.beat === beat) {
       return;
     }
-    image.beat = beat;
+    snapshot.beat = beat;
     if (this.history.newest === beat) {
-      (beat as { image: ProgramImage }).image = image;
+      (beat as { snapshot: ProgramSnapshot }).snapshot = snapshot;
     }
   }
 
@@ -645,12 +645,12 @@ export class ProgramStory implements StoryEngine {
   loadedSaveReport: SaveReport | null = null;
 
   toSave(gameVersion = ""): string {
-    const held = this._state.beatImage;
+    const held = this._state.beatSnapshot;
     if (held && this._asyncContinueActive) {
       this.IfInsideContinueWeCant("save");
       const chosen = this._lineChosenAt;
       if (chosen) {
-        const records = this.history.upTo(chosen.record.image) ?? [chosen.record];
+        const records = this.history.upTo(chosen.record.snapshot) ?? [chosen.record];
         const save = this.saveOf(records, chosen.address < 0 ? undefined : chosen.address, gameVersion);
         if (save) {
           return save;
@@ -663,7 +663,7 @@ export class ProgramStory implements StoryEngine {
       return this.saveOf(this.history.upTo(held) ?? [this.recordFor(held)], undefined, gameVersion)!;
     }
     if (this._chosenAt) {
-      const records = this.history.upTo(this._chosenAt.image) ?? [this._chosenAt];
+      const records = this.history.upTo(this._chosenAt.snapshot) ?? [this._chosenAt];
       const save = this.saveOf(records, this._chosenAddress < 0 ? undefined : this._chosenAddress, gameVersion);
       if (save) {
         return save;
@@ -671,25 +671,25 @@ export class ProgramStory implements StoryEngine {
     }
     if (!this.canContinue && this._state.currentChoices.length > 0) {
       throw new Error(
-        "A save at a menu holds the beat before it, which the story keeps only while keepBeatImages is set.",
+        "A save at a menu holds the beat before it, which the story keeps only while keepBeatSnapshots is set.",
       );
     }
-    const still = this.stillImage();
+    const still = this.stillSnapshot();
     const live = still ?? this.capture();
     this.adoptBeat(live, still);
     const records =
       this.history.upTo(live) ??
-      (this.history.provisional && this.keepBeatImages
+      (this.history.provisional && this.keepBeatSnapshots
         ? (this.history.push(live, BEAT_WAITED, true), this.history.upTo(live)!)
         : [...this.history.records, this.recordFor(live)]);
     return this.saveOf(records, undefined, gameVersion)!;
   }
 
-  protected recordFor(image: ProgramImage, chosen?: number): BeatRecord {
-    const beat = image.beat as BeatRecord | undefined;
-    const record: BeatRecord = { image, flags: beat?.flags ?? 0, decisions: [...(beat?.decisions ?? [])] };
+  protected recordFor(snapshot: ProgramSnapshot, chosen?: number): BeatRecord {
+    const beat = snapshot.beat as BeatRecord | undefined;
+    const record: BeatRecord = { snapshot, flags: beat?.flags ?? 0, decisions: [...(beat?.decisions ?? [])] };
     if (beat) {
-      const engine = image.engine;
+      const engine = snapshot.engine;
       translateDecisions(record, this.root, beat.root ?? (engine instanceof ProgramStory ? engine.root : this.root));
     }
     if (chosen !== undefined && !record.decisions.includes(chosen)) {
@@ -698,21 +698,21 @@ export class ProgramStory implements StoryEngine {
     return record;
   }
 
-  saveOfImage(image: ProgramImage, gameVersion = "", withHistory = false): string | null {
+  saveOfSnapshot(snapshot: ProgramSnapshot, gameVersion = "", withHistory = false): string | null {
     this.IfInsideContinueWeCant("save");
-    const after = image.afterChoice;
-    const beat = after ? after.menu : image;
-    const chosen = this.choiceHere(image);
+    const after = snapshot.afterChoice;
+    const beat = after ? after.menu : snapshot;
+    const chosen = this.choiceHere(snapshot);
     const record = this.history.recordOf(beat) ?? this.recordFor(beat, chosen);
     return this.saveOf(withHistory ? (this.history.upTo(beat) ?? [record]) : [record], chosen, gameVersion);
   }
 
-  protected choiceHere(image: ProgramImage): number | undefined {
-    const after = image.afterChoice;
+  protected choiceHere(snapshot: ProgramSnapshot): number | undefined {
+    const after = snapshot.afterChoice;
     if (!after || after.address < 0) {
       return undefined;
     }
-    const engine = image.engine;
+    const engine = snapshot.engine;
     return translateChoiceAddress(
       this.root,
       engine instanceof ProgramStory ? engine.root : this.root,
@@ -727,22 +727,22 @@ export class ProgramStory implements StoryEngine {
   ): string | null {
     const last = records.slice(-Math.max(1, this.saveHistory));
     let first = last.length;
-    while (first > 0 && this.canRestore(last[first - 1]!.image)) {
+    while (first > 0 && this.canRestore(last[first - 1]!.snapshot)) {
       first -= 1;
     }
     const beats = last.slice(first);
     if (beats.length === 0) {
       return null;
     }
-    const held = this._state.beatImage;
-    const live = this.stillImage() ?? this.capture();
+    const held = this._state.beatSnapshot;
+    const live = this.stillSnapshot() ?? this.capture();
     try {
-      return writeSave(this._state, gameVersion, beats, chosen, (image) =>
-        this.restoreInPlace(image),
+      return writeSave(this._state, gameVersion, beats, chosen, (snapshot) =>
+        this.restoreInPlace(snapshot),
       );
     } finally {
       this.restoreInPlace(live);
-      this._state.beatImage = held;
+      this._state.beatSnapshot = held;
     }
   }
 
@@ -750,7 +750,7 @@ export class ProgramStory implements StoryEngine {
     if (this._recursiveContinueCount > 0) {
       throw new Error("Can't load a save from inside a Continue.");
     }
-    this.enableImages();
+    this.enableSnapshots();
     const undo = this.undoLoad();
     try {
       return this.loadSaveOver(json);
@@ -762,7 +762,7 @@ export class ProgramStory implements StoryEngine {
 
   protected undoLoad(): () => void {
     const state = this._state;
-    const held = state.beatImage;
+    const held = state.beatSnapshot;
     const before = this.capture();
     const history = [...this.history.records];
     const provisional = this.history.provisional;
@@ -776,7 +776,7 @@ export class ProgramStory implements StoryEngine {
     const observed = state.variablesState.ObservedVariableChanges();
     return () => {
       this.restoreInPlace(before);
-      state.beatImage = held;
+      state.beatSnapshot = held;
       this.history.replace(history, provisional);
       this._stateIsPristine = pristine;
       this._chosenAt = chosenAt;
@@ -796,14 +796,14 @@ export class ProgramStory implements StoryEngine {
       json,
       (symbol) => this.symbolValue(symbol),
       (flags, decisions) => {
-        records.push({ image: this.capture(), flags, decisions });
+        records.push({ snapshot: this.capture(), flags, decisions });
       },
     );
     this.CancelAsyncContinue();
     this._stateIsPristine = false;
     this._chosenAt = null;
     this._currentBeat = null;
-    this.notMovedSince(records[records.length - 1]?.image ?? null);
+    this.notMovedSince(records[records.length - 1]?.snapshot ?? null);
     const report = load.report;
     if (load.chosen !== undefined && records.length > 0) {
       const menu = records[records.length - 1]!;
@@ -818,7 +818,7 @@ export class ProgramStory implements StoryEngine {
         this.ChooseChoice(choice);
         report.chosen = "taken";
       } else {
-        this.restoreInPlace(menu.image);
+        this.restoreInPlace(menu.snapshot);
         report.chosen = "unplaced";
         report.exact = false;
         report.warnings.push("The choice made after the saved beat is not offered by its menu now.");
@@ -837,41 +837,41 @@ export class ProgramStory implements StoryEngine {
     if (this._recursiveContinueCount > 0) {
       throw new Error("Can't load a save from inside a Continue.");
     }
-    this.enableImages();
-    const held = this._state.beatImage;
+    this.enableSnapshots();
+    const held = this._state.beatSnapshot;
     const before = this.capture();
     try {
       return readSaveValues(this._state, json, (symbol) => this.symbolValue(symbol));
     } catch (e) {
       this.restoreInPlace(before);
-      this._state.beatImage = held;
+      this._state.beatSnapshot = held;
       throw e;
     }
   }
 
-  loadImage(image: ProgramImage): boolean {
+  loadProgramSnapshot(snapshot: ProgramSnapshot): boolean {
     if (this._recursiveContinueCount > 0) {
       throw new Error("Can't load a save from inside a Continue.");
     }
-    const engine = image.engine;
+    const engine = snapshot.engine;
     if (
-      image.afterChoice ||
+      snapshot.afterChoice ||
       !(engine instanceof ProgramStory) ||
       engine.root !== this.root ||
-      !this.canRestore(image, false)
+      !this.canRestore(snapshot, false)
     ) {
       return false;
     }
-    const beat = this.history.recordOf(image) ?? this.recordFor(image);
+    const beat = this.history.recordOf(snapshot) ?? this.recordFor(snapshot);
     const flags = beat.flags;
     const decisions = [...beat.decisions];
-    if (!this.restoreInPlace(image, false)) {
+    if (!this.restoreInPlace(snapshot, false)) {
       return false;
     }
     this.CancelAsyncContinue();
     this._chosenAt = null;
     const loaded = this.capture();
-    this.history.replace([{ image: loaded, flags, decisions }], true);
+    this.history.replace([{ snapshot: loaded, flags, decisions }], true);
     this._currentBeat = this.history.newest ?? null;
     this._currentAtStep = this.stepCount;
     return true;
@@ -1017,8 +1017,8 @@ export class ProgramStory implements StoryEngine {
       this._state.position = null;
       this._start = null;
     }
-    if (this._imagesOn) {
-      this.attachImages();
+    if (this._snapshotsOn) {
+      this.attachSnapshots();
     }
     this._chosenAt = null;
     this._currentBeat = null;
@@ -1032,7 +1032,7 @@ export class ProgramStory implements StoryEngine {
   ResetCallstack(): void {
     this.IfAsyncWeCant("ResetCallstack");
     this._stateIsPristine = false;
-    this._stillImage = null;
+    this._stillSnapshot = null;
     this._chosenAt = null;
     this._currentBeat = null;
     this._state.ForceEnd();
@@ -1118,8 +1118,8 @@ export class ProgramStory implements StoryEngine {
       this.ResetCallstack();
     }
     this._state.generatedChoices.length = 0;
-    this._state.beatImage = null;
-    this._stillImage = null;
+    this._state.beatSnapshot = null;
+    this._stillSnapshot = null;
     this._chosenAt = null;
     this._currentBeat = null;
     this._state.DiscardLineEnd();
@@ -1150,7 +1150,7 @@ export class ProgramStory implements StoryEngine {
 
   ChooseChoice(choice: ProgramChoice): void {
     if (this.onMakeChoice !== null) this.onMakeChoice(choice);
-    const held = this._state.beatImage;
+    const held = this._state.beatSnapshot;
     const record = held ? this.history.recordOf(held) : undefined;
     if (record) {
       record.decisions.push(Number(choice.sourcePath));
@@ -1160,14 +1160,14 @@ export class ProgramStory implements StoryEngine {
     this._chosenAddress = Number(choice.sourcePath);
     const left = this._state.previousFlow;
     this._state.lineJoinable = false;
-    this._state.beatImage = null;
+    this._state.beatSnapshot = null;
     this.takeChoice(choice, left, true);
   }
 
   protected takeChoice(choice: ProgramChoice, left: number, newTurn: boolean): void {
     const state = this._state;
     this._stateIsPristine = false;
-    this._stillImage = null;
+    this._stillSnapshot = null;
     state.TakeChoice(choice);
     if (newTurn) {
       state.currentTurnIndex += 1;
@@ -1234,9 +1234,9 @@ export class ProgramStory implements StoryEngine {
     }
 
     const beat = this.currentBeat();
-    const held = state.beatImage;
-    const keep = this.keepBeatImages;
-    this.keepBeatImages = false;
+    const held = state.beatSnapshot;
+    const keep = this.keepBeatSnapshots;
+    this.keepBeatSnapshots = false;
     const choices = state.generatedChoices;
     state.generatedChoices = [];
     const stringOutput = new StringBuilder();
@@ -1246,7 +1246,7 @@ export class ProgramStory implements StoryEngine {
       }
     } finally {
       state.generatedChoices = choices;
-      this.keepBeatImages = keep;
+      this.keepBeatSnapshots = keep;
       state.previousFlow = previousFlow;
       state.previousAddress = previousAddress;
     }
@@ -1256,7 +1256,7 @@ export class ProgramStory implements StoryEngine {
     state.ResumeLineEnd(lineEnd);
 
     const result = this.completeFunctionEvaluation();
-    state.beatImage = held;
+    state.beatSnapshot = held;
     this._currentBeat = beat;
     this._currentAtStep = this.stepCount;
     return returnTextOutput ? { returned: result, output: textOutput } : result;
@@ -1757,11 +1757,11 @@ export class ProgramStory implements StoryEngine {
           "Can't continue - should check canContinue before calling Continue",
         );
       }
-      if (this.keepBeatImages && this._recursiveContinueCount == 1) {
-        const still = this.stillImage();
-        state.beatImage = still ?? this.capture();
-        this.adoptBeat(state.beatImage, still);
-        this.history.push(state.beatImage, 0);
+      if (this.keepBeatSnapshots && this._recursiveContinueCount == 1) {
+        const still = this.stillSnapshot();
+        state.beatSnapshot = still ?? this.capture();
+        this.adoptBeat(state.beatSnapshot, still);
+        this.history.push(state.beatSnapshot, 0);
         this._lineChosenAt = this._chosenAt
           ? { record: this._chosenAt, address: this._chosenAddress }
           : null;
@@ -1817,10 +1817,10 @@ export class ProgramStory implements StoryEngine {
       outputStreamEndsInNewline ||
       (!this.canContinue && state.currentChoices.length === 0)
     ) {
-      state.beatImage = null;
+      state.beatSnapshot = null;
     }
     const endedBeat =
-      state.beatImage === null &&
+      state.beatSnapshot === null &&
       (outputStreamEndsInNewline || !this.canContinue);
     if (outputStreamEndsInNewline || !this.canContinue) {
       state.didSafeExit = false;
@@ -1832,7 +1832,7 @@ export class ProgramStory implements StoryEngine {
     }
     if (
       endedBeat &&
-      this.keepBeatImages &&
+      this.keepBeatSnapshots &&
       this._recursiveContinueCount == 1 &&
       this.pausedBeforeCondition === null
     ) {
@@ -2213,7 +2213,7 @@ export class ProgramStory implements StoryEngine {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
         const table = tableFromPairs(this.context, between, 0, (flags & TABLE_SPREAD) !== 0);
-        if (this._imagesOn && table instanceof ObjectValue) {
+        if (this._snapshotsOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }
         state.PushEvaluationStack(table);
@@ -2233,7 +2233,7 @@ export class ProgramStory implements StoryEngine {
             ["__closure_user_arity", new IntValue(auxOf(w0))],
           ]),
         );
-        if (this._imagesOn) {
+        if (this._snapshotsOn) {
           this._tracker.made(upvals);
           this._tracker.made(closure);
         }

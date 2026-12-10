@@ -26,7 +26,7 @@ const rootOf = (text: string): ProgramRoot => {
 
 const engine = (root: ProgramRoot, saveHistory?: number): ProgramStory => {
   const story = new ProgramStory(root, { saveHistory });
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   story.onError = () => {};
   return story;
 };
@@ -973,7 +973,7 @@ describe("a save at a menu", () => {
       story.Continue();
       expect(story.currentChoices.map((c) => c.text)).toEqual(["Apple", "Pear"]);
       story.ChooseChoiceIndex(1);
-      const save = from === "save" ? story.toSave() : story.saveOfImage(story.captureBeat())!;
+      const save = from === "save" ? story.toSave() : story.saveOfSnapshot(story.captureBeat())!;
       expect(JSON.parse(save).chosen.a.ch[2]).toBe(1);
       return save;
     };
@@ -1062,7 +1062,7 @@ describe("a save at a menu", () => {
       expect(play(loaded).beats).toEqual([]);
     });
 
-    it("as a checkpoint's image exported, takes the choice again, and is unplaced when its condition no longer offers it", () => {
+    it("as a checkpoint's snapshot exported, takes the choice again, and is unplaced when its condition no longer offers it", () => {
       const same = engine(rootOf(CHOSEN("kept")));
       same.loadSave(chosenSave("checkpoint"));
       expect(same.loadedSaveReport!.chosen).toBe("taken");
@@ -1098,7 +1098,7 @@ describe("a save at a menu", () => {
     it("as a checkpoint taken after the choice, exported or restored and saved by the engine of a compile that emitted the menu again, takes the choice again", () => {
       const s = programSession(CHOSEN("kept"));
       const story = new ProgramStory(s.root);
-      story.keepBeatImages = true;
+      story.keepBeatSnapshots = true;
       story.onError = () => {};
       expect(advance(story, 1)).toEqual(["Before."]);
       story.Continue();
@@ -1106,10 +1106,10 @@ describe("a save at a menu", () => {
       const checkpoint = story.captureBeat();
       const edited = s.edit("    * [Apple]", "    * [Banana]\n      Ate banana.\n    * [Apple]");
       expect(edited.position(chunkOfAddress(checkpoint.afterChoice!.address))).toBeUndefined();
-      const next = new ProgramStory(edited, { images: story.images, history: story.history });
-      next.keepBeatImages = true;
+      const next = new ProgramStory(edited, { snapshots: story.snapshots, history: story.history });
+      next.keepBeatSnapshots = true;
       next.onError = () => {};
-      const exported = next.saveOfImage(checkpoint)!;
+      const exported = next.saveOfSnapshot(checkpoint)!;
       expect(next.restore(checkpoint)).toBe(true);
       const saved = next.toSave();
       for (const save of [exported, saved]) {

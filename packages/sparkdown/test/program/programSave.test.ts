@@ -31,11 +31,11 @@ const rootOf = (text: string): ProgramRoot | undefined =>
 
 const engine = (
   root: ProgramRoot,
-  images?: ProgramStory["images"],
+  snapshots?: ProgramStory["snapshots"],
   saveHistory?: number,
 ): ProgramStory => {
-  const story = new ProgramStory(root, { images, saveHistory });
-  story.keepBeatImages = true;
+  const story = new ProgramStory(root, { snapshots, saveHistory });
+  story.keepBeatSnapshots = true;
   story.onError = () => {};
   return story;
 };
@@ -362,7 +362,7 @@ describe("a save taken while choices are waiting", () => {
     ].join("\n");
 
   for (const guardSpeaks of [false, true]) {
-    it(`presents every choice three threads contributed, each of which can be chosen${guardSpeaks ? ", with a choice raised before a beat held in its image" : ""}`, () => {
+    it(`presents every choice three threads contributed, each of which can be chosen${guardSpeaks ? ", with a choice raised before a beat held in its snapshot" : ""}`, () => {
       const root = rootOf(THREADS(guardSpeaks))!;
       const story = engine(root);
       const before: string[] = [];
@@ -460,7 +460,7 @@ describe("a save taken while choices are waiting", () => {
     const save = story.toSave();
     const rest = play(story);
     expect(rest.beats[0]).toMatch(/^Second/);
-    const restored = engine(root, story.images);
+    const restored = engine(root, story.snapshots);
     expect(restored.restore(checkpoint)).toBe(true);
     expect(play(restored)).toEqual(rest);
     const loaded = engine(rootOf(MENU)!);
@@ -843,7 +843,7 @@ describe("a save at the boundaries the first review found", () => {
     expect(play(loaded).beats).toEqual(['"Ask"', "Got 1 1."]);
   });
 
-  it("restores an image taken before a load after the load wrote into a table the program initialized", () => {
+  it("restores a snapshot taken before a load after the load wrote into a table the program initialized", () => {
     const text = [
       "store t = { 1 }",
       "scene start",
@@ -896,7 +896,7 @@ describe("a save at the boundaries the first review found", () => {
     expect(keyframe.keyframe).toBe(keyframe);
     expect(keyframe.positional.choices).toHaveLength(0);
     expect(story.state.toJson()).toBe(atMenu);
-    const restored = new ProgramStory(root, { images: story.images });
+    const restored = new ProgramStory(root, { snapshots: story.snapshots });
     restored.onError = () => {};
     expect(restored.restore(keyframe)).toBe(true);
     expect(restored.state.toJson()).toBe(beat);

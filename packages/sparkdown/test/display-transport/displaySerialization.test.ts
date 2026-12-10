@@ -384,7 +384,7 @@ describe("a save made before style codes, by the runtime of that time", () => {
   ])("a save made now inside an alternator's arm with %s resumes inside the arm", (_name, source) => {
     const compiled = compile(source);
     const story = testStory(compiled);
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.Continue();
     const text = story.currentText;
     const save = story.toSave();
@@ -416,7 +416,7 @@ describe("a save made before style codes, by the runtime of that time", () => {
       );
     for (let guard = 0; !scanOpened() && guard < 1000; guard++) story.Step();
     expect(scanOpened()).toBe(true);
-    const save = story.saveOfImage(story.capture())!;
+    const save = story.saveOfSnapshot(story.capture())!;
     const anchors = JSON.stringify(JSON.parse(save).beats).match(/\[\d+,"[0-9a-f]{16}",\d+\]/g);
     expect(anchors?.length).toBeGreaterThan(0);
     const loaded = testStory(compiled);
@@ -461,7 +461,7 @@ describe("a save made before style codes, by the runtime of that time", () => {
       `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`,
     );
     const story = testStory(compiled);
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.ContinueMaximally();
     const styled = story.currentChoices.map((choice) => choice.styledText);
     expect(styled[0]).not.toBe(story.currentChoices[0]!.text);
