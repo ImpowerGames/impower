@@ -7,6 +7,10 @@ const MIA = `define mia as character with
 end
 `;
 
+const LETTER_PAUSE = 0.025;
+
+const PLAIN = "Hello there my friend";
+
 async function beatOf(line: string, prelude = ""): Promise<Instructions> {
   const h = createHarness(`${MIA}${prelude}\n\nscene start\n  MIA:\n    ${line}\nend\n`);
   await h.ready;
@@ -17,11 +21,12 @@ async function beatOf(line: string, prelude = ""): Promise<Instructions> {
   return beat!;
 }
 
-function tones(beat: Instructions): [number, number][] {
+async function tonesOf(line: string, prelude = ""): Promise<[number, number][]> {
+  const beat = await beatOf(line, prelude);
   const event = (beat.audio?.["typewriter"] ?? []).find(
     (e) => e.assets![0]!.split("~")[0]!.endsWith("character"),
   );
-  if (!event) console.log(JSON.stringify(beat.audio));
+  expect(event).toBeTruthy();
   return event!.assets![0]!
     .split("~")
     .slice(1)
@@ -31,17 +36,121 @@ function tones(beat: Instructions): [number, number][] {
     });
 }
 
-describe("probe", () => {
+async function stressOf(line: string, prelude = "") {
+  const plain = await tonesOf(PLAIN, prelude);
+  const tones = await tonesOf(line, prelude);
+  expect(tones.length).toBe(plain.length);
+  return {
+    pitch: Math.max(...tones.map(([, bend]) => bend)),
+    pause: tones.at(-1)![0] - plain.at(-1)![0] + LETTER_PAUSE,
+  };
+}
+
+const typewriter = (settings: Record<string, number>) =>
+  `\ndefine typewriter with\n${Object.entries(settings)
+    .map(([key, value]) => `  ${key} = ${value}`)
+    .join("\n")}\nend\n`;
+
+describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294)", () => {
   test.each([
-    ["plain", "Hello there my friend"],
-    ["bold", "Hello *there* my friend"],
-    ["bold2", "Hello **there** my friend"],
-    ["italic", "Hello /there/ my friend"],
-    ["underline", "Hello _there_ my friend"],
-    ["yelled", "Hello THERE my friend"],
-    ["lilt", "Hello~ there my friend"],
-    ["strike", "Hello -there- my friend"],
-  ])("%s", async (label, line) => {
-    console.log(label, JSON.stringify(tones(await beatOf(line))));
+    [
+      "plain",
+      PLAIN,
+      [[0, 0], [0.07500000000000001, 0], [0.15, 0], [0.22499999999999998, 0], [0.3, 0], [0.37500000000000006, 0], [0.4500000000000001, 0]],
+    ],
+    [
+      "bold, at the pitch a bold word had before #3274",
+      "Hello *there* my friend",
+      [[0, 0], [0.07500000000000001, 0], [0.15, 1], [0.22499999999999998, 1], [0.5249999999999999, 0], [0.6, 0], [0.675, 0]],
+    ],
+    [
+      "italic",
+      "Hello /there/ my friend",
+      [[0, 0], [0.07500000000000001, 0], [0.15, 0.5], [0.22499999999999998, 0.5], [0.5249999999999999, 0], [0.6, 0], [0.675, 0]],
+    ],
+    [
+      "underline",
+      "Hello _there_ my friend",
+      [[0, 0], [0.07500000000000001, 0], [0.15, 0.5], [0.22499999999999998, 0.5], [0.5249999999999999, 0], [0.6, 0], [0.675, 0]],
+    ],
+    [
+      "yelled",
+      "Hello THERE my friend",
+      [[0, 0], [0.07500000000000001, 0], [0.15, 0], [0.22499999999999998, 0.5], [0.3, 0], [0.37500000000000006, 0], [0.4500000000000001, 0]],
+    ],
+    [
+      "lilt",
+      "Hello~ there my friend",
+      [[0, 0], [0.07500000000000001, 0], [0.15, 0], [0.45000000000000007, 0], [0.5250000000000001, 0], [0.6000000000000002, 0], [0.6750000000000003, 0], [0.7500000000000003, 0]],
+    ],
+    [
+      "strikethrough",
+      "Hello -there- my friend",
+      [[0, 0], [0.07500000000000001, 0], [0.15, 0], [0.22499999999999998, 0], [0.3, 0], [0.37500000000000006, 0], [0.4500000000000001, 0]],
+    ],
+  ])("the default scales give %s the pitch and pause main gives it", async (_label, line, expected) => {
+    expect(await tonesOf(line)).toEqual(expected);
+  });
+
+  test.each([
+    ["*there*", "**there**"],
+    ["/there/", "//there//"],
+    ["_there_", "__there__"],
+    ["<b=1>there</b>", "<b=2>there</b>"],
+    ["<i=1>there</i>", "<i=2>there</i>"],
+    ["<u=1>there</u>", "<u=2>there</u>"],
+  ])("%s at twice the strength, %s, stresses twice as high and pauses twice as long", async (once, twice) => {
+    const single = await stressOf(`Hello ${once} my friend`);
+    const double = await stressOf(`Hello ${twice} my friend`);
+    expect(single.pitch).toBeGreaterThan(0);
+    expect(single.pause).toBeGreaterThan(LETTER_PAUSE);
+    expect(double.pitch).toBeCloseTo(single.pitch * 2, 9);
+    expect(double.pause).toBeCloseTo(single.pause * 2, 9);
+  });
+
+  test.each([
+    ["bold", ["*there*", "<b=2>there</b>"]],
+    ["italic", ["/there/", "<i=2>there</i>"]],
+    ["underline", ["_there_", "<u=2>there</u>"]],
+    ["strikethrough", ["-there-", "<s>there</s>"]],
+    ["yelled", ["THERE"]],
+  ])("zeroing the %s scales in the base typewriter leaves only the look", async (mark, words) => {
+    const prelude = typewriter({
+      strikethrough_pitch_scale: 0.5,
+      strikethrough_pause_scale: 10,
+      yelled_pause_scale: 10,
+      [`${mark}_pitch_scale`]: 0,
+      [`${mark}_pause_scale`]: 0,
+    });
+    const plain = await tonesOf(PLAIN, prelude);
+    for (const word of words) {
+      expect(await tonesOf(`Hello ${word} my friend`, prelude)).toEqual(plain);
+    }
+  });
+
+  test.each([["-there-"], ["<s>there</s>"]])(
+    "non-zero strikethrough scales stress %s",
+    async (word) => {
+      const prelude = typewriter({
+        strikethrough_pitch_scale: 0.5,
+        strikethrough_pause_scale: 10,
+      });
+      const stress = await stressOf(`Hello ${word} my friend`, prelude);
+      expect(stress.pitch).toBeCloseTo(0.5, 9);
+      expect(stress.pause).toBeCloseTo(LETTER_PAUSE * 10, 9);
+    },
+  );
+
+  test("the pause after marks that end together is the largest strength times pause scale", async () => {
+    const prelude = typewriter({ bold_pause_scale: 4, italic_pause_scale: 3 });
+    const stress = await stressOf("Hello */there/* my friend", prelude);
+    expect(stress.pause).toBeCloseTo(LETTER_PAUSE * 4, 9);
+    const stronger = await stressOf("Hello *///there///* my friend", prelude);
+    expect(stronger.pause).toBeCloseTo(LETTER_PAUSE * 9, 9);
+  });
+
+  test("the pitch stress of marks on one word adds up", async () => {
+    const stress = await stressOf("Hello */there/* my friend");
+    expect(stress.pitch).toBeCloseTo(1.5, 9);
   });
 });
