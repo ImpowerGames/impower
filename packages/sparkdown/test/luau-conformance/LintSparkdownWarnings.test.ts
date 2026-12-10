@@ -21,9 +21,16 @@ describe("an unknown Sparkle prop name", () => {
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
         WARNING,
-        "Unrecognized prop `#colr` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (`background-color`, `gap`, `padding`) or short aliases; use `#--colr` for a custom CSS variable",
+        "Unrecognized prop `#colr` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (`background-color`, `gap`, `padding`) or short aliases; use `#__colr` for a custom CSS variable",
       ],
     ]);
+  });
+
+  test("#__gap is a custom property", () => {
+    const found = diagnoseDetailed(
+      'layout main {\n  row #__gap=4 {\n    text "x"\n  }\n}\n',
+    );
+    expect(found.map((d) => [d.severity, d.message])).toEqual([]);
   });
 });
 

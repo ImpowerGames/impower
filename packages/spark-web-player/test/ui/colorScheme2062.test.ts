@@ -250,9 +250,9 @@ describe("only the page roles change between schemes (#2062)", () => {
       const body = block(stylesheet(h), "#game .ink {") ?? "";
       const variantAt = body.indexOf(DARK_RULE);
       expect(variantAt).toBeGreaterThan(-1);
-      expect(body.lastIndexOf("--theme-color-red_50")).toBeLessThan(variantAt);
-      expect(body.slice(variantAt)).toContain("--theme-color-red_90");
-      expect(body.slice(variantAt)).not.toContain("--theme-color-slate_90");
+      expect(body.lastIndexOf("--theme-color-red-50")).toBeLessThan(variantAt);
+      expect(body.slice(variantAt)).toContain("--theme-color-red-90");
+      expect(body.slice(variantAt)).not.toContain("--theme-color-slate-90");
     },
   );
 

@@ -73,9 +73,15 @@ describe("a theme variable name keeps the declared name (#2137)", () => {
     expect(getVarName("image", "x:b:y")).not.toBe(getVarName("image", "b:x:y"));
   });
 
-  it.each(["a-b", "mia_night", "sky_40", "neutral-20", "a1"])("keeps the variable of %s", (name) => {
-    expect(getVarName("color", name)).toBe(`--theme-color-${name}`);
-    expect(escapeCssIdentifier(getVarName("color", name))).toBe(`--theme-color-${name}`);
+  it.each([
+    ["a-b", "--theme-color-a-b"],
+    ["mia_night", "--theme-color-mia-night"],
+    ["sky_40", "--theme-color-sky-40"],
+    ["neutral-20", "--theme-color-neutral-20"],
+    ["a1", "--theme-color-a1"],
+  ])("names the variable of %s %s", (name, variable) => {
+    expect(getVarName("color", name)).toBe(variable);
+    expect(escapeCssIdentifier(getVarName("color", name))).toBe(variable);
   });
 
   it.each(

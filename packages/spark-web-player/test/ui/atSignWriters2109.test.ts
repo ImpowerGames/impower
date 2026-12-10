@@ -263,8 +263,8 @@ describe("an @ name gets output distinct from the same name with _ or - (#2109)"
   });
 
   it("writes a name without an @ as before", () => {
-    expect(getVarName("image", "mia_night")).toBe("--theme-image-mia_night");
-    expect(getCssTokenValue({ $type: "image", $name: "mia_night" })).toBe("var(--theme-image-mia_night)");
+    expect(getVarName("image", "mia_night")).toBe("--theme-image-mia-night");
+    expect(getCssTokenValue({ $type: "image", $name: "mia_night" })).toBe("var(--theme-image-mia-night)");
     expect(getThemeVar(new Set(["--theme-color-red"]), "color", "red")).toBe("var(--theme-color-red)");
     expect(getAnimationContent({ fade: { keyframes: [{ opacity: 1 }] } as never }, theme)).toContain("@keyframes fade {");
   });
