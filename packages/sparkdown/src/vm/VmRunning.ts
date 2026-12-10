@@ -142,8 +142,13 @@ export type CallFailure =
   | { readonly kind: "paused" }
   | CallRaised;
 
+export type ReseedFailure =
+  | { readonly kind: "touched" }
+  | { readonly kind: "drawn" };
+
 export interface VmRunning {
   reset(seed?: number): Declared;
+  reseed(seed: number): Done | Failed<ReseedFailure>;
   start(
     target: StartTarget,
     preset?: StartPreset,

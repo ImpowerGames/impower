@@ -40,6 +40,7 @@ describe("the schema of the memory steps", () => {
     checkedSteps(
       [
         { op: "createVm" },
+        { op: "reseed", seed: 3 },
         { op: "start", target: { kind: "beginning" }, preset: { seed: 3, values: [{ key: "store:n", value: 1 }, { form: "once", value: 0 }] } },
         { op: "capture", kind: "keyframe", as: "one" },
         { op: "captureBeat", kind: "delta", as: "two" },
@@ -59,6 +60,7 @@ describe("the schema of the memory steps", () => {
 
   test("refuses a snapshot kind, a placement or a change the format does not have", () => {
     expect(() => checkedSteps([{ op: "createVm" }, { op: "capture", kind: "full", as: "one" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "reseed" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "restore", snapshot: "one", placement: "nearby" }], "steps")).toThrow(/is not the steps/);
     expect(() =>
       checkedSteps([{ op: "createVm" }, { op: "applySaveValues", changes: [{ key: "seed", form: "once", value: 1 }] }], "steps"),
@@ -67,6 +69,9 @@ describe("the schema of the memory steps", () => {
 
   test("accepts each record of those steps, and refuses one with a field the format does not give it", () => {
     for (const record of [
+      { op: "reseed", ok: true },
+      { op: "reseed", ok: false, failure: { kind: "touched" } },
+      { op: "reseed", ok: false, failure: { kind: "drawn" } },
       { op: "start", ok: true, diagnostics: [], skipped: [{ key: "local:0:x", reason: "unknownKey" }, { form: "once", reason: "wrongType" }] },
       { op: "capture", snapshot: "one" },
       { op: "captureBeat", snapshot: "one" },
