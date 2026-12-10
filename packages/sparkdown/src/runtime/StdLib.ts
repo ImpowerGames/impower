@@ -5,8 +5,8 @@ import { StepLimitExceeded, StoryException } from "./StoryException";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
-import { scanned, stripStyleCodes } from "../display/displayStyle";
-import { scannedTable } from "./displayTables";
+import { withValueText } from "./displayTables";
+import { RunsValue } from "./RunsValue";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   ObjectValue,
@@ -2413,12 +2413,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       .map((a) => luauAnyToDisplayString(story, a))
       .join(" ");
     if (story.state.inStringEvaluation) {
-      story.state.PushToOutputStream(new StringValue(stripStyleCodes(text)));
+      story.state.PushToOutputStream(new StringValue(text));
       return;
     }
     const table = new ObjectValue(
       new Map<string, AbstractValue>([
-        ["text", new StringValue(text ? scanned(text) : text)],
+        ["text", new RunsValue(text ? [{ kind: "value", text }] : [])],
       ]),
     );
     story.state.PushToOutputStream(table);
@@ -2467,9 +2467,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       }
     }
     if (payload) {
-      story.state.PushToOutputStream(
-        story.stdCallStyled ? payload : scannedTable(payload),
-      );
+      story.state.PushToOutputStream(withValueText(payload));
     }
     if (flag("open")) return;
     if (flag("glue")) {

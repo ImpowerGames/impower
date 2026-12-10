@@ -6,7 +6,6 @@ import {
   choiceTextMarkers,
   readChoiceText,
 } from "../../utils/readChoiceText";
-import { trimStyled, writesNothing } from "../../../display/displayStyle";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -40,9 +39,11 @@ import {
   displayText,
 } from "../utils/displayCall";
 import {
-  collectDisplaySpans,
-  writeStyledRange,
+  collectDisplayRuns,
+  writeRunRange,
+  type RunPiece,
 } from "../utils/displaySpans";
+import { pieceObjects } from "../utils/runObjects";
 import {
   inlineGluedAlternatorFrom,
   isInlineGluedAlternator,
@@ -342,7 +343,7 @@ function appendNodeContent(
   from = captureNode.from,
   to = captureNode.to,
 ): boolean {
-  const spans = collectDisplaySpans(captureNode, from, to, ctx, isChoiceTextOpaque, true);
+  const spans = collectDisplayRuns(captureNode, from, to, ctx, isChoiceTextOpaque);
   const spanCursor = { code: 0, mark: 0 };
   const alternators: SyntaxNode[] = [];
   const findAlternators = (node: SyntaxNode): void => {
@@ -365,18 +366,18 @@ function appendNodeContent(
 
   let appended = false;
   let cursor = from;
-  let buffer = "";
+  let buffer: RunPiece[] = [];
   const flushBuffer = (): void => {
     const leading = trimStart && list.content.length === 0;
-    const text = leading ? trimStyled(buffer, { end: false }) : buffer;
-    buffer = "";
-    if (text.length > 0) {
-      list.AddContent(new Text(text));
-      if (!writesNothing(text)) appended = true;
+    const pieces = leading ? withoutLeadingWhitespace(buffer) : buffer;
+    buffer = [];
+    for (const obj of pieceObjects(pieces)) {
+      list.AddContent(obj);
+      appended = true;
     }
   };
   const flushText = (until: number): void => {
-    buffer += writeStyledRange(spans, cursor, until, ctx, spanCursor);
+    buffer.push(...writeRunRange(spans, cursor, until, ctx, spanCursor));
     cursor = Math.max(cursor, until);
   };
   for (const m of inRange) {
@@ -410,6 +411,19 @@ function appendNodeContent(
   flushText(to);
   flushBuffer();
   return appended;
+}
+
+function withoutLeadingWhitespace(pieces: readonly RunPiece[]): RunPiece[] {
+  const out = [...pieces];
+  while (typeof out[0] === "string") {
+    const text = out[0].replace(/^\s+/, "");
+    if (text) {
+      out[0] = text;
+      break;
+    }
+    out.shift();
+  }
+  return out;
 }
 
 function confinedContent(list: ContentList): ContentList {

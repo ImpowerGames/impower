@@ -1,3 +1,4 @@
+import { plainText } from "../../display/displayRuns";
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import type { DecisionCursors, Vm } from "../../vm";
 import type { ProgramAddress } from "../types/ProgramAddress";
@@ -341,7 +342,7 @@ const runUntilDecisionOrBranch = (
         terminal = true;
         break;
       }
-      const options = stop.choices.map((c) => c.text);
+      const options = stop.choices.map((c) => plainText(c.runs));
       const sources = stop.choices.map((c) => String(c.address));
       const pinnedHere =
         pinned.offers.size > 0

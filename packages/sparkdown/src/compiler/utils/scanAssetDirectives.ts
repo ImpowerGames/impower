@@ -10,6 +10,7 @@ import {
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
+import type { CarriedDirective } from "../../display/displayRuns";
 import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -186,6 +187,132 @@ const imageWrite = (body: string): SceneImageWrite => {
   return write;
 };
 
+const shownNames = (names: readonly string[]): string[] =>
+  names.flatMap((name) => name.split("+")).filter((name) => name && name !== "none");
+
+const carriedImageWrite = (directive: CarriedDirective): SceneImageWrite => {
+  const write: SceneImageWrite = {};
+  if (directive.target) {
+    write.target = directive.target;
+  }
+  const effects = (directive.with ?? []).map((entry) => entry.name);
+  if (effects.length > 0) {
+    write.with = effects;
+  }
+  const using = directive.clauses["using"];
+  if (typeof using === "string" && using) {
+    write.using = using;
+  }
+  if (directive.control === "hide") {
+    write.hide = true;
+    return write;
+  }
+  if (directive.control === "animate") {
+    write.animate = true;
+  }
+  const image = shownNames(directive.assets);
+  if (image.length > 0) {
+    write.image = image;
+  }
+  const at = directive.clauses["at"];
+  if (typeof at === "string" && at) {
+    write.at = at;
+  }
+  const to = directive.clauses["to"];
+  if (typeof to === "string" && to) {
+    write.to = to;
+  }
+  return write;
+};
+
+const scanCarried = (directive: CarriedDirective, names: ScannedNames): void => {
+  const control = directive.control;
+  if (directive.kind === "audio") {
+    if (!control || !NON_LOADING_CONTROLS.has(control)) names.audio.push(...shownNames(directive.assets));
+    return;
+  }
+  if (directive.kind === "cutscene") {
+    if (directive.target) names.image.push(directive.target);
+    return;
+  }
+  if (directive.kind === "load") {
+    names.loads.push(...shownNames([...(directive.target ? [directive.target] : []), ...directive.assets]));
+    return;
+  }
+  if (directive.kind === "layout") {
+    if (control === LayoutVerb.navigate) {
+      names.layouts.push(...directive.assets);
+    } else if (control === LayoutVerb.open && directive.target) {
+      names.layouts.push(directive.target);
+    }
+    return;
+  }
+  if (!control) {
+    names.image.push(...shownNames(directive.assets));
+    names.writes.push(carriedImageWrite(directive));
+    return;
+  }
+  if (IMAGE_CONTROLS.has(control)) {
+    names.writes.push(carriedImageWrite(directive));
+  }
+  if (NON_LOADING_CONTROLS.has(control)) {
+    return;
+  }
+  names.image.push(...shownNames(directive.assets));
+};
+
+const emptyNames = (): ScannedNames => ({
+  image: [],
+  audio: [],
+  layouts: [],
+  loads: [],
+  writes: [],
+});
+
+const capturedBeat = (
+  names: ScannedNames,
+  address: ProgramAddress,
+  capture: SceneAssetCapture,
+): SceneBeat | undefined => {
+  if (
+    names.image.length === 0 &&
+    names.audio.length === 0 &&
+    names.layouts.length === 0 &&
+    names.loads.length === 0 &&
+    names.writes.length === 0
+  ) {
+    return undefined;
+  }
+  const beat: SceneBeat = { address };
+  if (names.image.length > 0) {
+    beat.image = names.image;
+  }
+  if (names.writes.length > 0) {
+    beat.writes = names.writes;
+  }
+  if (names.audio.length > 0) {
+    beat.audio = names.audio;
+  }
+  if (names.layouts.length > 0) {
+    beat.layouts = names.layouts;
+  }
+  if (names.loads.length > 0) {
+    beat.loads = names.loads;
+  }
+  capture.beats.push(beat);
+  return beat;
+};
+
+export function scanCarriedDirective(
+  directive: CarriedDirective,
+  address: ProgramAddress,
+  capture: SceneAssetCapture,
+): SceneBeat | undefined {
+  const names = emptyNames();
+  scanCarried(directive, names);
+  return capturedBeat(names, address, capture);
+}
+
 const dynamicBaseOf = (
   fragment: string,
   hasVerb: boolean,
@@ -212,13 +339,7 @@ export function scanAssetDirectives(
   address: ProgramAddress,
   capture: SceneAssetCapture,
 ): SceneBeat | undefined {
-  const names: ScannedNames = {
-    image: [],
-    audio: [],
-    layouts: [],
-    loads: [],
-    writes: [],
-  };
+  const names = emptyNames();
   let raw = false;
   let escaped = false;
   for (let i = 0; i < text.length; ) {
@@ -279,31 +400,5 @@ export function scanAssetDirectives(
     scanBody(text.slice(bodyStart, closeIndex), opener, names);
     i = closeIndex + 2;
   }
-  if (
-    names.image.length === 0 &&
-    names.audio.length === 0 &&
-    names.layouts.length === 0 &&
-    names.loads.length === 0 &&
-    names.writes.length === 0
-  ) {
-    return undefined;
-  }
-  const beat: SceneBeat = { address };
-  if (names.image.length > 0) {
-    beat.image = names.image;
-  }
-  if (names.writes.length > 0) {
-    beat.writes = names.writes;
-  }
-  if (names.audio.length > 0) {
-    beat.audio = names.audio;
-  }
-  if (names.layouts.length > 0) {
-    beat.layouts = names.layouts;
-  }
-  if (names.loads.length > 0) {
-    beat.loads = names.loads;
-  }
-  capture.beats.push(beat);
-  return beat;
+  return capturedBeat(names, address, capture);
 }

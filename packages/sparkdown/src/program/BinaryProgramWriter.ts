@@ -23,9 +23,9 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
+import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
-import { shorthandText, writesNothing } from "../display/displayStyle";
 import { heldObjectsOf } from "./programFlows";
 import { closureLayoutWords } from "./writtenOffsets";
 import type {
@@ -38,7 +38,6 @@ import { FACT_KIND } from "./ProgramFacts";
 import {
   AUX_MAX,
   CALL_METHOD,
-  CALL_STYLED,
   CHOICE_CONDITION,
   CHOICE_DECISION,
   CHOICE_INVISIBLE_DEFAULT,
@@ -63,13 +62,17 @@ import {
   flagsOf,
   opOf,
   operandInLayout,
+  RunKind,
+  STRING_RUNS,
 } from "./ProgramInstructions";
 import {
   anonymousSymbol,
   internBytes,
+  internDirective,
   internNumber,
   internString,
   internSymbol,
+  internTag,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
 } from "./ProgramSymbols";
@@ -185,7 +188,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _resolutions: string[] = [];
   protected _references = new Map<number, Map<string, string>>();
   protected _layout: string[] = [];
-  protected _openMarks: string[] = [];
   protected _unwritten: number[] = [];
   protected _closures: { at: number; words: number }[] = [];
   protected _firstLine = 0;
@@ -288,7 +290,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._resolutions = [];
     this._references = new Map();
     this._layout = [];
-    this._openMarks = [];
     this._unwritten = [];
     this._closures = [];
     this._firstLine = input.firstLine;
@@ -349,14 +350,8 @@ export class BinaryProgramWriter implements ProgramEmitter {
     }
     const at = this._code.length;
     this._code.push(encodeWord0(op, flags, aux), arg);
-    if (op === Op.Text || op === Op.Str) {
-      const text = this.table.strings[arg] ?? "";
-      const written = shorthandText(text, this._openMarks, this._source.length);
-      if (op === Op.Text && writesNothing(text)) {
-        this._unwritten.push(at);
-      } else {
-        this._layout.push(`${op}:${flags}:${aux}:${JSON.stringify(written)}`);
-      }
+    if (op === Op.Run && (aux === RunKind.ValueOpen || aux === RunKind.ValueClose)) {
+      this._unwritten.push(at);
     } else if (op === Op.LineStart && flags & LINE_START_CONTINUES) {
       this._unwritten.push(at);
     } else if (op === Op.MakeTable) {
@@ -366,10 +361,8 @@ export class BinaryProgramWriter implements ProgramEmitter {
       this._closures.push({ at, words: closureLayoutWords(arg) - 2 });
     } else if (op === Op.CallValue) {
       this._layout.push(`${op}:${flags & ~CALL_METHOD}:${aux}:0`);
-    } else if (op === Op.CallStd) {
-      this._layout.push(
-        `${op}:${flags & ~CALL_STYLED}:${aux}:${this.describeArg(op, arg)}`,
-      );
+    } else if (op === Op.Run) {
+      this._layout.push(`${op}:${flags}:${aux}:${this.describeRun(aux, arg)}`);
     } else {
       this._layout.push(
         `${op}:${flags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
@@ -393,7 +386,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   protected stringLayout(text: string): string {
-    return `${Op.Str}:0:0:${JSON.stringify(shorthandText(text, this._openMarks, this._source.length))}`;
+    return `${Op.Str}:0:0:${JSON.stringify(text)}`;
   }
 
   protected closureLayout(captures: number, arity: number): void {
@@ -474,6 +467,24 @@ export class BinaryProgramWriter implements ProgramEmitter {
 
   number(value: number): number {
     return internNumber(this.table, value);
+  }
+
+  tag(tag: CompiledTag): number {
+    return internTag(this.table, tag);
+  }
+
+  directive(directive: CarriedDirective): number {
+    return internDirective(this.table, directive);
+  }
+
+  protected describeRun(kind: number, arg: number): string {
+    return kind === RunKind.Tag
+      ? JSON.stringify(this.table.tags[arg])
+      : kind === RunKind.Directive
+        ? JSON.stringify(this.table.directives[arg])
+        : kind === RunKind.Raw
+          ? JSON.stringify(this.table.strings[arg])
+          : String(arg);
   }
 
   variable(name: string): number {
@@ -900,13 +911,13 @@ export class BinaryProgramWriter implements ProgramEmitter {
       if (choice.startContent.content.length > 0) {
         this.emit(Op.BeginString);
         this.emitObjects(choice.startContent.content);
-        this.emit(Op.EndString);
+        this.emit(Op.EndString, 0, 0, STRING_RUNS);
         flags |= CHOICE_START;
       }
       if (choice.choiceOnlyContent.content.length > 0) {
         this.emit(Op.BeginString);
         this.emitObjects(choice.choiceOnlyContent.content);
-        this.emit(Op.EndString);
+        this.emit(Op.EndString, 0, 0, STRING_RUNS);
         flags |= CHOICE_ONLY;
       }
       if (choice.condition) {
@@ -1568,6 +1579,14 @@ export const describeInstruction = (
     case Op.Str:
     case Op.Tag:
       return `${name} ${JSON.stringify(table.strings[arg])}`;
+    case Op.Run:
+      return aux === RunKind.Tag
+        ? `${name} tag ${JSON.stringify(table.tags[arg])}`
+        : aux === RunKind.Directive
+          ? `${name} directive ${JSON.stringify(table.directives[arg])}`
+          : aux === RunKind.Raw
+            ? `${name} raw ${JSON.stringify(table.strings[arg])}`
+            : `${name} ${aux === RunKind.ValueOpen ? "valueOpen" : "valueClose"}`;
     case Op.CallStd:
     case Op.Native:
       return `${name} ${table.strings[arg]}/${aux}${flagText}`;

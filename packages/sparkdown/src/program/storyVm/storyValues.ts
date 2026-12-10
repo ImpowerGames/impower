@@ -1,6 +1,7 @@
 import { tableFromPairs } from "../../runtime/evaluation";
 import type { InkObject } from "../../runtime/Object";
 import type { VmContext } from "../../runtime/VmContext";
+import { RunsValue } from "../../runtime/RunsValue";
 import { stdLibMarkerMapName } from "../../runtime/StdLibMarker";
 import {
   AbstractValue,
@@ -112,6 +113,9 @@ const copyOutOrUndefined = (
   const one = single(value);
   if (isStoryTable(one)) {
     return copyTable(one, within);
+  }
+  if (one instanceof RunsValue) {
+    return one.runs as unknown as Value;
   }
   return scalarOf(one);
 };

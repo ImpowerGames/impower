@@ -1,0 +1,80 @@
+import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
+import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import type { DisplayRun } from "../../../display/displayRuns";
+import type { ProgramEmitter } from "../../../program/ProgramEmitter";
+import { Op, RunKind, STRING_RUNS } from "../../../program/ProgramInstructions";
+import type { RunPiece } from "./displaySpans";
+
+export type RunMarker = Exclude<DisplayRun, { kind: "text" } | { kind: "value" }> | "valueOpen" | "valueClose";
+
+export class RunObject extends ParsedObject {
+  constructor(public readonly run: RunMarker) {
+    super();
+  }
+
+  override get typeName(): string {
+    return "Run";
+  }
+
+  protected override Prepare(): boolean {
+    return true;
+  }
+
+  public override EmitProgram(emitter: ProgramEmitter): void {
+    const run = this.run;
+    if (run === "valueOpen") {
+      emitter.emit(Op.Run, 0, RunKind.ValueOpen);
+    } else if (run === "valueClose") {
+      emitter.emit(Op.Run, 0, RunKind.ValueClose);
+    } else if (run.kind === "tag") {
+      emitter.emit(Op.Run, emitter.tag(run.tag), RunKind.Tag);
+    } else if (run.kind === "directive") {
+      emitter.emit(Op.Run, emitter.directive(run.directive), RunKind.Directive);
+    } else {
+      emitter.emit(Op.Run, emitter.string(run.text), RunKind.Raw);
+    }
+  }
+
+  public override readonly toString = (): string => "";
+}
+
+export class RunsExpression extends Expression {
+  constructor(content: ParsedObject[]) {
+    super();
+    this.AddContent(content);
+  }
+
+  override get typeName(): string {
+    return "Runs";
+  }
+
+  public override PrepareIntoContainer(): void {
+    for (const c of this.content) {
+      c.prepare();
+    }
+  }
+
+  public override EmitExpression(emitter: ProgramEmitter): void {
+    emitter.emit(Op.BeginString);
+    for (const c of this.content) {
+      if (c instanceof Text && c.isCompilerNamed) {
+        emitter.recordRead(c.text);
+      }
+      emitter.emitObject(c);
+    }
+    emitter.emit(Op.EndString, 0, 0, STRING_RUNS);
+  }
+}
+
+export function pieceObjects(pieces: readonly RunPiece[]): ParsedObject[] {
+  return pieces.flatMap((piece): ParsedObject[] => {
+    if (typeof piece === "string") return piece ? [new Text(piece)] : [];
+    if (piece.kind === "text" || piece.kind === "value") return piece.text ? [new Text(piece.text)] : [];
+    return [new RunObject(piece)];
+  });
+}
+
+export function valueObjects(obj: ParsedObject): ParsedObject[] {
+  return [new RunObject("valueOpen"), obj, new RunObject("valueClose")];
+}

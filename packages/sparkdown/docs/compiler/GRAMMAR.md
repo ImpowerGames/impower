@@ -1116,7 +1116,7 @@ The lowerers join the separate nodes (`joinSparkleContinuations` in `sparkleCont
 
 ### 11.8 Styling marks commit to a span on their line
 
-Story text's styling marks are shorthands for tags, and the grammar is their single reading: both editors colour from it and the compiler writes each span as the tag it stands for (`collectDisplaySpans`). Each mark has one style, and the number of marks in its run is the tag's strength:
+Story text's styling marks are shorthands for tags, and the grammar is their single reading: both editors colour from it and the compiler writes each span as the tag it stands for (`collectDisplayRuns`). Each mark has one style, and the number of marks in its run is the tag's strength:
 
 | Marks | Rule | Tag |
 | --- | --- | --- |

@@ -15,6 +15,8 @@ import { TextOptions } from "../types/TextOptions";
 import { markAlternativeRows } from "../utils/alternativeMarks";
 import { isHiddenIdentifier } from "../utils/isHiddenIdentifier";
 import { styleText } from "../utils/styleText";
+import { sliceRuns, styledLength, textRuns } from "../utils/styledRuns";
+import { joinRuns, plainText, type DisplayRun } from "../../../sparkdown/src/display/displayRuns";
 
 export default class ScreenplayTypesetter {
   getInfo(spans: DocumentSpan[]) {
@@ -355,7 +357,7 @@ export default class ScreenplayTypesetter {
 
   protected format(
     tag: ScreenplayTokenType,
-    text: string = "",
+    text: string | readonly DisplayRun[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
@@ -373,26 +375,25 @@ export default class ScreenplayTypesetter {
 
   protected formatLines(
     tag: ScreenplayTokenType,
-    text: string = "",
+    text: string | readonly DisplayRun[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
     at?: number[],
   ): PageLine[] {
-    let affixedText = text;
-    if (affixOptions.prefix) {
-      affixedText = affixOptions.prefix + affixedText;
-    }
-    if (affixOptions.suffix) {
-      affixedText += affixOptions.suffix;
-    }
+    const affixed = joinRuns(
+      textRuns(affixOptions.prefix ?? ""),
+      typeof text === "string" ? textRuns(text) : text,
+      textRuns(affixOptions.suffix ?? ""),
+    );
+    const affixedText = plainText(affixed);
     const pageLines: PageLine[] = [];
     let start = 0;
     for (const lineBreak of [...affixedText.matchAll(/\r\n|\r|\n/g), undefined]) {
       const end = lineBreak?.index ?? affixedText.length;
-      const textLine = affixedText.slice(start, end);
-      if (textLine) {
+      const textLine = sliceRuns(affixed, start, end);
+      if (styledLength(textLine) > 0) {
         pageLines.push(
           this.line(tag, textLine, profile, textOptions, lineOptions, at?.slice(start, end)),
         );
@@ -404,7 +405,7 @@ export default class ScreenplayTypesetter {
 
   protected line(
     tag: ScreenplayTokenType,
-    text: string = "",
+    text: readonly DisplayRun[] = [],
     profile?: PrintProfile,
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
@@ -421,7 +422,7 @@ export default class ScreenplayTypesetter {
 
   protected style(
     tag: ScreenplayTokenType,
-    text: string | undefined,
+    text: string | readonly DisplayRun[] | undefined,
     textOptions: TextOptions = {},
     profile?: PrintProfile,
     at?: number[],
@@ -429,7 +430,8 @@ export default class ScreenplayTypesetter {
     if (text == null) {
       return [];
     }
-    if (!text) {
+    const runs = typeof text === "string" ? textRuns(text) : text;
+    if (styledLength(runs) === 0) {
       return [{ text: "" }];
     }
     const defaultTextSettings: TextOptions = {};
@@ -443,7 +445,7 @@ export default class ScreenplayTypesetter {
     if (settings?.align) {
       defaultTextSettings.align = settings?.align;
     }
-    return styleText(text, { ...defaultTextSettings, ...textOptions }, at);
+    return styleText(runs, { ...defaultTextSettings, ...textOptions }, at);
   }
 
   protected consolidateContent(content: FormattedText[] | undefined) {

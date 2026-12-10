@@ -3,8 +3,8 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives } from "../compiler/utils/scanAssetDirectives";
-import { CALL_TUNNEL, Op, flagsOf, opOf } from "./ProgramInstructions";
+import { scanAssetDirectives, scanCarriedDirective } from "../compiler/utils/scanAssetDirectives";
+import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
 import {
@@ -41,6 +41,7 @@ export const captureProgramAssets = (
   const captures = new Map<string, SceneAssetCapture>();
   const strings = root.table.strings;
   const symbols = root.table.symbols;
+  const directives = root.table.directives;
   const flowOfName = (name: string | undefined): string | undefined => {
     if (name === undefined) {
       return undefined;
@@ -48,6 +49,18 @@ export const captureProgramAssets = (
     return name.split(".")[0] || undefined;
   };
   const scopes: [number, number][] = [];
+  const placeBeat = (capture: SceneAssetCapture, address: number, scanned: SceneBeat | undefined) => {
+    if (!scanned) return;
+    if (scopes.length > 0) {
+      scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
+    }
+    const index = capture.beats.indexOf(scanned);
+    const before = capture.beats[index - 1];
+    if (before?.address === address) {
+      capture.beats.splice(index, 1);
+      mergeBeat(before, scanned);
+    }
+  };
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
     const words = codeWords(chunk);
@@ -75,20 +88,19 @@ export const captureProgramAssets = (
         case Op.EnterBlock:
           visitBody(arg);
           break;
-        case Op.Str:
-        case Op.Text: {
+        case Op.Str: {
           const text = strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            const before = capture.beats.at(-1);
-            const scanned = scanAssetDirectives(text, address, capture);
-            if (scanned && scopes.length > 0) {
-              scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
-            }
-            if (scanned && before?.address === address) {
-              capture.beats.pop();
-              mergeBeat(before, scanned);
-            }
+            placeBeat(capture, address, scanAssetDirectives(text, address, capture));
+          }
+          break;
+        }
+        case Op.Run: {
+          const directive = auxOf(word0) === RunKind.Directive ? directives[arg] : undefined;
+          if (directive) {
+            const address = addressOf(id, beat >= 0 ? beat : offset);
+            placeBeat(capture, address, scanCarriedDirective(directive, address, capture));
           }
           break;
         }

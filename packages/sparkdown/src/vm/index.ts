@@ -1,4 +1,5 @@
 export type * from "./Diagnostic";
+export type * from "./DisplayRun";
 export type * from "./Failed";
 export type * from "./Host";
 export type * from "./Value";

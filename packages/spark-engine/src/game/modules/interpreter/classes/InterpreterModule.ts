@@ -1,26 +1,22 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
 import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import {
-  SCAN_CLOSE,
-  SCAN_OPEN,
-  SPAN_CLOSE,
-  isStyleCode,
-  readSpanOpen,
-  readTagCode,
-  scanned,
-  stripStyleCodes,
-  stripTagCodes,
-  trimStyled,
-} from "@impower/sparkdown/src/display/displayStyle";
-import {
-  EFFECT_TAGS,
-  LOOK_TAGS,
-  readStoryTag,
-  readTextCommandAt,
-  storyTagLevel,
-} from "@impower/sparkdown/src/display/storyTags";
+  carryDirective,
+  compileTag,
+  isTextRun,
+  plainText as runsText,
+  sameRuns,
+  splitRunLines,
+  trimRuns,
+  withoutDirectives,
+  type CarriedDirective,
+  type CompiledTag,
+  type DisplayCue,
+  type DisplayRun,
+} from "@impower/sparkdown/src/display/displayRuns";
+import { EFFECT_TAGS, LOOK_TAGS, readTextCommandAt } from "@impower/sparkdown/src/display/storyTags";
 import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
-import { FLAG_TAGS, VALUE_TAGS, mergeStyles } from "../../ui/utils/parseRichText";
+import { mergeStyles } from "../../ui/utils/parseRichText";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { Module } from "../../../core/classes/Module";
 import type {
@@ -38,8 +34,6 @@ import type {
 } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
-import { getNumberValue } from "../../../core/utils/getNumberValue";
-import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
@@ -49,17 +43,9 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { stressPhrases } from "../utils/stressPhrases";
 import { Matcher } from "./helpers/Matcher";
-import {
-  directiveKind,
-  directiveOwners,
-  parseDirectiveClauses,
-  readDirective,
-  type DirectiveClause,
-  type DirectiveKind,
-} from "@impower/sparkdown/src/compiler/utils/readDirective";
+import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { ownList } from "../../../core/utils/ownEntry";
-import { cueVariant, readCue } from "@impower/sparkdown/src/compiler/utils/readCue";
 import {
   type CharacterNames,
   characterNames,
@@ -72,13 +58,12 @@ export interface InterpreterConfig {}
 export interface InterpreterState {
   buffer?: Instructions[];
   box?: ShownBox;
-  routing?: { target: string; character?: string; group?: string };
+  routing?: { target: string; cue?: DisplayCue; group?: string };
 }
 
 export interface Cue {
-  name: string;
-  directives?: string;
-  parenthetical: string;
+  name: DisplayRun[];
+  parenthetical: DisplayRun[];
   variant?: string;
   character?: string;
 }
@@ -93,14 +78,20 @@ export interface InterpreterMessageMap extends Record<string, any> {}
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
 
-const lookStyle = (name: string, argument = ""): Record<string, string> =>
-  name === "alpha"
-    ? { filter: `opacity(${VALUE_TAGS["alpha"]!(argument)["opacity"]})` }
-    : name === "sub" || name === "sup"
-      ? { "vertical-align": name === "sub" ? "sub" : "super" }
-      : (VALUE_TAGS[name]?.(argument) ?? FLAG_TAGS[name] ?? {});
-
 const SCANNED_MARKS: readonly string[] = ["^", "*", "_", "~~", "::"];
+
+type Cell =
+  | { kind: "char"; char: string; raw: boolean; value: boolean }
+  | { kind: "tag"; tag: CompiledTag }
+  | { kind: "directive"; directive: CarriedDirective }
+  | { kind: "valueOpen" }
+  | { kind: "valueClose" };
+
+const withoutCueDirectives = (cue: Cue): Cue => ({
+  ...cue,
+  name: withoutDirectives(cue.name),
+  parenthetical: withoutDirectives(cue.parenthetical),
+});
 
 interface ActiveLook {
   name: string;
@@ -139,8 +130,6 @@ export class InterpreterModule extends Module<
     /^([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)([ \t]*)([(][^()]*?[)])([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)$/;
 
   WHITESPACE_REGEX = /[ \t\r\n]+/;
-
-  ASSET_LINE_REGEX = /^[ \t]*(?:(?:\[\[.*?\]\]|\(\(.*?\)\))[ \t]*)+$/;
 
   protected _targetPrefixMap: Record<string, string> = {};
 
@@ -329,21 +318,14 @@ export class InterpreterModule extends Module<
     return beat;
   }
 
-  protected resolveCue(characterDeclaration: string): Cue {
-    const cue = readCue(characterDeclaration);
-    const characterNameMatch = cue.name.text;
-
+  protected resolveCue(written: DisplayCue): Cue {
     const characterMap = this.context?.["character"] as any;
     const ownCharacter = (key: string) =>
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const spellings = cueNameSpellings(characterNameMatch);
-    const character = cueCharacter(
-      this.context,
-      this._characterNames,
-      characterDeclaration,
-    );
+    const spellings = cueNameSpellings(written.name);
+    const character = cueCharacter(this.context, this._characterNames, written);
     const characterObj = character ? ownCharacter(character) : undefined;
     const namedByAlias =
       characterObj &&
@@ -351,46 +333,54 @@ export class InterpreterModule extends Module<
         (spelling) =>
           spelling === characterObj.$name || spelling === characterObj.name,
       );
-    const characterName =
-      !cue.speaker &&
+    const name: DisplayRun[] =
+      !written.speaker &&
       !namedByAlias &&
       typeof characterObj?.name === "string" &&
       characterObj.name &&
       !spellings.includes(characterObj.name)
-        ? scanned(characterObj.name)
-        : characterNameMatch;
-    const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
+        ? [
+            ...written.name.filter((run) => run.kind === "directive"),
+            { kind: "value", text: characterObj.name },
+          ]
+        : [...written.name];
     return {
-      name: characterName,
-      ...(cue.directives
-        ? {
-            directives: characterDeclaration.slice(
-              cue.directives.from,
-              cue.name.from,
-            ),
-          }
-        : {}),
-      parenthetical: cue.parenthetical?.text ?? "",
-      ...(variant ? { variant } : {}),
+      name,
+      parenthetical: [...(written.parenthetical ?? [])],
+      ...(written.variant ? { variant: written.variant } : {}),
       character: characterObj?.$name,
     };
   }
 
+  protected parentheticalText(line: readonly DisplayRun[]): string | undefined {
+    if (!line.every((run) => run.kind === "text" || run.kind === "tag")) return undefined;
+    return this.PARENTHETICAL_REGEX.exec(runsText(line))?.[4];
+  }
+
   protected liftParenthetical(
-    content: string,
-  ): { parenthetical: string; rest: string } | null {
-    const lines = content.split("\n");
+    content: readonly DisplayRun[],
+  ): { parenthetical: DisplayRun[]; rest: DisplayRun[] } | null {
+    const lines = splitRunLines(content);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]!;
-      if (!stripStyleCodes(line).trim() || this.ASSET_LINE_REGEX.test(line)) {
+      const blank = !runsText(line).trim();
+      const assetsOnly = line.every(
+        (run) => run.kind === "directive" || (isTextRun(run) && !run.text.trim()),
+      );
+      if ((blank && !line.some((run) => run.kind === "directive")) || (assetsOnly && line.length > 0)) {
         continue;
       }
-      const match = stripTagCodes(line).match(this.PARENTHETICAL_REGEX);
-      if (!match) {
+      const parenthetical = this.parentheticalText(line);
+      if (parenthetical === undefined) {
         return null;
       }
       lines.splice(i, 1);
-      return { parenthetical: match[4] || "", rest: lines.join("\n") };
+      return {
+        parenthetical: parenthetical ? [{ kind: "text", text: parenthetical }] : [],
+        rest: lines.flatMap((rest, index) =>
+          index === 0 ? rest : [{ kind: "text" as const, text: "\n" }, ...rest],
+        ),
+      };
     }
     return null;
   }
@@ -406,10 +396,10 @@ export class InterpreterModule extends Module<
     } else {
       delete beat.kind;
     }
-    if (cue?.name || cue?.character) {
+    if (cue?.name.length || cue?.character) {
       beat.speaker = {
-        name: stripStyleCodes(cue.name),
-        parenthetical: stripStyleCodes(cue.parenthetical),
+        name: runsText(cue.name),
+        parenthetical: runsText(cue.parenthetical),
       };
       if (cue.character) beat.speaker.character = cue.character;
     } else {
@@ -429,9 +419,9 @@ export class InterpreterModule extends Module<
 
   protected appendBeat(
     target: string,
-    characterDeclaration: string | undefined,
-    content: string,
-    choices: string[],
+    written: DisplayCue | undefined,
+    content: DisplayRun[],
+    choices: readonly (readonly DisplayRun[])[],
     pause = false,
     extend?: { spaces: string },
     source?: ScriptLocation,
@@ -441,14 +431,12 @@ export class InterpreterModule extends Module<
     this._state.buffer ??= [];
     const defaultTarget = this._targetPrefixMap?.[""] || "";
     const box = this._state.box;
-    const ownCue = characterDeclaration
-      ? this.resolveCue(characterDeclaration)
-      : undefined;
-    const speaks = Boolean(ownCue?.name || ownCue?.character);
-    const directives = (ownsDirectives && ownCue?.directives) || "";
+    const resolved = written ? this.resolveCue(written) : undefined;
+    const ownCue = resolved && !ownsDirectives ? withoutCueDirectives(resolved) : resolved;
+    const speaks = Boolean(ownCue?.name.length || ownCue?.character);
     let boxContent = content;
     let boxCue = box?.cue;
-    let lifted: { parenthetical: string; rest: string } | null = null;
+    let lifted: { parenthetical: DisplayRun[]; rest: DisplayRun[] } | null = null;
     if (box?.cue) {
       lifted = this.liftParenthetical(content);
       if (lifted) boxContent = lifted.rest;
@@ -456,14 +444,17 @@ export class InterpreterModule extends Module<
         name: speaks ? ownCue!.name : box.cue.name,
         variant: speaks ? ownCue!.variant : box.cue.variant,
         character: speaks ? ownCue!.character : box.cue.character,
-        parenthetical:
-          ownCue?.parenthetical || lifted?.parenthetical || box.cue.parenthetical,
+        parenthetical: ownCue?.parenthetical.length
+          ? ownCue.parenthetical
+          : lifted?.parenthetical.length
+            ? lifted.parenthetical
+            : box.cue.parenthetical,
       };
     }
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? boxCue : ownCue;
     const boxInstructions =
-      box && (boxContent || pause || lifted)
+      box && (boxContent.length > 0 || pause || lifted)
         ? this.parse(boxContent, boxTarget, {
             character: typedBy?.character,
             variant: typedBy?.variant,
@@ -486,14 +477,14 @@ export class InterpreterModule extends Module<
     if (cue) {
       options.character = cue.character;
       options.variant = cue.variant;
-      if (directives || cue.name) {
+      if (cue.name.length > 0) {
         characterNameInstructions = this.parse(
-          directives + cue.name,
+          cue.name,
           "character_name",
           options,
         );
       }
-      if (cue.parenthetical) {
+      if (cue.parenthetical.length > 0) {
         characterParentheticalInstructions = this.parse(
           cue.parenthetical,
           "character_parenthetical",
@@ -501,7 +492,7 @@ export class InterpreterModule extends Module<
         );
       }
     }
-    if (content || pause) {
+    if (content.length > 0 || pause) {
       const contentInstructions =
         boxInstructions ??
         this.parse(content, textTarget, { ...options, spoken: true });
@@ -520,13 +511,14 @@ export class InterpreterModule extends Module<
         const extended: Record<string, number> = {
           [textTarget]: box.text.length,
         };
-        if (cue?.name && cue.name === box.cue?.name) {
+        if (cue?.name.length && box.cue && sameRuns(cue.name, box.cue.name)) {
           extended["character_name"] =
             characterNameInstructions?.text?.["character_name"]?.length ?? 0;
         }
         if (
-          cue?.parenthetical &&
-          cue.parenthetical === box.cue?.parenthetical
+          cue?.parenthetical.length &&
+          box.cue &&
+          sameRuns(cue.parenthetical, box.cue.parenthetical)
         ) {
           extended["character_parenthetical"] =
             characterParentheticalInstructions?.text?.[
@@ -608,7 +600,7 @@ export class InterpreterModule extends Module<
           shown.push({ control: "show", text: space });
         }
         this._state.box = { target: textTarget, text: shown };
-        if (cue) this._state.box.cue = cue;
+        if (cue) this._state.box.cue = withoutCueDirectives(cue);
       } else if (contentInstructions.text) {
         delete this._state.box;
       }
@@ -641,28 +633,32 @@ export class InterpreterModule extends Module<
 
   queue(
     tables: readonly Value[],
-    choices: string[],
-    content: string,
+    choices: readonly (readonly DisplayRun[])[],
+    content: readonly DisplayRun[],
     source?: ScriptLocation,
   ): void {
     const read = (table: Value | undefined, key: string): unknown =>
       table !== null && typeof table === "object" && !Array.isArray(table)
         ? (table as ValueMap)[key]
         : undefined;
+    const tableRuns = (table: Value | undefined): readonly DisplayRun[] => {
+      const text = read(table, "text");
+      return Array.isArray(text)
+        ? (text as readonly DisplayRun[])
+        : typeof text === "string" && text
+          ? [{ kind: "value", text }]
+          : [];
+    };
     if (tables.some((table) => typeof read(table, "load") === "string")) {
-      const tableText = (table: Value) => {
-        const text = read(table, "text");
-        return typeof text === "string" ? text : "";
-      };
       this._state.buffer ??= [];
       let before: Value[] = [];
       let load: string | null = null;
       const flush = () => {
-        const text = before.map(tableText).join("");
+        const runs = before.flatMap((table) => tableRuns(table));
         if (load === null) {
-          if (before.length > 0) this.queue(before, [], text, source);
+          if (before.length > 0) this.queue(before, [], runs, source);
         } else {
-          const loadInstructions: LoadInstruction[] = stripStyleCodes(`${load}${text}`)
+          const loadInstructions: LoadInstruction[] = `${load}${runsText(runs)}`
             .split(this.WHITESPACE_REGEX)
             .filter(Boolean)
             .map((name) => ({ name }));
@@ -681,7 +677,7 @@ export class InterpreterModule extends Module<
       }
       flush();
       if (choices.length > 0) {
-        this.appendBeat("", undefined, "", choices, false, undefined, source);
+        this.appendBeat("", undefined, [], choices, false, undefined, source);
       }
       return;
     }
@@ -707,15 +703,15 @@ export class InterpreterModule extends Module<
       inheritGroup != null &&
       remembered?.group === inheritGroup &&
       remembered.target !== "";
-    let routing: { target: string; character?: string } = { target: "" };
+    let routing: { target: string; cue?: DisplayCue } = { target: "" };
     if (inherits) {
       routing = { target: remembered!.target };
-      if (remembered!.character) routing.character = remembered!.character;
+      if (remembered!.cue) routing.cue = remembered!.cue;
     } else if (routed) {
-      const characterRaw = read(routed, "character");
+      const cue = read(routed, "cue");
       routing = { target: read(routed, "target") as string };
-      if (typeof characterRaw === "string" && characterRaw) {
-        routing.character = characterRaw;
+      if (cue !== null && typeof cue === "object" && Array.isArray((cue as DisplayCue).name)) {
+        routing.cue = cue as DisplayCue;
       }
     }
     if (tables.length > 0) {
@@ -724,20 +720,14 @@ export class InterpreterModule extends Module<
     const ownsDirectives =
       read(routed, "inherit") !== true && read(routed, "repeats") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
-    const extendText = read(extending, "text");
     this.appendBeat(
       routing.target,
-      routing.character,
-      content,
+      routing.cue,
+      [...content],
       choices,
       pause,
       extending
-        ? {
-            spaces:
-              typeof extendText === "string"
-                ? (/[ \t]*$/.exec(extendText)?.[0] ?? "")
-                : "",
-          }
+        ? { spaces: /[ \t]*$/.exec(runsText(tableRuns(extending)))?.[0] ?? "" }
         : undefined,
       source,
       onward,
@@ -859,11 +849,26 @@ export class InterpreterModule extends Module<
     return getSynthEnvelopeDuration(synth?.envelope);
   }
 
-  protected createImageChunk(imageTagContent: string): Chunk {
+  protected directiveChunk(directive: CarriedDirective): Chunk {
+    switch (directive.kind) {
+      case "load":
+        return this.createAssetChunk(directive, "load", "load", "");
+      case "layout":
+        return this.createLayoutChunk(directive);
+      case "cutscene":
+        return this.createCutsceneChunk(directive);
+      case "audio":
+        return this.createAudioChunk(directive);
+      default:
+        return this.createImageChunk(directive);
+    }
+  }
+
+  protected createImageChunk(directive: CarriedDirective): Chunk {
     const defaultLayer =
       this.context?.config?.interpreter?.fallbacks?.layer;
     const imageChunk = this.createAssetChunk(
-      imageTagContent,
+      directive,
       "image",
       "show",
       defaultLayer,
@@ -874,41 +879,15 @@ export class InterpreterModule extends Module<
     return imageChunk;
   }
 
-  protected createLayoutChunk(layoutTagContent: string): Chunk {
-    const verb = layoutTagContent.replaceAll("\t", " ").trim().split(" ")[0];
-    const layoutChunk =
-      verb === LayoutVerb.navigate
-        ? this.createNavigateChunk(layoutTagContent)
-        : this.createAssetChunk(
-            layoutTagContent,
-            "layout",
-            LayoutVerb.open,
-            "",
-          );
+  protected createLayoutChunk(directive: CarriedDirective): Chunk {
+    const layoutChunk = this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
     this.applyScreenWaitDuration(layoutChunk);
     return layoutChunk;
   }
 
-  protected createNavigateChunk(navigateTagContent: string): Chunk {
-    const reading = readDirective("image", navigateTagContent, "layout");
-    return {
-      tag: "layout",
-      control: LayoutVerb.navigate,
-      target: reading.target?.text ?? "",
-      assets: reading.destination ? [reading.destination.text] : [],
-      ...this.assetClauses("layout", reading.clauses),
-      duration: 0,
-      speed: 1,
-    };
-  }
-
-  protected createLoadChunk(loadTagContent: string): Chunk {
-    return this.createAssetChunk(loadTagContent, "load", "load", "");
-  }
-
-  protected createCutsceneChunk(cutsceneTagContent: string): Chunk {
+  protected createCutsceneChunk(directive: CarriedDirective): Chunk {
     const cutsceneChunk = this.createAssetChunk(
-      cutsceneTagContent,
+      directive,
       "cutscene",
       "play",
       "",
@@ -952,11 +931,11 @@ export class InterpreterModule extends Module<
     return Math.max(travel, pictureLineEnd(this.context as unknown as AnimationContext, instruction));
   }
 
-  protected createAudioChunk(audioTagContent: string): Chunk {
+  protected createAudioChunk(directive: CarriedDirective): Chunk {
     const defaultChannel =
       this.context?.config?.interpreter?.fallbacks?.channel;
     const audioChunk = this.createAssetChunk(
-      audioTagContent,
+      directive,
       "audio",
       "play",
       defaultChannel,
@@ -977,63 +956,23 @@ export class InterpreterModule extends Module<
   }
 
   protected createAssetChunk(
-    assetTagContent: string,
+    directive: CarriedDirective,
     tag: string,
     defaultControl: string,
     defaultTarget: string | undefined,
   ): Chunk {
-    const kind = tag as DirectiveKind;
-    const reading = readDirective(kind === "audio" ? "audio" : "image", assetTagContent, kind);
-    const { clauses, ...owned } = this.assetClauses(kind, reading.clauses);
-    const framing = kind === "image" ? reading.clauses.findLast((clause) => clause.word.text === "to") : undefined;
-    if (framing) {
-      clauses["to"] = framing.value?.text;
-    }
     return {
       tag,
-      control: reading.control?.text ?? defaultControl,
-      target: reading.target?.text ?? defaultTarget,
-      assets: reading.names.map((name) => name.text),
-      clauses,
-      ...owned,
+      control: directive.control ?? defaultControl,
+      target: directive.target ?? defaultTarget,
+      assets: [...directive.assets],
+      clauses: { ...directive.clauses },
+      ...(directive.with
+        ? { with: directive.with.map((entry) => ({ name: entry.name, ...entry.clauses })) }
+        : {}),
       duration: 0,
       speed: 1,
     };
-  }
-
-  protected assetClauses(
-    kind: DirectiveKind,
-    parsed: readonly DirectiveClause<{ text: string }>[],
-  ): { clauses: Record<string, unknown>; with?: WithInstruction[] } {
-    const owners = directiveOwners(kind, parsed);
-    const entries = owners.withs.flatMap((entry): WithInstruction[] =>
-      entry.name
-        ? [{ name: entry.name.text, ...this.assetClauseValues(entry.clauses) }]
-        : [],
-    );
-    return {
-      clauses: this.assetClauseValues(owners.line),
-      ...(entries.length > 0 ? { with: entries } : {}),
-    };
-  }
-
-  protected parseAssetClauses(args: string[]): Record<string, unknown> {
-    return this.assetClauseValues(parseDirectiveClauses(args.map((text) => ({ text }))));
-  }
-
-  protected assetClauseValues(parsed: readonly DirectiveClause<{ text: string }>[]): Record<string, unknown> {
-    const clauses: Record<string, unknown> = {};
-    for (const { word, takesValue, value } of parsed) {
-      const key = word.text;
-      clauses[key] = !takesValue
-        ? true
-        : key === "after" || key === "over"
-          ? getTimeValue(value?.text)
-          : key === "to"
-            ? getNumberValue(value?.text)
-            : value?.text;
-    }
-    return clauses;
   }
 
   protected timedEntries(
@@ -1058,7 +997,7 @@ export class InterpreterModule extends Module<
     }
   }
 
-  plainText(content: string): string {
+  plainText(content: readonly DisplayRun[]): string {
     const target = "plain";
     const instructions = this.parse(content, target, { choice: true });
     return (instructions.text?.[target] ?? [])
@@ -1066,8 +1005,31 @@ export class InterpreterModule extends Module<
       .join("");
   }
 
+  protected cellsOf(line: readonly DisplayRun[]): Cell[] {
+    const cells: Cell[] = [];
+    const chars = (text: string, raw: boolean, value: boolean) => {
+      for (const char of text.match(this.CHAR_REGEX) ?? []) {
+        cells.push({ kind: "char", char, raw, value });
+      }
+    };
+    for (const run of line) {
+      if (run.kind === "tag") {
+        cells.push({ kind: "tag", tag: run.tag });
+      } else if (run.kind === "directive") {
+        cells.push({ kind: "directive", directive: run.directive });
+      } else if (run.kind === "value") {
+        cells.push({ kind: "valueOpen" });
+        chars(run.text, false, true);
+        cells.push({ kind: "valueClose" });
+      } else {
+        chars(run.text, run.kind === "raw", false);
+      }
+    }
+    return cells;
+  }
+
   parse(
-    content: string,
+    content: readonly DisplayRun[],
     target: string,
     options?: InstructionOptions,
   ): Instructions {
@@ -1089,9 +1051,6 @@ export class InterpreterModule extends Module<
     let currChunk: Chunk | undefined = undefined;
 
     const activeMarks: string[] = [];
-    const spanMarks: string[] = [];
-    let scanDepth = 0;
-    let spanRaw = false;
     let alignModifier = "";
     let speedModifier = 1;
     let pitchModifier: number | undefined = undefined;
@@ -1125,7 +1084,7 @@ export class InterpreterModule extends Module<
       escaped = false;
     };
 
-    const processLine = (textLine: string, textTarget: string) => {
+    const processLine = (textLine: readonly DisplayRun[], textTarget: string) => {
       const linePhrases: Phrase[] = [];
 
       const typewriter = this.typewriterFor(textTarget, options);
@@ -1159,9 +1118,8 @@ export class InterpreterModule extends Module<
       const lookOf = () =>
         looks.length ? mergeStyles(looks.map((entry) => entry.style)) : undefined;
 
-      const actOnTag = (content: string) => {
-        const tag = readStoryTag(content);
-        if (!tag.known) return;
+      const actOnTag = (tag: CompiledTag | undefined) => {
+        if (!tag) return;
         if (tag.closes) {
           const index = looks.findLastIndex((entry) => entry.name === tag.name);
           if (index >= 0) {
@@ -1175,19 +1133,19 @@ export class InterpreterModule extends Module<
         } else if (EFFECT_TAGS.includes(tag.name)) {
           effects.push({
             name: tag.name,
-            level: storyTagLevel(tag)?.level ?? 1,
+            level: tag.level ?? 1,
             letters: 0,
           });
         } else if (tag.name === "speed") {
-          speedModifier = getNumberValue(tag.argument, 1);
+          speedModifier = tag.value ?? 1;
         } else if (tag.name === "pitch" || tag.name === "p") {
-          pitchModifier = getNumberValue(tag.argument, 0);
+          pitchModifier = tag.value ?? 0;
         } else if (tag.name === "wait" || tag.name === "w") {
           const waitChunk: Chunk = {
-            duration: getNumberValue(tag.argument, 0),
+            duration: tag.value ?? 0,
             speed: 1,
           };
-          if (!tag.argument) {
+          if (tag.value === undefined) {
             waitChunk.text = "";
           }
           const phrase = { target: textTarget, chunks: [waitChunk] };
@@ -1216,11 +1174,10 @@ export class InterpreterModule extends Module<
           }
           currChunk = undefined;
         } else if (LOOK_TAGS.includes(tag.name)) {
-          const level = storyTagLevel(tag)?.level;
           looks.push({
             name: tag.name,
-            style: lookStyle(tag.name, level === undefined ? tag.argument : ""),
-            ...(level !== undefined ? { level } : {}),
+            style: { ...tag.look },
+            ...(tag.level !== undefined ? { level: tag.level } : {}),
           });
           look = lookOf();
         }
@@ -1230,160 +1187,113 @@ export class InterpreterModule extends Module<
         const tags = markTags(mark);
         if (!tags) return;
         activeMarks.push(mark);
-        actOnTag(tags.open);
+        actOnTag(compileTag(tags.open));
       };
 
       const closeMarks = (count: number) => {
         for (let n = 0; n < count; n += 1) {
           const mark = activeMarks.pop();
           const tags = mark ? markTags(mark) : undefined;
-          if (tags) actOnTag(tags.close);
+          if (tags) actOnTag(compileTag(tags.close));
         }
       };
 
-      const chars = textLine.match(this.CHAR_REGEX);
-      if (chars) {
-        for (let i = 0; i < chars.length; ) {
+      const playDirective = (directive: CarriedDirective) => {
+        const directiveChunk = this.directiveChunk(directive);
+        const phrase = {
+          target: directiveChunk.target,
+          chunks: [directiveChunk],
+        };
+        linePhrases.push(phrase);
+        allPhrases.push(phrase);
+        startNewPhrase();
+      };
+
+      const cells = this.cellsOf(textLine);
+      const chars = cells.map((cell) => (cell.kind === "char" ? cell.char : ""));
+      const valueText = (from: number): string => {
+        let text = "";
+        for (let at = from; at < cells.length; at += 1) {
+          const cell = cells[at]!;
+          if (cell.kind !== "char" || !cell.value) break;
+          text += cell.char;
+        }
+        return text;
+      };
+      {
+        for (let i = 0; i < cells.length; ) {
+          const cell = cells[i]!;
           const char = chars[i] ?? "";
           const nextChar = chars[i + 1] ?? "";
-          const tagCode = readTagCode(chars, i);
-          if (tagCode) {
-            i = tagCode.next;
-            actOnTag(tagCode.content);
+          if (cell.kind === "tag") {
+            i += 1;
+            actOnTag(cell.tag);
             continue;
           }
-          if (isStyleCode(char)) {
-            const opened = readSpanOpen(chars, i);
-            i = opened ? opened.next : i + 1;
-            if (char === SCAN_OPEN || char === SCAN_CLOSE) {
-              scanDepth = Math.max(0, scanDepth + (char === SCAN_OPEN ? 1 : -1));
-              closeMarks(activeMarks.length);
-              raw = false;
-              escaped = false;
-            } else if (opened) {
-              spanMarks.push(opened.mark);
-            } else if (char === SPAN_CLOSE) {
-              spanMarks.pop();
+          if (cell.kind === "directive") {
+            i += 1;
+            playDirective(cell.directive);
+            while (i < chars.length && this.isSpace(chars[i])) {
+              i += 1;
             }
-            spanRaw = spanMarks.some((m) => m.startsWith("`"));
             continue;
           }
-          const scanning = scanDepth > 0;
-          if (!escaped) {
-            if (scanning && char === "`") {
+          if (cell.kind === "valueOpen" || cell.kind === "valueClose") {
+            i += 1;
+            closeMarks(activeMarks.length);
+            raw = false;
+            escaped = false;
+            continue;
+          }
+          const scanning = cell.value;
+          if (scanning && !escaped) {
+            if (char === "`") {
               i += 1;
               raw = !raw;
               continue;
             }
-            if (!raw && !spanRaw) {
+            if (!raw) {
               if (char === "\\") {
                 i += 1;
                 escaped = true;
                 continue;
               }
-              if (char === "[" && nextChar === "[") {
-                let imageTagContent = "";
-                let closed = false;
-                const startIndex = i;
-                i += 2;
-                while (i < chars.length) {
-                  if (chars[i] === "]" && chars[i + 1] === "]") {
-                    closed = true;
-                    const kind = directiveKind("image", imageTagContent);
-                    const directiveChunk =
-                      kind === "load"
-                        ? this.createLoadChunk(imageTagContent)
-                        : kind === "layout"
-                          ? this.createLayoutChunk(imageTagContent)
-                          : kind === "cutscene"
-                            ? this.createCutsceneChunk(imageTagContent)
-                            : this.createImageChunk(imageTagContent);
-                    const phrase = {
-                      target: directiveChunk.target,
-                      chunks: [directiveChunk],
-                    };
-                    linePhrases.push(phrase);
-                    allPhrases.push(phrase);
-                    startNewPhrase();
-                    i += 2;
-                    while (i < chars.length) {
-                      if (!this.isSpace(chars[i])) {
-                        break;
-                      }
-                      i += 1;
-                    }
-                    break;
+              const bracket =
+                char === "[" && nextChar === "["
+                  ? ("image" as const)
+                  : char === "(" && nextChar === "("
+                    ? ("audio" as const)
+                    : undefined;
+              if (bracket) {
+                const body = valueText(i + 2);
+                const close = body.indexOf(bracket === "image" ? "]]" : "))");
+                if (close >= 0) {
+                  playDirective(carryDirective(readDirective(bracket, body.slice(0, close))));
+                  for (let read = 0; read < close + 4; i += 1) {
+                    read += chars[i]!.length;
                   }
-                  imageTagContent += chars[i];
-                  i += 1;
+                  while (i < chars.length && this.isSpace(chars[i])) {
+                    i += 1;
+                  }
+                  continue;
                 }
-                if (!closed) {
-                  i = startIndex;
-                  escaped = true;
-                }
+                escaped = true;
                 continue;
               }
-              if (char === "(" && nextChar === "(") {
-                let audioTagContent = "";
-                let closed = false;
-                const startIndex = i;
-                i += 2;
-                while (i < chars.length) {
-                  if (chars[i] === ")" && chars[i + 1] === ")") {
-                    closed = true;
-                    const audioChunk = this.createAudioChunk(audioTagContent);
-                    const phrase = {
-                      target: audioChunk.target,
-                      chunks: [audioChunk],
-                    };
-                    linePhrases.push(phrase);
-                    allPhrases.push(phrase);
-                    startNewPhrase();
-                    i += 2;
-                    while (i < chars.length) {
-                      if (!this.isSpace(chars[i])) {
-                        break;
-                      }
-                      i += 1;
-                    }
-                    break;
-                  }
-                  audioTagContent += chars[i];
-                  i += 1;
-                }
-                if (!closed) {
-                  i = startIndex;
-                  escaped = true;
-                }
-                continue;
-              }
-              if (scanning && char === "<") {
-                let valueEnd = i;
-                while (
-                  valueEnd < chars.length &&
-                  chars[valueEnd] !== SCAN_OPEN &&
-                  chars[valueEnd] !== SCAN_CLOSE
-                ) {
-                  valueEnd += 1;
-                }
-                const tag = readTextCommandAt(
-                  chars.slice(i, valueEnd).join(""),
-                  0,
-                );
+              if (char === "<") {
+                const tag = readTextCommandAt(valueText(i), 0);
                 if (tag) {
                   for (let read = 0; read < tag.next; i += 1) {
                     read += chars[i]!.length;
                   }
-                  actOnTag(tag.content);
+                  actOnTag(compileTag(tag.content));
                   continue;
                 }
               }
-              const styleMarker = scanning
-                ? this.MARKERS.find(
-                    (marker) =>
-                      marker === chars.slice(i, i + marker.length).join(""),
-                  )
-                : undefined;
+              const styleMarker = this.MARKERS.find(
+                (marker) =>
+                  marker === chars.slice(i, i + marker.length).join(""),
+              );
               if (styleMarker) {
                 let currentMarker = "";
                 const startIndex = i;
@@ -1413,6 +1323,7 @@ export class InterpreterModule extends Module<
               }
             }
           }
+          const spanRaw = cell.kind === "char" && cell.raw;
           escaped = false;
 
           if (hidden) {
@@ -1588,11 +1499,11 @@ export class InterpreterModule extends Module<
       return linePhrases;
     };
 
-    const lines = trimStyled(content ?? "").split("\n");
+    const lines = splitRunLines(trimRuns(content ?? []));
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimStyled(lines[l]!, { end: false });
+      const line = trimRuns(lines[l]!, { end: false });
       resetTags();
-      if (stripTagCodes(line).match(this.PARENTHETICAL_REGEX)) {
+      if (this.parentheticalText(line) !== undefined) {
         alignModifier = "center";
         speedModifier = 0;
         processLine(line, textTarget);
@@ -1600,7 +1511,7 @@ export class InterpreterModule extends Module<
       }
       const linePhrases = processLine(line, textTarget);
       if (l < lines.length - 1) {
-        if (line) {
+        if (line.length > 0) {
           const lastTextPhrase = linePhrases.findLast((p) => p.text);
           if (lastTextPhrase) {
             lastTextPhrase.text += "\n";

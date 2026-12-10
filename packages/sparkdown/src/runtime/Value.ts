@@ -522,6 +522,7 @@ export enum ValueType {
   Object = 6,
   Null = 7,
   Multi = 8,
+  Runs = 9,
 }
 
 export function isLuauTruthy(obj: InkObject | null | undefined): boolean {

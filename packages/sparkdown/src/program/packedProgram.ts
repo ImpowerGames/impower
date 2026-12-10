@@ -1,9 +1,10 @@
+import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import type { ChunkParts } from "./chunkParts";
 import type { ProgramChunk } from "./ProgramChunk";
 import type { RunFile } from "./ProgramRoot";
 
-export const PACKED_PROGRAM_VERSION = 4;
+export const PACKED_PROGRAM_VERSION = 5;
 
 export type PackedString = string | Uint8Array;
 
@@ -65,6 +66,8 @@ export interface PackedSections {
   readonly constantNames: readonly string[];
   readonly structDefinitions: StructDefinitionTable;
   readonly chunkParts: KeyedSection<ChunkParts>;
+  readonly tags: ListSection<CompiledTag>;
+  readonly directives: ListSection<CarriedDirective>;
 }
 
 export type KeyedSectionName = {

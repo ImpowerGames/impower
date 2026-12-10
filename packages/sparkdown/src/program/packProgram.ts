@@ -76,9 +76,13 @@ const continues = (
   table.numbers === before.numbers &&
   table.symbols === before.symbols &&
   table.countIds === before.countIds &&
+  table.tags === before.tags &&
+  table.directives === before.directives &&
   table.extent.strings >= before.extent.strings &&
   table.extent.numbers >= before.extent.numbers &&
-  table.extent.symbols >= before.extent.symbols;
+  table.extent.symbols >= before.extent.symbols &&
+  table.extent.tags >= before.extent.tags &&
+  table.extent.directives >= before.extent.directives;
 
 const generationOf = (parts: ProgramRootParts): number => {
   const { generation } = parts;
@@ -355,6 +359,8 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
     numbers: from(table.numbers, 0, table.extent.numbers),
     symbols: from(table.symbols, 0, table.extent.symbols),
     countIds: countIdsFrom(table, 0),
+    tags: from(table.tags, 0, table.extent.tags),
+    directives: from(table.directives, 0, table.extent.directives),
     kinds: changedRecords("kinds", kindsOf(parts), NO_RECORDS),
     labels: changedRecords("labels", labelsOf(parts), NO_RECORDS),
     runFiles: changedRecords("runFiles", parts.runFiles, NO_RECORDS),
@@ -363,7 +369,7 @@ const sectionsOf = (root: ProgramRoot): PackedSections => {
   };
 };
 
-const appended = <K extends "strings" | "numbers" | "symbols" | "countIds">(
+const appended = <K extends "strings" | "numbers" | "symbols" | "countIds" | "tags" | "directives">(
   name: K,
   list: PackedSections[K],
 ): Uint8Array | undefined =>
@@ -412,5 +418,7 @@ const changedSections = (root: ProgramRoot, previous: ProgramRoot): EncodedSecti
       ? undefined
       : encodeSection("structDefinitions", held.structDefinitions),
     chunkParts: changedKeys("chunkParts", chunkParts),
+    tags: appended("tags", from(table.tags, extent.tags, table.extent.tags)),
+    directives: appended("directives", from(table.directives, extent.directives, table.extent.directives)),
   };
 };
