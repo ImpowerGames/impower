@@ -32,13 +32,19 @@ describe("Builtins (ported from inkjs)", () => {
     expect(beatTexts(vm)).toEqual(["0"]);
   });
 
-  test("count.turns() reads 0 after a start with a preset places the story at its start", () => {
+  test("count.turns() reads 0 after a reset to a new seed places a played story at its start", () => {
     const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
     const { vm } = testVm(ctx.root);
     expect(beatTexts(vm)).toEqual(["0"]);
-    expect(
-      vm.start({ kind: "flow", name: START_FLOW_NAME }, { seed: 7, values: [] }).ok,
-    ).toBe(true);
+    expect(vm.reseed(7)).toEqual({ ok: false, failure: { kind: "touched" } });
+    vm.reset(7);
+    expect(beatTexts(vm)).toEqual(["0"]);
+  });
+
+  test("count.turns() reads 0 after an untouched story is reseeded in place", () => {
+    const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
+    const { vm } = testVm(ctx.root);
+    expect(vm.reseed(7)).toEqual({ ok: true });
     expect(beatTexts(vm)).toEqual(["0"]);
   });
 
