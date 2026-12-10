@@ -8,6 +8,7 @@ import {
   DIRECTIVE_FLAG_WORDS,
   directiveOwners,
   directiveValueKind,
+  readDirective,
   readSourceDirectives,
   type SourceDirective,
 } from "@impower/sparkdown/src/compiler/utils/readDirective";
@@ -612,36 +613,42 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
 
 interface Seen {
   bracket: Bracket;
-  content: string;
+  assets: string[];
   chunk: Chunk;
+}
+
+interface Written extends Seen {
+  content: string;
   parsed: Parsed[];
 }
 
 function spyOnChunks(harness: ReturnType<typeof createHarness>): Seen[] {
   const interpreter = (harness.game.module as any).interpreter;
-  let parsed: Parsed[] = [];
-  const clauseValues = interpreter.assetClauses.bind(interpreter);
-  interpreter.assetClauses = (kind: string, clauses: Parsed[]) => {
-    parsed = [...clauses];
-    return clauseValues(kind, clauses);
-  };
   const seen: Seen[] = [];
-  for (const name of ["createImageChunk", "createAudioChunk", "createLoadChunk", "createLayoutChunk", "createCutsceneChunk"]) {
-    const original = interpreter[name].bind(interpreter);
-    interpreter[name] = (content: string) => {
-      parsed = [];
-      const chunk = original(content);
-      seen.push({ bracket: name === "createAudioChunk" ? "audio" : "image", content, chunk, parsed });
-      return chunk;
-    };
-  }
+  const original = interpreter.directiveChunk.bind(interpreter);
+  interpreter.directiveChunk = (directive: { kind: string; assets: string[] }) => {
+    const chunk = original(directive);
+    seen.push({ bracket: directive.kind === "audio" ? "audio" : "image", assets: directive.assets, chunk });
+    return chunk;
+  };
   return seen;
+}
+
+const DIRECTIVE_TEXT = /\[\[(.*?)\]\]|\(\((.*?)\)\)/g;
+
+function writtenOn(text: string, line: number, seen: readonly Seen[]): Written[] {
+  const written = [...(text.split("\n")[line] ?? "").matchAll(DIRECTIVE_TEXT)];
+  return seen.map((found, index) => {
+    const match = written[index];
+    const content = match?.[1] ?? match?.[2] ?? "";
+    return { ...found, content, parsed: readDirective(found.bracket, content).clauses };
+  });
 }
 
 let sparkle: SparkProgram["sparkle"];
 let context: { animation?: Record<string, unknown>; transition?: Record<string, unknown> } | undefined;
 
-const readingOf = (found: Seen) => expected(found.bracket, found.content, found.chunk, found.parsed);
+const readingOf = (found: Written) => expected(found.bracket, found.content, found.chunk, found.parsed);
 
 const compilerReadings = new Map<number, Reading>();
 const interpreterReadings = new Map<number, Reading>();
@@ -659,7 +666,7 @@ beforeAll(async () => {
     const before = seen.length;
     await harness.preview(lineOf(i));
     const found = seen[before];
-    if (found) interpreterReadings.set(lineOf(i), readingOf(found));
+    if (found) interpreterReadings.set(lineOf(i), readingOf(writtenOn(source, lineOf(i), [found])[0]!));
   }
 
   for (const [label, text] of CHOICE_ROWS) {
@@ -674,7 +681,7 @@ beforeAll(async () => {
     if (rowHarness.game.story.currentChoices.length !== 1) continue;
     rowHarness.game.story.ChooseChoiceIndex(0);
     rowHarness.nextBeat();
-    if (rowSeen.length > 0) choiceInterpreterReadings.set(label, merged(rowSeen.map(readingOf)));
+    if (rowSeen.length > 0) choiceInterpreterReadings.set(label, merged(writtenOn(rowSource, CHOICE_LINE, rowSeen).map(readingOf)));
   }
 });
 
@@ -958,7 +965,7 @@ describe("the grammar colours every directive word as the game reads it (I-2224)
     await harness.ready;
     const seen = spyOnChunks(harness);
     await harness.preview(1);
-    expect(seen.map(({ content }) => content)).toEqual(closed.length > 0 ? ["mia"] : []);
+    expect(seen.flatMap(({ assets }) => assets)).toEqual(closed.length > 0 ? ["mia"] : []);
   });
 
   test.each([
@@ -981,6 +988,6 @@ describe("the grammar colours every directive word as the game reads it (I-2224)
       harness.game.story.ChooseChoiceIndex(0);
       harness.nextBeat();
     }
-    expect(seen.map(({ content }) => content)).toEqual([]);
+    expect(seen.flatMap(({ assets }) => assets)).toEqual([]);
   });
 });

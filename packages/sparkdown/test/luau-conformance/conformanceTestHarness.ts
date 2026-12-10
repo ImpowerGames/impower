@@ -12,7 +12,7 @@ const OK_MARKER_TEXT = "LUAU_CONFORMANCE_OK";
 
 export const OK_MARKER = `__${OK_MARKER_TEXT}__`;
 
-export const OK_MARKER_WRITTEN = `<u=2>${OK_MARKER_TEXT}</u>`;
+export const OK_MARKER_SHOWN = OK_MARKER_TEXT;
 
 export const PREAMBLE = `scene start
   & run()
@@ -114,7 +114,7 @@ export function runConformanceSource(
   };
 
   const output = story.ContinueMaximally();
-  const returnedOK = output.includes(OK_MARKER_WRITTEN);
+  const returnedOK = output.includes(OK_MARKER_SHOWN);
 
   return {
     errorMessages,

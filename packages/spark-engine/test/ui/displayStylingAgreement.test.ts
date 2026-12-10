@@ -255,15 +255,15 @@ describe("a mark inside an inserted value is styled within the value only", () =
     expect(show(cellsOf("action"))).toBe("Value [bold: b] here");
   });
 
-  test("a value holding a style code's character cannot close or open a span", async () => {
+  test("a value holding a private use character shows it as text, and it cannot close or open a span", async () => {
     const closing = await renderedBeat(
       script("C *span {pua} still* D", `store pua = "x\\u{E002}y"\n`),
     );
-    expect(show(closing("action"))).toBe("C [bold: span xy still] D");
+    expect(show(closing("action"))).toBe("C [bold: span x\u{E002}y still] D");
     const opening = await renderedBeat(
       script("E {opener} F", `store opener = "\\u{E010}\\u{E021}z"\n`),
     );
-    expect(show(opening("action"))).toBe("E z F");
+    expect(show(opening("action"))).toBe("E \u{E010}\u{E021}z F");
   });
 
   test("an alternator's chosen value inside braces is styled within the value", async () => {
