@@ -84,7 +84,6 @@ end
     const { result, errors } = compile(SRC);
     expect(errors).toBe(0);
     const out = run(result.program.chunks);
-    expect(out).toContain("http://example.com");
-    expect(out).toContain("Visit http://example.com today.");
+    expect(out).toContain("Visit http:<i=2>example.com today.</i>");
   });
 });

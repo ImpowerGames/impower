@@ -173,7 +173,7 @@ export function writtenText(text: string, open: string[] = [], longest = Infinit
   return styledText(text, open, longest, (content) => `<${content}>`);
 }
 
-export function layoutText(text: string, open: string[] = [], longest = Infinity): string {
+export function shorthandText(text: string, open: string[] = [], longest = Infinity): string {
   return styledText(text, open, longest, tagAsMarks);
 }
 

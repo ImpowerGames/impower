@@ -10,7 +10,7 @@ import {
   scanned,
   stripStyleCodes,
   stripTagCodes,
-  writtenText,
+  shorthandText,
   trimStyled,
 } from "@impower/sparkdown/src/display/displayStyle";
 import {
@@ -337,7 +337,7 @@ export class InterpreterModule extends Module<
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const writtenName = writtenText(characterNameMatch);
+    const writtenName = shorthandText(characterNameMatch);
     const character = cueCharacter(
       this.context,
       this._characterNames,

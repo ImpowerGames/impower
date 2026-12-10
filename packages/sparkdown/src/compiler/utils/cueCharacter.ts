@@ -1,4 +1,4 @@
-import { writtenText } from "../../display/displayStyle";
+import { shorthandText } from "../../display/displayStyle";
 import { readCue } from "./readCue";
 
 export type CharacterNames = Record<string, string>;
@@ -42,6 +42,6 @@ export const cueCharacter = (
   if (reading.speaker) {
     return own(reading.speaker.text);
   }
-  const written = writtenText(reading.name.text);
+  const written = shorthandText(reading.name.text);
   return own(written) ?? own(names[written] || "");
 };

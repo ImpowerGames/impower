@@ -1,4 +1,4 @@
-import { EPILOGUE, OK_MARKER, PREAMBLE, wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
+import { EPILOGUE, OK_MARKER_WRITTEN, PREAMBLE, wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
 import { SCAN_CLOSE, SCAN_OPEN } from "../../src/display/displayStyle";
 import type { LuauVm } from "../luau-conformance/officialLuauVm";
 import { MAIN_FILE, type BeatRecord, type CorpusCase, type Plain, type StepRecord } from "./caseFormat";
@@ -25,7 +25,7 @@ export type OracleVerdict =
 
 const PREFIX = `${PREAMBLE}\n`;
 const SUFFIX = `\n${EPILOGUE}`;
-const MARKER_TEXT = `${OK_MARKER}\n`;
+const MARKER_TEXT = `${OK_MARKER_WRITTEN}\n`;
 
 export const plainLuauOf = (corpusCase: CorpusCase): string | null => {
   if (corpusCase.marks.layer !== "luau" || corpusCase.project.size !== 1 || corpusCase.edits.size > 0) {
