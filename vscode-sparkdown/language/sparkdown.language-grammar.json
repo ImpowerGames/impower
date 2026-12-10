@@ -187,8 +187,9 @@
     "CHOICE_CUE_FIRST_CHARACTER": "(?:\\\\.|{{CHOICE_CUE_SLASH}}|[^\\s\\[\\]{}<>#:/\\\\(])",
     "CHOICE_CUE_FIRST_WORD": "(?:{{CHOICE_CUE_FIRST_CHARACTER}}{{CHOICE_CUE_NAME_CHARACTER}}*)",
     "CHOICE_CUE_NEXT_NAME_WORD": "(?:{{WS}}+{{CHOICE_CUE_NAME_CHARACTER}}+)",
-    "CHOICE_CUE_VARIANT_CHARACTER": "(?:\\\\.|{{CHOICE_CUE_SLASH}}|[^\\[\\]{}<>#:/\\\\\\r\\n])",
-    "CHOICE_CUE_VARIANT": "(?:{{WS}}+\\[(?:[<>]|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\\])",
+    "CHOICE_CUE_VARIANT_CHARACTER": "(?:{{CHOICE_CUE_SLASH}}|[^\\[\\]{}<>#:/\\\\\\r\\n])",
+    "CHOICE_CUE_VARIANT_SHORTHAND": "(?:{{WS}}*[<>]{{WS}}*)",
+    "CHOICE_CUE_VARIANT": "(?:{{WS}}+\\[(?:{{CHOICE_CUE_VARIANT_SHORTHAND}}|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\\])",
     "CHOICE_CUE_HEAD": "(?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)",
     "_BLOCK_DISPLAY_START_": "(?:^|(?<=[|]|{{WS}}))(?<![^\\s|]{{WS}}*|[^\\s|]{{WS}}*[|]{{WS}}*|[|]{{WS}}*[|]{{WS}}*)(?<=^({{WS}}*)(?:([|]){{WS}}*)?)({{WS}}*)",
     "BLOCK_DISPLAY_LINE_OUTSIDE": "(?!$|{{LINE_COMMENT_MARK}}|{{SPARKDOWN_BLOCK_COMMENT_START}}|\\1\\3{{WS}})",
@@ -1891,7 +1892,7 @@
       }
     },
     "ChoiceCue": {
-      "match": "\\G((?:[^\\S\\n\\r])*)((?:(?:(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\s\\[\\]{}<>#:/\\\\(])(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\s\\[\\]{}<>#:/\\\\])*)(?:(?:[^\\S\\n\\r])+(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\s\\[\\]{}<>#:/\\\\])+)*(?:(?:[^\\S\\n\\r])+\\[(?:[<>]|(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\[\\]{}<>#:/\\\\\\r\\n])*)\\])?))([:])((?:[^\\S\\n\\r])+)",
+      "match": "\\G((?:[^\\S\\n\\r])*)((?:(?:(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\s\\[\\]{}<>#:/\\\\(])(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\s\\[\\]{}<>#:/\\\\])*)(?:(?:[^\\S\\n\\r])+(?:\\\\.|(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\s\\[\\]{}<>#:/\\\\])+)*(?:(?:[^\\S\\n\\r])+\\[(?:(?:(?:[^\\S\\n\\r])*[<>](?:[^\\S\\n\\r])*)|(?:(?:[/](?![/](?:$|(?:[^\\S\\n\\r]))|[*]))|[^\\[\\]{}<>#:/\\\\\\r\\n])*)\\])?))([:])((?:[^\\S\\n\\r])+)",
       "captures": {
         "1": {
           "patterns": [

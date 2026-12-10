@@ -28,5 +28,9 @@ scene start
     * BUNNY [send-1]: Pick the lock
     * Pick [<wait=1>Wait]: next
     * BUNNY [send] (quietly): Pick the lock
+    * BUNNY [ < ]: ..never mind
+    * BUNNY [a\]b]: Pick the lock
+    * if true
+      BUNNY: Pick the lock
   end
 end

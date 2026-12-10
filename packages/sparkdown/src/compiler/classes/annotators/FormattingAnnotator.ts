@@ -196,6 +196,14 @@ function followsLeadingGlue(node: SyntaxNode): boolean {
   return false;
 }
 
+function endsCue(node: SyntaxNode): boolean {
+  return (
+    node.name === "RequiredWhitespace" &&
+    (ancestorNamed(node, "ChoiceCue") !== null ||
+      ancestorNamed(node, "InlineDialogue_begin") !== null)
+  );
+}
+
 function precedesLeadingGlue(node: SyntaxNode): boolean {
   for (
     let after: SyntaxNode | null = node.resolveInner(node.to, 1);
@@ -569,7 +577,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
         return annotations;
       if (
         this.read(nodeRef.from - 1, nodeRef.from) === ":" &&
-        precedesLeadingGlue(nodeRef.node)
+        (precedesLeadingGlue(nodeRef.node) || endsCue(nodeRef.node))
       ) {
         annotations.push(
           SparkdownAnnotation.mark<FormatType>("keyword_separator").range(

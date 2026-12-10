@@ -233,7 +233,8 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
         `scene start\n  choose\n    ${option}\n  end\nend\n\nscene next\n  ${next}\n  done\nend\n`;
       for (const [cuedOption, plainOption] of [
         ["* BUNNY [send]: [Say nothing] -> next", "* [Say nothing] -> next"],
-        ["* BUNNY [send]: # quiet[Say nothing] -> next", "* # quiet[Say nothing] -> next"],
+        ["* BUNNY [send]: <wait=1>[Say nothing] -> next", "* <wait=1>[Say nothing] -> next"],
+        ["* BUNNY [send]: /* note */ # quiet[Say nothing] -> next", "* /* note */ # quiet[Say nothing] -> next"],
         ["* BUNNY [send]: [Say nothing] # quiet -> next", "* [Say nothing] # quiet -> next"],
       ]) {
         const cued = play(script(cuedOption!));
@@ -247,10 +248,17 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     }
   });
 
-  test("an option whose text after the cue is only a tag behaves as the same option without a cue", () => {
-    const cued = play(chooseScript(["* BUNNY [send]: # quiet[Say nothing]"]));
-    const plain = play(chooseScript(["* # quiet[Say nothing]"]));
-    expect(cued.shown).toEqual(plain.shown);
+  test("a cued option whose start text writes no words before its suppressed text echoes as the same option without a cue", () => {
+    for (const [cuedOption, plainOption] of [
+      ["* BUNNY [send]: <wait=1>[Say nothing]", "* <wait=1>[Say nothing]"],
+      ["* BUNNY [send]: /* note */ # quiet[Say nothing]", "* /* note */ # quiet[Say nothing]"],
+    ]) {
+      const cued = play(chooseScript([cuedOption!]));
+      const plain = play(chooseScript([plainOption!]));
+      expect(cued.menus, cuedOption).toEqual(plain.menus);
+      expect(cued.menus[0], cuedOption).toHaveLength(1);
+      expect(cued.shown, cuedOption).toEqual(plain.shown);
+    }
   });
 
   test("a bracket holding a comment, an arrow, a tag or an interpolation before a colon is no variant, so the option reads no cue", () => {
@@ -273,11 +281,14 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
       "* Pick [<wait=1>Wait]: next",
       "* Pick [<i>Wait]: next",
       "* BUNNY [send] (quietly): Pick the lock",
+      "* BUNNY [a\\]b]: Pick the lock",
     ]) {
       expect(cueOf(option), option).toBeNull();
     }
     expect(cueOf("* BUNNY [<]: Pick the lock")).toBe("BUNNY [<]: ");
     expect(cueOf("* BUNNY [>]: Pick the lock")).toBe("BUNNY [>]: ");
+    expect(cueOf("* BUNNY [ < ]: Pick the lock")).toBe("BUNNY [ < ]: ");
+    expect(cueOf("* BUNNY [ > ]: Pick the lock")).toBe("BUNNY [ > ]: ");
     expect(cueOf("* BUNNY [two words]: Pick the lock")).toBe("BUNNY [two words]: ");
     expect(cueOf("* BUNNY [send-1]: Pick the lock")).toBe("BUNNY [send-1]: ");
     expect(cueOf("* MARY-JANE [send]: Pick the lock")).toBe("MARY-JANE [send]: ");

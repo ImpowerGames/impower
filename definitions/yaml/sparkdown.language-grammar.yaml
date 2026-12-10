@@ -170,8 +170,9 @@ variables:
   CHOICE_CUE_FIRST_CHARACTER: (?:\\.|{{CHOICE_CUE_SLASH}}|[^\s\[\]{}<>#:/\\(])
   CHOICE_CUE_FIRST_WORD: (?:{{CHOICE_CUE_FIRST_CHARACTER}}{{CHOICE_CUE_NAME_CHARACTER}}*)
   CHOICE_CUE_NEXT_NAME_WORD: (?:{{WS}}+{{CHOICE_CUE_NAME_CHARACTER}}+)
-  CHOICE_CUE_VARIANT_CHARACTER: (?:\\.|{{CHOICE_CUE_SLASH}}|[^\[\]{}<>#:/\\\r\n])
-  CHOICE_CUE_VARIANT: (?:{{WS}}+\[(?:[<>]|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\])
+  CHOICE_CUE_VARIANT_CHARACTER: (?:{{CHOICE_CUE_SLASH}}|[^\[\]{}<>#:/\\\r\n])
+  CHOICE_CUE_VARIANT_SHORTHAND: (?:{{WS}}*[<>]{{WS}}*)
+  CHOICE_CUE_VARIANT: (?:{{WS}}+\[(?:{{CHOICE_CUE_VARIANT_SHORTHAND}}|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\])
   CHOICE_CUE_HEAD: (?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)
   # lookaround: `LuauAlternatorSeparator` takes the `|` that opens an arm, so a block display line written after it (BlockDialogue, BlockWrite, BlockTitle, BlockHeading, BlockTransitional, BlockAction) begins mid-line. No order of `patterns:` reaches it at a line start, a separate rule would lose the node name every reader keys on, taking the bar would take `LuauAlternatorSeparator` from the alternator whose arm readers need it as a direct child, and neither a parent's `end:` nor a tighter variable can recover the bar line's indent. So the lookbehind captures that indent (`\1`) and the bar (`\2`), behind a one-character lookbehind and a negative lookbehind that reads back only over the blanks and one bar before the position, which keep vscode-textmate from scanning to the line start at every position (GRAMMAR.md §16.5); `\3` is the whitespace the begin consumes.
   _BLOCK_DISPLAY_START_: (?:^|(?<=[|]|{{WS}}))(?<![^\s|]{{WS}}*|[^\s|]{{WS}}*[|]{{WS}}*|[|]{{WS}}*[|]{{WS}}*)(?<=^({{WS}}*)(?:([|]){{WS}}*)?)({{WS}}*)

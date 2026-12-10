@@ -3,6 +3,7 @@ import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkPr
 import { beforeAll, describe, expect, test } from "vitest";
 import { getReferences } from "../../src/utils/providers/getReferences";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
+import { formatSource } from "../formatter/formatSource";
 import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///provider.sd";
@@ -73,6 +74,23 @@ describe("a choice option's speaker cue in the editor (I-3327)", () => {
     const displayLabels = complete(dialogue(onDisplay), { program }).labels;
     expect(choiceLabels).toContain("play");
     expect(choiceLabels).toEqual(displayLabels);
+  });
+
+  test.each([
+    ["* BUNNY [send]: ..never mind", "* BUNNY [send]: ..never mind"],
+    ["* BUNNY [send]: .5 seconds", "* BUNNY [send]: .5 seconds"],
+    ["* BUNNY [send]: ;)", "* BUNNY [send]: ;)"],
+    ["* BUNNY [send]: ) wait", "* BUNNY [send]: ) wait"],
+    ["* BUNNY [send]:   Pick the lock", "* BUNNY [send]: Pick the lock"],
+    ["BUNNY: .5 seconds", "BUNNY: .5 seconds"],
+    ["BUNNY: , then", "BUNNY: , then"],
+    ["BUNNY:   Hi.", "BUNNY: Hi."],
+  ])("Format Document keeps one space after the cue's colon in %s", (line, formatted) => {
+    const source = line.startsWith("*")
+      ? `scene start\n  choose\n    ${line}\n  end\nend\n`
+      : `scene start\n  ${line}\nend\n`;
+    const out = formatSource(source).split("\n").find((l) => l.includes("BUNNY"))!.trim();
+    expect(out).toBe(formatted);
   });
 
   test("words typed after a choice cue offer no character", () => {
