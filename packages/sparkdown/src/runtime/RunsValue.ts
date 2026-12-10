@@ -1,6 +1,5 @@
 import {
   appendRun,
-  isTextRun,
   plainText,
   type CarriedDirective,
   type CompiledTag,
@@ -62,8 +61,14 @@ export const VALUE_OPEN = new RunMark({ kind: "valueOpen" });
 export const VALUE_CLOSE = new RunMark({ kind: "valueClose" });
 
 export class RunsBuilder {
-  readonly runs: DisplayRun[] = [];
+  protected readonly _runs: DisplayRun[] = [];
   protected _values = 0;
+  protected _value = "";
+
+  get runs(): DisplayRun[] {
+    this.closeValue();
+    return this._runs;
+  }
 
   add(obj: InkObject | null | undefined): void {
     if (obj instanceof StringValue) {
@@ -78,17 +83,29 @@ export class RunsBuilder {
   }
 
   addAll(runs: readonly DisplayRun[]): void {
-    for (const run of runs) appendRun(this.runs, run);
+    this.closeValue();
+    for (const run of runs) appendRun(this._runs, run);
   }
 
   text(text: string): void {
-    appendRun(this.runs, { kind: this._values > 0 ? "value" : "text", text });
+    if (this._values > 0) this._value += text;
+    else appendRun(this._runs, { kind: "text", text });
   }
 
   mark(mark: RunMarkData): void {
-    if (mark.kind === "valueOpen") this._values += 1;
-    else if (mark.kind === "valueClose") this._values = Math.max(0, this._values - 1);
-    else appendRun(this.runs, mark);
+    if (mark.kind === "valueOpen") {
+      this._values += 1;
+    } else if (mark.kind === "valueClose") {
+      if (this._values > 0 && --this._values === 0) this.closeValue();
+    } else {
+      this.closeValue();
+      appendRun(this._runs, mark);
+    }
+  }
+
+  protected closeValue(): void {
+    if (this._value) appendRun(this._runs, { kind: "value", text: this._value });
+    this._value = "";
   }
 }
 
@@ -103,8 +120,4 @@ export function runsOf(objects: readonly InkObject[]): DisplayRun[] {
   const builder = new RunsBuilder();
   for (const obj of objects) builder.add(obj);
   return builder.runs;
-}
-
-export function runsHaveContent(runs: readonly DisplayRun[]): boolean {
-  return runs.some((run) => !isTextRun(run) || /[^ \t\n]/.test(run.text));
 }

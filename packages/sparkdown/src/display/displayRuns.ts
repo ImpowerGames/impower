@@ -55,7 +55,7 @@ export function appendRun(runs: DisplayRun[], run: DisplayRun): void {
   if (isTextRun(run)) {
     if (!run.text) return;
     const last = runs.at(-1);
-    if (last && last.kind === run.kind) {
+    if (last && last.kind === run.kind && run.kind !== "value") {
       runs[runs.length - 1] = { kind: run.kind, text: last.text + run.text };
       return;
     }
@@ -90,7 +90,7 @@ export function trimRuns(
   if (start) {
     for (let i = 0; i < out.length; i += 1) {
       const run = out[i]!;
-      if (!isTextRun(run)) continue;
+      if (!isTextRun(run)) break;
       const text = run.text.replace(/^\s+/, "");
       out[i] = { kind: run.kind, text };
       if (text) break;
@@ -99,13 +99,33 @@ export function trimRuns(
   if (end) {
     for (let i = out.length - 1; i >= 0; i -= 1) {
       const run = out[i]!;
-      if (!isTextRun(run)) continue;
+      if (!isTextRun(run)) break;
       const text = run.text.replace(/\s+$/, "");
       out[i] = { kind: run.kind, text };
       if (text) break;
     }
   }
   return out.filter((run) => !isTextRun(run) || run.text);
+}
+
+export function trimmedCounts(
+  runs: readonly DisplayRun[],
+  { start = true, end = true }: { start?: boolean; end?: boolean } = {},
+): { lead: number; trail: number } {
+  const count = (ordered: readonly DisplayRun[], edge: RegExp): number => {
+    let trimmed = 0;
+    for (const run of ordered) {
+      if (!isTextRun(run)) break;
+      const space = edge.exec(run.text)![0].length;
+      trimmed += space;
+      if (space < run.text.length) break;
+    }
+    return trimmed;
+  };
+  const lead = start ? count(runs, /^\s*/) : 0;
+  const total = plainText(runs).length;
+  const trail = end ? Math.min(total - lead, count([...runs].reverse(), /\s*$/)) : 0;
+  return { lead, trail };
 }
 
 export function splitRunLines(runs: readonly DisplayRun[]): DisplayRun[][] {
@@ -152,10 +172,13 @@ export function cleanRuns(
   const out: DisplayRun[] = [];
   let spaced = false;
   let lineStart = true;
+  const spaceBefore = () => {
+    appendRun(out, { kind: "text", text: " " });
+  };
   for (const run of escaped) {
     if (run.kind !== "text" && run.kind !== "value") {
       if (run.kind === "raw" && !run.text) continue;
-      if (spaced && !lineStart) appendRun(out, { kind: "text", text: " " });
+      if (spaced && !lineStart) spaceBefore();
       spaced = false;
       appendRun(out, run);
       lineStart = run.kind === "raw" && run.text.endsWith("\n");
@@ -168,13 +191,8 @@ export function cleanRuns(
         continue;
       }
       if (spaced && c !== "\n" && !lineStart) {
-        if (run.kind === "text") {
-          text += " ";
-        } else {
-          appendRun(out, { kind: run.kind, text });
-          appendRun(out, { kind: "text", text: " " });
-          text = "";
-        }
+        if (text) text += " ";
+        else spaceBefore();
       }
       spaced = false;
       text += c;
@@ -231,10 +249,16 @@ export function shorthandTag(tag: CompiledTag, open: string[]): string {
   return marks || writtenTag(tag);
 }
 
+const writtenRaw = (text: string): string => {
+  const fence = text.includes("`") ? "``" : "`";
+  return `${fence}${text}${fence}`;
+};
+
 export function writtenRuns(runs: readonly DisplayRun[]): string {
   let text = "";
   for (const run of runs) {
-    if (isTextRun(run)) text += run.text;
+    if (run.kind === "raw") text += writtenRaw(run.text);
+    else if (isTextRun(run)) text += run.text;
     else if (run.kind === "tag") text += writtenTag(run.tag);
   }
   return text;

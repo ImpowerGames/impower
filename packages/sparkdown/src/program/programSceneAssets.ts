@@ -4,7 +4,7 @@ import {
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
 import { scanAssetDirectives, scanCarriedDirective } from "../compiler/utils/scanAssetDirectives";
-import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
+import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
 import {
@@ -89,7 +89,7 @@ export const captureProgramAssets = (
           visitBody(arg);
           break;
         case Op.Str: {
-          const text = strings[arg];
+          const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
             placeBeat(capture, address, scanAssetDirectives(text, address, capture));

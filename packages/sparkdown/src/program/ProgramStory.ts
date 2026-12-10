@@ -411,6 +411,7 @@ export class ProgramStory implements StoryEngine {
   protected _strings: StringValue[] = [];
   protected _runMarks = new WeakMap<object, RunMark>();
   protected _rawMarks = new Map<string, RunMark>();
+  protected _textRuns = new Map<string, RunsValue>();
   protected _symbols = new Map<number, SymbolValue>();
   protected _targets = new Map<number, SymbolTarget | null>();
   protected _natives = new Map<number, NativeFunctionCall>();
@@ -2135,6 +2136,15 @@ export class ProgramStory implements StoryEngine {
     return plain ? [{ kind: "text", text: plain }] : [];
   }
 
+  protected textRuns(text: string): RunsValue {
+    let runs = this._textRuns.get(text);
+    if (!runs) {
+      runs = new RunsValue(text ? [{ kind: "text", text }] : []);
+      this._textRuns.set(text, runs);
+    }
+    return runs;
+  }
+
   protected runMark(kind: number, arg: number): RunMark {
     if (kind === RunKind.ValueOpen) return VALUE_OPEN;
     if (kind === RunKind.ValueClose) return VALUE_CLOSE;
@@ -2229,7 +2239,9 @@ export class ProgramStory implements StoryEngine {
         break;
       case Op.Str:
         state.PushEvaluationStack(
-          (this._strings[arg] ??= new StringValue(this.root.table.strings[arg]!)),
+          flags & STRING_RUNS
+            ? this.textRuns(this.root.table.strings[arg]!)
+            : (this._strings[arg] ??= new StringValue(this.root.table.strings[arg]!)),
         );
         break;
       case Op.Int:

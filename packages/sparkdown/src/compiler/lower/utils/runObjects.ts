@@ -56,6 +56,17 @@ export class RunsExpression extends Expression {
   }
 
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this.content.every((c) => c instanceof Text)) {
+      let text = "";
+      for (const c of this.content as Text[]) {
+        if (c.isCompilerNamed) {
+          emitter.recordRead(c.text);
+        }
+        text += c.text;
+      }
+      emitter.emit(Op.Str, emitter.string(text), 0, STRING_RUNS);
+      return;
+    }
     emitter.emit(Op.BeginString);
     for (const c of this.content) {
       if (c instanceof Text && c.isCompilerNamed) {
