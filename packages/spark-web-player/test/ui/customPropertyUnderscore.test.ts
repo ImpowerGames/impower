@@ -102,6 +102,18 @@ describe("a var() naming a __ custom property in a value", () => {
     ]);
   });
 
+  test("keeps an escaped character of the name escaped", () => {
+    expect(
+      getCssEquivalent("padding", String.raw`var(__theme_size_mia\:night)`, theme),
+    ).toEqual([["padding", String.raw`var(--theme-size-mia\:night)`]]);
+  });
+
+  test("reads the name past a comment after var(", () => {
+    expect(
+      getCssEquivalent("padding", "var(/* gutter */ __theme_size_gutter)", theme),
+    ).toEqual([["padding", "var(/* gutter */ --theme-size-gutter)"]]);
+  });
+
   test("passes a var() written as CSS text through unchanged", () => {
     expect(getCssEquivalent("padding", "var(--raw-name)", theme)).toEqual([
       ["padding", "var(--raw-name)"],

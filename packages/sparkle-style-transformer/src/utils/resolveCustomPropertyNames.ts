@@ -1,6 +1,7 @@
 import { tokenize, TokenType } from "@csstools/css-tokenizer";
 import { applyEdits, type SourceEdit } from "./cssSyntax.js";
 import { getCssPropertyName } from "./getCssPropertyName.js";
+import { escapeCssIdentifier } from "./themeVariableName.js";
 
 const CUSTOM_PROPERTY_PREFIX = "__";
 
@@ -19,7 +20,10 @@ export const resolveCustomPropertyNames = (css: string): string => {
       continue;
     }
     let next = i + 1;
-    while (tokens[next]?.[0] === TokenType.Whitespace) {
+    while (
+      tokens[next]?.[0] === TokenType.Whitespace ||
+      tokens[next]?.[0] === TokenType.Comment
+    ) {
       next += 1;
     }
     const name = tokens[next];
@@ -30,7 +34,9 @@ export const resolveCustomPropertyNames = (css: string): string => {
       edits.push({
         start: name[2],
         end: name[3] + 1,
-        text: getCssPropertyName((name[4] as { value: string }).value),
+        text: escapeCssIdentifier(
+          getCssPropertyName((name[4] as { value: string }).value),
+        ),
       });
     }
   }
