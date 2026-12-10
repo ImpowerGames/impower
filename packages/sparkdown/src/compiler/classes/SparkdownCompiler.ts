@@ -1394,9 +1394,8 @@ export class SparkdownCompiler {
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     const define = defineNodeAt(tree, document, declaration.range.start.line);
     const inheritedBinding = defaultSynth || diagnostic ? undefined : this.synthParentBinding(parent!, program);
-    const inherited = defaultSynth
-      ? getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined
-      : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
+    const defaults = getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined;
+    const inherited = defaultSynth ? defaults : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
     const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
       getContextEntry(getCompiledPrelude().context, "typewriter", "dialogue");
     const cadence = typeof dialogue?.letter_pause === "number" && typeof dialogue?.min_syllable_length === "number"
@@ -1412,6 +1411,7 @@ export class SparkdownCompiler {
       ...(cadence && !diagnostic ? { cadence } : {}),
       ...(define ? { fields: definitionFieldSources(document, define) } : {}),
       ...(inherited && !diagnostic ? { inherited } : {}),
+      ...(defaults && !diagnostic ? { defaults } : {}),
     } };
   }
 

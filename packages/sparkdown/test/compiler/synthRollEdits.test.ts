@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import {
+  defineNodeAt,
+  planDefinitionEdits,
+  type FieldOperation,
+} from "../../src/compiler/utils/definitionFieldSources";
+
+const uri = "file:///synth.sd";
+
+const edit = (text: string, line: number, operations: FieldOperation[]) => {
+  const registry = new SparkdownDocumentRegistry(["semantics"]);
+  registry.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
+  const document = registry.get(uri)!;
+  const define = defineNodeAt(registry.tree(uri)!, document, line);
+  if (!define) throw new Error("no define at line " + line);
+  const result = planDefinitionEdits(document, define, operations, "synth");
+  if ("refused" in result) return result;
+  const edits = [...result.edits].sort((a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start));
+  let out = text;
+  for (const { range, newText } of edits) {
+    out = out.slice(0, document.offsetAt(range.start)) + newText + out.slice(document.offsetAt(range.end));
+  }
+  return { text: out, count: result.edits.length };
+};
+
+const points = [
+  { time: 0, level: 1 },
+  { time: 0.046, level: 0.91 },
+  { time: 0.069, level: 0 },
+];
+
+describe("planning a roll's edits in one transaction", () => {
+  it("removes the last field and adds new fields after the remaining ones", () => {
+    const source = `define coin as synth with
+  pitch = { frequency = 660 }
+  phase = 0.25
+end
+`;
+    expect(edit(source, 0, [
+      { kind: "reset", path: ["phase"] },
+      { kind: "set", path: ["volume"], value: 0.31 },
+      { kind: "set", path: ["bandpass"], value: { on: true, q: 0.96 } },
+    ])).toEqual({
+      text: `define coin as synth with
+  pitch = { frequency = 660 }
+  volume = 0.31
+  bandpass = { on = true, q = 0.96 }
+end
+`,
+      count: 2,
+    });
+  });
+
+  it("removes the last field of a multiline table and adds fields after the remaining ones", () => {
+    const source = `define coin as synth with
+  envelope = {
+    attack = 0.01,
+    release = 0.08
+  }
+end
+`;
+    expect(edit(source, 0, [
+      { kind: "set", path: ["envelope", "attack"], value: 0.001 },
+      { kind: "reset", path: ["envelope", "release"] },
+      { kind: "set", path: ["envelope", "decay"], value: 0.016 },
+    ])).toEqual({
+      text: `define coin as synth with
+  envelope = {
+    attack = 0.001,
+    decay = 0.016
+  }
+end
+`,
+      count: 3,
+    });
+  });
+
+  it("replaces a written point list with records of a different length, keeping its layout", () => {
+    const source = `define coin as synth with
+  envelope = {
+    points = {
+      { time = 0, level = 1 },
+      { time = 0.02, level = 0 }
+    }
+  }
+end
+`;
+    expect(edit(source, 0, [{ kind: "set", path: ["envelope", "points"], value: points }])).toEqual({
+      text: `define coin as synth with
+  envelope = {
+    points = {
+      { time = 0, level = 1 },
+      { time = 0.046, level = 0.91 },
+      { time = 0.069, level = 0 }
+    }
+  }
+end
+`,
+      count: 1,
+    });
+    expect(edit(`define coin as synth with
+  envelope = { points = {} }
+end
+`, 0, [{ kind: "set", path: ["envelope", "points"], value: points }])).toMatchObject({
+      text: `define coin as synth with
+  envelope = { points = { { time = 0, level = 1 }, { time = 0.046, level = 0.91 }, { time = 0.069, level = 0 } } }
+end
+`,
+    });
+  });
+
+  it("lays out a new block that holds point records one record per line", () => {
+    const source = `define coin as synth with
+  pitch = { frequency = 660 }
+end
+`;
+    expect(edit(source, 0, [
+      { kind: "set", path: ["envelope"], value: { attack: 0.001, points } },
+      { kind: "set", path: ["delay"], value: { on: true, length: 0.000435 } },
+    ])).toEqual({
+      text: `define coin as synth with
+  pitch = { frequency = 660 }
+  envelope = {
+    attack = 0.001,
+    points = {
+      { time = 0, level = 1 },
+      { time = 0.046, level = 0.91 },
+      { time = 0.069, level = 0 }
+    }
+  }
+  delay = { on = true, length = 0.000435 }
+end
+`,
+      count: 1,
+    });
+  });
+
+  it("refuses to replace a list that holds a calculated value and names it", () => {
+    const source = `define coin as synth with
+  envelope = { points = { { time = 0, level = 0.5 * 2 } } }
+end
+`;
+    expect(edit(source, 0, [{ kind: "set", path: ["envelope", "points"], value: points }])).toEqual({
+      refused: "envelope.points.0.level is calculated on line 2. Edit it in the script.",
+    });
+  });
+});

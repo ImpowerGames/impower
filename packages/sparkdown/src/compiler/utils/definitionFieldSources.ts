@@ -225,6 +225,25 @@ function writtenText(value: FieldSetValue): string {
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
 
+const multilineText = (items: readonly FieldSetValue[], indent: string) =>
+  `{\n${items.map((item) => `${indent}  ${writtenText(item)}`).join(",\n")}\n${indent}}`;
+
+const isRecord = (value: FieldSetValue): value is { readonly [key: string]: FieldSetValue } =>
+  typeof value === "object" && !isList(value);
+
+function holdsRecords(value: FieldSetValue): boolean {
+  if (isList(value)) return value.some(isRecord);
+  return isRecord(value) && Object.values(value).some(holdsRecords);
+}
+
+function blockText(value: FieldSetValue, indent: string): string {
+  if (isList(value)) return value.some(isRecord) ? multilineText(value, indent) : writtenText(value);
+  if (!isRecord(value) || !holdsRecords(value)) return writtenText(value);
+  const inner = `${indent}  `;
+  const entries = Object.entries(value).map(([key, item]) => `${inner}${keyText(key)} = ${blockText(item, inner)}`);
+  return `{\n${entries.join(",\n")}\n${indent}}`;
+}
+
 const keyText = (key: string) =>
   isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
 
@@ -232,6 +251,16 @@ const isList = (value: FieldSetValue): value is readonly FieldSetValue[] => Arra
 
 const isContainer = (value: Value): value is Extract<Value, { entries: Entry[] }> =>
   value.kind === "table" || value.kind === "list";
+
+function firstExpression(entries: Entry[]): { path: string[]; entry: Entry } | undefined {
+  for (const entry of entries) {
+    if (entry.value.kind === "expression") return { path: [entry.key], entry };
+    if (!isContainer(entry.value)) continue;
+    const nested = firstExpression(entry.value.entries);
+    if (nested) return { path: [entry.key, ...nested.path], entry: nested.entry };
+  }
+  return undefined;
+}
 
 const calculated = (document: SparkdownDocument, path: readonly string[], entry: Entry) =>
   `${describe(path)} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
@@ -422,10 +451,21 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<FieldOpera
     const remaining = op.path.slice(depth + 1);
     if (!entry) {
       if (container.list) return `${describe(op.path.slice(0, depth))} has no record ${Number(key) + 1}.`;
-      const value = nestedText(remaining, valueText(op.value, op.step));
+      const value = container.body && remaining.length === 0 && holdsRecords(op.value)
+        ? blockText(op.value, propertyIndent(text, container.body))
+        : nestedText(remaining, valueText(op.value, op.step));
       return insertEntry(text, container, key, value);
     }
     if (remaining.length === 0) {
+      if (isList(op.value) && isContainer(entry.value) && (entry.value.kind === "list" || !entry.value.entries.length)) {
+        const expression = firstExpression(entry.value.entries);
+        if (expression) return calculated(document, [...op.path, ...expression.path], expression.entry);
+        const current = document.read(entry.valueFrom, entry.valueTo);
+        const insert = current.includes("\n") && op.value.length
+          ? multilineText(op.value, indentAt(text, entry.from))
+          : writtenText(op.value);
+        return insert === current ? [] : [{ from: entry.valueFrom, to: entry.valueTo, insert }];
+      }
       if (entry.value.kind !== "literal") return calculated(document, op.path, entry);
       const insert = valueText(op.value, op.step, entry.value.text);
       if (insert === entry.value.text) return [];
@@ -516,7 +556,17 @@ export function planDefinitionEdits(
   const unique = changes.filter((change, index) => changes.findIndex((other) =>
     other.from === change.from && other.to === change.to && other.insert === change.insert) === index);
   const merged: Change[] = [];
-  for (const change of unique) {
+  const text = document.getText();
+  for (const planned of unique) {
+    let change = planned;
+    const removal = merged.findLast((candidate) => candidate.from < candidate.to);
+    const removedLines = removal && text[removal.to - 1] === "\n" && removal.from === lineStart(text, removal.from);
+    if (removedLines && change.from === change.to && change.from > removal.from && change.from < removal.to) {
+      if (change.insert === ",") continue;
+      if (change.from === removal.to - 1 && change.insert.startsWith("\n")) {
+        change = { from: removal.to, to: removal.to, insert: `${change.insert.slice(1)}\n` };
+      }
+    }
     const previous = merged[merged.length - 1];
     if (previous && previous.from === previous.to && change.from === previous.from && change.to > change.from) {
       previous.to = change.to;
