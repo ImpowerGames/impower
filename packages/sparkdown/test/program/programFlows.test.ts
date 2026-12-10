@@ -204,27 +204,32 @@ describe("flows on the program engine", () => {
     expect(chunksWith(root, Op.Call).length).toBeGreaterThan(0);
   });
 
+  const forkingScene = [
+    "scene start",
+    "  Before.",
+    "  <- side",
+    "  After {side}.",
+    "  <- side",
+    "  Again {side}.",
+    "  done",
+    "end",
+    "scene side",
+    "  In side.",
+    "  done",
+    "end",
+    "",
+  ].join("\n");
+
   it("runs a thread that forks inside a scene, and resumes the scene when the thread is done", (context) => {
-    const { actual, root } = programBeats(
-      [
-        "scene start",
-        "  Before.",
-        "  <- side",
-        "  After {side}.",
-        "  <- side",
-        "  Again {side}.",
-        "  done",
-        "end",
-        "scene side",
-        "  In side.",
-        "  done",
-        "end",
-        "",
-      ].join("\n"),
-      context,
-    );
+    const { actual, root } = programBeats(forkingScene, context);
     expect(texts(actual)).toEqual(["Before.", "In side.", "After 1.", "In side.", "Again 2."]);
     expect(opsOf(root)).toContain("Thread");
+  });
+
+  it("resumes a scene from a save taken inside a thread it forked", () => {
+    const { program } = compileScript(forkingScene);
+    expect(program.chunks).toBeDefined();
+    const root = program.chunks!;
     const story = new ProgramStory(root);
     expect(story.Continue()).toBe("Before.\n");
     expect(story.Continue()).toBe("In side.\n");
