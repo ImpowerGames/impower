@@ -87,6 +87,23 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     expect(header.errors).toEqual([{ line: 1, endLine: 1, text: ":", message: TREE_LINE_FORM }]);
   });
 
+  test("a quoted name before `=` or `:` after an element is a tree line, not a continuation of that element", () => {
+    const withLines = compile(`layout hud {\n  row {\n    block\n    "stage" = {\n      text "x"\n    }\n    "title": "x"\n  }\n}\n`);
+    const without = compile(`layout hud {\n  row {\n    block\n  }\n}\n`);
+    expect(withLines.errors).toEqual([
+      { line: 3, endLine: 3, text: '"stage" =', message: TREE_LINE_FORM },
+      { line: 6, endLine: 6, text: '"title":', message: TREE_LINE_FORM },
+    ]);
+    expect(strip(withLines.program.sparkle?.layouts?.["hud"])).toEqual(strip(without.program.sparkle?.layouts?.["hud"]));
+  });
+
+  test("an `=` in an element's head, before its block or anywhere else, reports the same error on the `=`", () => {
+    for (const head of ["block.hero", 'block #background_color="white"', 'button "Go" @click={ go() }']) {
+      const { errors } = compile(`function go() end\nlayout hud {\n  ${head} = {\n    text "x"\n  }\n}\n`);
+      expect(errors, head).toEqual([{ line: 2, endLine: 2, text: "=", message: TREE_LINE_FORM }]);
+    }
+  });
+
   test("the error's message names only the forms a tree line takes", () => {
     expect(TREE_LINE_FORM).not.toMatch(/ = /);
   });

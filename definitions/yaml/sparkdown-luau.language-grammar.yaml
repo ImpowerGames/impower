@@ -2029,6 +2029,7 @@ repository:
     patterns:
       - { include: "#LuauComment" }
       - { include: "#LuauStructBlockSlashComment" }
+      - { include: "#LuauSparkleBlockAssign" }
       - { include: "#LuauSparkleElementContinuation" }
       - { include: "#Whitespace" }
       - { include: "#Newline" }
@@ -2039,7 +2040,6 @@ repository:
       - { include: "#LuauSparkleBlockFor" }
       - { include: "#LuauSparkleBlockMatch" }
       - { include: "#LuauStructBlockItemMark" }
-      - { include: "#LuauSparkleBlockAssign" }
       - { include: "#LuauStructInvalidHeader" }
       - { include: "#LuauSparkleElement" }
       - { include: "#LuauSparkleElementBlock" }
@@ -2399,7 +2399,13 @@ repository:
       - { include: "#LuauElementContentStringInterpolated" }
       - { include: "#LuauElementContentStringPlain" }
       - { include: "#LuauElementContentStringSingleQuoted" }
+      - { include: "#LuauSparkleElementEqual" }
       - { include: "#LuauSparkleElementInvalid" }
+
+  LuauSparkleElementEqual:
+    tag: invalid
+    name: invalid.illegal.sparkle-block-assign.sd
+    match: ([=])
 
   LuauSparkleElementClass:
     match: ([.])({{SPARKLE_CLASS_NAME}})
@@ -2519,15 +2525,19 @@ repository:
           - { include: "#Whitespace" }
 
   LuauSparkleBlockAssign:
-    begin: ({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
+    begin: ({{WS}}*)({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
     beginCaptures:
       1:
+        emit: true
         patterns:
-          - { include: "#LuauSparkleBlockAssignName" }
+          - { include: "#OptionalWhitespace" }
       2:
         patterns:
-          - { include: "#Whitespace" }
+          - { include: "#LuauSparkleBlockAssignName" }
       3:
+        patterns:
+          - { include: "#Whitespace" }
+      4:
         patterns:
           - { include: "#LuauSparkleBlockAssignOperator" }
           - { include: "#Whitespace" }

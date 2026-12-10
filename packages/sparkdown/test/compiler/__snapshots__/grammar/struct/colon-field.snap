@@ -182,13 +182,15 @@ sparkdown [0..222]
  │   │       │   │   │       │       └─ LuauStructBlockOpen [111..112]: "{"
  │   │       │   │   │       ├─ LuauSparkleElementBlock_content [112..132]
  │   │       │   │   │       │   ├─ Newline [112..113]: "\n"
- │   │       │   │   │       │   ├─ Whitespace [113..117]: "    "
- │   │       │   │   │       │   ├─ LuauSparkleBlockAssign [117..129]
- │   │       │   │   │       │   │   ├─ LuauSparkleBlockAssign_begin [117..124]
- │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [117..122]
+ │   │       │   │   │       │   ├─ LuauSparkleBlockAssign [113..129]
+ │   │       │   │   │       │   │   ├─ LuauSparkleBlockAssign_begin [113..124]
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [113..117]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [113..117]
+ │   │       │   │   │       │   │   │   │       └─ OptionalWhitespace [113..117]: "    "
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [117..122]
  │   │       │   │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [117..122]: "image"
- │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 122
- │   │       │   │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c3 [122..124]
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 122
+ │   │       │   │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c4 [122..124]
  │   │       │   │   │       │   │   │       ├─ LuauSparkleBlockAssignOperator [122..123]: ":"
  │   │       │   │   │       │   │   │       └─ Whitespace [123..124]: " "
  │   │       │   │   │       │   │   ├─ LuauSparkleBlockAssign_content [124..129]

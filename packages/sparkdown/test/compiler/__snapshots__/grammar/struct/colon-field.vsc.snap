@@ -72,7 +72,7 @@ text.source.sparkdown [0..222]
  ├─ Newline [112..113]: "\n"
  ├─ meta.layout.luau [113..129]
  │   ├─ meta.embedded.block.luau [113..124]
- │   │   ├─ punctuation.whitespace.sd [113..117]: "    "
+ │   │   ├─ punctuation.whitespace.optional.sd [113..117]: "    "
  │   │   ├─ invalid.illegal.sparkle-block-assign.sd [117..122]: "image"
  │   │   ├─ invalid.illegal.sparkle-block-assign.sd [122..123]: ":"
  │   │   └─ punctuation.whitespace.sd [123..124]: " "

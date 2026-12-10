@@ -188,13 +188,15 @@ sparkdown [0..261]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [136..141]
  │   │       │   │   │       └─ LuauSparkleElementName [136..141]: "store"
  │   │       │   │   └─ LuauSparkleElement_end 141
- │   │       │   ├─ Whitespace [141..142]: " "
- │   │       │   ├─ LuauSparkleBlockAssign [142..159]
- │   │       │   │   ├─ LuauSparkleBlockAssign_begin [142..149]
- │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [142..147]
+ │   │       │   ├─ LuauSparkleBlockAssign [141..159]
+ │   │       │   │   ├─ LuauSparkleBlockAssign_begin [141..149]
+ │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [141..142]
+ │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [141..142]
+ │   │       │   │   │   │       └─ OptionalWhitespace [141..142]: " "
+ │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [142..147]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [142..147]: "trust"
- │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 147
- │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c3 [147..149]
+ │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 147
+ │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c4 [147..149]
  │   │       │   │   │       ├─ LuauSparkleBlockAssignOperator [147..148]: ":"
  │   │       │   │   │       └─ Whitespace [148..149]: " "
  │   │       │   │   ├─ LuauSparkleBlockAssign_content [149..159]

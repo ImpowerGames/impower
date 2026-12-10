@@ -9,6 +9,13 @@ layout hud {
   row { title = "x"; text "after" }
   image: black
   "title" = "x"
+  block
+  "stage" = {
+    text "a"
+  }
+  "label": "x"
+  block.hero = { text "a" }
+  block #background_color="white" = { text "a" }
   column #value = {x} #child_gap=16 @click={ go() } {
     text "Score"
   }

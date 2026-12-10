@@ -90,7 +90,7 @@ text.source.sparkdown [0..261]
  ├─ meta.layout.luau [136..159]
  │   ├─ meta.embedded.block.luau [136..149]
  │   │   ├─ entity.name.type.class.view.sd [136..141]: "store"
- │   │   ├─ punctuation.whitespace.sd [141..142]: " "
+ │   │   ├─ punctuation.whitespace.optional.sd [141..142]: " "
  │   │   ├─ invalid.illegal.sparkle-block-assign.sd [142..147]: "trust"
  │   │   ├─ invalid.illegal.sparkle-block-assign.sd [147..148]: ":"
  │   │   └─ punctuation.whitespace.sd [148..149]: " "
