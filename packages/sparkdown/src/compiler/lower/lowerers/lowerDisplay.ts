@@ -35,15 +35,11 @@ import {
   buildUnjoinedWarning,
   separateTags,
 } from "../utils/displayCall";
-import {
-  collectDisplaySpans,
-  readStyledSource,
-  trimEndBeforeSpanEnds,
-} from "../utils/displaySpans";
+import { collectDisplaySpans } from "../utils/displaySpans";
+import { readCueSource } from "../utils/cueSource";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import {
   SPAN_CLOSE,
-  SPAN_END,
   readSpanOpen,
   stripStyleCodes,
 } from "../../../display/displayStyle";
@@ -433,7 +429,7 @@ function processDisplayBody(
     }
     const last = segments[segments.length - 1];
     if (last && last.kind === "text") {
-      last.raw = trimEndBeforeSpanEnds(last.raw);
+      last.raw = last.raw.trimEnd();
     } else if (last?.kind === "load") {
       segments[segments.length - 1] = {
         kind: "text",
@@ -737,11 +733,7 @@ function applyDisplayEscapes(raw: string): string {
     const opened = readSpanOpen(input, i);
     if (opened?.mark[0] === "`") {
       let close = opened.next;
-      while (
-        close < input.length &&
-        input[close] !== SPAN_CLOSE &&
-        input[close] !== SPAN_END
-      ) {
+      while (close < input.length && input[close] !== SPAN_CLOSE) {
         close++;
       }
       out += input.slice(i, close + 1);
@@ -1002,30 +994,6 @@ function readIdentifier(
   const node = getDescendent(name, nodeRef.node);
   if (!node) return null;
   return ctx.read(node.from, node.to).trim();
-}
-
-const CUE_PARTS: readonly SparkdownNodeName[] = [
-  "DialogueCharacterPosition",
-  "DialogueCharacterParenthetical",
-  "DialogueCharacterSpeaker",
-  "DialogueCharacterName",
-  "DialogueCharacterDirectives",
-];
-
-function readCueSource(
-  node: SyntaxNode,
-  ctx: Pick<LowerContext, "read">,
-): string | null {
-  const cue = getDescendent("DialogueCharacter", node);
-  const head =
-    cue &&
-    (getDescendent("DialogueCharacterDirectives", cue) ??
-      getDescendent("DialogueCharacterName", cue));
-  if (!cue || !head) return null;
-  const to = Math.max(
-    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
-  );
-  return readStyledSource(cue, head.from, to, ctx).trim();
 }
 
 export function lowerInlineDialogue(

@@ -46,6 +46,7 @@ const printedCells = (lines: PageLine[]): Cell[] => {
         run.bold ? "bold" : "",
         run.italic ? "italic" : "",
         run.underline ? "underline" : "",
+        run.strike ? "strike" : "",
         run.align === "center" ? "centered" : "",
       ]
         .filter(Boolean)
@@ -100,7 +101,7 @@ describe("the screenplay prints the mark pairing corpus as the grammar reads it"
 });
 
 describe("the screenplay prints the title page as the grammar reads it", () => {
-  test("a front matter value's spans are styled and an unclosed mark is text", () => {
+  test("a front matter value's spans are styled, and a span with no closer runs to the end of its line", () => {
     const source = `---\ntitle:\n  **_THE TITLE_**\nnotes:\n  *Open note\n  ends here*\n---\n\n${script("Hi")}`;
     const [meta] = new ScreenplayTypesetter().compose(new ScreenplayParser().parse(source));
     const lines = meta?.tag === "meta" ? Object.values(meta.positions).flat() : [];
@@ -110,7 +111,105 @@ describe("the screenplay prints the title page as the grammar reads it", () => {
         .map((line) => show(printedCells([line])))
         .filter(Boolean);
     expect(shown("meta:title")).toEqual(["[bold centered underline: THE TITLE]"]);
-    expect(shown("meta:notes")).toEqual(["*Open note", "ends here*"]);
+    expect(shown("meta:notes")).toEqual(["[bold: Open note]", "ends here*"]);
+  });
+});
+
+describe("the screenplay prints a glued alternator's arms", () => {
+  const printedAction = (line: string) =>
+    show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "action")));
+
+  test("a tag opened in an arm ends with its arm, as a span in an arm does", () => {
+    expect(printedAction("A .. cycle|<b>one|two .. end")).toBe(printedAction("A .. cycle|*one|two .. end"));
+    expect(printedAction("A .. cycle|<b>one|two .. end")).not.toBe(printedAction("A .. cycle|one|two .. end"));
+    expect(printedAction("A .. cycle | <b>one | two .. end")).toBe(printedAction("A .. cycle | *one | two .. end"));
+    expect(printedAction("A .. cycle | <b> one | two .. end")).toBe(printedAction("A .. cycle | *one | two .. end"));
+  });
+
+  test("a tag the line opened before the alternator and an arm closes is open again in the next arm", () => {
+    expect(printedAction("A <b>x .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>x .. cycle | one | two .. after"),
+    );
+  });
+
+  test("a tag opened before a beat break or a chain is not open in the alternator after it", () => {
+    expect(printedAction("A <b>First > Second .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>First > Second .. cycle | one | two .. after"),
+    );
+    expect(printedAction("A <b>First \\ Second .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>First \\ Second .. cycle | one | two .. after"),
+    );
+  });
+
+  test("a span's tag before the alternator is restored after an arm, as the tags inside it leave it", () => {
+    expect(printedAction("A ^foo <align=left>bar^ .. cycle | one</align> | two .. after")).toBe(
+      printedAction("A ^foo <align=left>bar^ .. cycle | one | two .. after"),
+    );
+  });
+
+  test("a tag in a speaker's cue is not open in the dialogue's alternator", () => {
+    const printedDialogue = (line: string) =>
+      show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "dialogue_content")));
+    expect(printedDialogue("<b>ALICE: Hi .. cycle | one</b> | two .. after")).toBe(
+      printedDialogue("ALICE: Hi .. cycle | one | two .. after"),
+    );
+  });
+
+  test("a tag opened before a block comment that runs across lines is open again after an arm that closes it", () => {
+    expect(printedAction("A <b>First /* draft\n  note */ .. cycle | one</b> | two .. after")).toBe(
+      printedAction("A <b>First /* draft\n  note */ .. cycle | one | two .. after"),
+    );
+  });
+
+  test("in choice text a tag opened before a suppression, a span or a comment is open again after an arm that closes it", () => {
+    const printedChoice = (text: string) =>
+      show(
+        printedCells(
+          printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
+        ),
+      );
+    for (const before of ["a [b] c", "*a*", "a /* c */"]) {
+      expect(printedChoice(`Go <b>${before} .. cycle | one</b> | two .. after`)).toBe(
+        printedChoice(`Go <b>${before} .. cycle | one | two .. after`),
+      );
+    }
+  });
+
+  test("in choice text a span's tag that a suppression closes is open again after it, as the tags inside the span leave it", () => {
+    const printedChoice = (text: string) =>
+      show(
+        printedCells(
+          printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
+        ),
+      );
+    expect(printedChoice("A ^foo <align=left>bar^ [</align> baz] qux")).toBe(
+      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] qux]",
+    );
+    expect(printedChoice("A ^foo <align=left>bar [</align> baz] qux")).toBe(
+      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] qux]",
+    );
+    expect(printedChoice("A ^foo <align=left>bar^ [</align> baz] .. cycle | one</align> | two .. qux")).toBe(
+      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] {one|two} qux]",
+    );
+  });
+
+  test("both restores read a line's tags the same way: a span's tags end at a chain, a tag a cue leaves open is not open in its dialogue, and a suppression undoes the tags opened inside it", () => {
+    expect(printedAction("A ^foo <align=left>bar \\ Second .. cycle | one</align> | two .. after")).toBe(
+      printedAction("A ^foo <align=left>bar \\ Second .. cycle | one | two .. after"),
+    );
+    const printedDialogue = (line: string) =>
+      show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "dialogue_content")));
+    expect(printedDialogue("^ALICE <align=left>B^: Hi .. cycle | one</align> | two .. after")).toBe("Hi {one|two} after");
+    const printedChoice = (text: string) =>
+      show(
+        printedCells(
+          printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
+        ),
+      );
+    expect(printedChoice("Go [<b>a] *b* c .. cycle | one</b> | two .. d")).toBe("+ Go [[bold: a]] [bold: b] c {one|two} d");
+    expect(printedChoice("Go [^a <align=left>b^] c .. cycle | one</align> | two .. d")).toBe(
+      "+ Go [[centered: a ]b] c {one|two} d",
+    );
   });
 });
 

@@ -114,8 +114,9 @@ text.source.sparkdown [0..402]
  │   └─ string.choice.sd [280..292]
  │       ├─ markup.raw.text.sd [280..282]: "Go"
  │       ├─ markup.raw.space.sd [282..283]: " "
- │       ├─ markup.raw.punctuation.sd [283..284]: "*"
- │       ├─ markup.raw.text.sd [284..287]: "far"
+ │       ├─ markup.other.bold.sd [283..287]
+ │       │   ├─ markup.raw.text.sd [283..284]: "*"
+ │       │   └─ markup.raw.text.sd [284..287]: "far"
  │       └─ comment.block.sd [287..292]
  │           ├─ punctuation.whitespace.optional.sd [287..288]: " "
  │           ├─ punctuation.definition.comment.begin.sd [288..290]: "/*"

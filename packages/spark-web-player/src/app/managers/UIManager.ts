@@ -249,6 +249,10 @@ const COMMIT_WAIT_LIMIT_MS = 1_000;
 
 const HELD_REVEAL_MS = 3_600_000;
 
+const PREPARED_FRAME_MS = 1000 / 60;
+
+const PREPARED_FIRE_LIMIT_MS = 100;
+
 const UNENDED_SPEECH = 1e9;
 
 interface Speech {
@@ -965,6 +969,7 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
+    this._unfired?.drop();
     this._hold.release();
     for (const id of Object.keys(this._listeners)) {
       this.removeListeners(id);
@@ -1305,6 +1310,7 @@ export default class UIManager extends Manager {
     return (
       this._waitingBeats.length > 0 ||
       this._applying > 0 ||
+      !!this._unfired ||
       !!this._veil ||
       !!(this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat
     );
@@ -1321,10 +1327,10 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBeats.length > 0 && !this.drawingPending()) {
+      while (this._waitingBeats.length > 0 && !this._unfired && !this.drawingPending()) {
         const next = this._waitingBeats.shift()!;
         this.flushPendingBeat();
-        if (this.drawingPending()) {
+        if (this._unfired || this.drawingPending()) {
           this._waitingBeats.unshift(next);
           break;
         }
@@ -1357,7 +1363,7 @@ export default class UIManager extends Manager {
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0)) {
       this.shiftBeat(params, ops, this.lag(now) - lag);
-      this.applyBeat(params, ops, plan, veil);
+      this.applyBeat(params, ops, plan, veil, force);
       if (force) {
         this._veil?.overdue();
       }
@@ -1779,6 +1785,9 @@ export default class UIManager extends Manager {
   }
 
   protected flushPendingBeat(force = false) {
+    if (force) {
+      this._unfired?.fire();
+    }
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const pending = overlay?.__sdBeat;
     if (overlay && pending) {
@@ -1792,7 +1801,7 @@ export default class UIManager extends Manager {
       }
       pending.drawing = undefined;
       this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
-      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil);
+      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force);
     }
     if (!force || this._applying > 0) {
       this.drainWaiting();
@@ -2010,21 +2019,88 @@ export default class UIManager extends Manager {
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     veil = false,
+    now = false,
   ) {
+    this._unfired?.fire();
+    const overlay = this.app.overlay;
+    const before = veil && overlay ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*"))) : undefined;
+    const gated = !before && this.gatesBeat();
+    if (gated) {
+      this._hold.gate();
+    }
+    let moves = false;
     this._applying += 1;
     try {
-      this.applyBeatOps(params, ops, plan, veil);
+      moves = this.applyBeatOps(params, ops, plan);
     } finally {
       this._applying -= 1;
+      if (gated) {
+        this.armFire(params, now || !moves);
+      } else if (!before) {
+        this._beatMarks.fired(params);
+      }
+    }
+    if (before) {
+      this.veilMade(params, before);
     }
   }
 
-  protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>, veil: boolean) {
-    const overlay = this.app.overlay;
-    const before = veil && overlay ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*"))) : undefined;
-    if (!before) {
-      this._beatMarks.fired(params);
+  protected _unfired?: { fire: () => void; drop: () => void };
+
+  protected gatesBeat(): boolean {
+    return true;
+  }
+
+  protected armFire(params: BeatParams, now: boolean) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = () => {
+      if (this._unfired !== unfired) {
+        return false;
+      }
+      this._unfired = undefined;
+      clearTimeout(timer);
+      return true;
+    };
+    const drop = () => {
+      if (settled()) {
+        this._beatMarks.dropped(params);
+      }
+    };
+    const fire = () => {
+      if (settled()) {
+        this._beatMarks.fired(params);
+        this._hold.open();
+      }
+    };
+    const unfired = { fire, drop };
+    this._unfired = unfired;
+    const view = this.app.overlay?.ownerDocument.defaultView;
+    if (now || !view?.requestAnimationFrame) {
+      fire();
+      return;
     }
+    const fireThenDrain = () => {
+      if (this._unfired === unfired) {
+        fire();
+        setTimeout(() => this.drainWaiting(), 0);
+      }
+    };
+    const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
+    const frame = (time: number) => {
+      if (this._unfired !== unfired) {
+        return;
+      }
+      if (time < due) {
+        view.requestAnimationFrame(frame);
+        return;
+      }
+      fireThenDrain();
+    };
+    timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
+    view.requestAnimationFrame(frame);
+  }
+
+  protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     const layouts = this.measureLayouts(params, ops);
     for (const op of ops) {
       const decision = plan.get(op);
@@ -2041,10 +2117,7 @@ export default class UIManager extends Manager {
       this.sweepReconcile();
     }
     this.holdFollowedPlaces();
-    this._layoutMotion.play(layouts);
-    if (before) {
-      this.veilMade(params, before);
-    }
+    return this._layoutMotion.play(layouts);
   }
 
   protected applyBeatMessage(message: IMessage, decision?: WriteDecision) {
@@ -3084,10 +3157,10 @@ export default class UIManager extends Manager {
       const text = e.text;
       const isNewline = text === "\n";
       const isSpace = text === " " || text === "\t" || text === "\n";
-      const textAlign = e.style?.text_align;
+      const textAlign = e.style?.["text-align"];
       const alignStyle = textAlign
         ? {
-            text_align: textAlign,
+            "text-align": textAlign,
           }
         : undefined;
       if (textAlign !== prevTextAlign) {
@@ -4614,6 +4687,10 @@ class BeatRehearsal extends UIManager {
 
   override get morphs(): MorphPlayback | undefined {
     return this.rehearsed as unknown as MorphPlayback;
+  }
+
+  protected override gatesBeat(): boolean {
+    return false;
   }
 
   protected override holdImage() {}

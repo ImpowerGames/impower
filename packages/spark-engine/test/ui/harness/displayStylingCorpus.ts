@@ -4,6 +4,7 @@ import {
   treeScopeStackAt,
   vscodeScopeStacksPerChar,
 } from "@impower/sparkdown/test/compiler/scopeEquality";
+import { readStoryTag } from "@impower/sparkdown/src/display/storyTags";
 import type { Cell } from "./displayStyleHarness";
 
 interface Part {
@@ -25,9 +26,10 @@ const action = (body: string): Case => ({
 });
 
 const MARKS: Record<string, string> = {
-  bold: "**",
-  italic: "*",
+  bold: "*",
+  italic: "/",
   underline: "_",
+  strike: "-",
   centered: "^",
   wavy: "~~",
   shaky: "::",
@@ -40,15 +42,41 @@ const PAIRS: Case[] = Object.values(MARKS).flatMap((outer) => [
   action(`A ${outer}a \`b\` c${outer} D`),
 ]);
 
-const ANIMATIONS_INSIDE: Case[] = ["**", "*", "_", "^"].flatMap((outer) => [
+const ANIMATIONS_INSIDE: Case[] = ["**", "*", "/", "_", "-", "^"].flatMap((outer) => [
   action(`A ${outer}a ~~b ::c:: d~~ e${outer} F`),
   action(`A ${outer}a ::b ~~c~~ d:: e${outer} F`),
 ]);
 
+const TAGS_AS_MARKS: Case[] = [
+  ["*", "b=1"],
+  ["**", "b=2"],
+  ["/", "i=1"],
+  ["_", "u=1"],
+  ["-", "s"],
+  ["^", "align=center"],
+  ["~~", "wavy"],
+  ["~~~", "wavy=2"],
+  ["::", "shaky"],
+].flatMap(([mark, tag]) => {
+  const name = tag!.split("=")[0]!;
+  return [action(`A ${mark}word${mark} here.`), action(`A <${tag}>word</${name}> here.`)];
+});
+
+const LINE_BREAKS: Case[] = [
+  action("A <b>First \\ second"),
+  action("A *First \\ second*"),
+  action("A <u>a -b \\ c- d"),
+  action("A _a -b- c_ d"),
+];
+
 export const CORPUS: Case[] = [
   ...PAIRS,
   ...ANIMATIONS_INSIDE,
+  ...TAGS_AS_MARKS,
+  ...LINE_BREAKS,
   action("The room is quiet."),
+  action("A <b> /* note */ bold after a comment."),
+  action("<align=center>One <align=left>Two</align></align> end."),
   action("A *word* here."),
   action("A **word** here."),
   action("A ***word*** here."),
@@ -144,16 +172,63 @@ const SCOPE_STYLES: [scope: string, style: string][] = [
   ["constant.character.escape.centered.sd", "centered"],
   ["markup.emphasis.tilde.sd", "wavy"],
   ["markup.emphasis.colon.sd", "shaky"],
+  ["markup.other.strikethrough.sd", "strike"],
 ];
 
-const stylesOfScopes = (scopes: string[]): string => {
+const TAG_STYLES: Record<string, (argument: string | undefined) => string | undefined> = {
+  b: () => "bold",
+  i: () => "italic",
+  u: () => "underline",
+  s: () => "strike",
+  align: (argument) => (argument?.trim() === "center" ? "centered" : undefined),
+  wavy: () => "wavy",
+  shaky: () => "shaky",
+};
+
+const LINE_ENDS = new Set(["Break", "Carry", "Chain", "Newline"]);
+
+const stylesOfScopes = (scopes: string[], tagged: readonly string[] = []): string => {
   const styles = SCOPE_STYLES.filter(([scope]) => scopes.includes(scope)).map(
     ([, style]) => style,
   );
   if (scopes.filter((scope) => scope.startsWith("markup.raw.")).length >= 2) {
     styles.push("raw");
   }
-  return styles.sort().join(" ");
+  return [...new Set([...styles, ...tagged])].sort().join(" ");
+};
+
+const taggedStyles = (
+  source: string,
+  tags: Map<number, string>,
+  lineEnds: Set<number>,
+  suppressions: { opens: Set<number>; closes: Set<number> },
+): string[][] => {
+  const out: string[][] = [];
+  let open: { name: string; style: string | undefined }[] = [];
+  let beforeSuppression: typeof open | undefined;
+  for (let i = 0; i < source.length; i++) {
+    if (lineEnds.has(i)) open = [];
+    if (suppressions.opens.has(i)) beforeSuppression = [...open];
+    if (suppressions.closes.has(i) && beforeSuppression) {
+      open = beforeSuppression;
+      beforeSuppression = undefined;
+    }
+    const content = tags.get(i);
+    if (content !== undefined) {
+      const tag = readStoryTag(content);
+      if (tag.known && tag.name in TAG_STYLES) {
+        if (tag.closes) {
+          const index = open.findLastIndex((entry) => entry.name === tag.name);
+          if (index >= 0) open.splice(index, 1);
+        } else {
+          open.push({ name: tag.name, style: TAG_STYLES[tag.name]!(tag.argument) });
+        }
+      }
+    }
+    const align = open.findLastIndex((entry) => entry.name === "align");
+    out.push(open.flatMap((entry, index) => (entry.style && (entry.name !== "align" || index === align) ? [entry.style] : [])));
+  }
+  return out;
 };
 
 export async function grammarCells(source: string, from: number, to: number) {
@@ -168,22 +243,39 @@ export function treeReading(source: string): GrammarReading {
   const tree = parseSource(source);
   const hidden = new Set<number>();
   const values = new Map<number, number>();
+  const tags = new Map<number, string>();
+  const lineEnds = new Set<number>();
+  const suppressions = { opens: new Set<number>(), closes: new Set<number>() };
   const cursor = tree.cursor();
   do {
     const name = cursor.name;
+    const from = name === "Chain" ? source.indexOf("\\", cursor.from) : cursor.from;
     if (
       /^Span(Open|Close)Mark$/.test(name) ||
       /^Escape_c[135]$/.test(name) ||
       /^SparkdownBlockComment(OnLine)?$/.test(name) ||
-      name === "TextCommand"
+      name === "TextCommand" ||
+      name === "Chain"
     ) {
-      for (let i = cursor.from; i < cursor.to; i++) hidden.add(i);
+      for (let i = from; i < cursor.to; i++) hidden.add(i);
+    }
+    if (name === "TextCommand") {
+      tags.set(cursor.from, source.slice(cursor.from + 1, cursor.to - 1));
+    }
+    if (LINE_ENDS.has(name)) {
+      lineEnds.add(from);
+    }
+    if (name === "ChoiceSuppression") {
+      suppressions.opens.add(cursor.from);
+    }
+    if (name === "ChoiceInnerText") {
+      suppressions.closes.add(cursor.from);
     }
     if (name === "LuauInterpolatedStringExpression") {
       values.set(cursor.from, cursor.to);
     }
   } while (cursor.next());
-  return { tree, vscode: [], hidden, values };
+  return { tree, vscode: [], hidden, values, tagged: taggedStyles(source, tags, lineEnds, suppressions) };
 }
 
 interface GrammarReading {
@@ -191,10 +283,11 @@ interface GrammarReading {
   vscode: string[][];
   hidden: Set<number>;
   values: Map<number, number>;
+  tagged: string[][];
 }
 
 export function cellsBetween(
-  { tree, vscode, hidden, values }: GrammarReading,
+  { tree, vscode, hidden, values, tagged }: GrammarReading,
   source: string,
   from: number,
   to: number,
@@ -203,8 +296,8 @@ export function cellsBetween(
   const vsc: Cell[] = [];
   for (let i = from; i < to; ) {
     const valueEnd = values.get(i);
-    const treeStyle = stylesOfScopes(treeScopeStackAt(tree, i));
-    const vscStyle = stylesOfScopes(vscode[i] ?? []);
+    const treeStyle = stylesOfScopes(treeScopeStackAt(tree, i), tagged[i]);
+    const vscStyle = stylesOfScopes(vscode[i] ?? [], tagged[i]);
     if (valueEnd != null) {
       for (const char of "plain") {
         tree_.push({ char, style: treeStyle });
@@ -286,7 +379,9 @@ export const CHOICE_CORPUS: string[] = [
   "Go <b>far</b> now",
   "Go [<b>far</b>] *now*",
   "Go *a <x>b* [c <i>d] e",
-  ...["*", "**", "_", "^", "~~", "::", "`"].flatMap((mark) => [
+  "<i>Go [c </i>d] e",
+  "Go [c <i>d] <b>e",
+  ...["*", "**", "/", "_", "-", "^", "~~", "::", "`"].flatMap((mark) => [
     `Go ${mark}a [b${mark} c] d`,
     `Go ${mark}a [b] c${mark} d`,
     `Go [a ${mark}b] c${mark} d`,

@@ -1,11 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
-import {
-  SPAN_CLOSE,
-  SPAN_END,
-  spanOpen,
-  tagCode,
-} from "../../../display/displayStyle";
-import { findChildByName } from "../../utils/findChildByName";
+import { SPAN_CLOSE, spanOpen, tagCode } from "../../../display/displayStyle";
+import { markTags } from "../../../display/shorthandTags";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { LowerContext } from "../context";
@@ -16,6 +11,7 @@ const SPAN_NAMES = [
   "Bold",
   "Italic",
   "Underline",
+  "Strikethrough",
   "Centered",
   "EmphasisTilde",
   "EmphasisColon",
@@ -28,6 +24,7 @@ const SPAN_NODES: ReadonlySet<string> = nodeNameSet(
     `ChoiceStart${span}`,
     `ChoiceOnly${span}`,
     `ChoiceInner${span}`,
+    ...(span === "Raw" ? [] : [`Arm${span}`, `GluedArm${span}`]),
   ]) as SparkdownNodeName[],
 );
 
@@ -37,6 +34,13 @@ const RAW_SPANS: ReadonlySet<string> = nodeNameSet([
   "ChoiceOnlyRaw",
   "ChoiceInnerRaw",
 ]);
+
+const spanCodes = (mark: string): { open: string; close: string } => {
+  const tags = markTags(mark);
+  return tags
+    ? { open: tagCode(tags.open), close: tagCode(tags.close) }
+    : { open: spanOpen(mark), close: SPAN_CLOSE };
+};
 
 const LITERAL_BRACKETS: ReadonlySet<string> = new Set(["(", "["]);
 
@@ -52,13 +56,32 @@ export interface DisplaySpans {
   marks: { from: number; to: number }[];
 }
 
-const spanMark = (span: SyntaxNode, name: string): SyntaxNode | null => {
-  for (let capture = span.firstChild; capture; capture = capture.nextSibling) {
-    const mark = capture.name === name ? capture : findChildByName(capture, name);
-    if (mark) return mark;
-  }
-  return null;
+const spanMark = (
+  span: SyntaxNode,
+  name: "SpanOpenMark" | "SpanCloseMark",
+): SyntaxNode | null => {
+  const edge = name === "SpanOpenMark" ? "from" : "to";
+  const search = (parent: SyntaxNode): SyntaxNode | null => {
+    for (
+      let child = edge === "from" ? parent.firstChild : parent.lastChild;
+      child && child[edge] === span[edge];
+      child = edge === "from" ? child.nextSibling : child.prevSibling
+    ) {
+      if (child.name === name) return child;
+      if (SPAN_NODES.has(child.name)) continue;
+      const mark = search(child);
+      if (mark) return mark;
+    }
+    return null;
+  };
+  return search(span);
 };
+
+export function spanTags(node: SyntaxNode, ctx: SourceReader): { open: string; close: string } | undefined {
+  if (!SPAN_NODES.has(node.name)) return undefined;
+  const begin = spanMark(node, "SpanOpenMark");
+  return begin ? markTags(ctx.read(begin.from, begin.to)) : undefined;
+}
 
 export function collectDisplaySpans(
   root: SyntaxNode,
@@ -109,33 +132,15 @@ export function collectDisplaySpans(
     if (SPAN_NODES.has(node.name)) {
       const begin = spanMark(node, "SpanOpenMark");
       const end = spanMark(node, "SpanCloseMark");
-      if (begin && end) {
+      if (begin) {
         hide(node.from, begin.to);
-        hide(end.from, node.to);
+        if (end) hide(end.from, node.to);
         const contentFrom = Math.max(begin.to, from);
-        const contentTo = Math.min(end.from, to);
-        const closing =
-          end.to > end.from && end.from <= to ? SPAN_CLOSE : SPAN_END;
-        if (contentFrom === contentTo && begin.to >= from && end.from <= to) {
-          codes.push({
-            at: contentFrom,
-            code: spanOpen(ctx.read(begin.from, begin.to)) + closing,
-            closes: false,
-            depth,
-          });
-        } else if (contentFrom < contentTo) {
-          codes.push({
-            at: contentFrom,
-            code: spanOpen(ctx.read(begin.from, begin.to)),
-            closes: false,
-            depth,
-          });
-          codes.push({
-            at: contentTo,
-            code: closing,
-            closes: true,
-            depth,
-          });
+        const contentTo = Math.min(end?.from ?? node.to, to);
+        const { open, close } = spanCodes(ctx.read(begin.from, begin.to));
+        if (contentFrom < contentTo) {
+          codes.push({ at: contentFrom, code: open, closes: false, depth });
+          codes.push({ at: contentTo, code: close, closes: true, depth });
           childDepth = depth + 1;
         }
       }
@@ -217,20 +222,4 @@ export function readStyledSource(
   escapeLiteralOpeners = false,
 ): string {
   return writeStyledRange(collectDisplaySpans(root, from, to, ctx, undefined, escapeLiteralOpeners), from, to, ctx);
-}
-
-export function trimEndBeforeSpanEnds(raw: string): string {
-  let end = raw.length;
-  let ends = "";
-  while (end > 0) {
-    const c = raw[end - 1]!;
-    if (c === SPAN_END) {
-      ends = c + ends;
-    // value-level: the text being trimmed, already read from its nodes
-    } else if (!/\s/.test(c)) {
-      break;
-    }
-    end--;
-  }
-  return raw.slice(0, end) + ends;
 }

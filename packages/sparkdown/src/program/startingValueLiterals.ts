@@ -187,30 +187,79 @@ export const literalTypeOf = (value: Literal): LiteralType =>
           ? "string"
           : "table";
 
-export const literalTableFields = (
-  table: LiteralTable,
-): Map<string, { key: Exclude<Literal, null>; value: Exclude<Literal, null> }> => {
-  const fields = new Map<
-    string,
-    { key: Exclude<Literal, null>; value: Exclude<Literal, null> }
-  >();
+export type FieldKey = Exclude<Literal, null | LiteralTable>;
+
+export const fieldId = (key: FieldKey): string =>
+  typeof key === "string" ? `s:${key}` : `${typeof key}:${String(key)}`;
+
+export const fieldAccessor = (key: FieldKey): string =>
+  typeof key === "string" && isLuauName(key) && !RESERVED.has(key)
+    ? `.${key}`
+    : `[${formatLiteral(key)}]`;
+
+export const fieldKeyOf = (accessor: string): FieldKey | undefined => {
+  if (accessor.startsWith(".")) {
+    const name = accessor.slice(1);
+    return isLuauName(name) && !RESERVED.has(name) ? name : undefined;
+  }
+  if (!accessor.startsWith("[") || !accessor.endsWith("]")) {
+    return undefined;
+  }
+  const parsed = parseLiteral(accessor.slice(1, -1));
+  if (
+    !parsed.ok ||
+    parsed.value === null ||
+    isLiteralTable(parsed.value) ||
+    Number.isNaN(parsed.value)
+  ) {
+    return undefined;
+  }
+  return fieldAccessor(parsed.value) === accessor ? parsed.value : undefined;
+};
+
+export const fieldPath = (store: string, key: FieldKey): string =>
+  `${store}${fieldAccessor(key)}`;
+
+export const splitFieldPath = (
+  path: string,
+): { store: string; key: FieldKey } | undefined => {
+  const bracket = path.indexOf("[");
+  const at = bracket >= 0 ? bracket : path.lastIndexOf(".");
+  if (at <= 0) {
+    return undefined;
+  }
+  const key = fieldKeyOf(path.slice(at));
+  return key === undefined ? undefined : { store: path.slice(0, at), key };
+};
+
+export interface LiteralTableField {
+  key: Exclude<Literal, null>;
+  value: Exclude<Literal, null>;
+  item: boolean;
+}
+
+export const literalTableFields = (table: LiteralTable): Map<string, LiteralTableField> => {
+  const fields = new Map<string, LiteralTableField>();
   let position = 1;
   for (const [index, entry] of table.entries.entries()) {
-    const key = "key" in entry ? entry.key : position++;
-    const id =
-      typeof key === "string"
-        ? `s:${key}`
-        : typeof key === "object"
-          ? `table:${index}`
-          : `${typeof key}:${String(key)}`;
+    const item = !("key" in entry);
+    const key = item ? position++ : entry.key;
+    const id = isLiteralTable(key) ? `table:${index}` : fieldId(key);
     if (entry.value === null) {
       fields.delete(id);
     } else {
-      fields.set(id, { key, value: entry.value });
+      fields.set(id, { key, value: entry.value, item });
     }
   }
   return fields;
 };
+
+export const storeFieldsOf = (
+  table: LiteralTable,
+): { key: FieldKey; value: Exclude<Literal, null> }[] =>
+  [...literalTableFields(table).values()].flatMap(({ key, value, item }) =>
+    item || isLiteralTable(key) ? [] : [{ key, value }],
+  );
 
 export type ParsedLiteral =
   | { ok: true; value: Literal }
@@ -501,11 +550,11 @@ export const formatLiteral = (value: Literal): string => {
       return formatLiteral(entry.value);
     }
     const { key } = entry;
-    return typeof key === "string" &&
-      isLuauName(key) &&
-      !RESERVED.has(key)
-      ? `${key} = ${formatLiteral(entry.value)}`
-      : `[${formatLiteral(key)}] = ${formatLiteral(entry.value)}`;
+    if (isLiteralTable(key)) {
+      return `[${formatLiteral(key)}] = ${formatLiteral(entry.value)}`;
+    }
+    const accessor = fieldAccessor(key);
+    return `${accessor.startsWith(".") ? accessor.slice(1) : accessor} = ${formatLiteral(entry.value)}`;
   });
   if (value.partial) {
     entries.push("…");

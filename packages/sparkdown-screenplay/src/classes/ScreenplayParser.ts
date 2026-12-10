@@ -3,7 +3,14 @@ import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-g
 import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/SparkdownNodeName";
 import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
 import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
-import { isStyleCode, trimStyled, trimStyledBounds } from "../../../sparkdown/src/display/displayStyle";
+import {
+  SCAN_OPEN,
+  hasStyleCodes,
+  isStyleCode,
+  stripStyleCodes,
+  trimStyled,
+  trimStyledBounds,
+} from "../../../sparkdown/src/display/displayStyle";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 import { MetadataTokenType } from "../types/ScreenplayTokenType";
@@ -20,7 +27,7 @@ import {
 import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
-import { readStyled } from "../utils/readStyled";
+import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
 import { isRootFunctionName } from "../utils/rootFunctionName";
 
 const COMPILER_FIELDS = new Set(["typecheck"]);
@@ -96,6 +103,26 @@ const join = (...parts: Reading[]): Reading => {
     : { text, styled };
 };
 
+const printsNothing = (line: string) => !line.includes(SCAN_OPEN) && stripStyleCodes(line).trim() === "";
+
+const withoutUnprintedCodes = (styled: string, at: number[] | undefined): { styled: string; at?: number[] } => {
+  const lines = styled.split("\n");
+  if (!lines.some((line) => hasStyleCodes(line) && printsNothing(line))) return at ? { styled, at } : { styled };
+  let kept = "";
+  const keptAt: number[] = [];
+  let index = 0;
+  lines.forEach((line, number) => {
+    const drop = printsNothing(line);
+    const end = index + line.length + (number < lines.length - 1 ? 1 : 0);
+    for (; index < end; index++) {
+      if (drop && isStyleCode(styled[index]!)) continue;
+      kept += styled[index]!;
+      if (at) keptAt.push(at[index]!);
+    }
+  });
+  return at ? { styled: kept, at: keptAt } : { styled: kept };
+};
+
 const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & { at?: number[] } =>
   reading.at ? { ...reading, at: flatten(reading.at) } : (reading as Omit<T, "at">);
 
@@ -115,6 +142,24 @@ const trimReading = (
   for (let index = from; index < to; index++) at.push(placed[index]!);
   for (let index = to; index < written.length; index++) if (isStyleCode(written[index]!)) at.push(placed[index]!);
   return { styled, at };
+};
+
+const trimAcrossCodes = (reading: { styled: string; at?: number[] }): { styled: string; at?: number[] } => {
+  const written = reading.styled;
+  const printed = (character: string) => !isStyleCode(character) && !/\s/.test(character);
+  let from = 0;
+  let to = written.length;
+  while (from < to && !printed(written[from]!)) from++;
+  while (to > from && !printed(written[to - 1]!)) to--;
+  let styled = "";
+  const at: number[] = [];
+  for (let index = 0; index < written.length; index++) {
+    const kept = (index >= from && index < to) || isStyleCode(written[index]!);
+    if (!kept) continue;
+    styled += written[index]!;
+    if (reading.at) at.push(reading.at[index]!);
+  }
+  return reading.at ? { styled, at } : { styled };
 };
 
 const isTextUnprinted = (child: SyntaxNode) => TEXT_UNPRINTED.has(child.name);
@@ -232,7 +277,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       continuesBeforeGlued(node)
         ? join(withoutEndNewline(lines), glued, NEWLINE)
         : join(lines, { text: glued.text.trimStart(), ...trimReading(glued, { end: false }) }, NEWLINE);
-    const readArm = (arm: SyntaxNode, source: number[]): { reading: Reading; ranges: number[] } | undefined => {
+    const readArm = (
+      arm: SyntaxNode,
+      source: number[],
+      before: readonly OpenTag[],
+    ): { reading: Reading; ranges: number[] } | undefined => {
       const outer = sink;
       const ranges: number[] = [];
       const raw = readSkipping(arm, readInto(ranges), isArmUnprinted);
@@ -242,15 +291,27 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       const trimmed = trimRanges(ranges, raw.length - raw.trimStart().length, raw.length - raw.trimEnd().length);
       source.push(...trimmed);
       return {
-        reading: { text, ...trimReading(readStyled(arm, read, isArmUnprinted, undefined, positions)) },
+        reading: { text, ...withTagsRestored(trimAcrossCodes(readStyled(arm, read, isArmUnprinted, undefined, positions)), before) },
         ranges: trimmed,
       };
     };
     const inserted = (text: string, anchor: number): Reading =>
       positions ? { text, styled: text, at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
+    const printedLineStartOf = (at: number): number => {
+      let start = script.lastIndexOf("\n", at - 1) + 1;
+      for (let comment: SyntaxNode | null = tree.resolveInner(start, 1); comment; comment = comment.parent) {
+        if (comment.name !== "SparkdownBlockComment" || comment.from >= start) continue;
+        start = printedLineStartOf(comment.from);
+        break;
+      }
+      return start;
+    };
     const readGlued = (block: SyntaxNode, source: number[]): Reading => {
       const arms: { arm?: { reading: Reading; ranges: number[] }; read: boolean }[] = [];
       const content = block.getChild(`${block.name}_content`);
+      const before = openTagsBefore(tree, printedLineStartOf(block.from), block.from, read, (node) =>
+        GLUED_ALTERNATOR_BLOCKS.has(node.name) || node.name === "DialogueCharacter",
+      );
       for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
         if (child.name === ALTERNATOR_SEPARATOR) {
           arms.push({ read: false });
@@ -258,7 +319,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           if (arms.length === 0 || arms.at(-1)!.read) arms.push({ read: false });
           const slot = arms.at(-1)!;
           slot.read = true;
-          slot.arm = readArm(child, source);
+          slot.arm = readArm(child, source, before);
         }
       }
       if (arms.length === 0) return NO_TEXT;
@@ -401,7 +462,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
 
         if (name === "LuauSparkdownAlternatorArm") {
           flushText();
-          const arm = readArm(nodeRef.node, textSource);
+          const arm = readArm(nodeRef.node, textSource, []);
           if (arm) {
             action = join(arm.reading, NEWLINE);
             flushText();
@@ -656,6 +717,13 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     }
     while (tokens.at(-1)?.tag === "separator") {
       tokens.pop();
+    }
+
+    for (const token of tokens) {
+      if (token.styled === undefined) continue;
+      const kept = withoutUnprintedCodes(token.styled, token.at);
+      token.styled = kept.styled;
+      if (kept.at) token.at = kept.at;
     }
 
     return tokens;

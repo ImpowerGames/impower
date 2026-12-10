@@ -7,6 +7,7 @@ const SCOPE_STYLES: [scope: string, style: string][] = [
   ["markup.other.bold.sd", "bold"],
   ["markup.other.italic.sd", "italic"],
   ["markup.other.underline.sd", "underline"],
+  ["markup.other.strikethrough.sd", "strike"],
   ["constant.character.escape.centered.sd", "centered"],
   ["markup.emphasis.tilde.sd", "wavy"],
   ["markup.emphasis.colon.sd", "shaky"],
@@ -105,23 +106,36 @@ const displayOutput = (text: string) => compile(displayScript(text)).story.Conti
 
 const both = (reading: string) => ({ tree: reading, vscode: reading, doubled: false });
 
-const CROSSING = ["*", "**", "_", "^", "~~", "::"].flatMap((mark) => [
-  `Go ${mark}a [b${mark} c] d`,
-  `Go ${mark}a [b] c${mark} d`,
-  `Go [a ${mark}b] c${mark} d`,
+const MARK_STYLES: [mark: string, style: string][] = [
+  ["*", "bold"],
+  ["**", "bold"],
+  ["/", "italic"],
+  ["_", "underline"],
+  ["-", "strike"],
+  ["^", "centered"],
+  ["~~", "wavy"],
+  ["::", "shaky"],
+];
+
+const OPEN = "[bracket: []";
+const CLOSE = "[bracket: ]]";
+
+const AT_A_BRACKET: [text: string, reading: string][] = MARK_STYLES.flatMap(([mark, style]) => [
+  [`Go ${mark}a [b${mark} c] d`, `Go [${style}: a] ${OPEN}b${mark} c${CLOSE} d`],
+  [`Go ${mark}a [b] c${mark} d`, `Go [${style}: a] ${OPEN}b${CLOSE} c${mark} d`],
+  [`Go [a ${mark}b] c${mark} d`, `Go ${OPEN}a [${style}: b]${CLOSE} c${mark} d`],
 ]);
 
-describe("marks never cross a choice bracket", () => {
-  test.each(CROSSING)("both grammar engines colour the marks of %s as text", async (text) => {
-    const reading = text.replace(/\[/, "[bracket: []").replace(/\](?=[^\]]*$)/, "[bracket: ]]");
+describe("a span in choice text closes at its region's end, a suppression bracket included", () => {
+  test.each(AT_A_BRACKET)("both grammar engines read %s", async (text, reading) => {
     expect(await choiceReadings(text)).toEqual(both(reading));
   });
 
-  test("the label and the output keep the marks as written", () => {
+  test("the label and the output write the span closed at the bracket, and a mark after it is text", () => {
     expect(choiceOutcome("Cross *far [away] now* x")).toEqual({
       errors: [],
-      labels: ["Cross *far away"],
-      chosen: "Cross *far now* x\nBody.\n",
+      labels: ["Cross <b=1>far</b> away"],
+      chosen: "Cross <b=1>far</b> now* x\nBody.\n",
     });
   });
 });
