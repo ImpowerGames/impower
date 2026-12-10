@@ -37,13 +37,7 @@ the name shows or hides line numbers.
 - **The preview** plays your game. Play starts it from the line you are on, and the
   buttons beside Play step back and forward through it. The preview can also show
   your story as a screenplay.
-- In the stopped Game Preview, place the caret in a synth definition to see its
-  wave, volume and pitch graphs and its parameters. Use Play in the inspector to
-  hear the sound, hold Play to hear it repeat, try notes on its keyboard, and use the
-  Audio menu to control synth and story beat audio independently. Drag a
-  slider in the inspector, or a dotted number in a synth definition in the
-  script, to change a value. See
-  [Inspecting and auditioning a synth](./PreviewingALine.md#inspecting-and-auditioning-a-synth).
+- In the stopped Game Preview, place the caret in a synth definition to see its wave, volume and pitch graphs and its parameters. Use Play in the inspector to hear the sound, hold Play to hear it repeat, try notes on its keyboard, and use the Audio menu to control synth and story beat audio independently. Drag a slider in the inspector, or a dotted number in a synth definition in the script, to change a value. In the inspector's Randomize tab, press a preset family such as Coin or Typewriter to write a new variation into the definition and hear it once; press it again for another, and use Undo and Redo to move between rolls and edits. See [Inspecting and auditioning a synth](./PreviewingALine.md#inspecting-and-auditioning-a-synth).
 - **Problems** under the preview lists every error, warning and note in your
   project, grouped by script. Pick one to go to its line.
 

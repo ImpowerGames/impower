@@ -1,0 +1,4 @@
+scene start
+  Drew {math.random(1, 1000)}.
+  Drew {math.random(1, 1000)}.
+end
