@@ -12,6 +12,8 @@ export interface VmCounts {
 export class VmContext {
   draws = 0;
 
+  seedings = 0;
+
   ambientReads = 0;
 
   protected readonly _tableKeys = new WeakMap<object, number>();

@@ -3,6 +3,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
@@ -86,10 +87,10 @@ export function setup(
   const compiles = vi.fn(() => {
     program = compile();
   });
-  const type = (text: string) => {
+  const type = (text: string, contentChanges: SparkdownDocumentContentChangeEvent[] = [{ text }]) => {
     source = text;
     version += 1;
-    compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ text }] });
+    compiler.updateDocument({ textDocument: { uri, version }, contentChanges });
     if (autoCompile) program = compile();
     changed();
   };

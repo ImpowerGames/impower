@@ -84,6 +84,10 @@ export class CasePlayer {
         return this.setProgram(step);
       case "reset":
         return { op: "reset", diagnostics: this.declared(this.vm.reset(step.seed).diagnostics) };
+      case "reseed": {
+        const reseeded = this.vm.reseed(step.seed);
+        return reseeded.ok ? { op: "reseed", ok: true } : { op: "reseed", ok: false, failure: reseeded.failure };
+      }
       case "start":
         return this.start(step);
       case "run":

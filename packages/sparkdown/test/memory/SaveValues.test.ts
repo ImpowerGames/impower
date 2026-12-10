@@ -225,6 +225,122 @@ describe("the values of a save", () => {
   });
 });
 
+const DRAWN = lines("store roll = math.random(1, 1000)", "", "scene start", "  Rolled {roll}.", "end");
+
+const SEEDING = lines(
+  "store pinned = pin()",
+  "",
+  "function pin()",
+  "  math.randomseed(42)",
+  "  return 1",
+  "end",
+  "",
+  "scene start",
+  "  Drew {math.random(1, 1000)}.",
+  "end",
+);
+
+const DRAWN_THEN_SEEDING = lines(
+  "store roll = math.random(1, 1000)",
+  "store pinned = pin()",
+  "",
+  "function pin()",
+  "  math.randomseed(42)",
+  "  return 1",
+  "end",
+  "",
+  "scene start",
+  "  Rolled {roll}.",
+  "end",
+);
+
+describe("a reseed", () => {
+  test("gives an untouched story a new seed and leaves it untouched, so it draws as a story reset under that seed", (context) => {
+    const story = memoryStory(RANDOM, context);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: true });
+    expect(story.perform({ op: "standing" })).toMatchObject({ status: "ready", untouched: true });
+    expect(story.perform({ op: "reseed", seed: 9 })).toEqual({ op: "reseed", ok: true });
+    expect(valueOf(story, "seed")).toBe(9);
+    const reseeded = [runText(story), runText(story)];
+    story.perform({ op: "reset", seed: 9 });
+    expect([runText(story), runText(story)]).toEqual(reseeded);
+  });
+
+  test("declines for a story that has run, keeping its seed", (context) => {
+    const story = memoryStory(RANDOM, context);
+    expect(runText(story)).not.toBe(null);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "touched" } });
+    expect(valueOf(story, "seed")).toBe(76);
+  });
+
+  test("declines a new seed for a story whose declarations drew, and takes the seed it already has", (context) => {
+    const story = memoryStory(DRAWN, context);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    expect(story.perform({ op: "reseed", seed: 76 })).toEqual({ op: "reseed", ok: true });
+    expect(story.perform({ op: "standing" })).toMatchObject({ untouched: true });
+    const rolled = runText(story);
+    story.perform({ op: "reset", seed: 76 });
+    expect(runText(story)).toBe(rolled);
+  });
+
+  test("declines a new seed for a story whose declarations seeded the random generator", (context) => {
+    const story = memoryStory(SEEDING, context);
+    expect(valueOf(story, "seed")).toBe(42);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    const drew = runText(story);
+    story.perform({ op: "reset", seed: 5 });
+    expect(runText(story)).toBe(drew);
+  });
+
+  test("declines a new seed for a story whose declarations seeded the random generator with the seed they ran under", (context) => {
+    const story = memoryStory(SEEDING, context);
+    story.perform({ op: "reset", seed: 42 });
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    const drew = runText(story);
+    story.perform({ op: "reset", seed: 5 });
+    expect(runText(story)).toBe(drew);
+  });
+
+  test("declines the seed the declarations seeded for a story whose declarations drew before seeding, and takes the seed they ran under", (context) => {
+    const story = memoryStory(DRAWN_THEN_SEEDING, context);
+    expect(valueOf(story, "seed")).toBe(42);
+    expect(story.perform({ op: "reseed", seed: 42 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    expect(story.perform({ op: "reseed", seed: 76 })).toEqual({ op: "reseed", ok: true });
+    const rolled = runText(story);
+    story.perform({ op: "reset", seed: 76 });
+    expect(runText(story)).toBe(rolled);
+    story.perform({ op: "reset", seed: 42 });
+    const rolledUnder42 = runText(story);
+    expect(rolledUnder42).not.toBe(rolled);
+    story.perform({ op: "reset", seed: 76 });
+    expect(story.perform({ op: "start", target: { kind: "beginning" }, preset: { seed: 42, values: [] } })).toMatchObject({ op: "start", ok: true });
+    expect(runText(story)).toBe(rolledUnder42);
+  });
+
+  test("declines a new seed for a story whose declarations drew, even when the generator's last value is zero", (context) => {
+    const story = memoryStory(DRAWN, context);
+    story.perform({ op: "reset", seed: -2147483646 });
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    expect(valueOf(story, "seed")).toBe(-2147483646);
+  });
+
+  test("gives a snapshot or save taken afterwards the new seed, though one was captured before it", (context) => {
+    const story = memoryStory(RANDOM, context);
+    story.perform({ op: "capture", kind: "keyframe", as: "before" });
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: true });
+    story.perform({ op: "captureBeat", kind: "delta", as: "reseeded" });
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "saved" })).toEqual({ op: "toSave", ok: true });
+    expect(valueOf(story, "seed")).toBe(5);
+    const reseeded = runText(story);
+    story.perform({ op: "restore", snapshot: "reseeded" });
+    expect(runText(story)).toBe(reseeded);
+    story.perform({ op: "reset", seed: 5 });
+    expect(runText(story)).toBe(reseeded);
+    story.perform({ op: "loadSave", save: "saved" });
+    expect(runText(story)).toBe(reseeded);
+  });
+});
+
 describe("a start with preset values", () => {
   test("starts from the declared values under the preset's seed with its store:, visits: and place: values, and skips any other key", (context) => {
     const story = memoryStory(VALUES, context);

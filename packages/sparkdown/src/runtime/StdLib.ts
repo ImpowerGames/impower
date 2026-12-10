@@ -2274,6 +2274,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       story.Error("Invalid value passed to math.randomseed");
       return;
     }
+    story.context.seedings += 1;
     story.state.storySeed = seed;
     story.state.previousRandom = 0;
   },

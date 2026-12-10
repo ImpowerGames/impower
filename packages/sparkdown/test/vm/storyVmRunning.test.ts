@@ -155,6 +155,32 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(vm.saveValues().values).toContainEqual({ key: "seed", value: 3 });
   });
 
+  test("reseeds an untouched story, which then draws when started as a story reset under that seed", () => {
+    const drawing = script("scene start", "  Drew {math.random(1, 1000)}.", "  Drew {math.random(1, 1000)}.", "end");
+    const draws = (vm: ReturnType<typeof vmOf>["vm"]) => {
+      expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+      return runToStop(vm, {}, ["ended"]).texts;
+    };
+    const { vm } = vmOf(drawing);
+    expect(vm.reseed(5)).toEqual({ ok: true });
+    expect(vm.standing()).toMatchObject({ status: "ready", untouched: true });
+    const reseeded = draws(vm);
+    expect(vm.reseed(5)).toEqual({ ok: false, failure: { kind: "touched" } });
+    vm.reset(5);
+    expect(draws(vm)).toEqual(reseeded);
+    vm.reset(6);
+    expect(draws(vm)).not.toEqual(reseeded);
+  });
+
+  test("declines to reseed a story ended before it ran, which a reset would place at its beginning", () => {
+    const { vm } = vmOf(MENU);
+    vm.end();
+    expect(vm.standing()).toMatchObject({ status: "stopped", untouched: false });
+    expect(vm.reseed(5)).toEqual({ ok: false, failure: { kind: "touched" } });
+    vm.reset(5);
+    expect(vm.standing()).toMatchObject({ status: "ready", untouched: true });
+  });
+
   test("reports the decision conditions the declarations evaluate, wherever they run", () => {
     const { vm, root } = vmOf(
       script(
