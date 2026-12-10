@@ -29,11 +29,12 @@ sparkdown [0..731]
  │   │       │       ├─ TextChunk_content [14..38]
  │   │       │       │   ├─ Word [14..16]: "Go"
  │   │       │       │   ├─ Space [16..17]: " "
- │   │       │       │   ├─ Italic [17..33]
- │   │       │       │   │   ├─ Italic_c1 [17..18]
- │   │       │       │   │   │   └─ SpanOpenMark [17..18]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [17..18]: "*"
- │   │       │       │   │   ├─ Italic_c2 [18..32]
+ │   │       │       │   ├─ Bold [17..33]
+ │   │       │       │   │   ├─ Bold_begin [17..18]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [17..18]
+ │   │       │       │   │   │       └─ SpanOpenMark [17..18]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [17..18]: "*"
+ │   │       │       │   │   ├─ Bold_content [18..32]
  │   │       │       │   │   │   ├─ Word [18..21]: "far"
  │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [21..27]
  │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [21..27]
@@ -48,9 +49,10 @@ sparkdown [0..731]
  │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [25..27]: "*/"
  │   │       │       │   │   │   ├─ Space [27..28]: " "
  │   │       │       │   │   │   └─ Word [28..32]: "away"
- │   │       │       │   │   └─ Italic_c3 [32..33]
- │   │       │       │   │       └─ SpanCloseMark [32..33]
- │   │       │       │   │           └─ SpanCloseMark_c1 [32..33]: "*"
+ │   │       │       │   │   └─ Bold_end [32..33]
+ │   │       │       │   │       └─ Bold_end_c1 [32..33]
+ │   │       │       │   │           └─ SpanCloseMark [32..33]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [32..33]: "*"
  │   │       │       │   ├─ Space [33..34]: " "
  │   │       │       │   └─ Word [34..38]: "home"
  │   │       │       └─ TextChunk_end 38
@@ -73,10 +75,11 @@ sparkdown [0..731]
  │   │       │       │   ├─ Word [41..43]: "Go"
  │   │       │       │   ├─ Space [43..44]: " "
  │   │       │       │   ├─ Bold [44..62]
- │   │       │       │   │   ├─ Bold_c1 [44..46]
- │   │       │       │   │   │   └─ SpanOpenMark [44..46]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [44..46]: "**"
- │   │       │       │   │   ├─ Bold_c2 [46..60]
+ │   │       │       │   │   ├─ Bold_begin [44..46]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [44..46]
+ │   │       │       │   │   │       └─ SpanOpenMark [44..46]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [44..46]: "**"
+ │   │       │       │   │   ├─ Bold_content [46..60]
  │   │       │       │   │   │   ├─ Word [46..49]: "far"
  │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [49..55]
  │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [49..55]
@@ -91,9 +94,10 @@ sparkdown [0..731]
  │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [53..55]: "*/"
  │   │       │       │   │   │   ├─ Space [55..56]: " "
  │   │       │       │   │   │   └─ Word [56..60]: "away"
- │   │       │       │   │   └─ Bold_c3 [60..62]
- │   │       │       │   │       └─ SpanCloseMark [60..62]
- │   │       │       │   │           └─ SpanCloseMark_c1 [60..62]: "**"
+ │   │       │       │   │   └─ Bold_end [60..62]
+ │   │       │       │   │       └─ Bold_end_c1 [60..62]
+ │   │       │       │   │           └─ SpanCloseMark [60..62]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [60..62]: "**"
  │   │       │       │   ├─ Space [62..63]: " "
  │   │       │       │   └─ Word [63..67]: "home"
  │   │       │       └─ TextChunk_end 67
@@ -116,35 +120,29 @@ sparkdown [0..731]
  │   │       │       │   ├─ Word [70..72]: "Go"
  │   │       │       │   ├─ Space [72..73]: " "
  │   │       │       │   ├─ Bold [73..93]
- │   │       │       │   │   ├─ Bold_c1 [73..75]
- │   │       │       │   │   │   └─ SpanOpenMark [73..75]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [73..75]: "**"
- │   │       │       │   │   ├─ Bold_c2 [75..91]
- │   │       │       │   │   │   └─ Italic [75..91]
- │   │       │       │   │   │       ├─ Italic_c1 [75..76]
- │   │       │       │   │   │       │   └─ SpanOpenMark [75..76]
- │   │       │       │   │   │       │       └─ SpanOpenMark_c1 [75..76]: "*"
- │   │       │       │   │   │       ├─ Italic_c2 [76..90]
- │   │       │       │   │   │       │   ├─ Word [76..79]: "far"
- │   │       │       │   │   │       │   ├─ SparkdownBlockCommentOnLine [79..85]
- │   │       │       │   │   │       │   │   └─ SparkdownBlockCommentOnLine_c1 [79..85]
- │   │       │       │   │   │       │   │       └─ SparkdownBlockComment [79..85]
- │   │       │       │   │   │       │   │           ├─ SparkdownBlockComment_begin [79..82]
- │   │       │       │   │   │       │   │           │   ├─ SparkdownBlockComment_begin_c1 [79..80]
- │   │       │       │   │   │       │   │           │   │   └─ OptionalWhitespace [79..80]: " "
- │   │       │       │   │   │       │   │           │   └─ SparkdownBlockComment_begin_c2 [80..82]: "/*"
- │   │       │       │   │   │       │   │           ├─ SparkdownBlockComment_content [82..83]
- │   │       │       │   │   │       │   │           │   └─ SparkdownBlockCommentContent [82..83]: "n"
- │   │       │       │   │   │       │   │           └─ SparkdownBlockComment_end [83..85]
- │   │       │       │   │   │       │   │               └─ SparkdownBlockComment_end_c1 [83..85]: "*/"
- │   │       │       │   │   │       │   ├─ Space [85..86]: " "
- │   │       │       │   │   │       │   └─ Word [86..90]: "away"
- │   │       │       │   │   │       └─ Italic_c3 [90..91]
- │   │       │       │   │   │           └─ SpanCloseMark [90..91]
- │   │       │       │   │   │               └─ SpanCloseMark_c1 [90..91]: "*"
- │   │       │       │   │   └─ Bold_c3 [91..93]
- │   │       │       │   │       └─ SpanCloseMark [91..93]
- │   │       │       │   │           └─ SpanCloseMark_c1 [91..93]: "**"
+ │   │       │       │   │   ├─ Bold_begin [73..76]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [73..76]
+ │   │       │       │   │   │       └─ SpanOpenMark [73..76]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [73..76]: "***"
+ │   │       │       │   │   ├─ Bold_content [76..90]
+ │   │       │       │   │   │   ├─ Word [76..79]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [79..85]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [79..85]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [79..85]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [79..82]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [79..80]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [79..80]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [80..82]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [82..83]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [82..83]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [83..85]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [83..85]: "*/"
+ │   │       │       │   │   │   ├─ Space [85..86]: " "
+ │   │       │       │   │   │   └─ Word [86..90]: "away"
+ │   │       │       │   │   └─ Bold_end [90..93]
+ │   │       │       │   │       └─ Bold_end_c1 [90..93]
+ │   │       │       │   │           └─ SpanCloseMark [90..93]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [90..93]: "***"
  │   │       │       │   ├─ Space [93..94]: " "
  │   │       │       │   └─ Word [94..98]: "home"
  │   │       │       └─ TextChunk_end 98
@@ -167,10 +165,11 @@ sparkdown [0..731]
  │   │       │       │   ├─ Word [101..103]: "Go"
  │   │       │       │   ├─ Space [103..104]: " "
  │   │       │       │   ├─ Underline [104..120]
- │   │       │       │   │   ├─ Underline_c1 [104..105]
- │   │       │       │   │   │   └─ SpanOpenMark [104..105]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [104..105]: "_"
- │   │       │       │   │   ├─ Underline_c2 [105..119]
+ │   │       │       │   │   ├─ Underline_begin [104..105]
+ │   │       │       │   │   │   └─ Underline_begin_c1 [104..105]
+ │   │       │       │   │   │       └─ SpanOpenMark [104..105]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [104..105]: "_"
+ │   │       │       │   │   ├─ Underline_content [105..119]
  │   │       │       │   │   │   ├─ Word [105..108]: "far"
  │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [108..114]
  │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [108..114]
@@ -185,9 +184,10 @@ sparkdown [0..731]
  │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [112..114]: "*/"
  │   │       │       │   │   │   ├─ Space [114..115]: " "
  │   │       │       │   │   │   └─ Word [115..119]: "away"
- │   │       │       │   │   └─ Underline_c3 [119..120]
- │   │       │       │   │       └─ SpanCloseMark [119..120]
- │   │       │       │   │           └─ SpanCloseMark_c1 [119..120]: "_"
+ │   │       │       │   │   └─ Underline_end [119..120]
+ │   │       │       │   │       └─ Underline_end_c1 [119..120]
+ │   │       │       │   │           └─ SpanCloseMark [119..120]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [119..120]: "_"
  │   │       │       │   ├─ Space [120..121]: " "
  │   │       │       │   └─ Word [121..125]: "home"
  │   │       │       └─ TextChunk_end 125
@@ -210,10 +210,11 @@ sparkdown [0..731]
  │   │       │       │   ├─ Word [128..130]: "Go"
  │   │       │       │   ├─ Space [130..131]: " "
  │   │       │       │   ├─ Centered [131..147]
- │   │       │       │   │   ├─ Centered_c1 [131..132]
- │   │       │       │   │   │   └─ SpanOpenMark [131..132]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [131..132]: "^"
- │   │       │       │   │   ├─ Centered_c2 [132..146]
+ │   │       │       │   │   ├─ Centered_begin [131..132]
+ │   │       │       │   │   │   └─ Centered_begin_c1 [131..132]
+ │   │       │       │   │   │       └─ SpanOpenMark [131..132]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [131..132]: "^"
+ │   │       │       │   │   ├─ Centered_content [132..146]
  │   │       │       │   │   │   ├─ Word [132..135]: "far"
  │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [135..141]
  │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [135..141]
@@ -228,9 +229,10 @@ sparkdown [0..731]
  │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [139..141]: "*/"
  │   │       │       │   │   │   ├─ Space [141..142]: " "
  │   │       │       │   │   │   └─ Word [142..146]: "away"
- │   │       │       │   │   └─ Centered_c3 [146..147]
- │   │       │       │   │       └─ SpanCloseMark [146..147]
- │   │       │       │   │           └─ SpanCloseMark_c1 [146..147]: "^"
+ │   │       │       │   │   └─ Centered_end [146..147]
+ │   │       │       │   │       └─ Centered_end_c1 [146..147]
+ │   │       │       │   │           └─ SpanCloseMark [146..147]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [146..147]: "^"
  │   │       │       │   ├─ Space [147..148]: " "
  │   │       │       │   └─ Word [148..152]: "home"
  │   │       │       └─ TextChunk_end 152
@@ -253,10 +255,11 @@ sparkdown [0..731]
  │   │       │       │   ├─ Word [155..157]: "Go"
  │   │       │       │   ├─ Space [157..158]: " "
  │   │       │       │   ├─ EmphasisTilde [158..176]
- │   │       │       │   │   ├─ EmphasisTilde_c1 [158..160]
- │   │       │       │   │   │   └─ SpanOpenMark [158..160]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [158..160]: "~~"
- │   │       │       │   │   ├─ EmphasisTilde_c2 [160..174]
+ │   │       │       │   │   ├─ EmphasisTilde_begin [158..160]
+ │   │       │       │   │   │   └─ EmphasisTilde_begin_c1 [158..160]
+ │   │       │       │   │   │       └─ SpanOpenMark [158..160]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [158..160]: "~~"
+ │   │       │       │   │   ├─ EmphasisTilde_content [160..174]
  │   │       │       │   │   │   ├─ Word [160..163]: "far"
  │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [163..169]
  │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [163..169]
@@ -271,9 +274,10 @@ sparkdown [0..731]
  │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [167..169]: "*/"
  │   │       │       │   │   │   ├─ Space [169..170]: " "
  │   │       │       │   │   │   └─ Word [170..174]: "away"
- │   │       │       │   │   └─ EmphasisTilde_c3 [174..176]
- │   │       │       │   │       └─ SpanCloseMark [174..176]
- │   │       │       │   │           └─ SpanCloseMark_c1 [174..176]: "~~"
+ │   │       │       │   │   └─ EmphasisTilde_end [174..176]
+ │   │       │       │   │       └─ EmphasisTilde_end_c1 [174..176]
+ │   │       │       │   │           └─ SpanCloseMark [174..176]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [174..176]: "~~"
  │   │       │       │   ├─ Space [176..177]: " "
  │   │       │       │   └─ Word [177..181]: "home"
  │   │       │       └─ TextChunk_end 181
@@ -296,10 +300,11 @@ sparkdown [0..731]
  │   │       │       │   ├─ Word [184..186]: "Go"
  │   │       │       │   ├─ Space [186..187]: " "
  │   │       │       │   ├─ EmphasisColon [187..205]
- │   │       │       │   │   ├─ EmphasisColon_c1 [187..189]
- │   │       │       │   │   │   └─ SpanOpenMark [187..189]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [187..189]: "::"
- │   │       │       │   │   ├─ EmphasisColon_c2 [189..203]
+ │   │       │       │   │   ├─ EmphasisColon_begin [187..189]
+ │   │       │       │   │   │   └─ EmphasisColon_begin_c1 [187..189]
+ │   │       │       │   │   │       └─ SpanOpenMark [187..189]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [187..189]: "::"
+ │   │       │       │   │   ├─ EmphasisColon_content [189..203]
  │   │       │       │   │   │   ├─ Word [189..192]: "far"
  │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [192..198]
  │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [192..198]
@@ -314,9 +319,10 @@ sparkdown [0..731]
  │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [196..198]: "*/"
  │   │       │       │   │   │   ├─ Space [198..199]: " "
  │   │       │       │   │   │   └─ Word [199..203]: "away"
- │   │       │       │   │   └─ EmphasisColon_c3 [203..205]
- │   │       │       │   │       └─ SpanCloseMark [203..205]
- │   │       │       │   │           └─ SpanCloseMark_c1 [203..205]: "::"
+ │   │       │       │   │   └─ EmphasisColon_end [203..205]
+ │   │       │       │   │       └─ EmphasisColon_end_c1 [203..205]
+ │   │       │       │   │           └─ SpanCloseMark [203..205]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [203..205]: "::"
  │   │       │       │   ├─ Space [205..206]: " "
  │   │       │       │   └─ Word [206..210]: "home"
  │   │       │       └─ TextChunk_end 210
@@ -333,28 +339,33 @@ sparkdown [0..731]
  │   │       │   └─ ActionLineEnd_begin_c1 213
  │   │       │       └─ OptionalWhitespace 213
  │   │       ├─ ActionLineEnd_content [213..228]
- │   │       │   ├─ TextChunk [213..218]
- │   │       │   │   ├─ TextChunk_begin 213
- │   │       │   │   ├─ TextChunk_content [213..218]
- │   │       │   │   │   ├─ Word [213..215]: "Go"
- │   │       │   │   │   ├─ Space [215..216]: " "
- │   │       │   │   │   ├─ Punctuation [216..217]: "*"
- │   │       │   │   │   └─ Punctuation [217..218]: "/"
- │   │       │   │   └─ TextChunk_end 218
- │   │       │   ├─ SparkdownBlockComment [218..223]
- │   │       │   │   ├─ SparkdownBlockComment_begin [218..220]
- │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 218
- │   │       │   │   │   │   └─ OptionalWhitespace 218
- │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [218..220]: "/*"
- │   │       │   │   ├─ SparkdownBlockComment_content [220..221]
- │   │       │   │   │   └─ SparkdownBlockCommentContent [220..221]: "n"
- │   │       │   │   └─ SparkdownBlockComment_end [221..223]
- │   │       │   │       └─ SparkdownBlockComment_end_c1 [221..223]: "*/"
- │   │       │   └─ TextChunk [223..228]
- │   │       │       ├─ TextChunk_begin 223
- │   │       │       ├─ TextChunk_content [223..228]
- │   │       │       │   ├─ Space [223..224]: " "
- │   │       │       │   └─ Word [224..228]: "home"
+ │   │       │   └─ TextChunk [213..228]
+ │   │       │       ├─ TextChunk_begin 213
+ │   │       │       ├─ TextChunk_content [213..228]
+ │   │       │       │   ├─ Word [213..215]: "Go"
+ │   │       │       │   ├─ Space [215..216]: " "
+ │   │       │       │   └─ Bold [216..228]
+ │   │       │       │       ├─ Bold_begin [216..217]
+ │   │       │       │       │   └─ Bold_begin_c1 [216..217]
+ │   │       │       │       │       └─ SpanOpenMark [216..217]
+ │   │       │       │       │           └─ SpanOpenMark_c1 [216..217]: "*"
+ │   │       │       │       ├─ Bold_content [217..228]
+ │   │       │       │       │   ├─ Punctuation [217..218]: "/"
+ │   │       │       │       │   ├─ SparkdownBlockCommentOnLine [218..223]
+ │   │       │       │       │   │   └─ SparkdownBlockCommentOnLine_c1 [218..223]
+ │   │       │       │       │   │       └─ SparkdownBlockComment [218..223]
+ │   │       │       │       │   │           ├─ SparkdownBlockComment_begin [218..220]
+ │   │       │       │       │   │           │   ├─ SparkdownBlockComment_begin_c1 218
+ │   │       │       │       │   │           │   │   └─ OptionalWhitespace 218
+ │   │       │       │       │   │           │   └─ SparkdownBlockComment_begin_c2 [218..220]: "/*"
+ │   │       │       │       │   │           ├─ SparkdownBlockComment_content [220..221]
+ │   │       │       │       │   │           │   └─ SparkdownBlockCommentContent [220..221]: "n"
+ │   │       │       │       │   │           └─ SparkdownBlockComment_end [221..223]
+ │   │       │       │       │   │               └─ SparkdownBlockComment_end_c1 [221..223]: "*/"
+ │   │       │       │       │   ├─ Space [223..224]: " "
+ │   │       │       │       │   └─ Word [224..228]: "home"
+ │   │       │       │       └─ Bold_end 228
+ │   │       │       │           └─ Bold_end_c1 228
  │   │       │       └─ TextChunk_end 228
  │   │       └─ ActionLineEnd_end 228
  │   └─ ImplicitAction_end 228
@@ -374,15 +385,17 @@ sparkdown [0..731]
  │   │       │   │   ├─ TextChunk_content [231..242]
  │   │       │   │   │   ├─ Word [231..233]: "Go"
  │   │       │   │   │   ├─ Space [233..234]: " "
- │   │       │   │   │   └─ Italic [234..242]
- │   │       │   │   │       ├─ Italic_c1 [234..235]
- │   │       │   │   │       │   └─ SpanOpenMark [234..235]
- │   │       │   │   │       │       └─ SpanOpenMark_c1 [234..235]: "*"
- │   │       │   │   │       ├─ Italic_c2 [235..241]
+ │   │       │   │   │   └─ Bold [234..242]
+ │   │       │   │   │       ├─ Bold_begin [234..235]
+ │   │       │   │   │       │   └─ Bold_begin_c1 [234..235]
+ │   │       │   │   │       │       └─ SpanOpenMark [234..235]
+ │   │       │   │   │       │           └─ SpanOpenMark_c1 [234..235]: "*"
+ │   │       │   │   │       ├─ Bold_content [235..241]
  │   │       │   │   │       │   └─ Word [235..241]: "italic"
- │   │       │   │   │       └─ Italic_c3 [241..242]
- │   │       │   │   │           └─ SpanCloseMark [241..242]
- │   │       │   │   │               └─ SpanCloseMark_c1 [241..242]: "*"
+ │   │       │   │   │       └─ Bold_end [241..242]
+ │   │       │   │   │           └─ Bold_end_c1 [241..242]
+ │   │       │   │   │               └─ SpanCloseMark [241..242]
+ │   │       │   │   │                   └─ SpanCloseMark_c1 [241..242]: "*"
  │   │       │   │   └─ TextChunk_end 242
  │   │       │   ├─ SparkdownBlockComment [242..249]
  │   │       │   │   ├─ SparkdownBlockComment_begin [242..244]
@@ -417,15 +430,17 @@ sparkdown [0..731]
  │   │       │       ├─ TextChunk_content [258..267]
  │   │       │       │   ├─ Word [258..260]: "Go"
  │   │       │       │   ├─ Space [260..261]: " "
- │   │       │       │   ├─ Italic [261..264]
- │   │       │       │   │   ├─ Italic_c1 [261..262]
- │   │       │       │   │   │   └─ SpanOpenMark [261..262]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [261..262]: "*"
- │   │       │       │   │   ├─ Italic_c2 [262..263]
+ │   │       │       │   ├─ Bold [261..264]
+ │   │       │       │   │   ├─ Bold_begin [261..262]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [261..262]
+ │   │       │       │   │   │       └─ SpanOpenMark [261..262]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [261..262]: "*"
+ │   │       │       │   │   ├─ Bold_content [262..263]
  │   │       │       │   │   │   └─ Word [262..263]: "a"
- │   │       │       │   │   └─ Italic_c3 [263..264]
- │   │       │       │   │       └─ SpanCloseMark [263..264]
- │   │       │       │   │           └─ SpanCloseMark_c1 [263..264]: "*"
+ │   │       │       │   │   └─ Bold_end [263..264]
+ │   │       │       │   │       └─ Bold_end_c1 [263..264]
+ │   │       │       │   │           └─ SpanCloseMark [263..264]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [263..264]: "*"
  │   │       │       │   ├─ Punctuation [264..265]: "/"
  │   │       │       │   ├─ Space [265..266]: " "
  │   │       │       │   └─ Word [266..267]: "b"
@@ -448,8 +463,15 @@ sparkdown [0..731]
  │   │       │   │   ├─ TextChunk_content [270..275]
  │   │       │   │   │   ├─ Word [270..272]: "Go"
  │   │       │   │   │   ├─ Space [272..273]: " "
- │   │       │   │   │   ├─ Punctuation [273..274]: "*"
- │   │       │   │   │   └─ Word [274..275]: "x"
+ │   │       │   │   │   └─ Bold [273..275]
+ │   │       │   │   │       ├─ Bold_begin [273..274]
+ │   │       │   │   │       │   └─ Bold_begin_c1 [273..274]
+ │   │       │   │   │       │       └─ SpanOpenMark [273..274]
+ │   │       │   │   │       │           └─ SpanOpenMark_c1 [273..274]: "*"
+ │   │       │   │   │       ├─ Bold_content [274..275]
+ │   │       │   │   │       │   └─ Word [274..275]: "x"
+ │   │       │   │   │       └─ Bold_end 275
+ │   │       │   │   │           └─ Bold_end_c1 275
  │   │       │   │   └─ TextChunk_end 275
  │   │       │   ├─ SparkdownBlockComment [275..294]
  │   │       │   │   ├─ SparkdownBlockComment_begin [275..278]
@@ -484,28 +506,26 @@ sparkdown [0..731]
  │   │       │   └─ ActionLineEnd_begin_c1 305
  │   │       │       └─ OptionalWhitespace 305
  │   │       ├─ ActionLineEnd_content [305..326]
- │   │       │   └─ TextChunk [305..326]
- │   │       │       ├─ TextChunk_begin 305
- │   │       │       ├─ TextChunk_content [305..326]
- │   │       │       │   ├─ Word [305..307]: "Go"
- │   │       │       │   ├─ Space [307..308]: " "
- │   │       │       │   ├─ Italic [308..321]
- │   │       │       │   │   ├─ Italic_c1 [308..309]
- │   │       │       │   │   │   └─ SpanOpenMark [308..309]
- │   │       │       │   │   │       └─ SpanOpenMark_c1 [308..309]: "*"
- │   │       │       │   │   ├─ Italic_c2 [309..320]
- │   │       │       │   │   │   ├─ Word [309..312]: "far"
- │   │       │       │   │   │   ├─ Space [312..313]: " "
- │   │       │       │   │   │   ├─ Punctuation [313..314]: "/"
- │   │       │       │   │   │   ├─ Punctuation [314..315]: "/"
- │   │       │       │   │   │   ├─ Space [315..316]: " "
- │   │       │       │   │   │   └─ Word [316..320]: "note"
- │   │       │       │   │   └─ Italic_c3 [320..321]
- │   │       │       │   │       └─ SpanCloseMark [320..321]
- │   │       │       │   │           └─ SpanCloseMark_c1 [320..321]: "*"
- │   │       │       │   ├─ Space [321..322]: " "
- │   │       │       │   └─ Word [322..326]: "home"
- │   │       │       └─ TextChunk_end 326
+ │   │       │   ├─ TextChunk [305..312]
+ │   │       │   │   ├─ TextChunk_begin 305
+ │   │       │   │   ├─ TextChunk_content [305..312]
+ │   │       │   │   │   ├─ Word [305..307]: "Go"
+ │   │       │   │   │   ├─ Space [307..308]: " "
+ │   │       │   │   │   └─ Bold [308..312]
+ │   │       │   │   │       ├─ Bold_begin [308..309]
+ │   │       │   │   │       │   └─ Bold_begin_c1 [308..309]
+ │   │       │   │   │       │       └─ SpanOpenMark [308..309]
+ │   │       │   │   │       │           └─ SpanOpenMark_c1 [308..309]: "*"
+ │   │       │   │   │       ├─ Bold_content [309..312]
+ │   │       │   │   │       │   └─ Word [309..312]: "far"
+ │   │       │   │   │       └─ Bold_end 312
+ │   │       │   │   │           └─ Bold_end_c1 312
+ │   │       │   │   └─ TextChunk_end 312
+ │   │       │   └─ SparkdownInlineComment [312..326]
+ │   │       │       ├─ SparkdownInlineComment_c1 [312..313]
+ │   │       │       │   └─ OptionalWhitespace [312..313]: " "
+ │   │       │       ├─ SparkdownInlineComment_c2 [313..315]: "//"
+ │   │       │       └─ SparkdownInlineComment_c3 [315..326]: " note* home"
  │   │       └─ ActionLineEnd_end 326
  │   └─ ImplicitAction_end 326
  ├─ Newline [326..327]: "\n"
@@ -539,11 +559,12 @@ sparkdown [0..731]
  │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [342..345]
  │   │   │   │       │   │       ├─ Word [342..344]: "Go"
  │   │   │   │       │   │       └─ Space [344..345]: " "
- │   │   │   │       │   ├─ ChoiceStartItalic [345..361]
- │   │   │   │       │   │   ├─ ChoiceStartItalic_c1 [345..346]
- │   │   │   │       │   │   │   └─ SpanOpenMark [345..346]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [345..346]: "*"
- │   │   │   │       │   │   ├─ ChoiceStartItalic_c2 [346..360]
+ │   │   │   │       │   ├─ ChoiceStartBold [345..361]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [345..346]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [345..346]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [345..346]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [345..346]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [346..360]
  │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [346..349]
  │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [346..349]
  │   │   │   │       │   │   │   │       └─ Word [346..349]: "far"
@@ -560,9 +581,10 @@ sparkdown [0..731]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [355..360]
  │   │   │   │       │   │   │           ├─ Space [355..356]: " "
  │   │   │   │       │   │   │           └─ Word [356..360]: "away"
- │   │   │   │       │   │   └─ ChoiceStartItalic_c3 [360..361]
- │   │   │   │       │   │       └─ SpanCloseMark [360..361]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [360..361]: "*"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [360..361]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [360..361]
+ │   │   │   │       │   │           └─ SpanCloseMark [360..361]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [360..361]: "*"
  │   │   │   │       │   └─ ChoiceStartTextContent [361..366]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [361..366]
  │   │   │   │       │           ├─ Space [361..362]: " "
@@ -598,10 +620,11 @@ sparkdown [0..731]
  │   │   │   │       │   │       ├─ Word [384..386]: "Go"
  │   │   │   │       │   │       └─ Space [386..387]: " "
  │   │   │   │       │   ├─ ChoiceStartBold [387..405]
- │   │   │   │       │   │   ├─ ChoiceStartBold_c1 [387..389]
- │   │   │   │       │   │   │   └─ SpanOpenMark [387..389]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [387..389]: "**"
- │   │   │   │       │   │   ├─ ChoiceStartBold_c2 [389..403]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [387..389]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [387..389]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [387..389]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [387..389]: "**"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [389..403]
  │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [389..392]
  │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [389..392]
  │   │   │   │       │   │   │   │       └─ Word [389..392]: "far"
@@ -618,9 +641,10 @@ sparkdown [0..731]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [398..403]
  │   │   │   │       │   │   │           ├─ Space [398..399]: " "
  │   │   │   │       │   │   │           └─ Word [399..403]: "away"
- │   │   │   │       │   │   └─ ChoiceStartBold_c3 [403..405]
- │   │   │   │       │   │       └─ SpanCloseMark [403..405]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [403..405]: "**"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [403..405]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [403..405]
+ │   │   │   │       │   │           └─ SpanCloseMark [403..405]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [403..405]: "**"
  │   │   │   │       │   └─ ChoiceStartTextContent [405..410]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [405..410]
  │   │   │   │       │           ├─ Space [405..406]: " "
@@ -656,37 +680,31 @@ sparkdown [0..731]
  │   │   │   │       │   │       ├─ Word [428..430]: "Go"
  │   │   │   │       │   │       └─ Space [430..431]: " "
  │   │   │   │       │   ├─ ChoiceStartBold [431..451]
- │   │   │   │       │   │   ├─ ChoiceStartBold_c1 [431..433]
- │   │   │   │       │   │   │   └─ SpanOpenMark [431..433]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [431..433]: "**"
- │   │   │   │       │   │   ├─ ChoiceStartBold_c2 [433..449]
- │   │   │   │       │   │   │   └─ ChoiceStartItalic [433..449]
- │   │   │   │       │   │   │       ├─ ChoiceStartItalic_c1 [433..434]
- │   │   │   │       │   │   │       │   └─ SpanOpenMark [433..434]
- │   │   │   │       │   │   │       │       └─ SpanOpenMark_c1 [433..434]: "*"
- │   │   │   │       │   │   │       ├─ ChoiceStartItalic_c2 [434..448]
- │   │   │   │       │   │   │       │   ├─ ChoiceStartSpanText [434..437]
- │   │   │   │       │   │   │       │   │   └─ ChoiceStartSpanText_c1 [434..437]
- │   │   │   │       │   │   │       │   │       └─ Word [434..437]: "far"
- │   │   │   │       │   │   │       │   ├─ SparkdownBlockComment [437..443]
- │   │   │   │       │   │   │       │   │   ├─ SparkdownBlockComment_begin [437..440]
- │   │   │   │       │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [437..438]
- │   │   │   │       │   │   │       │   │   │   │   └─ OptionalWhitespace [437..438]: " "
- │   │   │   │       │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [438..440]: "/*"
- │   │   │   │       │   │   │       │   │   ├─ SparkdownBlockComment_content [440..441]
- │   │   │   │       │   │   │       │   │   │   └─ SparkdownBlockCommentContent [440..441]: "n"
- │   │   │   │       │   │   │       │   │   └─ SparkdownBlockComment_end [441..443]
- │   │   │   │       │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [441..443]: "*/"
- │   │   │   │       │   │   │       │   └─ ChoiceStartSpanText [443..448]
- │   │   │   │       │   │   │       │       └─ ChoiceStartSpanText_c1 [443..448]
- │   │   │   │       │   │   │       │           ├─ Space [443..444]: " "
- │   │   │   │       │   │   │       │           └─ Word [444..448]: "away"
- │   │   │   │       │   │   │       └─ ChoiceStartItalic_c3 [448..449]
- │   │   │   │       │   │   │           └─ SpanCloseMark [448..449]
- │   │   │   │       │   │   │               └─ SpanCloseMark_c1 [448..449]: "*"
- │   │   │   │       │   │   └─ ChoiceStartBold_c3 [449..451]
- │   │   │   │       │   │       └─ SpanCloseMark [449..451]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [449..451]: "**"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [431..434]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [431..434]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [431..434]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [431..434]: "***"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [434..448]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [434..437]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [434..437]
+ │   │   │   │       │   │   │   │       └─ Word [434..437]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [437..443]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [437..440]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [437..438]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [437..438]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [438..440]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [440..441]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [440..441]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [441..443]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [441..443]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [443..448]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [443..448]
+ │   │   │   │       │   │   │           ├─ Space [443..444]: " "
+ │   │   │   │       │   │   │           └─ Word [444..448]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [448..451]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [448..451]
+ │   │   │   │       │   │           └─ SpanCloseMark [448..451]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [448..451]: "***"
  │   │   │   │       │   └─ ChoiceStartTextContent [451..456]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [451..456]
  │   │   │   │       │           ├─ Space [451..452]: " "
@@ -722,10 +740,11 @@ sparkdown [0..731]
  │   │   │   │       │   │       ├─ Word [474..476]: "Go"
  │   │   │   │       │   │       └─ Space [476..477]: " "
  │   │   │   │       │   ├─ ChoiceStartUnderline [477..493]
- │   │   │   │       │   │   ├─ ChoiceStartUnderline_c1 [477..478]
- │   │   │   │       │   │   │   └─ SpanOpenMark [477..478]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [477..478]: "_"
- │   │   │   │       │   │   ├─ ChoiceStartUnderline_c2 [478..492]
+ │   │   │   │       │   │   ├─ ChoiceStartUnderline_begin [477..478]
+ │   │   │   │       │   │   │   └─ ChoiceStartUnderline_begin_c1 [477..478]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [477..478]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [477..478]: "_"
+ │   │   │   │       │   │   ├─ ChoiceStartUnderline_content [478..492]
  │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [478..481]
  │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [478..481]
  │   │   │   │       │   │   │   │       └─ Word [478..481]: "far"
@@ -742,9 +761,10 @@ sparkdown [0..731]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [487..492]
  │   │   │   │       │   │   │           ├─ Space [487..488]: " "
  │   │   │   │       │   │   │           └─ Word [488..492]: "away"
- │   │   │   │       │   │   └─ ChoiceStartUnderline_c3 [492..493]
- │   │   │   │       │   │       └─ SpanCloseMark [492..493]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [492..493]: "_"
+ │   │   │   │       │   │   └─ ChoiceStartUnderline_end [492..493]
+ │   │   │   │       │   │       └─ ChoiceStartUnderline_end_c1 [492..493]
+ │   │   │   │       │   │           └─ SpanCloseMark [492..493]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [492..493]: "_"
  │   │   │   │       │   └─ ChoiceStartTextContent [493..498]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [493..498]
  │   │   │   │       │           ├─ Space [493..494]: " "
@@ -780,10 +800,11 @@ sparkdown [0..731]
  │   │   │   │       │   │       ├─ Word [516..518]: "Go"
  │   │   │   │       │   │       └─ Space [518..519]: " "
  │   │   │   │       │   ├─ ChoiceStartCentered [519..535]
- │   │   │   │       │   │   ├─ ChoiceStartCentered_c1 [519..520]
- │   │   │   │       │   │   │   └─ SpanOpenMark [519..520]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [519..520]: "^"
- │   │   │   │       │   │   ├─ ChoiceStartCentered_c2 [520..534]
+ │   │   │   │       │   │   ├─ ChoiceStartCentered_begin [519..520]
+ │   │   │   │       │   │   │   └─ ChoiceStartCentered_begin_c1 [519..520]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [519..520]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [519..520]: "^"
+ │   │   │   │       │   │   ├─ ChoiceStartCentered_content [520..534]
  │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [520..523]
  │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [520..523]
  │   │   │   │       │   │   │   │       └─ Word [520..523]: "far"
@@ -800,9 +821,10 @@ sparkdown [0..731]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [529..534]
  │   │   │   │       │   │   │           ├─ Space [529..530]: " "
  │   │   │   │       │   │   │           └─ Word [530..534]: "away"
- │   │   │   │       │   │   └─ ChoiceStartCentered_c3 [534..535]
- │   │   │   │       │   │       └─ SpanCloseMark [534..535]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [534..535]: "^"
+ │   │   │   │       │   │   └─ ChoiceStartCentered_end [534..535]
+ │   │   │   │       │   │       └─ ChoiceStartCentered_end_c1 [534..535]
+ │   │   │   │       │   │           └─ SpanCloseMark [534..535]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [534..535]: "^"
  │   │   │   │       │   └─ ChoiceStartTextContent [535..540]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [535..540]
  │   │   │   │       │           ├─ Space [535..536]: " "
@@ -838,10 +860,11 @@ sparkdown [0..731]
  │   │   │   │       │   │       ├─ Word [558..560]: "Go"
  │   │   │   │       │   │       └─ Space [560..561]: " "
  │   │   │   │       │   ├─ ChoiceStartEmphasisTilde [561..579]
- │   │   │   │       │   │   ├─ ChoiceStartEmphasisTilde_c1 [561..563]
- │   │   │   │       │   │   │   └─ SpanOpenMark [561..563]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [561..563]: "~~"
- │   │   │   │       │   │   ├─ ChoiceStartEmphasisTilde_c2 [563..577]
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisTilde_begin [561..563]
+ │   │   │   │       │   │   │   └─ ChoiceStartEmphasisTilde_begin_c1 [561..563]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [561..563]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [561..563]: "~~"
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisTilde_content [563..577]
  │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [563..566]
  │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [563..566]
  │   │   │   │       │   │   │   │       └─ Word [563..566]: "far"
@@ -858,9 +881,10 @@ sparkdown [0..731]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [572..577]
  │   │   │   │       │   │   │           ├─ Space [572..573]: " "
  │   │   │   │       │   │   │           └─ Word [573..577]: "away"
- │   │   │   │       │   │   └─ ChoiceStartEmphasisTilde_c3 [577..579]
- │   │   │   │       │   │       └─ SpanCloseMark [577..579]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [577..579]: "~~"
+ │   │   │   │       │   │   └─ ChoiceStartEmphasisTilde_end [577..579]
+ │   │   │   │       │   │       └─ ChoiceStartEmphasisTilde_end_c1 [577..579]
+ │   │   │   │       │   │           └─ SpanCloseMark [577..579]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [577..579]: "~~"
  │   │   │   │       │   └─ ChoiceStartTextContent [579..584]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [579..584]
  │   │   │   │       │           ├─ Space [579..580]: " "
@@ -896,10 +920,11 @@ sparkdown [0..731]
  │   │   │   │       │   │       ├─ Word [602..604]: "Go"
  │   │   │   │       │   │       └─ Space [604..605]: " "
  │   │   │   │       │   ├─ ChoiceStartEmphasisColon [605..623]
- │   │   │   │       │   │   ├─ ChoiceStartEmphasisColon_c1 [605..607]
- │   │   │   │       │   │   │   └─ SpanOpenMark [605..607]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [605..607]: "::"
- │   │   │   │       │   │   ├─ ChoiceStartEmphasisColon_c2 [607..621]
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisColon_begin [605..607]
+ │   │   │   │       │   │   │   └─ ChoiceStartEmphasisColon_begin_c1 [605..607]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [605..607]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [605..607]: "::"
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisColon_content [607..621]
  │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [607..610]
  │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [607..610]
  │   │   │   │       │   │   │   │       └─ Word [607..610]: "far"
@@ -916,9 +941,10 @@ sparkdown [0..731]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [616..621]
  │   │   │   │       │   │   │           ├─ Space [616..617]: " "
  │   │   │   │       │   │   │           └─ Word [617..621]: "away"
- │   │   │   │       │   │   └─ ChoiceStartEmphasisColon_c3 [621..623]
- │   │   │   │       │   │       └─ SpanCloseMark [621..623]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [621..623]: "::"
+ │   │   │   │       │   │   └─ ChoiceStartEmphasisColon_end [621..623]
+ │   │   │   │       │   │       └─ ChoiceStartEmphasisColon_end_c1 [621..623]
+ │   │   │   │       │   │           └─ SpanCloseMark [621..623]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [621..623]: "::"
  │   │   │   │       │   └─ ChoiceStartTextContent [623..628]
  │   │   │   │       │       └─ ChoiceStartTextContent_c1 [623..628]
  │   │   │   │       │           ├─ Space [623..624]: " "
@@ -953,20 +979,22 @@ sparkdown [0..731]
  │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [646..649]
  │   │   │   │       │   │       ├─ Word [646..648]: "Go"
  │   │   │   │       │   │       └─ Space [648..649]: " "
- │   │   │   │       │   ├─ ChoiceStartItalic [649..652]
- │   │   │   │       │   │   ├─ ChoiceStartItalic_c1 [649..650]
- │   │   │   │       │   │   │   └─ SpanOpenMark [649..650]
- │   │   │   │       │   │   │       └─ SpanOpenMark_c1 [649..650]: "*"
- │   │   │   │       │   │   ├─ ChoiceStartItalic_c2 [650..651]
+ │   │   │   │       │   ├─ ChoiceStartBold [649..652]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [649..650]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [649..650]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [649..650]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [649..650]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [650..651]
  │   │   │   │       │   │   │   └─ ChoiceStartSpanText [650..651]
  │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [650..651]
  │   │   │   │       │   │   │           └─ Word [650..651]: "a"
- │   │   │   │       │   │   └─ ChoiceStartItalic_c3 [651..652]
- │   │   │   │       │   │       └─ SpanCloseMark [651..652]
- │   │   │   │       │   │           └─ SpanCloseMark_c1 [651..652]: "*"
- │   │   │   │       │   └─ ChoiceStartTextContent [652..655]
- │   │   │   │       │       └─ ChoiceStartTextContent_c1 [652..655]
- │   │   │   │       │           ├─ Punctuation [652..653]: "/"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [651..652]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [651..652]
+ │   │   │   │       │   │           └─ SpanCloseMark [651..652]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [651..652]: "*"
+ │   │   │   │       │   ├─ ChoiceSpanMarkText [652..653]: "/"
+ │   │   │   │       │   └─ ChoiceStartTextContent [653..655]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [653..655]
  │   │   │   │       │           ├─ Space [653..654]: " "
  │   │   │   │       │           └─ Word [654..655]: "b"
  │   │   │   │       └─ ChoiceStartText_end 655
@@ -999,10 +1027,17 @@ sparkdown [0..731]
  │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [673..676]
  │   │   │   │       │   │       ├─ Word [673..675]: "Go"
  │   │   │   │       │   │       └─ Space [675..676]: " "
- │   │   │   │       │   ├─ ChoiceSpanMarkText [676..677]: "*"
- │   │   │   │       │   ├─ ChoiceStartTextContent [677..678]
- │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [677..678]
- │   │   │   │       │   │       └─ Word [677..678]: "x"
+ │   │   │   │       │   ├─ ChoiceStartBold [676..678]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [676..677]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [676..677]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [676..677]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [676..677]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [677..678]
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [677..678]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [677..678]
+ │   │   │   │       │   │   │           └─ Word [677..678]: "x"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end 678
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 678
  │   │   │   │       │   ├─ SparkdownBlockComment [678..701]
  │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [678..681]
  │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [678..679]

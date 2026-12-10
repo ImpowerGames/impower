@@ -34,7 +34,9 @@ export interface StoryPositions {
 export const presetOrder = (values: readonly SaveValue[]): SaveValue[] => {
   const stores = values.map(({ key }) => key).filter((key) => key.startsWith("store:"));
   const within = (key: string): number =>
-    key.startsWith("store:") ? stores.filter((other) => key.startsWith(`${other}.`)).length : 0;
+    key.startsWith("store:")
+      ? stores.filter((other) => key.startsWith(`${other}.`) || key.startsWith(`${other}[`)).length
+      : 0;
   return values
     .map((value, at) => ({ value, at, within: within(value.key) }))
     .sort((a, b) => a.within - b.within || a.at - b.at)

@@ -3,7 +3,7 @@ scene start
 end
 scene main
   choose
-    + Go http://x
+    + Go this//that
       Hi.
       done
   end

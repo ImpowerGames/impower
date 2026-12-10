@@ -2,7 +2,7 @@ store t = {"a", "b"}
 store x = true
 scene start
   choose
-    + Go [a \/* c */ b] c
+    + Go [a \/* c*/ b] c
       Body.
       done
   end

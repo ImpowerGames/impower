@@ -135,22 +135,22 @@ describe("lowerer synthesis: display() from authored prose", () => {
     };
   };
 
-  test("a styled span rides the table as a run with its marks, and the text reads as written", () => {
+  test("a styled span rides the table as a run with its marks, and the text writes it as its tag", () => {
     expect(runsOf("This is **bold** here.")).toEqual({
       runs: [
         { text: "This is " },
         { text: "bold", marks: ["**"] },
         { text: " here." },
       ],
-      text: "This is **bold** here.",
+      text: "This is <b=2>bold</b> here.",
     });
   });
 
   test("nested spans and mark lengths ride as the grammar reads them", () => {
-    expect(runsOf("A **a *b* c** ~~~d~~~ __e__").runs).toEqual([
+    expect(runsOf("A **a /b/ c** ~~~d~~~ __e__").runs).toEqual([
       { text: "A " },
       { text: "a ", marks: ["**"] },
-      { text: "b", marks: ["**", "*"] },
+      { text: "b", marks: ["**", "/"] },
       { text: " c", marks: ["**"] },
       { text: " " },
       { text: "d", marks: ["~~~"] },
@@ -160,25 +160,25 @@ describe("lowerer synthesis: display() from authored prose", () => {
   });
 
   test("a bold-italic span reads an interpolation after its italic", () => {
-    expect(runsOf("A ***a* {x}** end", `store x = "v"\n`).runs).toEqual([
+    expect(runsOf("A */a/ {x}* end", `store x = "v"\n`).runs).toEqual([
       { text: "A " },
-      { text: "a", marks: ["**", "*"] },
-      { text: " ", marks: ["**"] },
-      { text: "v", marks: ["**"], value: true },
+      { text: "a", marks: ["*", "/"] },
+      { text: " ", marks: ["*"] },
+      { text: "v", marks: ["*"], value: true },
       { text: " end" },
     ]);
   });
 
-  test("a mark of any length rides whole and is written back whole", () => {
+  test("a mark of any length rides whole and is written as its tag's strength", () => {
     const mark = "_".repeat(40);
     expect(runsOf(`A ${mark}long${mark} B`)).toEqual({
       runs: [{ text: "A " }, { text: "long", marks: [mark] }, { text: " B" }],
-      text: `A ${mark}long${mark} B`,
+      text: "A <u=40>long</u> B",
     });
   });
 
-  test("an unclosed mark is literal text", () => {
-    expect(runsOf("A *rest of line").runs).toEqual([{ text: "A *rest of line" }]);
+  test("a mark with no closer styles the rest of its line", () => {
+    expect(runsOf("A *rest of line").runs).toEqual([{ text: "A " }, { text: "rest of line", marks: ["*"] }]);
   });
 
   test("an interpolation inside a span is a value run that keeps the span's marks", () => {
@@ -189,7 +189,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
         { text: " away", marks: ["*"] },
         { text: " now" },
       ],
-      text: "*far a* b away* now",
+      text: "<b=1>far a* b away</b> now",
     });
   });
 

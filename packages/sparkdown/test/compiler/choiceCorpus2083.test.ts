@@ -120,7 +120,7 @@ describe("choice, divert and chain lines without a comment read as recorded", ()
     expect([...classes].sort()).toEqual(["A", "B", "C", "D"]);
   });
 
-  test("styled spans and glue around an interpolation read as a unit are recorded with main's colours", () => {
+  test("the corpus records styled spans and glue around an interpolation read as a unit", () => {
     const line = (c: CorpusCase) => c.source.split("\n")[4]!;
     const unclassed = CASES.filter((c) => !c.class).map(line);
     expect(unclassed.filter((l) => /\*far \{#\{\{\{\{1\}\}\}\}\} away\*/.test(l)).length).toBeGreaterThan(5);

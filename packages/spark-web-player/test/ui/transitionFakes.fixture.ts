@@ -6,7 +6,16 @@ export class FakeTransition {
   playState: AnimationPlayState = "running";
   replaceState: AnimationReplaceState = "active";
   playbackRate = 1;
-  startTime: number | null = 0;
+  protected _startTime: number | null = 0;
+  get startTime(): number | null {
+    return this._startTime;
+  }
+  set startTime(time: number | null) {
+    this._startTime = time;
+    if (time != null && this.playState === "paused") {
+      this.playState = "running";
+    }
+  }
   currentTime: number | null = 0;
   timeline = { currentTime: 0 };
   finished: Promise<FakeTransition>;

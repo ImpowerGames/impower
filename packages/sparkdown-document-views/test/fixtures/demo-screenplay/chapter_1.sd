@@ -32,7 +32,7 @@ scene downtown
       [[theo:sad]]
       Wait. What's that song called?
 
-    Theo writes it down\: *Moonlight on the Rails*.
+    Theo writes it down\: /Moonlight on the Rails/.
     & heard_song_title = true
     & clues_found += 1
     -> compare_notes

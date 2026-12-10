@@ -136,15 +136,15 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
   ],
   [
     "action with bold + italic emphasis",
-    `  This is **bold** and *italic* text.`,
+    `  This is *bold* and /italic/ text.`,
     [
       {
         text: {
           action: [
             "This is ",
-            { text: "bold", style: { font_weight: "bold" } },
+            { text: "bold", style: { "text-weight": "700" } },
             " and ",
-            { text: "italic", style: { font_style: "italic" } },
+            { text: "italic", style: { "text-style": "italic" } },
             " text.",
           ],
         },
@@ -159,9 +159,9 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
         text: {
           action: [
             "Some ",
-            { text: "underlined", style: { text_decoration: "underline" } },
+            { text: "underlined", style: { "text-decoration-line": "underline" } },
             " and ",
-            { text: "centered", style: { text_align: "center" } },
+            { text: "centered", style: { "text-align": "center" } },
             " words.",
           ],
         },
