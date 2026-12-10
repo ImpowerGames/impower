@@ -989,6 +989,7 @@ describe("a box whose text grows (I-2735)", () => {
     expect(dialogue.getAttribute("data-presence")).toBe("hide");
     expect(sizeOf(dialogue), "the box's size motion").toBeDefined();
     expect(answered).toBe(false);
+    await advance(20);
     await advance(150);
     expect(answered).toBe(false);
     await advance(200);

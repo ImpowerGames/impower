@@ -56,7 +56,7 @@ const SCRIPT = [
   "scene intro",
   "  MAYA:",
   "    Hello there.",
-  "  Then *slowly*, **firmly** _now_.",
+  "  Then /slowly/, *firmly* _now_.",
   "  // a quiet note",
   "  function go()",
   '    local s = "str"',

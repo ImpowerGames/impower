@@ -30,7 +30,8 @@ await check("arguments: a project needs a line, modes are checked, all means eve
   assert.deepEqual(parseEngineBenchArgs(["--project", "p", "--line", "3515", "--mode", "program,search", "--samples", "10", "--warmup", "0", "--cpu-prof", "out"]), { modes: ["program", "search"], samples: 10, warmup: 0, project: "p", line: 3515, cpuProf: "out" });
   assert.throws(() => parseEngineBenchArgs(["--project", "p"]), /--project needs --line/);
   assert.throws(() => parseEngineBenchArgs(["--fixture", "--mode", "fast"]), /--mode is any of/);
-  for (const mode of ["kinds", "step", "proto", "chunks", "emit", "ready"]) assert.throws(() => parseEngineBenchArgs(["--fixture", "--mode", mode]), /--mode is any of/);
+  assert.deepEqual(parseEngineBenchArgs(["--fixture", "--mode", "snapshots"]).modes, ["snapshots"]);
+  for (const mode of ["kinds", "step", "proto", "chunks", "emit", "ready", "images"]) assert.throws(() => parseEngineBenchArgs(["--fixture", "--mode", mode]), /--mode is any of/);
   assert.throws(() => parseEngineBenchArgs(["--fixture", "--project", "p", "--line", "1"]), /exclusive/);
   assert.throws(() => parseEngineBenchArgs([]), /--project <dir> or --fixture/);
 });
@@ -45,9 +46,9 @@ await check("the program engine comparison fails on a different output, or a dis
 
 await check("the output comparison fails on a different output or no output", () => {
   const report = (candidate, outputDigest, lines = 674) => ({ candidate, outputDigest, lines });
-  assert.equal(outputMismatch([report("json", "aa"), report("image", "aa")]), undefined);
-  assert.match(outputMismatch([report("json", "aa"), report("image", "ab")]), /outputs differ: json aa, image ab/);
-  assert.match(outputMismatch([report("json", "aa", 0), report("image", "aa", 0)]), /no lines/);
+  assert.equal(outputMismatch([report("json", "aa"), report("snapshot", "aa")]), undefined);
+  assert.match(outputMismatch([report("json", "aa"), report("snapshot", "ab")]), /outputs differ: json aa, snapshot ab/);
+  assert.match(outputMismatch([report("json", "aa", 0), report("snapshot", "aa", 0)]), /no lines/);
 });
 
 await check("the chunk scene mixes variables, conditionals, diverts between scenes and one choose into its beats, the same on every call", () => {
@@ -164,7 +165,7 @@ if (!esbuildInstalled) {
     assert.match(run.stdout, /symbols: in a table of [0-9]{3,} symbols, a divert through the symbol table costs /);
     assert.match(run.stdout, /candidate flat-copy: flow MAIN, [0-9]+ statements in [0-9]+ sequences[^]*insert at the bottom/);
     assert.match(run.stdout, /candidate tree-copy:[^]*replace at the middle/);
-    assert.match(run.stdout, /images: the 2 candidates produced identical lines \([0-9]{3,} lines\) through [0-9]{3,} search nodes; a node costs [0-9.]+ microseconds on an image against [0-9.]+ on the JSON round trip/);
+    assert.match(run.stdout, /snapshots: the 2 candidates produced identical lines \([0-9]{3,} lines\) through [0-9]{3,} search nodes; a node costs [0-9.]+ microseconds on a snapshot against [0-9.]+ on the JSON round trip/);
     assert.match(run.stdout, /mode search: a full route search from the top of MAIN to main\.sd line [0-9]+ \(address [0-9]+\)/);
     assert.match(run.stdout, /search: a full route search to line [0-9]+ costs [0-9.]+ ms on the program engine \([0-9]{3,} steps\)/);
   });

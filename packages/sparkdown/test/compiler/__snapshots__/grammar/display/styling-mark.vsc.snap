@@ -1,132 +1,132 @@
-text.source.sparkdown [0..218]
+text.source.sparkdown [0..212]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
  ├─ Newline [11..12]: "\n"
  ├─ punctuation.whitespace.optional.sd [12..14]: "  "
- ├─ string.display.text.chunk.sd [14..30]
+ ├─ string.display.text.chunk.sd [14..28]
  │   ├─ markup.raw.text.sd [14..16]: "Go"
  │   ├─ markup.raw.space.sd [16..17]: " "
- │   ├─ markup.other.bold.sd [17..25]
- │   │   ├─ markup.raw.text.sd [17..19]: "**"
- │   │   ├─ markup.raw.text.sd [19..23]: "bold"
- │   │   └─ markup.raw.text.sd [23..25]: "**"
- │   ├─ markup.raw.space.sd [25..26]: " "
- │   ├─ markup.raw.text.sd [26..29]: "now"
- │   └─ markup.raw.punctuation.sd [29..30]: "."
- ├─ Newline [30..31]: "\n"
- ├─ punctuation.whitespace.optional.sd [31..33]: "  "
- ├─ string.display.text.chunk.sd [33..49]
- │   ├─ markup.raw.text.sd [33..35]: "Go"
- │   ├─ markup.raw.space.sd [35..36]: " "
- │   ├─ markup.other.italic.sd [36..44]
- │   │   ├─ markup.raw.text.sd [36..37]: "*"
- │   │   ├─ markup.raw.text.sd [37..43]: "italic"
- │   │   └─ markup.raw.text.sd [43..44]: "*"
- │   ├─ markup.raw.space.sd [44..45]: " "
- │   ├─ markup.raw.text.sd [45..48]: "now"
- │   └─ markup.raw.punctuation.sd [48..49]: "."
- ├─ Newline [49..50]: "\n"
- ├─ punctuation.whitespace.optional.sd [50..52]: "  "
- ├─ string.display.text.chunk.sd [52..70]
- │   ├─ markup.raw.text.sd [52..54]: "Go"
- │   ├─ markup.raw.space.sd [54..55]: " "
- │   ├─ markup.other.bold.sd [55..65]
- │   │   ├─ markup.raw.text.sd [55..57]: "**"
- │   │   ├─ markup.other.italic.sd [57..63]
- │   │   │   ├─ markup.raw.text.sd [57..58]: "*"
- │   │   │   ├─ markup.raw.text.sd [58..62]: "both"
- │   │   │   └─ markup.raw.text.sd [62..63]: "*"
- │   │   └─ markup.raw.text.sd [63..65]: "**"
- │   ├─ markup.raw.space.sd [65..66]: " "
- │   ├─ markup.raw.text.sd [66..69]: "now"
- │   └─ markup.raw.punctuation.sd [69..70]: "."
- ├─ Newline [70..71]: "\n"
- ├─ punctuation.whitespace.optional.sd [71..73]: "  "
- ├─ string.display.text.chunk.sd [73..94]
- │   ├─ markup.raw.text.sd [73..75]: "Go"
- │   ├─ markup.raw.space.sd [75..76]: " "
- │   ├─ markup.other.underline.sd [76..89]
- │   │   ├─ markup.raw.text.sd [76..78]: "__"
- │   │   ├─ markup.raw.text.sd [78..87]: "underline"
- │   │   └─ markup.raw.text.sd [87..89]: "__"
- │   ├─ markup.raw.space.sd [89..90]: " "
- │   ├─ markup.raw.text.sd [90..93]: "now"
- │   └─ markup.raw.punctuation.sd [93..94]: "."
- ├─ Newline [94..95]: "\n"
- ├─ punctuation.whitespace.optional.sd [95..97]: "  "
- ├─ string.display.text.chunk.sd [97..110]
- │   ├─ markup.raw.text.sd [97..99]: "Go"
- │   ├─ markup.raw.space.sd [99..100]: " "
- │   ├─ markup.raw.text.sd [100..105]
- │   │   ├─ markup.raw.text.sd [100..101]: "`"
- │   │   ├─ markup.raw.text.sd [101..104]: "raw"
- │   │   └─ markup.raw.text.sd [104..105]: "`"
- │   ├─ markup.raw.space.sd [105..106]: " "
- │   ├─ markup.raw.text.sd [106..109]: "now"
- │   └─ markup.raw.punctuation.sd [109..110]: "."
- ├─ Newline [110..111]: "\n"
- ├─ string.display.dialogue.inline.sd [111..145]
- │   ├─ punctuation.whitespace.optional.sd [111..113]: "  "
- │   ├─ entity.name.type.dialogue.character.name.sd [113..117]
- │   │   └─ markup.raw.text.sd [113..117]: "HERO"
- │   ├─ meta.template.expression.operator.colon.sd [117..118]: ":"
- │   ├─ punctuation.whitespace.required.sd [118..119]: " "
- │   └─ string.display.text.chunk.sd [119..145]
- │       ├─ markup.raw.text.sd [119..121]: "Go"
- │       ├─ markup.raw.space.sd [121..122]: " "
- │       ├─ markup.other.bold.sd [122..130]
- │       │   ├─ markup.raw.text.sd [122..124]: "**"
- │       │   ├─ markup.raw.text.sd [124..128]: "bold"
- │       │   └─ markup.raw.text.sd [128..130]: "**"
- │       ├─ markup.raw.space.sd [130..131]: " "
- │       ├─ markup.raw.text.sd [131..134]: "and"
+ │   ├─ markup.other.bold.sd [17..23]
+ │   │   ├─ markup.raw.text.sd [17..18]: "*"
+ │   │   ├─ markup.raw.text.sd [18..22]: "bold"
+ │   │   └─ markup.raw.text.sd [22..23]: "*"
+ │   ├─ markup.raw.space.sd [23..24]: " "
+ │   ├─ markup.raw.text.sd [24..27]: "now"
+ │   └─ markup.raw.punctuation.sd [27..28]: "."
+ ├─ Newline [28..29]: "\n"
+ ├─ punctuation.whitespace.optional.sd [29..31]: "  "
+ ├─ string.display.text.chunk.sd [31..47]
+ │   ├─ markup.raw.text.sd [31..33]: "Go"
+ │   ├─ markup.raw.space.sd [33..34]: " "
+ │   ├─ markup.other.italic.sd [34..42]
+ │   │   ├─ markup.raw.text.sd [34..35]: "/"
+ │   │   ├─ markup.raw.text.sd [35..41]: "italic"
+ │   │   └─ markup.raw.text.sd [41..42]: "/"
+ │   ├─ markup.raw.space.sd [42..43]: " "
+ │   ├─ markup.raw.text.sd [43..46]: "now"
+ │   └─ markup.raw.punctuation.sd [46..47]: "."
+ ├─ Newline [47..48]: "\n"
+ ├─ punctuation.whitespace.optional.sd [48..50]: "  "
+ ├─ string.display.text.chunk.sd [50..66]
+ │   ├─ markup.raw.text.sd [50..52]: "Go"
+ │   ├─ markup.raw.space.sd [52..53]: " "
+ │   ├─ markup.other.bold.sd [53..61]
+ │   │   ├─ markup.raw.text.sd [53..54]: "*"
+ │   │   ├─ markup.other.italic.sd [54..60]
+ │   │   │   ├─ markup.raw.text.sd [54..55]: "/"
+ │   │   │   ├─ markup.raw.text.sd [55..59]: "both"
+ │   │   │   └─ markup.raw.text.sd [59..60]: "/"
+ │   │   └─ markup.raw.text.sd [60..61]: "*"
+ │   ├─ markup.raw.space.sd [61..62]: " "
+ │   ├─ markup.raw.text.sd [62..65]: "now"
+ │   └─ markup.raw.punctuation.sd [65..66]: "."
+ ├─ Newline [66..67]: "\n"
+ ├─ punctuation.whitespace.optional.sd [67..69]: "  "
+ ├─ string.display.text.chunk.sd [69..90]
+ │   ├─ markup.raw.text.sd [69..71]: "Go"
+ │   ├─ markup.raw.space.sd [71..72]: " "
+ │   ├─ markup.other.underline.sd [72..85]
+ │   │   ├─ markup.raw.text.sd [72..74]: "__"
+ │   │   ├─ markup.raw.text.sd [74..83]: "underline"
+ │   │   └─ markup.raw.text.sd [83..85]: "__"
+ │   ├─ markup.raw.space.sd [85..86]: " "
+ │   ├─ markup.raw.text.sd [86..89]: "now"
+ │   └─ markup.raw.punctuation.sd [89..90]: "."
+ ├─ Newline [90..91]: "\n"
+ ├─ punctuation.whitespace.optional.sd [91..93]: "  "
+ ├─ string.display.text.chunk.sd [93..106]
+ │   ├─ markup.raw.text.sd [93..95]: "Go"
+ │   ├─ markup.raw.space.sd [95..96]: " "
+ │   ├─ markup.raw.text.sd [96..101]
+ │   │   ├─ markup.raw.text.sd [96..97]: "`"
+ │   │   ├─ markup.raw.text.sd [97..100]: "raw"
+ │   │   └─ markup.raw.text.sd [100..101]: "`"
+ │   ├─ markup.raw.space.sd [101..102]: " "
+ │   ├─ markup.raw.text.sd [102..105]: "now"
+ │   └─ markup.raw.punctuation.sd [105..106]: "."
+ ├─ Newline [106..107]: "\n"
+ ├─ string.display.dialogue.inline.sd [107..139]
+ │   ├─ punctuation.whitespace.optional.sd [107..109]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [109..113]
+ │   │   └─ markup.raw.text.sd [109..113]: "HERO"
+ │   ├─ meta.template.expression.operator.colon.sd [113..114]: ":"
+ │   ├─ punctuation.whitespace.required.sd [114..115]: " "
+ │   └─ string.display.text.chunk.sd [115..139]
+ │       ├─ markup.raw.text.sd [115..117]: "Go"
+ │       ├─ markup.raw.space.sd [117..118]: " "
+ │       ├─ markup.other.bold.sd [118..124]
+ │       │   ├─ markup.raw.text.sd [118..119]: "*"
+ │       │   ├─ markup.raw.text.sd [119..123]: "bold"
+ │       │   └─ markup.raw.text.sd [123..124]: "*"
+ │       ├─ markup.raw.space.sd [124..125]: " "
+ │       ├─ markup.raw.text.sd [125..128]: "and"
+ │       ├─ markup.raw.space.sd [128..129]: " "
+ │       ├─ markup.raw.text.sd [129..134]
+ │       │   ├─ markup.raw.text.sd [129..130]: "`"
+ │       │   ├─ markup.raw.text.sd [130..133]: "raw"
+ │       │   └─ markup.raw.text.sd [133..134]: "`"
  │       ├─ markup.raw.space.sd [134..135]: " "
- │       ├─ markup.raw.text.sd [135..140]
- │       │   ├─ markup.raw.text.sd [135..136]: "`"
- │       │   ├─ markup.raw.text.sd [136..139]: "raw"
- │       │   └─ markup.raw.text.sd [139..140]: "`"
- │       ├─ markup.raw.space.sd [140..141]: " "
- │       ├─ markup.raw.text.sd [141..144]: "now"
- │       └─ markup.raw.punctuation.sd [144..145]: "."
- ├─ Newline [145..146]: "\n"
- ├─ string.display.dialogue.block.sd [146..153]
- │   ├─ punctuation.whitespace.optional.sd [146..148]: "  "
- │   ├─ entity.name.type.dialogue.character.name.sd [148..152]
- │   │   └─ markup.raw.text.sd [148..152]: "HERO"
- │   └─ meta.template.expression.operator.colon.sd [152..153]: ":"
- ├─ Newline [153..154]: "\n"
- ├─ string.display.dialogue.block.sd [154..192]
- │   ├─ punctuation.whitespace.optional.sd [154..158]: "    "
- │   └─ string.display.text.chunk.sd [158..192]
- │       ├─ markup.raw.text.sd [158..160]: "Go"
- │       ├─ markup.raw.space.sd [160..161]: " "
- │       ├─ markup.other.italic.sd [161..169]
- │       │   ├─ markup.raw.text.sd [161..162]: "*"
- │       │   ├─ markup.raw.text.sd [162..168]: "italic"
- │       │   └─ markup.raw.text.sd [168..169]: "*"
- │       ├─ markup.raw.space.sd [169..170]: " "
- │       ├─ markup.raw.text.sd [170..173]: "and"
- │       ├─ markup.raw.space.sd [173..174]: " "
- │       ├─ markup.other.underline.sd [174..187]
- │       │   ├─ markup.raw.text.sd [174..176]: "__"
- │       │   ├─ markup.raw.text.sd [176..185]: "underline"
- │       │   └─ markup.raw.text.sd [185..187]: "__"
- │       ├─ markup.raw.space.sd [187..188]: " "
- │       ├─ markup.raw.text.sd [188..191]: "now"
- │       └─ markup.raw.punctuation.sd [191..192]: "."
- ├─ Newline [192..193]: "\n"
- ├─ punctuation.whitespace.optional.sd [193..195]: "  "
- ├─ string.display.text.chunk.sd [195..213]
- │   ├─ markup.raw.text.sd [195..197]: "Go"
- │   ├─ markup.raw.space.sd [197..198]: " "
- │   ├─ constant.character.escape.centered.sd [198..208]
- │   │   ├─ markup.raw.text.sd [198..199]: "^"
- │   │   ├─ markup.raw.text.sd [199..207]: "centered"
- │   │   └─ markup.raw.text.sd [207..208]: "^"
- │   ├─ markup.raw.space.sd [208..209]: " "
- │   ├─ markup.raw.text.sd [209..212]: "now"
- │   └─ markup.raw.punctuation.sd [212..213]: "."
- ├─ Newline [213..214]: "\n"
- ├─ keyword.control.end.luau [214..217]: "end"
- └─ Newline [217..218]: "\n"
+ │       ├─ markup.raw.text.sd [135..138]: "now"
+ │       └─ markup.raw.punctuation.sd [138..139]: "."
+ ├─ Newline [139..140]: "\n"
+ ├─ string.display.dialogue.block.sd [140..147]
+ │   ├─ punctuation.whitespace.optional.sd [140..142]: "  "
+ │   ├─ entity.name.type.dialogue.character.name.sd [142..146]
+ │   │   └─ markup.raw.text.sd [142..146]: "HERO"
+ │   └─ meta.template.expression.operator.colon.sd [146..147]: ":"
+ ├─ Newline [147..148]: "\n"
+ ├─ string.display.dialogue.block.sd [148..186]
+ │   ├─ punctuation.whitespace.optional.sd [148..152]: "    "
+ │   └─ string.display.text.chunk.sd [152..186]
+ │       ├─ markup.raw.text.sd [152..154]: "Go"
+ │       ├─ markup.raw.space.sd [154..155]: " "
+ │       ├─ markup.other.italic.sd [155..163]
+ │       │   ├─ markup.raw.text.sd [155..156]: "/"
+ │       │   ├─ markup.raw.text.sd [156..162]: "italic"
+ │       │   └─ markup.raw.text.sd [162..163]: "/"
+ │       ├─ markup.raw.space.sd [163..164]: " "
+ │       ├─ markup.raw.text.sd [164..167]: "and"
+ │       ├─ markup.raw.space.sd [167..168]: " "
+ │       ├─ markup.other.underline.sd [168..181]
+ │       │   ├─ markup.raw.text.sd [168..170]: "__"
+ │       │   ├─ markup.raw.text.sd [170..179]: "underline"
+ │       │   └─ markup.raw.text.sd [179..181]: "__"
+ │       ├─ markup.raw.space.sd [181..182]: " "
+ │       ├─ markup.raw.text.sd [182..185]: "now"
+ │       └─ markup.raw.punctuation.sd [185..186]: "."
+ ├─ Newline [186..187]: "\n"
+ ├─ punctuation.whitespace.optional.sd [187..189]: "  "
+ ├─ string.display.text.chunk.sd [189..207]
+ │   ├─ markup.raw.text.sd [189..191]: "Go"
+ │   ├─ markup.raw.space.sd [191..192]: " "
+ │   ├─ constant.character.escape.centered.sd [192..202]
+ │   │   ├─ markup.raw.text.sd [192..193]: "^"
+ │   │   ├─ markup.raw.text.sd [193..201]: "centered"
+ │   │   └─ markup.raw.text.sd [201..202]: "^"
+ │   ├─ markup.raw.space.sd [202..203]: " "
+ │   ├─ markup.raw.text.sd [203..206]: "now"
+ │   └─ markup.raw.punctuation.sd [206..207]: "."
+ ├─ Newline [207..208]: "\n"
+ ├─ keyword.control.end.luau [208..211]: "end"
+ └─ Newline [211..212]: "\n"

@@ -17,7 +17,7 @@ const FIXTURE =
   `  Would'ya QUIT Bunny-ing me??\n` +
   `  [[animate stage with shake]]\n` +
   `  ((m_todo_sfx_emotional_yelling+temp_sfx_smack))\n` +
-  `  I REFUSE TO BE 'BUNNY'-ED!\n` +
+  `  I REFUSE TO BE 'BUNNY'\\-ED!\n` +
   `\n` +
   `RAFFLES:\n` +
   `  Bunny, I asked if you wanted to movie hop once and you nearly had a panic attack.\n`;

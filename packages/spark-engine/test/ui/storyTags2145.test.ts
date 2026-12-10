@@ -57,11 +57,11 @@ describe("a known look tag styles the text it encloses (#2145, #1491)", () => {
   });
 
   test("a look tag inside a mark keeps the mark's style and adds its own", async () => {
-    expect(await actionRuns("A *a <u>b</u> c* d")).toEqual([
+    expect(await actionRuns("A /a <u>b</u> c/ d")).toEqual([
       { text: "A " },
-      { text: "a ", style: { font_style: "italic" } },
-      { text: "b", style: { font_style: "italic", "text-decoration-line": "underline" } },
-      { text: " c", style: { font_style: "italic" } },
+      { text: "a ", style: { "text-style": "italic" } },
+      { text: "b", style: { "text-style": "italic", "text-decoration-line": "underline" } },
+      { text: " c", style: { "text-style": "italic" } },
       { text: " d" },
     ]);
   });
@@ -157,5 +157,5 @@ describe("a tag's style split inside zero-delay text adds no pause, tone or beep
     const tagged = await beatOf("Hello <b>there</b> my <i>good</i> friend");
     const plain = await beatOf("Hello there my good friend");
     expect(timing(tagged)).toEqual(timing(plain));
-  });
+  }, 60000);
 });

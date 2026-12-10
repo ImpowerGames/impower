@@ -2,7 +2,7 @@ store t = {"a", "b"}
 store x = true
 scene start
   choose
-    + Go ***a* {#{{{{1}}}}} b** now
+    + Go */a/ {#{{{{1}}}}} b* now
       Body.
       done
   end

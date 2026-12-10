@@ -112,13 +112,14 @@ function watchMotion() {
   const motion = ui._layoutMotion;
   const play = motion.play.bind(motion);
   motion.play = (boxes: unknown, starts?: unknown) => {
-    play(boxes, starts);
+    const started = play(boxes, starts);
     const moving = entriesOf().flatMap((entry) =>
       entry.getAnimations().filter((animation) => isLayoutMotion(animation) && animation.playState !== "finished"),
     );
     if (recording && moving.length > 0) {
       recording.moves.push(framesOf(moving, () => motion.update()));
     }
+    return started;
   };
 }
 
@@ -466,38 +467,32 @@ async function follow(text: string) {
   return samples;
 }
 
-function measureReads() {
-  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
-  const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
-  const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
-  const note = (el: Element, geometry: boolean) => {
-    if (el.parentElement === stream) {
-      reads.entries += 1;
-    } else if (stream.contains(el)) {
-      reads.inside += 1;
-    }
-    if (geometry && typewritten.some((name) => el.classList.contains(name))) {
-      reads.typewriterGeometry += 1;
-    }
-  };
+const OFFSET_GETTERS = ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"];
+
+const CLIENT_GETTERS = ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"];
+
+function watchLayoutReads(note: (el: Element, read: string, geometry: boolean) => void, clientGetters = CLIENT_GETTERS) {
   const proto = Element.prototype;
   const rect = proto.getBoundingClientRect;
   const rects = proto.getClientRects;
   const style = window.getComputedStyle;
   proto.getBoundingClientRect = function (this: Element) {
-    note(this, true);
+    note(this, "getBoundingClientRect", true);
     return rect.call(this);
   };
   proto.getClientRects = function (this: Element) {
-    note(this, true);
+    note(this, "getClientRects", true);
     return rects.call(this);
   };
   window.getComputedStyle = (el: Element, pseudo?: string | null) => {
-    note(el, false);
+    note(el, "getComputedStyle", false);
     return style.call(window, el, pseudo);
   };
   const getters: [object, string, PropertyDescriptor][] = [];
-  const watchGetters = (owner: object, names: string[]) => {
+  for (const [owner, names] of [
+    [HTMLElement.prototype, OFFSET_GETTERS],
+    [proto, clientGetters],
+  ] as const) {
     for (const name of names) {
       const descriptor = Object.getOwnPropertyDescriptor(owner, name);
       const get = descriptor?.get;
@@ -508,24 +503,44 @@ function measureReads() {
       Object.defineProperty(owner, name, {
         ...descriptor,
         get(this: Element) {
-          note(this, true);
+          note(this, name, true);
           return get.call(this);
         },
       });
     }
+  }
+  return {
+    style: (el: Element) => style.call(window, el),
+    restore: () => {
+      proto.getBoundingClientRect = rect;
+      proto.getClientRects = rects;
+      window.getComputedStyle = style;
+      for (const [owner, name, descriptor] of getters) {
+        Object.defineProperty(owner, name, descriptor);
+      }
+    },
   };
-  watchGetters(HTMLElement.prototype, ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"]);
-  watchGetters(proto, ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"]);
+}
+
+function measureReads() {
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream")!;
+  const typewritten = ["text_line", "text_space", "text_word", "text_letter"];
+  const reads = { entries: 0, inside: 0, typewriterGeometry: 0 };
+  const watch = watchLayoutReads((el, _read, geometry) => {
+    if (el.parentElement === stream) {
+      reads.entries += 1;
+    } else if (stream.contains(el)) {
+      reads.inside += 1;
+    }
+    if (geometry && typewritten.some((name) => el.classList.contains(name))) {
+      reads.typewriterGeometry += 1;
+    }
+  });
   let boxes: Map<HTMLElement, unknown> | undefined;
   try {
     boxes = ui.measureLayouts({ time: 0 }, []);
   } finally {
-    proto.getBoundingClientRect = rect;
-    proto.getClientRects = rects;
-    window.getComputedStyle = style;
-    for (const [owner, name, descriptor] of getters) {
-      Object.defineProperty(owner, name, descriptor);
-    }
+    watch.restore();
   }
   const settled = Array.from(stream.children).filter((child) => !child.hasAttribute("data-stream-reserved")).length;
   return {
@@ -535,7 +550,82 @@ function measureReads() {
   };
 }
 
+async function readsAfterFire(text: string) {
+  const reads: string[] = [];
+  const scrolling: string[] = [];
+  let fires = 0;
+  let deferred = 0;
+  let moved = 0;
+  let firing = false;
+  let applying = false;
+  const note = (name: string) => {
+    if (firing) {
+      (window.event?.type === "scroll" ? scrolling : reads).push(name);
+    }
+  };
+  const marks = ui._beatMarks;
+  const fired = marks.fired;
+  marks.fired = function (this: unknown, ...args: unknown[]) {
+    fired.apply(this, args);
+    fires += 1;
+    if (!applying) {
+      deferred += 1;
+    }
+    firing = true;
+    setTimeout(() => {
+      firing = false;
+    }, 0);
+  };
+  const applyBeat = ui.applyBeat;
+  ui.applyBeat = function (this: unknown, ...args: unknown[]) {
+    firing = false;
+    applying = true;
+    try {
+      return applyBeat.apply(this, args);
+    } finally {
+      applying = false;
+    }
+  };
+  const motion = ui._layoutMotion;
+  const measure = motion.measure;
+  motion.measure = function (this: unknown, ...args: unknown[]) {
+    note("LayoutMotion.measure");
+    return measure.apply(this, args);
+  };
+  const play = motion.play;
+  motion.play = function (this: unknown, ...args: unknown[]) {
+    const started = play.apply(this, args);
+    if (started) {
+      moved += 1;
+    }
+    return started;
+  };
+  const watch = watchLayoutReads((_el, read) => note(read), [...CLIENT_GETTERS, "scrollTop"]);
+  try {
+    const landed = () => entriesOf().some((el) => textOf(el) === text && watch.style(el).visibility === "visible");
+    for (let elapsed = 0; elapsed < 60000 && !landed(); elapsed += 20) {
+      await tick(20);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    marks.fired = fired;
+    ui.applyBeat = applyBeat;
+    motion.measure = measure;
+    motion.play = play;
+    watch.restore();
+  }
+  const count = (names: string[]) => {
+    const counts: Record<string, number> = {};
+    for (const name of names) {
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  };
+  return { fires, deferred, moved, reads: count(reads), scrollEventReads: count(scrolling) };
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  readsAfterFire,
   measureReads,
   across,
   streamEntry,

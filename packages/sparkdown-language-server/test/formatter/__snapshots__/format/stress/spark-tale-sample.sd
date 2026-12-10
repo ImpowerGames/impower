@@ -39,7 +39,7 @@ scene Rooftop
 
   They walk forward and stand near the edge.
 
-  N: Do you *see* it? A trail across the clouds.
+  N: Do you /see/ it? A trail across the clouds.
 
   O:
     A meteor.
@@ -86,7 +86,7 @@ scene Alley
   O: Footprints... glowing?
 
   [[animate stage with shake over 0.5s]]
-  N: The star fell *here*.
+  N: The star fell /here/.
 
   + [I'll protect it.] -> ProtectStar
   + [Let's take it.] -> TakeStar
@@ -239,7 +239,7 @@ scene part_2
   queue
     | It takes a few clunky steps forward then stops.
     | It takes another step, sparks flying from its gears.
-    | With a loud *POP*, the main spring snaps!
+    | With a loud /POP/, the main spring snaps!
   end
 
   -- Cycle: Plays sequentially, then loops. --

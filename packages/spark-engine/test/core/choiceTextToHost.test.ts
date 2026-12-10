@@ -80,7 +80,7 @@ describe("the choice text the engine sends to the host is plain", () => {
     const rolled = await h.game.rollBack("choice", h.chosen[0]!.checkpoint);
     expect(rolled).toMatchObject({
       moved: true,
-      restored: { choices: ["Pay the toll, Nova.", "Climb over the wall", "Leave *now"], chosen: 1 },
+      restored: { choices: ["Pay the toll, Nova.", "Climb over the wall", "Leave now"], chosen: 1 },
     });
   });
 });

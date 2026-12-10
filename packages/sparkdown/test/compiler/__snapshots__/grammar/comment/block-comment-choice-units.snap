@@ -311,10 +311,17 @@ sparkdown [0..402]
  │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [280..283]
  │   │   │   │       │   │       ├─ Word [280..282]: "Go"
  │   │   │   │       │   │       └─ Space [282..283]: " "
- │   │   │   │       │   ├─ ChoiceSpanMarkText [283..284]: "*"
- │   │   │   │       │   ├─ ChoiceStartTextContent [284..287]
- │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [284..287]
- │   │   │   │       │   │       └─ Word [284..287]: "far"
+ │   │   │   │       │   ├─ ChoiceStartBold [283..287]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [283..284]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [283..284]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [283..284]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [283..284]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [284..287]
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [284..287]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [284..287]
+ │   │   │   │       │   │   │           └─ Word [284..287]: "far"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end 287
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 287
  │   │   │   │       │   ├─ SparkdownBlockComment [287..303]
  │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [287..290]
  │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [287..288]

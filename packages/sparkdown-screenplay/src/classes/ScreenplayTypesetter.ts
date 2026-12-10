@@ -456,6 +456,7 @@ export default class ScreenplayTypesetter {
           c.bold === prev.bold &&
           c.italic === prev.italic &&
           c.underline === prev.underline &&
+          c.strike === prev.strike &&
           c.align === prev.align &&
           c.color === prev.color &&
           c.highlight === prev.highlight &&

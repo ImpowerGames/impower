@@ -10,6 +10,8 @@ export default class AnimationHold {
 
   protected _pruneAt = PRUNE_FLOOR;
 
+  protected _gated?: Set<Animation>;
+
   add(animation: Animation): Promise<unknown> {
     let reached!: () => void;
     const reachedEnd = new Promise<void>((resolve) => {
@@ -20,10 +22,26 @@ export default class AnimationHold {
       this.prune();
       this._pruneAt = Math.max(PRUNE_FLOOR, this._animations.size * 2);
     }
-    if (this._held) {
+    this._gated?.add(animation);
+    if (this._held || this._gated) {
       this.hold(animation, reached, this.position(animation));
     }
     return Promise.race([animation.finished, reachedEnd]);
+  }
+
+  gate(): void {
+    this._gated ??= new Set();
+  }
+
+  open(): void {
+    const gated = this._gated;
+    this._gated = undefined;
+    if (!gated || this._held) {
+      return;
+    }
+    for (const animation of gated) {
+      this.restart(animation);
+    }
   }
 
   pause(): void {
@@ -44,24 +62,30 @@ export default class AnimationHold {
     this._held = false;
     this.prune();
     for (const animation of this._animations.keys()) {
-      const time = animation.currentTime;
-      const now = animation.timeline?.currentTime;
-      if (
-        animation.playState !== "paused" ||
-        time == null ||
-        now == null ||
-        animation.playbackRate === 0
-      ) {
-        continue;
+      if (!this._gated?.has(animation)) {
+        this.restart(animation);
       }
-      animation.startTime =
-        Number(now) - Number(time) / animation.playbackRate;
     }
   }
 
   release(): void {
+    this.open();
     this.resume();
     this._animations.clear();
+  }
+
+  protected restart(animation: Animation): void {
+    const time = animation.currentTime;
+    const now = animation.timeline?.currentTime;
+    if (
+      animation.playState !== "paused" ||
+      time == null ||
+      now == null ||
+      animation.playbackRate === 0
+    ) {
+      return;
+    }
+    animation.startTime = Number(now) - Number(time) / animation.playbackRate;
   }
 
   protected position(animation: Animation): number | null {

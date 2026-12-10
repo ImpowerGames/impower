@@ -564,9 +564,9 @@ export default class LayoutMotion {
     return boxes;
   }
 
-  play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutBox>): void {
+  play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutBox>): boolean {
     if (!boxes) {
-      return;
+      return false;
     }
     const targets = this.targetsOf(boxes);
     const { groups, slides } = this.groupsOf(boxes);
@@ -665,7 +665,7 @@ export default class LayoutMotion {
     }
     if (started.length === 0) {
       this.release();
-      return;
+      return false;
     }
     for (const [el, { to, timing }] of targets) {
       if (!this._motions.has(el)) {
@@ -681,6 +681,7 @@ export default class LayoutMotion {
     }
     this.schedule(started[0]![0].ownerDocument.defaultView);
     this.release();
+    return true;
   }
 
   moving(root: Element): HTMLElement[] {
