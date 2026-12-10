@@ -123,11 +123,11 @@ describe("the built-in chat layout (I-3293)", () => {
     const { h } = await play(1);
     const css = [...h.overlay.querySelectorAll("style")].map((el) => el.textContent ?? "").join("\n");
     expect(css).toMatch(/&\[data-variant=send\] \{[^}]*?align-self: flex-end;/);
-    expect(css).toMatch(/&\[data-variant=send\] \{[^]*?>\.chat_name \{\s*display: none;/);
+    expect(css).toMatch(/&\[data-variant=send\] \{[^]*?>\.chat_row>\.chat_body>\.chat_name \{\s*display: none;/);
     expect(css).toMatch(/&\[data-variant=send\] \{[^]*?>\.chat_row>\.chat_avatar \{\s*display: none;/);
-    expect(css).toMatch(/&\[data-speaker-repeated\] \{\s*>\.chat_name \{\s*display: none;/);
+    expect(css).toMatch(/&\[data-speaker-repeated\] \{\s*>\.chat_row>\.chat_body>\.chat_name \{\s*display: none;/);
     expect(css).toMatch(
-      /&\[data-typing\] \{\s*>\.chat_row>\.chat_bubble>\.chat_typing \{\s*display: flex;\s*\}\s*>\.chat_row>\.chat_bubble>\.chat_text \{\s*visibility: hidden;/,
+      /&\[data-typing\] \{\s*>\.chat_row>\.chat_body>\.chat_bubble>\.chat_typing \{\s*display: flex;\s*\}\s*>\.chat_row>\.chat_body>\.chat_bubble>\.chat_text \{\s*visibility: hidden;/,
     );
   });
 });

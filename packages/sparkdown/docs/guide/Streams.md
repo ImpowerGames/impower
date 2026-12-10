@@ -402,7 +402,7 @@ end
 - A line with no speaker shows as a small centred note with no bubble.
 - A menu's options show as replies in a strip under the thread. The strip keeps the height of one reply when it is empty, so the thread does not move when replies appear. Write the reply the player sends as a `[send]` line under its option, with the option's own text in brackets so it is not shown twice.
 
-A character's `avatar` names a picture, as `[[show portrait raffles_face]]` would. A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
+A character's `avatar` names a picture, as `[[show portrait raffles_face]]` would, and a name no picture has gets the warning "Cannot find image named `raffles_fcae`". A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
 
 `chat` is opened like any layout, and closed with `[[close chat]]`. While it is open it takes every line of dialogue and narration and every menu, so the text box does not show for them.
 
@@ -431,8 +431,9 @@ style chat_thread {
 | `chat_window` | The whole chat: its width, background and text colour. |
 | `chat_thread` | The stream that holds the messages: its spacing and padding. |
 | `chat_message` | One message: its side, its arrival and its states. |
+| `chat_row` | The avatar and the message, side by side. |
+| `chat_body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
 | `chat_name` | The speaker's name above an incoming message. |
-| `chat_row` | The avatar and the bubble, side by side. |
 | `chat_avatar` | The speaker's picture. |
 | `chat_bubble` | The bubble around the message. |
 | `chat_typing` | The row of dots shown while a line types. |

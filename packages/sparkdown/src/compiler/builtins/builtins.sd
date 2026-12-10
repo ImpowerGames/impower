@@ -3861,36 +3861,45 @@ style chat_message {
     transition_duration = 0.22s
   }
   @typing {
-    > chat_row > chat_bubble > chat_typing {
+    > chat_row > chat_body > chat_bubble > chat_typing {
       display = flex
     }
-    > chat_row > chat_bubble > chat_text {
+    > chat_row > chat_body > chat_bubble > chat_text {
       visibility = hidden
     }
   }
   @speaker_repeated {
-    > chat_name {
+    > chat_row > chat_body > chat_name {
       display = none
     }
   }
   #variant=send {
     align_items = flex-end
     align_self = flex-end
-    > chat_name {
-      display = none
-    }
     > chat_row > chat_avatar {
       display = none
     }
-    > chat_row > chat_bubble {
+    > chat_row > chat_body {
+      align_items = flex-end
+    }
+    > chat_row > chat_body > chat_name {
+      display = none
+    }
+    > chat_row > chat_body > chat_bubble {
       background_color = sky_40
       color = white
     }
   }
 }
 
+style chat_body {
+  display = flex
+  flex_direction = column
+  align_items = flex-start
+  min_width = 0
+}
+
 style chat_name {
-  margin_left = 44px
   margin_bottom = 2px
   text_size = 0.75rem
   text_weight = 600
@@ -3932,7 +3941,7 @@ style chat_typing {
   flex_direction = row
   align_items = center
   gap = 4px
-  padding = 0 12px
+  padding = inherit
 }
 
 style chat_dot {
@@ -4251,24 +4260,26 @@ layout chat {
   chat_window {
     stream.chat_thread {
       template.dialogue.chat_message {
-        chat_name {
-          character_name {
-            text
-          }
-        }
         chat_row {
           avatar.chat_avatar {
             image
           }
-          chat_bubble {
-            chat_typing {
-              chat_dot
-              chat_dot
-              chat_dot
-            }
-            chat_text {
-              dialogue {
+          chat_body {
+            chat_name {
+              character_name {
                 text
+              }
+            }
+            chat_bubble {
+              chat_typing {
+                chat_dot
+                chat_dot
+                chat_dot
+              }
+              chat_text {
+                dialogue {
+                  text
+                }
               }
             }
           }

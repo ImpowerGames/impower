@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { compileScript } from "../program/programHarness";
+import { compileScript, MAIN_URI, scriptFiles } from "../program/programHarness";
 
 const NO_END = "Scene is missing its closing";
 
@@ -54,6 +54,7 @@ describe("the built-in chat layout (I-3293)", () => {
         "chat_window",
         "stream.chat_thread",
         "template.dialogue.chat_message",
+        "chat_body",
         "chat_name",
         "character_name",
         "avatar.chat_avatar",
@@ -80,6 +81,7 @@ describe("the built-in chat layout (I-3293)", () => {
       "chat_window",
       "chat_thread",
       "chat_message",
+      "chat_body",
       "chat_name",
       "chat_row",
       "chat_avatar",
@@ -110,5 +112,51 @@ ${STORY}`);
     expect(found).toEqual([]);
     expect(program.styles?.chat_bubble).toMatchObject({ background_color: "#3a3a3c", padding: "12px 16px" });
     expect(program.styles?.chat_avatar).toMatchObject({ width: "48px", height: "48px" });
+  });
+
+  const AVATAR_STORY = (avatar: string) => `define RAFFLES as character with
+  name = "Raffles"
+  avatar = "${avatar}"
+end
+
+scene start
+  [[open chat]]
+  RAFFLES: slight problem
+end
+`;
+
+  const image = (name: string) => ({
+    uri: `inmemory:///assets/${name}.svg`,
+    type: "image",
+    name,
+    ext: "svg",
+    src: `/assets/${name}.svg`,
+  });
+
+  test("an `avatar` that names no picture gets the missing-image warning at its name", () => {
+    const text = AVATAR_STORY("raffles_fcae");
+    const { program } = compileScript(text);
+    const lines = text.split("\n");
+    const found = Object.values(program.diagnostics ?? {})
+      .flat()
+      .filter((d) => (typeof d.message === "string" ? d.message : d.message.value).startsWith("Cannot find image"))
+      .map((d) => ({
+        severity: d.severity,
+        text: lines[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
+        message: typeof d.message === "string" ? d.message : d.message.value,
+      }));
+    expect(found).toEqual([{ severity: 2, text: "raffles_fcae", message: "Cannot find image named `raffles_fcae`" }]);
+  });
+
+  test("an `avatar` that names a picture of the project gets no warning", () => {
+    const text = AVATAR_STORY("raffles_face");
+    const { program } = compileScript(text, {
+      files: [...scriptFiles({ [MAIN_URI]: text }), image("raffles_face")],
+    } as never);
+    const messages = Object.values(program.diagnostics ?? {})
+      .flat()
+      .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
+      .filter((message) => !message.startsWith(NO_END));
+    expect(messages).toEqual([]);
   });
 });
