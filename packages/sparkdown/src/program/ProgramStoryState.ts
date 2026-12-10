@@ -2,7 +2,6 @@ import { ControlCommand } from "../runtime/ControlCommand";
 import type { RaisedError } from "../runtime/Error";
 import { JsonSerialisation } from "../runtime/JsonSerialisation";
 import type { InkObject } from "../runtime/Object";
-import { PRNG } from "../runtime/PRNG";
 import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
@@ -403,7 +402,7 @@ export class ProgramStoryState {
     protected _noteChanged: () => void = () => {},
     public callStack: CallStack,
   ) {
-    this.storySeed = new PRNG(new Date().getTime()).next() % 100;
+    this.storySeed = 0;
   }
 
   get frame(): CallStack.Element | null {

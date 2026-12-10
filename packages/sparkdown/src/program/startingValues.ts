@@ -1,6 +1,7 @@
 import { tableFromPairs } from "../runtime/evaluation";
 import { VariableAssignment } from "../runtime/VariableAssignment";
 import type { InkObject } from "../runtime/Object";
+import { VmContext } from "../runtime/VmContext";
 import { stdLibMarkerMapName } from "../runtime/StdLibMarker";
 import {
   AbstractValue,
@@ -85,7 +86,7 @@ export const literalOfValue = (
   return undefined;
 };
 
-export const valueOfLiteral = (literal: Literal): AbstractValue => {
+export const valueOfLiteral = (literal: Literal, context: VmContext): AbstractValue => {
   if (literal === null) {
     return new NullValue();
   }
@@ -95,11 +96,11 @@ export const valueOfLiteral = (literal: Literal): AbstractValue => {
     for (const entry of literal.entries) {
       const key = "key" in entry ? entry.key : position++;
       pairs.push(
-        typeof key === "string" ? new StringValue(key) : valueOfLiteral(key),
-        valueOfLiteral(entry.value),
+        typeof key === "string" ? new StringValue(key) : valueOfLiteral(key, context),
+        valueOfLiteral(entry.value, context),
       );
     }
-    return tableFromPairs(pairs, 0);
+    return tableFromPairs(context, pairs, 0);
   }
   return Value.Create(literal)!;
 };
@@ -167,14 +168,25 @@ const scriptUris = (root: ProgramRoot): string[] => {
   return [...uris];
 };
 
-const storeTargetsOf = (root: ProgramRoot): Map<string, string[]> => {
+const listingContext = (host: VmContext["host"]): VmContext =>
+  new VmContext({
+    log: () => {},
+    unixTime: () => host.unixTime(),
+    clock: () => host.clock(),
+    localOffset: (unixTime) => host.localOffset(unixTime),
+    progress: () => {},
+  });
+
+const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
+  const root = story.root;
   const kept = targetsOf(root);
   if (kept.stores) {
     return kept.stores;
   }
   const targets = new Map<string, string[]>();
   const constants = root.tables?.constantNames ?? new Set<string>();
-  const variables = SurfaceStory.seeded(root, {}, 0, () => {}).state.variablesState;
+  const context = listingContext(story.context.host);
+  const variables = SurfaceStory.seeded(root, { context }, 0, () => {}).state.variablesState;
   for (const uri of scriptUris(root)) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
       for (const name of globalsDeclaredBy(root, chunk)) {
@@ -209,7 +221,9 @@ const storeTargetsOf = (root: ProgramRoot): Map<string, string[]> => {
       }
     }
   }
-  kept.stores = targets;
+  if (context.ambientReads === 0) {
+    kept.stores = targets;
+  }
   return targets;
 };
 
@@ -241,7 +255,7 @@ const countTargetsOf = (story: ProgramStory): Map<string, number> => {
 export const startingValueTargets = (
   story: ProgramStory,
 ): { stores: Map<string, string[]>; counts: Map<string, number> } => ({
-  stores: storeTargetsOf(story.root),
+  stores: storeTargetsOf(story),
   counts: countTargetsOf(story),
 });
 
@@ -260,7 +274,7 @@ export const storeWritable = (story: ProgramStory, path: readonly string[]): boo
 
 export const writeStore = (story: ProgramStory, path: readonly string[], literal: Literal): void => {
   const variables = story.state.variablesState;
-  const value = valueOfLiteral(literal);
+  const value = valueOfLiteral(literal, story.context);
   if (path.length === 1) {
     variables.SetGlobal(path[0]!, value);
     return;
@@ -331,7 +345,7 @@ export const startStoryAt = (story: ProgramStory, setting: StartSetting): void =
   story.ChoosePathString(
     setting.from,
     true,
-    setting.args?.map((literal) => valueOfLiteral(literal)) ?? [],
+    setting.args?.map((literal) => valueOfLiteral(literal, story.context)) ?? [],
   );
 };
 
@@ -354,7 +368,7 @@ export const bindStartArguments = (
     : -1;
   const flowScope = owner >= 0 ? scopes?.[1 + owner] : undefined;
   params.forEach((name, i) => {
-    const value = valueOfLiteral(args[i] ?? null);
+    const value = valueOfLiteral(args[i] ?? null, story.context);
     if (flowScope) {
       flowScope.set(name, value);
     } else {
