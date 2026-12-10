@@ -228,7 +228,7 @@ $: E > F
     const ctx = storyInStart(context, `HERO: Go <wait 1 > now.\n`);
     expect(ctx.errorMessages).toEqual([]);
     expect(continueBeats(ctx.story)).toEqual([
-      { text: "Go <wait 1 > now.\n", routing: "dialogue:HERO", pause: false },
+      { text: "Go  now.\n", routing: "dialogue:HERO", pause: false },
     ]);
   });
 
