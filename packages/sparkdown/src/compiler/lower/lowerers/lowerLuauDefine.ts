@@ -89,7 +89,7 @@ import { isDefineMethodCall } from "../../utils/defineMethodCall";
 import { getFunctionBodyContent } from "../utils/getFunctionBodyContent";
 import { lowerArguments } from "../utils/lowerArguments";
 import { validateAssignmentValue } from "../utils/validateAssignmentValue";
-import { validateDefineStructure } from "../utils/validateDefineStructure";
+import { isTrivia, validateDefineStructure } from "../utils/validateDefineStructure";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { KEYFRAMES_KEY } from "./lowerStructBodyTyped";
 import { functionBindings } from "../utils/functionBindings";
@@ -867,11 +867,7 @@ function readBlockProperty(
 }
 
 const BLOCK_SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
-const BLOCK_TRIVIA = nodeNameSet(["Newline", "ExtraWhitespace", "Whitespace", "OptionalWhitespace", "RequiredWhitespace"]);
-
-function isBlockTrivia(node: SyntaxNode): boolean {
-  return BLOCK_TRIVIA.has(node.name) || node.name.endsWith("Comment");
-}
+const isBlockTrivia = isTrivia;
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
 
@@ -924,7 +920,8 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = null;
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
-      const prop = readPropertyDefinition(child, ctx);
+      const readEnd = reportDefineProperty(child, ctx, []);
+      const prop = readPropertyDefinition(child, ctx, readEnd !== null);
       if (prop) {
         entries.push(
           new ObjectExpressionEntry(
@@ -950,7 +947,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       }
       const reading = readExpressionAst(candidates, ctx);
       if (reading) {
-        reportReadingErrors(reading.source.errors, child, ctx, "string");
+        reportReadingErrors(reading.source.errors, child, ctx, "expression");
         const value = lowerExpression(reading.expr, reading.source, ctx);
         if (value) {
           entries.push(new ObjectExpressionEntry(index++, asOneValue(value)));

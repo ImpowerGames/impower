@@ -388,9 +388,9 @@ describe("Character", () => {
         lines(
           "end",
           "",
-          "define new_character as character with",
+          "define character.new_character {",
           '  name = "New character"',
-          "end",
+          "}",
           "",
           "scene start",
         ),
@@ -599,9 +599,9 @@ describe("structure read from the language server", () => {
         lines(
           "]]",
           "",
-          "define new_character as character with",
+          "define character.new_character {",
           '  name = "New character"',
-          "end",
+          "}",
           "",
           "scene start",
         ),

@@ -1,0 +1,211 @@
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { describe, expect, test } from "vitest";
+import { getFoldingRanges } from "../../src/utils/providers/getFoldingRanges";
+import { getReferences } from "../../src/utils/providers/getReferences";
+import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
+import { formatSource } from "../formatter/formatSource";
+import { complete } from "./completionHarness";
+
+const URI = "file:///provider.sd";
+
+function workspaceOf(source: string) {
+  const documents = new SparkdownDocumentRegistry([
+    "characters",
+    "declarations",
+    "references",
+  ]);
+  documents.set({
+    textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" },
+  });
+  const workspace = {
+    annotations: (uri: string) => documents.annotations(uri),
+    document: (uri: string) => documents.get(uri),
+    tree: (uri: string) => documents.tree(uri),
+    uris: () => [...documents.keys()],
+    compilerConfig: undefined,
+    findFiles: () => [],
+  } as any;
+  return { documents, workspace };
+}
+
+function posAt(source: string, needle: string, occurrence = 1) {
+  let index = -1;
+  for (let i = 0; i < occurrence; i++) {
+    index = source.indexOf(needle, index + 1);
+  }
+  const offset = index + 1;
+  const before = source.slice(0, offset);
+  return {
+    line: before.split("\n").length - 1,
+    character: offset - (before.lastIndexOf("\n") + 1),
+  };
+}
+
+describe("Format Document on a brace define", () => {
+  test("indents the body by block depth and keeps the closing `}` at the header's depth", () => {
+    const source = [
+      "define shadow.soft{",
+      "layers {",
+      "{ x = 0, y = 1, blur = 3 }",
+      "        {x = 0, y = 4, blur = 8}",
+      "}",
+      "  timing {",
+      "  delay = 0",
+      "  }",
+      "  (> text) {",
+      "  a = 1",
+      "  }",
+      "      }",
+      "",
+    ].join("\n");
+    expect(formatSource(source)).toBe(
+      [
+        "define shadow.soft {",
+        "  layers {",
+        "    { x = 0, y = 1, blur = 3 }",
+        "    { x = 0, y = 4, blur = 8 }",
+        "  }",
+        "  timing {",
+        "    delay = 0",
+        "  }",
+        "  (> text) {",
+        "    a = 1",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("keeps a one-line define on one line", () => {
+    expect(formatSource('define character.O as companion {   name = "O"   }\n')).toBe(
+      'define character.O as companion { name = "O" }\n',
+    );
+  });
+
+  test("indents a method's body inside the define's body", () => {
+    const source = ["define Lamp {", "lit = false", "  toggle()", "      self.lit = not self.lit", "  end", "}", ""].join("\n");
+    expect(formatSource(source)).toBe(
+      ["define Lamp {", "  lit = false", "  toggle()", "    self.lit = not self.lit", "  end", "}", ""].join("\n"),
+    );
+  });
+
+  test("compacts an empty body", () => {
+    expect(formatSource("define character.empty {\n\n}\n")).toBe("define character.empty {}\n");
+  });
+});
+
+describe("folding a brace define", () => {
+  test("folds from the header to its `}`, and a block from its key to its `}`", () => {
+    const source = [
+      "define shadow.soft {",
+      "  layers {",
+      "    { x = 0, y = 1 }",
+      "  }",
+      "}",
+      "",
+    ].join("\n");
+    const { documents } = workspaceOf(source);
+    const folds = getFoldingRanges(
+      documents.get(URI),
+      documents.annotations(URI),
+      undefined,
+      documents.tree(URI),
+    ).map((range) => [range.startLine, range.endLine]);
+    expect(folds).toEqual(expect.arrayContaining([[0, 4], [1, 3]]));
+  });
+});
+
+describe("completion in a brace define header", () => {
+  const program = {
+    context: {
+      character: {
+        $default: {},
+        companion: { $type: "character", $name: "companion" },
+        hero: { $type: "character", $name: "hero" },
+      },
+      companion: { O: { $type: "companion", $name: "O" } },
+      animation: { $default: {}, pulse: { $type: "animation", $name: "pulse" } },
+    },
+  } as any;
+
+  test("offers kinds after `define `, each leaving a name position after its dot", () => {
+    const { items } = complete("define @0\n", { program });
+    const character = items.find((item) => item.label === "character");
+    expect(character?.insertText).toBe("character.${1:name}");
+    expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["animation", "character", "companion"]));
+  });
+
+  test("offers nothing at the name after the dot", () => {
+    expect(complete("define character.@0\n", { program }).labels).toEqual([]);
+  });
+
+  test("offers the defines of the header's kind after `as`", () => {
+    const { labels } = complete("define character.X as @0\n", { program });
+    expect(labels).toEqual(expect.arrayContaining(["O", "companion", "hero"]));
+    expect(labels).not.toContain("pulse");
+  });
+
+  test("offers the body after the header", () => {
+    const { items } = complete("define character.hero @0\n", { program });
+    expect(items.map((item) => [item.label, item.insertText])).toEqual([["{", "{\n\t$0\n}"]]);
+  });
+});
+
+describe("rename in a brace define", () => {
+  const source = `define character.raffles {
+  name = "RAFFLES"
+}
+raffles: Hello.
+`;
+
+  test("find-references on the dialogue cue reaches the name in the header", () => {
+    const { documents, workspace } = workspaceOf(source);
+    const { references } = getReferences(
+      documents.get(URI),
+      documents.tree(URI),
+      undefined,
+      workspace,
+      posAt(source, "raffles", 2),
+      {
+        searchOtherFiles: false,
+        includeDeclaration: true,
+        includeInterdependent: false,
+        includeLinks: false,
+      },
+    );
+    const lines = (references ?? []).map((reference) => reference.range.start.line).sort();
+    expect(lines).toContain(0);
+    expect(lines).toContain(3);
+  });
+
+  test("renaming the name in the header rewrites its references", () => {
+    const { documents, workspace } = workspaceOf(source);
+    const edits = getRenameEdits(
+      undefined,
+      documents.get(URI),
+      documents.tree(URI),
+      undefined,
+      workspace,
+      "ravi",
+      posAt(source, "raffles", 1),
+    );
+    const changed = (edits?.changes?.[URI] ?? []).map((edit) => [edit.range.start.line, edit.range.start.character, edit.newText]);
+    expect(changed).toEqual(expect.arrayContaining([[0, 17, "ravi"], [3, 0, "ravi"]]));
+  });
+
+  test("renaming the dialogue cue rewrites the name in the header", () => {
+    const { documents, workspace } = workspaceOf(source);
+    const edits = getRenameEdits(
+      undefined,
+      documents.get(URI),
+      documents.tree(URI),
+      undefined,
+      workspace,
+      "ravi",
+      posAt(source, "raffles", 2),
+    );
+    const changed = (edits?.changes?.[URI] ?? []).map((edit) => [edit.range.start.line, edit.range.start.character, edit.newText]);
+    expect(changed).toEqual(expect.arrayContaining([[0, 17, "ravi"], [3, 0, "ravi"]]));
+  });
+});

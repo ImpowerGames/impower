@@ -3,6 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { defineTypeNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -43,7 +44,7 @@ const findCharacterNameValue = (
   if (!defineNode) {
     return undefined;
   }
-  const parentNode = getDescendent("LuauDefineParentName", defineNode);
+  const parentNode = defineTypeNode(defineNode.node);
   if (
     !parentNode ||
     document.read(parentNode.from, parentNode.to).trim() !== "character"
@@ -87,6 +88,7 @@ export const getSymbol = (
         n.name === "DivertPartName" ||
         n.name === "LuauDefineName" ||
         n.name === "LuauDefineParentName" ||
+        n.name === "LuauDefineKindName" ||
         n.name === "StylingDeclarationScalarPropertyName" ||
         n.name === "DeclarationScalarPropertyKey" ||
         n.name === "BuiltinComponentName" ||

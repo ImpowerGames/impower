@@ -475,13 +475,13 @@ function planCharacter(
         : newline + newline;
   const block =
     [
-      `define ${id} as character with`,
+      `define character.${id} {`,
       `${STEP}name = "New character"`,
-      "end",
+      "}",
     ].join(newline) +
     newline +
     (first ? newline : "");
-  const anchor = at + gap.length + "define ".length;
+  const anchor = at + gap.length + "define character.".length;
   return {
     from: at,
     to: at,

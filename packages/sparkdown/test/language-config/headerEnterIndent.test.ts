@@ -50,7 +50,6 @@ const TOP_LEVEL = [
   "branch name",
   "define Hero with",
   "define companion as character with",
-  "define Hero",
   "function f()",
   "local function f(a, b)",
   "local greet = function()",
@@ -67,6 +66,9 @@ const BRACE = [
   "animation fade {",
   "theme label {",
   "morph blink {",
+  "define character.hero {",
+  "define character.O as companion {",
+  "define Lamp {",
 ];
 
 const NARRATIVE = ["if x then", "for i = 1, 3 do", "while x do", "local callback = ready and function(value)"];

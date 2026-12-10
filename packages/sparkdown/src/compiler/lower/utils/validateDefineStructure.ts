@@ -239,6 +239,19 @@ function validateBraceDefine(
   let first = content?.firstChild ?? null;
   while (first && first.name !== "LuauDefineBody" && isTrivia(first)) first = first.nextSibling;
   if (header && first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)) {
+    const asWord = first.resolveInner(first.from, 1);
+    const bodyFrom = body && onHeaderLine(body.from) ? body.from : headerLine.to;
+    const parent =
+      asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as"
+        ? lineTextSpan(asWord.to, bodyFrom, ctx)
+        : null;
+    let commented = false;
+    for (let next = first.nextSibling; next && next.name !== "LuauDefineBody"; next = next.nextSibling) {
+      if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;
+    }
+    if (parent && !commented) {
+      return [error(`\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`, parent.from, parent.to)];
+    }
     const readable = lineTextSpan(headerLine.from, first.from, ctx) ?? headerLine;
     return [
       error(
@@ -252,6 +265,9 @@ function validateBraceDefine(
   const kindNode = header ? getDescendent("LuauDefineKindName", header) ?? null : null;
   const parentNode = header ? getDescendent("LuauDefineParentName", header) ?? null : null;
   const nameNode = header ? getDescendent("LuauDefineName", header) ?? null : null;
+  if (!body) {
+    return [error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to)];
+  }
   const kindError = structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
   if (kindError) diagnostics.push(kindError);
   if (parentNode && !kindNode && nameNode) {
@@ -262,10 +278,6 @@ function validateBraceDefine(
         parentNode.to,
       ),
     );
-  }
-  if (!body) {
-    diagnostics.push(error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to));
-    return diagnostics;
   }
   const open = blockOpenBrace(body);
   if (open && !onHeaderLine(open.from)) {
