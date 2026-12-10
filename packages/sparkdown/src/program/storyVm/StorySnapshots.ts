@@ -1,13 +1,13 @@
 import type { SnapshotId } from "../../vm";
-import { chainOf, type ProgramImage } from "../ProgramImages";
+import { chainOf, type ProgramSnapshot } from "../ProgramSnapshots";
 
 let nextSnapshotId = 1;
 
 const AGE_FLOOR = 1024;
 
-const dependenciesOf = (image: ProgramImage): ProgramImage[] => {
-  const needs = chainOf(image).filter((link) => link !== image);
-  const menu = image.afterChoice?.menu;
+const dependenciesOf = (snapshot: ProgramSnapshot): ProgramSnapshot[] => {
+  const needs = chainOf(snapshot).filter((link) => link !== snapshot);
+  const menu = snapshot.afterChoice?.menu;
   if (menu && !needs.includes(menu)) {
     needs.push(menu);
   }
@@ -15,78 +15,78 @@ const dependenciesOf = (image: ProgramImage): ProgramImage[] => {
 };
 
 export class StorySnapshots {
-  protected _ids = new WeakMap<ProgramImage, SnapshotId>();
-  protected _images = new Map<SnapshotId, ProgramImage>();
-  protected _aged = new Map<SnapshotId, WeakRef<ProgramImage>>();
-  protected _owned = new Map<SnapshotId, ProgramImage>();
-  protected _paused = new WeakSet<ProgramImage>();
+  protected _ids = new WeakMap<ProgramSnapshot, SnapshotId>();
+  protected _snapshots = new Map<SnapshotId, ProgramSnapshot>();
+  protected _aged = new Map<SnapshotId, WeakRef<ProgramSnapshot>>();
+  protected _owned = new Map<SnapshotId, ProgramSnapshot>();
+  protected _paused = new WeakSet<ProgramSnapshot>();
   protected _released = new Set<SnapshotId>();
   protected _unsettled = new Set<SnapshotId>();
   protected _ageAt = AGE_FLOOR;
-  protected _handing: readonly ProgramImage[] = [];
-  protected _recorded = new Set<ProgramImage>();
-  protected _bridgedUnowned = new Set<ProgramImage>();
+  protected _handing: readonly ProgramSnapshot[] = [];
+  protected _recorded = new Set<ProgramSnapshot>();
+  protected _bridgedUnowned = new Set<ProgramSnapshot>();
   protected _forgotten = false;
 
-  constructor(protected readonly recorded: () => readonly ProgramImage[]) {}
+  constructor(protected readonly recorded: () => readonly ProgramSnapshot[]) {}
 
-  own(image: ProgramImage, paused: boolean): SnapshotId {
-    const known = this._ids.has(image);
-    const id = this.idOf(image);
-    this._owned.set(id, image);
+  own(snapshot: ProgramSnapshot, paused: boolean): SnapshotId {
+    const known = this._ids.has(snapshot);
+    const id = this.idOf(snapshot);
+    this._owned.set(id, snapshot);
     this._released.delete(id);
     this._unsettled.delete(id);
     if (!known) {
-      this.notePaused(image, paused);
+      this.notePaused(snapshot, paused);
     }
     return id;
   }
 
-  notePaused(image: ProgramImage, paused: boolean): void {
+  notePaused(snapshot: ProgramSnapshot, paused: boolean): void {
     if (paused) {
-      this._paused.add(image);
+      this._paused.add(snapshot);
     }
   }
 
-  idOf(image: ProgramImage): SnapshotId {
-    const known = this._ids.get(image);
-    if (known !== undefined && this._images.has(known)) {
+  idOf(snapshot: ProgramSnapshot): SnapshotId {
+    const known = this._ids.get(snapshot);
+    if (known !== undefined && this._snapshots.has(known)) {
       return known;
     }
     if (known !== undefined && this._aged.has(known)) {
       this._aged.delete(known);
-      this._images.set(known, image);
+      this._snapshots.set(known, snapshot);
       return known;
     }
     const id = nextSnapshotId++;
-    this._ids.set(image, id);
-    this._images.set(id, image);
-    if (this._images.size >= this._ageAt) {
-      this.age(image);
+    this._ids.set(snapshot, id);
+    this._snapshots.set(id, snapshot);
+    if (this._snapshots.size >= this._ageAt) {
+      this.age(snapshot);
     }
     return id;
   }
 
-  image(id: SnapshotId): ProgramImage | null {
+  programSnapshot(id: SnapshotId): ProgramSnapshot | null {
     this.forgetIfReleased(id);
     return this.known(id);
   }
 
-  knowsOtherwise(image: ProgramImage, paused: boolean): boolean {
-    return this._ids.has(image) && this._paused.has(image) !== paused;
+  knowsOtherwise(snapshot: ProgramSnapshot, paused: boolean): boolean {
+    return this._ids.has(snapshot) && this._paused.has(snapshot) !== paused;
   }
 
-  capturedPaused(image: ProgramImage): boolean {
-    return this._paused.has(image);
+  capturedPaused(snapshot: ProgramSnapshot): boolean {
+    return this._paused.has(snapshot);
   }
 
   needs(id: SnapshotId): SnapshotId[] | null {
-    const image = this.image(id);
-    if (!image) {
+    const snapshot = this.programSnapshot(id);
+    if (!snapshot) {
       return null;
     }
-    const needs = dependenciesOf(image);
-    this._handing = [image, ...needs];
+    const needs = dependenciesOf(snapshot);
+    this._handing = [snapshot, ...needs];
     try {
       return needs.map((need) => this.idOf(need));
     } finally {
@@ -96,7 +96,7 @@ export class StorySnapshots {
 
   release(id: SnapshotId): void {
     this._owned.delete(id);
-    if (this._images.has(id) || this._aged.has(id)) {
+    if (this._snapshots.has(id) || this._aged.has(id)) {
       this._released.add(id);
       this._unsettled.add(id);
     }
@@ -107,19 +107,19 @@ export class StorySnapshots {
     const needed = this.needed(recorded);
     this.forgetReleased(needed);
     this._ageAt = Math.max(AGE_FLOOR, (this._owned.size + recorded.length) * 2);
-    if (this._images.size >= this._ageAt) {
+    if (this._snapshots.size >= this._ageAt) {
       this.age(null, needed);
     }
   }
 
-  bridgeable(image: ProgramImage): boolean {
-    if (this.owns(image)) {
+  bridgeable(snapshot: ProgramSnapshot): boolean {
+    if (this.owns(snapshot)) {
       return true;
     }
-    if (!this.recorded().includes(image)) {
+    if (!this.recorded().includes(snapshot)) {
       return false;
     }
-    this._bridgedUnowned.add(image);
+    this._bridgedUnowned.add(snapshot);
     return true;
   }
 
@@ -138,29 +138,29 @@ export class StorySnapshots {
     const recorded = this.recorded();
     const previous = this._recorded;
     const historyChanged =
-      recorded.length !== previous.size || !recorded.every((image) => previous.has(image));
+      recorded.length !== previous.size || !recorded.every((snapshot) => previous.has(snapshot));
     if (!historyChanged && !this._forgotten) {
       return;
     }
     this._recorded = new Set(recorded);
     const needed = this.needed(recorded);
     this.forgetReleased(needed);
-    for (const image of this._bridgedUnowned) {
-      if (!needed.has(image) && !this.owns(image)) {
-        image.images.unbridgeTo(image);
-        this._bridgedUnowned.delete(image);
+    for (const snapshot of this._bridgedUnowned) {
+      if (!needed.has(snapshot) && !this.owns(snapshot)) {
+        snapshot.snapshots.unbridgeTo(snapshot);
+        this._bridgedUnowned.delete(snapshot);
       }
     }
     this._forgotten = false;
   }
 
-  protected owns(image: ProgramImage): boolean {
-    const id = this._ids.get(image);
+  protected owns(snapshot: ProgramSnapshot): boolean {
+    const id = this._ids.get(snapshot);
     return id !== undefined && this._owned.has(id);
   }
 
-  protected known(id: SnapshotId): ProgramImage | null {
-    return this._owned.get(id) ?? this._images.get(id) ?? this._aged.get(id)?.deref() ?? null;
+  protected known(id: SnapshotId): ProgramSnapshot | null {
+    return this._owned.get(id) ?? this._snapshots.get(id) ?? this._aged.get(id)?.deref() ?? null;
   }
 
   protected forgetIfReleased(id: SnapshotId): void {
@@ -169,31 +169,31 @@ export class StorySnapshots {
     }
   }
 
-  protected forgetUnless(id: SnapshotId, needed: ReadonlySet<ProgramImage>): void {
+  protected forgetUnless(id: SnapshotId, needed: ReadonlySet<ProgramSnapshot>): void {
     if (!this._released.has(id)) {
       return;
     }
-    const image = this.known(id);
-    if (image && needed.has(image)) {
+    const snapshot = this.known(id);
+    if (snapshot && needed.has(snapshot)) {
       return;
     }
-    this.forget(id, image);
+    this.forget(id, snapshot);
   }
 
-  protected forget(id: SnapshotId, image: ProgramImage | null): void {
+  protected forget(id: SnapshotId, snapshot: ProgramSnapshot | null): void {
     this._released.delete(id);
     this._unsettled.delete(id);
-    this._images.delete(id);
+    this._snapshots.delete(id);
     this._aged.delete(id);
-    if (image) {
-      this._ids.delete(image);
-      image.images.unbridgeTo(image);
+    if (snapshot) {
+      this._ids.delete(snapshot);
+      snapshot.snapshots.unbridgeTo(snapshot);
     }
     this._forgotten = true;
   }
 
-  protected needed(recorded: readonly ProgramImage[] = this.recorded()): Set<ProgramImage> {
-    const needed = new Set<ProgramImage>(recorded);
+  protected needed(recorded: readonly ProgramSnapshot[] = this.recorded()): Set<ProgramSnapshot> {
+    const needed = new Set<ProgramSnapshot>(recorded);
     const pending = [...recorded, ...this._owned.values()];
     while (pending.length > 0) {
       for (const need of dependenciesOf(pending.pop()!)) {
@@ -206,13 +206,13 @@ export class StorySnapshots {
     return needed;
   }
 
-  protected forgetReleased(needed: ReadonlySet<ProgramImage>): void {
+  protected forgetReleased(needed: ReadonlySet<ProgramSnapshot>): void {
     for (const id of [...this._released]) {
       this.forgetUnless(id, needed);
     }
   }
 
-  protected age(adding: ProgramImage | null, known?: ReadonlySet<ProgramImage>): void {
+  protected age(adding: ProgramSnapshot | null, known?: ReadonlySet<ProgramSnapshot>): void {
     const needed = new Set(known ?? this.needed());
     this.forgetReleased(needed);
     for (const [id, ref] of this._aged) {
@@ -221,15 +221,15 @@ export class StorySnapshots {
       }
     }
     const kept = adding ? [adding, ...dependenciesOf(adding)] : [];
-    for (const image of [...kept, ...this._handing]) {
-      needed.add(image);
+    for (const snapshot of [...kept, ...this._handing]) {
+      needed.add(snapshot);
     }
-    for (const [id, image] of this._images) {
-      if (!this._owned.has(id) && !needed.has(image)) {
-        this._images.delete(id);
-        this._aged.set(id, new WeakRef(image));
+    for (const [id, snapshot] of this._snapshots) {
+      if (!this._owned.has(id) && !needed.has(snapshot)) {
+        this._snapshots.delete(id);
+        this._aged.set(id, new WeakRef(snapshot));
       }
     }
-    this._ageAt = Math.max(AGE_FLOOR, this._images.size * 2);
+    this._ageAt = Math.max(AGE_FLOOR, this._snapshots.size * 2);
   }
 }

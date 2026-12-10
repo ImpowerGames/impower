@@ -33,7 +33,7 @@ const rootOf = (text: string): ProgramRoot => {
 
 const engine = (root: ProgramRoot): ProgramStory => {
   const story = new ProgramStory(root);
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   story.onError = () => {};
   return story;
 };
@@ -326,7 +326,7 @@ describe("a save written by another process", () => {
         "",
       ].join("\n");
     const story = new ProgramStory(rootOf(TUNNEL("a, ...")), { saveHistory: 1 });
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     const beats: string[] = [];
     while (story.canContinue && beats.length < 2) {
@@ -376,7 +376,7 @@ describe("a save written by another process", () => {
         "",
       ].join("\n");
     const story = new ProgramStory(rootOf(TUNNEL("a, ...")), { saveHistory: 1 });
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     expect(play(story)).toEqual(["Before.", "Helper 10."]);
     expect(story.currentChoices.map((c) => c.text)).toEqual(['"Ask"', '"Leave"']);
@@ -402,8 +402,8 @@ describe("a save written by another process", () => {
     expect(play(game)).toEqual(["Before.", "Helper 10."]);
     const checkpoint = game.captureBeat();
     const edited = session.edit("scene helper(a, ...)", "scene helper(first, a, ...)");
-    const next = new ProgramStory(edited, { images: game.images, history: game.history });
-    next.keepBeatImages = true;
+    const next = new ProgramStory(edited, { snapshots: game.snapshots, history: game.history });
+    next.keepBeatSnapshots = true;
     next.onError = () => {};
     expect(next.restore(checkpoint)).toBe(true);
     expect(play(next)).toEqual(["After."]);
@@ -428,7 +428,7 @@ describe("a save written by another process", () => {
       "",
     ].join("\n");
     const story = new ProgramStory(rootOf(LOOP), { saveHistory: 3 });
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     const beats: string[] = [];
     while (story.canContinue && beats.length < 4) {
@@ -468,7 +468,7 @@ describe("a save written by another process", () => {
       "",
     ].join("\n");
     const story = new ProgramStory(rootOf(LOOP), { saveHistory: 2 });
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     const beats: string[] = [];
     while (story.canContinue && beats.length < 2) {
@@ -488,7 +488,7 @@ describe("a save written by another process", () => {
     expect(loaded.loadedSaveReport!.beat).toBe(1);
     expect(loaded.loadedSaveReport!.exact).toBe(false);
     expect(play(loaded)).toEqual(["After 20."]);
-    expect(loaded.restore(loaded.beats[0]!.image)).toBe(true);
+    expect(loaded.restore(loaded.beats[0]!.snapshot)).toBe(true);
     expect(play(loaded)).toEqual(["After 10."]);
   });
 
@@ -525,7 +525,7 @@ describe("a save inside a scene entered by a divert", () => {
 
   const saveIn = (params: string, line: string): string => {
     const story = new ProgramStory(rootOf(SCENE(params, line)), { saveHistory: 1 });
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     story.Continue();
     expect(shown(story)).toBe("First 10 20.");
@@ -581,8 +581,8 @@ describe("a save inside a scene entered by a divert", () => {
     expect(shown(game)).toBe("First 10 20.");
     const checkpoint = game.captureBeat();
     const edited = session.edit("scene s(a, b)", "scene s(b, a)");
-    const next = new ProgramStory(edited, { images: game.images, history: game.history });
-    next.keepBeatImages = true;
+    const next = new ProgramStory(edited, { snapshots: game.snapshots, history: game.history });
+    next.keepBeatSnapshots = true;
     next.onError = () => {};
     expect(next.restore(checkpoint)).toBe(true);
     expect(bindings(next)).toEqual({ a: 10, b: 20 });
@@ -591,7 +591,7 @@ describe("a save inside a scene entered by a divert", () => {
 
   const saveAt = (text: string, line: string): string => {
     const story = new ProgramStory(rootOf(text), { saveHistory: 1 });
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     while (story.canContinue && shown(story) !== line) story.Continue();
     expect(shown(story)).toBe(line);
@@ -635,8 +635,8 @@ describe("a save inside a scene entered by a divert", () => {
     while (shown(game) !== "First 10 20.") game.Continue();
     const checkpoint = game.captureBeat();
     const edited = session.edit("scene outer(a, b)", "scene outer(b, a)");
-    const next = new ProgramStory(edited, { images: game.images, history: game.history });
-    next.keepBeatImages = true;
+    const next = new ProgramStory(edited, { snapshots: game.snapshots, history: game.history });
+    next.keepBeatSnapshots = true;
     next.onError = () => {};
     expect(next.restore(checkpoint)).toBe(true);
     expect(play(next)).toEqual(["First 10 20.", "Second 10 20."]);
@@ -909,7 +909,7 @@ describe("a save inside a scene entered by a thread", () => {
 
   const story = () => {
     const s = new ProgramStory(rootOf(THREAD("a, b")), { saveHistory: 1 });
-    s.keepBeatImages = true;
+    s.keepBeatSnapshots = true;
     s.onError = () => {};
     return s;
   };

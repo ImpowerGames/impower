@@ -126,18 +126,18 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(vm.canRestore(again)).toBe(true);
   });
 
-  test("resolves a beat's snapshot id from the history while its image is still held, after the beat is replaced by a keyframe and many others are captured", () => {
+  test("resolves a beat's snapshot id from the history while its snapshot is still held, after the beat is replaced by a keyframe and many others are captured", () => {
     const { vm } = vmOf(STORY);
     vm.run();
     vm.run();
     const historyId = vm.history().at(-1)!.snapshot;
-    const held = vm.imageOf(historyId)!;
+    const held = vm.programSnapshotOf(historyId)!;
     const promoted = vm.captureBeat("keyframe");
     expect(promoted).not.toBe(historyId);
     for (let i = 0; i < 1100; i += 1) {
       vm.capture("keyframe");
     }
-    expect(vm.imageOf(historyId)).toBe(held);
+    expect(vm.programSnapshotOf(historyId)).toBe(held);
     expect(vm.snapshotNeeds(historyId)).not.toBeNull();
     expect(vm.loadSnapshot(historyId)).toEqual({ ok: true });
   });

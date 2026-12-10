@@ -176,7 +176,7 @@ describe("the depth of scopes inside a choose chunk", () => {
     "",
   ].join("\n");
 
-  it("is exact in a gated choice's entry and body, and an image restored there runs on to the end of the flow as it ran", () => {
+  it("is exact in a gated choice's entry and body, and a snapshot restored there runs on to the end of the flow as it ran", () => {
     expect(run(RESTORED)).toEqual({
       beats: ["Pick", "First true.", "Second true.", "Third true.", "After false."],
       menus: [["Pick"]],

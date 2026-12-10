@@ -464,7 +464,7 @@ describe("a loop of a choose block's preamble that offers choices", () => {
     });
   });
 
-  it("is exact in the depth of scopes inside a raised choice's entry and body, and an image restored there runs on as it ran", () => {
+  it("is exact in the depth of scopes inside a raised choice's entry and body, and a snapshot restored there runs on as it ran", () => {
     const text = scene(
       [
         "    for i = 1, 2 do",
@@ -504,13 +504,13 @@ describe("a loop of a choose block's preamble that offers choices", () => {
     const text = scene(LOOPS["for"]!);
     silence(() => {
       const story = programStory(text);
-      story.keepBeatImages = true;
+      story.keepBeatSnapshots = true;
       while (story.canContinue) {
         story.Continue();
       }
       const save = story.toSave();
       const loaded = programStory(text);
-      loaded.keepBeatImages = true;
+      loaded.keepBeatSnapshots = true;
       loaded.loadSave(save);
       while (loaded.canContinue) {
         loaded.Continue();

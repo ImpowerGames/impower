@@ -6,7 +6,7 @@ import {
   Value,
   VariablePointerValue,
 } from "../runtime/Value";
-import type { ImageBarrier } from "../runtime/VariablesState";
+import type { SnapshotBarrier } from "../runtime/VariablesState";
 import type { ProgramRoot } from "./ProgramRoot";
 import { countIdOf } from "./ProgramSymbols";
 import type {
@@ -16,7 +16,7 @@ import type {
   ProgramStoryState,
 } from "./ProgramStoryState";
 
-export class ProgramImages {
+export class ProgramSnapshots {
   protected _tables = new WeakMap<ObjectValue, TableCopy>();
   protected _writtenTables = new Set<ObjectValue>();
   protected _agedTables: WeakRef<ObjectValue>[] = [];
@@ -24,9 +24,9 @@ export class ProgramImages {
   protected _writtenCells = new Set<VariablePointerValue>();
   protected _agedCells: WeakRef<VariablePointerValue>[] = [];
   protected _nextId = 0;
-  protected _targets = new WeakMap<ProgramImage, BridgeTarget>();
+  protected _targets = new WeakMap<ProgramSnapshot, BridgeTarget>();
 
-  bridgeable: (image: ProgramImage) => boolean = () => true;
+  bridgeable: (snapshot: ProgramSnapshot) => boolean = () => true;
 
   readonly stats = {
     keyframes: 0,
@@ -90,23 +90,23 @@ export class ProgramImages {
     return this._cells.get(cell);
   }
 
-  linkTo(image: ProgramImage, keys: Keys): BridgeLink {
-    let target = this._targets.get(image);
+  linkTo(snapshot: ProgramSnapshot, keys: Keys): BridgeLink {
+    let target = this._targets.get(snapshot);
     if (!target) {
-      target = { image, keys: new WeakMap() };
-      this._targets.set(image, target);
+      target = { snapshot, keys: new WeakMap() };
+      this._targets.set(snapshot, target);
     }
     const link = { target };
     target.keys.set(link, keys);
     return link;
   }
 
-  unbridgeTo(image: ProgramImage): void {
-    const target = this._targets.get(image);
+  unbridgeTo(snapshot: ProgramSnapshot): void {
+    const target = this._targets.get(snapshot);
     if (target) {
-      target.image = null;
+      target.snapshot = null;
       target.keys = new WeakMap();
-      this._targets.delete(image);
+      this._targets.delete(snapshot);
     }
   }
 
@@ -215,11 +215,11 @@ export interface UnreachedCopies {
   readonly cells: WeakMap<VariablePointerValue, CellCopy>;
 }
 
-export interface ProgramImage {
+export interface ProgramSnapshot {
   readonly id: number;
-  readonly images: ProgramImages;
-  readonly parent: ProgramImage | null;
-  readonly keyframe: ProgramImage;
+  readonly snapshots: ProgramSnapshots;
+  readonly parent: ProgramSnapshot | null;
+  readonly keyframe: ProgramSnapshot;
   readonly depth: number;
   readonly reached: WeakSet<object> | null;
   readonly unreached: UnreachedCopies | null;
@@ -237,11 +237,11 @@ export interface ProgramImage {
   readonly tables: ReadonlyMap<ObjectValue, TableCopy>;
   readonly cells: ReadonlyMap<VariablePointerValue, CellCopy>;
   beat?: { flags: number; readonly decisions: number[] };
-  afterChoice?: { readonly menu: ProgramImage; readonly address: number };
+  afterChoice?: { readonly menu: ProgramSnapshot; readonly address: number };
 }
 
-export class ImageTracker implements ImageBarrier {
-  base: ProgramImage | null = null;
+export class SnapshotTracker implements SnapshotBarrier {
+  base: ProgramSnapshot | null = null;
   readonly tables = new Set<ObjectValue>();
   readonly cells = new Set<VariablePointerValue>();
   readonly globals = new Set<string>();
@@ -249,7 +249,7 @@ export class ImageTracker implements ImageBarrier {
 
   protected _fresh = new WeakSet<ObjectValue>();
 
-  constructor(readonly images: ProgramImages) {}
+  constructor(readonly snapshots: ProgramSnapshots) {}
 
   made(table: ObjectValue): void {
     this._fresh.add(table);
@@ -257,14 +257,14 @@ export class ImageTracker implements ImageBarrier {
 
   table(table: ObjectValue): void {
     if (!this.isFresh(table)) {
-      this.images.keepTable(table);
+      this.snapshots.keepTable(table);
     }
     this.tables.add(table);
   }
 
   prepare(table: ObjectValue): void {
     if (!this.isFresh(table)) {
-      this.images.keepTable(table);
+      this.snapshots.keepTable(table);
     }
   }
 
@@ -277,7 +277,7 @@ export class ImageTracker implements ImageBarrier {
   }
 
   readonly cell = (cell: VariablePointerValue): void => {
-    this.images.keepCell(cell);
+    this.snapshots.keepCell(cell);
     this.cells.add(cell);
   };
 
@@ -285,7 +285,7 @@ export class ImageTracker implements ImageBarrier {
     this.counts.add(id);
   }
 
-  reset(base: ProgramImage | null): void {
+  reset(base: ProgramSnapshot | null): void {
     this.base = base;
     this.tables.clear();
     this.cells.clear();
@@ -299,14 +299,14 @@ export const MAX_DELTA_DEPTH = 64;
 
 export const MAX_BRIDGED_KEYFRAMES = 8;
 
-export const captureImage = (
+export const captureSnapshot = (
   state: ProgramStoryState,
-  tracker: ImageTracker,
+  tracker: SnapshotTracker,
   engine: object,
   keyframe = false,
-): ProgramImage => {
-  const images = tracker.images;
-  const stats = images.stats;
+): ProgramSnapshot => {
+  const snapshots = tracker.snapshots;
+  const stats = snapshots.stats;
   const parent = tracker.base;
   const whole =
     keyframe || parent === null || parent.depth >= MAX_DELTA_DEPTH;
@@ -314,7 +314,7 @@ export const captureImage = (
   stats.frames += positional.frames;
   stats.outputs += positional.output.length;
   const root = state.root;
-  let image: ProgramImage;
+  let snapshot: ProgramSnapshot;
   if (whole) {
     const globals = new Map<string, InkObject | undefined>(
       state.variablesState.globalEntries,
@@ -322,30 +322,30 @@ export const captureImage = (
     const reached = reachedFrom(state, positional);
     const tables = new Map<ObjectValue, TableCopy>();
     for (const table of reached.tables) {
-      if (images.pristineTable(table) || tracker.tables.has(table)) {
+      if (snapshots.pristineTable(table) || tracker.tables.has(table)) {
         tables.set(table, copyTable(table));
       }
     }
     const cells = new Map<VariablePointerValue, CellCopy>();
     for (const cell of reached.cells) {
-      if (images.pristineCell(cell)) cells.set(cell, copyCell(cell));
+      if (snapshots.pristineCell(cell)) cells.set(cell, copyCell(cell));
     }
     const before = parent ? viewChain(parent) : null;
     const unreached: UnreachedCopies = { tables: new WeakMap(), cells: new WeakMap() };
-    for (const table of images.writtenTables()) {
+    for (const table of snapshots.writtenTables()) {
       if (!reached.tables.has(table)) {
         const kept =
           before && !tracker.tables.has(table)
-            ? tableIn(before, table, images)
+            ? tableIn(before, table, snapshots)
             : undefined;
         unreached.tables.set(table, kept ?? copyTable(table));
       }
     }
-    for (const cell of images.writtenCells()) {
+    for (const cell of snapshots.writtenCells()) {
       if (!reached.cells.has(cell)) {
         const kept =
           before && !tracker.cells.has(cell)
-            ? cellIn(before, cell, images)
+            ? cellIn(before, cell, snapshots)
             : undefined;
         unreached.cells.set(cell, kept ?? copyCell(cell));
       }
@@ -358,17 +358,17 @@ export const captureImage = (
     stats.globals += globals.size;
     stats.tables += tables.size;
     stats.cells += cells.size;
-    const self: { -readonly [K in keyof ProgramImage]: ProgramImage[K] } = {
-      id: images.nextId(),
-      images,
+    const self: { -readonly [K in keyof ProgramSnapshot]: ProgramSnapshot[K] } = {
+      id: snapshots.nextId(),
+      snapshots,
       parent: null,
       keyframe: null!,
       depth: 0,
       reached: reachedSet,
       unreached,
       link:
-        parent && images.bridgeable(parent)
-          ? images.linkTo(parent, {
+        parent && snapshots.bridgeable(parent)
+          ? snapshots.linkTo(parent, {
               counts: new Set(tracker.counts),
               globals: new Set(tracker.globals),
               tables: new Set(tracker.tables),
@@ -389,8 +389,8 @@ export const captureImage = (
       cells,
     };
     self.keyframe = self;
-    image = self;
-    unbridgeBeyond(image);
+    snapshot = self;
+    unbridgeBeyond(snapshot);
   } else {
     const ids = Int32Array.from(tracker.counts);
     const visits = new Uint32Array(ids.length);
@@ -417,9 +417,9 @@ export const captureImage = (
     stats.globals += globals.size;
     stats.tables += tables.size;
     stats.cells += cells.size;
-    image = {
-      id: images.nextId(),
-      images,
+    snapshot = {
+      id: snapshots.nextId(),
+      snapshots,
       parent,
       keyframe: parent!.keyframe,
       depth: parent!.depth + 1,
@@ -440,8 +440,8 @@ export const captureImage = (
       cells,
     };
   }
-  tracker.reset(image);
-  return image;
+  tracker.reset(snapshot);
+  return snapshot;
 };
 
 const reachedFrom = (
@@ -491,11 +491,11 @@ const reachedFrom = (
 
 export const NEVER_VISITED = -0x80000000;
 
-export const chainOf = (image: ProgramImage): ProgramImage[] => {
-  const chain: ProgramImage[] = [];
-  for (let at: ProgramImage | null = image; at; at = at.parent) {
+export const chainOf = (snapshot: ProgramSnapshot): ProgramSnapshot[] => {
+  const chain: ProgramSnapshot[] = [];
+  for (let at: ProgramSnapshot | null = snapshot; at; at = at.parent) {
     chain.push(at);
-    if (at === image.keyframe) {
+    if (at === snapshot.keyframe) {
       break;
     }
   }
@@ -510,8 +510,8 @@ export interface KeyedState {
   cells: Map<VariablePointerValue, CellCopy>;
 }
 
-export const keyedStateOf = (image: ProgramImage): KeyedState => {
-  const chain = chainOf(image);
+export const keyedStateOf = (snapshot: ProgramSnapshot): KeyedState => {
+  const chain = chainOf(snapshot);
   const keyframe = chain[0]!;
   let size = keyframe.visits!.length;
   for (const delta of chain) {
@@ -541,51 +541,51 @@ export const keyedStateOf = (image: ProgramImage): KeyedState => {
   return { visits, turns, globals, tables, cells };
 };
 
-export const restoreImage = (
+export const restoreSnapshot = (
   state: ProgramStoryState,
-  tracker: ImageTracker,
+  tracker: SnapshotTracker,
   engine: object,
-  image: ProgramImage,
-  translate?: (image: ProgramImage) => PlacedPositional | undefined,
+  snapshot: ProgramSnapshot,
+  translate?: (snapshot: ProgramSnapshot) => PlacedPositional | undefined,
 ): boolean => {
-  if (image.images !== tracker.images) {
+  if (snapshot.snapshots !== tracker.snapshots) {
     return false;
   }
   const placed: PlacedPositional | undefined =
-    state.placePositional(image.positional) ?? translate?.(image);
+    state.placePositional(snapshot.positional) ?? translate?.(snapshot);
   if (!placed) {
     return false;
   }
-  const images = tracker.images;
-  images.stats.restores += 1;
+  const snapshots = tracker.snapshots;
+  snapshots.stats.restores += 1;
   const keys =
-    image.engine === engine && image.generation === state.root.generation
-      ? keysBetween(tracker, image)
+    snapshot.engine === engine && snapshot.generation === state.root.generation
+      ? keysBetween(tracker, snapshot)
       : null;
   if (keys) {
-    restoreKeys(state, images, image, keys);
+    restoreKeys(state, snapshots, snapshot, keys);
     state.installPositional(placed);
-    tracker.reset(image);
+    tracker.reset(snapshot);
     return true;
   }
-  images.stats.wholeRestores += 1;
-  const keyed = keyedStateOf(image);
-  for (const table of images.writtenTables()) {
+  snapshots.stats.wholeRestores += 1;
+  const keyed = keyedStateOf(snapshot);
+  for (const table of snapshots.writtenTables()) {
     const copy =
       keyed.tables.get(table) ??
-      image.keyframe.unreached!.tables.get(table) ??
-      images.pristineTable(table);
+      snapshot.keyframe.unreached!.tables.get(table) ??
+      snapshots.pristineTable(table);
     if (copy) putTable(table, copy);
   }
-  for (const cell of images.writtenCells()) {
+  for (const cell of snapshots.writtenCells()) {
     const copy =
       keyed.cells.get(cell) ??
-      image.keyframe.unreached!.cells.get(cell) ??
-      images.pristineCell(cell);
+      snapshot.keyframe.unreached!.cells.get(cell) ??
+      snapshots.pristineCell(cell);
     if (copy) putCell(cell, copy);
   }
   const variables = state.variablesState;
-  if (image.engine !== engine) {
+  if (snapshot.engine !== engine) {
     for (const name of variables.constantNames) {
       const value = variables.DefaultGlobal(name);
       if (value !== undefined) keyed.globals.set(name, value);
@@ -593,27 +593,27 @@ export const restoreImage = (
   }
   variables.RestoreGlobals(keyed.globals);
   const root = state.root;
-  if (image.generation === root.generation) {
+  if (snapshot.generation === root.generation) {
     state.visits = keyed.visits;
     state.turns = keyed.turns;
   } else {
-    const counts = remapCounts(keyed, image, root);
+    const counts = remapCounts(keyed, snapshot, root);
     state.visits = counts.visits;
     state.turns = counts.turns;
   }
   state.installPositional(placed);
   tracker.reset(
-    image.engine === engine && image.generation === root.generation
-      ? image
+    snapshot.engine === engine && snapshot.generation === root.generation
+      ? snapshot
       : null,
   );
   return true;
 };
 
-const viewChain = (image: ProgramImage): ProgramImage[] =>
-  chainOf(image).reverse();
+const viewChain = (snapshot: ProgramSnapshot): ProgramSnapshot[] =>
+  chainOf(snapshot).reverse();
 
-const countIn = (chain: readonly ProgramImage[], id: number): [number, number] => {
+const countIn = (chain: readonly ProgramSnapshot[], id: number): [number, number] => {
   for (const at of chain) {
     const i = at.countIds ? at.countIds.indexOf(id) : -1;
     if (i >= 0) {
@@ -625,7 +625,7 @@ const countIn = (chain: readonly ProgramImage[], id: number): [number, number] =
 };
 
 const globalIn = (
-  chain: readonly ProgramImage[],
+  chain: readonly ProgramSnapshot[],
   name: string,
 ): InkObject | undefined => {
   for (const at of chain) {
@@ -635,9 +635,9 @@ const globalIn = (
 };
 
 const tableIn = (
-  chain: readonly ProgramImage[],
+  chain: readonly ProgramSnapshot[],
   table: ObjectValue,
-  images: ProgramImages,
+  snapshots: ProgramSnapshots,
 ): TableCopy | undefined => {
   for (const at of chain) {
     const copy = at.tables.get(table);
@@ -645,14 +645,14 @@ const tableIn = (
   }
   return (
     chain[chain.length - 1]!.unreached!.tables.get(table) ??
-    images.pristineTable(table)
+    snapshots.pristineTable(table)
   );
 };
 
 const cellIn = (
-  chain: readonly ProgramImage[],
+  chain: readonly ProgramSnapshot[],
   cell: VariablePointerValue,
-  images: ProgramImages,
+  snapshots: ProgramSnapshots,
 ): CellCopy | undefined => {
   for (const at of chain) {
     const copy = at.cells.get(cell);
@@ -660,7 +660,7 @@ const cellIn = (
   }
   return (
     chain[chain.length - 1]!.unreached!.cells.get(cell) ??
-    images.pristineCell(cell)
+    snapshots.pristineCell(cell)
   );
 };
 
@@ -671,7 +671,7 @@ interface Keys {
   cells: Set<VariablePointerValue>;
 }
 
-const keysOf = (deltas: readonly ProgramImage[], into?: Keys): Keys => {
+const keysOf = (deltas: readonly ProgramSnapshot[], into?: Keys): Keys => {
   const keys = into ?? {
     counts: new Set<number>(),
     globals: new Set<string>(),
@@ -687,14 +687,14 @@ const keysOf = (deltas: readonly ProgramImage[], into?: Keys): Keys => {
   return keys;
 };
 
-const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null => {
+const keysBetween = (tracker: SnapshotTracker, snapshot: ProgramSnapshot): Keys | null => {
   if (!tracker.base) {
     return null;
   }
-  const sides = [tracker.base, image].map((start) => ({
-    at: start as ProgramImage | null,
-    steps: [] as ProgramImage[],
-    seen: new Map<ProgramImage, number>(),
+  const sides = [tracker.base, snapshot].map((start) => ({
+    at: start as ProgramSnapshot | null,
+    steps: [] as ProgramSnapshot[],
+    seen: new Map<ProgramSnapshot, number>(),
   }));
   let meet: { side: number; other: number } | null = null;
   while (!meet && (sides[0]!.at || sides[1]!.at)) {
@@ -728,11 +728,11 @@ const keysBetween = (tracker: ImageTracker, image: ProgramImage): Keys | null =>
   return keys;
 };
 
-const stepBefore = (image: ProgramImage): ProgramImage | null =>
-  image.keyframe === image ? (image.link?.target.image ?? null) : image.parent;
+const stepBefore = (snapshot: ProgramSnapshot): ProgramSnapshot | null =>
+  snapshot.keyframe === snapshot ? (snapshot.link?.target.snapshot ?? null) : snapshot.parent;
 
 export interface BridgeTarget {
-  image: ProgramImage | null;
+  snapshot: ProgramSnapshot | null;
   keys: WeakMap<BridgeLink, Keys>;
 }
 
@@ -740,7 +740,7 @@ export interface BridgeLink {
   target: BridgeTarget;
 }
 
-const CUT: BridgeTarget = { image: null, keys: new WeakMap() };
+const CUT: BridgeTarget = { snapshot: null, keys: new WeakMap() };
 
 const bridgeOf = (link: BridgeLink | null): Keys | null =>
   link ? (link.target.keys.get(link) ?? null) : null;
@@ -750,14 +750,14 @@ const cut = (link: BridgeLink): void => {
   link.target = CUT;
 };
 
-const unbridgeBeyond = (keyframe: ProgramImage): void => {
+const unbridgeBeyond = (keyframe: ProgramSnapshot): void => {
   let at = keyframe;
-  for (let hops = 0; at.link?.target.image; hops += 1) {
+  for (let hops = 0; at.link?.target.snapshot; hops += 1) {
     if (hops === MAX_BRIDGED_KEYFRAMES) {
       cut(at.link);
       return;
     }
-    at = at.link.target.image.keyframe;
+    at = at.link.target.snapshot.keyframe;
   }
 };
 
@@ -771,11 +771,11 @@ const addKeys = (into: Keys, keys: Keys | null): void => {
 
 const restoreKeys = (
   state: ProgramStoryState,
-  images: ProgramImages,
-  image: ProgramImage,
+  snapshots: ProgramSnapshots,
+  snapshot: ProgramSnapshot,
   keys: Keys,
 ): void => {
-  const chain = viewChain(image);
+  const chain = viewChain(snapshot);
   for (const id of keys.counts) {
     const [visits, turn] = countIn(chain, id);
     state.SetCount(id, visits, turn);
@@ -785,24 +785,24 @@ const restoreKeys = (
     variables.RestoreGlobal(name, globalIn(chain, name));
   }
   for (const table of keys.tables) {
-    const copy = tableIn(chain, table, images);
+    const copy = tableIn(chain, table, snapshots);
     if (copy) putTable(table, copy);
   }
   for (const cell of keys.cells) {
-    const copy = cellIn(chain, cell, images);
+    const copy = cellIn(chain, cell, snapshots);
     if (copy) putCell(cell, copy);
   }
-  images.stats.restoredKeys +=
+  snapshots.stats.restoredKeys +=
     keys.counts.size + keys.globals.size + keys.tables.size + keys.cells.size;
 };
 
 const remapCounts = (
   keyed: KeyedState,
-  image: ProgramImage,
+  snapshot: ProgramSnapshot,
   root: ProgramRoot,
 ): { visits: Uint32Array; turns: Int32Array } => {
   const symbolOf: number[] = [];
-  image.table.countIds.forEach((id, symbol) => {
+  snapshot.table.countIds.forEach((id, symbol) => {
     if (id >= 0) symbolOf[id] = symbol;
   });
   const size = Math.max(root.table.counted, 16);
@@ -813,7 +813,7 @@ const remapCounts = (
     if (value === 0 && turn === NEVER_VISITED) return;
     const symbol = symbolOf[id];
     const now =
-      symbol === undefined ? undefined : root.symbolFrom(symbol, image.generation);
+      symbol === undefined ? undefined : root.symbolFrom(symbol, snapshot.generation);
     const to = now === undefined ? -1 : countIdOf(root.table, now);
     if (to >= 0 && to < size) {
       visits[to] = value;
@@ -823,13 +823,13 @@ const remapCounts = (
   return { visits, turns };
 };
 
-export const imageDigest = (image: ProgramImage): string => {
+export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
   const out = new DigestStream();
-  const keyframe = image.keyframe;
-  const chain = viewChain(image);
-  const values = new ValueHasher(image.images, keyframe.reached, chain);
+  const keyframe = snapshot.keyframe;
+  const chain = viewChain(snapshot);
+  const values = new ValueHasher(snapshot.snapshots, keyframe.reached, chain);
   out.add(`k${keyframe.id}`);
-  const p = image.positional;
+  const p = snapshot.positional;
   const position = (at: PositionCopy | null) =>
     out.add(at ? `${at.chunk}:${at.entry}:${at.offset}:${at.sequence}` : "-");
   const list = (objects: readonly InkObject[]) => {
@@ -877,7 +877,7 @@ export const imageDigest = (image: ProgramImage): string => {
     position(choice.target);
     thread(choice.thread);
   }
-  const keys = keysOf(chainOf(image).slice(1));
+  const keys = keysOf(chainOf(snapshot).slice(1));
   for (const id of [...keys.counts].sort((a, b) => a - b)) {
     const [visits, turn] = countIn(chain, id);
     if (
@@ -890,7 +890,7 @@ export const imageDigest = (image: ProgramImage): string => {
   for (const name of [...keys.globals].sort()) {
     const now = globalIn(chain, name);
     const then = keyframe.globals.get(name);
-    if (!sameValue(now, then, image, chain)) {
+    if (!sameValue(now, then, snapshot, chain)) {
       out.add(`g${name}=${values.hash(now)}`);
     }
   }
@@ -898,27 +898,27 @@ export const imageDigest = (image: ProgramImage): string => {
   const byIdentity = <T extends object>(objects: Iterable<T>): T[] =>
     [...objects]
       .filter((obj) => reached?.has(obj))
-      .map((obj) => [image.images.identityOf(obj), obj] as const)
+      .map((obj) => [snapshot.snapshots.identityOf(obj), obj] as const)
       .sort((a, b) => a[0] - b[0])
       .map(([, obj]) => obj);
   for (const table of byIdentity(keys.tables)) {
-    const now = tableIn(chain, table, image.images);
-    const then = keyframe.tables.get(table) ?? image.images.pristineTable(table);
-    if (now && (!then || !sameTable(now, then, image, chain))) {
-      out.add(`t${image.images.identityOf(table)}=${values.copy(now)}`);
+    const now = tableIn(chain, table, snapshot.snapshots);
+    const then = keyframe.tables.get(table) ?? snapshot.snapshots.pristineTable(table);
+    if (now && (!then || !sameTable(now, then, snapshot, chain))) {
+      out.add(`t${snapshot.snapshots.identityOf(table)}=${values.copy(now)}`);
     }
   }
   for (const cell of byIdentity(keys.cells)) {
-    const now = cellIn(chain, cell, image.images);
-    const then = keyframe.cells.get(cell) ?? image.images.pristineCell(cell);
+    const now = cellIn(chain, cell, snapshot.snapshots);
+    const then = keyframe.cells.get(cell) ?? snapshot.snapshots.pristineCell(cell);
     if (
       now &&
       (!then ||
         now.closed !== then.closed ||
-        !sameValue(now.value, then.value, image, chain))
+        !sameValue(now.value, then.value, snapshot, chain))
     ) {
       out.add(
-        `c${image.images.identityOf(cell)}=${now.closed}:${values.hash(now.value)}`,
+        `c${snapshot.snapshots.identityOf(cell)}=${now.closed}:${values.hash(now.value)}`,
       );
     }
   }
@@ -928,18 +928,18 @@ export const imageDigest = (image: ProgramImage): string => {
 const sameValue = (
   a: InkObject | null | undefined,
   b: InkObject | null | undefined,
-  image: ProgramImage,
-  chain: readonly ProgramImage[],
+  snapshot: ProgramSnapshot,
+  chain: readonly ProgramSnapshot[],
 ): boolean =>
   a === b ||
-  new ValueHasher(image.images, image.keyframe.reached, chain).hash(a) ===
-    new ValueHasher(image.images, image.keyframe.reached, chain).hash(b);
+  new ValueHasher(snapshot.snapshots, snapshot.keyframe.reached, chain).hash(a) ===
+    new ValueHasher(snapshot.snapshots, snapshot.keyframe.reached, chain).hash(b);
 
 const sameTable = (
   a: TableCopy,
   b: TableCopy,
-  image: ProgramImage,
-  chain: readonly ProgramImage[],
+  snapshot: ProgramSnapshot,
+  chain: readonly ProgramSnapshot[],
 ): boolean => {
   if (
     a.metatable !== b.metatable ||
@@ -956,7 +956,7 @@ const sameTable = (
   const other = b.entries.entries();
   for (const [key, value] of a.entries) {
     const [otherKey, otherValue] = other.next().value!;
-    if (key !== otherKey || !sameValue(value, otherValue, image, chain)) {
+    if (key !== otherKey || !sameValue(value, otherValue, snapshot, chain)) {
       return false;
     }
   }
@@ -968,9 +968,9 @@ class ValueHasher {
   protected _next = 0;
 
   constructor(
-    protected _images: ProgramImages,
+    protected _snapshots: ProgramSnapshots,
     protected _stable: WeakSet<object> | null,
-    protected _chain: readonly ProgramImage[],
+    protected _chain: readonly ProgramSnapshot[],
   ) {}
 
   hash(obj: InkObject | null | undefined): string {
@@ -979,7 +979,7 @@ class ValueHasher {
     }
     if (obj instanceof ObjectValue || obj instanceof VariablePointerValue) {
       if (this._stable?.has(obj)) {
-        return `#${this._images.identityOf(obj)}`;
+        return `#${this._snapshots.identityOf(obj)}`;
       }
       const seen = this._seen.get(obj);
       if (seen !== undefined) {
@@ -990,10 +990,10 @@ class ValueHasher {
       let hash: string;
       if (obj instanceof ObjectValue) {
         hash = this.copy(
-          tableIn(this._chain, obj, this._images) ?? copyTable(obj),
+          tableIn(this._chain, obj, this._snapshots) ?? copyTable(obj),
         );
       } else {
-        const cell = cellIn(this._chain, obj, this._images) ?? copyCell(obj);
+        const cell = cellIn(this._chain, obj, this._snapshots) ?? copyCell(obj);
         hash = cell.closed
           ? `C(${this.hash(cell.value)})`
           : `V(${obj.variableName}:${cell.contextIndex}:${cell.scopeIndex})`;

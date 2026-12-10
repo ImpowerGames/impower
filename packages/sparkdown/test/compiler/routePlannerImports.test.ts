@@ -74,8 +74,8 @@ describe("the route planner reaches the story VM only through its surface", () =
     expect(vmImportsOf(file, 'import { ProgramRoot } from "../../program/ProgramRoot";')).toEqual([
       `${file} -> program/ProgramRoot`,
     ]);
-    expect(vmImportsOf(file, 'import type { ProgramImage } from "../../program/ProgramImages";')).toEqual([
-      `${file} -> program/ProgramImages`,
+    expect(vmImportsOf(file, 'import type { ProgramSnapshot } from "../../program/ProgramSnapshots";')).toEqual([
+      `${file} -> program/ProgramSnapshots`,
     ]);
     expect(vmImportsOf(file, 'import { type Simulator } from "../../runtime/Simulator";')).toEqual([
       `${file} -> runtime/Simulator`,

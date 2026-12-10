@@ -1,7 +1,7 @@
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
-import { MAX_BRIDGED_KEYFRAMES } from "../../src/program/ProgramImages";
+import { MAX_BRIDGED_KEYFRAMES } from "../../src/program/ProgramSnapshots";
 import type { StoryVm } from "../../src/program/storyVm/StoryVm";
 import type { ObjectValue } from "../../src/runtime/Value";
 import type { ValueRef } from "../../src/vm";
@@ -33,8 +33,8 @@ const nameIn = (vm: StoryVm, table: Table) => vm.entries(table.table);
 
 const GRACE = [{ key: "name", value: { kind: "value", value: "Grace" } }];
 
-describe("a host-held table the restored image does not reach", () => {
-  test("keeps the contents it had at capture through a whole restore once the images between were collected", async () => {
+describe("a host-held table the restored snapshot does not reach", () => {
+  test("keeps the contents it had at capture through a whole restore once the snapshots between were collected", async () => {
     const { vm } = vmOf(STORY);
     const listed = heldAndUnreached(vm);
     const fork = vm.capture("keyframe");
@@ -43,9 +43,9 @@ describe("a host-held table the restored image does not reach", () => {
       vm.releaseSnapshot(vm.capture("keyframe"));
     }
     await nextJobAndCollect();
-    const before = vm.story.images.stats.wholeRestores;
+    const before = vm.story.snapshots.stats.wholeRestores;
     expect(vm.restore(fork)).toEqual({ ok: true });
-    expect(vm.story.images.stats.wholeRestores - before).toBe(1);
+    expect(vm.story.snapshots.stats.wholeRestores - before).toBe(1);
     expect(nameIn(vm, listed)).toEqual(GRACE);
   });
 
@@ -57,9 +57,9 @@ describe("a host-held table the restored image does not reach", () => {
     for (let i = 0; i <= MAX_BRIDGED_KEYFRAMES; i += 1) {
       vm.capture("keyframe");
     }
-    const before = vm.story.images.stats.wholeRestores;
+    const before = vm.story.snapshots.stats.wholeRestores;
     expect(vm.restore(fork)).toEqual({ ok: true });
-    expect(vm.story.images.stats.wholeRestores - before).toBe(1);
+    expect(vm.story.snapshots.stats.wholeRestores - before).toBe(1);
     expect(nameIn(vm, listed)).toEqual(GRACE);
   });
 
@@ -70,9 +70,9 @@ describe("a host-held table the restored image does not reach", () => {
     expect(vm.setEntry(listed.table, "name", "Hopper")).toEqual({ ok: true });
     vm.capture("delta");
     vm.capture("keyframe");
-    const before = vm.story.images.stats.wholeRestores;
+    const before = vm.story.snapshots.stats.wholeRestores;
     expect(vm.restore(fork)).toEqual({ ok: true });
-    expect(vm.story.images.stats.wholeRestores - before).toBe(0);
+    expect(vm.story.snapshots.stats.wholeRestores - before).toBe(0);
     expect(nameIn(vm, listed)).toEqual(GRACE);
   });
 
@@ -86,9 +86,9 @@ describe("a host-held table the restored image does not reach", () => {
       for (let i = 0; i <= (whole ? MAX_BRIDGED_KEYFRAMES : 0); i += 1) {
         vm.capture("keyframe");
       }
-      const before = vm.story.images.stats.wholeRestores;
+      const before = vm.story.snapshots.stats.wholeRestores;
       expect(vm.restore(delta)).toEqual({ ok: true });
-      expect(vm.story.images.stats.wholeRestores - before).toBe(whole ? 1 : 0);
+      expect(vm.story.snapshots.stats.wholeRestores - before).toBe(whole ? 1 : 0);
       return nameIn(vm, listed);
     };
     expect(run(true)).toEqual(GRACE);
@@ -157,9 +157,9 @@ describe("a closed cell that only host-held closures reach", () => {
       for (let i = 0; i <= (whole ? MAX_BRIDGED_KEYFRAMES : 0); i += 1) {
         vm.capture("keyframe");
       }
-      const before = vm.story.images.stats.wholeRestores;
+      const before = vm.story.snapshots.stats.wholeRestores;
       expect(vm.restore(fork)).toEqual({ ok: true });
-      expect(vm.story.images.stats.wholeRestores - before).toBe(whole ? 1 : 0);
+      expect(vm.story.snapshots.stats.wholeRestores - before).toBe(whole ? 1 : 0);
       return cell.peek();
     };
     expect(run(true)).toMatchObject({ ok: true, values: [{ kind: "value", value: 2 }] });
