@@ -564,15 +564,6 @@ async function settleHeld(h: Harness) {
   }
 }
 
-async function leaveDraft(h: Harness, drafts: string[]) {
-  const hides = presenceOf(h, "hide", drafts);
-  expect(hides).toHaveLength(1);
-  for (const message of hides) {
-    h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-  }
-  await flushMicrotasks(100);
-}
-
 async function releaseAll(h: Harness) {
   h.releasePresence();
   h.releaseLayout();
@@ -642,49 +633,6 @@ MIA [receive]: three >
     expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toHaveLength(1);
     await settleHeld(h);
     expect(liveWrites(h, "three").length).toBeGreaterThan(0);
-  });
-
-  test("a reply followed by `[[close phone]]`: the entry joins and its arrival ends before the layout's close starts", async () => {
-    const h = await startHeld(
-      script(
-        AUTO,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    expect(h.heldPresence().filter((m: any) => m.params.effects.some((e: any) => e.presence === "show"))).toEqual([]);
-    await leaveDraft(h, drafts);
-    const arriving = h
-      .heldPresence()
-      .flatMap((message: any) => message.params.effects)
-      .filter((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element))
-      .map((effect: any) => effect.element);
-    expect(arriving).toHaveLength(1);
-    expect(presenceOf(h, "show", arriving)).toHaveLength(1);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    const shows = presenceOf(h, "show", arriving);
-    for (const message of shows) {
-      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-    }
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
-    for (let i = 0; i < 10; i += 1) {
-      await releaseAll(h);
-      await tick(h, 100, 20);
-    }
-    expect(ui(h)._mountedLayouts.has("phone")).toBe(false);
   });
 
   test("a reply followed by `[[clear phone]]`: the earlier entries leave and the entry is on the fresh page", async () => {
@@ -826,39 +774,6 @@ MIA [receive]: four >
     expect(shown(h)).toBe("four");
     expect(started(h)).toEqual(["one", "two", "three", "four"]);
     expect(streamWrites(h, "two").length).toBeGreaterThan(0);
-  });
-
-  test("a click that settles a close while the entry arrives sends no hide for the removed layout", async () => {
-    const h = await startHeld(
-      script(
-        AUTO,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    await leaveDraft(h, drafts);
-    const shows = h
-      .heldPresence()
-      .filter((message: any) =>
-        message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-      );
-    expect(shows).toHaveLength(1);
-    await pressHeld(h);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toBe(true);
-    for (const message of shows) {
-      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-    }
-    await flushMicrotasks(100);
-    expect(presenceSent(h, "hide", [layout])).toEqual([]);
   });
 
   test("a click that settles a clear while the old page leaves sends no arrival for the joined entry", async () => {
@@ -1010,7 +925,7 @@ SAM [send]: Got it. >
   });
 });
 
-describe("`#add=after` with a page that has not turned, the story's end under `clear = run`, and a plain close (I-3171)", () => {
+describe("`#add=after` with a page that has not turned and the story's end under `clear = run` (I-3171)", () => {
   test("with `clear = run` a run that starts on an `#add=after` line holds no room on the old page", async () => {
     const h = await play(
       script(
@@ -1056,199 +971,9 @@ SAM [send]: Got it. >
     expect(carried(h)).toEqual(kept);
   });
 
-  test("a close with no `@hide` and no `using` starts the next line after the entry's arrival", async () => {
-    const h = await startHeld(
-      script(
-        AUTO,
-        `
-[[open notes]]
-It is late. >>
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]] Sam puts the phone away.
-`,
-        `${MOVING_NO_LAYOUT}\nlayout notes {\n  action { text }\n}\n`,
-        "",
-      ),
-      "Got it.",
-    );
-    const clock = { now: 1000 };
-    h.game.context.system.now = () => clock.now;
-    await pressHeld(h);
-    const shows = h
-      .heldPresence()
-      .filter((message: any) =>
-        message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-      );
-    expect(shows).toHaveLength(1);
-    expect(liveWrites(h, "Sam puts the phone away.")).toEqual([]);
-    clock.now = 1600;
-    await releaseAll(h);
-    await settleHeld(h);
-    const notes: string[] = ui(h).findIds("action");
-    expect(presenceSent(h, "show", notes)).toEqual([]);
-    const [write] = liveWrites(h, "Sam puts the phone away.");
-    expect(write?.params.time).toBeGreaterThanOrEqual(1600);
-  });
 });
 
-describe("a close joins the entry through the same bookkeeping as any other join (I-3171)", () => {
-  const answer = (h: Harness, messages: any[]) => {
-    for (const message of messages) {
-      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-    }
-  };
-
-  test("with `clear = run` a close turns the page: the old entries leave, then the entry arrives, then the layout closes", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run`,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const old = rootIdsOf(h, "one");
-    expect(old).toHaveLength(1);
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    const arrivals = () =>
-      h
-        .heldPresence()
-        .filter((message: any) =>
-          message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-        );
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    expect(arrivals()).toEqual([]);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    answer(h, [...leaves, ...presenceOf(h, "hide", drafts)]);
-    await flushMicrotasks(100);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
-    expect(arrivals()).toHaveLength(1);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    answer(h, arrivals());
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
-  });
-
-  test("with `clear = run` the story's end turns the page: the old entries leave, then the entry arrives", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run`,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const old = rootIdsOf(h, "one");
-    expect(old).toHaveLength(1);
-    await pressHeld(h);
-    expect(h.game.ending).not.toBeNull();
-    const arrivals = () =>
-      h
-        .heldPresence()
-        .filter((message: any) =>
-          message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-        );
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    expect(arrivals()).toEqual([]);
-    answer(h, leaves);
-    await flushMicrotasks(100);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
-    expect(arrivals()).toHaveLength(1);
-    expect(viewTexts(h)).toEqual(["Got it."]);
-  });
-
-  test("with `clear = never` a close adds the entry after the shown ones and closes after its arrival", async () => {
-    const h = await startHeld(
-      script(
-        AUTO,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const old = rootIdsOf(h, "one");
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    expect(presenceOf(h, "hide", old)).toEqual([]);
-    await leaveDraft(h, drafts);
-    const arrivals = h
-      .heldPresence()
-      .filter((message: any) =>
-        message.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-      );
-    expect(arrivals).toHaveLength(1);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    answer(h, arrivals);
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
-  });
-});
-
-describe("the close and story-end joins after review round 2 (I-3171)", () => {
-  const answer = (h: Harness, messages: any[]) => {
-    for (const message of messages) {
-      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-    }
-  };
-  const outgoingShows = (h: Harness) =>
-    sent(h).filter(
-      (m) =>
-        m?.method === "ui/presence" &&
-        m.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-    );
-
-  test("a click that settles a `clear = run` close while the old page hides sends nothing for the removed elements afterwards", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run`,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const old = rootIdsOf(h, "one");
-    await pressHeld(h);
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    await pressHeld(h);
-    const before = sent(h).length;
-    answer(h, leaves);
-    await flushMicrotasks(100);
-    const after = sent(h).slice(before);
-    expect(after.filter((m) => m?.method === "ui/presence")).toEqual([]);
-    expect(after.filter((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toEqual([]);
-  });
-
+describe("a reply with no `>` under `clear = run` (I-3171)", () => {
   test.each([
     ["a close", "[[close phone]]\nSam puts the phone away."],
     ["the story's end", ""],
@@ -1277,177 +1002,9 @@ ${after}
       expect(h.game.module.ui.streams.entries("phone").map(textOf)).toEqual(["Got it."]);
     }
   });
-
-  test("with `clear = run` the story's end writes the new entry once the old page has left, marked for its initial look before its words", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run`,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const old = rootIdsOf(h, "one");
-    await pressHeld(h);
-    expect(h.game.ending).not.toBeNull();
-    expect(liveWrites(h, "Got it.")).toEqual([]);
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    const before = sent(h).length;
-    answer(h, leaves);
-    await flushMicrotasks(100);
-    const ids: string[] = ui(h).collectNodes(mountOf(h).entries.at(-1).group).map((root: any) => root.id);
-    const messages = sent(h).slice(before);
-    const marked = messages.findIndex(
-      (m) =>
-        (m?.method === "ui/create" || m?.method === "ui/update") &&
-        ids.includes(m.params?.element) &&
-        m.params?.attributes?.["data-presence"] === "initial",
-    );
-    const written = messages.findIndex(
-      (m) => m?.method === "ui/write-text" && !m.params?.held && (m.params?.elements ?? []).some((id: string) => ids.includes(id) || id.startsWith(ids[0]!)),
-    );
-    expect(marked).toBeGreaterThan(-1);
-    expect(written).toBeGreaterThan(marked);
-  });
-
-  test("a close that opens a text layout on the same beat still empties the `#clear` draft by its `@hide`", async () => {
-    const h = await startHeld(
-      script(
-        AUTO,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]] [[open notes]] Sam puts the phone away.
-`,
-        `${MOVING}\nlayout notes {\n  action { text }\n}\n`,
-      ),
-      "Got it.",
-    );
-    const drafts: string[] = draftIds(h);
-    expect(drafts.length).toBeGreaterThan(0);
-    await pressHeld(h);
-    expect(presenceOf(h, "hide", drafts)).toHaveLength(1);
-  });
-
-  test("with `carry = 1` the story's end marks the carried entry once the old page has left", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
-        `
-MIA [receive]: one
-MIA [receive]: two
-SAM [send]: Got it. >
-`,
-        MOVING,
-      ),
-      "Got it.",
-    );
-    const old = rootIdsOf(h, "one");
-    const kept = rootIdsOf(h, "two");
-    await pressHeld(h);
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBeUndefined();
-    expect(outgoingShows(h)).toEqual([]);
-    answer(h, leaves);
-    await flushMicrotasks(100);
-    expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBe("");
-    expect(outgoingShows(h)).toHaveLength(1);
-  });
 });
 
-describe("the close's join after review round 2's last reviewer (I-3171)", () => {
-  const answer = (h: Harness, messages: any[]) => {
-    for (const message of messages) {
-      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-    }
-  };
-  const CLOSE = `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`;
-
-  test("a close that opens a dialogue layout on the same beat leaves no words in the `#clear` draft while the entry arrives", async () => {
-    const h = await startHeld(
-      script(
-        AUTO,
-        `
-MIA [receive]: one
-SAM [send]: Got it. >
-[[close phone]] [[open speech]] MIA: Hello.
-`,
-        `${MOVING}\nlayout speech {\n  character_name { text }\n  dialogue { text }\n}\n`,
-      ),
-      "Got it.",
-    );
-    expect([...ui(h)._mountedLayouts.keys()]).not.toContain("speech");
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    expect(presenceOf(h, "hide", drafts)).toHaveLength(1);
-    expect(
-      sent(h).filter(
-        (m) =>
-          m?.method === "ui/presence" &&
-          m.params.effects.some((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element)),
-      ),
-    ).toEqual([]);
-  });
-
-  test("a draft with no `@hide` of its own is removed before the entry arrives at a close", async () => {
-    const h = await startHeld(script(AUTO, CLOSE, MOVING, ""), "Got it.");
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    await leaveDraft(h, drafts);
-    expect(drafts.every((id) => sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === id))).toBe(true);
-  });
-
-  test("a close waits for the carried entries' layout motion before it starts", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
-        `
-MIA [receive]: one
-MIA [receive]: two
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        `style bubble {\n  transition-property = opacity, layout\n  transition-duration = 0.38s\n  @hide { opacity = 0; transition-duration = 0.22s }\n}\n`,
-      ),
-      "Got it.",
-    );
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const old = rootIdsOf(h, "one");
-    const drafts: string[] = draftIds(h);
-    await pressHeld(h);
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    answer(h, [...leaves, ...presenceOf(h, "hide", drafts)]);
-    await flushMicrotasks(100);
-    expect(h.heldLayout().length).toBeGreaterThan(0);
-    expect(presenceOf(h, "hide", [layout])).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(presenceOf(h, "hide", [layout])).toHaveLength(1);
-  });
-
-  test("the leaving page keeps `@latest` until it has left", async () => {
-    const h = await startHeld(script(`${AUTO}\n  clear = run`, CLOSE, MOVING), "Got it.");
-    const old = rootIdsOf(h, "one");
-    await pressHeld(h);
-    expect(lastSent(h, old[0]!, "attributes", "data-latest")).not.toBe(null);
-    const leaves = presenceOf(h, "hide", old);
-    answer(h, leaves);
-    await flushMicrotasks(100);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
-  });
-
+describe("a run's room for continued and word-less lines (I-3171)", () => {
   test("a continued `#add=after` line that ends its run holds no room on any beat of the run", async () => {
     const h = await play(
       script(
@@ -1468,6 +1025,23 @@ MIA [receive]: three
     await finishThenPress(h);
     await tickUntil(h, "three");
     expect(started(h)).toEqual(["one", "on my way", "three"]);
+  });
+
+  test("a continued `#add=after` line whose continuation is another template's holds room on the run's earlier beats", async () => {
+    const h = await play(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: first .. >>
+MIA [receive]: .. second >
+MIA [receive]: three
+`,
+      ),
+    );
+    expect(reserved(h)).toContain("first");
+    await tickUntil(h, "first");
+    expect(reserved(h)).toContain("first");
   });
 
   test("a beat with no words is not part of a stream's run, so the line before it waits for a click", async () => {
@@ -1502,92 +1076,85 @@ end
   });
 });
 
-describe("the close and story-end joins after review round 3 (I-3171)", () => {
-  const answer = (h: Harness, messages: any[]) => {
-    for (const message of messages) {
-      h.game.connection.receive({ jsonrpc: "2.0", id: message.id, method: message.method, result: [] } as never);
-    }
-  };
-  const outgoingCreated = (h: Harness) =>
-    sent(h).filter((m) => m?.method === "ui/create" && /bubble_outgoing-\d+$/.test(m.params?.element));
-  const outgoingShows = (h: Harness) =>
-    h
-      .heldPresence()
-      .flatMap((m: any) => m.params.effects)
-      .filter((effect: any) => effect.presence === "show" && /bubble_outgoing/.test(effect.element));
-  const FADING = `style bubble {\n  transition-property = opacity, layout\n  transition-duration = 0.38s\n  @hide { opacity = 0; transition-duration = 0.22s }\n}\n`;
-  const hides = (h: Harness) =>
-    h.heldPresence().filter((message: any) => message.params.effects.some((effect: any) => effect.presence === "hide"));
-  const renderedTexts = (h: Harness): string[] =>
-    mountOf(h).rendered.map((signature: string) =>
+describe("a close and the story's end join the entry at once (I-3171)", () => {
+  const PHONE_HIDE = `${MOVING}\nstyle phone {\n  @hide { opacity = 0 }\n}\n`;
+  const mountAt = (h: Harness, key = "phone/0"): any => ui(h).streams._mounted.get(key)?.[0];
+  const renderedTexts = (mount: any): string[] =>
+    (mount?.rendered ?? []).map((signature: string) =>
       textOf(JSON.parse(signature.slice(signature.indexOf(":", signature.indexOf(":") + 1) + 1))),
     );
-
-  test("with `clear = run` and no `@initial`, a close keeps the entry hidden and unwritten until the old page has left", async () => {
-    const h = await startHeld(
-      script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
-        `
-MIA [receive]: one
-MIA [receive]: two
-SAM [send]: Got it. >
-[[close phone]]
-Sam puts the phone away.
-`,
-        FADING,
-      ),
-      "Got it.",
+  const outgoing = (h: Harness): string[] =>
+    sent(h)
+      .filter((m) => m?.method === "ui/create" && /bubble_outgoing-\d+$/.test(m.params?.element))
+      .map((m) => m.params.element);
+  const bubblePresence = (h: Harness) =>
+    sent(h).filter(
+      (m) => m?.method === "ui/presence" && m.params.effects.some((effect: any) => /bubble_/.test(effect.element)),
     );
-    const old = rootIdsOf(h, "one");
-    await pressHeld(h);
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    const created = outgoingCreated(h);
-    expect(created).toHaveLength(1);
-    const id = created[0].params.element;
-    expect(lastSent(h, id, "style", "display")).toBe("none");
-    expect(liveWrites(h, "Got it.")).toEqual([]);
-    answer(h, hides(h));
-    await flushMicrotasks(100);
-    expect(lastSent(h, id, "style", "display")).toBe(null);
-    expect(liveWrites(h, "Got it.")).toHaveLength(1);
-  });
+  const destroyed = (h: Harness, id: string) =>
+    sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === id);
+  const emptied = (h: Harness, ids: readonly string[]) =>
+    ids.every(
+      (id) => lastSent(h, id, "style", "display") === "none" && lastSent(h, id, "attributes", "text") === null,
+    );
 
-  test("a step back while the story's end turns the page leaves the old page in the stream, with nothing orphaned", async () => {
+  test("with `clear = run` a close removes the old page and shows the entry complete before the layout's exit, with no motion of their own", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = run`,
         `
 MIA [receive]: one
-MIA [receive]: two
 SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
 `,
-        MOVING,
+        PHONE_HIDE,
       ),
       "Got it.",
     );
-    const old = [...rootIdsOf(h, "one"), ...rootIdsOf(h, "two")];
+    const layout = ui(h)._mountedLayouts.get("phone").element.id;
+    const old = rootIdsOf(h, "one");
     await pressHeld(h);
-    expect(h.game.ending).not.toBeNull();
-    expect(presenceOf(h, "hide", old)).toHaveLength(1);
-    const back = await h.game.rollBack("beat");
-    expect(back.moved).toBe(true);
-    const matches = () => {
-      const roots = mountOf(h).entries.flatMap((view: any) => ui(h).collectNodes(view.group).map((root: any) => root.id));
-      const children = (mountOf(h).element.children as any[]).map((child: any) => child.id);
-      expect(mountOf(h).awaitingLeave).toBeFalsy();
-      expect(children).toEqual(roots);
-      expect(renderedTexts(h)).toEqual(entries(h));
-    };
-    matches();
-    answer(h, hides(h));
-    for (let i = 0; i < 10; i += 1) {
-      await tick(h, 0, 20);
-    }
-    matches();
+    expect(destroyed(h, old[0]!)).toBe(true);
+    expect(outgoing(h)).toHaveLength(1);
+    expect(lastSent(h, outgoing(h)[0]!, "style", "display")).not.toBe("none");
+    expect(bubblePresence(h)).toEqual([]);
+    const messages = sent(h);
+    const written = messages.findIndex(
+      (m) =>
+        m?.method === "ui/write-text" &&
+        m.params?.instant &&
+        (m.params.instructions ?? []).map((i: any) => i.text).join("") === "Got it." &&
+        (m.params.elements ?? []).some((id: string) => id.startsWith(outgoing(h)[0]!)),
+    );
+    const exit = messages.findIndex(
+      (m) => m?.method === "ui/presence" && m.params.effects.some((effect: any) => effect.element === layout),
+    );
+    expect(written).toBeGreaterThan(-1);
+    expect(exit).toBeGreaterThan(written);
   });
 
-  test("a settle while the story's end turns the page shows the entry at once as the stream's latest", async () => {
+  test("with `clear = never` a close adds the entry after the shown ones at once", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]]
+Sam puts the phone away.
+`,
+        PHONE_HIDE,
+      ),
+      "Got it.",
+    );
+    const mount = mountAt(h);
+    await pressHeld(h);
+    expect(renderedTexts(mount)).toEqual(["one", "Got it."]);
+    expect(bubblePresence(h)).toEqual([]);
+  });
+
+  test("with `clear = run` and `carry = 1` the story's end joins the entry at once as the latest, after the carried entry", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = run\n  carry = 1`,
@@ -1603,42 +1170,59 @@ SAM [send]: Got it. >
     const old = rootIdsOf(h, "one");
     const kept = rootIdsOf(h, "two");
     await pressHeld(h);
-    expect(presenceOf(h, "hide", old)).toHaveLength(1);
-    ui(h).setMotion(false);
-    expect(mountOf(h).awaitingLeave).toBeFalsy();
-    expect(renderedTexts(h)).toEqual(["two", "Got it."]);
-    await flushMicrotasks(10);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
+    expect(h.game.ending).not.toBeNull();
+    expect(renderedTexts(mountAt(h))).toEqual(["two", "Got it."]);
+    expect(destroyed(h, old[0]!)).toBe(true);
+    expect(bubblePresence(h)).toEqual([]);
     const latest = ui(h).collectNodes(mountOf(h).entries.at(-1).group)[0].id;
     expect(lastSent(h, latest, "attributes", "data-latest")).toBe("");
     expect(lastSent(h, kept[0]!, "attributes", "data-latest")).toBe(null);
     expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBe("");
-    const children = () => (mountOf(h).element.children as any[]).map((child: any) => child.id);
-    const before = children();
-    answer(h, hides(h));
-    await flushMicrotasks(100);
-    expect(children()).toEqual(before);
-    expect(renderedTexts(h)).toEqual(["two", "Got it."]);
   });
 
-  test("a continued `#add=after` line whose continuation is another template's holds room on the run's earlier beats", async () => {
-    const h = await play(
+  test("at the story's end the `#clear` draft no longer shows the reply once the reply joins the thread", async () => {
+    const h = await startHeld(
       script(
         AUTO,
         `
 MIA [receive]: one
-SAM [send]: first .. >>
-MIA [receive]: .. second >
-MIA [receive]: three
+SAM [send]: Got it. >
 `,
+        MOVING,
       ),
+      "Got it.",
     );
-    expect(reserved(h)).toContain("first");
-    await tickUntil(h, "first");
-    expect(reserved(h)).toContain("first");
+    const drafts: string[] = draftIds(h);
+    expect(drafts.length).toBeGreaterThan(0);
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    expect(renderedTexts(mountAt(h))).toEqual(["one", "Got it."]);
+    expect(emptied(h, drafts)).toBe(true);
+    expect(draftText(h)).toBe("");
   });
 
-  test("with two streams in a closing layout, neither entry arrives before the `#clear` draft has left", async () => {
+  test("a close that opens another text layout on the same beat empties the `#clear` draft at once", async () => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+[[close phone]] [[open speech]] MIA: Hello.
+`,
+        `${PHONE_HIDE}\nlayout speech {\n  character_name { text }\n  dialogue { text }\n}\n`,
+      ),
+      "Got it.",
+    );
+    expect([...ui(h)._mountedLayouts.keys()]).not.toContain("speech");
+    const drafts: string[] = draftIds(h);
+    await pressHeld(h);
+    expect(emptied(h, drafts)).toBe(true);
+    expect(presenceOf(h, "hide", drafts)).toEqual([]);
+    expect(outgoing(h)).toHaveLength(1);
+  });
+
+  test("with two streams in a closing layout, both entries join at once and the draft is emptied", async () => {
     const source = `define MIA as character with
   name = "MIA"
 end
@@ -1667,7 +1251,7 @@ layout phone {
 }
 
 ${DRAFT_HIDE}
-${MOVING}
+${PHONE_HIDE}
 stream phone {
 ${AUTO}
 }
@@ -1682,106 +1266,13 @@ end
 `;
     const h = await startHeld(source, "Got it.");
     const drafts: string[] = draftIds(h);
+    const mounts = [mountAt(h, "phone/0"), mountAt(h, "phone/1")];
     await pressHeld(h);
-    const hides = presenceOf(h, "hide", drafts);
-    expect(hides).toHaveLength(1);
-    expect(outgoingShows(h)).toEqual([]);
-    answer(h, hides);
-    await flushMicrotasks(100);
-    expect(outgoingShows(h)).toHaveLength(2);
-  });
-
-  test("without composed beats, a settle during a close's join removes the layout without waiting on the carried entries' layout motion", async () => {
-    const source = `${DEFS(
-      `${MOVING}
-style phone {
-  @hide { opacity = 0 }
-}
-animation fade {
-  keyframes {
-    {
-      opacity = "1"
-    }
-    {
-      opacity = "0"
-    }
-  }
-  timing {
-    duration = 0.2
-  }
-}
-`,
-    )}\nstream phone {\n${AUTO}\n  clear = run\n  carry = 1\n}\n\nscene start\n  [[open phone]]\n  MIA [receive]: one\n  MIA [receive]: two\n  SAM [send]: Got it. >\n  [[close phone using fade]] Sam puts the phone away.\n  Sam leaves.\nend\n`;
-    const h = await startHeld(source, "Got it.", false);
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const old = rootIdsOf(h, "one");
-    await pressHeld(h);
-    const leaves = presenceOf(h, "hide", old);
-    expect(leaves).toHaveLength(1);
-    answer(h, hides(h));
-    await flushMicrotasks(100);
-    expect(h.heldLayout().length).toBeGreaterThan(0);
-    ui(h).setMotion(false);
-    h.releasePresence();
-    await flushMicrotasks(100);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toBe(true);
-    const animations = sent(h).filter((m) => m?.method === "ui/animate").length;
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(sent(h).filter((m) => m?.method === "ui/animate")).toHaveLength(animations);
-  });
-});
-
-describe("a close's join without composed beats after review round 3's last reviewer (I-3171)", () => {
-  const source = `${DEFS(
-    `${MOVING}
-animation fade {
-  keyframes {
-    {
-      opacity = "1"
-    }
-    {
-      opacity = "0"
-    }
-  }
-  timing {
-    duration = 0.2
-  }
-}
-`,
-  )}\nstream phone {\n${AUTO}\n  clear = run\n  carry = 1\n}\n\nscene start\n  [[open phone]]\n  MIA [receive]: one\n  MIA [receive]: two\n  SAM [send]: Got it. >\n  [[close phone using fade]] Sam puts the phone away.\n  Sam leaves.\nend\n`;
-
-  test("a step back while a close with no `@hide` waits on its join keeps the reopened layout and plays no exit", async () => {
-    const h = await startHeld(source, "Got it.", false);
-    await pressHeld(h);
-    const back = await h.game.rollBack("beat");
-    expect(back.moved).toBe(true);
-    for (let i = 0; i < 5; i += 1) {
-      await tick(h, 0, 20);
-    }
-    expect(ui(h)._mountedLayouts.has("phone")).toBe(true);
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const after = sent(h).length;
-    h.releasePresence();
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(ui(h)._mountedLayouts.has("phone")).toBe(true);
-    const later = sent(h).slice(after);
-    expect(later.filter((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toEqual([]);
-    expect(later.filter((m) => m?.method === "ui/animate")).toEqual([]);
-  });
-
-  test("a settle while a close with no `@hide` waits on its join removes the layout and plays no exit", async () => {
-    const h = await startHeld(source, "Got it.", false);
-    const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    await pressHeld(h);
-    ui(h).setMotion(false);
-    h.releasePresence();
-    await flushMicrotasks(100);
-    expect(ui(h)._mountedLayouts.has("phone")).toBe(false);
-    expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === layout)).toBe(true);
-    h.releaseLayout();
-    await flushMicrotasks(100);
-    expect(sent(h).filter((m) => m?.method === "ui/animate")).toEqual([]);
+    expect(mounts.map(renderedTexts)).toEqual([
+      ["one", "Got it."],
+      ["one", "Got it."],
+    ]);
+    expect(emptied(h, drafts)).toBe(true);
+    expect(bubblePresence(h)).toEqual([]);
   });
 });

@@ -431,11 +431,6 @@ interface Leave {
   moves: boolean;
 }
 
-interface JoinLeave {
-  done: Promise<boolean>;
-  settles: (() => void)[];
-}
-
 interface PresenceRecord {
   presence: PresenceMotion;
   leave?: Leave;
@@ -4290,7 +4285,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
     line: LineWait | null = this.composingLine() ?? null,
-    after?: Promise<unknown>,
   ): Promise<Set<Element>> {
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
@@ -4304,7 +4298,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
     const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
-    const begin = initial
+    const play = initial
       ? () =>
           initial.then(() => {
             const owned = elements.filter((element) => this._presence.get(element) === motions.get(element));
@@ -4313,14 +4307,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               : this.emitPresence(owned, presence, motions, bend);
           })
       : () => this.emitPresence(elements, presence, motions, bend);
-    const play = after
-      ? () =>
-          after.then(() =>
-            elements.every((element) => this._presence.get(element) === motions.get(element))
-              ? begin()
-              : new Set<Element>(),
-          )
-      : begin;
     if (!line) {
       return play();
     }
@@ -4428,7 +4414,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name?: string,
     pin?: string,
     beside: { element: Element; animations: Animation[] }[] = [],
-    after?: Promise<unknown>,
   ): void {
     const retiring: Retirement = {
       ...(name ? { name } : {}),
@@ -4442,7 +4427,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     element.remove();
     this._retiring.add(retiring);
     const line = this.composingLine();
-    const ended = this.present([element], "hide", () => ({ retiring }), line ?? null, after);
+    const ended = this.present([element], "hide", () => ({ retiring }));
     if (!line) {
       void ended.then(() => this.retire(retiring, "presence"));
     }
@@ -4460,15 +4445,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.own(line, {
         phase: "leave",
         removes: true,
-        start: () =>
-          (after ?? Promise.resolve()).then(() => (released ? [] : this.animateElements(beside))),
+        start: () => this.animateElements(beside),
         finish: release,
         settle: release,
       });
     } else {
-      void (after ?? Promise.resolve())
-        .then(() => (released || !retiring.holders?.has("presence") ? [] : this.animateElements(beside)))
-        .then(release);
+      void this.animateElements(beside).then(release);
     }
   }
 
@@ -8037,7 +8019,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!entry) {
       return;
     }
-    const joining = instant ? undefined : this.streams.joinBeforeClose(name);
+    this.streams.joinBeforeClose(name);
     const frame = entry.screen
       ? this._mountedScreens.get(entry.screen)
       : undefined;
@@ -8058,18 +8040,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
-    if (styled || (joining && !this._compose)) {
+    if (styled) {
       this._mountedLayouts.delete(name);
       this.retireElement(
         element,
         name,
         this._game.module.assets?.retireLayout(name),
         effects,
-        joining,
       );
       return;
     }
-    if ((effects.length || joining) && !instant && this._compose) {
+    if (effects.length && !instant && this._compose) {
       const retiring: Retirement = {
         name,
         held: this.heldNames(element),
@@ -8086,24 +8067,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.own(line, {
           phase: "leave",
           removes: true,
-          start: () =>
-            (joining ?? Promise.resolve()).then((joined) =>
-              this._retiring.has(retiring)
-                ? this.animateElements(effects).then((played) => (moved(played) ? played : joined))
-                : joined,
-            ),
+          start: () => this.animateElements(effects),
           finish: () => this.retire(retiring),
           settle: () => this.retire(retiring),
         });
         return;
       }
-      void (joining ?? Promise.resolve())
-        .then(() => (this._retiring.has(retiring) ? this.animateElements(effects) : []))
-        .then(() => this.retire(retiring));
+      void this.animateElements(effects).then(() =>
+        this.retire(retiring),
+      );
       return;
-    }
-    if (joining) {
-      await joining;
     }
     if (effects.length && !instant) {
       await this.animateElements(effects);
@@ -11418,11 +11391,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         rewriteFrom?: number,
         arriving = false,
         fresh = false,
+        stream = $._state.streams?.[mount.key],
       ): void {
         if (mount.awaitingLeave) {
           return;
         }
-        const stream = $._state.streams?.[mount.key];
         const current = stream?.current ?? 0;
         const entries = (stream?.entries ?? []).slice(
           0,
@@ -11791,193 +11764,80 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       end(): void {
         for (const [id, stream] of Object.entries($._state.streams ?? {})) {
-          if (this.joinPending(stream, streamAt(id)) && !$.context?.system?.simulating) {
-            for (const mount of (this._mounted.get(id) ?? []).filter((m) => $.attached(m.element))) {
-              void this.showJoin(mount, stream);
-            }
+          if (this.joinPending(stream, streamAt(id))) {
+            this.joinNow(id, stream);
           }
         }
       }
 
-      joinBeforeClose(layout: string): Promise<unknown> | undefined {
-        if ($.context?.system?.simulating || this._closing.size === 0) {
-          return undefined;
+      joinBeforeClose(layout: string): void {
+        for (const [key, stream] of [...this._closing]) {
+          if (streamAt(key).layout === layout) {
+            this._closing.delete(key);
+            this.joinNow(key, stream);
+          }
         }
-        const arrivals: Promise<unknown>[] = [];
-        const streams = [...this._mounted.values()].flat().map((mount) => mount.element);
-        const emptied: Element[] = [];
+      }
+
+      protected joinNow(key: string, stream: StreamState): void {
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        const kept = new Set(stream.entries.map((entry) => entry.id));
+        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
+          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
+            if (!kept.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
+              for (const root of $.collectNodes(mount.entries[i]!.group)) {
+                $.destroyElement(root);
+              }
+              mount.entries.splice(i, 1);
+              mount.rendered.splice(i, 1);
+            }
+          }
+          const root = $._mountedLayouts.get(mount.at.layout)?.element;
+          if (root) {
+            this.emptyDrafts(root);
+          }
+          this.render(mount, { instant: true }, undefined, false, false, stream);
+        }
+      }
+
+      protected emptyDrafts(root: Element): void {
+        const streams = new Set([...this._mounted.values()].flat().map((mount) => mount.element));
+        const drafts: Element[] = [];
         const collect = (el: Element) => {
-          if (streams.includes(el)) {
+          if (streams.has(el)) {
             return;
           }
           if ($._clearMarked.has(el) && ($.contentsOf(el).size > 0 || $._leaving.has(el))) {
-            $._leaving.delete(el);
-            emptied.push(el);
+            drafts.push(el);
             return;
           }
           el.children.forEach(collect);
         };
-        const root = $._mountedLayouts.get(layout)?.element;
-        const settles: (() => void)[] = [];
-        let collected = false;
-        let cleared: JoinLeave | undefined;
-        for (const [key, stream] of [...this._closing]) {
-          const mounts = (this._mounted.get(key) ?? []).filter(
-            (mount) => mount.at.layout === layout && $.attached(mount.element),
-          );
-          if (mounts.length === 0) {
-            continue;
-          }
-          this._closing.delete(key);
-          if (root && !collected) {
-            collected = true;
-            collect(root);
-            const done = this.leave(emptied, () => settles.forEach((settle) => settle()));
-            cleared = done ? { done, settles } : undefined;
-          }
-          for (const mount of mounts) {
-            const shown = this.showJoin(mount, stream, cleared);
-            if (shown) {
-              arrivals.push(shown);
-            }
+        collect(root);
+        if (drafts.length === 0) {
+          return;
+        }
+        for (const el of drafts) {
+          $.contentsOf(el).delete("text");
+          $.noteHidden(el, true);
+          $.updateElement(el, { style: { display: "none" }, attributes: { text: null, ...$.settleMark(el) } });
+        }
+        $.flushUIBatch();
+        for (const target of Object.keys($._state.text ?? {})) {
+          const written = $.textElements(target).filter((el) => drafts.includes(el));
+          if (written.length > 0) {
+            void $.emitSettled(
+              WriteTextMessage.type.request({
+                target,
+                instructions: [],
+                instant: true,
+                elements: written.map((el) => el.id),
+              }),
+            );
           }
         }
-        return arrivals.length > 0 ? Promise.all(arrivals) : undefined;
-      }
-
-      protected leave(elements: Element[], settled: () => void): Promise<boolean> | undefined {
-        if (elements.length === 0) {
-          return undefined;
-        }
-        if (!$.moving() || !$.styled("hide")) {
-          for (const el of elements) {
-            $.destroyElement(el);
-          }
-          return undefined;
-        }
-        const record = () => ({ leave: { kind: "text" as const, hide: settled, moves: true } });
-        return $.present(elements, "hide", record, null).then((ended) => {
-          if (ended.size === 0) {
-            return false;
-          }
-          for (const el of elements) {
-            $.destroyElement(el);
-          }
-          return true;
-        });
-      }
-
-      protected showJoin(
-        mount: MountedStream,
-        stream: StreamState,
-        cleared?: JoinLeave,
-      ): Promise<unknown> | undefined {
-        const entry = stream.joined;
-        if (!entry) {
-          return undefined;
-        }
-        const line = $.composingLine();
-        const moving = $.moving();
-        const kept = new Map(stream.entries.map((shown) => [shown.id, shown]));
-        const carried: StreamEntryView[] = [];
-        const stays = mount.entries.filter((view, index) => {
-          const shown = kept.get(Number(mount.rendered[index]?.split(":", 2)[1]));
-          if (shown?.carried && shown.id !== entry.id) {
-            carried.push(view);
-          }
-          return shown !== undefined && shown.id !== entry.id;
-        });
-        const leaving = mount.entries
-          .filter((view) => !stays.includes(view))
-          .flatMap((view) => $.collectNodes(view.group));
-        const view = this.build(mount, entry);
-        const roots = $.collectNodes(view.group);
-        let done = false;
-        const settle = () => {
-          if (done) {
-            return;
-          }
-          done = true;
-          mount.awaitingLeave = false;
-          if (!$.attached(mount.element)) {
-            return;
-          }
-          for (const root of roots) {
-            $.destroyElement(root);
-          }
-          const shown = new Set(($._state.streams?.[mount.key]?.entries ?? []).map((e) => e.id));
-          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-            const group = $.collectNodes(mount.entries[i]!.group);
-            if (shown.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
-              for (const root of group) {
-                $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
-              }
-              continue;
-            }
-            for (const root of group) {
-              $.destroyElement(root);
-            }
-            mount.entries.splice(i, 1);
-            mount.rendered.splice(i, 1);
-          }
-          this.render(mount, { instant: true });
-        };
-        const left = this.leave(leaving, settle);
-        cleared?.settles.push(settle);
-        const waits = left !== undefined || cleared !== undefined;
-        if (waits) {
-          for (const root of roots) {
-            $.updateElement(root, { style: { display: "none" } });
-          }
-        }
-        const arrive = () => {
-          mount.entries.splice(0, mount.entries.length, ...stays, view);
-          mount.rendered.splice(
-            0,
-            mount.rendered.length,
-            ...stream.entries.map((shown) => this.signatureOf(stream, shown)),
-          );
-          const shows = moving && $.styled("show");
-          for (const root of roots) {
-            $.updateElement(root, {
-              ...(waits ? { style: { display: null } } : {}),
-              ...(shows ? { attributes: $.presenceMark(root, true) } : {}),
-            });
-          }
-          this.write(mount, mount.entries.length - 1, entry, { complete: true });
-          for (const stay of carried) {
-            this.mark(stay, "data-carried", "");
-          }
-          if (mount.latest && stays.includes(mount.latest)) {
-            this.mark(mount.latest, "data-latest", null);
-          }
-          this.mark(view, "data-latest", "");
-          mount.latest = view;
-          let moves: Promise<unknown> | undefined;
-          if ((leaving.length > 0 || cleared) && moving && $.transitionsLayout()) {
-            $.flushUIBatch();
-            const moved = $.emitSettled(LayoutMotionMessage.type.request({}));
-            moves = line ? moved : undefined;
-          }
-          const showed = shows ? $.present(roots, "show", undefined, null) : undefined;
-          return moves || showed ? Promise.all([moves, showed]) : undefined;
-        };
-        if (!waits) {
-          return arrive();
-        }
-        mount.awaitingLeave = true;
-        return Promise.all([left, cleared?.done]).then((ended) => {
-          if (done) {
-            return undefined;
-          }
-          if (ended.includes(false)) {
-            settle();
-            return undefined;
-          }
-          done = true;
-          mount.awaitingLeave = false;
-          return arrive();
-        });
       }
 
       retime(from: number, to: number): void {
