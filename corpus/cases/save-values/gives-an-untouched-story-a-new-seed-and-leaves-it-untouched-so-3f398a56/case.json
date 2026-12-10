@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "a reseed > gives an untouched story a new seed and leaves it untouched, so it draws as a story reset under that seed"
+  }
+}

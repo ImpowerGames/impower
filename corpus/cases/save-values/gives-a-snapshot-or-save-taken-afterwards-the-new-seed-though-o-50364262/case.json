@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "a reseed > gives a snapshot or save taken afterwards the new seed, though one was captured before it"
+  }
+}
