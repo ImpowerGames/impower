@@ -2549,7 +2549,7 @@ repository:
       - { include: "#LuauSparkleBlockAssignText" }
       - { include: "#LuauSparkleBlockAssignMark" }
       - { include: "#Whitespace" }
-    end: (?=[;,}]|$)|(?={{SPARKLE_BLOCK_BAIL}})
+    end: (?=[;}]|$)|(?={{SPARKLE_BLOCK_BAIL}})
 
   LuauSparkleBlockAssignName:
     tag: invalid
@@ -2587,14 +2587,14 @@ repository:
 
   LuauSparkleBlockAssignString:
     tag: string
-    name: string.quoted.double.sd
-    match: ({{STRUCT_BLOCK_QUOTED}})
+    name: string.quoted.sd
+    match: ({{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}})
 
   LuauSparkleBlockAssignText:
-    match: ([^\s{}";,/-]+)
+    match: ([^\s{}"';`\[/-]+)
 
   LuauSparkleBlockAssignMark:
-    match: ([/-])
+    match: ([/'`\[-])
 
   LuauSparkleElementBlock:
     brackets: true

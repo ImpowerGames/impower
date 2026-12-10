@@ -104,6 +104,24 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     }
   });
 
+  test("a value with commas or with a brace inside a string stays in its one line", () => {
+    const values = [
+      '"Inter", sans-serif',
+      "rgba(0, 0, 0, 0.5)",
+      "linear-gradient(red, blue)",
+      "'a } b'",
+      "`x } y`",
+      "[[a } b]]",
+      "{ text 'a } b' }",
+    ];
+    for (const value of values) {
+      const withLine = compile(`layout hud {\n  row {\n    name = ${value}\n    text "after"\n  }\n}\n`);
+      const without = compile(`layout hud {\n  row {\n    text "after"\n  }\n}\n`);
+      expect(withLine.errors, value).toEqual([{ line: 2, endLine: 2, text: "name =", message: TREE_LINE_FORM }]);
+      expect(strip(withLine.program.sparkle?.layouts?.["hud"]), value).toEqual(strip(without.program.sparkle?.layouts?.["hud"]));
+    }
+  });
+
   test("the error's message names only the forms a tree line takes", () => {
     expect(TREE_LINE_FORM).not.toMatch(/ = /);
   });
