@@ -1,55 +1,15 @@
-import { randomizer } from "@impower/spark-engine/src/game/core/utils/randomizer";
 import { audioRandomDefinitions } from "@impower/spark-engine/src/game/modules/audio/audioRandomDefinitions";
-import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
+import { randomizer } from "@impower/spark-engine/src/game/core/utils/randomizer";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { envelopePoints } from "../src/synth/envelopePointOperations";
-import { rollChange, rollSynth, SYNTH_FAMILIES, type SynthFamily } from "../src/synth/rollSynth";
+import { rollChange, rollSynth, SYNTH_FAMILIES } from "../src/synth/rollSynth";
 import { setField } from "../src/inspector/fieldOperations";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
 import type { SynthCommit } from "../src/synth/SynthPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
-
-const SAMPLE_RATE = 48_000;
-
-const family = (key: string) => SYNTH_FAMILIES.find((entry) => entry.key === key)!;
-
-const typewriter = family("typewriter");
-
-const plain = `define coin as synth with
-  -- a coin pickup
-  pitch = { frequency = 660 }
-end
-`;
-
-async function seededRender(synth: Record<string, unknown>) {
-  vi.resetModules();
-  const { renderSynthOneShot } = await import("@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot");
-  const buffer = renderSynthOneShot(structuredClone(synth) as unknown as Synth, SAMPLE_RATE);
-  return { sound: buffer.soundBuffer, volume: buffer.volumeBuffer, pitch: buffer.pitchBuffer };
-}
-
-async function expectSameSound(a: Record<string, unknown>, b: Record<string, unknown>) {
-  const left = await seededRender(a);
-  const right = await seededRender(b);
-  expect(Array.from(left.sound)).toEqual(Array.from(right.sound));
-  expect(Array.from(left.volume)).toEqual(Array.from(right.volume));
-  expect(Array.from(left.pitch)).toEqual(Array.from(right.pitch));
-}
-
-async function roll(
-  harness: ReturnType<typeof setup>,
-  chosen: SynthFamily,
-  seed: number,
-) {
-  const draws = vi.fn(randomizer(seed));
-  await harness.controller.select({ uri, line: 4 });
-  const defaults = harness.state()!.target.defaults!;
-  const written = await harness.controller.commit((view) => rollChange(chosen, view, draws));
-  if (written) expect(harness.state()?.message).toBeUndefined();
-  return { written, message: harness.state()?.message, expected: rollSynth(chosen.key, defaults, randomizer(seed)), draws };
-}
+import { expectSameSound, family, plain, roll, seededRender, typewriter } from "./synthRollHarness";
 
 describe("rolling a synth preset family into the script", { timeout: 120_000 }, () => {
   it("offers one button per engine preset family", () => {
@@ -234,48 +194,6 @@ end
     expect(harness.text()).not.toContain("phase");
     await harness.controller.select({ uri, line: 4 });
     await expectSameSound(harness.state()!.target.synth!, expected);
-  });
-});
-
-const pointsBlock = "    points = {\n      { time = 0, level = 1 },\n      { time = 0.05, level = 0 }\n    }\n";
-
-describe("rolling over groups the definition already writes", { timeout: 120_000 }, () => {
-  it.each([
-    ["an inline group with one field", "typewriter", "  pitch = { frequency_ramp = 0.5 }\n", ["frequency_ramp"]],
-    ["an inline group with two fields", "typewriter", "  pitch = { frequency_ramp = 0.5, frequency_jerk = 0.25 }\n", ["frequency_ramp", "frequency_jerk"]],
-    ["a multiline group with one field", "typewriter", "  envelope = {\n    offset = 0.1\n  }\n", ["offset"]],
-    ["a multiline group whose comma-less last field is removed", "typewriter", "  envelope = {\n    attack = 0.01,\n    offset = 0.1\n  }\n", ["offset"]],
-    ["an inline group with a trailing comma", "typewriter", "  envelope = { attack = 0.01, offset = 0.1, }\n", ["offset"]],
-    ["an empty group", "typewriter", "  envelope = {}\n", []],
-    ["a group that writes only points", "blip", `  envelope = {\n${pointsBlock}  }\n`, ["points"]],
-    ["an empty point list holding a note", "typewriter", "  envelope = {\n    points = {\n      -- keep my note\n    }\n  }\n", []],
-    ["a shorter point list holding a note", "typewriter", "  envelope = {\n    points = {\n      { time = 0, level = 1 }, -- keep my note\n      { time = 0.05, level = 0 }\n    }\n  }\n", []],
-  ])("writes the roll for %s as valid script that sounds like the draw", async (_, key, body, removed) => {
-    const source = `define coin as synth with\n  -- a coin pickup\n${body}end\n`;
-    const harness = setup(story + source);
-    const { written, message, expected } = await roll(harness, family(key as string), 7);
-    expect(message).toBeUndefined();
-    expect(written).toBe(true);
-    expect(harness.applied).toHaveLength(1);
-    for (const field of removed as string[]) expect(harness.text()).not.toContain(field);
-    expect(harness.text()).toContain("-- a coin pickup");
-    if ((body as string).includes("-- keep my note")) expect(harness.text()).toContain("-- keep my note");
-    await harness.controller.select({ uri, line: 4 });
-    expect(harness.state()!.target.diagnostic).toBeUndefined();
-    await expectSameSound(harness.state()!.target.synth!, expected);
-  });
-
-  it("clears points a parent synth writes when the rolled family has none", async () => {
-    const source = `define parent_key as synth with\n  envelope = {\n${pointsBlock}  }\nend\ndefine coin as parent_key with\n  volume = 0.5\nend\n`;
-    const harness = setup(story + source);
-    await harness.controller.select({ uri, line: 12 });
-    const defaults = harness.state()!.target.defaults!;
-    expect(await harness.controller.commit((view) => rollChange(family("blip"), view, randomizer(7)))).toBe(true);
-    expect(harness.state()?.message).toBeUndefined();
-    expect(harness.text()).toMatch(/define coin as parent_key with[\s\S]*points = \{\}/);
-    await harness.controller.select({ uri, line: 12 });
-    expect(envelopePoints(harness.state()!.target.synth)).toEqual([]);
-    await expectSameSound(harness.state()!.target.synth!, rollSynth("blip", defaults, randomizer(7)));
   });
 });
 

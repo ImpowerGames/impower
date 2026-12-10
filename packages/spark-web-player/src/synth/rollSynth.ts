@@ -123,15 +123,8 @@ function planPath(
   if (source && containsExpression(fields, path)) {
     if (!relevant || same(valueAt(current, path), effective)) return undefined;
     if (source.kind === "table" && (wanted === undefined || isTable(wanted))) return planChildren(path, wanted as Table | undefined, view, plan);
-    if (source.kind === "list" && Array.isArray(wanted)) {
-      const written = childrenOf(fields, path);
-      if (written.length === wanted.length) {
-        for (const [index, item] of wanted.entries()) {
-          const refused = planPath(join(path, String(index)), item, view, plan);
-          if (refused) return refused;
-        }
-        return undefined;
-      }
+    if (source.kind === "list" && Array.isArray(wanted) && wanted.length) {
+      return planItems(path, wanted, childrenOf(fields, path).length, view, plan);
     }
     return calculatedAt(fields, path);
   }
@@ -174,7 +167,8 @@ function planItems(
     if (refused) return refused;
   }
   for (let index = written - 1; index >= wanted.length; index--) {
-    plan.operations.push({ kind: "reset", path: join(path, String(index)).split(".") });
+    const refused = planPath(join(path, String(index)), undefined, view, plan);
+    if (refused) return refused;
   }
   for (let index = written; index < wanted.length; index++) {
     const value = fieldSetValue(wanted[index]);
