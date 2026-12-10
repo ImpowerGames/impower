@@ -225,6 +225,38 @@ describe("the values of a save", () => {
   });
 });
 
+const DRAWN = lines("store roll = math.random(1, 1000)", "", "scene start", "  Rolled {roll}.", "end");
+
+describe("a reseed", () => {
+  test("gives an untouched story a new seed and leaves it untouched, so it draws as a story reset under that seed", (context) => {
+    const story = memoryStory(RANDOM, context);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: true });
+    expect(story.perform({ op: "standing" })).toMatchObject({ status: "ready", untouched: true });
+    expect(story.perform({ op: "reseed", seed: 9 })).toEqual({ op: "reseed", ok: true });
+    expect(valueOf(story, "seed")).toBe(9);
+    const reseeded = [runText(story), runText(story)];
+    story.perform({ op: "reset", seed: 9 });
+    expect([runText(story), runText(story)]).toEqual(reseeded);
+  });
+
+  test("declines for a story that has run, keeping its seed", (context) => {
+    const story = memoryStory(RANDOM, context);
+    expect(runText(story)).not.toBe(null);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "touched" } });
+    expect(valueOf(story, "seed")).toBe(76);
+  });
+
+  test("declines a new seed for a story whose declarations drew, and takes the seed it already has", (context) => {
+    const story = memoryStory(DRAWN, context);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    expect(story.perform({ op: "reseed", seed: 76 })).toEqual({ op: "reseed", ok: true });
+    expect(story.perform({ op: "standing" })).toMatchObject({ untouched: true });
+    const rolled = runText(story);
+    story.perform({ op: "reset", seed: 76 });
+    expect(runText(story)).toBe(rolled);
+  });
+});
+
 describe("a start with preset values", () => {
   test("starts from the declared values under the preset's seed with its store:, visits: and place: values, and skips any other key", (context) => {
     const story = memoryStory(VALUES, context);

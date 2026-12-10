@@ -44,6 +44,15 @@
         "seed": { "type": "integer" }
       }
     },
+    "reseed": {
+      "type": "object",
+      "required": ["op", "seed"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "reseed" },
+        "seed": { "type": "integer" }
+      }
+    },
     "start": {
       "type": "object",
       "required": ["op", "target"],
@@ -271,6 +280,7 @@
           "enum": [
             "setProgram",
             "reset",
+            "reseed",
             "start",
             "run",
             "choose",
@@ -296,6 +306,7 @@
       "allOf": [
         { "if": { "properties": { "op": { "const": "setProgram" } } }, "then": { "$ref": "#/$defs/setProgram" } },
         { "if": { "properties": { "op": { "const": "reset" } } }, "then": { "$ref": "#/$defs/reset" } },
+        { "if": { "properties": { "op": { "const": "reseed" } } }, "then": { "$ref": "#/$defs/reseed" } },
         { "if": { "properties": { "op": { "const": "start" } } }, "then": { "$ref": "#/$defs/start" } },
         { "if": { "properties": { "op": { "const": "run" } } }, "then": { "$ref": "#/$defs/run" } },
         { "if": { "properties": { "op": { "const": "choose" } } }, "then": { "$ref": "#/$defs/choose" } },

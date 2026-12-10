@@ -1960,7 +1960,7 @@ export class Game<T extends M = {}> {
     return {
       key: startSettingKey(plan),
       enter: (vm) => {
-        if (from === START_FLOW_NAME && !plan.args?.length) {
+        if (from === START_FLOW_NAME && !plan.args?.length && !vm.reseed(plan.seed).ok) {
           vm.reset(plan.seed);
         }
         if (storyPositions(vm, root).startFlow(from, plan.args, plan)) {

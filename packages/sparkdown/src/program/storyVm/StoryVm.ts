@@ -43,6 +43,7 @@ import type {
   MenuTaken,
   ProgramSet,
   ProgramUpdate,
+  ReseedFailure,
   RestoreFailure,
   RunOptions,
   RunResult,
@@ -409,6 +410,25 @@ export class StoryVm implements Vm {
     });
   }
 
+  reseed(seed: number): Done | Failed<ReseedFailure> {
+    return this.operate(() => {
+      const declined = this.reseedDeclared(Math.floor(seed));
+      return declined ? fail(declined) : DONE;
+    });
+  }
+
+  protected reseedDeclared(seed: number): ReseedFailure | null {
+    if (!this._untouched) {
+      return { kind: "touched" };
+    }
+    const state = this._story.state;
+    if (state.storySeed !== seed && state.previousRandom !== 0) {
+      return { kind: "drawn" };
+    }
+    state.storySeed = seed;
+    return null;
+  }
+
   protected declare(): Declared {
     const story = this._story;
     const conditions = recordConditions(story);
@@ -429,12 +449,7 @@ export class StoryVm implements Vm {
       let skipped: Started["skipped"] = [];
       if (preset) {
         const seed = Math.floor(preset.seed);
-        const state = story.state;
-        const keepsDeclared =
-          this._untouched && (state.storySeed === seed || state.previousRandom === 0);
-        if (keepsDeclared) {
-          state.storySeed = seed;
-        } else {
+        if (this.reseedDeclared(seed)) {
           story.resetSeed = seed;
           declared = this.declare();
         }

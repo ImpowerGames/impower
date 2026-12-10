@@ -169,6 +169,12 @@ Returns the story to what construction gives: the declarations run again, and th
 
 - **Returns:** `diagnostics` and `conditions`, as `createVm`.
 
+#### `reseed(seed)`
+
+Gives an untouched story (see [`standing`](#standing)) the seed `seed`, a whole number, without running the declarations again, and leaves it untouched. The story then draws what a story that `reset(seed)` left would draw. It takes the seed only when the declarations drew nothing from the random generator or the seed is the one the story has, because otherwise the values the declarations drew belong to the old seed. A caller that wants the story under a seed whatever it holds calls `reseed` and, when it declines, `reset` with the same seed.
+
+- **Fails:** `touched`, when the story is not untouched; `drawn`, when the seed differs from the story's and the declarations drew from the random generator. A declined reseed changes nothing.
+
 #### `start(target, preset?)`
 
 Places the story at a target with an empty call stack and leaves it `ready`. It is the one way to move the story from outside, and no operation moves it while keeping its call stack. Placing the story begins a new turn.
@@ -183,7 +189,7 @@ A story that construction or `reset` left at its beginning needs no start: a run
 
 Without `preset`, the story is placed with the globals, counts and seed it has. With one, the story starts from its declared values under the preset's seed: `preset.values` are applied to them, and then the story is placed. A preset takes `store:`, `visits:` and `place:` values, each applied as `applySaveValues` applies it, and a value under any other key is skipped. One thing differs from `applySaveValues`: a store's own value is applied before the values of its fields, whatever order the preset gives them, so a field's value is not overwritten by its store's. The values are applied before the start begins its turn and places the story. How many turns old the script then reads a count the preset set is for [the corpus](#what-the-corpus-settles).
 
-An untouched story (see [`standing`](#standing)) keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as it stands, unless the seed differs and the declarations drew from the random generator, when they run again under the new seed. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
+A story that `reseed(preset.seed)` would take the seed for keeps the values its declarations gave it, and the declarations do not run again: it takes the preset's seed as `reseed` gives it. Any other story is first reset as `reset(preset.seed)` does. So an initializer that reads the clock keeps its value across every start that does not run the declarations again.
 
 - **Returns:** `diagnostics` and `conditions`, as `createVm`, from the declarations when a preset reset the story, and `skipped`, the preset values that were not applied, in the order given.
 - **Fails:** `unknownFlow`, `unknownAddress`.
@@ -282,7 +288,7 @@ Where the story stands.
 | Field | Holds |
 | --- | --- |
 | `status` | `stopped`, `ready`, `paused` or `choosing` |
-| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, restored, loaded or written to since. `setHostField`, the host's own write, is not such a write, and a story whose declarations `setProgram` carried is not untouched |
+| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, restored, loaded or written to since. `setHostField`, the host's own write, is not such a write, nor is the seed `reseed` gives, and a story whose declarations `setProgram` carried is not untouched |
 | `at` | the instruction the next run executes first, or `null` when the story is `stopped` or `choosing` or stands at the end of a body |
 | `previous` | the instruction executed last, or `null` when the story has executed none since it was last placed or stopped |
 | `restsAfter` | when the story stands at the start of a statement that follows another in the same body, the address of that earlier statement; otherwise `null` |
@@ -881,7 +887,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `CancelAsyncContinue` | No counterpart: nothing is in progress between two operations, and the operations that replace the story abandon a paused line. |
 | `continueShowedSomething` | The `stop`: a `beat` with text or a display table, or `choices`. |
 | `ResetState` | `reset`. |
-| `stateIsPristine` | `Standing.untouched`, and `start` with a preset, which keeps an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
+| `stateIsPristine` | `Standing.untouched`, and `reseed` and `start` with a preset, which keep an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
 | `currentStyledText` | `Beat.styledText`. |
@@ -982,7 +988,7 @@ None is on the surface, as I-3011 settles.
 | `ForceEnd` | `end`. |
 | `callstackDepth` | `Standing.callDepth`, and `RunOptions.callDepth` for the limit. |
 | `visitLog` | `WriteSummary.visits`. |
-| `storySeed` | The `seed` of `reset` to set it, the `seed` value of `saveValues` to read it, and `WriteSummary.random` where it is compared to see whether the generator changed. |
+| `storySeed` | The `seed` of `reset` or `reseed` to set it, the `seed` value of `saveValues` to read it, and `WriteSummary.random` where it is compared to see whether the generator changed. |
 | `previousRandom` | `WriteSummary.random` where it is compared to see whether the generator changed, and `draws` of a run and a call. |
 | `visitsMade` | The length of `WriteSummary.visits`. |
 | `cellsRead` | `LoadOptions.watched`. |
@@ -1097,7 +1103,7 @@ None is on the surface, as I-3011 settles.
 | `storyDraws` | `draws` of a run and a call. |
 | `executionWatch.listener` | `Host.progress`. |
 | `programSnapshotDigest` | `snapshotDigest`. |
-| `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reset` with the preset's seed followed by `applySaveValues` with its values, a store's value before the values under it. |
+| `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reseed` with the preset's seed, or `reset` with it when `reseed` declines, followed by `applySaveValues` with its values, a store's value before the values under it. |
 | `applyStartValues` | The preset of `start`. |
 | `applySaveValueChanges` | `applySaveValues`. |
 | `buildDefinesContext` | `defines`, merged by the engine. |
