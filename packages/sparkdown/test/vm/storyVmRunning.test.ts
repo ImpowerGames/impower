@@ -172,6 +172,15 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(draws(vm)).not.toEqual(reseeded);
   });
 
+  test("declines to reseed a story ended before it ran, which a reset would place at its beginning", () => {
+    const { vm } = vmOf(MENU);
+    vm.end();
+    expect(vm.standing()).toMatchObject({ status: "stopped", untouched: false });
+    expect(vm.reseed(5)).toEqual({ ok: false, failure: { kind: "touched" } });
+    vm.reset(5);
+    expect(vm.standing()).toMatchObject({ status: "ready", untouched: true });
+  });
+
   test("reports the decision conditions the declarations evaluate, wherever they run", () => {
     const { vm, root } = vmOf(
       script(

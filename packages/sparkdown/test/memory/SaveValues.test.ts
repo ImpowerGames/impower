@@ -227,6 +227,19 @@ describe("the values of a save", () => {
 
 const DRAWN = lines("store roll = math.random(1, 1000)", "", "scene start", "  Rolled {roll}.", "end");
 
+const SEEDING = lines(
+  "store pinned = pin()",
+  "",
+  "function pin()",
+  "  math.randomseed(42)",
+  "  return 1",
+  "end",
+  "",
+  "scene start",
+  "  Drew {math.random(1, 1000)}.",
+  "end",
+);
+
 describe("a reseed", () => {
   test("gives an untouched story a new seed and leaves it untouched, so it draws as a story reset under that seed", (context) => {
     const story = memoryStory(RANDOM, context);
@@ -254,6 +267,38 @@ describe("a reseed", () => {
     const rolled = runText(story);
     story.perform({ op: "reset", seed: 76 });
     expect(runText(story)).toBe(rolled);
+  });
+
+  test("declines a new seed for a story whose declarations seeded the random generator", (context) => {
+    const story = memoryStory(SEEDING, context);
+    expect(valueOf(story, "seed")).toBe(42);
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    const drew = runText(story);
+    story.perform({ op: "reset", seed: 5 });
+    expect(runText(story)).toBe(drew);
+  });
+
+  test("declines a new seed for a story whose declarations drew, even when the generator's last value is zero", (context) => {
+    const story = memoryStory(DRAWN, context);
+    story.perform({ op: "reset", seed: -2147483646 });
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: false, failure: { kind: "drawn" } });
+    expect(valueOf(story, "seed")).toBe(-2147483646);
+  });
+
+  test("gives a snapshot or save taken afterwards the new seed, though one was captured before it", (context) => {
+    const story = memoryStory(RANDOM, context);
+    story.perform({ op: "capture", kind: "keyframe", as: "before" });
+    expect(story.perform({ op: "reseed", seed: 5 })).toEqual({ op: "reseed", ok: true });
+    story.perform({ op: "captureBeat", kind: "delta", as: "reseeded" });
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "saved" })).toEqual({ op: "toSave", ok: true });
+    expect(valueOf(story, "seed")).toBe(5);
+    const reseeded = runText(story);
+    story.perform({ op: "restore", snapshot: "reseeded" });
+    expect(runText(story)).toBe(reseeded);
+    story.perform({ op: "reset", seed: 5 });
+    expect(runText(story)).toBe(reseeded);
+    story.perform({ op: "loadSave", save: "saved" });
+    expect(runText(story)).toBe(reseeded);
   });
 });
 

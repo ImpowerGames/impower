@@ -274,8 +274,10 @@ const constructStory = (
   carried: Pick<SurfaceStory, "snapshots" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
   decisions: DecisionScript | null,
-): { story: SurfaceStory } & Declared => {
+): { story: SurfaceStory; usedRandom: boolean } & Declared => {
   let conditions: ConditionTaken[] = [];
+  const seed = context.freshSeed();
+  const drawsBefore = context.draws;
   const story = SurfaceStory.seeded(
     root,
     {
@@ -285,17 +287,18 @@ const constructStory = (
       ...(carried ? { snapshots: carried.snapshots, history: carried.history } : {}),
       ...(declarations ? { declarations } : {}),
     },
-    context.freshSeed(),
+    seed,
     (begun) => {
       begun.simulator = decisions;
       conditions = recordConditions(begun);
     },
   );
+  const usedRandom = context.draws !== drawsBefore || story.state.storySeed !== seed;
   story.onEvaluateCondition = null;
   story.collapseWhitespace = options.collapseWhitespace ?? true;
   story.processEscapes = options.processEscapes ?? true;
   story.keepBeatSnapshots = true;
-  return { story, diagnostics: story.takeDeclarationDiagnostics(), conditions };
+  return { story, usedRandom, diagnostics: story.takeDeclarationDiagnostics(), conditions };
 };
 
 export interface StoryVmCreated extends VmCreated {
@@ -308,8 +311,8 @@ export const createStoryVm = (
   options: VmOptions = {},
 ): StoryVmCreated => {
   const context = new VmContext(host);
-  const { story, ...declared } = constructStory(root, context, options, null, null, null);
-  return { ok: true, vm: new StoryVm(story, context, options), ...declared };
+  const { story, usedRandom, ...declared } = constructStory(root, context, options, null, null, null);
+  return { ok: true, vm: new StoryVm(story, context, options, usedRandom), ...declared };
 };
 
 export class StoryVm implements Vm {
@@ -339,6 +342,7 @@ export class StoryVm implements Vm {
     story: SurfaceStory,
     protected readonly _context: VmContext,
     protected readonly _options: VmOptions,
+    protected _declarationsUsedRandom: boolean,
   ) {
     this._story = story;
     story.simulator = this._decisions;
@@ -364,7 +368,7 @@ export class StoryVm implements Vm {
     return this.operate(() => {
       const previous = this._story;
       const declarations = compiled.initializersChanged ? null : previous.declarationsFor(root);
-      const { story, ...declared } = constructStory(
+      const { story, usedRandom, ...declared } = constructStory(
         root,
         this._context,
         this._options,
@@ -375,6 +379,7 @@ export class StoryVm implements Vm {
       this._story = story;
       this._loaded = null;
       this._untouched = declarations === null;
+      this._declarationsUsedRandom = usedRandom;
       if (declarations === null) {
         this.tablesReplaced();
       } else {
@@ -421,18 +426,24 @@ export class StoryVm implements Vm {
     if (!this._untouched) {
       return { kind: "touched" };
     }
-    const state = this._story.state;
-    if (state.storySeed !== seed && state.previousRandom !== 0) {
+    const story = this._story;
+    if (story.state.storySeed === seed) {
+      return null;
+    }
+    if (this._declarationsUsedRandom) {
       return { kind: "drawn" };
     }
-    state.storySeed = seed;
+    story.state.storySeed = seed;
+    story.forgetStill();
     return null;
   }
 
   protected declare(): Declared {
     const story = this._story;
     const conditions = recordConditions(story);
-    this.script(() => story.ResetState());
+    const seed = story.resetSeed;
+    const { counted } = this.script(() => story.ResetState());
+    this._declarationsUsedRandom = counted.draws > 0 || story.state.storySeed !== seed;
     this.replaced();
     return { diagnostics: story.takeDeclarationDiagnostics(), conditions };
   }
@@ -491,6 +502,7 @@ export class StoryVm implements Vm {
       this._story.CancelAsyncContinue();
       this._story.ResetCallstack();
       this._story.state.beatSnapshot = null;
+      this._untouched = false;
     });
   }
 

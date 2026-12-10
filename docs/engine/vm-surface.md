@@ -171,9 +171,9 @@ Returns the story to what construction gives: the declarations run again, and th
 
 #### `reseed(seed)`
 
-Gives an untouched story (see [`standing`](#standing)) the seed `seed`, a whole number, without running the declarations again, and leaves it untouched. The story then draws what a story that `reset(seed)` left would draw. It takes the seed only when the declarations drew nothing from the random generator or the seed is the one the story has, because otherwise the values the declarations drew belong to the old seed. A caller that wants the story under a seed whatever it holds calls `reseed` and, when it declines, `reset` with the same seed.
+Gives an untouched story (see [`standing`](#standing)) the seed `seed`, a whole number, without running the declarations again, and leaves it untouched. The story then draws what a story that `reset(seed)` left would draw. It takes the seed only when the declarations neither drew from the random generator nor seeded it with `math.randomseed`, or when the seed is the one the story has, because otherwise what the declarations drew or seeded belongs to the old seed. Whether the declarations drew is what they did, not the generator's last value, which can be zero after a draw. A caller that wants the story under a seed whatever it holds calls `reseed` and, when it declines, `reset` with the same seed.
 
-- **Fails:** `touched`, when the story is not untouched; `drawn`, when the seed differs from the story's and the declarations drew from the random generator. A declined reseed changes nothing.
+- **Fails:** `touched`, when the story is not untouched, whatever its declarations did; `drawn`, when the story is untouched, the seed differs from the story's, and the declarations drew from or seeded the random generator. A declined reseed changes nothing.
 
 #### `start(target, preset?)`
 
@@ -267,7 +267,7 @@ Takes the choice at `index` of the menu showing, begins a new turn and leaves th
 
 #### `end()`
 
-Stops the story where it stands. The call stack and any menu are dropped and the status is `stopped`; globals, counts, snapshots and the beat history stay. The engine calls it when it gives up on a story itself, for example after a step budget is spent, and keeps the ending it then shows.
+Stops the story where it stands. The call stack and any menu are dropped and the status is `stopped`; globals, counts, snapshots and the beat history stay. The story is no longer untouched. The engine calls it when it gives up on a story itself, for example after a step budget is spent, and keeps the ending it then shows.
 
 #### `hasFunction(name)`
 
@@ -288,7 +288,7 @@ Where the story stands.
 | Field | Holds |
 | --- | --- |
 | `status` | `stopped`, `ready`, `paused` or `choosing` |
-| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, restored, loaded or written to since. `setHostField`, the host's own write, is not such a write, nor is the seed `reseed` gives, and a story whose declarations `setProgram` carried is not untouched |
+| `untouched` | whether the declarations have just run, by `createVm`, `sibling`, `reset` or a `setProgram` that ran them again, and the story has not been started, run, called, ended, restored, loaded or written to since. `setHostField`, the host's own write, is not such a write, nor is the seed `reseed` gives, and a story whose declarations `setProgram` carried is not untouched |
 | `at` | the instruction the next run executes first, or `null` when the story is `stopped` or `choosing` or stands at the end of a body |
 | `previous` | the instruction executed last, or `null` when the story has executed none since it was last placed or stopped |
 | `restsAfter` | when the story stands at the start of a statement that follows another in the same body, the address of that earlier statement; otherwise `null` |

@@ -278,11 +278,22 @@ end
 const SEEDED = `store score = 0
 
 scene start
-  Rolled {math.random(1, 1000)}.
+  if math.random(1, 2) == 1 then
+    Heads.
+  else
+    Tails.
+  end
   & score = 10
   Second line here.
 end
 `;
+
+const firstLineUnder = (program: unknown, seed: number) => {
+  const game = newGame(program);
+  game.vm.reset(seed);
+  const run = game.vm.run();
+  return run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind;
+};
 
 describe("a search from a start plan", () => {
   test("on an untouched story evaluates no globals for a scene after the first", () => {
@@ -302,25 +313,20 @@ describe("a search from a start plan", () => {
     expect(evaluations()).toBe(0);
   });
 
-  test("from the first scene of an untouched story takes the plan's seed without a reset, and finds the route a reset story finds", () => {
+  test("from the first scene of an untouched story takes the plan's seed without running the declarations, and finds the route a reset story finds", () => {
     const program = compileSrc(SEEDED);
-    const searchFrom = (touch: boolean) => {
+    const searchFrom = (touch: boolean, planSeed: number) => {
       const game = newGame(program);
       if (touch) {
         expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
         game.vm.run();
       }
       expect(game.vm.standing().untouched).toBe(!touch);
-      game.setStartFrom({ file: URI, line: 5 });
+      game.setStartFrom({ file: URI, line: 9 });
       const toPath = game.startAddress!;
       expect(game.routeStartOf(toPath)).toBe("start");
-      const plan = { ...game.startPlan("start"), seed: 5 };
-      const reset = game.vm.reset.bind(game.vm);
-      let resets = 0;
-      game.vm.reset = (seed?: number) => {
-        resets += 1;
-        return reset(seed);
-      };
+      const plan = { ...game.startPlan("start"), seed: planSeed };
+      const evaluations = countGlobalEvaluations(game);
       const route = Game.planRoute(game.vm, program.chunks!, "start", toPath, {
         callerResetsStory: true,
         startPlans: () => plan,
@@ -328,17 +334,22 @@ describe("a search from a start plan", () => {
       expect(route).not.toBeNull();
       const seed = game.vm.saveValues().values.find((value) => value.key === "seed")?.value;
       const { steps, decisions, conditions, choices } = route!;
-      return { resets, seed, route: { steps, decisions, conditions, choices } };
+      return { evaluations: evaluations(), seed, route: { steps, decisions, conditions, choices } };
     };
+    const firstLine = firstLineUnder(program, 5);
+    const otherSeed = [...Array(50).keys()].map((n) => n + 6).find((seed) => firstLineUnder(program, seed) !== firstLine)!;
+    expect(otherSeed).toBeDefined();
 
-    const untouched = searchFrom(false);
-    const touched = searchFrom(true);
-
-    expect(untouched.resets).toBe(0);
-    expect(touched.resets).toBe(1);
-    expect(untouched.seed).toBe(5);
-    expect(touched.seed).toBe(5);
-    expect(untouched.route).toEqual(touched.route);
+    for (const planSeed of [5, otherSeed]) {
+      const untouched = searchFrom(false, planSeed);
+      const touched = searchFrom(true, planSeed);
+      expect(untouched.evaluations).toBe(0);
+      expect(touched.evaluations).toBe(1);
+      expect(untouched.seed).toBe(planSeed);
+      expect(touched.seed).toBe(planSeed);
+      expect(untouched.route).toEqual(touched.route);
+    }
+    expect(searchFrom(false, 5).route).not.toEqual(searchFrom(false, otherSeed).route);
   });
 
   test("on an advanced story evaluates the globals for a scene after the first", () => {
