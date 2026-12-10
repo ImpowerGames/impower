@@ -3852,15 +3852,13 @@ style chat_message {
   opacity = 1
   transition_property = opacity, translate, layout
   transition_duration = 0.38s
-  @showing(chat) {
-    @initial {
-      opacity = 0
-      translate = 0 12px
-    }
-    @hide {
-      opacity = 0
-      transition_duration = 0.22s
-    }
+  @initial {
+    opacity = 0
+    translate = 0 12px
+  }
+  @hide {
+    opacity = 0
+    transition_duration = 0.22s
   }
   @typing {
     > chat_row > chat_body > chat_bubble > chat_typing {
@@ -3971,14 +3969,12 @@ style chat_note {
   opacity = 0.7
   transition_property = opacity, layout
   transition_duration = 0.38s
-  @showing(chat) {
-    @initial {
-      opacity = 0
-    }
-    @hide {
-      opacity = 0
-      transition_duration = 0.22s
-    }
+  @initial {
+    opacity = 0
+  }
+  @hide {
+    opacity = 0
+    transition_duration = 0.22s
   }
 }
 

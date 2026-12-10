@@ -44,6 +44,7 @@ import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
+import { presenceLooks, type PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -918,9 +919,19 @@ export class InterpreterModule extends Module<
       { ...(line?.using ? { using: line.using } : {}), after: line?.after, over: line?.over, ease: line?.ease },
       ...entries.map((entry) => ({ with: entry.name, ...withTiming(entry) })),
     ];
-    const layouts = this._game.program?.sparkle?.layouts;
-    return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses, (name) =>
-      Boolean(layouts && Object.hasOwn(layouts, name)),
+    const sparkle = this._game.program?.sparkle;
+    const styles = (this.context as unknown as AnimationContext | undefined)?.style;
+    const navigates = chunk.control === LayoutVerb.navigate;
+    const names = (direction: "enter" | "exit") =>
+      navigates ? (direction === "exit" ? [chunk.target ?? ""] : (chunk.assets ?? [])) : (chunk.assets ?? []);
+    return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses, (direction) =>
+      names(direction).reduce<PresenceLooks>(
+        (looks, layout) => {
+          const own = presenceLooks(sparkle, styles, { layout });
+          return { show: looks.show || own.show, hide: looks.hide || own.hide };
+        },
+        { show: false, hide: false },
+      ),
     );
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
-import { presenceStyled } from "../../src/game/core/utils/presenceStyleBlocks";
+import { presenceLooks } from "../../src/game/core/utils/presenceStyleBlocks";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
@@ -69,40 +69,63 @@ async function play(source: string) {
   return h;
 }
 
-describe("an arrival or leave look under `@showing(NAME)` counts only while NAME can show (I-3293)", () => {
-  const gated = { bubble: { "@showing(chat)": { "@initial": { opacity: "0" }, "@hide": { opacity: "0" } } } };
-  const open = { bubble: { "@initial": { opacity: "0" } } };
+describe("arrival and leave looks count in the layout whose styles hold them (I-3293)", () => {
+  const SOURCE = `layout card {
+  box.panel {
+    dialogue { text }
+  }
+}
 
-  test("a look gated on a name counts only when the gate holds", () => {
-    for (const motion of ["show", "hide"] as const) {
-      expect(presenceStyled(gated, motion, () => false), motion).toBe(false);
-      expect(presenceStyled(gated, motion, (name) => name === "chat"), motion).toBe(true);
-    }
-  });
+layout phone {
+  stream.thread {
+    template.dialogue.bubble { text }
+  }
+}
 
-  test("an ungated look counts whatever the gates say", () => {
-    expect(presenceStyled(open, "show", () => false)).toBe(true);
-    expect(presenceStyled(open, "hide", () => false)).toBe(false);
-  });
-
-  test("a game that never opens the chat plays a layout's built-in entrance, as it does with no arrival looks at all", async () => {
-    const h = createHarness(
-      `layout card {
-  dialogue { text }
+style bubble {
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
 }
 
 scene start
   [[open card]]
   Hello.
 end
-`,
-      0,
-      { autoOpenAll: false },
-    );
+`;
+
+  test("a layout counts the looks of the styles its elements are named for, and no other layout's", async () => {
+    const h = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await h.ready;
+    const sparkle = h.game.program?.sparkle;
+    const styles = h.game.context["style"] as Record<string, unknown>;
+    expect(presenceLooks(sparkle, styles, { layout: "phone" })).toEqual({ show: true, hide: true });
+    expect(presenceLooks(sparkle, styles, { layout: "card" })).toEqual({ show: false, hide: false });
+  });
+
+  test("the built-in chat's looks count in the chat and in no built-in layout beside it", async () => {
+    const h = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await h.ready;
+    const sparkle = h.game.program?.sparkle;
+    const styles = h.game.context["style"] as Record<string, unknown>;
+    expect(presenceLooks(sparkle, styles, { layout: "chat" })).toEqual({ show: true, hide: true });
+    for (const layout of ["dialogue", "action", "exchange", "choices", "main"]) {
+      expect(presenceLooks(sparkle, styles, { layout }), layout).toEqual({ show: false, hide: false });
+    }
+  });
+
+  test("an element takes its layout's looks: none in `card`, `bubble`'s in `phone`", async () => {
+    const h = createHarness(SOURCE, 0, { autoOpenAll: false });
     await h.ready;
     const ui = h.game.module.ui as any;
-    expect(ui.styled("show")).toBe(false);
-    expect(ui.styled("hide")).toBe(false);
+    ui.constructLayoutsFromAst("card", "phone");
+    const panel = ui.searchForAll(ui._root, "panel")[0];
+    const thread = ui.searchForAll(ui._root, "thread")[0];
+    expect(panel, "card's panel is mounted").toBeDefined();
+    expect(thread, "phone's thread is mounted").toBeDefined();
+    expect(ui.styled("show", [panel])).toBe(false);
+    expect(ui.styled("hide", [panel])).toBe(false);
+    expect(ui.styled("show", [thread])).toBe(true);
+    expect(ui.styled("hide", [thread])).toBe(true);
   });
 });
 

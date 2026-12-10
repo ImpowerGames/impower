@@ -123,7 +123,7 @@ WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
-import { presenceStyled } from "../../../core/utils/presenceStyleBlocks";
+import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
@@ -4132,21 +4132,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected styled(presence: PresenceMotion): boolean {
-    return presenceStyled(
-      this.context?.style as Record<string, unknown> | undefined,
-      presence,
-      (name) => !this.namesLayout(name) || this.layoutOnScreen(name),
-    );
+  protected readonly _presenceRoots = new WeakMap<Element, PresenceScope>();
+
+  protected styled(presence: PresenceMotion, elements: readonly Element[]): boolean {
+    return elements.some((element) => this.looksOf(this.presenceScope(element))[presence]);
   }
 
-  protected namesLayout(name: string): boolean {
-    const layouts = this._game.program?.sparkle?.layouts;
-    return Boolean(layouts && Object.hasOwn(layouts, name));
+  protected looksOf(scope: PresenceScope): PresenceLooks {
+    return presenceLooks(this._game.program?.sparkle, this.context?.style as Record<string, unknown> | undefined, scope);
   }
 
-  protected layoutOnScreen(name: string): boolean {
-    return this._mountedLayouts.has(name) || [...this._retiring].some((retiring) => retiring.name === name);
+  protected presenceScope(element: Element): PresenceScope {
+    for (let node: Element | null = element; node; node = node.parent) {
+      const scope = this._presenceRoots.get(node);
+      if (scope) {
+        return scope;
+      }
+    }
+    return {};
   }
 
   protected attached(element: Element): boolean {
@@ -4179,7 +4182,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const shown = Boolean(pending) || contents.size > 0;
     contents.add(kind);
-    return !shown && moving && this.styled("show");
+    return !shown && moving && this.styled("show", [element]);
   }
 
   protected leaves(element: Element, kind: ContentKind, hide: LeaveHide): boolean {
@@ -4199,8 +4202,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!contents.delete(kind) || contents.size > 0 || !this.moving()) {
       return false;
     }
-    const moves = this.styled("hide");
-    if (!moves && !this.styled("show")) {
+    const moves = this.styled("hide", [element]);
+    if (!moves && !this.styled("show", [element])) {
       return false;
     }
     this._leaving.set(element, { kind, hide, moves });
@@ -5602,6 +5605,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ],
     ]);
     this._mountedScreens.set(name, frame);
+    this._presenceRoots.set(element, { screen: name });
     const group = this.mountChildren(element, screen.children, scope, null);
     const fallback: SlotRegion = {
       kind: "slot",
@@ -5779,6 +5783,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
     slot?.content.push({ el: uiEl });
     const scope = this.makeScope({}, { base: this._roots.get(`layout:${layout.name}`) });
+    this._presenceRoots.set(uiEl, { layout: layout.name });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
       scope,
@@ -7395,8 +7400,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected removeGroup(group: ReactiveGroup): Element[] {
-    const retiring = this.moving() && this.styled("hide");
     const roots = this.collectNodes(group);
+    const retiring = this.moving() && this.styled("hide", roots);
     for (const el of roots) {
       if (retiring) {
         this.retireElement(el);
@@ -7409,7 +7414,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected arriveGroup(group: ReactiveGroup): void {
     const roots = this.collectNodes(group);
-    if (this.moving() && this.styled("show")) {
+    if (this.moving() && this.styled("show", roots)) {
       this.arrive(roots);
     }
     this.rewriteRemounted(roots);
@@ -7959,7 +7964,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : undefined;
     const arriving = frame && frame !== framed ? frame.element : element;
     const styled =
-      layoutArrivesByStyle(this.context as AnimationContext, "enter", clauses, (layout) => this.namesLayout(layout)) && !instant && this.moving();
+      layoutArrivesByStyle("enter", clauses, this.looksOf({ layout: layout.name })) && !instant && this.moving();
     const enter = routed
       ? []
       : this.resolveLayoutAnimations("enter", clauses, instant, styled);
@@ -8052,7 +8057,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._leavingRoots.add(element);
     this.streams.joinBeforeClose(name, instant);
     const styled =
-      layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses, (layout) => this.namesLayout(layout)) && !instant && this.moving();
+      layoutArrivesByStyle("exit", clauses, this.looksOf({ layout: name })) && !instant && this.moving();
     const exit = routed
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
@@ -11508,7 +11513,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           !instant &&
           arriving &&
           $.moving() &&
-          $.styled("show");
+          $.styled("show", [mount.element]);
         for (let i = 0; i < Math.min(kept, started); i += 1) {
           const view = mount.entries[i]!;
           if (!view.reserved) {
@@ -11537,7 +11542,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             entries[i]!,
             atOnce ? { complete: true } : { complete: false, time },
           );
-          if (!atOnce && arriving && $.moving() && $.styled("show")) {
+          if (!atOnce && arriving && $.moving() && $.styled("show", [mount.element])) {
             this.arriveView(view);
           }
         }
@@ -11585,7 +11590,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             arriving &&
             i >= shown &&
             $.moving() &&
-            $.styled("show")
+            $.styled("show", [mount.element])
           ) {
             this.arriveView(view);
           }
@@ -12708,7 +12713,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             time,
             rewrite,
           );
-          if (built && !instant && $.moving() && $.styled("show")) {
+          if (built && !instant && $.moving() && $.styled("show", [mount.element])) {
             $.arrive($.collectNodes(view.group));
           }
         }
