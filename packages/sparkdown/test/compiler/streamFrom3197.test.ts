@@ -66,6 +66,12 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     ]);
   });
 
+  test("the `template` keyword of the stream's templates does not count as a name", () => {
+    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=template { text }"))).toEqual([
+      "5: No element in `phone` has the name or class `template`.",
+    ]);
+  });
+
   test("the template's own name and classes do not count", () => {
     expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=outgoing { text }"))).toEqual([
       "5: No element in `phone` has the name or class `outgoing`.",

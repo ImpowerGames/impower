@@ -2139,12 +2139,8 @@ export default class UIManager extends Manager {
       if (!el) {
         continue;
       }
-      if (p.attributes && Object.hasOwn(p.attributes, STREAM_ORIGIN_ATTRIBUTE)) {
-        if (p.attributes[STREAM_ORIGIN_ATTRIBUTE] == null) {
-          this._originBoxes.delete(el);
-        } else {
-          this._originBoxes.set(el, boxes?.get(el) ?? null);
-        }
+      if (p.attributes?.[STREAM_ORIGIN_ATTRIBUTE] != null) {
+        this._originBoxes.set(el, boxes?.get(el) ?? null);
       }
       const origin = p.attributes?.[STREAM_FROM_ATTRIBUTE];
       const from = origin ? this.peekElement(origin) : undefined;
@@ -2823,6 +2819,9 @@ export default class UIManager extends Manager {
               updated.add(name);
             }
             applyAttributes(element, params.attributes);
+            if (Object.hasOwn(params.attributes, STREAM_ORIGIN_ATTRIBUTE) && params.attributes[STREAM_ORIGIN_ATTRIBUTE] == null) {
+              this._originBoxes.delete(element);
+            }
             if (element.getAttribute("data-follow") === "end") {
               this.followEnd(element);
             }

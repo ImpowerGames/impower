@@ -161,6 +161,10 @@ describe("in Chromium, an `#add=after` entry with `#from` and `layout` in its tr
     expect(Math.abs(end.top - settled.top)).toBeLessThan(0.6);
   });
 
+  test("once the entry has travelled, the player holds no kept place for the draft", async () => {
+    expect(await call<boolean | null>(page, "originHeld", ".draft")).toBe(false);
+  });
+
   test("travels after the leaving entries are gone and before the next line arrives", () => {
     const travel = travelOf(send.moves, REPLY);
     expect(travel, "no layout move was recorded for the reply").toBeDefined();

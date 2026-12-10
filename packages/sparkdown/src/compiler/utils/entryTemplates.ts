@@ -72,7 +72,9 @@ export const writtenWords = (
       if (skip(node, templates)) {
         continue;
       }
-      words.add(node.tag);
+      if (!templates) {
+        words.add(node.tag);
+      }
       node.classes.forEach((word) => words.add(word));
       writtenWords(node.templates, skip, words, true);
       writtenWords(node.children, skip, words);

@@ -1,24 +1,10 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { type BodyNode, type ElementNode } from "@impower/sparkdown/src/compiler/types/SparkleNode";
-import {
-  notOnCastTemplate,
-  onlyOnStreamTemplate,
-  writtenWords,
-} from "@impower/sparkdown/src/compiler/utils/entryTemplates";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { writtenWords } from "@impower/sparkdown/src/compiler/utils/entryTemplates";
 import { type Tree } from "@lezer/common";
-import {
-  CompletionItemKind,
-  MarkupKind,
-  type CompletionItem,
-  type Hover,
-  type Position,
-  type Range,
-} from "vscode-languageserver";
-import { addPropPlace, type AddPropPlace } from "./addPropHelp";
+import { CompletionItemKind, type CompletionItem, type Hover, type Position, type Range } from "vscode-languageserver";
+import { outsideString, STREAM_BODIES, streamTemplatePropHover, type AddPropPlace } from "./addPropHelp";
 
 const STREAMS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Streams.md#starting-level-with-another-element";
@@ -29,13 +15,9 @@ export const FROM_PROP_DOCUMENTATION = [
   `[Streams](${STREAMS_GUIDE})`,
 ].join("\n\n");
 
-const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
-
 const VALUE_AFTER_PROP = /#from\s*=\s*"?([\w-]*)$/;
 
 const VALUE_AFTER_CURSOR = /^[\w-]*/;
-
-const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
 
 const ELEMENT_HEAD = /^\s*([\w.-]+)/;
 
@@ -58,7 +40,7 @@ export const layoutWords = (
     template && [node.tag, ...node.classes].filter((word) => word !== "template").join(".") === ownWords;
   const children = (root as { children?: BodyNode[] } | undefined)?.children;
   if (children) {
-    return [...writtenWords(children, isOwn)].filter((word) => word !== "template");
+    return [...writtenWords(children, isOwn)];
   }
   return body ? headsWritten(read(body.from, Number.POSITIVE_INFINITY), (head) => head.join(".") === ownHead) : [];
 };
@@ -123,27 +105,5 @@ export const getFromValueCompletions = (
     }));
 };
 
-export const getFromPropHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
-  const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
-  const name = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
-  if (
-    !name ||
-    !attribute ||
-    !stack.some((node) => STREAM_BODIES.has(node.name)) ||
-    document.read(name.from, name.to) !== "from"
-  ) {
-    return null;
-  }
-  const place = addPropPlace(stack, (from, to) => document.read(from, to));
-  const value =
-    place === "stream-template"
-      ? FROM_PROP_DOCUMENTATION
-      : place === "cast-template"
-        ? notOnCastTemplate("from")
-        : onlyOnStreamTemplate("from");
-  return {
-    contents: { kind: MarkupKind.Markdown, value },
-    range: document.range(attribute.from, attribute.to),
-  };
-};
+export const getFromPropHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null =>
+  streamTemplatePropHover(document, tree, position, "from", FROM_PROP_DOCUMENTATION);

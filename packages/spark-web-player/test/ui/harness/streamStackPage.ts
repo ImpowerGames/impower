@@ -624,7 +624,13 @@ async function readsAfterFire(text: string) {
   return { fires, deferred, moved, reads: count(reads), scrollEventReads: count(scrolling) };
 }
 
+function originHeld(selector: string) {
+  const el = document.querySelector<HTMLElement>(`#game-ui ${selector}`);
+  return el ? ui._originBoxes.has(el) : null;
+}
+
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  originHeld,
   readsAfterFire,
   measureReads,
   across,
