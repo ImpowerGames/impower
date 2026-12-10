@@ -172,12 +172,23 @@ function planChildren(
   view: { current: Table; rolled: Table; fields: FieldSources },
   plan: Plan,
 ): string | undefined {
-  const keys = [...new Set([...childrenOf(view.fields, path), ...Object.keys(wanted ?? {})])].filter((key) => !hidden(key));
+  const authored = childrenOf(view.fields, path).filter((key) => !hidden(key));
+  const keys = [...new Set([...authored, ...Object.keys(wanted ?? {})])].filter((key) => !hidden(key));
+  const start = plan.operations.length;
   for (const key of keys) {
     const refused = planPath(join(path, key), wanted?.[key], view, plan);
     if (refused) return refused;
   }
-  return undefined;
+  if (!path) return undefined;
+  const added = plan.operations.slice(start);
+  const resetAt = (key: string) => added.findIndex((op) => op.kind === "reset" && op.path.join(".") === join(path, key));
+  if (!authored.length || !added.some((op) => op.kind !== "reset") || !authored.every((key) => resetAt(key) >= 0)) return undefined;
+  const kept = authored.find((key) => view.fields[join(path, key)]?.kind === "literal") ?? authored[0]!;
+  const keptPath = join(path, kept);
+  plan.operations.splice(start + resetAt(kept), 1);
+  delete plan.values[keptPath];
+  const rolledValue = valueAt(view.rolled, keptPath);
+  return rolledValue === undefined ? undefined : planPath(keptPath, rolledValue, view, plan);
 }
 
 export function rollChange(

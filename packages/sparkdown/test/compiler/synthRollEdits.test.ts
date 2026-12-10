@@ -76,6 +76,51 @@ end
     });
   });
 
+  it("separates several fields added to a multiline table whose last field has no comma", () => {
+    const source = `define coin as synth with
+  envelope = {
+    offset = 0.1 -- keep
+  }
+end
+`;
+    expect(edit(source, 0, [
+      { kind: "set", path: ["envelope", "offset"], value: 0.2 },
+      { kind: "set", path: ["envelope", "attack"], value: 0.001 },
+      { kind: "set", path: ["envelope", "decay"], value: 0.016 },
+    ])).toMatchObject({
+      text: `define coin as synth with
+  envelope = {
+    offset = 0.2, -- keep
+    attack = 0.001,
+    decay = 0.016
+  }
+end
+`,
+    });
+  });
+
+  it("lays out point records added to a written multiline table one record per line", () => {
+    const source = `define coin as synth with
+  envelope = {
+    attack = 0.01
+  }
+end
+`;
+    expect(edit(source, 0, [{ kind: "set", path: ["envelope", "points"], value: points }])).toMatchObject({
+      text: `define coin as synth with
+  envelope = {
+    attack = 0.01,
+    points = {
+      { time = 0, level = 1 },
+      { time = 0.046, level = 0.91 },
+      { time = 0.069, level = 0 }
+    }
+  }
+end
+`,
+    });
+  });
+
   it("replaces a written point list with records of a different length, keeping its layout", () => {
     const source = `define coin as synth with
   envelope = {

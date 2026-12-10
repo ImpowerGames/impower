@@ -73,6 +73,7 @@ interface Change {
   from: number;
   to: number;
   insert: string;
+  join?: string;
 }
 
 const offsetOf = (document: SparkdownDocument, position: { line: number; column: number }) =>
@@ -232,12 +233,12 @@ const isRecord = (value: FieldSetValue): value is { readonly [key: string]: Fiel
   typeof value === "object" && !isList(value);
 
 function holdsRecords(value: FieldSetValue): boolean {
-  if (isList(value)) return value.some(isRecord);
+  if (isList(value)) return value.filter(isRecord).length > 1;
   return isRecord(value) && Object.values(value).some(holdsRecords);
 }
 
 function blockText(value: FieldSetValue, indent: string): string {
-  if (isList(value)) return value.some(isRecord) ? multilineText(value, indent) : writtenText(value);
+  if (isList(value)) return holdsRecords(value) ? multilineText(value, indent) : writtenText(value);
   if (!isRecord(value) || !holdsRecords(value)) return writtenText(value);
   const inner = `${indent}  `;
   const entries = Object.entries(value).map(([key, item]) => `${inner}${keyText(key)} = ${blockText(item, inner)}`);
@@ -332,7 +333,9 @@ function insertEntry(
     return [{ from: end, to: end, insert: `, ${written}` }];
   }
   const at = Math.min(lineEnd(text, afterTrailingComments(text, afterSeparator, close)), close);
-  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}${separator === undefined ? "" : text[separator]}` };
+  const item: Change = separator === undefined
+    ? { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}`, join: "," }
+    : { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}${text[separator]}` };
   return separator === undefined ? [{ from: last.to, to: last.to, insert: "," }, item] : [item];
 }
 
@@ -451,8 +454,11 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<FieldOpera
     const remaining = op.path.slice(depth + 1);
     if (!entry) {
       if (container.list) return `${describe(op.path.slice(0, depth))} has no record ${Number(key) + 1}.`;
-      const value = container.body && remaining.length === 0 && holdsRecords(op.value)
-        ? blockText(op.value, propertyIndent(text, container.body))
+      const last = container.entries[container.entries.length - 1];
+      const blockIndent = container.body ? propertyIndent(text, container.body)
+        : last && text.slice(container.open!, container.close).includes("\n") ? indentAt(text, last.from) : undefined;
+      const value = blockIndent !== undefined && remaining.length === 0 && holdsRecords(op.value)
+        ? blockText(op.value, blockIndent)
         : nestedText(remaining, valueText(op.value, op.step));
       return insertEntry(text, container, key, value);
     }
@@ -582,7 +588,8 @@ export function planDefinitionEdits(
       return { refused: "These changes overlap in the script." };
     }
     if (previous && previous.from === previous.to && change.from === change.to && change.from === previous.from) {
-      previous.insert += change.insert;
+      previous.insert += (previous.join !== undefined && change.join !== undefined ? change.join : "") + change.insert;
+      previous.join = change.join;
       continue;
     }
     merged.push({ ...change });

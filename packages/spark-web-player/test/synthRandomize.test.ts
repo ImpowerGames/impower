@@ -208,6 +208,25 @@ end
   });
 });
 
+describe("rolling into a group whose every written field returns to its inherited value", () => {
+  it.each([
+    ["an inline group with one field", "  pitch = { frequency_ramp = 0.5 }\n", "frequency_ramp = 0"],
+    ["an inline group with two fields", "  pitch = { frequency_ramp = 0.5, frequency_jerk = 0.25 }\n", "frequency_ramp = 0"],
+    ["a multiline group with one field", "  envelope = {\n    offset = 0.1\n  }\n", "offset = 0"],
+  ])("writes the roll for %s, keeping one of its fields", async (_, body, kept) => {
+    const source = `define coin as synth with\n  -- a coin pickup\n${body}end\n`;
+    const harness = setup(story + source);
+    const { written, message, expected } = await roll(harness, typewriter, 7);
+    expect(message).toBeUndefined();
+    expect(written).toBe(true);
+    expect(harness.text()).toContain(kept);
+    expect(harness.text()).toContain("-- a coin pickup");
+    await harness.controller.select({ uri, line: 4 });
+    expect(harness.state()!.target.diagnostic).toBeUndefined();
+    await expectSameSound(harness.state()!.target.synth!, expected);
+  });
+});
+
 describe("the Randomize tab", () => {
   it("rolls the activated family through the editor, silently opens and keeps focus for another roll", async () => {
     const harness = setup(story + plain);
