@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "a call through a function value > that a length metamethod names drops the operand past its parameters"
+  }
+}

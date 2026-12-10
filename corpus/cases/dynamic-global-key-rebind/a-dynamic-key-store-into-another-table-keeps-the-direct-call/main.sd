@@ -1,0 +1,7 @@
+function f() return 7 end
+scene start
+  & local t = {}
+  & local k = 'f'
+  & t[k] = 2
+  f is {f()}.
+end

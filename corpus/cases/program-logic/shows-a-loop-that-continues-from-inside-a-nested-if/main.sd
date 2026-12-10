@@ -1,0 +1,18 @@
+scene start
+  for i = 1, 4 do
+    if i % 2 == 0 then
+      if i > 0 then
+        continue
+      end
+    end
+    Odd {i}.
+  end
+  local k = 0
+  repeat
+    k = k + 1
+    if k == 2 then
+      continue
+    end
+    Repeat {k}.
+  until k >= 3
+end

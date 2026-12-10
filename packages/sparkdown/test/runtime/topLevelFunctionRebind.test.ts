@@ -1,27 +1,34 @@
 import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { ProgramStory } from "../../src/program/ProgramStory";
+import type { RecordingContext } from "../corpus/recordedTests";
 import {
   compileScript,
   MAIN_URI,
   programCompiler,
+  recordedScript,
   storyBeats,
 } from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 
-const outcome = ({ program }: { program: SparkProgram }) => {
+const outcome = ({ program }: { program: SparkProgram }, play: () => PlayedStory) => {
   const diagnostics = Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1)
     .map((d) => d.message);
   expect(program.chunks).toBeDefined();
-  const beats = storyBeats(new ProgramStory(program.chunks!));
+  const beats = storyBeats(play());
   return {
     text: beats.beats.map((b) => b.text).join(""),
     errors: [...diagnostics, ...beats.errors],
   };
 };
 
-const run = (text: string) => outcome(compileScript(text));
+const unrecordedOutcome = (compiled: { program: SparkProgram }) =>
+  outcome(compiled, () => new ProgramStory(compiled.program.chunks!));
+
+const run = (text: string, context: RecordingContext) =>
+  outcome(compileScript(text), () => recordedScript(text, context));
 
 const start = (...lines: string[]) =>
   `scene start\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
@@ -146,12 +153,12 @@ const runAfterEdit = (
       },
     ],
   });
-  return outcome(c.compile());
+  return unrecordedOutcome(c.compile());
 };
 
 describe("rebinding a top-level named function (#1591)", () => {
-  it.each(cases)("%s", (_name, text, expected) => {
-    const result = run(text);
+  it.for(cases)("%s", ([_name, text, expected], context) => {
+    const result = run(text, context);
     expect(result.errors).toEqual([]);
     expect(result.text).toBe(expected);
   });
@@ -171,32 +178,32 @@ describe("rebinding a top-level named function (#1591)", () => {
       runAfterEdit(rebound, "& f = function() return 2 end", "& x = 1"),
     ).toEqual({ text: "f is 7.\n", errors: [] });
   });
-  it("a nested function's write to a captured local keeps the call held to the function's parameters", () => {
+  it("a nested function's write to a captured local keeps the call held to the function's parameters", (context) => {
     const text =
       "function f(x) return x end\nfunction swap()\n  local f = function() return 3 end\n  function h(...)\n    f = function() return 2 end\n  end\n  h()\nend\n" +
       start("& swap()", "f is {f()}.");
-    const { errors } = run(text);
+    const { errors } = run(text, context);
     expect(errors).toHaveLength(1);
     expect(JSON.stringify(errors[0])).toContain("requires 1 argument");
   });
-  it("a same-named function nested elsewhere is no site of the function that writes the local", () => {
+  it("a same-named function nested elsewhere is no site of the function that writes the local", (context) => {
     const text =
       "function f(x) return x end\nfunction swap()\n  local f = function() return 3 end\n  function h(...)\n    f = function() return 2 end\n  end\n  h()\n  function g(...)\n    function h(...) return 0 end\n    h()\n  end\n  g()\nend\n" +
       start("& swap()", "f is {f()}.");
-    const { errors } = run(text);
+    const { errors } = run(text, context);
     expect(errors).toHaveLength(1);
     expect(JSON.stringify(errors[0])).toContain("requires 1 argument");
   });
-  it("a nested function's write to a captured local leaves the function alone", () => {
+  it("a nested function's write to a captured local leaves the function alone", (context) => {
     const text =
       "function f() return 7 end\nfunction swap()\n  local f = function() return 3 end\n  function h(...)\n    f = function() return 2 end\n  end\n  h()\nend\n" +
       start("& swap()", "f is {f()}.");
-    expect(run(text)).toEqual({ text: "f is 7.\n", errors: [] });
+    expect(run(text, context)).toEqual({ text: "f is 7.\n", errors: [] });
   });
   it("an edit that adds the assignment releases the call from the original's parameters", () => {
     const before =
       "function f() return 7 end\n" + start("& x = 1", "f is {f(2)}.");
-    expect(run(before).errors).toHaveLength(1);
+    expect(unrecordedOutcome(compileScript(before)).errors).toHaveLength(1);
     expect(
       runAfterEdit(before, "& x = 1", "& f = function(x) return x end"),
     ).toEqual({ text: "f is 2.\n", errors: [] });

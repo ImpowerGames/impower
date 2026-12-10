@@ -1,0 +1,8 @@
+{
+  "area": "luau-token-classes",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauTokenClasses.test.ts",
+    "test": "closers close blocks and nothing else > #922 an until glued to an operand closes its repeat"
+  }
+}

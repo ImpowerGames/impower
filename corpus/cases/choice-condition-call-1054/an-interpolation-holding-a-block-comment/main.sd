@@ -1,0 +1,6 @@
+scene start
+  choose
+    * if f(#`{--[[ ) ]] 1}`) First
+    * Fallback
+  end
+end

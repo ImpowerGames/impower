@@ -1,0 +1,27 @@
+scene start
+  -> visit("tunnel") ->
+  <- forked("thread")
+  -> visit("divert")
+end
+scene visit(how)
+  Visit by {how}.
+  if how == "tunnel" then
+    ->->
+  end
+  how = "kept"
+  label middle
+  Middle {how}.
+  -> again
+end
+scene again
+  & passes = passes + 1
+  if passes < 2 then
+    -> visit.middle
+  end
+  done
+end
+scene forked(name)
+  Forked by {name}.
+  done
+end
+store passes = 0

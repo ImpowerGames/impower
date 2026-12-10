@@ -1,5 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
+import { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";
 import {
   AstExprCall,
   AstExprConstantBool,
@@ -225,6 +226,25 @@ function writtenText(value: FieldSetValue): string {
   return entries.length ? `{ ${entries.join(", ")} }` : "{}";
 }
 
+const multilineText = (items: readonly FieldSetValue[], indent: string) =>
+  `{\n${items.map((item) => `${indent}  ${writtenText(item)}`).join(",\n")}\n${indent}}`;
+
+const isRecord = (value: FieldSetValue): value is { readonly [key: string]: FieldSetValue } =>
+  typeof value === "object" && !isList(value);
+
+function holdsRecords(value: FieldSetValue): boolean {
+  if (isList(value)) return value.filter(isRecord).length > 1;
+  return isRecord(value) && Object.values(value).some(holdsRecords);
+}
+
+function blockText(value: FieldSetValue, indent: string): string {
+  if (isList(value)) return holdsRecords(value) ? multilineText(value, indent) : writtenText(value);
+  if (!isRecord(value) || !holdsRecords(value)) return writtenText(value);
+  const inner = `${indent}  `;
+  const entries = Object.entries(value).map(([key, item]) => `${inner}${keyText(key)} = ${blockText(item, inner)}`);
+  return `{\n${entries.join(",\n")}\n${indent}}`;
+}
+
 const keyText = (key: string) =>
   isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
 
@@ -232,6 +252,16 @@ const isList = (value: FieldSetValue): value is readonly FieldSetValue[] => Arra
 
 const isContainer = (value: Value): value is Extract<Value, { entries: Entry[] }> =>
   value.kind === "table" || value.kind === "list";
+
+function firstExpression(entries: Entry[]): { path: string[]; entry: Entry } | undefined {
+  for (const entry of entries) {
+    if (entry.value.kind === "expression") return { path: [entry.key], entry };
+    if (!isContainer(entry.value)) continue;
+    const nested = firstExpression(entry.value.entries);
+    if (nested) return { path: [entry.key, ...nested.path], entry: nested.entry };
+  }
+  return undefined;
+}
 
 const calculated = (document: SparkdownDocument, path: readonly string[], entry: Entry) =>
   `${describe(path)} is calculated on line ${document.positionAt(entry.valueFrom).line + 1}. Edit it in the script.`;
@@ -422,10 +452,29 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<FieldOpera
     const remaining = op.path.slice(depth + 1);
     if (!entry) {
       if (container.list) return `${describe(op.path.slice(0, depth))} has no record ${Number(key) + 1}.`;
-      const value = nestedText(remaining, valueText(op.value, op.step));
+      const last = container.entries[container.entries.length - 1];
+      const blockIndent = container.body ? propertyIndent(text, container.body)
+        : last && text.slice(container.open!, container.close).includes("\n") ? indentAt(text, last.from) : undefined;
+      const value = blockIndent !== undefined && remaining.length === 0 && holdsRecords(op.value)
+        ? blockText(op.value, blockIndent)
+        : nestedText(remaining, valueText(op.value, op.step));
       return insertEntry(text, container, key, value);
     }
     if (remaining.length === 0) {
+      if (isList(op.value) && isContainer(entry.value) && (entry.value.kind === "list" || !entry.value.entries.length)) {
+        const expression = firstExpression(entry.value.entries);
+        if (expression) return calculated(document, [...op.path, ...expression.path], expression.entry);
+        const current = document.read(entry.valueFrom, entry.valueTo);
+        const indent = indentAt(text, entry.from);
+        const notes = commentsIn(text, entry.value.open + 1, entry.value.close).map(({ from, to }) => `${indent}  ${text.slice(from, to)}`);
+        const items = op.value;
+        const insert = notes.length
+          ? `{\n${[...items.map((item, index) => `${indent}  ${writtenText(item)}${index < items.length - 1 ? "," : ""}`), ...notes].join("\n")}\n${indent}}`
+          : current.includes("\n") && items.length
+          ? multilineText(items, indent)
+          : writtenText(items);
+        return insert === current ? [] : [{ from: entry.valueFrom, to: entry.valueTo, insert }];
+      }
       if (entry.value.kind !== "literal") return calculated(document, op.path, entry);
       const insert = valueText(op.value, op.step, entry.value.text);
       if (insert === entry.value.text) return [];
@@ -494,30 +543,20 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   return siblings.flatMap((entry, index) => (entry.key === key ? removeEntry(text, siblings, index, scope) : []));
 }
 
-export function planDefinitionEdits(
-  document: SparkdownDocument,
-  define: SyntaxNode,
-  operations: readonly FieldOperation[],
-  noun: string,
-): DefinitionEditResult {
+
+function planOne(document: SparkdownDocument, define: SyntaxNode, op: FieldOperation, noun: string): Change[] | string {
   const body = readBody(document, define);
-  const changes: Change[] = [];
-  for (const op of operations) {
-    const planned = op.kind === "set" ? planSet(document, body, op)
-      : op.kind === "insert" ? planInsert(document, body, op, noun)
-      : planReset(document, body, op.path);
-    if (typeof planned === "string") return { refused: planned };
-    for (const change of Array.isArray(planned) ? planned : [planned]) {
-      if (change.from === change.to && !change.insert) continue;
-      changes.push(change);
-    }
-  }
-  changes.sort((a, b) => a.from - b.from || a.to - b.to);
-  const unique = changes.filter((change, index) => changes.findIndex((other) =>
-    other.from === change.from && other.to === change.to && other.insert === change.insert) === index);
+  const planned = op.kind === "set" ? planSet(document, body, op)
+    : op.kind === "insert" ? planInsert(document, body, op, noun)
+    : planReset(document, body, op.path);
+  if (typeof planned === "string") return planned;
+  const changes = (Array.isArray(planned) ? planned : [planned])
+    .filter((change) => change.from !== change.to || change.insert)
+    .sort((a, b) => a.from - b.from || a.to - b.to);
   const merged: Change[] = [];
-  for (const change of unique) {
+  for (const change of changes) {
     const previous = merged[merged.length - 1];
+    if (previous && previous.from === change.from && previous.to === change.to && previous.insert === change.insert) continue;
     if (previous && previous.from === previous.to && change.from === previous.from && change.to > change.from) {
       previous.to = change.to;
       previous.insert += change.insert;
@@ -529,7 +568,7 @@ export function planDefinitionEdits(
     }
     if (previous && change.from < previous.to) {
       if (change.to <= previous.to && !change.insert) continue;
-      return { refused: "These changes overlap in the script." };
+      return "These changes overlap in the script.";
     }
     if (previous && previous.from === previous.to && change.from === change.to && change.from === previous.from) {
       previous.insert += change.insert;
@@ -537,7 +576,106 @@ export function planDefinitionEdits(
     }
     merged.push({ ...change });
   }
-  return {
-    edits: merged.map((change) => ({ range: document.range(change.from, change.to), newText: change.insert })),
-  };
+  return merged;
+}
+
+const applyChanges = (text: string, changes: readonly Change[]) =>
+  [...changes].reverse().reduce((out, { from, to, insert }) => out.slice(0, from) + insert + out.slice(to), text);
+
+const SCRATCH_URI = "scratch:///definition.sd";
+
+let scratch: { registry: SparkdownDocumentRegistry; version: number } | undefined;
+
+function scratchDefine(text: string) {
+  scratch ??= { registry: new SparkdownDocumentRegistry(), version: 0 };
+  const { registry } = scratch;
+  scratch.version += 1;
+  registry.set({ textDocument: { uri: SCRATCH_URI, text, version: scratch.version, languageId: "sparkdown" } });
+  const document = registry.get(SCRATCH_URI);
+  const tree = registry.tree(SCRATCH_URI);
+  const define = document && tree ? defineNodeAt(tree, document, 0) : undefined;
+  return document && define ? { document, define } : undefined;
+}
+
+const linesOf = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+
+function lineHunks(before: string, after: string): Change[] {
+  const all = linesOf(before);
+  const next = linesOf(after);
+  let head = 0;
+  while (head < all.length && head < next.length && all[head] === next[head]) head += 1;
+  let tail = 0;
+  while (tail < all.length - head && tail < next.length - head && all[all.length - 1 - tail] === next[next.length - 1 - tail]) tail += 1;
+  const skipped = all.slice(0, head).join("").length;
+  const a = all.slice(head, all.length - tail);
+  const b = next.slice(head, next.length - tail);
+  const common: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      common[i]![j] = a[i] === b[j] ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+    }
+  }
+  const hunks: Change[] = [];
+  let offset = skipped;
+  let open: Change | undefined;
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      open = undefined;
+      offset += a[i]!.length;
+      i += 1;
+      j += 1;
+      continue;
+    }
+    if (!open) {
+      open = { from: offset, to: offset, insert: "" };
+      hunks.push(open);
+    }
+    if (j < b.length && (i >= a.length || common[i]![j + 1]! >= common[i + 1]![j]!)) {
+      open.insert += b[j]!;
+      j += 1;
+    } else {
+      offset += a[i]!.length;
+      open.to = offset;
+      i += 1;
+    }
+  }
+  return hunks.map((hunk) => {
+    const removed = before.slice(hunk.from, hunk.to);
+    let head = 0;
+    while (head < removed.length && head < hunk.insert.length && removed[head] === hunk.insert[head]) head += 1;
+    let tail = 0;
+    while (tail < removed.length - head && tail < hunk.insert.length - head &&
+      removed[removed.length - 1 - tail] === hunk.insert[hunk.insert.length - 1 - tail]) tail += 1;
+    return { from: hunk.from + head, to: hunk.to - tail, insert: hunk.insert.slice(head, hunk.insert.length - tail) };
+  });
+}
+
+export function planDefinitionEdits(
+  document: SparkdownDocument,
+  define: SyntaxNode,
+  operations: readonly FieldOperation[],
+  noun: string,
+): DefinitionEditResult {
+  const toEdits = (changes: readonly Change[], base = 0) =>
+    ({ edits: changes.map((change) => ({ range: document.range(base + change.from, base + change.to), newText: change.insert })) });
+  if (operations.length < 2) {
+    const planned = operations[0] ? planOne(document, define, operations[0], noun) : [];
+    return typeof planned === "string" ? { refused: planned } : toEdits(planned);
+  }
+  const start = lineStart(document.getText(), define.from);
+  const before = document.read(start, define.to);
+  let text = before;
+  for (const op of operations) {
+    const step = scratchDefine(text);
+    if (!step) return { refused: `These changes cannot be written to this ${noun} together.` };
+    const changes = planOne(step.document, step.define, op, noun);
+    if (typeof changes === "string") {
+      const original = planOne(document, define, op, noun);
+      return { refused: typeof original === "string" ? original : changes };
+    }
+    text = applyChanges(text, changes);
+  }
+  return toEdits(lineHunks(before, text), start);
 }

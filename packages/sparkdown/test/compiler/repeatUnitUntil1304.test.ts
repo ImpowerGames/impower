@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { sparkdownUnits } from "../../src/compiler/typecheck/LuauDocumentChecker";
 import { AstExprBinary, AstExprLocal, AstStatRepeat, visitAst } from "../../src/compiler/typecheck/Ast";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const URI = "inmemory:///main.sd";
 
@@ -36,11 +36,11 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
     expect(condition.right).toMatchObject({ kind: "ExprConstantNumber", value: 3 });
   });
 
-  test.each([
+  test.for([
     "store n = 0\nscene start\n  repeat n = n + 1 until n > 3\n  Count {n}.\nend",
     "store n = 0\nscene start\n  repeat\n    n = n + 1\n  until n > 3\n  Count {n}.\nend",
-  ])("preserves completed loop output: %s", (text) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(text);
+  ])("preserves completed loop output: %s", (text, context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
     expect(errorMessages).toEqual([]);
     expect(story.ContinueMaximally().trim()).toBe("Count 4.");
   });

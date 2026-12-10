@@ -1,0 +1,5 @@
+scene start
+  cycle | A.
+  | B. end
+  After.
+end

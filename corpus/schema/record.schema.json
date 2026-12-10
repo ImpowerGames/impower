@@ -10,6 +10,7 @@
         "createVm",
         "setProgram",
         "reset",
+        "reseed",
         "start",
         "run",
         "choose",
@@ -36,6 +37,7 @@
     { "if": { "properties": { "op": { "const": "createVm" } } }, "then": { "$ref": "#/$defs/createVm" } },
     { "if": { "properties": { "op": { "const": "setProgram" } } }, "then": { "$ref": "#/$defs/setProgram" } },
     { "if": { "properties": { "op": { "const": "reset" } } }, "then": { "$ref": "#/$defs/reset" } },
+    { "if": { "properties": { "op": { "const": "reseed" } } }, "then": { "$ref": "#/$defs/reseed" } },
     { "if": { "properties": { "op": { "const": "start" } } }, "then": { "$ref": "#/$defs/start" } },
     { "if": { "properties": { "op": { "const": "run" } } }, "then": { "$ref": "#/$defs/run" } },
     { "if": { "properties": { "op": { "const": "choose" } } }, "then": { "$ref": "#/$defs/choose" } },
@@ -397,6 +399,20 @@
       "required": ["diagnostics"],
       "additionalProperties": false,
       "properties": { "op": true, "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" } }
+    },
+    "reseed": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["touched", "drawn"] } }
+            }
+          }
+        }
+      ]
     },
     "start": {
       "oneOf": [

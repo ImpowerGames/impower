@@ -2,6 +2,7 @@ import type {
   ChooseFailure,
   Ending,
   GlobalFailure,
+  ReseedFailure,
   RestoreFailure,
   SaveFailure,
   SaveReadFailure,
@@ -98,6 +99,7 @@ export type Step =
   | { readonly op: "createVm"; readonly options?: VmOptions }
   | { readonly op: "setProgram"; readonly edit: string }
   | { readonly op: "reset"; readonly seed?: number }
+  | { readonly op: "reseed"; readonly seed: number }
   | { readonly op: "start"; readonly target: StartTargetStep; readonly preset?: StartPresetStep }
   | { readonly op: "run"; readonly options?: RunStepOptions }
   | { readonly op: "choose"; readonly index: number }
@@ -254,6 +256,8 @@ export type StepRecord =
       readonly diagnostics: readonly DeclarationDiagnosticRecord[];
     }
   | { readonly op: "reset"; readonly diagnostics: readonly DeclarationDiagnosticRecord[] }
+  | { readonly op: "reseed"; readonly ok: true }
+  | Declined<"reseed", ReseedFailure>
   | { readonly op: "start"; readonly ok: true }
   | {
       readonly op: "start";
@@ -323,7 +327,7 @@ export const caseIdOf = (corpusCase: Pick<CorpusCase, "area" | "name">): string 
 
 export interface UnrecordedTest {
   readonly file: string;
-  readonly test: string;
+  readonly test?: string;
   readonly reason: string;
   readonly fate: string;
 }

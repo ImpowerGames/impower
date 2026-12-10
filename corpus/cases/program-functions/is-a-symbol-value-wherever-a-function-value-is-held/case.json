@@ -1,0 +1,8 @@
+{
+  "area": "program-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFunctions.test.ts",
+    "test": "a function value > is a symbol value wherever a function value is held"
+  }
+}

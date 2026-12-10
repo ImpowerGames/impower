@@ -12,6 +12,7 @@ import {
 } from "vscode-languageserver";
 import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
 import { ADD_PROP_DOCUMENTATION, type AddPropPlace } from "./addPropHelp";
+import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
 import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
 import { STYLE_IMAGE_DOCUMENTATION } from "./styleImageHelp";
 
@@ -38,6 +39,7 @@ const VARIANTS_GUIDE =
 const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; streamTemplate?: true }[] = [
   { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
   { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
+  { name: "from", documentation: FROM_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
   {
     name: "variant",
     documentation: [

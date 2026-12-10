@@ -1,0 +1,30 @@
+store shared = 0
+store looped = ""
+scene start
+  shared = sharedCount()
+  looped = eachPass()
+  Shared {shared}, looped {looped}.
+  done
+end
+
+function make()
+  local n = 0
+  local inc = function() n = n + 1 end
+  local get = function() return n end
+  return inc, get
+end
+
+function sharedCount()
+  local inc, get = make()
+  inc()
+  inc()
+  return get()
+end
+
+function eachPass()
+  local fns = {}
+  for i = 1, 3 do
+    fns[i] = function() return i end
+  end
+  return fns[1]() .. fns[2]() .. fns[3]()
+end

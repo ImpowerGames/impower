@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  if false then
+    local _m = require(1)
+  end
+  return 1
+end

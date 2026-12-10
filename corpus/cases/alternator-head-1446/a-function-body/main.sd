@@ -1,0 +1,7 @@
+function f()
+  return cycle x | 'a' | 'b' end
+end
+
+scene start
+  Value {f()}.
+end

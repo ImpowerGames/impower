@@ -58,20 +58,11 @@ VS Code tells extensions which suggestion is highlighted through its inline sugg
 
 ## Inspecting a synth in Game Preview
 
-With Game Preview open, stopped and following the cursor, move the caret into a
-`define … as synth` block to see its wave, volume and pitch graphs and its
-parameters. Use **Sparkdown:
-Edit Synth** from the Command Palette to open the inspector explicitly. Press
-**Play** in the inspector to audition the sound, or hold it to hear the sound
-repeat at dialogue pace. Press the keys in
-the Pitch group to try other notes. Use the preview's **Audio** menu
-to set beat audio and inspector audio independently. Drag a slider in the
-inspector to change a value; releasing writes one edit and plays it once. Put
-the caret on a synth value and run **Sparkdown: Increase Value** or
-**Sparkdown: Decrease Value** to change it by one step; bind them in Keyboard
-Shortcuts to nudge from the keyboard.
-[Previewing a Line](../packages/sparkdown/docs/guide/PreviewingALine.md#inspecting-and-auditioning-a-synth)
-describes how to move between the script and inspector.
+With Game Preview open, stopped and following the cursor, move the caret into a `define … as synth` block to see its wave, volume and pitch graphs and its parameters. Use **Sparkdown: Edit Synth** from the Command Palette to open the inspector explicitly. Press **Play** in the inspector to audition the sound, or hold it to hear the sound repeat at dialogue pace. Press the keys in the Pitch group to try other notes. Use the preview's **Audio** menu to set beat audio and inspector audio independently. Drag a slider in the inspector to change a value; releasing writes one edit and plays it once. Put the caret on a synth value and run **Sparkdown: Increase Value** or **Sparkdown: Decrease Value** to change it by one step; bind them in Keyboard Shortcuts to nudge from the keyboard.
+
+Select **Randomize** in the inspector and press a preset family such as Coin, Jump, Clack or Typewriter to write a new variation into the definition as one edit. It plays once when inspector audio is on, and is written either way. Press the family again to roll again. **Edit > Undo** and **Edit > Redo** in the script step through rolls and value changes in order, without playing anything; press **Play** to hear the current sound. The inspector's tabs and buttons use the workbench theme, including high contrast.
+
+[Previewing a Line](../packages/sparkdown/docs/guide/PreviewingALine.md#inspecting-and-auditioning-a-synth) describes how to move between the script and inspector.
 
 # Extension Settings
 

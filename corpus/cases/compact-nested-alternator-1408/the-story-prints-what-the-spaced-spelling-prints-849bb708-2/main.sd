@@ -1,0 +1,3 @@
+scene start
+  Value {cycle match("x") | x = "a" end |"b" end}.
+end

@@ -16,8 +16,10 @@ import {
   MAIN_URI,
   programCompiler,
   programSession,
+  recordedScript,
   rootChunks,
   storyRun,
+  type RecordingContext,
 } from "./programHarness";
 
 const FIXTURES = join(__dirname, "..", "runtime", "fixtures");
@@ -43,12 +45,12 @@ const silence = <T>(run: () => T): T => {
   }
 };
 
-const runOf = (text: string, picks: number[] = []) =>
+const runOf = (text: string, context: RecordingContext, picks: number[] = []) =>
   silence(() => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
     injectDraws();
-    const actual = storyRun(new ProgramStory(program.chunks!), picks);
+    const actual = storyRun(recordedScript(text, context), picks);
     return { actual, root: program.chunks! };
   });
 
@@ -92,9 +94,9 @@ describe("the fixtures that fell back for a flow's parameters", () => {
     ["diverts/tunnel-onwards-with-param-default-choice.sd", ["8"]],
     ["multiflow/multi-flow-save-load-threads.sd", ["Default line 1", "Default line 2"]],
   ] as const) {
-    it(`runs ${fixture} from its chunks`, () => {
+    it(`runs ${fixture} from its chunks`, (context) => {
       const text = readFileSync(join(FIXTURES, fixture), "utf8");
-      const { actual } = runOf(text);
+      const { actual } = runOf(text, context);
       expect(actual.menus).toEqual([]);
       expect(actual.errors).toEqual([]);
       expect(texts(actual)).toEqual(shown);
@@ -103,12 +105,12 @@ describe("the fixtures that fell back for a flow's parameters", () => {
 });
 
 describe("a dotted target's arguments (#1642)", () => {
-  it("runs diverts/dotted-divert-targets-with-arguments.sd from its chunks", () => {
+  it("runs diverts/dotted-divert-targets-with-arguments.sd from its chunks", (context) => {
     const text = readFileSync(
       join(FIXTURES, "diverts/dotted-divert-targets-with-arguments.sd"),
       "utf8",
     );
-    const { actual } = runOf(text);
+    const { actual } = runOf(text, context);
     expect(texts(actual)).toEqual([
       "Inner 1.",
       "Visit 2 t.",
@@ -121,7 +123,7 @@ describe("a dotted target's arguments (#1642)", () => {
 });
 
 describe("a flow's parameters on the program engine", () => {
-  it("binds them for a divert, a tunnel and a thread to the flow, and not for a jump into its middle", () => {
+  it("binds them for a divert, a tunnel and a thread to the flow, and not for a jump into its middle", (context) => {
     const { actual } = runOf(
       [
         "scene start",
@@ -153,6 +155,7 @@ describe("a flow's parameters on the program engine", () => {
         "store passes = 0",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual([
       "Visit by tunnel.",
@@ -163,7 +166,7 @@ describe("a flow's parameters on the program engine", () => {
     ]);
   });
 
-  it("binds a branch's parameters, and a scene's that a branch it diverts to reads", () => {
+  it("binds a branch's parameters, and a scene's that a branch it diverts to reads", (context) => {
     const { actual } = runOf(
       [
         "scene start",
@@ -182,11 +185,12 @@ describe("a flow's parameters on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Inner 1.", "Second 2 b."]);
   });
 
-  it("packs a variadic flow's arguments, padding a missing parameter with nil", () => {
+  it("packs a variadic flow's arguments, padding a missing parameter with nil", (context) => {
     const { actual } = runOf(
       [
         "scene start",
@@ -206,11 +210,12 @@ describe("a flow's parameters on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Many 1 2.", "None nil 0.", "None nil 0."]);
   });
 
-  it("passes an onward return's arguments to the flow it goes on to", () => {
+  it("passes an onward return's arguments to the flow it goes on to", (context) => {
     const { actual } = runOf(
       [
         "scene start",
@@ -226,13 +231,14 @@ describe("a flow's parameters on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["In the tunnel.", "After by onward 2."]);
   });
 });
 
 describe("an onward return to a variable target", () => {
-  it("passes its arguments to the flow the variable holds", () => {
+  it("passes its arguments to the flow the variable holds", (context) => {
     const text = [
       "store goal = -> after",
       "scene start",
@@ -250,7 +256,7 @@ describe("an onward return to a variable target", () => {
     ].join("\n");
     const { program } = silence(() => compileScript(text));
     expect(program.chunks).toBeDefined();
-    const run = silence(() => storyRun(new ProgramStory(program.chunks!), []));
+    const run = silence(() => storyRun(recordedScript(text, context), []));
     expect(texts(run)).toEqual(["In the tunnel.", "After by onward."]);
     expect(run.errors).toEqual([]);
   });
@@ -271,14 +277,14 @@ describe("a host entering a scene that takes parameters", () => {
     "",
   ].join("\n");
 
-  it("passes ChoosePathString's arguments for the scene to bind", () => {
+  it("passes ChoosePathString's arguments for the scene to bind", (context) => {
     const run = (story: { ChoosePathString(p: string, r?: boolean, a?: any[]): void; Continue(): string | null }) => {
       story.ChoosePathString("pair", true, [1, 2]);
       return story.Continue();
     };
     const { program } = silence(() => compileScript(text));
     expect(program.chunks).toBeDefined();
-    const actual = silence(() => run(new ProgramStory(program.chunks!)));
+    const actual = silence(() => run(recordedScript(text, context)));
     expect(actual).toBe("Pair 1 2.\n");
   });
 

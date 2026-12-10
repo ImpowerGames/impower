@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { recordedScript } from "./programHarness";
 
 function compile(uri: string, text: string, others: Record<string, string> = {}) {
   const compiler = testCompiler();
@@ -42,9 +43,8 @@ describe("a program has no root flow (I-1752)", () => {
     expect(root.flowNamed("")).toBeUndefined();
   });
 
-  it("starts the story in start", () => {
-    const { program } = compile("inmemory:///main.sd", "scene start\n  Hello.\n  done\nend\n");
-    const story = testStory(program.chunks);
+  it("starts the story in start", (context) => {
+    const story = recordedScript("scene start\n  Hello.\n  done\nend\n", context);
     expect(story.Continue()?.trim()).toBe("Hello.");
     expect(story.ContinueMaximally()).toBe("");
   });
@@ -161,14 +161,12 @@ describe("a program compiled from a .luau file runs nothing (I-1752)", () => {
     });
   });
 
-  it("still runs a .luau file a run line loads", () => {
-    const { program, errors } = compile(
-      "inmemory:///main.sd",
-      'run "helper"\n\nscene start\n  Value {count}.\n  done\nend\n',
-      { "inmemory:///helper.luau": "count = 7\nif true then\n  count = count + 1\nend\n" },
-    );
+  it("still runs a .luau file a run line loads", (context) => {
+    const main = 'run "helper"\n\nscene start\n  Value {count}.\n  done\nend\n';
+    const helper = "count = 7\nif true then\n  count = count + 1\nend\n";
+    const { errors } = compile("inmemory:///main.sd", main, { "inmemory:///helper.luau": helper });
     expect(errors).toEqual([]);
-    const story = testStory(program.chunks);
+    const story = recordedScript({ "inmemory:///main.sd": main, "inmemory:///helper.luau": helper }, context);
     expect(story.Continue()?.trim()).toBe("Value 8.");
   });
 });

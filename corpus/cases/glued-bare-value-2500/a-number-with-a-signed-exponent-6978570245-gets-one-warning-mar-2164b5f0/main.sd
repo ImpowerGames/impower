@@ -1,0 +1,7 @@
+store n = 2
+store mood = "happy"
+store player = { mood = "happy" }
+
+scene start
+  Power .. plural 1e+3|one=apple|other=apples .. here.
+end

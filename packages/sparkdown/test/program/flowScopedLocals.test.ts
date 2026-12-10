@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats, type RecordingContext } from "./programHarness";
+import type { PlayedStory } from "./storyRun";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -21,17 +22,20 @@ const rootOf = (lines: string[]): ProgramRoot =>
     return program.chunks!;
   });
 
-const shown = (story: ProgramStory) => {
+const shown = (story: PlayedStory) => {
   const { beats, errors } = quiet(() => storyBeats(story));
   return { texts: beats.map((b) => b.text.trim()), errors };
 };
 
-const run = (lines: string[]) => shown(new ProgramStory(rootOf(lines)));
+const run = (lines: string[], context: RecordingContext) => {
+  rootOf(lines);
+  return shown(recordedScript([...lines, ""].join("\n"), context));
+};
 
 const got = (...texts: string[]) => ({ texts, errors: [] });
 
 describe("a scene's local", () => {
-  test("is nil in another scene", () => {
+  test("is nil in another scene", (context) => {
     expect(
       run([
         "scene start",
@@ -42,11 +46,11 @@ describe("a scene's local", () => {
         "scene T",
         "  In T {tostring(a)}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In S 1.", "In T nil."));
   });
 
-  test("is nil when a divert enters the scene again", () => {
+  test("is nil when a divert enters the scene again", (context) => {
     expect(
       run([
         "store passes = 0",
@@ -61,11 +65,11 @@ describe("a scene's local", () => {
         "    -> S",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Seen nil.", "Seen nil."));
   });
 
-  test("keeps its value across a jump to a label of the scene", () => {
+  test("keeps its value across a jump to a label of the scene", (context) => {
     expect(
       run([
         "scene start",
@@ -77,11 +81,11 @@ describe("a scene's local", () => {
         "  end",
         "  Counted {a}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Counted 3."));
   });
 
-  test("is nil in a branch of the scene a divert from another scene enters", () => {
+  test("is nil in a branch of the scene a divert from another scene enters", (context) => {
     expect(
       run([
         "scene S",
@@ -94,11 +98,11 @@ describe("a scene's local", () => {
         "  local a = 2",
         "  -> S.B",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In B nil."));
   });
 
-  test("is read in a branch of the scene a divert from the scene enters", () => {
+  test("is read in a branch of the scene a divert from the scene enters", (context) => {
     expect(
       run([
         "scene start",
@@ -108,7 +112,7 @@ describe("a scene's local", () => {
         "    In B {tostring(a)}.",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In B 1."));
   });
 });
@@ -127,23 +131,23 @@ describe("a branch its own scene enters", () => {
     "end",
   ];
 
-  test("reads the scene's parameter after a divert on the scene's first line", () => {
-    expect(run(visit(["  -> visit.inner"], "done"))).toEqual(got("Inner 3."));
+  test("reads the scene's parameter after a divert on the scene's first line", (context) => {
+    expect(run(visit(["  -> visit.inner"], "done"), context)).toEqual(got("Inner 3."));
   });
 
-  test("reads the scene's parameter after a divert that follows a line", () => {
-    expect(run(visit(["  Body {n}.", "  -> visit.inner"], "done"))).toEqual(
+  test("reads the scene's parameter after a divert that follows a line", (context) => {
+    expect(run(visit(["  Body {n}.", "  -> visit.inner"], "done"), context)).toEqual(
       got("Body 3.", "Inner 3."),
     );
   });
 
-  test("reads the scene's parameter after a tunnel, and returns to the scene", () => {
+  test("reads the scene's parameter after a tunnel, and returns to the scene", (context) => {
     expect(
-      run(visit(["  Body {n}.", "  -> visit.inner ->", "  Back {n}.", "  done"], "->->")),
+      run(visit(["  Body {n}.", "  -> visit.inner ->", "  Back {n}.", "  done"], "->->"), context),
     ).toEqual(got("Body 3.", "Inner 3.", "Back 3."));
   });
 
-  test("reads the scene's local after a divert from inside a block", () => {
+  test("reads the scene's local after a divert from inside a block", (context) => {
     expect(
       run([
         "scene start",
@@ -156,11 +160,11 @@ describe("a branch its own scene enters", () => {
         "    In B {tostring(a)} {tostring(b)}.",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In B 7 nil."));
   });
 
-  test("writes the scene's local through a tunnel", () => {
+  test("writes the scene's local through a tunnel", (context) => {
     expect(
       run([
         "scene start",
@@ -174,11 +178,11 @@ describe("a branch its own scene enters", () => {
         "    ->->",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In B 2.", "After 2."));
   });
 
-  test("reads the scene's parameter, not the branch it left, after a divert from a sibling branch", () => {
+  test("reads the scene's parameter, not the branch it left, after a divert from a sibling branch", (context) => {
     expect(
       run([
         "scene start",
@@ -194,11 +198,11 @@ describe("a branch its own scene enters", () => {
         "    In C {tostring(x)} {tostring(y)}.",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In C 4 nil."));
   });
 
-  test("reads nil for the scene's parameter after a tunnel from another scene", () => {
+  test("reads nil for the scene's parameter after a tunnel from another scene", (context) => {
     expect(
       run([
         "scene start",
@@ -216,7 +220,7 @@ describe("a branch its own scene enters", () => {
         "  -> S.B ->",
         "  ->->",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("In B nil."));
   });
 });
@@ -232,15 +236,15 @@ describe("a scene a host evaluates", () => {
 });
 
 describe("a branch the scene diverts to before any line of its own", () => {
-  test("reads the scene's parameter, a local of the scene's scope", () => {
+  test("reads the scene's parameter, a local of the scene's scope", (context) => {
     expect(
-      run(["scene start", "  -> S(5)", "end", "scene S(x)", "  -> B", "  branch B", "    In B {tostring(x)}.", "  end", "end"]),
+      run(["scene start", "  -> S(5)", "end", "scene S(x)", "  -> B", "  branch B", "    In B {tostring(x)}.", "  end", "end"], context),
     ).toEqual(got("In B 5."));
   });
 });
 
 describe("a closure written in the scene", () => {
-  test("reads and writes the scene's local", () => {
+  test("reads and writes the scene's local", (context) => {
     expect(
       run([
         "scene start",
@@ -250,11 +254,11 @@ describe("a closure written in the scene", () => {
         "  & set(7)",
         "  Got {get()} {a}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Got 7 7."));
   });
 
-  test("written as a local function reads and writes the scene's local", () => {
+  test("written as a local function reads and writes the scene's local", (context) => {
     expect(
       run([
         "scene start",
@@ -265,11 +269,11 @@ describe("a closure written in the scene", () => {
         "  end",
         "  Got {bump()} {bump()} {a}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Got 2 3 3."));
   });
 
-  test("reads a scene's local named like a scene, not that scene's visit count", () => {
+  test("reads a scene's local named like a scene, not that scene's visit count", (context) => {
     expect(
       run([
         "scene start",
@@ -281,11 +285,11 @@ describe("a closure written in the scene", () => {
         "scene T",
         "  Visited.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Got 5 5 5."));
   });
 
-  test("calls an attributed local function of the scene named like a stdlib namespace", () => {
+  test("calls an attributed local function of the scene named like a stdlib namespace", (context) => {
     expect(
       run([
         "scene start",
@@ -293,11 +297,11 @@ describe("a closure written in the scene", () => {
         "  local f = function() return math() end",
         "  Got {f()} {math()}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Got 7 7."));
   });
 
-  test("keeps the local it captured after the flow diverts away", () => {
+  test("keeps the local it captured after the flow diverts away", (context) => {
     expect(
       run([
         "store keep = nil",
@@ -310,13 +314,13 @@ describe("a closure written in the scene", () => {
         "  local a = 9",
         "  Kept {keep()} {a}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Kept 4 9."));
   });
 });
 
 describe("a function and a define's method written at the top level", () => {
-  test("read the global of a name a scene declares a local of", () => {
+  test("read the global of a name a scene declares a local of", (context) => {
     expect(
       run([
         "function get()",
@@ -331,13 +335,13 @@ describe("a function and a define's method written at the top level", () => {
         "  local a = 1",
         "  Got {get()} {thing.read()} {a}.",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Got nil nil 1."));
   });
 });
 
 describe("a tunnel and a thread", () => {
-  test("a tunnel returned from leaves the scene's locals as they were", () => {
+  test("a tunnel returned from leaves the scene's locals as they were", (context) => {
     expect(
       run([
         "scene start",
@@ -351,11 +355,11 @@ describe("a tunnel and a thread", () => {
         "  In T {a}.",
         "  ->->",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Before nil.", "In T 2.", "After 1."));
   });
 
-  test("a thread does not see the spawning scene's locals", () => {
+  test("a thread does not see the spawning scene's locals", (context) => {
     expect(
       run([
         "scene start",
@@ -367,11 +371,11 @@ describe("a tunnel and a thread", () => {
         "  Thread {tostring(a)}.",
         "  done",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Thread nil.", "After 1."));
   });
 
-  test("a thread into a branch of the spawning scene does not see the scene's locals", () => {
+  test("a thread into a branch of the spawning scene does not see the scene's locals", (context) => {
     expect(
       run([
         "scene start",
@@ -384,11 +388,11 @@ describe("a tunnel and a thread", () => {
         "    done",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("B nil.", "Back 3."));
   });
 
-  test("a divert after a thread to a label of the same flow keeps the scene's scope", () => {
+  test("a divert after a thread to a label of the same flow keeps the scene's scope", (context) => {
     expect(
       run([
         "scene start",
@@ -403,13 +407,13 @@ describe("a tunnel and a thread", () => {
         "    done",
         "  end",
         "end",
-      ]).texts[0],
+      ], context).texts[0],
     ).toBe("B 3.");
   });
 });
 
 describe("a label in a branch its own scene enters", () => {
-  test("reads the scene's local after a divert", () => {
+  test("reads the scene's local after a divert", (context) => {
     expect(
       run([
         "scene start",
@@ -422,11 +426,11 @@ describe("a label in a branch its own scene enters", () => {
         "    done",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("B 3."));
   });
 
-  test("writes the scene's local through a tunnel", () => {
+  test("writes the scene's local through a tunnel", (context) => {
     expect(
       run([
         "scene start",
@@ -442,11 +446,11 @@ describe("a label in a branch its own scene enters", () => {
         "    ->->",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("B 3.", "Back 4."));
   });
 
-  test("reads the scene's parameter after a divert from a sibling branch", () => {
+  test("reads the scene's parameter after a divert from a sibling branch", (context) => {
     expect(
       run([
         "scene start",
@@ -464,13 +468,13 @@ describe("a label in a branch its own scene enters", () => {
         "    done",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("B 4."));
   });
 });
 
 describe("a scene's local a branch diverts to", () => {
-  test("compiles and reaches the target the scene stored", () => {
+  test("compiles and reaches the target the scene stored", (context) => {
     expect(
       run([
         "scene start",
@@ -484,7 +488,7 @@ describe("a scene's local a branch diverts to", () => {
         "    done",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("Arrived."));
   });
 });
@@ -515,13 +519,13 @@ describe("a label of the scene a branch of the scene enters", () => {
   const visits = (...counts: number[]) =>
     got(...counts.map((n) => `Where were you at nine? (${n})`));
 
-  test("keeps the scene's parameter and local after a divert", () => {
-    expect(run(interrogation([], ["  if tries < 2 then"], "tries += 1"))).toEqual(
+  test("keeps the scene's parameter and local after a divert", (context) => {
+    expect(run(interrogation([], ["  if tries < 2 then"], "tries += 1"), context)).toEqual(
       visits(0, 1, 2),
     );
   });
 
-  test("keeps them when a store guards the divert", () => {
+  test("keeps them when a store guards the divert", (context) => {
     expect(
       run(
         interrogation(
@@ -529,17 +533,18 @@ describe("a label of the scene a branch of the scene enters", () => {
           ["store visits = 0", "  visits += 1", "  if visits < 3 then"],
           "tries += 1",
         ),
+        context,
       ),
     ).toEqual(visits(0, 1, 2));
   });
 
-  test("keeps them in a scene with a line of its own before the label", () => {
+  test("keeps them in a scene with a line of its own before the label", (context) => {
     expect(
-      run(interrogation(["  Opening line."], ["  if tries < 2 then"], "tries += 1")),
+      run(interrogation(["  Opening line."], ["  if tries < 2 then"], "tries += 1"), context),
     ).toEqual({ texts: ["Opening line.", ...visits(0, 1, 2).texts], errors: [] });
   });
 
-  test("closes the branch's own scope", () => {
+  test("closes the branch's own scope", (context) => {
     expect(
       run([
         "scene start",
@@ -557,11 +562,11 @@ describe("a label of the scene a branch of the scene enters", () => {
         "    -> L",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("At L 4 2 nil."));
   });
 
-  test("shares the scene's scope through a tunnel", () => {
+  test("shares the scene's scope through a tunnel", (context) => {
     expect(
       run([
         "scene start",
@@ -581,11 +586,11 @@ describe("a label of the scene a branch of the scene enters", () => {
         "    done",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("At nine (1).", "Back with 2."));
   });
 
-  test("reads nil for the scene's values after a divert from another scene's branch", () => {
+  test("reads nil for the scene's values after a divert from another scene's branch", (context) => {
     expect(
       run([
         "scene start",
@@ -602,7 +607,7 @@ describe("a label of the scene a branch of the scene enters", () => {
         "    -> S.L",
         "  end",
         "end",
-      ]),
+      ], context),
     ).toEqual(got("At L nil nil."));
   });
 });

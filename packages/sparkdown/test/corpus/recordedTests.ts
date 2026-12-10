@@ -36,9 +36,12 @@ export interface RecordedTask extends ScheduledTask {
   readonly repeats?: number;
 }
 
-export const passedFinally = (test: RecordedTask): boolean => test.result?.state === "pass" && !test.fails;
+export const ranToAPass = (test: RecordedTask): boolean => test.result?.state === "pass";
 
 export const testUnrecordableReason = (test: RecordedTask): string | null => {
+  if (test.fails) {
+    return "it is expected to fail, so its stories do not show the behaviour it checks";
+  }
   if ((test.retry ?? 0) > 0 || (test.repeats ?? 0) > 0 || (test.result?.retryCount ?? 0) > 0) {
     return "it is retried or repeated, and every attempt runs as the same test, so its stories cannot be tied to the attempt that passed";
   }

@@ -1,0 +1,3 @@
+scene start
+  Hello {shuffle queue 1 | 'a' end}.
+end

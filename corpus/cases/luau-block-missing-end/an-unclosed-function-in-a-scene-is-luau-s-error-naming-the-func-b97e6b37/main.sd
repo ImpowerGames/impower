@@ -1,0 +1,8 @@
+scene main
+  local function g()
+    local a = 1
+  Hi.
+
+scene other
+  Yo.
+end

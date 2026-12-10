@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, programSession, storyBeats } from "./programHarness";
+import {
+  compileScript,
+  errorsOf,
+  programSession,
+  recordedScript,
+  storyBeats,
+  type RecordingContext,
+} from "./programHarness";
 
 const shown = (declarations: string, line: string) =>
   `${declarations}\n\nscene start\n  ${line}\nend\n`;
 
-const play = (declarations: string, line: string) => {
+const play = (declarations: string, line: string, context: RecordingContext) => {
   const { program } = compileScript(shown(declarations, line));
   expect(errorsOf(program)).toEqual([]);
-  return storyBeats(new ProgramStory(program.chunks!)).beats.map((b) => b.text);
+  return storyBeats(recordedScript(shown(declarations, line), context)).beats.map((b) => b.text);
 };
 
 const FUNCTIONS = [
@@ -23,31 +30,31 @@ const FUNCTIONS = [
 ].join("\n");
 
 describe("a store with more names than values", () => {
-  it("gives a name with no value nil", () => {
-    expect(play("store a, b", "Value {a} and {b}.")).toEqual(["Value nil and nil.\n"]);
-    expect(play("store a, b = 1", "Value {a} and {b}.")).toEqual(["Value 1 and nil.\n"]);
-    expect(play("store a, b = 3, 4", "Value {a} and {b}.")).toEqual(["Value 3 and 4.\n"]);
+  it("gives a name with no value nil", (context) => {
+    expect(play("store a, b", "Value {a} and {b}.", context)).toEqual(["Value nil and nil.\n"]);
+    expect(play("store a, b = 1", "Value {a} and {b}.", context)).toEqual(["Value 1 and nil.\n"]);
+    expect(play("store a, b = 3, 4", "Value {a} and {b}.", context)).toEqual(["Value 3 and 4.\n"]);
   });
 
-  it("gives the names after a call its further values", () => {
-    expect(play(`${FUNCTIONS}store a, b = pair()`, "Value {a} and {b}.")).toEqual([
+  it("gives the names after a call its further values", (context) => {
+    expect(play(`${FUNCTIONS}store a, b = pair()`, "Value {a} and {b}.", context)).toEqual([
       "Value 3 and 4.\n",
     ]);
     expect(
-      play(`${FUNCTIONS}store a, b, c = 1, pair()`, "Value {a}, {b} and {c}."),
+      play(`${FUNCTIONS}store a, b, c = 1, pair()`, "Value {a}, {b} and {c}.", context),
     ).toEqual(["Value 1, 3 and 4.\n"]);
   });
 
-  it("gives nil to the names a call has no value for and drops its extra values", () => {
+  it("gives nil to the names a call has no value for and drops its extra values", (context) => {
     expect(
-      play(`${FUNCTIONS}store a, b, c = pair()`, "Value {a}, {b} and {c}."),
+      play(`${FUNCTIONS}store a, b, c = pair()`, "Value {a}, {b} and {c}.", context),
     ).toEqual(["Value 3, 4 and nil.\n"]);
-    expect(play(`${FUNCTIONS}store a, b = triple()`, "Value {a} and {b}.")).toEqual([
+    expect(play(`${FUNCTIONS}store a, b = triple()`, "Value {a} and {b}.", context)).toEqual([
       "Value 5 and 6.\n",
     ]);
   });
 
-  it("evaluates the call once", () => {
+  it("evaluates the call once", (context) => {
     expect(
       play(
         [
@@ -60,6 +67,7 @@ describe("a store with more names than values", () => {
           "store a, b = counted()",
         ].join("\n"),
         "Value {a} and {b} after {calls} call.",
+        context,
       ),
     ).toEqual(["Value 1 and 10 after 1 call.\n"]);
   });
@@ -73,17 +81,17 @@ describe("a store with more names than values", () => {
       "end",
       "",
     ].join("\n");
-    it.each([
+    it.for([
       ["store x = 1, bump()", "Value 1 1.\n"],
       ["store x, y = 1, bump()", "Value 1 1.\n"],
       ["store x = bump(), 1", "Value 9 1.\n"],
       ["store x, y = 1, 2, bump()", "Value 1 1.\n"],
       ["store x = 1, bump(), bump()", "Value 1 2.\n"],
-    ])("%s", (declaration, expected) => {
-      expect(play(`${BUMP}${declaration}`, "Value {x} {calls}.")).toEqual([expected]);
+    ])("%s", ([declaration, expected], context) => {
+      expect(play(`${BUMP}${declaration}`, "Value {x} {calls}.", context)).toEqual([expected]);
     });
 
-    it("evaluates them in source order", () => {
+    it("evaluates them in source order", (context) => {
       const ORDERED = [
         "store calls = 0",
         "function first()",
@@ -94,11 +102,11 @@ describe("a store with more names than values", () => {
         "end",
         "",
       ].join("\n");
-      expect(play(`${ORDERED}store x = 1, first(), second()`, "Value {calls}.")).toEqual([
+      expect(play(`${ORDERED}store x = 1, first(), second()`, "Value {calls}.", context)).toEqual([
         "Value 12.\n",
       ]);
       expect(
-        play(`${ORDERED}store x, y = 1, 2, first(), second()`, "Value {calls}."),
+        play(`${ORDERED}store x, y = 1, 2, first(), second()`, "Value {calls}.", context),
       ).toEqual(["Value 12.\n"]);
     });
 
@@ -149,8 +157,8 @@ describe("a store with more names than values", () => {
     ]);
   });
 
-  it("takes a parenthesized call's one value without an error", () => {
-    expect(play(`${FUNCTIONS}store a, b = (pair())`, "Value {a} and {b}.")).toEqual([
+  it("takes a parenthesized call's one value without an error", (context) => {
+    expect(play(`${FUNCTIONS}store a, b = (pair())`, "Value {a} and {b}.", context)).toEqual([
       "Value 3 and nil.\n",
     ]);
   });

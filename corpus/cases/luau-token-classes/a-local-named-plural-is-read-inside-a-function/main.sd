@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local plural = 7
+  local y = plural
+  return y
+end

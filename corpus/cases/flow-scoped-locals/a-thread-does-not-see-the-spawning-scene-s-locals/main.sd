@@ -1,0 +1,9 @@
+scene start
+  local a = 1
+  <- T
+  After {a}.
+end
+scene T
+  Thread {tostring(a)}.
+  done
+end

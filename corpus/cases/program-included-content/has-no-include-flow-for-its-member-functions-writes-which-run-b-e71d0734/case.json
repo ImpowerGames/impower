@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a script other than main > has no `$include:` flow for its member functions' writes, which run before the story's first line"
+  }
+}

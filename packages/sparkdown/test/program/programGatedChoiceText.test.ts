@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, storyRun } from "./programHarness";
+import { compileScript, recordedScript, storyRun, type RecordingContext } from "./programHarness";
 
 const script = (options: string) => `store key = true
 
@@ -12,9 +11,9 @@ ${options}
 end
 `;
 
-const choiceTexts = (options: string, collapseWhitespace: boolean) => {
-  const { program } = compileScript(script(options));
-  const story = new ProgramStory(program.chunks!);
+const choiceTexts = (options: string, collapseWhitespace: boolean, context: RecordingContext) => {
+  compileScript(script(options));
+  const story = recordedScript(script(options), context);
   story.collapseWhitespace = collapseWhitespace;
   story.processEscapes = false;
   story.ContinueMaximally();
@@ -22,29 +21,31 @@ const choiceTexts = (options: string, collapseWhitespace: boolean) => {
 };
 
 describe.each([true, false])("choice text with collapseWhitespace %s", (collapse) => {
-  it("gives a gated option the same text as an ungated one", () => {
+  it("gives a gated option the same text as an ungated one", (context) => {
     expect(
       choiceTexts(
         "    * if key [Show the key.]\n      Shown.\n    * [Wait.]\n      Waited.",
         collapse,
+        context,
       ),
     ).toEqual(["Show the key.", "Wait."]);
   });
 
-  it("keeps the inner space of a gated option with start text", () => {
+  it("keeps the inner space of a gated option with start text", (context) => {
     expect(
       choiceTexts(
         "    * if key Show [the key.]\n      Shown.\n    * Show [the lock.]\n      Waited.",
         collapse,
+        context,
       ),
     ).toEqual(["Show the key.", "Show the lock."]);
   });
 
-  it("echoes a chosen gated option without a leading space", () => {
-    const { program } = compileScript(
+  it("echoes a chosen gated option without a leading space", (context) => {
+    compileScript(
       script("    * if key Show the key.\n      Shown.\n    * Wait.\n      Waited."),
     );
-    const story = new ProgramStory(program.chunks!);
+    const story = recordedScript(script("    * if key Show the key.\n      Shown.\n    * Wait.\n      Waited."), context);
     story.collapseWhitespace = collapse;
     story.processEscapes = false;
     const run = storyRun(story, [0]);
@@ -56,11 +57,12 @@ describe.each([true, false])("choice text with collapseWhitespace %s", (collapse
     ]);
   });
 
-  it("gives an unbracketed gated option the same text as an ungated one", () => {
+  it("gives an unbracketed gated option the same text as an ungated one", (context) => {
     expect(
       choiceTexts(
         "    * if key Show the key.\n      Shown.\n    * Wait.\n      Waited.",
         collapse,
+        context,
       ),
     ).toEqual(["Show the key.", "Wait."]);
   });

@@ -6,8 +6,7 @@ import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { ProgramChunk } from "../../src/program/ProgramChunk";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript } from "./programHarness";
+import { compileScript, recordedScript, type RecordingContext } from "./programHarness";
 
 const SCRIPT =
   "scene start\n  local t = {}\n  & t:add(1)\n  & t.add(1)\n  local v = t:add(2, 3)\nend\n";
@@ -95,28 +94,32 @@ describe("a save written before colon calls named their method", () => {
     ),
   );
 
-  const loaded = (save: unknown) => {
-    const story = new ProgramStory(compiled(SAVED_SCRIPT));
+  const loaded = (save: unknown, context: RecordingContext) => {
+    compiled(SAVED_SCRIPT);
+    const story = recordedScript(SAVED_SCRIPT, context);
     story.onError = () => {};
-    story.loadSave(JSON.stringify(save));
+    const record = story.perform({ op: "loadSave", save: story.store("pre-1412", JSON.stringify(save)) });
+    if (!record.ok) {
+      throw new Error(`The save could not be loaded: ${record.failure.message}`);
+    }
     const beats: string[] = [];
     while (story.canContinue) {
       story.Continue();
       const text = story.currentText?.trim();
       if (text) beats.push(text);
     }
-    return { report: story.loadedSaveReport!, beats };
+    return { report: record.report, beats };
   };
 
-  it("resumes inside the statement whose colon call the frame returns to", () => {
-    const { report, beats } = loaded(fixture.insideStatement);
+  it("resumes inside the statement whose colon call the frame returns to", (context) => {
+    const { report, beats } = loaded(fixture.insideStatement, context);
     expect(report.warnings).toEqual([]);
     expect(report.exact).toBe(true);
     expect(beats).toEqual(["After 10.", "Pass 1.", "Pass 0.", "The end."]);
   });
 
-  it("resumes inside the loop whose test is a colon call", () => {
-    const { report, beats } = loaded(fixture.insideLoop);
+  it("resumes inside the loop whose test is a colon call", (context) => {
+    const { report, beats } = loaded(fixture.insideLoop, context);
     expect(report.warnings).toEqual([]);
     expect(report.exact).toBe(true);
     expect(beats).toEqual(["Pass 0.", "The end."]);

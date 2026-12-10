@@ -1,0 +1,25 @@
+scene start
+  label top
+  choose
+    Caption {top}.
+    choose
+      if top < 3 then
+        local g = "gated"
+        * Gated
+          Took {g}.
+      end
+      * Direct
+        Took direct.
+    then (inner_then)
+      Inner then {inner_then}.
+    end
+    + Outer
+      Took outer.
+    + Leave
+      -> out
+  end
+  -> top
+end
+scene out
+  Out.
+end

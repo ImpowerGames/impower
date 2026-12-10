@@ -52,6 +52,14 @@ Below the Envelope controls and graph, **Envelope points** lists each `envelope.
 
 Each optional effect has a switch. Switching on an effect the definition does not mention adds `name = { on = true }`. Switching off an effect you turned on removes its whole block, and switching it back on before any other change restores the numbers and choices it had. A calculated value such as `rate = 3 * 3` is not restored; Undo brings back the exact block. When the parent synth turns an effect on, switching it off writes `on = false` instead. Tremolo, Ring, Wah-wah, Bitcrush and Delay process the sound in the order their cards appear. The arrows beside them move an effect earlier or later by writing `order` values. The reset buttons on a field, on a group and at the bottom of the list remove those values from the definition so the inherited ones apply again.
 
+### Rolling a new sound
+
+Select **Randomize** beside **Edit** in the inspector's header to see one button for each of the engine's preset families: Any, Coin, Jump, Power-up, Lose, Zap, Hurt, Boom, Push, Blip, Beep, Tweet, Tap, Snap, Clack and Typewriter. Opening the tab is silent. Pressing a family draws one new variation of it and writes it straight into the definition as one edit, then plays that exact sound once if **Play inspector audio** is on. Press the same family again to roll again; the button keeps focus, so Space or Enter rolls once more. With inspector audio off, a roll still writes the script and redraws the graphs, and **Play** plays what was written.
+
+A roll writes only the values that differ from the synth's parent and removes local values the parent already supplies, so a family that turns an effect off removes that effect's block, or writes `on = false` when the parent turns it on. Comments, formatting and other values stay as they are. Typewriter writes its ten `envelope.points` records with their exact times and levels, which then appear in **Envelope points** for editing; rolling a family that has no points removes them again. A value calculated by an expression is kept when it already gives the rolled value. When a roll would have to replace a calculated value, nothing is written or played and the inspector names the field and its line.
+
+There is no separate history for rolls. Undo in the script editor steps back through rolls and field edits in the order you made them, and Redo brings back the exact rolled sound without drawing a new one. Undo and Redo are silent; press **Play** to hear the current sound. In Story and in VS Code the tab, the family buttons and their focus rings follow the editor's theme, including VS Code's high contrast themes.
+
 ### Design walkthrough
 
 The following walkthrough records the planned editing and audition behavior for

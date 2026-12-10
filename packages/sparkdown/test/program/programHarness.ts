@@ -5,7 +5,11 @@ import { ChunkStore } from "../../src/program/ChunkStore";
 import { ProgramResolver } from "../../src/program/ProgramResolver";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { blockCount } from "../../src/program/ProgramChunk";
+import type { CorpusStory } from "../corpus/CorpusStory";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { describeRoot, flowRows } from "./describeRoot";
+
+export type { RecordingContext };
 
 export { describeRoot };
 export {
@@ -93,6 +97,27 @@ export function compileScript(
 ): { program: SparkProgram; compiler: SparkdownCompiler } {
   const c = programCompiler({ [MAIN_URI]: text }, config);
   return { ...c.compile(), compiler: c.compiler };
+}
+
+const PROJECT_URI = "inmemory:///";
+
+const projectPathOf = (uri: string): string => {
+  if (!uri.startsWith(PROJECT_URI)) {
+    throw new Error(`A recorded story's files are under ${PROJECT_URI}, and ${uri} is not.`);
+  }
+  return uri.slice(PROJECT_URI.length);
+};
+
+export function recordedScript(
+  texts: string | Record<string, string>,
+  context: RecordingContext,
+): CorpusStory {
+  const files = typeof texts === "string" ? { [MAIN_URI]: texts } : texts;
+  return recordedStory(
+    new Map(Object.entries(files).map(([uri, text]) => [projectPathOf(uri), text])),
+    "story",
+    context,
+  ).story;
 }
 
 export function programSession(

@@ -1,0 +1,8 @@
+{
+  "area": "repeat-unit-until-1304",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/repeatUnitUntil1304.test.ts",
+    "test": "repeat conditions of the start scene remain in checking units (#1304) > preserves completed loop output: store n = 0\nscene start\n  repeat n = n + 1 until n > 3\n  Count {n}.\nend"
+  }
+}

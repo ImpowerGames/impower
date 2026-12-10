@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
 const script = (target: string) =>
   ["scene start", `  & local d = -> ${target}`, "  Hi.", "  fin", "", "end", ""].join(
@@ -8,10 +7,10 @@ const script = (target: string) =>
   );
 
 describe("an unresolved divert-target literal in an expression", () => {
-  it("to a missing target is an error at the literal, and the story plays", () => {
+  it("to a missing target is an error at the literal, and the story plays", (context) => {
     const { program } = compileScript(script("nowhere"));
     expect(errorsOf(program)).toEqual([[1, "target not found: `-> nowhere`"]]);
-    expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((b) => b.text)).toEqual([
+    expect(storyBeats(recordedScript(script("nowhere"), context)).beats.map((b) => b.text)).toEqual([
       "Hi.\n",
     ]);
   });

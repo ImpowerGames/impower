@@ -1,0 +1,8 @@
+scene start
+  local n = 0
+  local done = false
+  repeat
+    & n = n + 1
+  until n > 2 & done = true
+  Value {n} {done}.
+end

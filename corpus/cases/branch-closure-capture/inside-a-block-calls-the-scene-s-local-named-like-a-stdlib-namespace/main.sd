@@ -1,0 +1,11 @@
+scene start
+  local math = { abs = function() return 5 end }
+  -> b
+  branch b
+    Direct {math.abs(-1)}.
+    if true then
+      local f = function() return math.abs(-1) end
+      Got {f()}.
+    end
+  end
+end

@@ -5,7 +5,7 @@ export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 
 export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker"]);
 
-export const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear", "add"]);
+export const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear", "add", "from"]);
 
 export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
   ["busy", "aria-busy"],
@@ -52,6 +52,10 @@ export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
 
 export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
 
+export const STREAM_FROM_ATTRIBUTE = "data-stream-from";
+
+export const STREAM_ORIGIN_ATTRIBUTE = "data-stream-origin";
+
 export const HELD_ROOM_ATTRIBUTE = "data-held-room";
 
 export const DISPLAY_TARGETS: readonly string[] = [
@@ -75,6 +79,8 @@ const RESERVED_ATTRIBUTES = new Set([
   STYLE_IMAGE_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
+  STREAM_FROM_ATTRIBUTE,
+  STREAM_ORIGIN_ATTRIBUTE,
   HELD_ROOM_ATTRIBUTE,
 ]);
 

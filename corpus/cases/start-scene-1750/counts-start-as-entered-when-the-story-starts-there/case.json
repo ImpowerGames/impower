@@ -1,0 +1,8 @@
+{
+  "area": "start-scene-1750",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/startScene1750.test.ts",
+    "test": "the start of the story > counts start as entered when the story starts there"
+  }
+}

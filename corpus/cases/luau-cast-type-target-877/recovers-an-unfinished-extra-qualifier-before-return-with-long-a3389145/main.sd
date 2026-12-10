@@ -1,0 +1,9 @@
+function f()
+  local a = 55 :: types.Number. --[====[long
+comment]====]
+return 55
+end
+
+scene start
+  Value {f()}.
+end

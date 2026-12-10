@@ -1,5 +1,5 @@
-import type { ProgramStory } from "../../src/program/ProgramStory";
 import { ObjectValue } from "../../src/runtime/Value";
+import type { Value } from "../../src/vm";
 
 export interface Beat {
   text: string;
@@ -13,16 +13,37 @@ const tableEntries = (table: ObjectValue): unknown[] =>
     value instanceof ObjectValue ? tableEntries(value) : value?.valueObject,
   ]);
 
+const plainEntry = (value: Value): unknown =>
+  value !== null && typeof value === "object" ? plainEntries(value) : value;
+
+const plainEntries = (table: Value): unknown[] => {
+  if (Array.isArray(table)) {
+    return table.map((value, index) => [String(index + 1), plainEntry(value)]);
+  }
+  return table !== null && typeof table === "object"
+    ? Object.entries(table).map(([key, value]) => [key, plainEntry(value)])
+    : [];
+};
+
+export type PlayedStory = {
+  readonly canContinue: boolean;
+  Continue(): string | null;
+  ChoosePathString(path: string): void;
+  onError: ((message: string, type: number) => void) | null;
+  readonly currentTags: readonly string[] | null;
+} &
+  (
+    | { readonly currentDisplay: readonly Value[] }
+    | { readonly currentDisplayInstructions: readonly ObjectValue[] }
+  );
+
+const shownTables = (story: PlayedStory): unknown[] =>
+  "currentDisplay" in story
+    ? story.currentDisplay.map(plainEntries)
+    : story.currentDisplayInstructions.map(tableEntries);
+
 export function storyBeats(
-  story: Pick<
-    ProgramStory,
-    | "canContinue"
-    | "Continue"
-    | "ChoosePathString"
-    | "currentTags"
-    | "currentDisplayInstructions"
-    | "onError"
-  >,
+  story: PlayedStory,
   from?: string,
   maxContinues = Infinity,
 ): { beats: Beat[]; errors: string[]; continues: number } {
@@ -38,13 +59,14 @@ export function storyBeats(
   while (story.canContinue && continues < maxContinues) {
     const text = story.Continue() ?? "";
     continues += 1;
-    if (!text && story.currentDisplayInstructions.length === 0) {
+    const tables = shownTables(story);
+    if (!text && tables.length === 0) {
       continue;
     }
     beats.push({
       text,
       tags: [...(story.currentTags ?? [])],
-      tables: story.currentDisplayInstructions.map(tableEntries),
+      tables,
     });
   }
   return { beats, errors, continues };
@@ -63,16 +85,10 @@ export interface Menu {
 }
 
 export function storyRun(
-  story: Pick<
-    ProgramStory,
-    | "canContinue"
-    | "Continue"
-    | "ChoosePathString"
-    | "currentTags"
-    | "currentDisplayInstructions"
-    | "onError"
-    | "ChooseChoiceIndex"
-  > & { currentChoices: readonly { text: string; tags: string[] | null; index: number }[] },
+  story: PlayedStory & {
+      ChooseChoiceIndex(index: number): void;
+      currentChoices: readonly { text: string; tags: readonly string[] | null; index: number }[];
+    },
   picks: readonly number[] = [],
   {
     from,

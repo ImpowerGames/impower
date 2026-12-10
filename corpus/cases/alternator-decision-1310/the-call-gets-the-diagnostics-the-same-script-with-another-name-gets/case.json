@@ -1,0 +1,8 @@
+{
+  "area": "alternator-decision-1310",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/alternatorDecision1310.test.ts",
+    "test": "a structural word followed by a call is a call (I-1304) > the call gets the diagnostics the same script with another name gets"
+  }
+}

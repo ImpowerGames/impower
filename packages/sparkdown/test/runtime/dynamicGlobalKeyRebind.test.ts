@@ -12,22 +12,25 @@ import {
   quiet,
   surface,
 } from "../program/incrementalOracleHarness";
+import type { RecordingContext } from "../corpus/recordedTests";
 import {
   compileScript,
   MAIN_URI,
   programCompiler,
+  recordedScript,
   rootChunks,
   storyBeats,
   storyRun,
 } from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 
-const outcome = ({ program }: { program: SparkProgram }) => {
+const outcome = ({ program }: { program: SparkProgram }, play: () => PlayedStory) => {
   const diagnostics = Object.values(program.diagnostics ?? {})
     .flat()
     .filter((d) => d.severity === 1 || d.severity === 2)
     .map((d) => d.message);
   expect(program.chunks).toBeDefined();
-  const beats = storyBeats(new ProgramStory(program.chunks!));
+  const beats = storyBeats(play());
   return {
     text: beats.beats.map((b) => b.text).join(""),
     errors: [...diagnostics, ...beats.errors],
@@ -46,7 +49,10 @@ const inScene = (text: string): string => {
   ].join("\n");
 };
 
-const run = (text: string) => outcome(compileScript(inScene(text)));
+const run = (text: string, context: RecordingContext) => {
+  const source = inScene(text);
+  return outcome(compileScript(source), () => recordedScript(source, context));
+};
 
 const cases: [string, string, string][] = [
   [
@@ -147,16 +153,16 @@ const afterEdit = (script: string, before: string, after: string) => {
   const edited = text.slice(0, at) + after + text.slice(at + before.length);
   return {
     divergence: divergence(surface(compiled.program), coldSurface(edited)),
-    outcome: outcome(compiled),
+    outcome: outcome(compiled, () => new ProgramStory(compiled.program.chunks!)),
   };
 };
 
 describe("rebinding a top-level function through _G with a dynamic key (I-1394)", () => {
-  it.each(cases)("%s", (_name, text, expected) => {
-    expect(run(text)).toEqual({ text: expected, errors: [] });
+  it.for(cases)("%s", ([_name, text, expected], context) => {
+    expect(run(text, context)).toEqual({ text: expected, errors: [] });
   });
 
-  it.each([
+  it.for<[string, string]>([
     ["no store through _G", "function f() return 7 end\n& x = 1\nf is {f()}.\n"],
     [
       "a literal-key store of another name",
@@ -177,33 +183,32 @@ describe("rebinding a top-level function through _G with a dynamic key (I-1394)"
     ["a literal key spelling the dynamic store's mark", "function f() return 7 end\n& _G['_G[]'] = 1\nf is {f()}.\n"],
     ["a rawset of a literal key spelling the dynamic store's mark", "function f() return 7 end\n& rawset(_G, '_G[]', 1)\nf is {f()}.\n"],
     ["a literal key spelling a whole table's mark", "function f() return 7 end\n& _G['*vars'] = 1\n& _G['*'] = 1\nf is {f()}.\n"],
-  ])("%s keeps the direct call", (_name, text) => {
-    const { program } = compileScript(inScene(text));
-    expect(outcome({ program })).toEqual({ text: "f is 7.\n", errors: [] });
+  ])("%s keeps the direct call", ([_name, text], context) => {
+    const source = inScene(text);
+    const { program } = compileScript(source);
+    expect(outcome({ program }, () => recordedScript(source, context))).toEqual({ text: "f is 7.\n", errors: [] });
     expect(callsThroughVariable(program.chunks!)).toBe(false);
   });
 
-  it("a dynamic-key store sends every top-level function's call through its global", () => {
-    const { program } = compileScript(
-      inScene("function f() return 7 end\nfunction h() return 5 end\n& local k = 'f'\n& _G[k] = function() return 2 end\nf is {f()}, h is {h()}.\n"),
-    );
-    expect(outcome({ program })).toEqual({ text: "f is 2, h is 5.\n", errors: [] });
+  it("a dynamic-key store sends every top-level function's call through its global", (context) => {
+    const source = inScene("function f() return 7 end\nfunction h() return 5 end\n& local k = 'f'\n& _G[k] = function() return 2 end\nf is {f()}, h is {h()}.\n");
+    const { program } = compileScript(source);
+    expect(outcome({ program }, () => recordedScript(source, context))).toEqual({ text: "f is 2, h is 5.\n", errors: [] });
     expect(callsThroughVariable(program.chunks!)).toBe(true);
   });
 
-  it("a compound store through _G with a dynamic key sends calls through their globals", () => {
-    const { program } = compileScript(
-      inScene("function f() return 7 end\n& local k = 'n'\n& n = 1\n& _G[k] += 1\nf is {f()}, n is {n}.\n"),
-    );
-    expect(outcome({ program })).toEqual({ text: "f is 7, n is 2.\n", errors: [] });
+  it("a compound store through _G with a dynamic key sends calls through their globals", (context) => {
+    const source = inScene("function f() return 7 end\n& local k = 'n'\n& n = 1\n& _G[k] += 1\nf is {f()}, n is {n}.\n");
+    const { program } = compileScript(source);
+    expect(outcome({ program }, () => recordedScript(source, context))).toEqual({ text: "f is 7, n is 2.\n", errors: [] });
     expect(callsThroughVariable(program.chunks!)).toBe(true);
   });
 
   const arity = "Function call to `f` requires 1 argument, but got 2";
   const surplus =
     "function f(a) return a end\n& local k = 'z'\n& x = 1\nf is {f(1, 2)}.\n";
-  it("a dynamic-key store keeps the check of a call's arguments", () => {
-    expect(run(surplus.replace("& x = 1", "& _G[k] = 1"))).toEqual({
+  it("a dynamic-key store keeps the check of a call's arguments", (context) => {
+    expect(run(surplus.replace("& x = 1", "& _G[k] = 1"), context)).toEqual({
       text: "f is 1.\n",
       errors: [expect.objectContaining({ value: arity })],
     });

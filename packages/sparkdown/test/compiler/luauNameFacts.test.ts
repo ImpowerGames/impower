@@ -6,7 +6,7 @@ import { readDocumentUnits } from "../../src/compiler/typecheck/LuauDocumentChec
 import { getParser } from "./grammarSnapshot";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 function script(text: string) {
   const tree = getParser().parse(text);
@@ -130,15 +130,15 @@ describe("shared AST name facts", () => {
     expect(facts.references.filter((r: any) => r.name === "storedCallback").map((r: any) => [r.access, !!r.local])).toEqual([["write", false], ["read", false]]); // not a node name
   });
 
-  test.each([
+  test.for<[string, string, string, number, boolean]>([
     ["local", "function inspect() local n = 1; const n = 2; return n end", "inspect()", 2, true],
     ["parameter", "function inspect(n) const n = 2; return n end", "inspect(7)", 2, true],
     ["loop", "function inspect() for n = 3, 3 do const n = 2; return n end end", "inspect()", 2, true],
     ["closure", "function inspect() local n = 1; const n = 2; return (function() return n end)() end", "inspect()", 2, true],
     ["outer block", "function inspect() local n = 1; do const n = 2 end; return n end", "inspect()", 1, false],
-  ])("a const in a function shadows the %s as a local", (_label, body, call, expected, readsConst) => {
+  ])("a const in a function shadows the %s as a local", ([_label, body, call, expected, readsConst], context) => {
     const source = `scene start\n  Value {${call}}.\nend\n${body}\n`;
-    const runtime = makeRuntimeStoryFromSource(source);
+    const runtime = makeRuntimeStoryFromSource(source, context);
     expect(runtime.errorMessages).toEqual([]);
     expect(runtime.story.ContinueMaximally()).toBe(`Value ${expected}.\n`);
     const facts = names(script(source));
@@ -150,9 +150,9 @@ describe("shared AST name facts", () => {
     expect(facts.globals.filter((d: any) => d.name === "n")).toEqual([]); // not a node name
   });
 
-  test("a rejected store/local collision still identifies the explicit global target", () => {
+  test("a rejected store/local collision still identifies the explicit global target", (context) => {
     const source = "scene start\n  Value {inspect()} {saved}.\nend\nfunction inspect() local saved = 7; store saved = 1; return saved end\n";
-    const runtime = makeRuntimeStoryFromSource(source);
+    const runtime = makeRuntimeStoryFromSource(source, context);
     expect(runtime.errorMessages).toHaveLength(1);
     expect(runtime.errorMessages[0]).toContain("Duplicate identifier `saved`");
     const facts = names(script(source));
@@ -163,9 +163,9 @@ describe("shared AST name facts", () => {
     expect(uses[2].local === local.local).toBe(true);
   });
 
-  test.each([["=", "write"], ["+=", "readwrite"]])("a rejected %s to a const in a function names the const's local", (operator, access) => {
+  test.for<[string, string]>([["=", "write"], ["+=", "readwrite"]])("a rejected %s to a const in a function names the const's local", ([operator, access], context) => {
     const source = `scene start\n  Value {inspect()}.\nend\nfunction inspect() local n = 1; const n = 2; n ${operator} 3; return n end\n`;
-    const runtime = makeRuntimeStoryFromSource(source);
+    const runtime = makeRuntimeStoryFromSource(source, context);
     expect(runtime.errorMessages).toEqual(["Variable 'n' is constant and may not be reassigned"]);
     const facts = names(script(source));
     const constant = facts.declarations.find((d: any) => d.name === "n" && d.local.isConst); // not a node name
@@ -193,9 +193,9 @@ describe("shared AST name facts", () => {
     expect(fn?.local === declared.local).toBe(true);
   });
 
-  test("chained consts in a function each shadow the one before", () => {
+  test("chained consts in a function each shadow the one before", (context) => {
     const source = "scene start\n  Value {inspect()}.\nend\nfunction inspect() local n = 1; const n = 2; const n = 3; return n end\n";
-    const runtime = makeRuntimeStoryFromSource(source);
+    const runtime = makeRuntimeStoryFromSource(source, context);
     expect(runtime.errorMessages).toEqual([]);
     expect(runtime.story.ContinueMaximally()).toBe("Value 3.\n");
     const facts = names(script(source));
@@ -206,9 +206,9 @@ describe("shared AST name facts", () => {
     expect(read.local.shadow.shadow === local.local).toBe(true);
   });
 
-  test("a const table in a function stays mutable and its member function names its local", () => {
+  test("a const table in a function stays mutable and its member function names its local", (context) => {
     const source = "scene start\n  Value {inspect()}.\nend\nfunction inspect() const T = {}; function T.x() return 3 end; return T.x() end\n";
-    const runtime = makeRuntimeStoryFromSource(source);
+    const runtime = makeRuntimeStoryFromSource(source, context);
     expect(runtime.errorMessages).toEqual([]);
     expect(runtime.story.ContinueMaximally()).toBe("Value 3.\n");
     const facts = names(script(source));

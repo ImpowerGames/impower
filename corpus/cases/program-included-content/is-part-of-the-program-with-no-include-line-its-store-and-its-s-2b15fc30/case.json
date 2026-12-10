@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a script other than main > is part of the program with no include line: its store and its scene are main's to use, and its top-level content is reported and dropped"
+  }
+}

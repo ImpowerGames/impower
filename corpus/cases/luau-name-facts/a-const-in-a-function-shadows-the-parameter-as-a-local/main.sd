@@ -1,0 +1,4 @@
+scene start
+  Value {inspect(7)}.
+end
+function inspect(n) const n = 2; return n end

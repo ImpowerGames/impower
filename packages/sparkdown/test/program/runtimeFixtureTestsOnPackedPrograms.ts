@@ -15,6 +15,9 @@ const PART_FILE = /^packedRuntimeFixtures\.(\d+)of(\d+)\.test\.ts$/;
 const PLAYS_A_FIXTURE = /\bmakeRuntimeStoryFrom(?:File|Directory)\b/;
 const PROBE_URI = "inmemory:///main.sd";
 
+export const playsRuntimeFixturesOnPackedPrograms = (path: string): boolean =>
+  path.startsWith("packages/sparkdown/test/program/") && PART_FILE.test(basename(path));
+
 export const runtimeFixtureTestFiles = (): string[] =>
   readdirSync(RUNTIME_TESTS)
     .filter(

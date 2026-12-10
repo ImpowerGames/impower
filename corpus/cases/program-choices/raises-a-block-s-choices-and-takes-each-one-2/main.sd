@@ -1,0 +1,12 @@
+scene start
+  The door is shut.
+  choose
+    + if true [Open the door]
+      The door swings open.
+    * Knock
+      Nobody answers.
+  then (hallway)
+    You step back.
+  end
+  After.
+end

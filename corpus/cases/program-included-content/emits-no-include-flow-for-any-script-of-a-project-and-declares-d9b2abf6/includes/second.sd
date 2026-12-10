@@ -1,0 +1,9 @@
+store base = 10
+
+function api.add(n)
+  return n + base
+end
+
+scene S
+  In S {api.twice(base)}.
+end

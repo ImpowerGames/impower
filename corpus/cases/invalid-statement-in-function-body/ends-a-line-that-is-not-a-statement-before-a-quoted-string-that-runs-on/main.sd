@@ -1,0 +1,7 @@
+function note()
+  Hello there "first\
+end inside"
+end
+scene start
+  The story resumes here.
+end

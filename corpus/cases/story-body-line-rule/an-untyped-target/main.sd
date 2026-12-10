@@ -1,0 +1,4 @@
+scene start
+  local a --[[b]]print(1)
+  After.
+end
