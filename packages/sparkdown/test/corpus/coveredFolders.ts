@@ -6,7 +6,7 @@ export type Coverage = "every-test" | "story-tests";
 
 const TEST_ROOT = "packages/sparkdown/test/";
 
-export const EVERY_TEST_FOLDERS: readonly string[] = [`${TEST_ROOT}runtime/`];
+export const EVERY_TEST_FOLDERS: readonly string[] = [`${TEST_ROOT}runtime/`, `${TEST_ROOT}inkjs-utils/`];
 
 export const STORY_TEST_FOLDERS: readonly string[] = [`${TEST_ROOT}program/`, `${TEST_ROOT}compiler/`];
 

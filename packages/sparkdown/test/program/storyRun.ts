@@ -13,13 +13,17 @@ const tableEntries = (table: ObjectValue): unknown[] =>
     value instanceof ObjectValue ? tableEntries(value) : value?.valueObject,
   ]);
 
-const plainEntries = (table: Value): unknown[] =>
-  table !== null && typeof table === "object"
-    ? Object.entries(table).map(([key, value]) => [
-        key,
-        value !== null && typeof value === "object" ? plainEntries(value) : value,
-      ])
+const plainEntry = (value: Value): unknown =>
+  value !== null && typeof value === "object" ? plainEntries(value) : value;
+
+const plainEntries = (table: Value): unknown[] => {
+  if (Array.isArray(table)) {
+    return table.map((value, index) => [String(index + 1), plainEntry(value)]);
+  }
+  return table !== null && typeof table === "object"
+    ? Object.entries(table).map(([key, value]) => [key, plainEntry(value)])
     : [];
+};
 
 export type PlayedStory = {
   readonly canContinue: boolean;
