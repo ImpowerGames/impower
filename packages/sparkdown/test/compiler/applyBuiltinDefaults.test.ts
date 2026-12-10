@@ -218,8 +218,18 @@ describe("against the real builtin definitions", () => {
     expect(t.letter_pause).toBe(0.05);
     expect(t.phrase_pause_scale).toBe(5);
     expect(t.em_dash_pause_scale).toBe(16);
-    expect(t.stressed_pause_scale).toBe(10);
     expect(t.punctuated_pause_scale).toBe(15);
+    expect(t.bold_pitch_scale).toBe(1);
+    expect(t.bold_pause_scale).toBe(10);
+    expect(t.italic_pitch_scale).toBe(0.5);
+    expect(t.italic_pause_scale).toBe(10);
+    expect(t.underline_pitch_scale).toBe(0.5);
+    expect(t.underline_pause_scale).toBe(10);
+    expect(t.strikethrough_pitch_scale).toBe(0);
+    expect(t.strikethrough_pause_scale).toBe(0);
+    expect(t.yelled_pitch_scale).toBe(0.5);
+    expect(t.yelled_pause_scale).toBe(0);
+    expect(t.lilt_pause_scale).toBe(10);
     expect(t.min_syllable_length).toBe(3);
   });
 

@@ -70,6 +70,37 @@ A bare `<b>`, `<i>` or `<u>` only changes the look: its strength is 0, and a cha
 
 A tag lasts until its closing tag, or until its line ends. A line ends at a new line, at a `\` that starts a new line, and at a `>` or `>>` break, so `<b>First > second` shows only `First` in bold, just as writing `<b>First` and `second` on two lines would. The `<speed>`, `<pitch>` and `<wait>` tags end there too ([Joining Lines](./JoiningLines.md) 13.4).
 
-## 23.4 In the screenplay
+## 23.4 How a voice stresses a mark
+
+When a character speaks, a bold, italic, underlined or struck-through word, and a word in capitals, can raise the voice's pitch and pause after it. The typewriter that types the line sets how much, with a pitch scale and a pause scale for each kind of mark:
+
+| Setting | Default | Sets |
+| --- | --- | --- |
+| `bold_pitch_scale` | `1` | how far each point of bold strength raises the pitch |
+| `bold_pause_scale` | `10` | how many letter pauses each point of bold strength waits after the word |
+| `italic_pitch_scale` | `0.5` | how far each point of italic strength raises the pitch |
+| `italic_pause_scale` | `10` | how many letter pauses each point of italic strength waits after the word |
+| `underline_pitch_scale` | `0.5` | how far each point of underline strength raises the pitch |
+| `underline_pause_scale` | `10` | how many letter pauses each point of underline strength waits after the word |
+| `strikethrough_pitch_scale` | `0` | how far a struck-through word raises the pitch |
+| `strikethrough_pause_scale` | `0` | how many letter pauses a struck-through word waits after it |
+| `yelled_pitch_scale` | `0.5` | how far a word in capitals raises the pitch |
+| `yelled_pause_scale` | `0` | how many letter pauses a word in capitals waits after it |
+| `lilt_pause_scale` | `10` | how many letter pauses a word ending in `~`, such as `Hi~`, waits |
+
+A word's pitch rises by its strength times the mark's pitch scale, added up over every mark on the word: `**word**` rises twice as far as `*word*`, and `*/word/*` rises by both. A struck-through word and a word in capitals have strength 1. The pause after a word is the typewriter's `letter_pause` times the largest of the strength times the pause scale among the marks that end there, so `**word**` waits twice as long as `*word*`. A mark with strength 0, such as a bare `<b>`, neither raises the pitch nor pauses.
+
+Set a mark's two scales to 0 in the base typewriter to make it change only the look, everywhere:
+
+```sparkdown
+define typewriter with
+  bold_pitch_scale = 0
+  bold_pause_scale = 0
+end
+```
+
+A typewriter named after a variant can set its own scales for that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
+
+## 23.5 In the screenplay
 
 The screenplay prints bold, italic, underlined, struck-through and centred text from both marks and tags. Wavy and shaky text, and the pacing tags, print as plain text.
