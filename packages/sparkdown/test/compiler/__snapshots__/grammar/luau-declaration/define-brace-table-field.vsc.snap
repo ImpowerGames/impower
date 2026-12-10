@@ -1,39 +1,39 @@
-text.source.sparkdown [0..66]
- ├─ meta.function.luau [0..24]
+text.source.sparkdown [0..62]
+ ├─ meta.function.luau [0..20]
  │   ├─ keyword.control.define.luau [0..6]: "define"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
- │   ├─ entity.name.type.define.kind.luau [7..16]: "animation"
- │   ├─ meta.template.expression.accessor.sd [16..17]: "."
- │   ├─ entity.name.type.define.luau [17..22]: "pulse"
- │   ├─ punctuation.whitespace.extra.sd [22..23]: " "
- │   └─ meta.embedded.block.luau [23..24]
- │       └─ punctuation.definition.template-expression.begin.sd [23..24]: "{"
- ├─ Newline [24..25]: "\n"
- ├─ meta.function.luau [25..63]
- │   └─ meta.embedded.block.luau [25..63]
- │       ├─ punctuation.whitespace.optional.sd [25..27]: "  "
- │       ├─ variable.other.readwrite.luau [27..33]: "timing"
- │       ├─ punctuation.whitespace.optional.sd [33..34]: " "
- │       ├─ keyword.operator.assignment.luau [34..35]: "="
- │       ├─ punctuation.whitespace.optional.sd [35..36]: " "
- │       ├─ punctuation.definition.template-expression.begin.sd [36..37]: "{"
- │       ├─ punctuation.whitespace.extra.sd [37..38]: " "
- │       ├─ variable.other.readwrite.luau [38..43]: "delay"
- │       ├─ punctuation.whitespace.optional.sd [43..44]: " "
- │       ├─ keyword.operator.assignment.luau [44..45]: "="
- │       ├─ punctuation.whitespace.optional.sd [45..46]: " "
- │       ├─ constant.numeric.decimal.luau [46..47]: "0"
- │       ├─ keyword.operator.comma.luau [47..48]: ","
- │       ├─ punctuation.whitespace.optional.sd [48..49]: " "
- │       ├─ variable.other.readwrite.luau [49..57]: "duration"
- │       ├─ punctuation.whitespace.optional.sd [57..58]: " "
- │       ├─ keyword.operator.assignment.luau [58..59]: "="
- │       ├─ punctuation.whitespace.optional.sd [59..60]: " "
- │       ├─ constant.numeric.decimal.luau [60..61]: "1"
- │       ├─ punctuation.whitespace.extra.sd [61..62]: " "
- │       └─ punctuation.definition.template-expression.end.sd [62..63]: "}"
- ├─ Newline [63..64]: "\n"
- ├─ meta.function.luau [64..65]
- │   └─ meta.embedded.block.luau [64..65]
- │       └─ punctuation.definition.template-expression.end.sd [64..65]: "}"
- └─ Newline [65..66]: "\n"
+ │   ├─ entity.name.type.define.kind.luau [7..13]: "shadow"
+ │   ├─ meta.template.expression.accessor.sd [13..14]: "."
+ │   ├─ entity.name.type.define.luau [14..18]: "soft"
+ │   ├─ punctuation.whitespace.extra.sd [18..19]: " "
+ │   └─ meta.embedded.block.luau [19..20]
+ │       └─ punctuation.definition.template-expression.begin.sd [19..20]: "{"
+ ├─ Newline [20..21]: "\n"
+ ├─ meta.function.luau [21..59]
+ │   └─ meta.embedded.block.luau [21..59]
+ │       ├─ punctuation.whitespace.optional.sd [21..23]: "  "
+ │       ├─ variable.other.readwrite.luau [23..29]: "timing"
+ │       ├─ punctuation.whitespace.optional.sd [29..30]: " "
+ │       ├─ keyword.operator.assignment.luau [30..31]: "="
+ │       ├─ punctuation.whitespace.optional.sd [31..32]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [32..33]: "{"
+ │       ├─ punctuation.whitespace.extra.sd [33..34]: " "
+ │       ├─ variable.other.readwrite.luau [34..39]: "delay"
+ │       ├─ punctuation.whitespace.optional.sd [39..40]: " "
+ │       ├─ keyword.operator.assignment.luau [40..41]: "="
+ │       ├─ punctuation.whitespace.optional.sd [41..42]: " "
+ │       ├─ constant.numeric.decimal.luau [42..43]: "0"
+ │       ├─ keyword.operator.comma.luau [43..44]: ","
+ │       ├─ punctuation.whitespace.optional.sd [44..45]: " "
+ │       ├─ variable.other.readwrite.luau [45..53]: "duration"
+ │       ├─ punctuation.whitespace.optional.sd [53..54]: " "
+ │       ├─ keyword.operator.assignment.luau [54..55]: "="
+ │       ├─ punctuation.whitespace.optional.sd [55..56]: " "
+ │       ├─ constant.numeric.decimal.luau [56..57]: "1"
+ │       ├─ punctuation.whitespace.extra.sd [57..58]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [58..59]: "}"
+ ├─ Newline [59..60]: "\n"
+ ├─ meta.function.luau [60..61]
+ │   └─ meta.embedded.block.luau [60..61]
+ │       └─ punctuation.definition.template-expression.end.sd [60..61]: "}"
+ └─ Newline [61..62]: "\n"

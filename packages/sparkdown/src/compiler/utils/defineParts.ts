@@ -5,6 +5,18 @@ import { nodeNameSet } from "./nodeNameSet";
 
 export const DEFINE_MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 
+export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set([
+  "style",
+  "animation",
+  "theme",
+  "framing",
+  "morph",
+  "stream",
+  "layout",
+  "component",
+  "screen",
+]);
+
 export function defineBody(define: SyntaxNode): SyntaxNode | null {
   const content = findChildByName(define, "LuauDefine_content");
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
@@ -69,6 +81,10 @@ export function propertyKeyNode(property: SyntaxNode): SyntaxNode | null {
   }
   const paren = findChildByName(content, "LuauDefineParenKeyAssignment");
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
+}
+
+export function isBraceDefine(define: SyntaxNode): boolean {
+  return !!defineHeader(define) && !isWithDefine(define);
 }
 
 export function isWithDefine(define: SyntaxNode): boolean {

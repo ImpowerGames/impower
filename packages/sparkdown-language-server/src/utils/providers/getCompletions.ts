@@ -49,7 +49,7 @@ import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/utils/dire
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineTypeNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineKindNode, defineTypeNode, OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -751,7 +751,7 @@ const addDefineKindCompletions = (
   program: SparkProgram | undefined,
 ) => {
   for (const type of Object.keys(program?.context ?? {}).sort()) {
-    if (type.startsWith("$") || completions.has(type)) continue;
+    if (type.startsWith("$") || OWN_KEYWORD_KINDS.has(type) || completions.has(type)) continue;
     completions.set(type, {
       label: type,
       labelDetails: { description: "kind" },

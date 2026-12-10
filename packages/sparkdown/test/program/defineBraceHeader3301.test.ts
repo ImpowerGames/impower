@@ -128,11 +128,22 @@ describe("a define's structure errors state the form", () => {
     ["a header that cannot be read", ["define character.hero.more {", '  name = "Hero"', "}"], 0],
     ["a `{` on the line after the header", ["define character.hero", "{", '  name = "Hero"', "}"], 1],
     ["a missing `}`", ["define character.hero {", '  name = "Hero"'], 0],
+    ["an `as` parent without a kind", ["define eve as character {", '  name = "Eve"', "}"], 0],
+    ["a kind with a `with` body", ["define character.frank with", '  name = "Frank"', "end"], 0],
   ])("%s reports one error", (_label, lines, line) => {
     const { errors } = compiled(...lines);
     expect(errors).toHaveLength(1);
     expect(errors[0]!.line).toBe(line);
     expect(errors[0]!.message).toContain(FORM);
+  });
+
+  it.each([
+    ["style", "A style is declared with its own keyword: `style NAME { … }`."],
+    ["animation", "An animation is declared with its own keyword: `animation NAME { … }`."],
+  ])("`define %s.NAME { … }` names the kind's own keyword", (kind, message) => {
+    const { errors } = compiled(`define ${kind}.box {`, "  color = 1", "}");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toContain(message);
   });
 
   it("a value inside a block reports its Luau error once", () => {

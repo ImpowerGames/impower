@@ -1,4 +1,4 @@
-define animation.pulse {
+define shadow.soft {
   timing { delay = 0, duration = 1 }
   layers {
     { x = 0, y = 1 }

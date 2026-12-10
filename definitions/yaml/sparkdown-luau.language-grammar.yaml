@@ -735,7 +735,7 @@ variables:
   _LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_: (?:{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_8_}}+{{WS}}*)?
   # lookaround: as _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_8_, for a header whose parent is written without its `as` (LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS), whose comments' level is the eleventh group of LuauDefine's begin.
   _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_: (?:{{WS}}*--\[(=*)\[(?:(?!\]\11\])[^\r\n])*\]\11\])
-  _LUAU_DEFINE_HEADER_IN_GROUP_7_BRACE_HEADER_IN_GROUPS_9_10_AND_12_: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_}}|(as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)|({{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_}}*|({{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*))
+  _LUAU_DEFINE_HEADER_IN_GROUP_7_BRACE_HEADER_IN_GROUPS_9_10_AND_12_: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_}}|(as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*)|({{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_BRACE_HEADER_TAIL_PART}}*{{LUAU_DEFINE_UNREAD_HEADER_TAIL}}?)|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_}}*|({{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_BRACE_HEADER_TAIL_PART}}*{{LUAU_DEFINE_UNREAD_HEADER_TAIL}}?))
   LUAU_DEFINE_HEADER_NAME: (?:{{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
   # lookaround: a `(` that begins a define member, at the start of its line
   # or after a `{`, `,` or `;` with whitespace between, is a parenthesised
@@ -753,6 +753,17 @@ variables:
   LUAU_PAREN_KEY_CHAR: '[^()\r\n]'
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_PARENT}}|{{WS}}+)
+  LUAU_DEFINE_BRACE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_TAIL_PART}}|{{LUAU_PLAIN_BLOCK_COMMENT}})
+  # lookaround: text a brace header cannot read, up to a `{` on the header
+  # line, stays in the header so that `{` still opens the body right after
+  # it (`LuauDefineBody` begins at `\G`) and the body's members are read
+  # and reported. The rival is the `{` read as a table, whose fields hold
+  # no statements. A `--` starts a comment, which runs past any `{`.
+  LUAU_DEFINE_UNREAD_HEADER_TEXT: (?:(?!--)[^\s{](?:(?!--)[^{\r\n])*)
+  # lookaround: the header takes unread text only when a `{` follows it on
+  # the line. The rival is the same text with no `{` after it, which the
+  # define's content reads as `LuauUnreadToken` after the header.
+  LUAU_DEFINE_UNREAD_HEADER_TAIL: (?:{{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?=[{]))
   LUAU_DEFINE_HEADER_AS_PARENT_NAMED: (?:{{WS}}+as{{LUAU_NAME_END}}{{WS}}*{{LUAU_IDENTIFIER}})
   LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_WITH}})
   LUAU_DEFINE_HEADER_AS_PARENT: (?:{{WS}}*as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}}{{LUAU_INHERITANCE_PARENT_GAP}})
@@ -1147,11 +1158,15 @@ repository:
   # own text, so a matched group lets them through. Reordering cannot
   # decide it, since an end does not choose among a rule's patterns; a
   # second rule for the brace form would give every reader of a define a
-  # second node name; and the body's own rule cannot end its parent. Until
-  # its body opens, a brace define ends at the first later line that is not
-  # blank, a comment or a `{`, so a header with no body leaves the lines
-  # after it to the rules that read them (`LuauPropertyDefinition` and the
-  # story's), which would otherwise read them as the define's members.
+  # second node name; and the body's own rule cannot end its parent.
+  # `LuauDefineBody` opens only right after the header (`\G`), so a `{` in
+  # a `with` body, such as a value on the line after its `=`, stays a
+  # `LuauTable`. Without a body, a brace define ends at the first later line
+  # that is not blank, a comment or a `{`, so a header with no body leaves
+  # the lines after it to the rules that read them (`LuauPropertyDefinition`
+  # and the story's), which would otherwise read them as the define's
+  # members; a `{` on the next line is read as a table, after whose `}` the
+  # define ends, and the define's validation reports where it stands.
   LuauDefine:
     tag: meta
     name: meta.function.luau
@@ -1173,6 +1188,7 @@ repository:
           - { include: "#LuauComment" }
       7:
         patterns:
+          - { include: "#LuauDefineUnreadHeader" }
           - { include: "#LuauDefineNameAndInheritance" }
           - { include: "#LuauComment" }
     patterns:
@@ -1206,7 +1222,7 @@ repository:
 
   LuauDefineBody:
     brackets: true
-    begin: ([{])
+    begin: \G([{])
     beginCaptures:
       1:
         patterns:
@@ -1381,6 +1397,27 @@ repository:
       2:
         patterns:
           - { include: "#LuauEndKeyword" }
+
+  LuauDefineUnreadHeader:
+    # lookaround: inside the define's header capture, the unread tail runs to
+    # the capture's end, where the body's `{` stands; a capture ending in
+    # `with` is a `with` header. The tail starts only where the readable
+    # header could not go on: not inside a word, not before a `.NAME` that
+    # would complete a one-part name, and not before an `as` parent it can
+    # read. The rival is `LuauDefineNameAndInheritance`, which reads a header
+    # with no unread tail and a `with` header with its `LuauWithKeyword`;
+    # without these checks the match would give back part of a readable
+    # header to the tail.
+    match: ((?:{{LUAU_IDENTIFIER}}[.]{{LUAU_IDENTIFIER}}|{{LUAU_IDENTIFIER}}(?![.]{{LUAU_IDENTIFIER}})){{LUAU_DEFINE_BRACE_HEADER_TAIL_PART}}*)((?:(?<![a-zA-Z0-9_@])|(?![a-zA-Z0-9_@]))(?!{{LUAU_DEFINE_HEADER_AS_PARENT}}){{LUAU_DEFINE_UNREAD_HEADER_TEXT}})(?<![^a-zA-Z0-9_@]with)$
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauDefineNameAndInheritance" }
+          - { include: "#LuauComment" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+          - { include: "#LuauUnreadToken" }
 
   LuauDefineNameAndInheritance:
     begin: ({{LUAU_DEFINE_HEADER_NAME}})

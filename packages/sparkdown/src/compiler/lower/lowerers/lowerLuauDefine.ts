@@ -65,7 +65,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineMemberContent, defineTypeNode, isBraceDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -421,7 +421,7 @@ export function lowerLuauDefine(
   const headerLine = ctx.lineNumber(nodeRef.node.from);
   const body = defineBody(nodeRef.node);
   const inBody = (node: SyntaxNode) => !!body || ctx.lineNumber(node.from) !== headerLine;
-  const content = defineMemberContent(nodeRef.node);
+  const content = body || !isBraceDefine(nodeRef.node) ? defineMemberContent(nodeRef.node) : null;
   if (body && content) reportUnseparatedMembers(content, ctx);
   const properties: DefineProperty[] = [];
   const methodNodes: { name: string; node: SyntaxNode }[] = [];

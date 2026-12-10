@@ -7,8 +7,8 @@ import { findChildByName } from "./alternatorArms";
 import { UNREAD_TOKENS } from "../../utils/unreadTokens";
 import { DEFINE_MEMBERS } from "../../utils/defineStatement";
 import { nodeNameSet } from "../../utils/nodeNameSet";
-import { defineBody, defineHeader, isWithDefine } from "../../utils/defineParts";
-import { blockIsClosed, blockOpenBrace } from "./structBodyEntries";
+import { defineBody, defineHeader, isWithDefine, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
+import { blockIsClosed } from "./structBodyEntries";
 
 const SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
@@ -64,18 +64,6 @@ const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
 export function capitalizedArticle(word: string): string {
   return VOWELS.has(word.charAt(0).toLowerCase()) ? "An" : "A";
 }
-
-const STRUCT_KEYWORD_TYPES: ReadonlySet<string> = new Set([
-  "style",
-  "animation",
-  "theme",
-  "framing",
-  "morph",
-  "stream",
-  "layout",
-  "component",
-  "screen",
-]);
 
 const BRACE_HEADER = "`define KIND.NAME [as PARENT] {`";
 const BRACE_FORM = "`define KIND.NAME [as PARENT] { … }`";
@@ -137,6 +125,16 @@ export function validateDefineStructure(
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parentType = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  const withKeyword = begin ? getDescendent("LuauWithKeyword", begin) : null;
+  if (header && withKeyword && getDescendent("LuauDefineKindName", header)) {
+    return [
+      error(
+        `A define that names its kind takes its body in braces: ${BRACE_FORM}.`,
+        withKeyword.from,
+        withKeyword.to,
+      ),
+    ];
+  }
   if (
     nameNode &&
     parentNode &&
@@ -218,7 +216,7 @@ export function validateDefineStructure(
 function structKeywordKind(node: SyntaxNode | null, ctx: LowerContext, error: DefineError): InkDiagnostic | null {
   if (!node) return null;
   const type = ctx.read(node.from, node.to).trim();
-  if (!STRUCT_KEYWORD_TYPES.has(type)) return null;
+  if (!OWN_KEYWORD_KINDS.has(type)) return null;
   return error(
     `${capitalizedArticle(type)} ${type} is declared with its own keyword: \`${type} NAME { … }\`. \`define\` bodies are Luau and cannot hold style values.`,
     node.from,
@@ -236,17 +234,29 @@ function validateBraceDefine(
   const header = defineHeader(node);
   const body = defineBody(node);
   const content = findChildByName(node, "LuauDefine_content");
-  let first = content?.firstChild ?? null;
-  while (first && first.name !== "LuauDefineBody" && isTrivia(first)) first = first.nextSibling;
+  const begin = findChildByName(node, "LuauDefine_begin");
+  const unreadHeader = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
+  const unreadTail = unreadHeader?.lastChild ?? null;
+  let first = unreadTail?.firstChild ?? null;
+  while (first && isTrivia(first)) first = first.nextSibling;
+  if (!first) {
+    first = content?.firstChild ?? null;
+    while (first && first.name !== "LuauDefineBody" && isTrivia(first)) first = first.nextSibling;
+  }
   if (header && first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)) {
     const asWord = first.resolveInner(first.from, 1);
-    const bodyFrom = body && onHeaderLine(body.from) ? body.from : headerLine.to;
+    let opener: SyntaxNode | null = body;
+    for (let next = first.nextSibling; !opener && next; next = next.nextSibling) {
+      if (next.name === "LuauTable") opener = next;
+    }
+    const bodyFrom = opener && onHeaderLine(opener.from) ? opener.from : headerLine.to;
     const parent =
       asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as"
         ? lineTextSpan(asWord.to, bodyFrom, ctx)
         : null;
     let commented = false;
-    for (let next = first.nextSibling; next && next.name !== "LuauDefineBody"; next = next.nextSibling) {
+    const openerFrom = opener ? opener.from : node.to;
+    for (let next = first.nextSibling; next && next.from < openerFrom; next = next.nextSibling) {
       if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;
     }
     if (parent && !commented) {
@@ -266,6 +276,9 @@ function validateBraceDefine(
   const parentNode = header ? getDescendent("LuauDefineParentName", header) ?? null : null;
   const nameNode = header ? getDescendent("LuauDefineName", header) ?? null : null;
   if (!body) {
+    if (first?.name === "LuauTable") {
+      return [error(`A define's \`{\` goes at the end of its header line: ${BRACE_HEADER}.`, first.from, first.from + 1)];
+    }
     return [error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to)];
   }
   const kindError = structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
@@ -278,10 +291,6 @@ function validateBraceDefine(
         parentNode.to,
       ),
     );
-  }
-  const open = blockOpenBrace(body);
-  if (open && !onHeaderLine(open.from)) {
-    diagnostics.push(error(`A define's \`{\` goes at the end of its header line: ${BRACE_HEADER}.`, open.from, open.to));
   }
   if (!blockIsClosed(body)) {
     diagnostics.push(

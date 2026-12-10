@@ -180,6 +180,10 @@ const STRINGS: [string, string][] = [
     'layout main {\n  if ok then\n    text "a b"\n  end\n}',
   ],
   [
+    "define character.x {\n  (a  b) = 1\n}",
+    "define character.x {\n  (a b) = 1\n}",
+  ],
+  [
     'style card {\n  background-image = url("data:a  b")\n}',
     'style card {\n  background-image = url("data:a b")\n}',
   ],
