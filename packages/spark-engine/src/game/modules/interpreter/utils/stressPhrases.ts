@@ -2,12 +2,25 @@ import type { Chunk } from "../types/Chunk";
 import type { Inflection } from "../types/Inflection";
 import type { Phrase } from "../types/Phrase";
 import type { Prosody } from "../types/Prosody";
+import type { Typewriter } from "../types/Typewriter";
 import { getStressMatch } from "./getStressMatch";
+
+type StressMark = "bolded" | "italicized" | "underlined" | "struck" | "yelled";
+
+const PITCH_SCALES: readonly [StressMark, keyof Typewriter][] = [
+  ["bolded", "bold_pitch_scale"],
+  ["italicized", "italic_pitch_scale"],
+  ["underlined", "underline_pitch_scale"],
+  ["struck", "strikethrough_pitch_scale"],
+  ["yelled", "yelled_pitch_scale"],
+];
+
+const CONTOUR_SCALE = 0.5;
 
 const getFormattingStress = (
   chunks: Chunk[],
   index: number,
-  formatting: "italicized" | "bolded" | "underlined" | "yelled",
+  formatting: StressMark,
 ): number => {
   const chunk = chunks[index]!;
   const prevChunk = chunks[index - 1];
@@ -29,18 +42,34 @@ const getFormattingStress = (
   return 0;
 };
 
+const getPitchStress = (
+  chunks: Chunk[],
+  index: number,
+  typewriter: Typewriter | undefined,
+): number => {
+  let stress = 0;
+  for (const [mark, scale] of PITCH_SCALES) {
+    const level = getFormattingStress(chunks, index, mark);
+    if (level) {
+      stress += level * (Number(typewriter?.[scale]) || 0);
+    }
+  }
+  return stress;
+};
+
 export const stressPhrases = (
   phrases: Phrase[],
   characterProsody: Prosody | undefined,
   characterInflection: Inflection | undefined,
+  typewriterFor: (target: string) => Typewriter | undefined,
 ): void => {
-  const stressLevelMultiplier = 0.5;
   const lineIncrement = 1;
   let lineLevel = (phrases.length - 1) * lineIncrement;
   phrases.forEach((phrase) => {
     if (phrase.text?.trim()) {
       const chunks = phrase.chunks;
       if (chunks) {
+        const typewriter = typewriterFor(phrase.target || "");
         const [finalStressType, punctuation] = getStressMatch(
           phrase.text,
           characterProsody,
@@ -64,35 +93,12 @@ export const stressPhrases = (
           const chunk = chunks[i]!;
           if (chunk.pitch == null) {
             const inflectionLevel = inflection[inflectionIndex]!;
-            chunk.pitch = lineLevel + phraseLevel + inflectionLevel;
-            const underlineStressLevel = getFormattingStress(
-              chunks,
-              i,
-              "underlined",
-            );
-            if (underlineStressLevel) {
-              chunk.pitch += underlineStressLevel;
-            }
-            const boldStressLevel = getFormattingStress(chunks, i, "bolded");
-            if (boldStressLevel) {
-              chunk.pitch += boldStressLevel;
-            }
-            const italicStressLevel = getFormattingStress(
-              chunks,
-              i,
-              "italicized",
-            );
-            if (italicStressLevel) {
-              chunk.pitch += italicStressLevel;
-            }
-            const yelledStressLevel = getFormattingStress(chunks, i, "yelled");
-            if (yelledStressLevel) {
-              chunk.pitch += yelledStressLevel;
-            }
+            const contour = lineLevel + phraseLevel + inflectionLevel;
+            chunk.pitch =
+              contour * CONTOUR_SCALE + getPitchStress(chunks, i, typewriter);
             if (chunk.voicedSyllable) {
               inflectionIndex = Math.max(0, inflectionIndex - 1);
             }
-            chunk.pitch *= stressLevelMultiplier;
           }
         }
 

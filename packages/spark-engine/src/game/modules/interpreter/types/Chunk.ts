@@ -43,6 +43,7 @@ export interface Chunk {
   bolded?: number;
   italicized?: number;
   underlined?: number;
+  struck?: number;
   wavy?: number;
   shaky?: number;
 

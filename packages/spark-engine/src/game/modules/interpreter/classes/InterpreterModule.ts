@@ -93,6 +93,14 @@ const withoutCueDirectives = (cue: Cue): Cue => ({
   parenthetical: withoutDirectives(cue.parenthetical),
 });
 
+type StressPauseMark =
+  | "bolded"
+  | "italicized"
+  | "underlined"
+  | "struck"
+  | "yelled"
+  | "tilde";
+
 interface ActiveLook {
   name: string;
   style: Record<string, string>;
@@ -1101,7 +1109,27 @@ export class InterpreterModule extends Module<
       const letterPause = typewriter?.letter_pause ?? 0;
       const phrasePause = typewriter?.phrase_pause_scale ?? 1;
       const emDashPause = typewriter?.em_dash_pause_scale ?? 1;
-      const stressPause = typewriter?.stressed_pause_scale ?? 1;
+      const pauseScales: [StressPauseMark, number][] = [
+        ["bolded", Number(typewriter?.bold_pause_scale) || 0],
+        ["italicized", Number(typewriter?.italic_pause_scale) || 0],
+        ["underlined", Number(typewriter?.underline_pause_scale) || 0],
+        ["struck", Number(typewriter?.strikethrough_pause_scale) || 0],
+        ["yelled", Number(typewriter?.yelled_pause_scale) || 0],
+        ["tilde", Number(typewriter?.lilt_pause_scale) || 0],
+      ];
+      const stressPauseScale = (
+        ended: Chunk,
+        current: Record<StressPauseMark, number | boolean>,
+      ): number => {
+        let largest = 0;
+        for (const [mark, scale] of pauseScales) {
+          const level = Number(ended[mark] ?? 0);
+          if (level && !current[mark]) {
+            largest = Math.max(largest, level * scale);
+          }
+        }
+        return largest;
+      };
       const syllableLength = getSyllableLength(minSynthDuration, typewriter);
       const voicedMatcher = this.getMatcher(typewriter?.voiced);
       const yelledMatcher = this.getMatcher(typewriter?.yelled);
@@ -1391,6 +1419,7 @@ export class InterpreterModule extends Module<
           const italicized = levelOf("i");
           const bolded = levelOf("b");
           const underlined = levelOf("u");
+          const struck = looks.some((entry) => entry.name === "s") ? 1 : 0;
           const pitch = pitchModifier;
 
           const charIndex = phraseUnpauseLength - 1;
@@ -1401,15 +1430,17 @@ export class InterpreterModule extends Module<
             (activeShaky?.level ?? 1);
           const isEmDashPause = isEmDashBoundary;
           const isPhrasePause = isPhraseBoundary;
-          const isStressPause = Boolean(
-            character &&
-            spaceLength === 1 &&
-            currChunk &&
-            ((currChunk.bolded && !bolded) ||
-              (currChunk.italicized && !italicized) ||
-              (currChunk.underlined && !underlined) ||
-              (currChunk.tilde && !tilde)),
-          );
+          const stressPause =
+            character && spaceLength === 1 && currChunk
+              ? stressPauseScale(currChunk, {
+                  bolded,
+                  italicized,
+                  underlined,
+                  struck,
+                  yelled,
+                  tilde,
+                })
+              : 0;
           const duration: number =
             speed === 0
               ? 0
@@ -1417,7 +1448,7 @@ export class InterpreterModule extends Module<
                   ? letterPause * emDashPause
                   : isPhrasePause
                     ? letterPause * phrasePause
-                    : isStressPause
+                    : stressPause
                       ? letterPause * stressPause
                       : letterPause) / speed;
 
@@ -1434,6 +1465,7 @@ export class InterpreterModule extends Module<
               bolded,
               italicized,
               underlined,
+              struck,
               wavy,
               shaky,
               tilde,
@@ -1487,6 +1519,7 @@ export class InterpreterModule extends Module<
                   bolded,
                   italicized,
                   underlined,
+                  struck,
                   wavy,
                   shaky,
                   tilde,
@@ -1587,7 +1620,9 @@ export class InterpreterModule extends Module<
     if (character && !this.context?.system?.simulating) {
       const prosody = this.lookupContextValue("prosody", character);
       const inflection = this.lookupContextValue("inflection", character);
-      stressPhrases(allPhrases, prosody, inflection);
+      stressPhrases(allPhrases, prosody, inflection, (phraseTarget) =>
+        this.typewriterFor(phraseTarget, options),
+      );
     }
 
     let time = delay;

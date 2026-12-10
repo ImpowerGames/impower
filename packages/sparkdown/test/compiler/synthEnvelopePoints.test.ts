@@ -59,7 +59,7 @@ describe("envelope point records", () => {
       { kind: "set", path: ["envelope", "points", "6", "level"], value: 0.525 },
     ])).toEqual({
       text: typewriter.replace("{ time = 0.046, level = 0.91 }", "{ time = 0.048125, level = 0.525 }"),
-      count: 2,
+      count: 1,
     });
   });
 

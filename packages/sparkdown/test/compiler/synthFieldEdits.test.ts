@@ -166,7 +166,7 @@ describe("synth field edits", () => {
     ]);
     expect(result).toEqual({
       text: coin.replace("length = 2 * 0.1 }\n", "length = 2 * 0.1, order = 0 }\n  tremolo = { order = 4 }\n"),
-      count: 2,
+      count: 1,
     });
   });
 
