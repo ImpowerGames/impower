@@ -176,6 +176,15 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
     },
   );
 
+  test("a non-zero yelled_pause_scale pauses after a word in capitals", async () => {
+    const stress = await stressOf(
+      "Hello THERE my friend",
+      typewriter({ yelled_pause_scale: 10 }),
+    );
+    expect(stress.pitch).toBeCloseTo(0.5, 9);
+    expect(stress.pause).toBeCloseTo(LETTER_PAUSE * 10, 9);
+  });
+
   test("the pause after marks that end together is the largest strength times pause scale", async () => {
     const prelude = typewriter({ bold_pause_scale: 4, italic_pause_scale: 3 });
     const stress = await stressOf("Hello */there/* my friend", prelude);
