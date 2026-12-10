@@ -1145,30 +1145,30 @@ describe("a menu restored from the beat before it", () => {
     const toMenu = (s: ProgramStory) => {
       while (s.canContinue) s.Continue();
     };
-    const menuFromImage = () => {
+    const menuFromSnapshot = () => {
       for (;;) {
         expect(story.canContinue).toBe(true);
         if (story.Continue()!.startsWith("Before the menu")) break;
       }
-      const image = story.state.toJson();
+      const snapshot = story.state.toJson();
       toMenu(story);
       const restored = new ProgramStory(root);
-      restored.state.LoadJson(image);
+      restored.state.LoadJson(snapshot);
       toMenu(restored);
       expect(menuOf(restored)).toEqual(menuOf(story));
       return menuOf(restored);
     };
-    const first = menuFromImage();
+    const first = menuFromSnapshot();
     expect(first.map((c) => [c.text, c.tags, c.invisible])).toEqual([
       ["Pay now", ["paid"], false],
       ["Wait", ["idle"], false],
       ["", [], true],
     ]);
     story.ChooseChoiceIndex(0);
-    const second = menuFromImage();
+    const second = menuFromSnapshot();
     expect(second.map((c) => c.text)).toEqual(["Wait", ""]);
     story.ChooseChoiceIndex(0);
-    expect(menuFromImage()).toEqual(second);
+    expect(menuFromSnapshot()).toEqual(second);
   });
 });
 

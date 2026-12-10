@@ -14,6 +14,7 @@ import {
 import VALID_STYLE_PROPS_DATA from "../../constants/validStyleProps.json";
 import {
   CUSTOM_PROPERTY_ALIASES,
+  ENGINE_PROPS,
   isAliasedAttributeProp,
   isReservedAttribute,
 } from "../../constants/dataAttributeProps";
@@ -1826,6 +1827,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         (name.startsWith("data-") && !isReservedAttribute(name)) ||
         name.startsWith("aria-") ||
         isAliasedAttributeProp(name) ||
+        ENGINE_PROPS.has(name) ||
         CUSTOM_PROPERTY_ALIASES.has(normalizeStylePropName(name));
       if (
         name &&

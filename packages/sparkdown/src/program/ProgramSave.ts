@@ -21,7 +21,7 @@ import { hash64 } from "./hash64";
 import { declaresGlobal } from "./declaresGlobal";
 import { Op, opOf } from "./ProgramInstructions";
 import { entryParameters } from "./rootStartingValues";
-import { copyCell, putCell, type CellCopy, type ProgramImage } from "./ProgramImages";
+import { copyCell, putCell, type CellCopy, type ProgramSnapshot } from "./ProgramSnapshots";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import {
   SymbolKind,
@@ -73,7 +73,7 @@ export const BEAT_REWIND_FLOOR = 2;
 export const BEAT_DECISIONS_FIXED = 4;
 
 export interface BeatRecord {
-  readonly image: ProgramImage;
+  readonly snapshot: ProgramSnapshot;
   flags: number;
   readonly decisions: number[];
   root?: ProgramRoot;
@@ -1513,7 +1513,7 @@ class SaveWriter implements StateCodec {
   writeBeats(
     beats: readonly BeatRecord[],
     chosen: number | undefined,
-    restore: (image: ProgramImage) => boolean,
+    restore: (snapshot: ProgramSnapshot) => boolean,
   ): string {
     const state = this._state;
     const variables = state.variablesState;
@@ -1532,7 +1532,7 @@ class SaveWriter implements StateCodec {
     writer.WriteProperty("beats", (w) => {
       w.WriteArrayStart();
       beats.forEach((beat, j) => {
-        if (!restore(beat.image)) {
+        if (!restore(beat.snapshot)) {
           throw new Error("A beat of the save cannot be restored.");
         }
         const known = new Set(JsonSerialisation.WrittenTables(w).keys());
@@ -2029,7 +2029,7 @@ class SaveReader {
         state.turns = new Int32Array(0);
         this.readCounts(beat);
       } else {
-        const tracker = state.images;
+        const tracker = state.snapshots;
         const globals = beat["globals"] ?? {};
         for (const name of Object.keys(globals)) {
           const value = JsonSerialisation.JTokenToRuntimeObject(globals[name]);
@@ -2066,7 +2066,7 @@ class SaveReader {
       }
       if (j < index) {
         for (const [cell, copy] of cut) {
-          state.images?.cell(cell);
+          state.snapshots?.cell(cell);
           putCell(cell, copy);
         }
       }
@@ -2092,7 +2092,7 @@ export const writeSave = (
   gameVersion: string,
   beats: readonly BeatRecord[],
   chosen: number | undefined,
-  restore: (image: ProgramImage) => boolean,
+  restore: (snapshot: ProgramSnapshot) => boolean,
 ): string => new SaveWriter(state, gameVersion).writeBeats(beats, chosen, restore);
 
 export interface SaveLoad {

@@ -471,16 +471,16 @@ describe("a position inside an unchanged block below an edit", () => {
     ]);
   });
 
-  it("runs on into the clause as edited from an image restored inside it", () => {
+  it("runs on into the clause as edited from a snapshot restored inside it", () => {
     const s = session({ [MAIN_URI]: text });
     const old = engineAt(s.root, text);
     old.ChoosePathString("Inside, second.");
     expect(old.Continue()).toContain("Inside, second.");
-    const image = old.state.toJson();
+    const snapshot = old.state.toJson();
     s.edit(ABOVE[0]!, ABOVE[1]!);
     s.edit(BELOW[0]!, BELOW[1]!);
     const resumed = new ProgramStory(s.root);
-    resumed.state.LoadJson(image);
+    resumed.state.LoadJson(snapshot);
     const ran = beatTexts(storyBeats(resumed as never));
     const coldStory = engineAt(cold({ [MAIN_URI]: edited }).chunks!, edited);
     coldStory.ChoosePathString("Inside, second.");

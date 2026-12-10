@@ -29,6 +29,7 @@ import {
   getTemplatedElementHover,
 } from "./streamElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
+import { getAddPropHover } from "./addPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
 import { getStyleImageHover } from "./styleImageHelp";
 import { getKindLayoutHover } from "./kindLayoutHelp";
@@ -482,6 +483,10 @@ export const getHover = async (
     const clearPropHover = getClearPropHover(document, tree, position);
     if (clearPropHover) {
       return clearPropHover;
+    }
+    const addPropHover = getAddPropHover(document, tree, position);
+    if (addPropHover) {
+      return addPropHover;
     }
     const styleImageHover = getStyleImageHover(document, tree, position);
     if (styleImageHover) {

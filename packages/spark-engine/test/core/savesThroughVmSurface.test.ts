@@ -79,7 +79,7 @@ describe("saves, save editing and starting values reach the story VM through its
   test("the game follows data breakpoints and carries them across a load only through the surface's watches", () => {
     const text = readFileSync(GAME, "utf8");
     expect(
-      ["cellsRead", "cellsWritten", "beatImage", "writeWatch", "BindingOf", "BindingThrough"].filter(
+      ["cellsRead", "cellsWritten", "beatSnapshot", "writeWatch", "BindingOf", "BindingThrough"].filter(
         (member) => text.includes(member),
       ),
     ).toEqual([]);

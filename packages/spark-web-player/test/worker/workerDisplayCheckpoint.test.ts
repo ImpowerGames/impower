@@ -184,7 +184,7 @@ afterEach(() => {
 
 describe("the route's checkpoint, handed to the display", () => {
   it("is neither written as a save nor read back from one", async () => {
-    const written = vi.spyOn(ProgramStory.prototype, "saveOfImage");
+    const written = vi.spyOn(ProgramStory.prototype, "saveOfSnapshot");
     const read = vi.spyOn(ProgramStory.prototype, "loadSave");
     const h = await createPlayerHarness({
       files: [{ uri: MAIN_URI, text: SOURCE }],

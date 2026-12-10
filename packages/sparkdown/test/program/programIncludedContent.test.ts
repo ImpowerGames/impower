@@ -780,7 +780,7 @@ describe("an edit to main's `run` lines", () => {
 
 const saving = (root: ProgramRoot) => {
   const story = new ProgramStory(root);
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   story.onError = () => {};
   return story;
 };
@@ -848,7 +848,7 @@ describe("a save taken inside a scene of a script other than main", () => {
   it("loads after a line was inserted above its statement, at the same statement", () => {
     const s = session(PROJECT);
     const story = new ProgramStory(s.root);
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     story.onError = () => {};
     const shown: string[] = [];
     while (story.canContinue && shown.length < 2) {
@@ -861,7 +861,7 @@ describe("a save taken inside a scene of a script other than main", () => {
 
     const after = s.edit(FIRST, "  First two.", "  First one and a half.\n  First two.");
     const loaded = new ProgramStory(after);
-    loaded.keepBeatImages = true;
+    loaded.keepBeatSnapshots = true;
     loaded.onError = () => {};
     loaded.loadSave(save);
     const report = loaded.loadedSaveReport!;
@@ -901,7 +901,7 @@ describe("a save of a member function written on a line that declares its table"
       programCompiler({ [MAIN]: menu, [uri]: script }, { seedBuiltinsIntoStory: true }).compile(MAIN),
     ).program;
   const saveAtMenu = (story: ProgramStory) => {
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     quiet(() => {
       while (story.canContinue) story.Continue();
     });
@@ -912,7 +912,7 @@ describe("a save of a member function written on a line that declares its table"
     const program = programOf(script, uri);
     expect(reported(program)).toEqual([]);
     const loaded = new ProgramStory(program.chunks!);
-    loaded.keepBeatImages = true;
+    loaded.keepBeatSnapshots = true;
     const errors: string[] = [];
     loaded.onError = (message: string) => {
       errors.push(message);
@@ -982,7 +982,7 @@ describe("a save of a closure a global's function made, in a script that writes 
     ).program;
   const saveAtMenu = (text: string) => {
     const story = new ProgramStory(programOf(text).chunks!);
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     quiet(() => {
       while (story.canContinue) story.Continue();
     });
@@ -995,7 +995,7 @@ describe("a save of a closure a global's function made, in a script that writes 
     const program = programOf(text, uri);
     expect(reported(program)).toEqual([]);
     const loaded = new ProgramStory(program.chunks!);
-    loaded.keepBeatImages = true;
+    loaded.keepBeatSnapshots = true;
     loaded.onError = () => {};
     loaded.loadSave(save);
     const report = loaded.loadedSaveReport!;
@@ -1071,7 +1071,7 @@ describe("a save of a closure a shared line's initializer function made", () => 
     ).program;
   const saveAtMenu = () => {
     const story = new ProgramStory(programOf(line(2, 7)).chunks!);
-    story.keepBeatImages = true;
+    story.keepBeatSnapshots = true;
     quiet(() => {
       while (story.canContinue) story.Continue();
     });
@@ -1082,7 +1082,7 @@ describe("a save of a closure a shared line's initializer function made", () => 
     const program = programOf(text);
     expect(reported(program)).toEqual([]);
     const loaded = new ProgramStory(program.chunks!);
-    loaded.keepBeatImages = true;
+    loaded.keepBeatSnapshots = true;
     loaded.onError = () => {};
     loaded.loadSave(save);
     const report = loaded.loadedSaveReport!;
@@ -1154,7 +1154,7 @@ describe("a save taken before a member function's write ran with the declaration
     ).program;
     expect(reported(program)).toEqual([]);
     const loaded = new ProgramStory(program.chunks!);
-    loaded.keepBeatImages = true;
+    loaded.keepBeatSnapshots = true;
     const errors: string[] = [];
     loaded.onError = (message: string) => {
       errors.push(message);

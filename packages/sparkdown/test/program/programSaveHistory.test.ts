@@ -42,7 +42,7 @@ const engine = (
   options: { saveHistory?: number; rewindBeats?: number } = {},
 ): ProgramStory => {
   const story = new ProgramStory(root, options);
-  story.keepBeatImages = true;
+  story.keepBeatSnapshots = true;
   story.onError = () => {};
   return story;
 };
@@ -122,7 +122,7 @@ describe("a save holds the last saveHistory beats", () => {
     advance(story, 25, (n) => {
       if (n % 7 === 0) story.captureBeat(true);
     });
-    const held = story.beats.slice(-16).map((record) => record.image.keyframe);
+    const held = story.beats.slice(-16).map((record) => record.snapshot.keyframe);
     expect(new Set(held).size).toBeGreaterThanOrEqual(3);
     const save = story.toSave();
     expect(JSON.parse(save).beats).toHaveLength(16);
@@ -248,7 +248,7 @@ describe("what the rewind Feature reads at each beat", () => {
   const table = (value: ObjectValue) =>
     JSON.stringify([...((value.value as Map<string, any>) ?? new Map())].map(([k, v]) => [k, String(v?.value ?? v)]));
 
-  it("restoring an earlier beat's image draws again what the run drew, re-presents its line, tags and display tables without running it, and reaches the same menu with the recorded choice matched by its Choice address", () => {
+  it("restoring an earlier beat's snapshot draws again what the run drew, re-presents its line, tags and display tables without running it, and reaches the same menu with the recorded choice matched by its Choice address", () => {
     const story = engine(rootOf(TEXT));
     expect(advance(story, 1)).toEqual(["First."]);
     const first = story.beats.at(-1)!;
@@ -265,26 +265,26 @@ describe("what the rewind Feature reads at each beat", () => {
     story.ChooseChoiceIndex(1);
     const atMenu = story.beats.at(-1)!;
     expect(atMenu.decisions).toEqual([right]);
-    expect(atMenu.image.beat).toBe(atMenu);
+    expect(atMenu.snapshot.beat).toBe(atMenu);
     const steps = story.stepCount;
-    expect(story.restore(drawn.image)).toBe(true);
+    expect(story.restore(drawn.snapshot)).toBe(true);
     expect(story.stepCount).toBe(steps);
     expect(shown(story)).toBe(draws[0]);
     expect(story.currentTags).toEqual(tags);
     expect(story.currentDisplayInstructions.map(table)).toEqual(tables);
-    expect(story.restore(first.image)).toBe(true);
+    expect(story.restore(first.snapshot)).toBe(true);
     expect(advance(story, 2)).toEqual([...draws, ...again]);
     story.Continue();
     expect(story.currentChoices.map((c) => c.text)).toEqual(menu);
     expect(story.currentChoices.map((c) => Number(c.sourcePath))).toContain(atMenu.decisions[0]);
   });
 
-  it("a beat's image and a save carry the beat's three flags and the decisions taken at it", () => {
+  it("a beat's snapshot and a save carry the beat's three flags and the decisions taken at it", () => {
     const story = engine(rootOf(TEXT));
     advance(story, 2);
     story.setBeatFlags(BEAT_WAITED | BEAT_REWIND_FLOOR);
     const floor = story.beats.at(-1)!;
-    expect(floor.image.beat?.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(floor.snapshot.beat?.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     advance(story, 1);
     story.Continue();
     story.setBeatFlags(BEAT_WAITED | BEAT_DECISIONS_FIXED);
@@ -302,7 +302,7 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(records.at(-2)!.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     const menu = records.at(-1)!;
     expect(menu.flags).toBe(BEAT_WAITED | BEAT_DECISIONS_FIXED);
-    expect(menu.image.beat).toBe(menu);
+    expect(menu.snapshot.beat).toBe(menu);
     expect(menu.decisions).toHaveLength(1);
     expect(play(loaded)).toEqual(["Went right."]);
   });
@@ -312,7 +312,7 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(advance(story, 15)).toHaveLength(15);
     expect(story.beats).toHaveLength(10);
     const oldest = story.beats[0]!;
-    expect(story.restore(oldest.image)).toBe(true);
+    expect(story.restore(oldest.snapshot)).toBe(true);
     expect(shown(story)).toBe("Line 6.");
     expect(story.beats).toHaveLength(1);
     expect(advance(story, 2)).toEqual(["Line 7.", "Line 8."]);
@@ -363,11 +363,11 @@ describe("what the rewind Feature reads at each beat", () => {
     const count = story.beats.length;
     story.variablesState["gold"] = 5;
     expect(advance(story, 2)).toEqual(["New two.", "New three."]);
-    expect(record.image).not.toBe(checkpoint);
+    expect(record.snapshot).not.toBe(checkpoint);
     expect(story.restore(checkpoint)).toBe(true);
     expect(story.beats).toHaveLength(count);
     expect(story.beats.at(-1)).toBe(record);
-    expect(record.image).toBe(checkpoint);
+    expect(record.snapshot).toBe(checkpoint);
     expect(record.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     expect(advance(story, 1)).toEqual(["New two."]);
     expect(story.beats).toHaveLength(count + 1);
@@ -381,8 +381,8 @@ describe("what the rewind Feature reads at each beat", () => {
     const checkpoint = story.captureBeat();
     expect(checkpoint.beat?.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     expect(advance(story, 4)).toHaveLength(4);
-    expect(story.beats.some((record) => record.image === checkpoint || record === checkpoint.beat)).toBe(false);
-    const exported = story.saveOfImage(checkpoint)!;
+    expect(story.beats.some((record) => record.snapshot === checkpoint || record === checkpoint.beat)).toBe(false);
+    const exported = story.saveOfSnapshot(checkpoint)!;
     expect(JSON.parse(exported).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     const loaded = engine(rootOf(script));
     loaded.loadSave(exported);
@@ -393,7 +393,7 @@ describe("what the rewind Feature reads at each beat", () => {
     const beats = JSON.parse(story.toSave()).beats;
     expect(beats).toHaveLength(2);
     expect(beats[0].flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
-    expect(story.beats[0]!.image).toBe(checkpoint);
+    expect(story.beats[0]!.snapshot).toBe(checkpoint);
   });
 
   it("a keyframe taken of a restored checkpoint's state is its beat, flags included, and no second record of it", () => {
@@ -410,12 +410,12 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(advance(story, 1)).toHaveLength(1);
     expect(JSON.parse(story.toSave()).beats[0].flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     const held = story.beats.at(-1)!;
-    expect(story.restore(held.image)).toBe(true);
+    expect(story.restore(held.snapshot)).toBe(true);
     const again = story.captureBeat(true);
-    expect(held.image).toBe(again);
+    expect(held.snapshot).toBe(again);
     expect(advance(story, 1)).toHaveLength(1);
     expect(story.beats.at(-2)).toBe(held);
-    expect(story.beats.filter((record) => record.image === again)).toHaveLength(1);
+    expect(story.beats.filter((record) => record.snapshot === again)).toHaveLength(1);
   });
 
   it("a restored beat taken again after the host wrote to it keeps its record and flags", () => {
@@ -431,7 +431,7 @@ describe("what the rewind Feature reads at each beat", () => {
     story.variablesState["gold"] = 5;
     const keyframe = story.captureBeat(true);
     expect(keyframe.beat).toBe(record);
-    expect(JSON.parse(story.saveOfImage(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(JSON.parse(story.saveOfSnapshot(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     expect(advance(story, 1)).toEqual(["New two."]);
     expect(story.beats).toHaveLength(count + 1);
     expect(story.beats.at(-2)).toBe(record);
@@ -448,13 +448,13 @@ describe("what the rewind Feature reads at each beat", () => {
     const record = story.beats.at(-1)!;
     expect(advance(story, 2)).toHaveLength(2);
     const edited = session.edit("Line 30.", "Line thirty.");
-    const next = new ProgramStory(edited, { images: story.images, history: story.history });
-    next.keepBeatImages = true;
+    const next = new ProgramStory(edited, { snapshots: story.snapshots, history: story.history });
+    next.keepBeatSnapshots = true;
     next.onError = () => {};
     expect(next.restore(checkpoint)).toBe(true);
     const keyframe = next.captureBeat(true);
     expect(keyframe.beat).toBe(record);
-    expect(JSON.parse(next.saveOfImage(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(JSON.parse(next.saveOfSnapshot(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     expect(advance(next, 1)).toHaveLength(1);
     expect(next.beats.filter((r) => r === record)).toHaveLength(1);
     expect(next.beats.at(-2)).toBe(record);
@@ -471,8 +471,8 @@ describe("what the rewind Feature reads at each beat", () => {
     story.variablesState["gold"] = 5;
     const keyframe = story.captureBeat(true);
     expect(keyframe.beat).toBe(record);
-    expect(record.image).toBe(keyframe);
-    expect(JSON.parse(story.saveOfImage(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(record.snapshot).toBe(keyframe);
+    expect(JSON.parse(story.saveOfSnapshot(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     expect(advance(story, 1)).toEqual(["New two."]);
     expect(story.beats).toHaveLength(count + 1);
     expect(story.beats.at(-2)).toBe(record);
@@ -490,7 +490,7 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(story.restore(checkpoint)).toBe(true);
     expect(story.Continue()?.trim()).toBe("New one.");
     expect(story.beats.at(-1)).toBe(record);
-    expect(story.beats.filter((r) => r === record || r.image === checkpoint)).toHaveLength(1);
+    expect(story.beats.filter((r) => r === record || r.snapshot === checkpoint)).toHaveLength(1);
     expect(story.Continue()?.trim()).toBe("New two.");
     story.setBeatFlags(BEAT_WAITED | BEAT_DECISIONS_FIXED);
     expect(story.beats.at(-1)).not.toBe(record);
@@ -498,7 +498,7 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(record.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
   });
 
-  it("an engine handed the history takes no image of its own state as the beat the engine before it ended", () => {
+  it("an engine handed the history takes no snapshot of its own state as the beat the engine before it ended", () => {
     const session = programSession(PLAYTHROUGHS(true));
     const story = engine(session.root);
     story.ChoosePathString("new");
@@ -506,20 +506,20 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(advance(story, 1)).toEqual(["New one."]);
     story.setBeatFlags(BEAT_WAITED | BEAT_REWIND_FLOOR);
     const record = story.beats.at(-1)!;
-    const image = record.image;
+    const snapshot = record.snapshot;
     const edited = session.edit("  New three.", "  New three!");
-    const next = new ProgramStory(edited, { images: story.images, history: story.history });
-    next.keepBeatImages = true;
+    const next = new ProgramStory(edited, { snapshots: story.snapshots, history: story.history });
+    next.keepBeatSnapshots = true;
     next.onError = () => {};
     const fresh = next.captureBeat(true);
     expect(fresh.beat).toBeUndefined();
-    expect(record.image).toBe(image);
+    expect(record.snapshot).toBe(snapshot);
     expect(next.beats.at(-1)).toBe(record);
-    expect(JSON.parse(next.saveOfImage(fresh)!).beats.at(-1).flags).toBe(0);
-    expect(next.restore(image)).toBe(true);
+    expect(JSON.parse(next.saveOfSnapshot(fresh)!).beats.at(-1).flags).toBe(0);
+    expect(next.restore(snapshot)).toBe(true);
     const restored = next.captureBeat(true);
     expect(restored.beat).toBe(record);
-    expect(JSON.parse(next.saveOfImage(restored)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(JSON.parse(next.saveOfSnapshot(restored)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
   });
 
   it("a loaded beat taken again after the host wrote to it keeps its flags", () => {
@@ -533,7 +533,7 @@ describe("what the rewind Feature reads at each beat", () => {
     loaded.variablesState["gold"] = 5;
     const keyframe = loaded.captureBeat(true);
     expect(keyframe.beat).toBe(loaded.beats.at(-1));
-    expect(JSON.parse(loaded.saveOfImage(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(JSON.parse(loaded.saveOfSnapshot(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
   });
 
   it("an engine handed the history neither saves, continues nor flags over the beat the engine before it ended", () => {
@@ -545,32 +545,32 @@ describe("what the rewind Feature reads at each beat", () => {
       expect(advance(story, 1)).toEqual(["New one."]);
       story.setBeatFlags(BEAT_WAITED | BEAT_REWIND_FLOOR);
       const record = story.beats.at(-1)!;
-      const image = record.image;
+      const snapshot = record.snapshot;
       const next = new ProgramStory(session.edit("  New three.", "  New three!"), {
-        images: story.images,
+        snapshots: story.snapshots,
         history: story.history,
       });
-      next.keepBeatImages = true;
+      next.keepBeatSnapshots = true;
       next.onError = () => {};
-      return { next, record, image };
+      return { next, record, snapshot };
     };
     {
-      const { next, record, image } = handOff();
+      const { next, record, snapshot } = handOff();
       next.toSave();
-      expect(record.image).toBe(image);
+      expect(record.snapshot).toBe(snapshot);
     }
     {
-      const { next, record, image } = handOff();
+      const { next, record, snapshot } = handOff();
       next.ChoosePathString("new");
       expect(next.Continue()?.trim()).toBe("New one.");
-      expect(record.image).toBe(image);
+      expect(record.snapshot).toBe(snapshot);
       expect(record.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     }
     {
-      const { next, record, image } = handOff();
+      const { next, record, snapshot } = handOff();
       next.setBeatFlags(0);
       expect(record.flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
-      expect(JSON.parse(next.saveOfImage(image)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+      expect(JSON.parse(next.saveOfSnapshot(snapshot)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     }
   });
 
@@ -581,11 +581,11 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(advance(story, 1)).toEqual(["New one."]);
     story.setBeatFlags(BEAT_WAITED | BEAT_REWIND_FLOOR);
     const record = story.beats.at(-1)!;
-    const image = record.image;
+    const snapshot = record.snapshot;
     story.state.LoadJson(initial);
     const keyframe = story.captureBeat(true);
     expect(keyframe.beat).toBeUndefined();
-    expect(record.image).toBe(image);
+    expect(record.snapshot).toBe(snapshot);
   });
 
   it("a host's function evaluation leaves the beat the story stood at its beat, and adds no record", () => {
@@ -615,7 +615,7 @@ describe("what the rewind Feature reads at each beat", () => {
     expect(story.beats.at(-1)).toBe(record);
     const keyframe = story.captureBeat(true);
     expect(keyframe.beat).toBe(record);
-    expect(JSON.parse(story.saveOfImage(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
+    expect(JSON.parse(story.saveOfSnapshot(keyframe)!).beats.at(-1).flags).toBe(BEAT_WAITED | BEAT_REWIND_FLOOR);
     expect(advance(story, 1)).toEqual(["Two."]);
     expect(story.beats.at(-2)).toBe(record);
   });
@@ -625,11 +625,11 @@ describe("what the rewind Feature reads at each beat", () => {
     story.ChoosePathString("new");
     story.ContinueAsync();
     const first = story.beats.at(-1)!;
-    const image = first.image;
-    expect(story.restore(image)).toBe(true);
+    const snapshot = first.snapshot;
+    expect(story.restore(snapshot)).toBe(true);
     expect(story.Continue()?.trim()).toBe("New one.");
     expect(story.beats.at(-1)).not.toBe(first);
-    expect(first.image).toBe(image);
+    expect(first.snapshot).toBe(snapshot);
   });
 
   it("flags set after restoring a checkpoint whose record the history evicted are the restored beat's", () => {
@@ -739,7 +739,7 @@ describe("a save's listings", () => {
     const one = story.toSave().length;
     expect(one).toBeLessThan(json.length);
     process.stdout.write(
-      `save at the fixture route's last beat: ${json.length} bytes for ${save.beats.length} beats, listings ${listingBytes} bytes for ${entries} entries (${(listingBytes / entries).toFixed(1)} per entry); the newest beat alone ${one} bytes; a full image of the state ${full} bytes\n`,
+      `save at the fixture route's last beat: ${json.length} bytes for ${save.beats.length} beats, listings ${listingBytes} bytes for ${entries} entries (${(listingBytes / entries).toFixed(1)} per entry); the newest beat alone ${one} bytes; a full snapshot of the state ${full} bytes\n`,
     );
   });
 

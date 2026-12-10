@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { extendSeq } from "../../packages/sparkdown/src/compiler/utils/planRoute";
-import { imageDigest, type ProgramImage } from "../../packages/sparkdown/src/program/ProgramImages";
+import { programSnapshotDigest, type ProgramSnapshot } from "../../packages/sparkdown/src/program/ProgramSnapshots";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import { MAIN_URI, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
@@ -56,7 +56,7 @@ function main() {
         let fork: unknown;
         if (images) {
           const image = story.capture();
-          keys.add(imageDigest(image));
+          keys.add(programSnapshotDigest(image));
           held += image.globals.size + image.tables.size + (image.countIds?.length ?? 0);
           fork = image;
         } else {
@@ -69,8 +69,8 @@ function main() {
         story.Continue();
         t0 = performance.now();
         if (images) {
-          keys.add(imageDigest(story.capture()));
-          story.restore(fork as ProgramImage);
+          keys.add(programSnapshotDigest(story.capture()));
+          story.restore(fork as ProgramSnapshot);
         } else {
           keys.add(extendSeq("", story.state.toJson()));
           story.state.LoadJson(fork as string);
@@ -102,7 +102,7 @@ function main() {
     heldPerNode: last.held / Math.max(1, last.nodes),
     outputDigest: createHash("sha256").update(JSON.stringify(plain)).digest("hex"),
     microsecondsPerNode: stats(perNode),
-    stats: images ? { ...story.images.stats } : undefined,
+    stats: images ? { ...story.snapshots.stats } : undefined,
   };
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   const f = (n: number, d = 1) => n.toFixed(d).padStart(9);

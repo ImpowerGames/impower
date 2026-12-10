@@ -247,7 +247,7 @@ const SPARKDOWN = "@impower/sparkdown/src/";
 const VM_INTERNALS = [
   /^program\/ProgramStory$/,
   /^program\/ProgramStoryState$/,
-  /^program\/ProgramImages$/,
+  /^program\/ProgramSnapshots$/,
   /^runtime\//,
 ];
 
@@ -270,15 +270,15 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
     expect(internalsImportedBy(sourceOf(file))).toEqual([]);
   });
 
-  test("checkpoint sizes come from the surface rather than from reading images", () => {
+  test("checkpoint sizes come from the surface rather than from reading snapshots", () => {
     expect(existsSync(join(CORE, "utils/imageParts.ts"))).toBe(false);
   });
 
-  test("the game imports none of the VM's images, positions or step limit", () => {
+  test("the game imports none of the VM's snapshots, positions or step limit", () => {
     expect(
       internalsImportedBy(sourceOf("classes/Game.ts")).filter((module) =>
         [
-          "program/ProgramImages",
+          "program/ProgramSnapshots",
           "program/ProgramStoryState",
           "runtime/StoryException",
         ].includes(module),
@@ -288,17 +288,17 @@ describe("play, choices, endings and checkpoints reach the story VM through its 
 });
 
 describe("the scan the check is held to", () => {
-  test("names an import of the story, its state, its images or the runtime, and passes the surface", () => {
+  test("names an import of the story, its state, its snapshots or the runtime, and passes the surface", () => {
     const text = [
       'import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";',
-      'import type { ProgramImage } from "@impower/sparkdown/src/program/ProgramImages";',
+      'import type { ProgramSnapshot } from "@impower/sparkdown/src/program/ProgramSnapshots";',
       'import { NullValue } from "@impower/sparkdown/src/runtime/Value";',
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";',
     ].join("\n");
     expect(internalsImportedBy(text)).toEqual([
       "program/ProgramStory",
-      "program/ProgramImages",
+      "program/ProgramSnapshots",
       "runtime/Value",
     ]);
   });

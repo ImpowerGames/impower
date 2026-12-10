@@ -1,5 +1,5 @@
 import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
-import type { ProgramImage, ProgramImages } from "../ProgramImages";
+import type { ProgramSnapshot, ProgramSnapshots } from "../ProgramSnapshots";
 import type { ThreadCopy } from "../ProgramStoryState";
 
 const OBJECT_BYTES = 64;
@@ -13,7 +13,7 @@ interface Parts {
   readonly children: readonly unknown[];
 }
 
-const valueParts = (value: unknown, images: ProgramImages): Parts => {
+const valueParts = (value: unknown, snapshots: ProgramSnapshots): Parts => {
   if (typeof value === "string") {
     return { bytes: value.length * 2, children: NO_CHILDREN };
   }
@@ -22,7 +22,7 @@ const valueParts = (value: unknown, images: ProgramImages): Parts => {
   }
   if (value instanceof ObjectValue) {
     const entries = value.value;
-    const pristine = images.pristineTable(value);
+    const pristine = snapshots.pristineTable(value);
     const children: unknown[] = [];
     for (const [key, entry] of entries ?? []) {
       children.push(key, entry);
@@ -42,7 +42,7 @@ const valueParts = (value: unknown, images: ProgramImages): Parts => {
     };
   }
   if (value instanceof VariablePointerValue) {
-    const pristine = images.pristineCell(value)?.value;
+    const pristine = snapshots.pristineCell(value)?.value;
     return {
       bytes: OBJECT_BYTES,
       children: [...(value.isClosed ? [value.closedValue] : []), ...(pristine ? [pristine] : [])],
@@ -52,14 +52,14 @@ const valueParts = (value: unknown, images: ProgramImages): Parts => {
   return { bytes: OBJECT_BYTES, children: Array.isArray(values) ? values : NO_CHILDREN };
 };
 
-interface ImageParts {
+interface SnapshotParts {
   readonly bytes: number;
   readonly roots: ReadonlySet<unknown>;
 }
 
-const measuredImages = new WeakMap<ProgramImage, ImageParts>();
+const measuredSnapshots = new WeakMap<ProgramSnapshot, SnapshotParts>();
 
-const measureImage = (image: ProgramImage): ImageParts => {
+const measureSnapshot = (snapshot: ProgramSnapshot): SnapshotParts => {
   const roots = new Set<unknown>();
   let bytes = OBJECT_BYTES;
   const hold = (value: unknown) => {
@@ -87,23 +87,23 @@ const measureImage = (image: ProgramImage): ImageParts => {
       element.borrowed.forEach(hold);
     }
   };
-  bytes += image.visits?.byteLength ?? 0;
-  bytes += image.turns?.byteLength ?? 0;
-  bytes += image.countIds?.byteLength ?? 0;
-  bytes += image.countVisits?.byteLength ?? 0;
-  bytes += image.countTurns?.byteLength ?? 0;
-  bytes += ENTRY_BYTES * (image.globals.size + image.cells.size);
-  image.globals.forEach(hold);
-  for (const [cell, copy] of image.cells) {
+  bytes += snapshot.visits?.byteLength ?? 0;
+  bytes += snapshot.turns?.byteLength ?? 0;
+  bytes += snapshot.countIds?.byteLength ?? 0;
+  bytes += snapshot.countVisits?.byteLength ?? 0;
+  bytes += snapshot.countTurns?.byteLength ?? 0;
+  bytes += ENTRY_BYTES * (snapshot.globals.size + snapshot.cells.size);
+  snapshot.globals.forEach(hold);
+  for (const [cell, copy] of snapshot.cells) {
     hold(cell);
     hold(copy.value);
   }
-  for (const [table, copy] of image.tables) {
+  for (const [table, copy] of snapshot.tables) {
     bytes += OBJECT_BYTES + holdEntries(copy.entries ?? []);
     hold(table);
     hold(copy.metatable);
   }
-  const positional = image.positional;
+  const positional = snapshot.positional;
   const carried = positional.carried?.output ?? [];
   bytes +=
     OBJECT_BYTES +
@@ -123,20 +123,20 @@ const measureImage = (image: ProgramImage): ImageParts => {
   return { bytes, roots };
 };
 
-const imageParts = (image: ProgramImage): ImageParts => {
-  let parts = measuredImages.get(image);
+const snapshotParts = (snapshot: ProgramSnapshot): SnapshotParts => {
+  let parts = measuredSnapshots.get(snapshot);
   if (!parts) {
-    parts = measureImage(image);
-    measuredImages.set(image, parts);
+    parts = measureSnapshot(snapshot);
+    measuredSnapshots.set(snapshot, parts);
   }
   return parts;
 };
 
-export const snapshotsSize = (owner: ProgramImages, images: readonly ProgramImage[]): number => {
+export const snapshotsSize = (owner: ProgramSnapshots, snapshots: readonly ProgramSnapshot[]): number => {
   let bytes = 0;
   const pending: unknown[] = [];
-  for (const image of new Set(images)) {
-    const parts = imageParts(image);
+  for (const snapshot of new Set(snapshots)) {
+    const parts = snapshotParts(snapshot);
     bytes += parts.bytes;
     for (const root of parts.roots) {
       pending.push(root);
