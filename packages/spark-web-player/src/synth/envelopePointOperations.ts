@@ -4,7 +4,7 @@ import {
   envelopePointStops,
 } from "@impower/spark-engine/src/game/modules/audio/utils/synthesizeSound";
 import type { FieldSources, FieldSetValue } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import { valueAt, type DefinitionChange } from "../inspector/fieldOperations";
+import { fieldSetValue, valueAt, type DefinitionChange } from "../inspector/fieldOperations";
 
 export const POINTS_PATH = "envelope.points";
 
@@ -33,24 +33,11 @@ export function pointsWritten(fields: FieldSources | undefined) {
   return fields?.[POINTS_PATH] != null;
 }
 
-function setValue(value: unknown): FieldSetValue | undefined {
-  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
-  if (Array.isArray(value)) {
-    const items = value.map(setValue);
-    return items.every((item) => item !== undefined) ? items as FieldSetValue[] : undefined;
-  }
-  if (value == null || typeof value !== "object") return undefined;
-  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
-    const written = setValue(item);
-    return written === undefined ? [] : [[key, written]];
-  }));
-}
-
 function written(points: EnvelopePoint[]): FieldSetValue {
   return points.map((point) => {
     const ordered = ["time", "level", ...Object.keys(point).filter((key) => key !== "time" && key !== "level")];
     return Object.fromEntries(ordered.flatMap((key) => {
-      const value = setValue(point[key]);
+      const value = fieldSetValue(point[key]);
       return value === undefined ? [] : [[key, value]];
     }));
   });

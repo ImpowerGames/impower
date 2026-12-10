@@ -1,5 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
+import { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";
 import {
   AstExprCall,
   AstExprConstantBool,
@@ -73,7 +74,6 @@ interface Change {
   from: number;
   to: number;
   insert: string;
-  join?: string;
 }
 
 const offsetOf = (document: SparkdownDocument, position: { line: number; column: number }) =>
@@ -333,9 +333,7 @@ function insertEntry(
     return [{ from: end, to: end, insert: `, ${written}` }];
   }
   const at = Math.min(lineEnd(text, afterTrailingComments(text, afterSeparator, close)), close);
-  const item: Change = separator === undefined
-    ? { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}`, join: "," }
-    : { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}${text[separator]}` };
+  const item = { from: at, to: at, insert: `\n${indentAt(text, last.from)}${written}${separator === undefined ? "" : text[separator]}` };
   return separator === undefined ? [{ from: last.to, to: last.to, insert: "," }, item] : [item];
 }
 
@@ -540,40 +538,20 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   return siblings.flatMap((entry, index) => (entry.key === key ? removeEntry(text, siblings, index, scope) : []));
 }
 
-export function planDefinitionEdits(
-  document: SparkdownDocument,
-  define: SyntaxNode,
-  operations: readonly FieldOperation[],
-  noun: string,
-): DefinitionEditResult {
+
+function planOne(document: SparkdownDocument, define: SyntaxNode, op: FieldOperation, noun: string): Change[] | string {
   const body = readBody(document, define);
-  const changes: Change[] = [];
-  for (const op of operations) {
-    const planned = op.kind === "set" ? planSet(document, body, op)
-      : op.kind === "insert" ? planInsert(document, body, op, noun)
-      : planReset(document, body, op.path);
-    if (typeof planned === "string") return { refused: planned };
-    for (const change of Array.isArray(planned) ? planned : [planned]) {
-      if (change.from === change.to && !change.insert) continue;
-      changes.push(change);
-    }
-  }
-  changes.sort((a, b) => a.from - b.from || a.to - b.to);
-  const unique = changes.filter((change, index) => changes.findIndex((other) =>
-    other.from === change.from && other.to === change.to && other.insert === change.insert) === index);
+  const planned = op.kind === "set" ? planSet(document, body, op)
+    : op.kind === "insert" ? planInsert(document, body, op, noun)
+    : planReset(document, body, op.path);
+  if (typeof planned === "string") return planned;
+  const changes = (Array.isArray(planned) ? planned : [planned])
+    .filter((change) => change.from !== change.to || change.insert)
+    .sort((a, b) => a.from - b.from || a.to - b.to);
   const merged: Change[] = [];
-  const text = document.getText();
-  for (const planned of unique) {
-    let change = planned;
-    const removal = merged.findLast((candidate) => candidate.from < candidate.to);
-    const removedLines = removal && text[removal.to - 1] === "\n" && removal.from === lineStart(text, removal.from);
-    if (removedLines && change.from === change.to && change.from > removal.from && change.from < removal.to) {
-      if (change.insert === ",") continue;
-      if (change.from === removal.to - 1 && change.insert.startsWith("\n")) {
-        change = { from: removal.to, to: removal.to, insert: `${change.insert.slice(1)}\n` };
-      }
-    }
+  for (const change of changes) {
     const previous = merged[merged.length - 1];
+    if (previous && previous.from === change.from && previous.to === change.to && previous.insert === change.insert) continue;
     if (previous && previous.from === previous.to && change.from === previous.from && change.to > change.from) {
       previous.to = change.to;
       previous.insert += change.insert;
@@ -585,16 +563,104 @@ export function planDefinitionEdits(
     }
     if (previous && change.from < previous.to) {
       if (change.to <= previous.to && !change.insert) continue;
-      return { refused: "These changes overlap in the script." };
+      return "These changes overlap in the script.";
     }
     if (previous && previous.from === previous.to && change.from === change.to && change.from === previous.from) {
-      previous.insert += (previous.join !== undefined && change.join !== undefined ? change.join : "") + change.insert;
-      previous.join = change.join;
+      previous.insert += change.insert;
       continue;
     }
     merged.push({ ...change });
   }
-  return {
-    edits: merged.map((change) => ({ range: document.range(change.from, change.to), newText: change.insert })),
-  };
+  return merged;
+}
+
+const applyChanges = (text: string, changes: readonly Change[]) =>
+  [...changes].reverse().reduce((out, { from, to, insert }) => out.slice(0, from) + insert + out.slice(to), text);
+
+const SCRATCH_URI = "scratch:///definition.sd";
+
+let scratch: { registry: SparkdownDocumentRegistry; version: number } | undefined;
+
+function scratchDefine(text: string) {
+  scratch ??= { registry: new SparkdownDocumentRegistry(), version: 0 };
+  const { registry } = scratch;
+  scratch.version += 1;
+  registry.set({ textDocument: { uri: SCRATCH_URI, text, version: scratch.version, languageId: "sparkdown" } });
+  const document = registry.get(SCRATCH_URI);
+  const tree = registry.tree(SCRATCH_URI);
+  const define = document && tree ? defineNodeAt(tree, document, 0) : undefined;
+  return document && define ? { document, define } : undefined;
+}
+
+const linesOf = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+
+function lineHunks(before: string, after: string): Change[] {
+  const a = linesOf(before);
+  const b = linesOf(after);
+  const common: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      common[i]![j] = a[i] === b[j] ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+    }
+  }
+  const hunks: Change[] = [];
+  let offset = 0;
+  let open: Change | undefined;
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      open = undefined;
+      offset += a[i]!.length;
+      i += 1;
+      j += 1;
+      continue;
+    }
+    if (!open) {
+      open = { from: offset, to: offset, insert: "" };
+      hunks.push(open);
+    }
+    if (j < b.length && (i >= a.length || common[i]![j + 1]! >= common[i + 1]![j]!)) {
+      open.insert += b[j]!;
+      j += 1;
+    } else {
+      offset += a[i]!.length;
+      open.to = offset;
+      i += 1;
+    }
+  }
+  return hunks.map((hunk) => {
+    const removed = before.slice(hunk.from, hunk.to);
+    let head = 0;
+    while (head < removed.length && head < hunk.insert.length && removed[head] === hunk.insert[head]) head += 1;
+    let tail = 0;
+    while (tail < removed.length - head && tail < hunk.insert.length - head &&
+      removed[removed.length - 1 - tail] === hunk.insert[hunk.insert.length - 1 - tail]) tail += 1;
+    return { from: hunk.from + head, to: hunk.to - tail, insert: hunk.insert.slice(head, hunk.insert.length - tail) };
+  });
+}
+
+export function planDefinitionEdits(
+  document: SparkdownDocument,
+  define: SyntaxNode,
+  operations: readonly FieldOperation[],
+  noun: string,
+): DefinitionEditResult {
+  const toEdits = (changes: readonly Change[], base = 0) =>
+    ({ edits: changes.map((change) => ({ range: document.range(base + change.from, base + change.to), newText: change.insert })) });
+  const planned = operations.map((op) => planOne(document, define, op, noun));
+  const refused = planned.find((plan): plan is string => typeof plan === "string");
+  if (refused) return { refused };
+  if (operations.length < 2) return toEdits((planned[0] ?? []) as Change[]);
+  const start = lineStart(document.getText(), define.from);
+  const before = document.read(start, define.to);
+  let text = before;
+  for (const op of operations) {
+    const step = scratchDefine(text);
+    if (!step) return { refused: `These changes cannot be written to this ${noun} together.` };
+    const changes = planOne(step.document, step.define, op, noun);
+    if (typeof changes === "string") return { refused: changes };
+    text = applyChanges(text, changes);
+  }
+  return toEdits(lineHunks(before, text), start);
 }

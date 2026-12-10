@@ -48,7 +48,7 @@ end
   bandpass = { on = true, q = 0.96 }
 end
 `,
-      count: 2,
+      count: 1,
     });
   });
 
@@ -64,15 +64,63 @@ end
       { kind: "set", path: ["envelope", "attack"], value: 0.001 },
       { kind: "reset", path: ["envelope", "release"] },
       { kind: "set", path: ["envelope", "decay"], value: 0.016 },
+      { kind: "set", path: ["envelope", "sustain"], value: 0.027 },
     ])).toEqual({
       text: `define coin as synth with
   envelope = {
     attack = 0.001,
-    decay = 0.016
+    decay = 0.016,
+    sustain = 0.027,
   }
 end
 `,
-      count: 3,
+      count: 1,
+    });
+  });
+
+  it("removes the last field of an inline table with a trailing comma and adds fields to it", () => {
+    expect(edit(`define coin as synth with
+  envelope = { attack = 0.01, offset = 0.1, }
+end
+`, 0, [
+      { kind: "reset", path: ["envelope", "offset"] },
+      { kind: "set", path: ["envelope", "decay"], value: 0.016 },
+      { kind: "set", path: ["envelope", "sustain"], value: 0.027 },
+    ])).toMatchObject({
+      text: `define coin as synth with
+  envelope = { attack = 0.01, decay = 0.016, sustain = 0.027, }
+end
+`,
+    });
+  });
+
+  it("fills an empty table with several fields", () => {
+    expect(edit(`define coin as synth with
+  envelope = {}
+end
+`, 0, [
+      { kind: "set", path: ["envelope", "attack"], value: 0.001 },
+      { kind: "set", path: ["envelope", "decay"], value: 0.016 },
+    ])).toMatchObject({
+      text: `define coin as synth with
+  envelope = { attack = 0.001, decay = 0.016 }
+end
+`,
+    });
+  });
+
+  it("removes a table's only field and adds another, keeping the table", () => {
+    expect(edit(`define coin as synth with
+  pitch = { frequency_ramp = 0.5 }
+end
+`, 0, [
+      { kind: "reset", path: ["pitch", "frequency_ramp"] },
+      { kind: "set", path: ["pitch", "frequency"], value: 6250 },
+    ])).toMatchObject({
+      text: `define coin as synth with
+  pitch = { frequency = 6250 }
+end
+`,
     });
   });
 

@@ -2,8 +2,8 @@ import { randomizeProperties } from "@impower/spark-engine/src/game/core/utils/r
 import { audioRandomDefinitions } from "@impower/spark-engine/src/game/modules/audio/audioRandomDefinitions";
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
-import type { FieldOperation, FieldSetValue, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
-import { valueAt, type DefinitionChange, type DraftValues } from "../inspector/fieldOperations";
+import type { FieldOperation, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import { fieldSetValue, valueAt, type DefinitionChange, type DraftValues } from "../inspector/fieldOperations";
 import type { SynthCommitView } from "./SynthPreviewController";
 
 type Table = Record<string, unknown>;
@@ -26,8 +26,10 @@ const isTable = (value: unknown): value is Table => value != null && typeof valu
 
 const hidden = (key: string) => key.startsWith("$");
 
+const empty = (value: unknown) => (Array.isArray(value) || isTable(value)) && Object.keys(value).length === 0;
+
 function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
+  if (a === b || (empty(a) && empty(b))) return true;
   if (Array.isArray(a) || Array.isArray(b)) {
     return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => same(item, b[index]));
   }
@@ -36,17 +38,11 @@ function same(a: unknown, b: unknown): boolean {
   return [...keys].every((key) => same(a[key], b[key]));
 }
 
-function setValue(value: unknown): FieldSetValue | undefined {
-  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
-  if (Array.isArray(value)) {
-    const items = value.map(setValue);
-    return items.every((item) => item !== undefined) ? items as FieldSetValue[] : undefined;
-  }
-  if (!isTable(value)) return undefined;
-  return Object.fromEntries(Object.entries(value).flatMap(([key, item]) => {
-    const written = hidden(key) ? undefined : setValue(item);
-    return written === undefined ? [] : [[key, written]];
-  }));
+function emptyTablesAsLists(table: Table): Table {
+  return Object.fromEntries(Object.entries(table).map(([key, value]) => [
+    key,
+    hidden(key) || !isTable(value) ? value : empty(value) ? [] : emptyTablesAsLists(value),
+  ]));
 }
 
 export function rollSynth(family: string, defaults: Table, rng?: () => number): Table {
@@ -54,7 +50,7 @@ export function rollSynth(family: string, defaults: Table, rng?: () => number): 
   if (!preset) throw new Error(`Unknown synth family ${family}`);
   const synth = structuredClone(defaults);
   randomizeProperties(synth as unknown as Synth, schema_synth(), preset, undefined, rng);
-  return synth;
+  return emptyTablesAsLists(synth);
 }
 
 function localValues(rolled: Table, inherited: Table): Table {
@@ -107,7 +103,7 @@ function flatten(path: string, value: unknown, into: DraftValues) {
     for (const [key, item] of Object.entries(value)) flatten(join(path, key), item, into);
     return;
   }
-  const written = setValue(value);
+  const written = fieldSetValue(value);
   if (written !== undefined) into[path] = written as DraftValues[string];
 }
 
@@ -143,7 +139,7 @@ function planPath(
     return undefined;
   }
   if (!source) {
-    const written = setValue(wanted);
+    const written = fieldSetValue(wanted);
     if (written === undefined) return `${path} cannot be written.`;
     plan.operations.push({ kind: "set", path: path.split("."), value: written });
     flatten(path, wanted, plan.values);
@@ -159,7 +155,7 @@ function planPath(
   }
   if (source.kind === "literal" && same(source.value, wanted)) return undefined;
   if (isTable(wanted)) return `${path} is written as a single value. Edit it in the script.`;
-  const written = setValue(wanted);
+  const written = fieldSetValue(wanted);
   if (written === undefined) return `${path} cannot be written.`;
   plan.operations.push({ kind: "set", path: path.split("."), value: written });
   plan.values[path] = written as DraftValues[string];
@@ -172,23 +168,12 @@ function planChildren(
   view: { current: Table; rolled: Table; fields: FieldSources },
   plan: Plan,
 ): string | undefined {
-  const authored = childrenOf(view.fields, path).filter((key) => !hidden(key));
-  const keys = [...new Set([...authored, ...Object.keys(wanted ?? {})])].filter((key) => !hidden(key));
-  const start = plan.operations.length;
+  const keys = [...new Set([...childrenOf(view.fields, path), ...Object.keys(wanted ?? {})])].filter((key) => !hidden(key));
   for (const key of keys) {
     const refused = planPath(join(path, key), wanted?.[key], view, plan);
     if (refused) return refused;
   }
-  if (!path) return undefined;
-  const added = plan.operations.slice(start);
-  const resetAt = (key: string) => added.findIndex((op) => op.kind === "reset" && op.path.join(".") === join(path, key));
-  if (!authored.length || !added.some((op) => op.kind !== "reset") || !authored.every((key) => resetAt(key) >= 0)) return undefined;
-  const kept = authored.find((key) => view.fields[join(path, key)]?.kind === "literal") ?? authored[0]!;
-  const keptPath = join(path, kept);
-  plan.operations.splice(start + resetAt(kept), 1);
-  delete plan.values[keptPath];
-  const rolledValue = valueAt(view.rolled, keptPath);
-  return rolledValue === undefined ? undefined : planPath(keptPath, rolledValue, view, plan);
+  return undefined;
 }
 
 export function rollChange(

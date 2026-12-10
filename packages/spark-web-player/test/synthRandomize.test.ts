@@ -208,22 +208,42 @@ end
   });
 });
 
-describe("rolling into a group whose every written field returns to its inherited value", () => {
+const pointsBlock = "    points = {\n      { time = 0, level = 1 },\n      { time = 0.05, level = 0 }\n    }\n";
+
+describe("rolling over groups the definition already writes", () => {
   it.each([
-    ["an inline group with one field", "  pitch = { frequency_ramp = 0.5 }\n", "frequency_ramp = 0"],
-    ["an inline group with two fields", "  pitch = { frequency_ramp = 0.5, frequency_jerk = 0.25 }\n", "frequency_ramp = 0"],
-    ["a multiline group with one field", "  envelope = {\n    offset = 0.1\n  }\n", "offset = 0"],
-  ])("writes the roll for %s, keeping one of its fields", async (_, body, kept) => {
+    ["an inline group with one field", "typewriter", "  pitch = { frequency_ramp = 0.5 }\n", ["frequency_ramp"]],
+    ["an inline group with two fields", "typewriter", "  pitch = { frequency_ramp = 0.5, frequency_jerk = 0.25 }\n", ["frequency_ramp", "frequency_jerk"]],
+    ["a multiline group with one field", "typewriter", "  envelope = {\n    offset = 0.1\n  }\n", ["offset"]],
+    ["a multiline group whose comma-less last field is removed", "typewriter", "  envelope = {\n    attack = 0.01,\n    offset = 0.1\n  }\n", ["offset"]],
+    ["an inline group with a trailing comma", "typewriter", "  envelope = { attack = 0.01, offset = 0.1, }\n", ["offset"]],
+    ["an empty group", "typewriter", "  envelope = {}\n", []],
+    ["a group that writes only points", "blip", `  envelope = {\n${pointsBlock}  }\n`, ["points"]],
+  ])("writes the roll for %s as valid script that sounds like the draw", async (_, key, body, removed) => {
     const source = `define coin as synth with\n  -- a coin pickup\n${body}end\n`;
     const harness = setup(story + source);
-    const { written, message, expected } = await roll(harness, typewriter, 7);
+    const { written, message, expected } = await roll(harness, family(key as string), 7);
     expect(message).toBeUndefined();
     expect(written).toBe(true);
-    expect(harness.text()).toContain(kept);
+    expect(harness.applied).toHaveLength(1);
+    for (const field of removed as string[]) expect(harness.text()).not.toContain(field);
     expect(harness.text()).toContain("-- a coin pickup");
     await harness.controller.select({ uri, line: 4 });
     expect(harness.state()!.target.diagnostic).toBeUndefined();
     await expectSameSound(harness.state()!.target.synth!, expected);
+  });
+
+  it("clears points a parent synth writes when the rolled family has none", async () => {
+    const source = `define parent_key as synth with\n  envelope = {\n${pointsBlock}  }\nend\ndefine coin as parent_key with\n  volume = 0.5\nend\n`;
+    const harness = setup(story + source);
+    await harness.controller.select({ uri, line: 12 });
+    const defaults = harness.state()!.target.defaults!;
+    expect(await harness.controller.commit((view) => rollChange(family("blip"), view, randomizer(7)))).toBe(true);
+    expect(harness.state()?.message).toBeUndefined();
+    expect(harness.text()).toMatch(/define coin as parent_key with[\s\S]*points = \{\}/);
+    await harness.controller.select({ uri, line: 12 });
+    expect(envelopePoints(harness.state()!.target.synth)).toEqual([]);
+    await expectSameSound(harness.state()!.target.synth!, rollSynth("blip", defaults, randomizer(7)));
   });
 });
 
