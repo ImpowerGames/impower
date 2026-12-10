@@ -9,7 +9,7 @@ import { loadProgram } from "../../src/program/loadProgram";
 import { packProgram } from "../../src/program/packProgram";
 import { decodePacked } from "../../src/program/packedProgramCodec";
 import { firstDifference } from "./packedProgramHarness";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats, type RecordingContext } from "./programHarness";
 import { luauEscapedBytes } from "../../src/compiler/utils/stringLiteralValue";
 import { StringExpression } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Text";
@@ -47,8 +47,10 @@ const everyInstruction = (root: ProgramRoot): string[] => {
   return out;
 };
 
-const shown = (root: ProgramRoot): string[] =>
-  storyBeats(new ProgramStory(root)).beats.map((beat) => beat.text);
+const shown = (text: string, context: RecordingContext): string[] => {
+  compiled(text);
+  return storyBeats(recordedScript(text, context)).beats.map((beat) => beat.text);
+};
 
 describe("table constructors carry typed keys (I-3220)", () => {
   it("emits a list position, a numeric bracket key and a hexadecimal one as numbers, and a string bracket key as a string", () => {
@@ -96,27 +98,25 @@ describe("table constructors carry typed keys (I-3220)", () => {
     ]);
   });
 
-  it("stores a hexadecimal and a float bracket key under the number it spells", () => {
+  it("stores a hexadecimal and a float bracket key under the number it spells", (context) => {
     expect(
       shown(
-        compiled(
-          scene(
-            'local t = { [0x10] = "hex", [2.0] = "two" }\nKeys {t[16]} {t[2]} {#{ "a", "b", [3] = "c" }}.\n',
-          ),
+        scene(
+          'local t = { [0x10] = "hex", [2.0] = "two" }\nKeys {t[16]} {t[2]} {#{ "a", "b", [3] = "c" }}.\n',
         ),
+        context,
       ),
     ).toEqual(["Keys hex two 3.\n"]);
   });
 
-  it("spreads every value of a final unkeyed call, and only the first of a keyed one", () => {
+  it("spreads every value of a final unkeyed call, and only the first of a keyed one", (context) => {
     expect(
       shown(
-        compiled(
-          scene(
-            'local a = { two() }\nlocal b = { [1] = two() }\nlocal c = { ["1"] = two() }\nCounts {#a} {#b} {b[2]} {c["2"]}.\n',
-            "function two()\n  return 1, 2\nend\n",
-          ),
+        scene(
+          'local a = { two() }\nlocal b = { [1] = two() }\nlocal c = { ["1"] = two() }\nCounts {#a} {#b} {b[2]} {c["2"]}.\n',
+          "function two()\n  return 1, 2\nend\n",
         ),
+        context,
       ),
     ).toEqual(["Counts 2 1 nil nil.\n"]);
   });
@@ -165,7 +165,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     expect(e9).not.toBe(accented);
   });
 
-  it("gives a byte string the text whose characters up to U+00FF are its bytes", () => {
+  it("gives a byte string the text whose characters up to U+00FF are its bytes", (context) => {
     const root = compiled(source);
     const [ff, accented, escaped, decimal] = [0, 2, 3, 4].map((s) => strArg(root, s)) as [
       number,
@@ -179,20 +179,18 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     expect(root.table.strings[decimal]).toBe("ÿé");
     expect(
       shown(
-        compiled(
-          scene(
-            'Lengths {#"\\xC3\\xA9"} {utf8.len("\\xC3\\xA9")} {utf8.len("\\xC3\\xA9B€")} {utf8.codepoint("\\xE2\\x82\\xAC")}.\n',
-          ),
+        scene(
+          'Lengths {#"\\xC3\\xA9"} {utf8.len("\\xC3\\xA9")} {utf8.len("\\xC3\\xA9B€")} {utf8.codepoint("\\xE2\\x82\\xAC")}.\n',
         ),
+        context,
       ),
     ).toEqual(["Lengths 2 1 3 8364.\n"]);
     expect(
       shown(
-        compiled(
-          scene(
-            'Bytes {#"\\xE2\\x82\\xAC"} {string.byte("\\xE2\\x82\\xAC", 3)} {#"\\xED\\xA0\\x80\\xED\\xB0\\x80"} {utf8.len("\\xED\\xA0\\x80\\xED\\xB0\\x80")} {#"\\xF0\\x9F\\x98\\x80"}.\n',
-          ),
+        scene(
+          'Bytes {#"\\xE2\\x82\\xAC"} {string.byte("\\xE2\\x82\\xAC", 3)} {#"\\xED\\xA0\\x80\\xED\\xB0\\x80"} {utf8.len("\\xED\\xA0\\x80\\xED\\xB0\\x80")} {#"\\xF0\\x9F\\x98\\x80"}.\n',
         ),
+        context,
       ),
     ).toEqual(["Bytes 3 172 6 nil 4.\n"]);
   });
@@ -204,64 +202,63 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     });
   });
 
-  it("packs a library constant as its bytes", () => {
-    const root = compiled(scene("local p = utf8.charpattern\nPattern {#p}.\n"));
+  it("packs a library constant as its bytes", (context) => {
+    const text = scene("local p = utf8.charpattern\nPattern {#p}.\n");
+    const root = compiled(text);
     const bytes = packedBytes(root).map((b) => [...b].join(","));
     expect(bytes).toContain([0x5b, 0x00, 0x2d, 0x7f, 0xc2, 0x2d, 0xf4, 0x5d, 0x5b, 0x80, 0x2d, 0xbf, 0x5d, 0x2a].join(","));
-    expect(shown(root)).toEqual(["Pattern 14.\n"]);
+    expect(shown(text, context)).toEqual(["Pattern 14.\n"]);
   });
 
-  it("packs a define's bracket keys and its name lists as their bytes", () => {
-    const root = compiled(
-      [
-        "define d with",
-        '  store ["\\xff"] = 1',
-        '  ["\\xC3\\xA9"] = 2',
-        "end",
-        "",
-        "scene start",
-        '  Keys {d["\\xff"]} {d["\\xC3\\xA9"]}.',
-        "end",
-        "",
-      ].join("\n"),
-    );
+  it("packs a define's bracket keys and its name lists as their bytes", (context) => {
+    const text = [
+      "define d with",
+      '  store ["\\xff"] = 1',
+      '  ["\\xC3\\xA9"] = 2',
+      "end",
+      "",
+      "scene start",
+      '  Keys {d["\\xff"]} {d["\\xC3\\xA9"]}.',
+      "end",
+      "",
+    ].join("\n");
+    const root = compiled(text);
     const bytes = packedBytes(root).map((b) => [...b].join(","));
     expect(bytes).toContain("255");
     expect(bytes).toContain([0xc3, 0xa9].join(","));
     expect(bytes).not.toContain([0xc3, 0xbf].join(","));
     expect(bytes).not.toContain([0xc3, 0x83, 0xc2, 0xa9].join(","));
-    expect(shown(root)).toEqual(["Keys 1 2.\n"]);
+    expect(shown(text, context)).toEqual(["Keys 1 2.\n"]);
   });
 
-  it("keeps a define table's number, string and byte keys when it holds a struct reference", () => {
-    const { program } = compileScript(
-      [
-        "define unit with",
-        "  power = 0",
-        "end",
-        "",
-        "define sword as unit with",
-        "  power = 5",
-        "end",
-        "",
-        "define hero as unit with",
-        '  gear = { sword, label = "main" }',
-        "  slots = { [10] = sword }",
-        '  mixed = { ["1"] = "a", [1] = sword }',
-        '  marked = { ["\\xff"] = sword }',
-        '  tagged = { sword, note = "\\xfe" }',
-        "  only = { sword }",
-        "end",
-        "",
-        "scene start",
-        "  local label = unit.hero.gear.label",
-        "  local slot = unit.hero.slots[10]",
-        "  local note = unit.hero.tagged.note",
-        "  Gear {label} {slot ~= nil} {#unit.hero.gear} {#note} {string.byte(note)}.",
-        "end",
-        "",
-      ].join("\n"),
-    );
+  it("keeps a define table's number, string and byte keys when it holds a struct reference", (context) => {
+    const text = [
+      "define unit with",
+      "  power = 0",
+      "end",
+      "",
+      "define sword as unit with",
+      "  power = 5",
+      "end",
+      "",
+      "define hero as unit with",
+      '  gear = { sword, label = "main" }',
+      "  slots = { [10] = sword }",
+      '  mixed = { ["1"] = "a", [1] = sword }',
+      '  marked = { ["\\xff"] = sword }',
+      '  tagged = { sword, note = "\\xfe" }',
+      "  only = { sword }",
+      "end",
+      "",
+      "scene start",
+      "  local label = unit.hero.gear.label",
+      "  local slot = unit.hero.slots[10]",
+      "  local note = unit.hero.tagged.note",
+      "  Gear {label} {slot ~= nil} {#unit.hero.gear} {#note} {string.byte(note)}.",
+      "end",
+      "",
+    ].join("\n");
+    const { program } = compileScript(text);
     expect(errorsOf(program)).toEqual([]);
     const root = program.chunks!;
     const sword = ['Str "$type"', 'Str ""', 'Str "$name"', 'Str "sword"', "MakeTable 2"];
@@ -286,7 +283,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     };
     expect(root.tables?.structDefinitions["unit"]?.["hero"]).toMatchObject(hero);
     expect(program.context?.["unit"]?.["hero"]).toMatchObject(hero);
-    expect(shown(root)).toEqual(["Gear main true 1 1 254.\n"]);
+    expect(shown(text, context)).toEqual(["Gear main true 1 1 254.\n"]);
   });
 
   it("tells two constants apart by their bytes", () => {
@@ -337,12 +334,12 @@ describe("a function value is made by MakeClosure (I-3220)", () => {
     "end",
   ].join("\n");
 
-  it("emits MakeClosure for functions and define methods, with and without captures, and builds no closure table", () => {
+  it("emits MakeClosure for functions and define methods, with and without captures, and builds no closure table", (context) => {
     const root = compiled(text);
     const code = everyInstruction(root);
     expect(code.filter((line) => line.startsWith("MakeClosure")).length).toBeGreaterThanOrEqual(4);
     expect(code.filter((line) => line.includes("__closure_"))).toEqual([]);
-    expect(shown(root)).toEqual(["The result is 6/6/12/7.\n"]);
+    expect(shown(text, context)).toEqual(["The result is 6/6/12/7.\n"]);
   });
 });
 
