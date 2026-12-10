@@ -37,8 +37,8 @@ describe("Builtins (ported from inkjs)", () => {
     const { vm } = testVm(ctx.root);
     expect(beatTexts(vm)).toEqual(["0"]);
     expect(
-      vm.start({ kind: "flow", name: START_FLOW_NAME }, { seed: 7, values: [] }).kind,
-    ).toBe("started");
+      vm.start({ kind: "flow", name: START_FLOW_NAME }, { seed: 7, values: [] }).ok,
+    ).toBe(true);
     expect(beatTexts(vm)).toEqual(["0"]);
   });
 
@@ -59,8 +59,8 @@ describe("Builtins (ported from inkjs)", () => {
       vm.start(
         { kind: "flow", name: START_FLOW_NAME, args: [42] },
         { seed: 7, values: [] },
-      ).kind,
-    ).toBe("started");
+      ).ok,
+    ).toBe(true);
     expect(beatTexts(vm)).toEqual(["Value 42 turn 1."]);
   });
 
