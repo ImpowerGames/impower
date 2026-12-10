@@ -1,0 +1,12 @@
+function tick()
+  n = n + 1
+  return false
+end
+store n = 0
+store seen = 0
+scene start
+  while tick() do end
+  n is {n}.
+  fin
+
+end

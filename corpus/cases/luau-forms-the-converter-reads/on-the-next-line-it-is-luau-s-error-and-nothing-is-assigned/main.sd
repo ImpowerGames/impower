@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local x = 0
+  x = if false then 1 else
+  x = 6
+  return x
+end

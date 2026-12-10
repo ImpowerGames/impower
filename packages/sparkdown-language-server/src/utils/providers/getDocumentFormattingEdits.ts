@@ -1567,7 +1567,7 @@ export const getFormatting = (
         }
         if (!beginNode || !contentNode || !endNode) return;
         const contentText = document.read(contentNode.from, contentNode.to);
-        if (contentText.includes('"')) return;
+        if (contentText.includes('"') || contentText.includes("{")) return;
         const newContent = contentText.split("\\'").join("'");
         if (document.read(endNode.from, endNode.from + 1) !== "'") return;
         const range: Range = {

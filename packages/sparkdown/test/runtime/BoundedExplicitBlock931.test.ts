@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 function diagnostics(text: string) {
   const uri = "inmemory:///bounded.sd";
@@ -47,7 +47,7 @@ describe("bounded explicit blocks report missing closers without taking later st
 });
 
 describe("nested markers remain inside their bounded conditional", () => {
-  test.each([
+  test.for([
     ["if false then & x = 1 end", 0],
     ["if true then & x = 1 end", 1],
     ["if false then & x = 1 else & x = 2 end", 2],
@@ -56,7 +56,7 @@ describe("nested markers remain inside their bounded conditional", () => {
     ["repeat & x += 1 until x == 2", 2],
     ["for i = 1, 2 do & x += i end", 3],
     ["while x < 2 do & x += 1 end", 2],
-  ] as const)("%s", async (body, value) => {
+  ] as const)("%s", async ([body, value], context) => {
     const source = `store x = 0\nscene start\n  & do ${body} end\n  return to the village\n  Value {x}.\n  done\nend\n`;
     const tree = parseSource(source);
     expect(tree.toString()).not.toContain("ERROR_INCOMPLETE");
@@ -68,7 +68,7 @@ describe("nested markers remain inside their bounded conditional", () => {
     if (body.startsWith("if")) expect(parents).toContain("LuauSparkdownExplicitIfBlock");
     if (body.startsWith("while") || body.startsWith("for")) expect(parents).toContain("LuauSparkdownExplicitLoop");
     if (body.startsWith("repeat")) expect(parents).toContain("LuauSparkdownExplicitRepeatLoop");
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(`return to the village\nValue ${value}.\n`);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
@@ -89,34 +89,34 @@ describe("unfinished bounded headers yield scene and branch ownership", () => {
     expect(diagnostics(source).map(messageOf).filter((m) => m.includes("missing its closing") || m.includes("Branches are only"))).toEqual([]);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
-  test.each([
+  test.for([
     ["scene or true", "true"],
     ["branch or true", "true"],
     ["if\n    scene then 1 else 2", "2"],
     ["if\n    branch then 1 else 2", "2"],
-  ])("a function parenthetical preserves the name before a reserved word in %s", async (expression, value) => {
+  ] as const)("a function parenthetical preserves the name before a reserved word in %s", async ([expression, value], context) => {
     const source = `function f()\n  return (${expression.startsWith("if") ? "" : "\n    "}${expression}\n  )\nend\nscene start\n  Value {f()}.\nend\n`;
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
-  test.each([
+  test.for([
     ["sceneValue\n    + branchValue", "9"],
     ["(sceneValue + branchValue)", "9"],
     ['"scene Next"', "scene Next"],
     ["-- scene Next\n    sceneValue", "4"],
     ["[[scene Next\nbranch Next]]", "scene Next\nbranch Next"],
-  ])("a function parenthetical preserves protected content %s", async (expression, value) => {
+  ] as const)("a function parenthetical preserves protected content %s", async ([expression, value], context) => {
     const source = `function f(sceneValue, branchValue)\n  return (\n    ${expression}\n  )\nend\nscene start\n  Value {f(4, 5)}.\nend\n`;
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
-  test("a real function's return preserves its multiline parenthetical", async () => {
+  test("a real function's return preserves its multiline parenthetical", async (context) => {
     const source = `function f()\n  return (\n    5\n  )\nend\nscene start\n  Value {f()}.\nend\n`;
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
     expect((await compareEnginesFull(source)).divergences).toEqual([]);

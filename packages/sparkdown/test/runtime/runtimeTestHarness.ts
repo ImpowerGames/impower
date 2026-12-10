@@ -34,19 +34,17 @@ export function makeRuntimeStoryFromDirectory(
   feature: string,
   name: string,
 ): RuntimeTestContext {
-  const fixtureRoot = join(FIXTURE_ROOT, feature, name);
-  const files = collectSparkdownFiles(fixtureRoot);
   const baseUri = `inmemory://${feature}/${name}/`;
   const mainUri = `${baseUri}main.sd`;
 
   const compiler = testCompiler();
   compiler.configure({
-    files: files.map((f) => ({
-      uri: `${baseUri}${f.relativePath}`,
+    files: [...fixtureFiles(feature, name)].map(([relativePath, text]) => ({
+      uri: `${baseUri}${relativePath}`,
       type: "script",
-      name: f.relativePath.replace(/\.sd$/, ""),
+      name: relativePath.replace(/\.sd$/, ""),
       ext: "sd",
-      text: f.text,
+      text,
       version: 1,
       languageId: "sparkdown",
     })),
@@ -55,25 +53,16 @@ export function makeRuntimeStoryFromDirectory(
   return runCompiledStory(compiler, mainUri);
 }
 
-interface FixtureFile {
-  relativePath: string;
-  text: string;
-}
-
-function collectSparkdownFiles(root: string): FixtureFile[] {
-  const files: FixtureFile[] = [];
+export function fixtureFiles(feature: string, name: string): Map<string, string> {
+  const root = join(FIXTURE_ROOT, feature, name);
+  const files = new Map<string, string>();
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
       const abs = join(dir, entry);
-      const stats = statSync(abs);
-      if (stats.isDirectory()) {
+      if (statSync(abs).isDirectory()) {
         walk(abs);
       } else if (entry.endsWith(".sd")) {
-        const relativePath = relative(root, abs).split(sep).join("/");
-        files.push({
-          relativePath,
-          text: readFileSync(abs, "utf8"),
-        });
+        files.set(relative(root, abs).split(sep).join("/"), readFileSync(abs, "utf8"));
       }
     }
   };
@@ -198,16 +187,27 @@ export function collectDiagnosticsFromFile(
   );
 }
 
-export function runToEnd(story: TestStory): string {
+export interface ContinuingStory {
+  readonly canContinue: boolean;
+  readonly continueShowedSomething: boolean;
+  readonly currentDisplayInstructions: readonly {
+    readonly value?: { get(key: string): unknown } | null;
+  }[];
+  Continue(): string | null | undefined;
+}
+
+export function runToEnd(story: { ContinueMaximally(): string }): string {
   return story.ContinueMaximally();
 }
 
-export function continueShowedSomething(story: TestStory): boolean {
+export function continueShowedSomething(story: {
+  readonly continueShowedSomething: boolean;
+}): boolean {
   return story.continueShowedSomething;
 }
 
 export function displayRouting(
-  story: TestStory,
+  story: Pick<ContinuingStory, "currentDisplayInstructions">,
 ): { target?: string; character?: string }[] {
   return story.currentDisplayInstructions.map((table) => {
     const routing: { target?: string; character?: string } = {};
@@ -221,7 +221,7 @@ export function displayRouting(
 }
 
 export function continueBeats(
-  story: TestStory,
+  story: ContinuingStory,
 ): { text: string; routing: string | null }[] {
   const beats: { text: string; routing: string | null }[] = [];
   while (story.canContinue) {

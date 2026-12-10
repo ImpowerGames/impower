@@ -1,0 +1,5 @@
+store n = 5
+scene start
+  ALICE:
+    hello {n}\ world
+end

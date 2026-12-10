@@ -1,0 +1,10 @@
+scene start
+  -> main
+end
+scene main
+  choose
+    + Take {7 // 2} apples
+      Hi.
+      done
+  end
+end

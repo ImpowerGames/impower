@@ -1,0 +1,7 @@
+function f() store --[[ note
+  ]] tally = 2
+  return tally
+end
+scene start
+  Go {f()}.
+end

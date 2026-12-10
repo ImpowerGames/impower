@@ -1,0 +1,6 @@
+store a = 10
+store b = 2
+store c = 5
+scene start
+  {100/8}
+end

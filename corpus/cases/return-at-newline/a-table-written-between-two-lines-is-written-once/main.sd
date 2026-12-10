@@ -1,0 +1,11 @@
+
+store t = { value = 0 }
+scene start
+  First.
+  & t.value = tick()
+  Second {t.value}.
+end
+
+function tick(...)
+  return 1
+end

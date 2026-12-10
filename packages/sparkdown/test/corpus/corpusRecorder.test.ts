@@ -4,9 +4,20 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { caseFilesOf, caseFolder, listCases, readCase, writeCase, writeCaseFiles, type CaseRef } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
+import { caseNameOfTest } from "./caseNames";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
-import { announce, CaseRecorder, passedFinally, recordedStory, testUnrecordableReason } from "./recordedStory";
+import { REPO_ROOT } from "./corpusRoot";
+import { runtimeRecorderFor } from "../runtime/runtimeRecordingHarness";
+import {
+  announce,
+  CaseRecorder,
+  passedFinally,
+  recordedStory,
+  sharedRecorder,
+  sharedTracks,
+  testUnrecordableReason,
+} from "./recordedStory";
 import { replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
@@ -179,6 +190,50 @@ describe("recording a case from a test", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
+  test("plays a story another run already recorded under another name", (context) => {
+    const held = readCase(corpusRoot, caseNamed("a-test-that-plays-a-story-and-passes"));
+    writeCase(corpusRoot, {
+      ...held,
+      name: "recorded-under-another-name",
+      marks: {
+        ...held.marks,
+        recordedFrom: { file: FILE, test: "recording a case from a test > plays a story another run already recorded under another name" },
+      },
+    });
+    recordedStory(GREETING, "story", context, recording).story.Continue();
+  });
+
+  test("writes no case for a test the corpus already holds cases from", () => {
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const names = finishRecording();
+      expect(names).toContain("recorded-under-another-name");
+      expect(names).not.toContain("plays-a-story-another-run-already-recorded-under-another-name");
+      expect(warned).toHaveBeenCalledWith(
+        `corpus: ${AREA}/plays-a-story-another-run-already-recorded-under-another-name was not recorded: the corpus already holds ${AREA}/recorded-under-another-name recorded from this test; delete them to record it again.`,
+      );
+    } finally {
+      warned.mockRestore();
+    }
+  });
+
+  test("plays + once", (context) => {
+    recordedStory(GREETING, "story", context, recording).story.Continue();
+  });
+
+  test("plays == once", (context) => {
+    recordedStory(GREETING, "story", context, recording).story.Continue();
+  });
+
+  test("ends the name two recorded tests share in a hash of each one's full name", () => {
+    const names = finishRecording().filter((name) => name.startsWith("plays-once")).sort();
+    expect(names).toEqual([
+      caseNameOfTest("plays + once", 1, "recording a case from a test > plays + once"),
+      caseNameOfTest("plays == once", 1, "recording a case from a test > plays == once"),
+    ].sort());
+    expect(names.every((name) => /^plays-once-[0-9a-f]{8}$/.test(name))).toBe(true);
+  });
+
   test("lets the test that is recorded keep a name an unrecordable story shares", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -287,6 +342,12 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Hello.\n");
   });
 
+  test("a test that plays a story with line feeds and one with carriage returns", (context) => {
+    expect(recordedStory(GREETING, "story", context, recording).story.Continue()).toBe("Hello.\n");
+    const { story } = recordedStory(new Map([[MAIN_FILE, "scene start\r\n  Hello.\r\nend\r\n"]]), "story", context, recording);
+    expect(story.Continue()).toBe("Hello.\n");
+  });
+
   test("writes no case for those tests, and says why", () => {
     const names = finishRecording();
     const unrecorded: [string, string][] = [
@@ -312,6 +373,14 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-source-ends-its-lines-with-carriage-returns",
+        "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
+      ],
+      [
+        "a-test-that-plays-a-story-with-line-feeds-and-one-with-carriage-returns",
+        `another story its test made cannot be recorded: ${AREA}/a-test-that-plays-a-story-with-line-feeds-and-one-with-carriage-returns-2`,
+      ],
+      [
+        "a-test-that-plays-a-story-with-line-feeds-and-one-with-carriage-returns-2",
         "its source main.sd holds a carriage return, and a case's files end their lines with line feeds alone",
       ],
     ];
@@ -401,6 +470,30 @@ describe("the story object a recorded test drives", () => {
     expect(raised[0]![1]).toBe(1);
   });
 
+  test("keeps the shared recording of a covered folder to story-layer stories", (context) => {
+    const covered = {
+      ...context,
+      task: { ...context.task, file: { ...context.task.file, filepath: join(REPO_ROOT, "packages/sparkdown/test/runtime/Covered.test.ts") } },
+    } as unknown as typeof context;
+    expect(() => recordedStory(GREETING, "luau", covered)).toThrow(
+      "packages/sparkdown/test/runtime/Covered.test.ts is in a covered folder, whose shared recording holds story-layer stories; a test there that records a luau-layer story passes its own CaseRecorder.",
+    );
+  });
+
+  test("records every story made outside the covered folders in a recording run, and none outside one", () => {
+    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", "story", true)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/luau-conformance/Strings.test.ts", "luau", true)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", "story", false)).toBe(false);
+    expect(sharedTracks("packages/sparkdown/test/runtime/Choices.test.ts", "story", false)).toBe(true);
+  });
+
+  test("leaves the runtime tests unrecorded when a test file outside their folder plays them again", (context) => {
+    const at = (path: string): typeof context =>
+      ({ ...context, task: { ...context.task, file: { ...context.task.file, filepath: join(REPO_ROOT, path) } } }) as unknown as typeof context;
+    expect(runtimeRecorderFor(at("packages/sparkdown/test/runtime/Choices.test.ts"))).toBe(sharedRecorder);
+    expect(runtimeRecorderFor(at("packages/sparkdown/test/program/packedRuntimeFixtures.1of2.test.ts"))).toBeNull();
+  });
+
   test("refuses what the surface cannot do", (context) => {
     const { story } = recordedStory(GREETING, "story", context, null);
     expect(() => story.ChoosePathString("start", false)).toThrow(/empty call stack/);
@@ -447,6 +540,47 @@ describe("a case with an edit step", () => {
   });
 });
 
+describe("a recorded test that loads a save it stores and edits its project", () => {
+  const greeting = (closing: string): Files =>
+    project("scene start", "  Hello.", "  -> closing", "end", "scene closing", `  ${closing}`, "end");
+  const BEFORE = greeting("Again.");
+  const AFTER = greeting("Once more.");
+  let written = "";
+
+  test("a test that loads a save another story wrote and then edits its project", (context) => {
+    const { story: writer } = recordedStory(BEFORE, "story", context, null);
+    expect(writer.Continue()).toBe("Hello.\n");
+    written = writer.state.ToJson();
+    const { story } = recordedStory(BEFORE, "story", context, recording);
+    story.perform({ op: "createVm" });
+    const save = story.store("greeted", written);
+    expect(story.perform({ op: "loadSave", save })).toMatchObject({ ok: true });
+    expect(story.edit(AFTER)).toMatchObject({ ok: true });
+    const shown: string[] = [];
+    for (let record = story.perform({ op: "run" }); ; record = story.perform({ op: "run" })) {
+      if (record.stop.kind !== "beat") {
+        break;
+      }
+      shown.push(record.stop.beat.text);
+    }
+    expect(shown).toContain("Once more.\n");
+    expect(shown).not.toContain("Again.\n");
+  });
+
+  test("records the stored save and the edit in its case, and the case replays", () => {
+    finishRecording();
+    const recorded = readCase(corpusRoot, caseNamed("a-test-that-loads-a-save-another-story-wrote-and-then-edits-its-project"));
+    expect(recorded.saves).toEqual(new Map([["greeted", written]]));
+    expect(recorded.edits).toEqual(new Map([["edit-1", AFTER]]));
+    expect(recorded.steps.slice(0, 3)).toEqual([
+      { op: "createVm" },
+      { op: "loadSave", save: "greeted" },
+      { op: "setProgram", edit: "edit-1" },
+    ]);
+    replayCase(recorded);
+  });
+});
+
 describe("a retried test", () => {
   const retriedRoot = mkdtempSync(join(tmpdir(), "corpus-retried-"));
   const retried = new CaseRecorder(retriedRoot);
@@ -470,5 +604,57 @@ describe("a retried test", () => {
       { kind: "unrecordable", id: `${AREA}/${name}-2`, reason },
     ]);
     expect(listCases(retriedRoot)).toEqual([]);
+  });
+});
+
+describe("what a recorded story refuses", () => {
+  test("refuses to set a member it does not have, whose effect the surface cannot carry", (context) => {
+    const story: Record<string, unknown> = recordedStory(GREETING, "story", context, null).story as never;
+    expect(() => {
+      story["onExecute"] = () => {};
+    }).toThrow(/has no onExecute/);
+    expect(() => {
+      (story["state"] as Record<string, unknown>)["PushToOutputStream"] = () => {};
+    }).toThrow(TypeError);
+    story["onError"] = () => {};
+    story["collapseWhitespace"] = false;
+    expect(story["collapseWhitespace"]).toBe(false);
+  });
+
+  test("refuses a step once it is sealed, and counts it as played outside its test", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, null);
+    expect(story.Continue()).toBe("Hello.\n");
+    story.seal();
+    expect(() => story.Continue()).toThrow(/plays only while the test that made it runs/);
+    expect(story.playedOutsideItsTest).toBe(true);
+    expect(story.steps).toHaveLength(3);
+  });
+
+  test("hands the warnings its declarations raise to onError when it is made and reset, and throws them without one", (context) => {
+    const warning = project(
+      "function trigger()",
+      '  display({text = "A", continues = true})',
+      "  return 0",
+      "end",
+      "store a = trigger()",
+      "scene start",
+      "  Hello.",
+      "end",
+    );
+    expect(() => recordedStory(warning, "story", context, null).story.Continue()).toThrow(/does not join it/);
+    const { story } = recordedStory(warning, "story", context, null);
+    const reported: string[] = [];
+    story.onError = (message) => reported.push(message);
+    expect(story.Continue()).toBe("Hello.\n");
+    story.ResetState();
+    expect(reported).toEqual([expect.stringContaining("does not join it"), expect.stringContaining("does not join it")]);
+  });
+
+  test("takes a creation option only before its first step", (context) => {
+    const { story } = recordedStory(GREETING, "story", context, null);
+    story.Continue();
+    expect(() => {
+      story.collapseWhitespace = false;
+    }).toThrow(/before its first step/);
   });
 });

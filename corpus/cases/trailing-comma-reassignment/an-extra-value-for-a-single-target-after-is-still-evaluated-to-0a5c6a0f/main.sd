@@ -1,0 +1,10 @@
+store t = { g = 0 }
+store calls = 0
+function bump()
+  calls += 1
+  return 9
+end
+scene start
+  & t.g = 1, bump()
+  Value {t.g * 10 + calls}.
+end

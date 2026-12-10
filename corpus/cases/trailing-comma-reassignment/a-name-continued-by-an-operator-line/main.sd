@@ -1,0 +1,13 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  local n, c = 3, 0
+  a, g, c = 1,
+    n
+    + 4,
+    5
+  return g * 10 + c
+end

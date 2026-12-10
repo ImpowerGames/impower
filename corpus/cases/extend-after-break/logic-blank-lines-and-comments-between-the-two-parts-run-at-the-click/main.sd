@@ -1,0 +1,8 @@
+store mood = "calm"
+scene start
+  A .. >
+
+  // note
+  & mood = "happy"
+  .. B
+end

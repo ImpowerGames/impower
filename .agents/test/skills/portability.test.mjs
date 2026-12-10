@@ -7,7 +7,7 @@ import { reviewTemplate } from "../../scripts/build-review-prompt.mjs";
 import { checkReviewRound } from "../../scripts/agent-handoff.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean);
+const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
 const skills = files.filter((f) => /^\.agents\/skills\/[^/]+\/SKILL.md$/.test(f));
 const forbidden = /\b(?:opus|sonnet|haiku|fable|antigravity|agy)\b|claude-|gpt-\d|gemini-\d|Skill tool|Agent tool|subagent_type|Write\/Edit|set_session_title|scratchpad|CLAUDE\.md/ig;
 export const violations = (text) => [...text.matchAll(forbidden)].map((m) => m[0]);

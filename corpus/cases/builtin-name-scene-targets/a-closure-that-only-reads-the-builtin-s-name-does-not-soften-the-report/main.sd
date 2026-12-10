@@ -1,0 +1,17 @@
+scene start
+  -> s
+end
+scene s
+  & local f = function()
+      local q = game
+      return q
+    end
+  & f()
+  -> game
+
+end
+scene there
+  Arrived.
+  fin
+
+end

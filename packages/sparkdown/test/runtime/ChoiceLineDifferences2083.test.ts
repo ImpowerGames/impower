@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
 import { compareEngines } from "../compiler/scopeEquality";
@@ -40,9 +41,9 @@ const choose = (line: string) =>
 
 const CHOICE_LINE = 4;
 
-const outcome = (line: string) => {
-  const { result, errors } = compile(choose(line));
-  const story = testStory(result.program.chunks);
+const outcome = (context: RecordingContext, line: string) => {
+  const { errors } = compile(choose(line));
+  const story = makeRuntimeStoryFromSource(choose(line), context).story;
   story.Continue();
   const choices = story.currentChoices.map((c: any) => c.text);
   story.ChooseChoiceIndex(0);
@@ -62,28 +63,28 @@ const choiceNodeLines = (line: string) => {
 };
 
 describe("choice lines without a comment that read differently from main, as the maintainer decided for #2083", () => {
-  test("A: a bracket or an arrow inside an interpolation is part of the interpolation", () => {
-    expect(outcome("+ Go {t[1]} home")).toEqual({
+  test("A: a bracket or an arrow inside an interpolation is part of the interpolation", (context) => {
+    expect(outcome(context, "+ Go {t[1]} home")).toEqual({
       errors: [],
       choices: ["Go a home"],
       chosen: "Go a home\nBody.\n",
     });
-    expect(outcome('+ Go {"[x]"} home').choices).toEqual(["Go [x] home"]);
-    expect(outcome('+ Go {"->"} home').choices).toEqual(["Go -> home"]);
+    expect(outcome(context, '+ Go {"[x]"} home').choices).toEqual(["Go [x] home"]);
+    expect(outcome(context, '+ Go {"->"} home').choices).toEqual(["Go -> home"]);
   });
 
-  test("B: a `{` whose only later `}` closes another interpolation reads on past its line, as on a display line", () => {
+  test("B: a `{` whose only later `}` closes another interpolation reads on past its line, as on a display line", (context) => {
     expect(choiceNodeLines("+ Go { {1} home").to).toBeGreaterThan(CHOICE_LINE);
-    const malformed = outcome("+ Go { {1} home").errors.find((e) =>
+    const malformed = outcome(context, "+ Go { {1} home").errors.find((e) =>
       e.message.startsWith("Malformed interpolated string"),
     );
     expect(malformed?.line).toBe(CHOICE_LINE);
     expect(malformed?.endLine).toBeGreaterThan(CHOICE_LINE);
   });
 
-  test("a `{` that no `}` follows on its line stays on its line, as on main", () => {
+  test("a `{` that no `}` follows on its line stays on its line, as on main", (context) => {
     expect(choiceNodeLines("+ Go {x")).toEqual({ from: CHOICE_LINE, to: CHOICE_LINE });
-    const result = outcome("+ Go {x");
+    const result = outcome(context, "+ Go {x");
     expect(result.choices).toEqual(["Go true"]);
     expect(result.chosen).toBe("Go true\nBody.\n");
     expect(result.errors.map((e) => [e.message.split(";")[0], e.line, e.endLine])).toEqual([
@@ -91,18 +92,18 @@ describe("choice lines without a comment that read differently from main, as the
     ]);
   });
 
-  test("C: an unclosed bracket after a choice's divert arrow reads on past its line, as a divert on its own line does", () => {
+  test("C: an unclosed bracket after a choice's divert arrow reads on past its line, as a divert on its own line does", (context) => {
     expect(choiceNodeLines("+ Go -> next(").to).toBeGreaterThan(CHOICE_LINE);
-    expect(outcome("+ Go -> next(").chosen).not.toContain("Body.");
+    expect(outcome(context, "+ Go -> next(").chosen).not.toContain("Body.");
   });
 
-  test("D: an arrow before or inside a bracket pair ends the choice text and diverts", () => {
-    expect(outcome("+ [Go -> next] x")).toEqual({
+  test("D: an arrow before or inside a bracket pair ends the choice text and diverts", (context) => {
+    expect(outcome(context, "+ [Go -> next] x")).toEqual({
       errors: [],
       choices: ["[Go"],
       chosen: "[Go Next.\n",
     });
-    expect(outcome("+ Go -> next [a] b")).toEqual({
+    expect(outcome(context, "+ Go -> next [a] b")).toEqual({
       errors: [],
       choices: ["Go"],
       chosen: "Go Next.\n",
@@ -215,33 +216,33 @@ const HIGHLIGHTED_LINES = [
 ];
 
 describe("choice text is highlighted as the choice reads it (#2083)", () => {
-  test("D: a `[` that only an arrow follows is highlighted as the literal text the choice reads", async () => {
+  test("D: a `[` that only an arrow follows is highlighted as the literal text the choice reads", async (context) => {
     const line = BRACKET_LINES[0]!;
     const bracket = (await tokensOf(line)).find((token) => token.text === "[");
     expect(bracket?.scopes).not.toContain(SUPPRESSION_BRACKET);
     expect(bracket?.scopes).toContain("string.choice.sd");
-    expect(outcome(line).choices).toEqual(["Go [arrow"]);
+    expect(outcome(context, line).choices).toEqual(["Go [arrow"]);
   });
 
-  test("D: a `[` whose only `]` sits inside an interpolation is highlighted as literal text", async () => {
+  test("D: a `[` whose only `]` sits inside an interpolation is highlighted as literal text", async (context) => {
     const line = BRACKET_LINES[1]!;
     const bracket = (await tokensOf(line)).find((token) => token.text === "[");
     expect(bracket?.scopes).not.toContain(SUPPRESSION_BRACKET);
-    expect(outcome(line).choices).toEqual(["Go [x a"]);
+    expect(outcome(context, line).choices).toEqual(["Go [x a"]);
   });
 
-  test("a `[` that a `]` closes is highlighted as a suppression bracket", async () => {
+  test("a `[` that a `]` closes is highlighted as a suppression bracket", async (context) => {
     const line = BRACKET_LINES[2]!;
     const bracket = (await tokensOf(line)).find((token) => token.text === "[");
     expect(bracket?.scopes).toContain(SUPPRESSION_BRACKET);
-    expect(outcome(line).choices).toEqual(["Go a"]);
+    expect(outcome(context, line).choices).toEqual(["Go a"]);
   });
 
-  test("D's limit: an interpolation read as a unit between the `[` and the arrow, with a `]` after it, keeps the `[` highlighted as a suppression bracket", async () => {
+  test("D's limit: an interpolation read as a unit between the `[` and the arrow, with a `]` after it, keeps the `[` highlighted as a suppression bracket", async (context) => {
     const line = BRACKET_LINES[3]!;
     const bracket = (await tokensOf(line)).find((token) => token.text === "[");
     expect(bracket?.scopes).toContain(SUPPRESSION_BRACKET);
-    expect(outcome(line).choices).toEqual(["Go [a 1"]);
+    expect(outcome(context, line).choices).toEqual(["Go [a 1"]);
   });
 
   test.each([...READ_AS_UNIT, ...KEPT_IN_TEXT, "*far*"])(
@@ -253,8 +254,8 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test("E: the dots stay in the choice's text", () => {
-    expect(outcome("+ Go .. {#{{{{1}}}}} x").choices).toEqual(["Go .. 1 x"]);
+  test("E: the dots stay in the choice's text", (context) => {
+    expect(outcome(context, "+ Go .. {#{{{{1}}}}} x").choices).toEqual(["Go .. 1 x"]);
   });
 
   test.each([...READ_AS_UNIT, ...KEPT_IN_TEXT])(
@@ -270,9 +271,9 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test("F: the player renders the span across the interpolation", () => {
-    expect(outcome("+ Go *far {#{{{{1}}}}} away* now").choices).toEqual(["Go *far 1 away* now"]);
-    expect(outcome("+ Go *far {[[a]]} away* now").choices).toEqual(["Go *far a away* now"]);
+  test("F: the player renders the span across the interpolation", (context) => {
+    expect(outcome(context, "+ Go *far {#{{{{1}}}}} away* now").choices).toEqual(["Go *far 1 away* now"]);
+    expect(outcome(context, "+ Go *far {[[a]]} away* now").choices).toEqual(["Go *far a away* now"]);
   });
 
   test.each(SPAN_MARKS)("F: a `%s` span reads across an interpolation read as a unit", async (mark, scope) => {
@@ -303,10 +304,10 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     expect(tokens[bracket - 1]!.scopes).not.toContain("markup.other.italic.sd");
   });
 
-  test.each(COMMAND_LINES)(
+  test.for(COMMAND_LINES)(
     "in %s a brace is the command's text, read and highlighted as on main",
-    async (_kind, line, label, scope) => {
-      expect(outcome(line).choices).toEqual([label]);
+    async ([_kind, line, label, scope], context) => {
+      expect(outcome(context, line).choices).toEqual([label]);
       const tokens = await tokensOf(line);
       const braces = tokens.filter((token) => token.text.includes("{"));
       expect(braces.length).toBeGreaterThan(0);
@@ -317,10 +318,10 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test.each(COMMENTED_COMMAND_LINES)(
+  test.for(COMMENTED_COMMAND_LINES)(
     "a comment inside %s in choice text is the command's text, read and highlighted as one command as on a display line",
-    async (_kind, line, label, scope) => {
-      expect(outcome(line).choices).toEqual([label]);
+    async ([_kind, line, label, scope], context) => {
+      expect(outcome(context, line).choices).toEqual([label]);
       const dump = (await tokenize(choose(line)))[CHOICE_LINE]!;
       const command = line.slice(line.search(/\(\(|\[\[|</), line.search(/\)\)|\]\]|>(?= now)/) + 2).trimEnd();
       const from = dump.lineText.indexOf(command);
@@ -333,10 +334,10 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test.each(ESCAPED_COMMAND_LINES)(
+  test.for(ESCAPED_COMMAND_LINES)(
     "a text command in %s is highlighted as one command, as on main",
-    async (_where, line, label, command) => {
-      expect(outcome(line).choices).toEqual([label]);
+    async ([_where, line, label, command], context) => {
+      expect(outcome(context, line).choices).toEqual([label]);
       const dump = (await tokenize(choose(line)))[CHOICE_LINE]!;
       const from = dump.lineText.indexOf(command);
       const covered = dump.tokens.filter((token) => token.startIndex >= from && token.endIndex <= from + command.length);
@@ -348,10 +349,10 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test.each(ESCAPED_OPENER_LINES)(
+  test.for(ESCAPED_OPENER_LINES)(
     "a backslash before a comment opener in %s escapes it, so no comment starts, as on a display line and on main",
-    async (_where, line, label) => {
-      expect(outcome(line).choices).toEqual([label]);
+    async ([_where, line, label], context) => {
+      expect(outcome(context, line).choices).toEqual([label]);
       const tokens = await tokensOf(line);
       const opener = tokens.filter((token) => token.text.includes("/"));
       expect(opener.length).toBeGreaterThan(0);
@@ -362,10 +363,10 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test.each(BOLD_ITALIC_LINES)(
+  test.for(BOLD_ITALIC_LINES)(
     "%s inside a bold-italic span but outside its italic is read as in any span, as on a display line",
-    async (_what, line, label, scope) => {
-      expect(outcome(line).choices).toEqual([label]);
+    async ([_what, line, label, scope], context) => {
+      expect(outcome(context, line).choices).toEqual([label]);
       for (const token of (await tokensOf(line)).filter((token) => /[{}/]/.test(token.text))) {
         expect(token.scopes).toContain("markup.other.bold.sd");
         expect(token.scopes).toContain(scope);
@@ -373,8 +374,8 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     },
   );
 
-  test.each(RAW_LINES)("a raw span around %s in choice text keeps its text literal, as on main", async (_what, line, label) => {
-    expect(outcome(line).choices).toEqual([label]);
+  test.for(RAW_LINES)("a raw span around %s in choice text keeps its text literal, as on main", async ([_what, line, label], context) => {
+    expect(outcome(context, line).choices).toEqual([label]);
     const tokens = await tokensOf(line);
     for (const token of tokens.filter((token) => /[{}/]/.test(token.text))) {
       expect(token.scopes).not.toContain("meta.embedded.line.luau");

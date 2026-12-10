@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  local c = true
+  a, g = 1,
+if c then 2 else 3
+  return g
+end

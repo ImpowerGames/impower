@@ -1,0 +1,6 @@
+function f(a, external)
+  return a + external
+end
+scene start
+  Go {f(1, 2)}.
+end

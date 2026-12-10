@@ -1,0 +1,8 @@
+scene start
+  queue
+    | GUIDE (softly):
+        Welcome back.
+        It has been a while.
+    | Other line.
+  end
+end

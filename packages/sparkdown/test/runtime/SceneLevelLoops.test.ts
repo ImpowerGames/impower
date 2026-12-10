@@ -1,9 +1,9 @@
 
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-const run = (source: string) => {
-  const ctx = makeRuntimeStoryFromSource(source);
+const run = (context: RecordingContext, source: string) => {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   return ctx.story.ContinueMaximally();
 };
@@ -120,28 +120,28 @@ end
 `;
 
 describe("a loop at the top level", () => {
-  test.each(forms)("%s is a compile error", (_, body) => {
-    const ctx = makeRuntimeStoryFromSource(TICK + atTopLevel(body));
+  test.for(forms)("%s is a compile error", ([_, body], context) => {
+    const ctx = makeRuntimeStoryFromSource(TICK + atTopLevel(body), context);
     expect(ctx.errorMessages).toContain(PLACEMENT);
   });
 });
 
 describe("a loop in a scene", () => {
-  test.each(forms)("%s", (_, body, expected) => {
-    expect(run(TICK + inScene(body))).toBe(expected);
+  test.for(forms)("%s", ([_, body, expected], context) => {
+    expect(run(context, TICK + inScene(body))).toBe(expected);
   });
 });
 
 describe("a loop without do in a scene", () => {
-  test.each([
+  test.for([
     ["while", "while n < 2"],
     ["for", "for i = 1, 3"],
-  ])("a %s loop is a compile error", (keyword, header) => {
+  ])("a %s loop is a compile error", ([keyword, header], context) => {
     const ctx = makeRuntimeStoryFromSource(
       inScene(`${header}
   & n = n + 1
 end
-n is {n}.`),
+n is {n}.`), context,
     );
     expect([...ctx.errorMessages].sort()).toEqual([
       `Expected 'do' when parsing ${keyword} loop, got <eof>`,
@@ -152,9 +152,9 @@ n is {n}.`),
   });
 });
 
-test("a while loop in a function called from a scene matches", () => {
+test("a while loop in a function called from a scene matches", (context) => {
   expect(
-    run(`function count()
+    run(context, `function count()
   local n = 0
   local seen = 0
   while n < 2 do

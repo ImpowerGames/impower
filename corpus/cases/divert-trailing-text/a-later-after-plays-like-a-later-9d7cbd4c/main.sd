@@ -1,0 +1,9 @@
+scene start
+  A -> later ! After
+end
+
+scene later
+  Later.
+  fin
+
+end

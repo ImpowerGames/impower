@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   return { errors: ctx.errorMessages, output: ctx.story.ContinueMaximally() };
 }
 
@@ -12,7 +12,7 @@ function body(lines: string[]): string {
 }
 
 describe("a block comment spanning lines after a type, with a call after its close", () => {
-  test.each([
+  test.for([
     ["typed local", body(["local w: number --[[a", "b]] print(1)", "w = 5", "return w"])],
     [
       "return type",
@@ -24,23 +24,23 @@ describe("a block comment spanning lines after a type, with a call after its clo
     ["type declaration", body(["type A = number --[[a", "b]] print(1)", "local w: A = 5", "return w"])],
     ["comment level", body(["local w: number --[==[a", "b]==] print(1)", "w = 5", "return w"])],
     ["another comment before the call", body(["local w: number --[[a", "b]] --[[c]] print(1)", "w = 5", "return w"])],
-  ])("%s runs the call", (_name, source) => {
-    expect(run(source)).toEqual({ errors: [], output: "Value 15.\n" });
+  ] as const)("%s runs the call", ([_name, source], context) => {
+    expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
   });
 
-  test.each([
+  test.for([
     ["typed local, comment on one line", body(["local w: number --[[a b]] print(1)", "w = 5", "return w"])],
     [
       "return type, comment on one line",
       `function f(): number --[[a b]] print(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
     ],
-  ])("control: %s", (_name, source) => {
-    expect(run(source)).toEqual({ errors: [], output: "Value 15.\n" });
+  ] as const)("control: %s", ([_name, source], context) => {
+    expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
   });
 });
 
 describe("a block comment spanning lines after a type, with code right after its close", () => {
-  test.each([
+  test.for([
     ["typed local", body(["local w: number --[[a", "b]]print(1)", "w = 5", "return w"])],
     [
       "return type",
@@ -52,21 +52,21 @@ describe("a block comment spanning lines after a type, with code right after its
     ["type declaration", body(["type A = number --[[a", "b]]print(1)", "local w: A = 5", "return w"])],
     ["comment level", body(["local w: number --[==[a", "b]==]print(1)", "w = 5", "return w"])],
     ["a parenthesized call", body(["local w: number --[[a", "b]](print)(1)", "w = 5", "return w"])],
-  ])("%s runs the call", (_name, source) => {
-    expect(run(source)).toEqual({ errors: [], output: "Value 15.\n" });
+  ] as const)("%s runs the call", ([_name, source], context) => {
+    expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
   });
 
-  test.each([
+  test.for([
     ["a union member", body(["local w: number --[[a", "b]]|string", "w = 5", "return w"]), "Value 5.\n"],
     ["a value", body(["local w: number --[[a", "b]]= 5", "return w"]), "Value 5.\n"],
     ["another target", body(["local w: number --[[a", "b]], v = 5, 6", "return w + v"]), "Value 11.\n"],
-  ])("%s right after the close continues the declaration", (_name, source, output) => {
-    expect(run(source)).toEqual({ errors: [], output });
+  ] as const)("%s right after the close continues the declaration", ([_name, source, output], context) => {
+    expect(run(context, source)).toEqual({ errors: [], output });
   });
 });
 
 describe("a block comment spanning lines after a type, with the type or declaration going on", () => {
-  test.each([
+  test.for([
     ["a union member after the close", body(["local w: number --[[a", "b]] | string", "w = 5", "return w"]), "Value 5.\n"],
     ["a union member on the next line", body(["local w: number --[[a", "b]]", "| string", "w = 5", "return w"]), "Value 5.\n"],
     ["the optional suffix after the close", body(["local w: number --[[a", "b]] ? = 5", "return w"]), "Value 5.\n"],
@@ -78,27 +78,27 @@ describe("a block comment spanning lines after a type, with the type or declarat
       `function f(a: number --[[a\n  b]], c: number)\n  return a + c\nend\nscene start\n  Value {f(2, 3)}.\nend\n`,
       "Value 5.\n",
     ],
-  ])("%s", (_name, source, output) => {
-    expect(run(source)).toEqual({ errors: [], output });
+  ] as const)("%s", ([_name, source, output], context) => {
+    expect(run(context, source)).toEqual({ errors: [], output });
   });
 });
 
 describe("a block comment spanning lines after an operator or comma", () => {
-  test.each([
+  test.for([
     ["type declaration's =", body(["type A = --[[c", "]] number", "local w: A = 5", "return w"]), "Value 5.\n"],
     ["annotation's :", body(["local w: --[[c", "]] number = 5", "return w"]), "Value 5.\n"],
     ["declaration's comma", body(["local a, --[[c", "]] b = 1, 4", "return a + b"]), "Value 5.\n"],
     ["type declaration's =, with the type right after the close", body(["type A = --[[c", "]]number", "local w: A = 5", "return w"]), "Value 5.\n"],
     ["annotation's :, with the type right after the close", body(["local w: --[[c", "]]number = 5", "return w"]), "Value 5.\n"],
     ["declaration's comma, with the target right after the close", body(["local a, --[[c", "]]b = 1, 4", "return a + b"]), "Value 5.\n"],
-  ])("%s keeps the type or target after the close", (_name, source, output) => {
-    expect(run(source)).toEqual({ errors: [], output });
+  ] as const)("%s keeps the type or target after the close", ([_name, source, output], context) => {
+    expect(run(context, source)).toEqual({ errors: [], output });
   });
 });
 
-test("a type name continued on the line after the close keeps its qualifier", () => {
+test("a type name continued on the line after the close keeps its qualifier", (context) => {
   const source = `function f(): types --[[a\nb]]\n.Button\n  return 15\nend\nscene start\n  Qualifier {f()}.\nend\n`;
-  expect(run(source)).toEqual({ errors: [], output: "Qualifier 15.\n" });
+  expect(run(context, source)).toEqual({ errors: [], output: "Qualifier 15.\n" });
 });
 
 describe("closing brackets before code", () => {
@@ -123,8 +123,8 @@ describe("closing brackets before code", () => {
   });
 });
 
-test("an unfinished block comment after a type is reported", () => {
-  const { errors } = run(body(["local w: number --[[a", "b"]));
+test("an unfinished block comment after a type is reported", (context) => {
+  const { errors } = run(context, body(["local w: number --[[a", "b"]));
   expect(errors).toContain(
     "Expected identifier when parsing expression, got unfinished comment",
   );

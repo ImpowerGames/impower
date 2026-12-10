@@ -1,0 +1,9 @@
+function k()
+  local n = 0
+  repeat n = n + 1 local done = n >= 3 until done
+  return n
+end
+
+scene start
+  Result {k()}.
+end

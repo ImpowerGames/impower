@@ -1,0 +1,8 @@
+function f()
+  local t = {store = 4}
+  t.store = t.store + 1
+  return t.store
+end
+scene start
+  Go {f()}.
+end

@@ -1,0 +1,8 @@
+scene start
+  A ..
+  -> s
+end
+
+scene s
+  B
+end

@@ -1,0 +1,4 @@
+scene start
+  Before .. shuffle,A,B,C .. After.
+  done
+end

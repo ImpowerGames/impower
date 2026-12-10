@@ -1,0 +1,8 @@
+{
+  "area": "chained-dialogue-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChainedDialogueBreak.test.ts",
+    "test": "chained dialogue `>` break > a mid-line break splits dialogue into two separate beats, each re-cued"
+  }
+}

@@ -1,0 +1,9 @@
+scene start
+  HERO: Go -> later > After
+end
+
+scene later
+  Later.
+  fin
+
+end

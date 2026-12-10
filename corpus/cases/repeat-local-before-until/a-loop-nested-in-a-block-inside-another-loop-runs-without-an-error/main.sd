@@ -1,0 +1,11 @@
+function f()
+  local n = 0
+  repeat
+    do repeat n = n + 1 local z = 1 until true end
+  until true
+  return n
+end
+
+scene start
+  Result {f()}.
+end

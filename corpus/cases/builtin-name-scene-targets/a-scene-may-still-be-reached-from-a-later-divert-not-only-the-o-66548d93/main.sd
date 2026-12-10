@@ -1,0 +1,10 @@
+scene start
+  First.
+  -> main
+
+end
+scene main
+  Second.
+  fin
+
+end

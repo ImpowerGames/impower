@@ -1,0 +1,10 @@
+scene start
+  -> main
+end
+scene main
+  choose
+    + Go left //
+      Hi.
+      done
+  end
+end

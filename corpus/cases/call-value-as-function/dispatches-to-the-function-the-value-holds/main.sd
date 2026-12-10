@@ -1,0 +1,10 @@
+function double(x)
+  return x * 2
+end
+function run()
+  local f = double
+  return f(5)
+end
+scene start
+  {run()}
+end

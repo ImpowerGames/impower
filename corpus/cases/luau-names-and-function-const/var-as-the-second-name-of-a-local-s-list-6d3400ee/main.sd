@@ -1,0 +1,7 @@
+function f()
+  local a, VAR = 1, 2
+  return a + VAR
+end
+scene start
+  Go {f()}.
+end

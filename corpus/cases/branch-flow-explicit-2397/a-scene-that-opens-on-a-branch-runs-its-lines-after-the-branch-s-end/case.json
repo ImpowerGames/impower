@@ -1,0 +1,8 @@
+{
+  "area": "branch-flow-explicit-2397",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BranchFlowExplicit2397.test.ts",
+    "test": "a scene's own lines skip its branches, and a branch runs only when diverted to > a scene that opens on a branch runs its lines after the branch's end"
+  }
+}

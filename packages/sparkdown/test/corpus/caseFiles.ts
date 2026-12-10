@@ -19,13 +19,15 @@ import {
   type SkippedValueRecord,
   type Step,
   type StepRecord,
+  type UnrecordedTest,
 } from "./caseFormat";
-import { checkedExemption, checkedMarks, checkedRecord, checkedSteps } from "./caseSchema";
+import { checkedExemption, checkedMarks, checkedRecord, checkedSteps, checkedUnrecorded } from "./caseSchema";
 import { checkCorpusText, parseCorpusJson, readCorpusText } from "./corpusText";
 
 const CASES_FOLDER = "cases";
 const EXEMPTIONS_FOLDER = "exemptions";
 const EXEMPTIONS_EXTENSION = ".jsonl";
+const UNRECORDED_FILE = "unrecorded.jsonl";
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -483,6 +485,29 @@ export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase => {
   return parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
 };
 
+export const readCaseMarks = (corpusRoot: string, ref: CaseRef): CaseMarks => {
+  refuseLinksTo(corpusRoot, ref, 3);
+  const where = `${caseIdOf(ref)}/${MARKS_FILE}`;
+  return checkedMarks(parseCorpusJson(readCorpusText(join(caseFolder(corpusRoot, ref), MARKS_FILE), where), where), where);
+};
+
+export const casesRecordedFrom = (corpusRoot: string, area: string, file: string): Map<string, string[]> => {
+  const held = new Map<string, string[]>();
+  refuseLink(corpusRoot, CASES_FOLDER);
+  refuseLink(corpusRoot, `${CASES_FOLDER}/${area}`);
+  for (const name of foldersIn(corpusRoot, `${CASES_FOLDER}/${area}`)) {
+    const ref = { area, name };
+    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
+    if (recordedFrom?.file === file) {
+      held.set(recordedFrom.test, [...(held.get(recordedFrom.test) ?? []), caseIdOf(ref)]);
+    }
+  }
+  return held;
+};
+
+export const caseExistsMessage = (corpusRoot: string, ref: CaseRef): string =>
+  `${caseIdOf(ref)} already has ${caseFolder(corpusRoot, ref)}; delete that folder to write the case again.`;
+
 export class CaseExistsError extends Error {
   override readonly name = "CaseExistsError";
 }
@@ -496,7 +521,7 @@ export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): 
     mkdirSync(folder);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new CaseExistsError(`${caseIdOf(ref)} already has ${folder}; delete that folder to write the case again.`);
+      throw new CaseExistsError(caseExistsMessage(corpusRoot, ref));
     }
     throw error;
   }
@@ -559,4 +584,22 @@ export const readExemptions = (corpusRoot: string): Map<string, Exemption> => {
     });
   }
   return exemptions;
+};
+
+export const readUnrecorded = (corpusRoot: string): UnrecordedTest[] => {
+  const file = join(corpusRoot, UNRECORDED_FILE);
+  if (!existsSync(file)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  return linesOf(readCorpusText(file, UNRECORDED_FILE), UNRECORDED_FILE).map((line, index) => {
+    const where = `${UNRECORDED_FILE} line ${index + 1}`;
+    const entry = checkedUnrecorded(parseCorpusJson(line, where), where);
+    const key = JSON.stringify([entry.file, entry.test]);
+    if (seen.has(key)) {
+      throw new Error(`${where} lists ${entry.test} of ${entry.file}, and an earlier line already does.`);
+    }
+    seen.add(key);
+    return entry;
+  });
 };

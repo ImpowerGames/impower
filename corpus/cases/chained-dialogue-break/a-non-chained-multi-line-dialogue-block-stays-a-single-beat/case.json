@@ -1,0 +1,8 @@
+{
+  "area": "chained-dialogue-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChainedDialogueBreak.test.ts",
+    "test": "chained dialogue `>` break > a non-chained multi-line dialogue block stays a single beat"
+  }
+}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-const story = (line: string) =>
+const story = (context: RecordingContext, line: string) =>
   makeRuntimeStoryFromSource(
     [
       "scene start",
@@ -12,11 +12,11 @@ const story = (line: string) =>
       "  done",
       "end",
       "",
-    ].join("\n"),
+    ].join("\n"), context,
   );
 
 describe("a glued alternator with an empty alternative", () => {
-  test.each([
+  test.for([
     ["They see .. queue | | a dog .. outside.", "They see .. queue | a cat | a dog .. outside.", ["a cat "]],
     ["They see .. queue | a dog | .. outside.", "They see .. queue | a dog | a cat .. outside.", ["a cat "]],
     ["They see .. queue | | .. outside.", "They see .. queue | a cat | a cow .. outside.", ["a cat ", "a cow "]],
@@ -24,9 +24,9 @@ describe("a glued alternator with an empty alternative", () => {
     ["It is .. cycle | | warm .. today.", "It is .. cycle | cool | warm .. today.", ["cool "]],
     ["It is .. cycle | cool | .. today.", "It is .. cycle | cool | warm .. today.", ["warm "]],
     ["It is .. match(1) | cool | .. today.", "It is .. match(1) | cool | warm .. today.", []],
-  ])("%j plays like %j without its words", (line, control, words) => {
-    const empty = story(line);
-    const written = story(control);
+  ] as const)("%j plays like %j without its words", ([line, control, words], context) => {
+    const empty = story(context, line);
+    const written = story(context, control);
     expect(empty.errorMessages).toEqual([]);
     expect(written.errorMessages).toEqual([]);
     expect(empty.warningMessages).toEqual(written.warningMessages);

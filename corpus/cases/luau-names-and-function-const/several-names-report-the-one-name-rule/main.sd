@@ -1,0 +1,4 @@
+const X, Y = 1, 2
+scene start
+  Go {X}.
+end

@@ -1,0 +1,15 @@
+theme dawn {
+  g = 1
+}
+function f()
+  local function h()
+    theme dusk {
+      g = 7
+    }
+    return 0
+  end
+  return h()
+end
+scene start
+  Go {f()}. Registered {theme.dusk ~= nil}.
+end

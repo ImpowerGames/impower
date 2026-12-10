@@ -1,0 +1,8 @@
+{
+  "area": "long-string-backslash",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LongStringBackslash.test.ts",
+    "test": "Luau long strings treat backslashes as literal text > closes after a backslash at level =="
+  }
+}

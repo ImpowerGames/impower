@@ -3,25 +3,25 @@ import {
   collectDiagnostics,
   makeRuntimeStoryFromFile,
   runToEnd,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 
 describe("Knots (ported from inkjs)", () => {
-  test("knot do not gather", () => {
-    const ctx = makeRuntimeStoryFromFile("knots", "knot-do-not-gather");
+  test("knot do not gather", (context) => {
+    const ctx = makeRuntimeStoryFromFile("knots", "knot-do-not-gather", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(runToEnd(ctx.story)).toBe("g\n");
   });
 
-  test("knot stitch gather counts", () => {
-    const ctx = makeRuntimeStoryFromFile("knots", "knot-stitch-gather-counts");
+  test("knot stitch gather counts", (context) => {
+    const ctx = makeRuntimeStoryFromFile("knots", "knot-stitch-gather-counts", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       "1 1\n2 2\n3 3\n1 1\n2 1\n3 1\n1 2\n2 2\n3 2\n1 1\n2 1\n3 1\n1 2\n2 2\n3 2\n",
     );
   });
 
-  test("knot thread interaction", () => {
-    const ctx = makeRuntimeStoryFromFile("knots", "knot-thread-interaction");
+  test("knot thread interaction", (context) => {
+    const ctx = makeRuntimeStoryFromFile("knots", "knot-thread-interaction", context);
     expect(ctx.errorMessages).toEqual([]);
 
     let output = "";
@@ -39,10 +39,10 @@ describe("Knots (ported from inkjs)", () => {
     expect(after).toBe('"Check pack" Pack has a torch.\n');
   });
 
-  test("knot thread interaction 2", () => {
+  test("knot thread interaction 2", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "knots",
-      "knot-thread-interaction-2",
+      "knot-thread-interaction-2", context,
     );
     expect(ctx.errorMessages).toEqual([]);
 

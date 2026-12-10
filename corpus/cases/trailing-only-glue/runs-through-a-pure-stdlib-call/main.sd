@@ -1,0 +1,8 @@
+scene start
+  choose
+    Pick.
+    & x = math.abs(x)
+    * One
+  end
+end
+store x = -2

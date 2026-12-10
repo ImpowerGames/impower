@@ -1,0 +1,5 @@
+scene start
+  ALICE:
+    Hello .. # marker
+    .. world.
+end

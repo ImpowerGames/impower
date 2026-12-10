@@ -1,0 +1,10 @@
+scene start
+  choose
+    + Go {#{{{{"} [foo] /*"}}}}} home
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

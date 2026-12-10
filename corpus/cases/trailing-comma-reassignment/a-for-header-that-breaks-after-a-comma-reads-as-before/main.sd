@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  for i,
+    v in ipairs({ 5 }) do
+    g = v
+  end
+  return g
+end

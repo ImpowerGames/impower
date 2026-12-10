@@ -1,0 +1,15 @@
+animation still {
+  duration = 1
+}
+function f()
+  local h = function()
+    animation wobble {
+      duration = 7
+    }
+    return 0
+  end
+  return h()
+end
+scene start
+  Go {f()}. Registered {animation.wobble ~= nil}.
+end

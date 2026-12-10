@@ -1,0 +1,9 @@
+function f()
+  return cycle |
+    @native function g() return 3 end
+    g()
+  end
+end
+scene start
+  Value {f()}.
+end

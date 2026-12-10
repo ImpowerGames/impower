@@ -1,0 +1,9 @@
+scene start
+  -> b
+branch b
+  Before.
+  return to the village
+  After.
+  done
+end
+end

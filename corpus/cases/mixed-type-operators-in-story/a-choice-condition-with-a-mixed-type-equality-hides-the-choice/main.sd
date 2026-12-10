@@ -1,0 +1,9 @@
+store n = 1
+
+scene start
+  choose
+    * if (n == "1") coerced
+    * if (n == 1) numeric
+  end
+  done
+end

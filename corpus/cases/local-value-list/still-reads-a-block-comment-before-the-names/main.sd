@@ -1,0 +1,7 @@
+function f()
+  local --[[c]] a, b = 1, 2
+  return a + b
+end
+scene start
+  Value {f()}.
+end

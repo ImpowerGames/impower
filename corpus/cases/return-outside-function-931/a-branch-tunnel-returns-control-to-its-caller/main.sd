@@ -1,0 +1,10 @@
+scene start
+  Before.
+  -> b ->
+  After.
+  done
+branch b
+  During.
+  ->->
+end
+end

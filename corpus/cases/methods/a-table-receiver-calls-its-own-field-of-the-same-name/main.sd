@@ -1,0 +1,7 @@
+store t = {}
+function t:format(x) return "own " .. x end
+function t:byte() return "own byte" end
+
+scene start
+  {t:format("f")} / {t:byte()}
+end

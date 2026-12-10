@@ -1,0 +1,9 @@
+scene start
+  -> knot
+end
+scene knot
+  -> knot.gather
+  label gather
+    g
+  done
+end

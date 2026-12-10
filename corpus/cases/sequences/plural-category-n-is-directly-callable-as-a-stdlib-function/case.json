@@ -1,0 +1,8 @@
+{
+  "area": "sequences",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Sequences.test.ts",
+    "test": "Sequences — inline-glued form (`..keyword|a|b|c..`) > plural.category(n) is directly callable as a stdlib function"
+  }
+}

@@ -1,0 +1,8 @@
+scene start
+  -> b
+branch b
+  & local function f() return 5, 6 end
+  Value {f()}.
+  done
+end
+end

@@ -1,0 +1,8 @@
+{
+  "area": "return-at-newline",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ReturnAtNewline.test.ts",
+    "test": "a continue returns at its newline > a host function called between two lines runs once, in the continue that reaches it"
+  }
+}

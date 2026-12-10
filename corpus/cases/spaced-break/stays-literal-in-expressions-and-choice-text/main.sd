@@ -1,0 +1,6 @@
+scene start
+  HERO: {2 > 1} is true.
+  choose
+    + [Go > there] You go > there.
+  end
+end

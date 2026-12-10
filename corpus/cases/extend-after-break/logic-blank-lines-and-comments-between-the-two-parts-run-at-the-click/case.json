@@ -1,0 +1,8 @@
+{
+  "area": "extend-after-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ExtendAfterBreak.test.ts",
+    "test": "a `..` on each side of a break carries on in the box after the click > logic, blank lines and comments between the two parts run at the click"
+  }
+}

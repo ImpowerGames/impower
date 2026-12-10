@@ -1,0 +1,6 @@
+define O as companion with
+  name = "Orion"
+end --[=========[a]==========]b]=========]
+scene start
+  Values 1.
+end

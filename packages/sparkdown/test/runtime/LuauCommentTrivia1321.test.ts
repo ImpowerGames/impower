@@ -1,9 +1,23 @@
 import { describe, expect, test } from "vitest";
 import { parseSource } from "../compiler/grammarSnapshot";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
 
-function play(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function play(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
+  const lines: string[] = [];
+  for (let i = 0; i < 5 && ctx.story.canContinue; i++) {
+    lines.push(ctx.story.Continue() ?? "");
+  }
+  return {
+    lines,
+    errors: ctx.errorMessages,
+    warnings: ctx.warningMessages,
+  };
+}
+
+function playInternal(source: string) {
+  const ctx = internal.makeRuntimeStoryFromSource(source);
   const lines: string[] = [];
   for (let i = 0; i < 5 && ctx.story.canContinue; i++) {
     lines.push(ctx.story.Continue() ?? "");
@@ -36,7 +50,7 @@ function inScene(lines: string): string {
 }
 
 describe("a comment between a modifier and `function` keeps the function", () => {
-  test.each([
+  test.for([
     ["local", "local", "local --[[c]]"],
     ["two comments", "local", "local --[[a]] --[=[b]=]"],
     ["a level-four comment", "local", "local --[====[ helper ]====]"],
@@ -45,23 +59,23 @@ describe("a comment between a modifier and `function` keeps the function", () =>
     ["a level-five comment holding a level-four close", "local", "local --[=====[a]====]b]=====]"],
     ["a level-nine comment holding a level-four close", "local", "local --[=========[a]====]b]=========]"],
     ["a level-nine comment holding a level-ten close", "local", "local --[=========[a]==========]b]=========]"],
-  ])("%s", (_name, plain, commented) => {
+  ])("%s", ([_name, plain, commented], context) => {
     for (const head of [plain, commented]) {
       const source = inScene(
         `${head} function k(x: number)\n  return x\nend\nValue {k(5)}.`,
       );
-      const result = play(source);
+      const result = play(context, source);
       expect(result.lines[0], head).toBe("Value 5.\n");
       expect(result.errors, head).toEqual([]);
     }
   });
 
-  test.each([
+  test.for([
     ["local", "local --[[c]]"],
     ["attribute and local", "@native local --[[c]]"],
-  ])("inside a function, %s", (_name, head) => {
+  ])("inside a function, %s", ([_name, head], context) => {
     const source = `function f()\n  ${head} function k(x: number)\n    return x\n  end\n  return k(5)\nend\nscene start\n  Value {f()}.\nend\n`;
-    const result = play(source);
+    const result = play(context, source);
     expect(result.lines[0]).toBe("Value 5.\n");
     expect(result.errors).toEqual([]);
   });
@@ -69,14 +83,14 @@ describe("a comment between a modifier and `function` keeps the function", () =>
 
 describe("a level-nine comment holding a level-ten close", () => {
   const comment = "--[=========[a]==========]b]=========]";
-  const control = play(
+  const control = playInternal(
     `function k() return 5 end\nscene start\n  Value {k()}.\nend\n`,
   );
-  test("before `function`", () => {
-    const localControl = play(
+  test("before `function`", (context) => {
+    const localControl = play(context,
       inScene("local function k() return 5 end\nValue {k()}."),
     );
-    const result = play(
+    const result = play(context,
       inScene(`local ${comment} function k() return 5 end\nValue {k()}.`),
     );
     expect(result.errors).toEqual([]);
@@ -84,7 +98,7 @@ describe("a level-nine comment holding a level-ten close", () => {
     expect(result.lines).toEqual(localControl.lines);
   });
   test("after `end`", () => {
-    const result = play(
+    const result = playInternal(
       `function k() return 5 end ${comment}\nscene start\n  Value {k()}.\nend\n`,
     );
     expect(result.errors).toEqual([]);
@@ -94,7 +108,7 @@ describe("a level-nine comment holding a level-ten close", () => {
 });
 
 describe("comments between `=` and a value are not a value", () => {
-  test.each([
+  test.for([
     ["twoIf", "--[[ c ]] --[[ d ]] if c then\n    1\n  else 2", "w", "1"],
     ["oneIf", "--[[ c ]] if c then\n    1\n  else 2", "w", "1"],
     ["twoPlain", "--[[ c ]] --[[ d ]] 5", "w", "5"],
@@ -104,45 +118,45 @@ describe("comments between `=` and a value are not a value", () => {
     ["levelFourIf", "--[====[ c ]====] --[[ d ]] if c then 1 else 2", "w", "1"],
     ["levelFiveBracketIf", "--[=====[a ] b]=====] --[[ d ]] if c then 1 else 2", "w", "1"],
     ["levelNineDashAfterForeignCloseIf", "--[=========[a]==========]-- x]=========] --[[ d ]] if c then 1 else 2", "w", "1"],
-  ])("%s", (_name, value, read, expected) => {
+  ])("%s", ([_name, value, read, expected], context) => {
     const source = `function f(c)\n  local w = ${value}\n  return ${read}\nend\nscene start\n  Value {f(true)}.\nend\n`;
-    const result = play(source);
+    const result = play(context, source);
     expect(result.errors).toEqual([]);
     expect(result.lines[0]).toBe(`Value ${expected}.\n`);
   });
 
-  test("a multiple assignment", () => {
+  test("a multiple assignment", (context) => {
     const source =
       "function f()\n  local a, w = 0, 0\n  a, w = --[[ c ]] --[[ d ]] 1, 2\n  return a + w\nend\nscene start\n  Value {f()}.\nend\n";
-    const result = play(source);
+    const result = play(context, source);
     expect(result.errors).toEqual([]);
     expect(result.lines[0]).toBe("Value 3.\n");
   });
 
-  test("an assignment", () => {
+  test("an assignment", (context) => {
     const source =
       "function f(c)\n  local w = 0\n  w = --[[ c ]] --[[ d ]] if c then 1 else 2\n  return w\nend\nscene start\n  Value {f(true)}.\nend\n";
-    const result = play(source);
+    const result = play(context, source);
     expect(result.errors).toEqual([]);
     expect(result.lines[0]).toBe("Value 1.\n");
   });
 
-  test("a scene-body `local` declaration", () => {
-    const result = play(
+  test("a scene-body `local` declaration", (context) => {
+    const result = play(context,
       inScene("local w = --[[ c ]] --[[ d ]] if true then 1 else 2\nValue {w}."),
     );
     expect(result.errors).toEqual([]);
     expect(result.lines[0]).toBe("Value 1.\n");
   });
 
-  test.each([
+  test.for([
     ["store", "--[[ c ]] --[[ d ]]"],
     ["store", "--[====[a ] b]====] --[[ d ]]"],
     ["store", "--[====[a]=====]b]====] --[[ d ]]"],
     ["store", "--[=====[a]====]b]=====] --[[ d ]]"],
     ["store", "--[=========[a]==========]-- x]=========] --[[ d ]]"],
-  ])("a story-scope `%s` declaration with `%s`", (modifier, comments) => {
-    const result = play(
+  ])("a story-scope `%s` declaration with `%s`", ([modifier, comments], context) => {
+    const result = play(context,
       `${modifier} w = ${comments} if true then 1 else 2\nscene start\n  Value {w}.\nend\n`,
     );
     expect(result.errors).toEqual([]);
@@ -151,7 +165,7 @@ describe("comments between `=` and a value are not a value", () => {
 });
 
 describe("a comment after a type operator in a story statement keeps the type", () => {
-  test.each([
+  test.for([
     ["an annotation", "", "local id: --[[c]] <T>(T) -> T = function(x) return x end", "Value {id(5)}."],
     ["a return type's arrow", "", "local id: () -> --[[c]] <T>(T) -> T = function() return function(x) return x end end", "Value {id()(5)}."],
     ["a foreign close", "", "local id: --[====[a]=====]b]====] <T>(T) -> T = function(x) return x end", "Value {id(5)}."],
@@ -159,15 +173,15 @@ describe("a comment after a type operator in a story statement keeps the type", 
     ["a plain annotation", "", "local w: --[[c]] number = 5", "Value {w}."],
     ["a type alias", "type F = --[[c]] <T>(T) -> T\n", "local id: F = function(x) return x end", "Value {id(5)}."],
     ["a type alias's arrow", "type F = () -> --[[c]] <T>(T) -> T\n", "local id: F = function() return function(x) return x end end", "Value {id()(5)}."],
-  ])("%s", (_name, alias, declaration, line) => {
-    const result = play(`${alias}${inScene(`${declaration}\n${line}`)}`);
+  ])("%s", ([_name, alias, declaration, line], context) => {
+    const result = play(context, `${alias}${inScene(`${declaration}\n${line}`)}`);
     expect(result.errors).toEqual([]);
     expect(result.lines[0]).toBe("Value 5.\n");
   });
 });
 
 describe("a comment after a type operator keeps the type", () => {
-  test.each([
+  test.for([
     ["an alias", "  type F = () -> --[[c]] <T>(T) -> T\n  local id: F = function(v) return v end\n  local w = id(5)"],
     ["a generic alias", "  type F = --[[c]] <T>(T) -> T\n  local id: F = function(v) return v end\n  local w = id(5)"],
     ["an annotation", "  local id: --[[c]] <T>(T) -> T = function(v) return v end\n  local w = id(5)"],
@@ -178,8 +192,8 @@ describe("a comment after a type operator keeps the type", () => {
     ["a generic alias, foreign close", "  type F = --[====[a]=====]b]====] <T>(T) -> T\n  local id: F = function(v) return v end\n  local w = id(5)"],
     ["an annotation, foreign close", "  local id: --[====[a]=====]b]====] <T>(T) -> T = function(v) return v end\n  local w = id(5)"],
     ["a return type, foreign close", "  local id = function(): --[====[a]=====]b]====] <T>(T) -> T return function(v) return v end end\n  local w = id()(5)"],
-  ])("%s", (_name, body) => {
-    const result = play(
+  ])("%s", ([_name, body], context) => {
+    const result = play(context,
       `function f()\n${body}\n  return w\nend\nscene start\n  Value {f()}.\nend\n`,
     );
     expect(result.errors).toEqual([]);
@@ -231,13 +245,13 @@ describe("a comment after a closing `end` is not story text", () => {
     ],
   ];
   for (const comment of ["--[[ c ]]", "-- c", "--[[ a ]] --[=[ b ]=] -- c", "--[====[ c ]====]", "--[====[a ] b]====]", "--[====[a]=====]b]====]", "--[=========[a]==========]b]=========]"]) {
-    test.each(blocks)(`%s, then \`${comment}\``, (_name, build) => {
+    test.for(blocks)(`%s, then \`${comment}\``, ([_name, build], context) => {
       const controlSource = build("");
-      const control = play(controlSource);
+      const control = play(context, controlSource);
       expect(control.lines[0]).toBe("Values 1.\n");
       expect(control.errors).toEqual([]);
       const source = build(` ${comment}`);
-      const result = play(source);
+      const result = play(context, source);
       expect(result.lines).toEqual(control.lines);
       expect(result.errors).toEqual([]);
       expect(result.warnings).toEqual(control.warnings);

@@ -1,0 +1,8 @@
+{
+  "area": "sequences",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Sequences.test.ts",
+    "test": "Sequences — inline `{...}` form (expression arms) > queue plays through arms once, then emits nothing"
+  }
+}

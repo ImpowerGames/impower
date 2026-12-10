@@ -1,0 +1,8 @@
+{
+  "area": "luau-forms-the-converter-reads",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauFormsTheConverterReads.test.ts",
+    "test": "an if expression with an `=` before its `else` (#923) > a table with a named field in the then-branch is the expression's value"
+  }
+}

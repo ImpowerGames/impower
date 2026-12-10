@@ -1,0 +1,8 @@
+{
+  "area": "sequences",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Sequences.test.ts",
+    "test": "Sequences — inline `{...}` form (expression arms) > chain plays through, then sticks on the last arm"
+  }
+}

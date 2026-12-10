@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -26,8 +27,8 @@ const compile = (text: string) => {
   return { result, errors };
 };
 
-const run = (compiled: any): string => {
-  const story = testStory(compiled);
+const run = (context: RecordingContext, source: string): string => {
+  const story = makeRuntimeStoryFromSource(source, context).story;
   const rtErrors: string[] = [];
   story.onError = (m: string) => rtErrors.push(m);
   const out = story.ContinueMaximally();
@@ -36,7 +37,7 @@ const run = (compiled: any): string => {
 };
 
 describe("`//` display line comments", () => {
-  test("whole-line `//` comments are removed (scene + dialogue), newline swallowed", () => {
+  test("whole-line `//` comments are removed (scene + dialogue), newline swallowed", (context) => {
     const SRC = `scene start
   // a whole-line scene comment
   Action line one.
@@ -47,9 +48,9 @@ describe("`//` display line comments", () => {
   done
 end
 `;
-    const { result, errors } = compile(SRC);
+    const { errors } = compile(SRC);
     expect(errors).toBe(0);
-    const out = run(result.program.chunks);
+    const out = run(context, SRC);
     expect(out).not.toContain("whole-line");
     expect(out).not.toContain("//");
     expect(out).toContain("Action line one.");
@@ -58,16 +59,16 @@ end
     expect(out).not.toContain("\n\nReal dialogue.");
   });
 
-  test("end-of-line `//` comment is stripped but the newline is preserved", () => {
+  test("end-of-line `//` comment is stripped but the newline is preserved", (context) => {
     const SRC = `scene start
   Action before. // trailing note
   Action after.
   done
 end
 `;
-    const { result, errors } = compile(SRC);
+    const { errors } = compile(SRC);
     expect(errors).toBe(0);
-    const out = run(result.program.chunks);
+    const out = run(context, SRC);
     expect(out).not.toContain("trailing note");
     expect(out).toContain("Action before.");
     expect(out).toContain("Action after.");
@@ -75,15 +76,15 @@ end
     expect(out).not.toContain("Action before. Action after.");
   });
 
-  test("`//` not followed by whitespace (a URL) is NOT a comment", () => {
+  test("`//` not followed by whitespace (a URL) is NOT a comment", (context) => {
     const SRC = `scene start
   Visit http://example.com today.
   done
 end
 `;
-    const { result, errors } = compile(SRC);
+    const { errors } = compile(SRC);
     expect(errors).toBe(0);
-    const out = run(result.program.chunks);
+    const out = run(context, SRC);
     expect(out).toContain("http://example.com");
     expect(out).toContain("Visit http://example.com today.");
   });

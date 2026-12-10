@@ -1,0 +1,7 @@
+scene start
+  You go -> s
+end
+
+scene s
+  .. outside.
+end

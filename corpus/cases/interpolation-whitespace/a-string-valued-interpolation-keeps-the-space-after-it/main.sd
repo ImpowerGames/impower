@@ -1,0 +1,6 @@
+const N = "Bo"
+
+scene start
+  ALICE:
+    Hello {N} there.
+end

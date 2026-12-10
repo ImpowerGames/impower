@@ -1,0 +1,8 @@
+{
+  "area": "luau-comment-trivia-1321",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauCommentTrivia1321.test.ts",
+    "test": "a level-nine comment holding a level-ten close > before `function`"
+  }
+}

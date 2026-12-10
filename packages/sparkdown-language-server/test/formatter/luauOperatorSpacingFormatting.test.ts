@@ -176,6 +176,18 @@ Hello.
   );
 });
 
+test("formatting keeps a single-quoted string that holds a brace, which a double-quoted one would interpolate", () => {
+  const source = `local s = 'hi {who}' .. 'y'
+Hello.
+`;
+  expectFormatsTo(
+    source,
+    `local s = 'hi {who}' .. "y"
+Hello.
+`,
+  );
+});
+
 test("formatting keeps one space before the `=` of a bracketed table key", () => {
   const source = `local t = { ["k"] = "v" }
 local u = { [k] = v, [1] = 2 }

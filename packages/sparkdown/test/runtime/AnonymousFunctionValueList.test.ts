@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   const text = ctx.story.Continue();
@@ -13,7 +13,7 @@ const local = (declaration: string, body: string) =>
   `scene start\n  Value {f()}.\nend\nfunction f()\n  ${declaration}\n  ${body}\nend\n`;
 
 describe("anonymous function in a declaration value list", () => {
-  test.each([
+  test.for([
     ["two values", "local a, g = 1, function() return 7 end", "return g()", "Value 7.\n"],
     [
       "middle of three",
@@ -34,34 +34,34 @@ describe("anonymous function in a declaration value list", () => {
       "return g() + a",
       "Value 8.\n",
     ],
-  ])("local: %s", (_name, declaration, body, expected) => {
-    const { errors, text } = run(local(declaration, body));
+  ] as const)("local: %s", ([_name, declaration, body, expected], context) => {
+    const { errors, text } = run(context, local(declaration, body));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test("a named function on the same line stays a trailing statement", () => {
-    const { errors, text } = run(
+  test("a named function on the same line stays a trailing statement", (context) => {
+    const { errors, text } = run(context,
       local("local x = 5 function h() return 3 end", "return x + h()"),
     );
     expect(errors).toEqual([]);
     expect(text).toBe("Value 8.\n");
   });
 
-  test("a named function directly after a comma is the slot's value, and an error", () => {
-    const { errors, text } = run(
+  test("a named function directly after a comma is the slot's value, and an error", (context) => {
+    const { errors, text } = run(context,
       local("local a, g = 1, function named() return 7 end", "return g()"),
     );
     expect(errors).toEqual(["Expected '(' when parsing function, got 'named'"]);
     expect(text).toBe("Value 7.\n");
   });
 
-  test.each([
+  test.for([
     ["two values", "store a, g = 1, function() return 7 end"],
     ["parenthesized control", "store a, g = 1, (function() return 7 end)"],
-  ])("store: %s", (_name, declaration) => {
+  ] as const)("store: %s", ([_name, declaration], context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `${declaration}\nscene start\n  Value {a + g()}.\nend\n`,
+      `${declaration}\nscene start\n  Value {a + g()}.\nend\n`, context,
     );
     const errors = [...ctx.errorMessages];
     ctx.story.onError = (m: string) => errors.push(m);

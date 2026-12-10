@@ -1,0 +1,10 @@
+function outer()
+  local greeting = "hi"
+  local function f()
+    return cycle | greeting end
+  end
+  return f()
+end
+scene start
+  Value {outer()}.
+end

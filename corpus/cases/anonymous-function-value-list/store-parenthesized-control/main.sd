@@ -1,0 +1,4 @@
+store a, g = 1, (function() return 7 end)
+scene start
+  Value {a + g()}.
+end

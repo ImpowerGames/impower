@@ -1,0 +1,5 @@
+const kX = "hi"
+store x = kX
+scene start
+  {x}
+end

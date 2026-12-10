@@ -1,0 +1,9 @@
+function valued()
+  local n = 0
+  local function touch() n = 9 end
+  local v = queue | touch() end
+  return n
+end
+scene start
+  Value effect {valued()}.
+end

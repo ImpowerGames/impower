@@ -1,0 +1,8 @@
+{
+  "area": "tags",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Tags.test.ts",
+    "test": "Tags (ported from inkjs) > dynamic content in tags (`text # tag {var}{var2}.ext`)"
+  }
+}

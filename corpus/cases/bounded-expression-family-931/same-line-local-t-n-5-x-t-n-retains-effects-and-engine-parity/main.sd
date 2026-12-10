@@ -1,0 +1,7 @@
+store x = 0
+scene start
+& do local t = {n = 5}; x = t.n end
+return to the village
+Value {x}.
+done
+end

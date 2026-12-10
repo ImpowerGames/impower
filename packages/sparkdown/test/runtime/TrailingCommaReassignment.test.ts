@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { collectDiagnostics, makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   const text = ctx.story.Continue();
@@ -13,7 +13,7 @@ const fn = (body: string, ret: string) =>
   `scene start\n  Value {f()}.\nend\nfunction f()\n  local a, g = 0, 0\n  local t = { a = 0, g = 0 }\n${body}\n  ${ret}\nend\n`;
 
 describe("Luau code: a reassignment list continues after a trailing comma", () => {
-  test.each([
+  test.for([
     ["next line", "  a, g = 1,\n    2", "return g", "Value 2.\n"],
     ["after a comment", "  a, g = 1, -- note\n    2", "return g", "Value 2.\n"],
     ["earlier slot untouched", "  a, g = 1,\n    2", "return a", "Value 1.\n"],
@@ -73,35 +73,35 @@ describe("Luau code: a reassignment list continues after a trailing comma", () =
       "return g",
       "Value 2.\n",
     ],
-  ])("%s", (_name, body, ret, expected) => {
-    const { errors, text } = run(fn(body, ret));
+  ] as const)("%s", ([_name, body, ret, expected], context) => {
+    const { errors, text } = run(context, fn(body, ret));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test.each([
+  test.for([
     ["two reassignments", "  a = 1 a = 2", "return a", "Value 2.\n"],
     ["a swap", "  a, g = 1, 2\n  g = 2 a, g = g, a", "return a * 10 + g", "Value 21.\n"],
     ["a call after it", "  local r = {}\n  a = 1 table.insert(r, 5)", "return r[1]", "Value 5.\n"],
     ["a complete list then a statement", "  a, g = 1, 2\n  g = 3", "return g", "Value 3.\n"],
-  ])("same-line statements stay separate: %s", (_name, body, ret, expected) => {
-    const { errors, text } = run(fn(body, ret));
+  ] as const)("same-line statements stay separate: %s", ([_name, body, ret, expected], context) => {
+    const { errors, text } = run(context, fn(body, ret));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
   const bump = "  local calls = 0\n  local function bump() calls = calls + 1 return 9 end\n";
-  test.each([
+  test.for([
     ["on the next line", `${bump}  g = 1,\n    bump()`, "return g * 10 + calls"],
     ["on the same line", `${bump}  g = 1, bump()`, "return g * 10 + calls"],
     ["to a field target", `${bump}  t.g = 1,\n    bump()`, "return t.g * 10 + calls"],
-  ])("an extra value for a single target is still evaluated (%s)", (_name, body, ret) => {
-    const { errors, text } = run(fn(body, ret));
+  ] as const)("an extra value for a single target is still evaluated (%s)", ([_name, body, ret], context) => {
+    const { errors, text } = run(context, fn(body, ret));
     expect(errors).toEqual([]);
     expect(text).toBe("Value 11.\n");
   });
 
-  test.each([
+  test.for([
     [
       "in a narrative body",
       "store g = 0\nstore calls = 0\nfunction bump()\n  calls += 1\n  return 9\nend\nscene start\n  & g = 1, bump()\n  Value {g * 10 + calls}.\nend\n",
@@ -110,8 +110,8 @@ describe("Luau code: a reassignment list continues after a trailing comma", () =
       "to a field target in a narrative body",
       "store t = { g = 0 }\nstore calls = 0\nfunction bump()\n  calls += 1\n  return 9\nend\nscene start\n  & t.g = 1, bump()\n  Value {t.g * 10 + calls}.\nend\n",
     ],
-  ])("an extra value for a single target after `&` is still evaluated (%s)", (_name, source) => {
-    const { errors, text } = run(source);
+  ] as const)("an extra value for a single target after `&` is still evaluated (%s)", ([_name, source], context) => {
+    const { errors, text } = run(context, source);
     expect(errors).toEqual([]);
     expect(text).toBe("Value 11.\n");
   });
@@ -180,11 +180,11 @@ describe("Luau code: a reassignment comma with nothing after it", () => {
     expect(errorMessages).toEqual([missingValue(got)]);
   });
 
-  test("before `continue`: `continue` is the second value", () => {
+  test("before `continue`: `continue` is the second value", (context) => {
     const { errorMessages } = collectDiagnostics(inLoop("continue"));
     expect(errorMessages).toEqual([]);
     const source = inLoop("continue").replace("local a, g = 0, 0", "local a, g, continue = 0, 0, 7").replace("return a", "return g");
-    expect(makeRuntimeStoryFromSource(source).story.ContinueMaximally()).toBe("Value 7.\n");
+    expect(makeRuntimeStoryFromSource(source, context).story.ContinueMaximally()).toBe("Value 7.\n");
   });
 });
 
@@ -248,31 +248,31 @@ describe("narrative body: the reassignment ends at its line", () => {
 });
 
 describe("Luau code: a target list continues after a trailing comma", () => {
-  test.each([
+  test.for([
     ["next line", "  a,\n    g = 1, 2", "return a * 10 + g", "Value 12.\n"],
     ["three lines", "  local b = 0\n  a,\n    g,\n    b = 1, 2, 3", "return a * 100 + g * 10 + b", "Value 123.\n"],
     ["a field target", "  t.a,\n    g = 1, 2", "return t.a * 10 + g", "Value 12.\n"],
     ["after a comment", "  a, -- note\n    g = 1, 2", "return a * 10 + g", "Value 12.\n"],
     ["in an if body", "  if true then\n    a,\n      g = 1, 2\n  end", "return a * 10 + g", "Value 12.\n"],
     ["values continued too", "  a,\n    g = 1,\n    2", "return a * 10 + g", "Value 12.\n"],
-  ])("%s", (_name, body, ret, expected) => {
-    const { errors, text } = run(fn(body, ret));
+  ] as const)("%s", ([_name, body, ret, expected], context) => {
+    const { errors, text } = run(context, fn(body, ret));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test.each([
+  test.for([
     ["a call", "  local r = {}\n  table.insert(r,\n    5)", "return r[1]", "Value 5.\n"],
     ["a table", "  local r = { a,\n    g }", "return #r", "Value 2.\n"],
     ["a for header", "  for i,\n    v in ipairs({ 5 }) do\n    g = v\n  end", "return g", "Value 5.\n"],
-  ])("%s that breaks after a comma reads as before", (_name, body, ret, expected) => {
-    const { errors, text } = run(fn(body, ret));
+  ] as const)("%s that breaks after a comma reads as before", ([_name, body, ret, expected], context) => {
+    const { errors, text } = run(context, fn(body, ret));
     expect(errors).toEqual([]);
     expect(text).toBe(expected);
   });
 
-  test("a return list that breaks after a comma reads as before", () => {
-    const { errors, text } = run(
+  test("a return list that breaks after a comma reads as before", (context) => {
+    const { errors, text } = run(context,
       "scene start\n  Value {f()}.\nend\nfunction f()\n  local a, g = 1, 2\n  return a,\n    g\nend\n",
     );
     expect(errors).toEqual([]);
@@ -293,16 +293,16 @@ describe("Luau code: a target list continues after a trailing comma", () => {
     expect(errorMessages).toEqual(["Expected '=' when parsing assignment, got 'end'"]);
   });
 
-  test("in a narrative body a line that ends with a comma is still story", () => {
-    const { errors, text } = run("scene start\n  a,\n  Hi.\nend\n");
+  test("in a narrative body a line that ends with a comma is still story", (context) => {
+    const { errors, text } = run(context, "scene start\n  a,\n  Hi.\nend\n");
     expect(errors).toEqual([]);
     expect(text).toBe("a,\n");
   });
 });
 
 describe("Luau code: targets the reassignment's start reads", () => {
-  test("a target whose index holds brackets continues its list too", () => {
-    const { errors, text } = run(
+  test("a target whose index holds brackets continues its list too", (context) => {
+    const { errors, text } = run(context,
       fn("  local k = { 1 }\n  t[k[1]], g = 1,\n    2", "return t[1] * 10 + g"),
     );
     expect(errors).toEqual([]);
@@ -341,7 +341,7 @@ describe("Sparkle handler closures", () => {
 });
 
 describe("Luau code: a target whose key is a string holding a bracket", () => {
-  test.each([
+  test.for([
     ["on one line", '  t["["], g = 1, 2', 'return t["["] * 10 + g'],
     ["continued after a trailing comma", '  t["["], g = 1,\n    2', 'return t["["] * 10 + g'],
     ["a closing bracket", '  t["]"], g = 1, 2', 'return t["]"] * 10 + g'],
@@ -353,14 +353,14 @@ describe("Luau code: a target whose key is a string holding a bracket", () => {
       "return t[`don't`] * 10 + g",
     ],
     ["a double-quoted key holding an apostrophe", "  t[\"it's\"], g = 1, 2", "return t[\"it's\"] * 10 + g"],
-  ])("%s", (_name, body, ret) => {
-    const { errors, text } = run(fn(body, ret));
+  ] as const)("%s", ([_name, body, ret], context) => {
+    const { errors, text } = run(context, fn(body, ret));
     expect(errors).toEqual([]);
     expect(text).toBe("Value 12.\n");
   });
 
-  test("ends the reassignment before it on the same line", () => {
-    const { errors, text } = run(fn('  a = 5 t["["] = 7', 'return a * 10 + t["["]'));
+  test("ends the reassignment before it on the same line", (context) => {
+    const { errors, text } = run(context, fn('  a = 5 t["["] = 7', 'return a * 10 + t["["]'));
     expect(errors).toEqual([]);
     expect(text).toBe("Value 57.\n");
   });
@@ -369,13 +369,13 @@ describe("Luau code: a target whose key is a string holding a bracket", () => {
 describe("evaluation order of targets and values", () => {
   const order =
     "  local calls = 0\n  local function key() calls = calls * 10 + 1 return \"g\" end\n  local function bump() calls = calls * 10 + 2 return 9 end\n";
-  test.each([
+  test.for([
     ["one value", "  t[key()] = bump()"],
     ["an extra value", "  t[key()] = 1, bump()"],
     ["several targets", "  t[key()], g = bump(), 2"],
     ["an extra value on the next line", "  t[key()] = 1,\n    bump()"],
-  ])("%s: the target's key first", (_name, assignment) => {
-    const { errors, text } = run(fn(`${order}${assignment}`, "return calls"));
+  ] as const)("%s: the target's key first", ([_name, assignment], context) => {
+    const { errors, text } = run(context, fn(`${order}${assignment}`, "return calls"));
     expect(errors).toEqual([]);
     expect(text).toBe("Value 12.\n");
   });

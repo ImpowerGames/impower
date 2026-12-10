@@ -1520,7 +1520,7 @@ export class StoryVm implements Vm {
 
   protected shownBeat(): Beat | null {
     const beat = this.beat();
-    return beat.text !== "" || beat.display.length > 0 ? beat : null;
+    return beat.text !== "" || beat.display.length > 0 || beat.tags.length > 0 ? beat : null;
   }
 
   protected choices(): Choice[] {

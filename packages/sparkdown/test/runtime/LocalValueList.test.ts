@@ -1,18 +1,18 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-const run = (body: string) => {
+const run = (context: RecordingContext, body: string) => {
   const ctx = makeRuntimeStoryFromSource(
     `function f()\n${body
       .split("\n")
       .map((line) => `  ${line}`)
-      .join("\n")}\nend\nscene start\n  Value {f()}.\nend\n`,
+      .join("\n")}\nend\nscene start\n  Value {f()}.\nend\n`, context,
   );
   return { errors: ctx.errorMessages, output: ctx.story.ContinueMaximally() };
 };
 
 describe("a local's value list", () => {
-  test.each([
+  test.for([
     ["a name", "local x = 5\nlocal a, b = 1, x\nreturn b", "Value 5.\n"],
     ["two names", "local x, y = 2, 3\nlocal a, b = x, y\nreturn a * b", "Value 6.\n"],
     ["three names", "local x = 4\nlocal a, b, c = 1, x, x\nreturn a + b + c", "Value 9.\n"],
@@ -37,11 +37,11 @@ describe("a local's value list", () => {
     ["a name after a method named store", "local t = {}\nt.store = function(self) return 2 end\nlocal x = 5\nlocal a, b = t:store(), x\nreturn a + b", "Value 7.\n"],
     ["a name after a method call",'local s = "ab"\nlocal x = 5\nlocal a, b = s:upper(), x\nreturn a .. b', "Value AB5.\n"],
     ["a name after a cast", "local x = 5\nlocal a, b = 1, x :: number\nreturn b", "Value 5.\n"],
-  ])("reads %s as a value", (_, body, expected) => {
-    expect(run(body)).toEqual({ errors: [], output: expected });
+  ] as const)("reads %s as a value", ([_, body, expected], context) => {
+    expect(run(context, body)).toEqual({ errors: [], output: expected });
   });
 
-  test.each([
+  test.for([
     ["a name first", "local x = 5\nlocal a, b = x, 1\nreturn a + b", "Value 6.\n"],
     ["a name in a later statement on the line", "local x = 5\nlocal a, b = 1, x return b", "Value 5.\n"],
     ["a name before a semicolon", "local x = 5\nlocal a, b = 1, x;\nreturn b", "Value 5.\n"],
@@ -63,58 +63,58 @@ describe("a local's value list", () => {
     ["an escaped quote in a single-quoted string type", "local a: 'a\\'b', b: number = 'a\\'b', 2\nreturn b", "Value 2.\n"],
     ["a comparison in a type", "local a: typeof(1 == 1), b: number = true, 2\nreturn b", "Value 2.\n"],
     ["a string type naming a keyword", 'local a: "my store", b: number = "my store", 5\nreturn b', "Value 5.\n"],
-  ])("still reads %s", (_, body, expected) => {
-    expect(run(body)).toEqual({ errors: [], output: expected });
+  ] as const)("still reads %s", ([_, body, expected], context) => {
+    expect(run(context, body)).toEqual({ errors: [], output: expected });
   });
 
-  test.each([
+  test.for([
     ["a later typed name after a table type", "local a: typeof({ k = 1 }), b: number = { k = 1 }, 2\nreturn b", "Value 2.\n"],
     ["the only name's value past its table type", "local b: typeof({ k = 1 }) = 7\nreturn b", "Value 7.\n"],
     ["the first value past a later name's table type", "local a: number, b: typeof({ k = 1 }) = 5, 6\nreturn a", "Value 5.\n"],
     ["no value for a bare name with a table type", "local a: typeof({ k = 1 })\nreturn tostring(a)", "Value nil.\n"],
-  ])("reads %s", (_, body, expected) => {
-    expect(run(body)).toEqual({ errors: [], output: expected });
+  ] as const)("reads %s", ([_, body, expected], context) => {
+    expect(run(context, body)).toEqual({ errors: [], output: expected });
   });
 
-  test.each([
+  test.for([
     ["a local function", "local x = 5\nlocal function inner()\n  local a, b = 1, x\n  return b\nend\nreturn inner()", "Value 5.\n"],
     ["an anonymous function", "local x = 5\nlocal inner = function()\n  local a, b = 1, x\n  return b\nend\nreturn inner()", "Value 5.\n"],
     ["a local function, after a boolean","local x = 5\nlocal function inner()\n  local a, b, c = 1, true, x\n  return c\nend\nreturn inner()", "Value 5.\n"],
-  ])("reads a captured name in a value list inside %s", (_, body, expected) => {
-    expect(run(body)).toEqual({ errors: [], output: expected });
+  ] as const)("reads a captured name in a value list inside %s", ([_, body, expected], context) => {
+    expect(run(context, body)).toEqual({ errors: [], output: expected });
   });
 
-  test("a store reads its value past its table type", () => {
-    const ctx = makeRuntimeStoryFromSource("store S: typeof({ k = 1 }) = 9\nscene start\n  Value {S}.\nend\n");
+  test("a store reads its value past its table type", (context) => {
+    const ctx = makeRuntimeStoryFromSource("store S: typeof({ k = 1 }) = 9\nscene start\n  Value {S}.\nend\n", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 9.\n");
   });
 
-  test("a store takes later booleans as values", () => {
+  test("a store takes later booleans as values", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "store a, b, c = 1, true, false\nscene start\n  Value {a} {b} {c}.\nend\n",
+      "store a, b, c = 1, true, false\nscene start\n  Value {a} {b} {c}.\nend\n", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 1 true false.\n");
   });
 
-  test("a store takes a later constant as a value", () => {
-    const ctx = makeRuntimeStoryFromSource("const K = 3\nstore a, b = 1, K\nscene start\n  Value {a} {b}.\nend\n");
+  test("a store takes a later constant as a value", (context) => {
+    const ctx = makeRuntimeStoryFromSource("const K = 3\nstore a, b = 1, K\nscene start\n  Value {a} {b}.\nend\n", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 1 3.\n");
   });
 
-  test("a local outside a function takes a later name as a value", () => {
+  test("a local outside a function takes a later name as a value", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      "scene start\n  local x = 5\n  local a, b = 1, x\n  Value {b}.\nend\n",
+      "scene start\n  local x = 5\n  local a, b = 1, x\n  Value {b}.\nend\n", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
   });
 
-  test("a store still reads a typed name after a string-typed name", () => {
+  test("a store still reads a typed name after a string-typed name", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      'store a: "p" | "q", b: number = "p", 5\nscene start\n  Value {a} {b}.\nend\n',
+      'store a: "p" | "q", b: number = "p", 5\nscene start\n  Value {a} {b}.\nend\n', context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value p 5.\n");

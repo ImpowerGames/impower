@@ -1,0 +1,7 @@
+scene start
+  for i = 1, 4 do
+    They see .. queue | a cat | a dog .. outside.
+  end
+  After.
+  done
+end

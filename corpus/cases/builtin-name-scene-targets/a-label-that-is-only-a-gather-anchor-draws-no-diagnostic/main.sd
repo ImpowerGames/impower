@@ -1,0 +1,10 @@
+scene start
+  -> s
+end
+scene s
+  Before.
+  label world
+  After.
+  fin
+
+end
