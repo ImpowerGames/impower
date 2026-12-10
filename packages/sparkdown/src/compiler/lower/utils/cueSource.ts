@@ -7,11 +7,9 @@ import { readDisplayRuns, type RunPiece } from "./displaySpans";
 
 type SourceReader = Pick<LowerContext, "read">;
 
-const unescaped = (text: string): string => text.replace(/\\(.)/gs, "$1");
-
 export function piecesToRuns(pieces: readonly RunPiece[]): DisplayRun[] {
   return joinRuns(
-    pieces.map((piece): DisplayRun => (typeof piece === "string" ? { kind: "text", text: unescaped(piece) } : piece)),
+    pieces.map((piece): DisplayRun => (typeof piece === "string" ? { kind: "text", text: piece } : piece)),
   );
 }
 

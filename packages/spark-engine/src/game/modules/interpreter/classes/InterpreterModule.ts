@@ -1245,6 +1245,11 @@ export class InterpreterModule extends Module<
             escaped = false;
             continue;
           }
+          if (!escaped && !cell.value && !cell.raw && char === "\\") {
+            i += 1;
+            escaped = true;
+            continue;
+          }
           const scanning = cell.value;
           if (scanning && !escaped) {
             if (char === "`") {
