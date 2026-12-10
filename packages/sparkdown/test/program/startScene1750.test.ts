@@ -112,12 +112,12 @@ describe("the start of the story", () => {
     ),
   };
 
-  it("still enters start after a save of the state before its first step", () => {
-    const plain = programStoryOf(counted);
-    quiet(() => plain.toSave());
+  it("still enters start after a save of the state before its first step", (context) => {
+    const plain = storyOf(context, counted);
+    quiet(() => plain.state.toJson());
     expect(beatsOf(plain)).toEqual(["Visits 1, turns 0.\n"]);
-    const story = programStoryOf(branchFirst);
-    quiet(() => story.toSave());
+    const story = storyOf(context, branchFirst);
+    quiet(() => story.state.toJson());
     expect(beatsOf(story)).toEqual(["The opening, 1.\n"]);
   });
 

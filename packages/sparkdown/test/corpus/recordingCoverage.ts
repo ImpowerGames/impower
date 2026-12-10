@@ -3,11 +3,9 @@ import { casesRecordedFrom } from "./caseFiles";
 import type { UnrecordedTest } from "./caseFormat";
 import { areaOfTestFile } from "./caseNames";
 import { repoPathOf, type Coverage } from "./coveredFolders";
-import { testsOf, titlesOf, type RecordedTest, type SettledStory } from "./recordedTests";
+import { ranToAPass, testsOf, titlesOf, type RecordedTest, type SettledStory } from "./recordedTests";
 
 const nameOf = (test: RecordedTest): string => titlesOf(test).join(" > ");
-
-const ranToAPass = (test: RecordedTest): boolean => test.result?.state === "pass";
 
 export interface FileScope {
   readonly coverage: Coverage;
@@ -77,7 +75,7 @@ export const coverageProblems = (
     if (cases.length > 0) {
       problems.push(`${cases.join(", ")} recorded from ${name}, which records no case now; delete them.`);
     }
-    if (!wholeFile && !entry && !(stories.length === 0 && scope.coverage === "story-tests" && !test.fails)) {
+    if (!wholeFile && !entry && !(stories.length === 0 && scope.coverage === "story-tests")) {
       const why =
         stories.length === 0
           ? "it plays no story through the recording harness"

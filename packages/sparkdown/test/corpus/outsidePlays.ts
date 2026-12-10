@@ -1,15 +1,18 @@
 import { readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
+import ts from "typescript";
 import { REPO_ROOT } from "./corpusRoot";
 
 const PACKAGE = "packages/sparkdown/";
 
 const VM_MODULES: readonly string[] = [
   "src/runtime/",
+  "src/vm",
+  "src/vm/",
   "src/program/ProgramStory",
   "src/program/ProgramStoryState",
   "src/program/ProgramSave",
-  "src/program/ProgramImages",
+  "src/program/ProgramSnapshots",
   "src/program/StoryEngine",
   "src/program/StatementWatch",
   "src/program/saveValues",
@@ -22,7 +25,7 @@ const VM_MODULES: readonly string[] = [
 const STORY_MAKERS: ReadonlyMap<string, readonly string[]> = new Map([
   ["test/engineUnderTest", ["testStory", "testVm", "TestProgramStory"]],
   ["test/runtime/runtimeTestHarness", ["makeRuntimeStoryFromFile", "makeRuntimeStoryFromDirectory", "makeRuntimeStoryFromSource"]],
-  ["test/program/programScopes", ["programStory", "run"]],
+  ["test/program/programScopes", ["programStory", "play", "run"]],
   ["test/program/programTrace", ["traceHandWritten"]],
   ["test/program/packedProgramHarness", ["transcriptOf"]],
   ["test/program/runtimeFixtureTestsOnPackedPrograms", ["runRuntimeFixtureTestsOnPackedPrograms"]],
@@ -30,40 +33,83 @@ const STORY_MAKERS: ReadonlyMap<string, readonly string[]> = new Map([
   ["test/vm/storyVmHarness", ["vmOf"]],
 ]);
 
-const IMPORT = /^\s*import\s+(?!type\s)([^"';]*?)\s+from\s+["']([^"']+)["']/gm;
+const EVERYTHING = "*";
 
 interface ValueImport {
-  readonly module: string;
+  readonly specifier: string;
   readonly names: readonly string[];
 }
 
-const valueImportsOf = (source: string, path: string): ValueImport[] => {
-  const imports: ValueImport[] = [];
-  for (const [, clause, specifier] of source.matchAll(IMPORT)) {
-    if (!specifier!.startsWith(".")) {
-      continue;
-    }
-    const absolute = resolve(REPO_ROOT, dirname(path), specifier!);
-    const module = relative(REPO_ROOT, absolute).split(sep).join("/").replace(/\.(ts|js)$/, "").replace(/\/index$/, "");
-    if (!module.startsWith(PACKAGE)) {
-      continue;
-    }
-    const braces = /\{([^}]*)\}/.exec(clause!);
-    const named = (braces?.[1] ?? "")
-      .split(",")
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0 && !part.startsWith("type "))
-      .map((part) => part.split(/\s+as\s+/)[0]!.trim());
-    const whole = clause!.replace(/\{[^}]*\}/, "").replace(/,/g, " ").trim();
-    imports.push({ module: module.slice(PACKAGE.length), names: whole.length > 0 ? ["*", ...named] : named });
+const importedNames = (clause: ts.ImportClause | undefined): string[] => {
+  if (!clause) {
+    return [EVERYTHING];
   }
+  if (clause.isTypeOnly) {
+    return [];
+  }
+  const names: string[] = clause.name ? [EVERYTHING] : [];
+  const bindings = clause.namedBindings;
+  if (bindings && ts.isNamespaceImport(bindings)) {
+    names.push(EVERYTHING);
+  } else if (bindings) {
+    for (const element of bindings.elements) {
+      if (!element.isTypeOnly) {
+        names.push((element.propertyName ?? element.name).text);
+      }
+    }
+  }
+  return names;
+};
+
+const reexportedNames = (declaration: ts.ExportDeclaration): string[] => {
+  if (declaration.isTypeOnly) {
+    return [];
+  }
+  const clause = declaration.exportClause;
+  if (!clause || ts.isNamespaceExport(clause)) {
+    return [EVERYTHING];
+  }
+  return clause.elements
+    .filter((element) => !element.isTypeOnly)
+    .map((element) => (element.propertyName ?? element.name).text);
+};
+
+const valueImportsOf = (source: string, path: string): ValueImport[] => {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+  const imports: ValueImport[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      imports.push({ specifier: node.moduleSpecifier.text, names: importedNames(node.importClause) });
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      imports.push({ specifier: node.moduleSpecifier.text, names: reexportedNames(node) });
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteralLike(node.arguments[0]!)
+    ) {
+      imports.push({ specifier: node.arguments[0].text, names: [EVERYTHING] });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
   return imports;
+};
+
+const moduleOf = (specifier: string, path: string): string | null => {
+  if (!specifier.startsWith(".")) {
+    return null;
+  }
+  const absolute = resolve(REPO_ROOT, dirname(path), specifier);
+  const module = relative(REPO_ROOT, absolute).split(sep).join("/").replace(/\.(ts|js)$/, "").replace(/\/index$/, "");
+  return module.startsWith(PACKAGE) ? module.slice(PACKAGE.length) : null;
 };
 
 export const outsidePlaysOf = (source: string, path: string): string[] => {
   const found: string[] = [];
-  for (const { module, names } of valueImportsOf(source, path)) {
-    if (names.length === 0) {
+  for (const { specifier, names } of valueImportsOf(source, path)) {
+    const module = moduleOf(specifier, path);
+    if (module === null || names.length === 0) {
       continue;
     }
     if (VM_MODULES.some((vm) => (vm.endsWith("/") ? module.startsWith(vm) : module === vm))) {
@@ -71,7 +117,7 @@ export const outsidePlaysOf = (source: string, path: string): string[] => {
       continue;
     }
     const makers = STORY_MAKERS.get(module);
-    const used = makers ? names.filter((name) => name === "*" || makers.includes(name)) : [];
+    const used = makers ? names.filter((name) => name === EVERYTHING || makers.includes(name)) : [];
     if (used.length > 0) {
       found.push(`${used.join(", ")} from ${module}`);
     }

@@ -138,6 +138,21 @@ describe("the packed-program command", () => {
     expect(new Set(Object.values(positions)).size).toBeGreaterThan(1);
   });
 
+  test("places an instruction of a file a run line loads at its line of that file", () => {
+    const files: Files = new Map([
+      [MAIN_FILE, 'run "helper"\n\nscene start\n  Value {count}.\n  done\nend\n'],
+      ["helper.luau", "count = 7\nif true then\n  count = count + 1\nend\n"],
+    ]);
+    const positions = Object.values(new CaseProgram(files).positions());
+    const helper = positions.filter((position) => position.startsWith("helper.luau:"));
+    for (const position of positions) {
+      expect(position).toMatch(/^(start|(main\.sd|helper\.luau):[1-9][0-9]*:[1-9][0-9]*)$/);
+    }
+    expect(helper).toContain("helper.luau:1:1");
+    expect(helper).toContain("helper.luau:3:3");
+    expect(helper.every((position) => Number(position.split(":")[1]) <= 5)).toBe(true);
+  });
+
   test("refuses a positions file that does not hold exactly the program's addresses", () => {
     const folder = join(buildRoot, "packing", "edits");
     const file = join(folder, "update-4.positions.json");

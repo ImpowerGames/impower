@@ -1,9 +1,10 @@
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { TestStory } from "../engineUnderTest";
 import { MAIN_FILE, type Files } from "../corpus/caseFormat";
-import { coverageOf, repoPathOf } from "../corpus/coveredFolders";
+import { isCovered, repoPathOf } from "../corpus/coveredFolders";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { recordedStory, sharedRecorder, type CaseRecorder, type RecordingContext } from "../corpus/recordedStory";
+import { playsRuntimeFixturesOnPackedPrograms } from "../program/runtimeFixtureTestsOnPackedPrograms";
 import { compileMessages, fixtureFiles, fixtureSource } from "./runtimeTestHarness";
 
 export {
@@ -46,8 +47,10 @@ export function makeRuntimeStoryFromSource(source: string, context: RecordingCon
   return makeRuntimeStoryFromFiles(new Map([[MAIN_FILE, source]]), context);
 }
 
-export const runtimeRecorderFor = (context: RecordingContext): CaseRecorder | null =>
-  coverageOf(repoPathOf(context.task.file)) === "every-test" ? sharedRecorder : null;
+export const runtimeRecorderFor = (context: RecordingContext): CaseRecorder | null => {
+  const path = repoPathOf(context.task.file);
+  return isCovered(path) && !playsRuntimeFixturesOnPackedPrograms(path) ? sharedRecorder : null;
+};
 
 export function makeRuntimeStoryFromFiles(files: Files, context: RecordingContext): RecordedRuntimeContext {
   const { story, program } = recordedStory(files, "story", context, runtimeRecorderFor(context));

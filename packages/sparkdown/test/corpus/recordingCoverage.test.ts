@@ -7,7 +7,7 @@ import { MAIN_FILE, type UnrecordedTest } from "./caseFormat";
 import { REPO_ROOT } from "./corpusRoot";
 import { recordCase } from "./recordCase";
 import type { RecordedTest, SettledStory } from "./recordedStory";
-import { recordedStory } from "./recordedStory";
+import { recordedStory, testUnrecordableReason } from "./recordedStory";
 import { outsidePlaysOf } from "./outsidePlays";
 import { coverageProblems, type FileScope } from "./recordingCoverage";
 
@@ -180,13 +180,19 @@ describe("the coverage of a program or compiler test file by the corpus", () => 
     expect(coverageProblems(corpusRoot, file, [], [], storyTests())).toEqual([]);
   });
 
-  test("a test expected to fail, whose stories are never recorded, needs a line", () => {
-    const { file, tests } = storyFileOf({ "fails on purpose": "pass" });
-    (tests.get("fails on purpose") as { fails?: boolean }).fails = true;
-    expect(coverageProblems(corpusRoot, file, [], [], storyTests())).toEqual([
-      expect.stringMatching(/^fails on purpose has no case and no line in unrecorded\.jsonl: it plays no story/),
+  test("a test expected to fail that plays a story needs a line, and one that plays none needs nothing", () => {
+    const { file, tests } = storyFileOf({ "fails on purpose": "pass", "fails to compile": "pass" });
+    for (const name of ["fails on purpose", "fails to compile"]) {
+      (tests.get(name) as { fails?: boolean }).fails = true;
+    }
+    const reason = testUnrecordableReason(tests.get("fails on purpose")!)!;
+    const settled: SettledStory[] = [
+      { test: tests.get("fails on purpose")!, outcome: { kind: "unrecordable", id: "fake-compiler/fails-on-purpose", reason } },
+    ];
+    expect(coverageProblems(corpusRoot, file, settled, [], storyTests())).toEqual([
+      expect.stringMatching(/^fails on purpose has no case and no line in unrecorded\.jsonl: it is expected to fail/),
     ]);
-    expect(coverageProblems(corpusRoot, file, [], [{ ...line("fails on purpose"), file: STORY_PATH }], storyTests())).toEqual([]);
+    expect(coverageProblems(corpusRoot, file, settled, [{ ...line("fails on purpose"), file: STORY_PATH }], storyTests())).toEqual([]);
   });
 
   test("a story that cannot be recorded still needs a line", () => {
