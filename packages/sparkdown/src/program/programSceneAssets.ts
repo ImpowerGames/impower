@@ -83,12 +83,16 @@ export const captureProgramAssets = (
       }
     };
     let beat = -1;
+    let directed = false;
+    let firstSegment = true;
     for (let offset = 0; offset < words; offset += 2) {
       const word0 = chunk[HEADER_WORDS + offset]!;
       const arg = chunk[HEADER_WORDS + offset + 1]!;
       switch (opOf(word0)) {
         case Op.LineStart:
           beat = offset;
+          directed = false;
+          firstSegment = true;
           break;
         case Op.EnterBlock:
           visitBody(arg);
@@ -102,10 +106,14 @@ export const captureProgramAssets = (
           break;
         }
         case Op.Run: {
-          const directive = auxOf(word0) === RunKind.Directive ? directives[arg] : undefined;
+          const kind = auxOf(word0);
+          const directive = kind === RunKind.Directive ? directives[arg] : undefined;
           if (directive) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            placeBeat(capture, address, scanCarriedDirective(directive, address, capture), true);
+            placeBeat(capture, address, scanCarriedDirective(directive, address, capture), firstSegment);
+            directed = true;
+          } else if (kind === RunKind.ValueOpen && directed) {
+            firstSegment = false;
           }
           break;
         }

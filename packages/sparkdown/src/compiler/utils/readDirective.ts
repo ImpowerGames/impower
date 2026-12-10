@@ -230,7 +230,7 @@ export function readDirectiveNode(
   const visit = (parent: DirectiveNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (DIRECTIVE_WORD_NODES.has(child.name)) {
-        const text = read(child.from, child.to).replace(/[+ \t]+$/, "").replace(/\\(.)/gu, "$1");
+        const text = read(child.from, child.to).replace(/[+ \t]+$/, "");
         found.push({ kind: child.name, word: { text, from: child.from, to: child.from + text.length } });
       } else if (child.name !== "Annotation") {
         visit(child);
