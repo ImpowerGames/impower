@@ -1667,3 +1667,112 @@ end
     expect(lastSent(h, draft.id, "attributes", "text")).toBe(null);
   });
 });
+
+describe("the story's end across a step back, a reconnect and the preview (I-3171)", () => {
+  const textWrittenTo = (h: Harness, ids: readonly string[]): string | undefined => {
+    let text: string | undefined;
+    for (const m of sent(h)) {
+      if (m?.method === "ui/write-text" && (m.params?.elements ?? []).some((id: string) => ids.includes(id))) {
+        text = (m.params.instructions ?? []).map((i: any) => i.text).join("");
+      }
+    }
+    return text;
+  };
+
+  test.each([
+    ["`clear = never`", "", ["one", "two", "Got it."], []],
+    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["two", "Got it."], ["two"]],
+  ] as const)(
+    "with %s a step back from the story's end shows the reply pending again, and moving on ends with it joined once",
+    async (_, settings, ended, kept) => {
+      const h = await play(
+        script(
+          `${AUTO}${settings}`,
+          `
+MIA [receive]: one
+MIA [receive]: two >
+SAM [send]: Got it. >
+`,
+        ),
+      );
+      await tickUntil(h, "two");
+      await finishThenPress(h);
+      await tickUntil(h, "Got it.");
+      await finishThenPress(h);
+      for (let i = 0; i < 10; i += 1) {
+        await tick(h, 50);
+      }
+      expect(h.game.ending).not.toBeNull();
+      expect(entries(h)).toEqual(ended);
+      const back = await h.game.rollBack("beat");
+      await flushMicrotasks(20);
+      expect(back.moved).toBe(true);
+      expect(h.game.ending).toBeNull();
+      expect(entries(h)).toEqual(["one", "two"]);
+      expect(Object.values(ui(h)._state.streams ?? {}).some((s: any) => s.ended)).toBe(false);
+      const forward = await h.game.rollForward("beat");
+      await flushMicrotasks(20);
+      expect(forward.moved).toBe(true);
+      expect(entries(h)).toEqual(["one", "two"]);
+      expect(textWrittenTo(h, draftIds(h))).toBe("Got it.");
+      await finishThenPress(h);
+      for (let i = 0; i < 10; i += 1) {
+        await tick(h, 50);
+      }
+      expect(h.game.ending).not.toBeNull();
+      expect(entries(h)).toEqual(ended);
+      expect(carried(h)).toEqual(kept);
+      expect(draftIds(h).every((id) => lastSent(h, id, "style", "display") === "none")).toBe(true);
+      expect(textWrittenTo(h, draftIds(h)) ?? "").toBe("");
+    },
+  );
+
+  test.each([
+    ["only `#clear` elements", MOVING],
+    ["an unmarked element of the same name in another layout", `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`],
+  ])("a reconnect at the story's end keeps the reply joined once and the draft empty, with %s", async (_, styles) => {
+    const h = await startHeld(
+      script(
+        AUTO,
+        `
+MIA [receive]: one
+SAM [send]: Got it. >
+`,
+        styles,
+      ),
+      "Got it.",
+    );
+    await pressHeld(h);
+    expect(h.game.ending).not.toBeNull();
+    h.reset();
+    await h.reconnect();
+    await flushMicrotasks(20);
+    const drafts: string[] = draftIds(h);
+    expect(drafts).toHaveLength(1);
+    expect(entries(h)).toEqual(["one", "Got it."]);
+    expect(textWrittenTo(h, drafts) ?? "").toBe("");
+    expect(drafts.every((id) => lastSent(h, id, "style", "display") !== null)).toBe(true);
+  });
+
+  test("the preview on the story's last line shows the reply in the draft and not yet in the thread", async () => {
+    const source = script(
+      `${AUTO}\n  clear = run\n  carry = 1`,
+      `
+MIA [receive]: one
+MIA [receive]: two
+SAM [send]: Got it. >
+`,
+    );
+    const line = source.split("\n").findIndex((row) => row.includes("Got it."));
+    const h = createHarness(source, line, { reactive: true, autoOpenAll: false, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await flushMicrotasks(10);
+    await h.preview(line);
+    await flushMicrotasks(30);
+    expect(entries(h)).toEqual(["one", "two"]);
+    expect(textWrittenTo(h, draftIds(h))).toBe("Got it.");
+  });
+});
