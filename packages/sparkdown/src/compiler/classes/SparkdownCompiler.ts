@@ -6676,12 +6676,13 @@ export class SparkdownCompiler {
             found = resolved;
           }
         }
-        const aliasSelector = found
-          ? undefined
-          : reference.selectors.find((s) => s.property === "aliases");
-        const aliasOwners = aliasSelector?.value
-          ? characterAliasOwners(program.context, aliasSelector.value)
-          : [];
+        const aliasMatches = (found ? [] : reference.selectors)
+          .filter((s) => s.property === "aliases" && s.value)
+          .map((s) => characterAliasOwners(program.context, s.value!));
+        const aliasOwners =
+          aliasMatches.find((owners) => owners.length === 1) ??
+          aliasMatches.find((owners) => owners.length > 1) ??
+          [];
         if (
           reference.stylingStringIdentifier &&
           selector?.name &&
@@ -6720,7 +6721,9 @@ export class SparkdownCompiler {
           }
         } else if (aliasOwners.length === 1) {
         } else if (aliasOwners.length > 1) {
-          const cue = aliasSelector!.value;
+          const cue =
+            selector?.displayName ??
+            reference.selectors.find((s) => s.property === "aliases")!.value;
           const either = (items: string[], last: string) =>
             `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`;
           report(

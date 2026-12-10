@@ -129,7 +129,7 @@ describe("the Screenplay PDF's fallback fonts", () => {
   });
 
   it("draw bold text with the bold fallback and slant italic text", async () => {
-    const { draws, unprintable } = await exportPdf(["scene s", "  **太字 Ω** *斜体 Ω* ***両方***", "end", ""].join("\n"));
+    const { draws, unprintable } = await exportPdf(["scene s", "  *太字 Ω* /斜体 Ω/ */両方/*", "end", ""].join("\n"));
     expect(unprintable).toEqual([]);
     const face = (text: string) => draws.find((draw) => draw.text === text)!;
     expect(face("太字").postscriptName).toBe("NotoSansJP-Bold");

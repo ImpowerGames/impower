@@ -57,14 +57,16 @@ sparkdown [0..83]
  │   │   │   │   └─ ChoiceStartText [38..57]
  │   │   │   │       ├─ ChoiceStartText_begin 38
  │   │   │   │       ├─ ChoiceStartText_content [38..57]
- │   │   │   │       │   └─ ChoiceStartTextContent [38..57]
- │   │   │   │       │       └─ ChoiceStartTextContent_c1 [38..57]
- │   │   │   │       │           ├─ Space [38..39]: " "
- │   │   │   │       │           ├─ Space [39..40]: " "
- │   │   │   │       │           ├─ Space [40..41]: " "
- │   │   │   │       │           ├─ Space [41..42]: " "
- │   │   │   │       │           ├─ Word [42..46]: "Next"
- │   │   │   │       │           ├─ Punctuation [46..47]: "-"
+ │   │   │   │       │   ├─ ChoiceStartTextContent [38..46]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [38..46]
+ │   │   │   │       │   │       ├─ Space [38..39]: " "
+ │   │   │   │       │   │       ├─ Space [39..40]: " "
+ │   │   │   │       │   │       ├─ Space [40..41]: " "
+ │   │   │   │       │   │       ├─ Space [41..42]: " "
+ │   │   │   │       │   │       └─ Word [42..46]: "Next"
+ │   │   │   │       │   ├─ ChoiceSpanMarkText [46..47]: "-"
+ │   │   │   │       │   └─ ChoiceStartTextContent [47..57]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [47..57]
  │   │   │   │       │           ├─ Word [47..51]: "line"
  │   │   │   │       │           ├─ Space [51..52]: " "
  │   │   │   │       │           └─ Word [52..57]: "label"

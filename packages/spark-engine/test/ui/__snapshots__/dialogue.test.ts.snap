@@ -234,7 +234,7 @@ exports[`dialogue > character name + parenthetical routing > messages 1`] = `
         {
           "control": "show",
           "style": {
-            "text_align": "center",
+            "text-align": "center",
           },
           "text": "(cheerfully)",
         },
@@ -380,7 +380,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.19999999999999998,
           "control": "show",
           "style": {
-            "font_weight": "bold",
+            "text-weight": "700",
           },
           "text": "b",
         },
@@ -388,7 +388,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.22499999999999998,
           "control": "show",
           "style": {
-            "font_weight": "bold",
+            "text-weight": "700",
           },
           "text": "o",
         },
@@ -396,7 +396,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.24999999999999997,
           "control": "show",
           "style": {
-            "font_weight": "bold",
+            "text-weight": "700",
           },
           "text": "l",
         },
@@ -404,7 +404,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.27499999999999997,
           "control": "show",
           "style": {
-            "font_weight": "bold",
+            "text-weight": "700",
           },
           "text": "d",
         },
@@ -437,7 +437,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.6500000000000001,
           "control": "show",
           "style": {
-            "font_style": "italic",
+            "text-style": "italic",
           },
           "text": "i",
         },
@@ -445,7 +445,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.6750000000000002,
           "control": "show",
           "style": {
-            "font_style": "italic",
+            "text-style": "italic",
           },
           "text": "t",
         },
@@ -453,7 +453,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.7000000000000002,
           "control": "show",
           "style": {
-            "font_style": "italic",
+            "text-style": "italic",
           },
           "text": "a",
         },
@@ -461,7 +461,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.7250000000000002,
           "control": "show",
           "style": {
-            "font_style": "italic",
+            "text-style": "italic",
           },
           "text": "l",
         },
@@ -469,7 +469,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.7500000000000002,
           "control": "show",
           "style": {
-            "font_style": "italic",
+            "text-style": "italic",
           },
           "text": "i",
         },
@@ -477,7 +477,7 @@ exports[`dialogue > inline-styled chunks (bold / italic) 1`] = `
           "after": 0.7750000000000002,
           "control": "show",
           "style": {
-            "font_style": "italic",
+            "text-style": "italic",
           },
           "text": "c",
         },

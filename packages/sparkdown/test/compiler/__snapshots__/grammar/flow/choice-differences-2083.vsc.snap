@@ -138,25 +138,26 @@ text.source.sparkdown [0..417]
  │   └─ string.choice.sd [208..233]
  │       ├─ markup.raw.text.sd [208..210]: "Go"
  │       ├─ markup.raw.space.sd [210..211]: " "
- │       ├─ markup.raw.punctuation.sd [211..212]: "*"
- │       ├─ markup.raw.text.sd [212..215]: "far"
- │       ├─ markup.raw.space.sd [215..216]: " "
- │       ├─ meta.template.expression.luau [216..228]
- │       │   ├─ punctuation.definition.template-expression.begin.sd [216..217]: "{"
- │       │   ├─ meta.embedded.line.luau [217..227]
- │       │   │   ├─ keyword.operator.length.luau [217..218]: "#"
- │       │   │   ├─ punctuation.definition.template-expression.begin.sd [218..219]: "{"
- │       │   │   ├─ punctuation.definition.template-expression.begin.sd [219..220]: "{"
- │       │   │   ├─ punctuation.definition.template-expression.begin.sd [220..221]: "{"
- │       │   │   ├─ punctuation.definition.template-expression.begin.sd [221..222]: "{"
- │       │   │   ├─ constant.numeric.decimal.luau [222..223]: "1"
- │       │   │   ├─ punctuation.definition.template-expression.end.sd [223..224]: "}"
- │       │   │   ├─ punctuation.definition.template-expression.end.sd [224..225]: "}"
- │       │   │   ├─ punctuation.definition.template-expression.end.sd [225..226]: "}"
- │       │   │   └─ punctuation.definition.template-expression.end.sd [226..227]: "}"
- │       │   └─ punctuation.definition.template-expression.end.sd [227..228]: "}"
- │       ├─ markup.raw.space.sd [228..229]: " "
- │       └─ markup.raw.text.sd [229..233]: "away"
+ │       └─ markup.other.bold.sd [211..233]
+ │           ├─ markup.raw.text.sd [211..212]: "*"
+ │           ├─ markup.raw.text.sd [212..215]: "far"
+ │           ├─ markup.raw.space.sd [215..216]: " "
+ │           ├─ meta.template.expression.luau [216..228]
+ │           │   ├─ punctuation.definition.template-expression.begin.sd [216..217]: "{"
+ │           │   ├─ meta.embedded.line.luau [217..227]
+ │           │   │   ├─ keyword.operator.length.luau [217..218]: "#"
+ │           │   │   ├─ punctuation.definition.template-expression.begin.sd [218..219]: "{"
+ │           │   │   ├─ punctuation.definition.template-expression.begin.sd [219..220]: "{"
+ │           │   │   ├─ punctuation.definition.template-expression.begin.sd [220..221]: "{"
+ │           │   │   ├─ punctuation.definition.template-expression.begin.sd [221..222]: "{"
+ │           │   │   ├─ constant.numeric.decimal.luau [222..223]: "1"
+ │           │   │   ├─ punctuation.definition.template-expression.end.sd [223..224]: "}"
+ │           │   │   ├─ punctuation.definition.template-expression.end.sd [224..225]: "}"
+ │           │   │   ├─ punctuation.definition.template-expression.end.sd [225..226]: "}"
+ │           │   │   └─ punctuation.definition.template-expression.end.sd [226..227]: "}"
+ │           │   └─ punctuation.definition.template-expression.end.sd [227..228]: "}"
+ │           ├─ markup.raw.space.sd [228..229]: " "
+ │           └─ markup.raw.text.sd [229..233]: "away"
  ├─ Newline [233..234]: "\n"
  ├─ punctuation.whitespace.optional.sd [234..240]: "      "
  ├─ keyword.control.divert.done.sd [240..244]: "done"
@@ -189,7 +190,7 @@ text.source.sparkdown [0..417]
  │       ├─ markup.raw.text.sd [280..282]: "Go"
  │       ├─ markup.raw.space.sd [282..283]: " "
  │       ├─ markup.other.italic.sd [283..299]
- │       │   ├─ markup.raw.text.sd [283..284]: "*"
+ │       │   ├─ markup.raw.text.sd [283..284]: "/"
  │       │   ├─ markup.raw.text.sd [284..287]: "far"
  │       │   ├─ markup.raw.space.sd [287..288]: " "
  │       │   ├─ meta.template.expression.luau [288..293]
@@ -202,7 +203,7 @@ text.source.sparkdown [0..417]
  │       │   │   └─ punctuation.definition.template-expression.end.sd [292..293]: "}"
  │       │   ├─ markup.raw.space.sd [293..294]: " "
  │       │   ├─ markup.raw.text.sd [294..298]: "away"
- │       │   └─ markup.raw.text.sd [298..299]: "*"
+ │       │   └─ markup.raw.text.sd [298..299]: "/"
  │       ├─ markup.raw.space.sd [299..300]: " "
  │       └─ markup.raw.text.sd [300..303]: "now"
  ├─ Newline [303..304]: "\n"
@@ -214,7 +215,7 @@ text.source.sparkdown [0..417]
  │   ├─ keyword.operator.expression.list.sd [319..321]: "+ "
  │   └─ string.choice.sd [321..334]
  │       └─ markup.other.italic.sd [321..334]
- │           ├─ markup.raw.text.sd [321..322]: "*"
+ │           ├─ markup.raw.text.sd [321..322]: "/"
  │           ├─ markup.raw.text.sd [322..325]: "Say"
  │           ├─ markup.raw.space.sd [325..326]: " "
  │           ├─ meta.template.expression.luau [326..329]
@@ -224,7 +225,7 @@ text.source.sparkdown [0..417]
  │           │   └─ punctuation.definition.template-expression.end.sd [328..329]: "}"
  │           ├─ markup.raw.space.sd [329..330]: " "
  │           ├─ markup.raw.text.sd [330..333]: "now"
- │           └─ markup.raw.text.sd [333..334]: "*"
+ │           └─ markup.raw.text.sd [333..334]: "/"
  ├─ Newline [334..335]: "\n"
  ├─ punctuation.whitespace.optional.sd [335..341]: "      "
  ├─ keyword.control.divert.done.sd [341..345]: "done"

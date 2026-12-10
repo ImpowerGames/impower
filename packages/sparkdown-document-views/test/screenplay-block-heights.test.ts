@@ -85,7 +85,7 @@ const SHAPES: { name: string; script: string; config: ScreenplayConfig }[] = [
   },
 ];
 
-const MARKED = "The reader keeps **reading the bold words** and *the slanted ones* and _the underlined ones_ while {name} waits.";
+const MARKED = "The reader keeps *reading the bold words* and /the slanted ones/ and _the underlined ones_ while {name} waits.";
 
 const COMPARED = [
   "scene compared",

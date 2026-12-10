@@ -89,20 +89,20 @@ describe("the player renders the mark pairing corpus as the grammar reads it", (
   );
 });
 
-describe("the player renders marks paired by CommonMark's rules", () => {
-  test("an unclosed mark renders as literal text", async () => {
+describe("the player renders marks committed to a span on their line", () => {
+  test("a mark with text after it and no closer renders its style to the line's end", async () => {
     const cellsOf = await renderedBeat(script("Go *far away"));
-    expect(show(cellsOf("action"))).toBe("Go *far away");
+    expect(show(cellsOf("action"))).toBe("Go [bold: far away]");
   });
 
-  test("strong emphasis inside strong emphasis renders bold", async () => {
+  test("a run of four stars renders bold", async () => {
     const cellsOf = await renderedBeat(script("A ****x**** y"));
     expect(show(cellsOf("action"))).toBe("A [bold: x] y");
   });
 
-  test("the first span to close wins and the marks it leaves render as text", async () => {
+  test("a span opened inside another closes first, so the outer closer inside it renders as text", async () => {
     const cellsOf = await renderedBeat(script("A *a _b* c_ d"));
-    expect(show(cellsOf("action"))).toBe("A [italic: a _b] c_ d");
+    expect(show(cellsOf("action"))).toBe("A [bold: a ][bold underline: b* c][bold:  d]");
   });
 
   test("an underscore inside a word renders unstyled", async () => {
@@ -112,13 +112,13 @@ describe("the player renders marks paired by CommonMark's rules", () => {
 });
 
 describe("the player reads choice text as a display line reads the same text", () => {
-  test("marks the grammar leaves literal stay literal in the menu", async () => {
+  test("a span with no closer and the text the grammar leaves literal read alike in the menu", async () => {
     const LINE = "Choice snake_case_name *open `raw {1+1}";
     const body = `${LINE}\n\n  choose\n    + ${LINE}\n      Done.\n  end`;
     const [display, choice] = await renderedBeats(script(body), 2);
     const line = (cells: Cell[]) => show(cells.filter(({ char }) => char !== "\n"));
     expect(line(choice!("choice 0"))).toBe(line(display!("action")));
-    expect(line(choice!("choice 0"))).toBe("Choice snake_case_name *open `raw 2");
+    expect(line(choice!("choice 0"))).toBe("Choice snake_case_name [bold: open `raw 2]");
   });
 });
 
@@ -175,38 +175,38 @@ describe("the player renders choice lines styled as the grammar reads them", () 
   });
 });
 
-describe("marks never cross a choice bracket", () => {
+describe("a span closes at its choice region's end", () => {
   const rendered = async (text: string) => {
     const reading = await renderedChoice(script(`choose\n    + ${text}\n      Done.\n  end`));
     const line = (cells: Cell[]) => show(cells.filter(({ char }) => char !== "\n"));
     return { menu: line(reading.menu), echo: line(reading.echo) };
   };
 
-  test("marks in the start text and the inner text stay text in both renditions", async () => {
+  test("a span in the start text closes at the suppression, and a mark the inner text holds alone is text", async () => {
     expect(await rendered("Cross *far [away] now* x")).toEqual({
-      menu: "Cross *far away",
-      echo: "Cross *far now* x",
+      menu: "Cross [bold: far] away",
+      echo: "Cross [bold: far] now* x",
     });
   });
 
-  test("marks in the start text and the suppressed text stay text in both renditions", async () => {
+  test("a span in the start text closes at the suppression, and a mark the suppressed text holds alone is text", async () => {
     expect(await rendered("Go *far [away* now] x")).toEqual({
-      menu: "Go *far away* now",
-      echo: "Go *far x",
+      menu: "Go [bold: far] away* now",
+      echo: "Go [bold: far] x",
     });
   });
 
-  test("marks in the suppressed text and the inner text stay text in both renditions", async () => {
+  test("a span in the suppressed text closes at its bracket, and a mark the inner text holds alone is text", async () => {
     expect(await rendered("Go [far *away] now* x")).toEqual({
-      menu: "Go far *away",
+      menu: "Go far [bold: away]",
       echo: "Go now* x",
     });
   });
 
-  test("a span closed inside one part is styled beside a stray mark in another", async () => {
+  test("a span closed inside one part is styled beside a span that closes at another part's end", async () => {
     expect(await rendered("Go *a* [b *c] d")).toEqual({
-      menu: "Go [italic: a] b *c",
-      echo: "Go [italic: a] d",
+      menu: "Go [bold: a] b [bold: c]",
+      echo: "Go [bold: a] d",
     });
   });
 });
@@ -215,7 +215,7 @@ describe("the output joins the text on either side of a suppression with one spa
   test.each([
     ["Go a [b] c", "Go a c"],
     ["Go [a] b", "Go b"],
-    ["Cross *far [away] now* x", "Cross *far now* x"],
+    ["Cross *far [away] now* x", "Cross far now* x"],
     ["Go *a* [b] *c* d", "Go a c d"],
     ["Go a [b] c #tag", "Go a c #tag"],
     ["Go a[b] c", "Go a c"],
@@ -241,25 +241,25 @@ describe("the output joins the text on either side of a suppression with one spa
 });
 
 describe("a mark inside an inserted value is styled within the value only", () => {
-  test("a value's star does not close the script's italic span", async () => {
+  test("a value's star does not close the script's bold span", async () => {
     const cellsOf = await renderedBeat(
       script("*far {x} away* now", `store x = "a* b"\n`),
     );
-    expect(show(cellsOf("action"))).toBe("[italic: far a b away] now");
+    expect(show(cellsOf("action"))).toBe("[bold: far a b away] now");
   });
 
   test("a value's own marks style the value", async () => {
     const cellsOf = await renderedBeat(
       script("Value {y} here", `store y = "*b*"\n`),
     );
-    expect(show(cellsOf("action"))).toBe("Value [italic: b] here");
+    expect(show(cellsOf("action"))).toBe("Value [bold: b] here");
   });
 
   test("a value holding a style code's character cannot close or open a span", async () => {
     const closing = await renderedBeat(
       script("C *span {pua} still* D", `store pua = "x\\u{E002}y"\n`),
     );
-    expect(show(closing("action"))).toBe("C [italic: span xy still] D");
+    expect(show(closing("action"))).toBe("C [bold: span xy still] D");
     const opening = await renderedBeat(
       script("E {opener} F", `store opener = "\\u{E010}\\u{E021}z"\n`),
     );
@@ -270,21 +270,21 @@ describe("a mark inside an inserted value is styled within the value only", () =
     const cellsOf = await renderedBeat(
       script(`A {queue | "*one*" | "two" end} end`),
     );
-    expect(show(cellsOf("action"))).toBe("A [italic: one] end");
+    expect(show(cellsOf("action"))).toBe("A [bold: one] end");
   });
 
   test("an escape at the end of one value does not reach into the next", async () => {
     const cellsOf = await renderedBeat(
       script("A {x}{y} end", `store x = "back\\\\"\nstore y = "*b*"\n`),
     );
-    expect(show(cellsOf("action"))).toBe("A back[italic: b] end");
+    expect(show(cellsOf("action"))).toBe("A back[bold: b] end");
   });
 
   test("a table a script builds and hands to display() is read as a value", async () => {
     const cellsOf = await renderedBeat(
       script(`& display({ target = "action", text = "*word* here" })`),
     );
-    expect(show(cellsOf("action"))).toBe("[italic: word] here");
+    expect(show(cellsOf("action"))).toBe("[bold: word] here");
   });
 
   test("a cue whose marks spell a declared character's name finds that character", async () => {
@@ -295,7 +295,7 @@ describe("a mark inside an inserted value is styled within the value only", () =
       ),
     );
     expect(cellsOf.beat.speaker?.character).toBe("nova");
-    expect(show(cellsOf("character_name"))).toBe("[italic: NOVA]");
+    expect(show(cellsOf("character_name"))).toBe("[bold: NOVA]");
   });
 
   test("a value's animation adds to the script's animation around it", async () => {
@@ -309,6 +309,6 @@ describe("a mark inside an inserted value is styled within the value only", () =
     const cellsOf = await renderedBeat(
       script("Value {y} here", `store y = "*b"\n`),
     );
-    expect(show(cellsOf("action"))).toBe("Value [italic: b] here");
+    expect(show(cellsOf("action"))).toBe("Value [bold: b] here");
   });
 });

@@ -203,24 +203,29 @@ The men look at each other.`.trim(),
 
   cheatSheet["Styling Text"] = [
     new CheatsheetItem(
-      "*Italics*",
-      "",
-      "<span class='italics'>*italicized text*</span>",
+      "*Bold*",
+      "(more marks stress the words more: **, ***)",
+      "<span class='bold'>*bolded text*</span>",
     ),
     new CheatsheetItem(
-      "**Bold**",
+      "/Italics/",
       "",
-      "<span class='bold'>**bolded text**</span>",
+      "<span class='italics'>/italicized text/</span>",
     ),
     new CheatsheetItem(
-      "***Bold Italics***",
+      "*/Bold Italics/*",
       "",
-      "<span class='bold italics'>***bolded and italicized text***</span>",
+      "<span class='bold italics'>*/bolded and italicized text/*</span>",
     ),
     new CheatsheetItem(
       "_Underline_",
       "",
       "<span class='underline'>_underlined text_</span>",
+    ),
+    new CheatsheetItem(
+      "-Strikethrough-",
+      "",
+      "<span class='strikethrough'>-struck text-</span>",
     ),
     new CheatsheetItem(
       "^Centered^",

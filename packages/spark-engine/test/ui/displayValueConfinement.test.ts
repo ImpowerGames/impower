@@ -163,7 +163,7 @@ const PRODUCERS: Producer[] = [
 ];
 
 const HOSTILE_VALUES: [value: string, text: string, style: string][] = [
-  ["*a", "a", "italic"],
+  ["*a", "a", "bold"],
   ["**b", "b", "bold"],
   ["_c", "c", "underline"],
   ["^d", "d", "centered"],
@@ -173,7 +173,9 @@ const HOSTILE_VALUES: [value: string, text: string, style: string][] = [
   ["x\\u{E002}y", "xy", ""],
   ["\\u{E010}\\u{E021}z", "z", ""],
   ["h\\\\", "h", ""],
-  ["*i*", "i", "italic"],
+  ["*i*", "i", "bold"],
+  ["/j/", "/j/", ""],
+  ["-k-", "-k-", ""],
 ];
 
 const isCodeCharacter = (char: string) => {

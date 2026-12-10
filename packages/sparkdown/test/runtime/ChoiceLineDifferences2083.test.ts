@@ -127,7 +127,8 @@ const KEPT_IN_TEXT = ["{x}", "{`a`}", "{t[1]}", '{"/*"}', '{"->"}', '{"\\n"}', "
 
 const SPAN_MARKS = [
   ["**", "markup.other.bold.sd"],
-  ["***", "markup.other.italic.sd"],
+  ["/", "markup.other.italic.sd"],
+  ["-", "markup.other.strikethrough.sd"],
   ["_", "markup.other.underline.sd"],
   ["^", "constant.character.escape.centered.sd"],
   ["~~", "markup.emphasis.tilde.sd"],
@@ -173,18 +174,18 @@ const ESCAPED_COMMAND_LINES = [
 ] as const;
 
 const ESCAPED_OPENER_LINES = [
-  ["choice start text", "+ Go \\/* c */ b", "Go /* c */ b"],
+  ["choice start text", "+ Go \\/* c*/ b", "Go /* c*/ b"],
   ["choice start text, before an arrow it does not hide", "+ Go \\/* -> next */ b", "Go /*"],
-  ["a suppression", "+ Go [a \\/* c */ b] c", "Go a /* c */ b"],
+  ["a suppression", "+ Go [a \\/* c*/ b] c", "Go a /* c*/ b"],
   ["a suppression, before a bracket it does not hide", "+ Go [a \\/* ] */ b] c", "Go a /*"],
   ["inner text", "+ Go [a] b \\/* c */ d", "Go a"],
   ["a text command, before an arrow it does not hide", "+ Go <wait \\/* -> next */ b> now", "Go <wait /*"],
   ["an audio command, before an arrow it does not hide", "+ Go ((a \\/* -> next */ b)) now", "Go ((a /*"],
-  ["a styled span", "+ Go *far \\/* c */ away* now", "Go *far /* c */ away* now"],
+  ["a styled span", "+ Go *far \\/* c */ away* now", "Go <b=1>far /</b> c <b=1>/ away</b> now"],
   ["a line comment opener", "+ Go \\// c -> next", "Go // c"],
   ["an interpolation left unclosed", "+ Go {x \\/* c */ now", "Go true"],
   ["an interpolation left unclosed, before a comment it would run on", "+ Go {x \\/* c now", "Go true"],
-  ["a glued alternator", "+ Go .. cycle |a \\/* c */ b| now", "Go a /* c */ b"],
+  ["a glued alternator", "+ Go .. cycle |a \\/* c*/ b| now", "Go a /* c*/ b"],
 ] as const;
 
 const RAW_LINES = [
@@ -195,8 +196,8 @@ const RAW_LINES = [
 ] as const;
 
 const BOLD_ITALIC_LINES = [
-  ["an interpolation read as a unit elsewhere", "+ Go ***a* {#{{{{1}}}}} b** now", "Go ***a* 1 b** now", "meta.template.expression.luau"],
-  ["a block comment", "+ Go ***a* /* c */ b** now", "Go ***a* b** now", "comment.block.sd"],
+  ["an interpolation read as a unit elsewhere", "+ Go */a/ {#{{{{1}}}}} b* now", "Go <b=1><i=1>a</i> 1 b</b> now", "meta.template.expression.luau", /[{}]/],
+  ["a block comment", "+ Go */a/ /* c */ b* now", "Go <b=1><i=1>a</i> b</b> now", "comment.block.sd", /\/\*|\*\//],
 ] as const;
 
 const HIGHLIGHTED_LINES = [
@@ -262,18 +263,18 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
     "F: a styled span around %s is highlighted as the player renders it",
     async (interpolation) => {
       const [unclosed, closedAfter, closedBefore] = spanLines(interpolation);
-      const italic = async (line: string, word: string) =>
-        (await scopesOf(line, word)).includes("markup.other.italic.sd");
-      expect(await italic(unclosed!, "away")).toBe(false);
-      expect(await italic(closedAfter!, "away")).toBe(true);
-      expect(await italic(closedAfter!, "now")).toBe(false);
-      expect(await italic(closedBefore!, "away")).toBe(false);
+      const bold = async (line: string, word: string) =>
+        (await scopesOf(line, word)).includes("markup.other.bold.sd");
+      expect(await bold(unclosed!, "away")).toBe(true);
+      expect(await bold(closedAfter!, "away")).toBe(true);
+      expect(await bold(closedAfter!, "now")).toBe(false);
+      expect(await bold(closedBefore!, "away")).toBe(false);
     },
   );
 
   test("F: the player renders the span across the interpolation", (context) => {
-    expect(outcome(context, "+ Go *far {#{{{{1}}}}} away* now").choices).toEqual(["Go *far 1 away* now"]);
-    expect(outcome(context, "+ Go *far {[[a]]} away* now").choices).toEqual(["Go *far a away* now"]);
+    expect(outcome(context, "+ Go *far {#{{{{1}}}}} away* now").choices).toEqual(["Go <b=1>far 1 away</b> now"]);
+    expect(outcome(context, "+ Go *far {[[a]]} away* now").choices).toEqual(["Go <b=1>far a away</b> now"]);
   });
 
   test.each(SPAN_MARKS)("F: a `%s` span reads across an interpolation read as a unit", async (mark, scope) => {
@@ -293,15 +294,15 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
   });
 
   test.each(ACROSS_UNITS)("F: a styled span %s reads across what is read as a unit", async (_where, line) => {
-    expect(await scopesOf(line, "away")).toContain("markup.other.italic.sd");
-    expect(await scopesOf(line, "now")).not.toContain("markup.other.italic.sd");
+    expect(await scopesOf(line, "away")).toContain("markup.other.bold.sd");
+    expect(await scopesOf(line, "now")).not.toContain("markup.other.bold.sd");
   });
 
   test("a styled span ends before the whitespace that ends its region, as on main", async () => {
     const tokens = await tokensOf(REGION_END_LINE);
     const bracket = tokens.findIndex((token) => token.text === "[");
     expect(tokens[bracket - 1]!.text).toBe(" ");
-    expect(tokens[bracket - 1]!.scopes).not.toContain("markup.other.italic.sd");
+    expect(tokens[bracket - 1]!.scopes).not.toContain("markup.other.bold.sd");
   });
 
   test.for(COMMAND_LINES)(
@@ -344,7 +345,7 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
       expect(covered.map((token) => token.text).join("")).toBe(command);
       for (const token of covered) {
         expect(token.scopes).toContain("meta.text.sd");
-        expect(token.scopes).not.toContain("markup.other.italic.sd");
+        expect(token.scopes).not.toContain("markup.other.bold.sd");
       }
     },
   );
@@ -365,9 +366,11 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
 
   test.for(BOLD_ITALIC_LINES)(
     "%s inside a bold-italic span but outside its italic is read as in any span, as on a display line",
-    async ([_what, line, label, scope], context) => {
+    async ([_what, line, label, scope, inside], context) => {
       expect(outcome(context, line).choices).toEqual([label]);
-      for (const token of (await tokensOf(line)).filter((token) => /[{}/]/.test(token.text))) {
+      const tokens = (await tokensOf(line)).filter((token) => inside.test(token.text));
+      expect(tokens.length).toBeGreaterThan(0);
+      for (const token of tokens) {
         expect(token.scopes).toContain("markup.other.bold.sd");
         expect(token.scopes).toContain(scope);
       }

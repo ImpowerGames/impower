@@ -64,7 +64,7 @@ describe("dialogue", () => {
 
   test("inline-styled chunks (bold / italic)", async () => {
     const harness = createHarness(
-      story(`  HERO: This is **bold** and *italic* text.`),
+      story(`  HERO: This is *bold* and /italic/ text.`),
     );
     await harness.ready;
     harness.jumpToFlow("start");

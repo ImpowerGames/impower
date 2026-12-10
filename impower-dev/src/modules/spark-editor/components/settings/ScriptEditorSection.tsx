@@ -50,11 +50,11 @@ const APPEARANCE_SWITCHES: readonly SwitchSpec[] = [
       <>
         Show{" "}
         <i>
-          *italic*
+          /italic/
         </i>
         ,{" "}
         <b>
-          **bold**
+          *bold*
         </b>
         , and{" "}
         <u>

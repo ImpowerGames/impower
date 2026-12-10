@@ -452,23 +452,23 @@ end
 
   describe("a comment inside a styled span", () => {
     const SPANS = [
-      ["*", "*"],
-      ["**", "**"],
-      ["***", "***"],
-      ["_", "_"],
-      ["^", "^"],
-      ["~~", "~~"],
-      ["::", "::"],
+      ["*", "<b=1>", "</b>"],
+      ["**", "<b=2>", "</b>"],
+      ["***", "<b=3>", "</b>"],
+      ["_", "<u=1>", "</u>"],
+      ["^", "<align=center>", "</align>"],
+      ["~~", "<wavy=1>", "</wavy>"],
+      ["::", "<shaky=1>", "</shaky>"],
     ] as const;
 
-    test.for(SPANS)("is not shown inside %s on a display line, and the span's marks stay around its text", ([open, close], context) => {
+    test.for(SPANS)("is not shown inside %s on a display line, and the span's tag stays around its text", ([mark, open, close], context) => {
       expect(
-        run(context, `scene start\n  Go ${open}far /*note*/ away${close} home\n  done\nend\n`),
+        run(context, `scene start\n  Go ${mark}far /*note*/ away${mark} home\n  done\nend\n`),
       ).toBe(`Go ${open}far away${close} home\n`);
     });
 
-    test.for(SPANS)("is not shown inside %s in choice text, and the span's marks stay around its text", ([open, close], context) => {
-      const source = `scene start\n  choose\n    + Go ${open}far /*note*/ away${close} home\n      done\n  end\nend\n`;
+    test.for(SPANS)("is not shown inside %s in choice text, and the span's tag stays around its text", ([mark, open, close], context) => {
+      const source = `scene start\n  choose\n    + Go ${mark}far /*note*/ away${mark} home\n      done\n  end\nend\n`;
       const { errors } = compile(source);
       expect(errors).toEqual([]);
       const story = makeRuntimeStoryFromSource(source, context).story;
@@ -478,38 +478,40 @@ end
       ]);
     });
 
-    test("in choice text, a comment that opens inside a span may run onto a later line", (context) => {
+    test("in choice text, a comment that opens inside a span ends the span and may run onto a later line", (context) => {
       const source = "scene start\n  choose\n    + Go *far /* a\n      b */ away* home\n      done\n  end\nend\n";
       const { errors } = compile(source);
       expect(errors).toEqual([]);
       const story = makeRuntimeStoryFromSource(source, context).story;
       story.Continue();
-      expect(story.currentChoices.map((c: any) => c.text)).toEqual(["Go *far away* home"]);
+      expect(story.currentChoices.map((c: any) => c.text)).toEqual(["Go <b=1>far</b> away* home"]);
     });
 
     test("a lone `*/` before a comment stays text and the comment is not shown", (context) => {
-      expect(run(context, "scene start\n  Go *//*note*/ home\n  done\nend\n")).toBe("Go */ home\n");
+      expect(run(context, "scene start\n  Go \\*//*note*/ home\n  done\nend\n")).toBe("Go */ home\n");
     });
 
-    test("an italic span followed by a comment, and a closing `*` before a `/` with no comment, read as they do without the rule", (context) => {
+    test("a bold span followed by a comment, and a closing `*` before a `/` with no comment, read as they do without the rule", (context) => {
       expect(run(context, "scene start\n  Go *italic*/* note */ after\n  done\nend\n")).toBe(
-        "Go *italic* after\n",
+        "Go <b=1>italic</b> after\n",
       );
-      expect(run(context, "scene start\n  Go *a*/ b\n  done\nend\n")).toBe("Go *a*/ b\n");
+      expect(run(context, "scene start\n  Go *a*/ b\n  done\nend\n")).toBe("Go <b=1>a</b>/ b\n");
     });
 
-    test("a comment after an unclosed mark opens as anywhere in display text, since the mark opens no span", (context) => {
-      expect(run(context, "scene start\n  Go *x /* open\n  still */ Next.\n  done\nend\n")).toBe("Go *x Next.\n");
+    test("a comment left open after a mark ends the mark's span and opens as anywhere in display text", (context) => {
+      expect(run(context, "scene start\n  Go *x /* open\n  still */ Next.\n  done\nend\n")).toBe("Go <b=1>x</b> Next.\n");
     });
 
     test("an escaped comment opener after an unclosed mark is text", (context) => {
-      expect(run(context, "scene start\n  Go *x \\/* open\n  Next.\n  done\nend\n")).toBe("Go *x /* open\nNext.\n");
+      expect(run(context, "scene start\n  Go *x \\/* open\n  Next.\n  done\nend\n")).toBe("Go <b=1>x /</b> open\nNext.\n");
     });
 
-    test("a `//` inside a span is text, as on main", (context) => {
-      expect(run(context, "scene start\n  Go *far // note* home\n  done\nend\n")).toBe(
-        "Go *far // note* home\n",
-      );
+    test("a `//` before whitespace ends a span and comments out the rest of the line", (context) => {
+      expect(run(context, "scene start\n  Go *far // note* home\n  done\nend\n")).toBe("Go <b=1>far</b>\n");
+    });
+
+    test("a `//` glued to a word inside a span is the span's text", (context) => {
+      expect(run(context, "scene start\n  Go *far a//b home*\n  done\nend\n")).toBe("Go <b=1>far a//b home</b>\n");
     });
   });
 
@@ -548,7 +550,7 @@ end
 
   test("a lone `*/` is text", (context) => {
     const out = run(context, `scene start
-  A */ B
+  A \\*/ B
   done
 end
 `);

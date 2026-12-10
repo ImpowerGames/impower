@@ -713,7 +713,7 @@
         "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^sparkdown$/ && (editorHasSelection || sparkdown.extension.editor.cursor.inTextSymbol)"
       },
       {
-        "command": "sparkdown.extension.editing.toggleItalicAsterisk",
+        "command": "sparkdown.extension.editing.toggleBoldAsterisk",
         "key": "shift+8",
         "mac": "shift+8",
         "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^sparkdown$/ && (editorHasSelection || sparkdown.extension.editor.cursor.inTextSymbol)"

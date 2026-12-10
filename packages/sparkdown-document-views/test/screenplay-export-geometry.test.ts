@@ -504,7 +504,7 @@ describe("rows the reviewer found wrapping differently", () => {
   }, 120_000);
 });
 
-const TITLE_MARKUP = ["---", "title: long title about a mysterious trip to the city called **night**fall", "---", "", "scene s", "  Hello.", "end", ""].join("\n");
+const TITLE_MARKUP = ["---", "title: long title about a mysterious trip to the city called <b>night</b>fall", "---", "", "scene s", "  Hello.", "end", ""].join("\n");
 
 describe("the title page's rows", () => {
   it.each([

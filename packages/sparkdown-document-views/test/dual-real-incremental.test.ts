@@ -61,7 +61,7 @@ describe("large screenplay — incremental edits in/around the dual dialogue reg
       const incremental = mount(original);
       scrollTo(incremental.view, anchorOffset);
 
-      const target = "I REFUSE TO BE 'BUNNY'-ED!";
+      const target = "I REFUSE TO BE 'BUNNY'\\-ED!";
       const targetOffset = original.indexOf(target);
       expect(targetOffset).toBeGreaterThan(-1);
       const insertAt = targetOffset + "I REFUSE".length;
@@ -103,7 +103,7 @@ describe("large screenplay — incremental edits in/around the dual dialogue reg
       const anchorOffset = original.indexOf(ANCHOR);
       scrollTo(incremental.view, anchorOffset);
 
-      const target = "    I REFUSE TO BE 'BUNNY'-ED!";
+      const target = "    I REFUSE TO BE 'BUNNY'\\-ED!";
       const targetOffset = original.indexOf(target);
       expect(targetOffset).toBeGreaterThan(-1);
       const insertion = "    [[show backdrop new_one]]\n";

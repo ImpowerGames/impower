@@ -14,9 +14,9 @@ scene start
       done
     + Go .. {`a`}
       done
-    + Go *far {`a`} away* now
+    + Go /far {`a`} away/ now
       done
-    + *Say {x} now*
+    + /Say {x} now/
       done
     + [choice # tag {x}{x}]
       done
