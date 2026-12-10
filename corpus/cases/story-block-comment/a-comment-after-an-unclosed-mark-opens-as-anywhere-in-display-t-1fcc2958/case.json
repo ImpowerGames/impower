@@ -1,8 +1,0 @@
-{
-  "area": "story-block-comment",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
-    "test": "`/* */` story block comments > a comment inside a styled span > a comment after an unclosed mark opens as anywhere in display text, since the mark opens no span"
-  }
-}
