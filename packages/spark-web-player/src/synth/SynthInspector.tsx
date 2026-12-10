@@ -10,6 +10,11 @@ import { resetField, setField, valueAt, type DraftValues } from "../inspector/fi
 import type { SynthCommit, SynthPreviewState } from "./SynthPreviewController";
 import { effectChain, moveEffect, REORDERABLE_EFFECTS, switchModulator } from "./synthFieldOperations";
 import { synthParameterPlot } from "./synthParameterPlot";
+import { HeldPlayButton } from "./HeldPlayButton";
+import { repeatInterval } from "./syllableCadence";
+import { SynthTracks } from "./SynthTracks";
+import { FULL_WINDOW, type TrackWindow } from "./trackView";
+import { TryNote } from "./TryNote";
 import { WavePlot } from "./WavePlot";
 
 export interface SynthEditor {
@@ -22,6 +27,8 @@ export interface SynthEditor {
 
 interface HeldSynth {
   declaration: DefinitionDeclarationIdentity;
+  generation: number;
+  window: TrackWindow;
   synth?: Record<string, unknown>;
   fields?: FieldSources;
   audio?: SynthPreviewState["audio"];
@@ -190,7 +197,6 @@ const GROUPS: GroupSpec[] = [
 ];
 
 const schema = schema_synth() as Record<string, unknown>;
-const waveformRange = [-1, 1] as const;
 const gainRange = [0, 1] as const;
 const reorderable = new Set<string>(REORDERABLE_EFFECTS);
 
@@ -421,22 +427,27 @@ export function SynthInspector({
   editor,
   onPlay,
   onBack,
+  onTryNote,
+  onPrepareNote,
 }: {
   state: SynthPreviewState;
   editor?: SynthEditor;
   onPlay: () => void;
   onBack: () => void;
+  onTryNote?: (frequency: number) => void;
+  onPrepareNote?: (frequency: number) => void;
 }) {
   const fieldsRef = useRef<HTMLDivElement>(null);
-  const held = useRef<HeldSynth>({ declaration: state.target });
+  const held = useRef<HeldSynth>({ declaration: state.target, generation: 0, window: FULL_WINDOW });
   const followed = useRef<{ line?: number; property?: string }>();
   const [pointsOpen, setPointsOpen] = useState(true);
+  const [, setWindow] = useState<TrackWindow>(FULL_WINDOW);
   const { target, draft } = state;
   const fresh = draft?.stale ? undefined : draft?.audio ?? state.audio;
   if (sameDefinitionDeclaration(held.current.declaration, target)) {
     held.current = { ...held.current, declaration: target };
   } else {
-    held.current = { declaration: target };
+    held.current = { declaration: target, generation: held.current.generation + 1, window: FULL_WINDOW };
     followed.current = undefined;
   }
   if (target.synth) held.current = { ...held.current, synth: target.synth, fields: target.fields };
@@ -488,26 +499,37 @@ export function SynthInspector({
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) > GROUPS.findIndex((g) => g.key === "tremolo")),
   ];
   const anyLocal = fields != null && Object.keys(fields).length > 0;
+  const generation = held.current.generation;
+  const cadence = target.cadence;
+  const playDisabled = !fresh || state.muted;
+  const frequencySource = sourceOf(fields, "pitch.frequency");
+  const baseFrequency = valueAt(shown, "pitch.frequency");
+  const baseEditable = editable && frequencySource?.kind !== "expression";
   return (
     <section class="synth-inspector" aria-label={`Synth inspector for ${target.name}`}>
       <header class="synth-inspector-header">
         <strong>{target.name}</strong>
         <span class="synth-inspector-tab" aria-current="true">Edit</span>
         <button type="button" disabled>Randomize</button>
-        <button type="button" onClick={onPlay} disabled={!fresh || state.muted}>Play</button>
+        <HeldPlayButton
+          disabled={playDisabled}
+          interval={() => repeatInterval(shown, cadence)}
+          onPlay={onPlay}
+          resetKey={generation}
+        />
         {state.explicit ? <button type="button" onClick={onBack}>Back to Game Preview</button> : null}
       </header>
-      <figure class="synth-wave" data-stale={fresh ? undefined : ""}>
-        <figcaption>Wave</figcaption>
-        <div class="synth-wave-plot">
-          {audio ? <WavePlot values={audio.samples} min={waveformRange[0]} max={waveformRange[1]} label="Waveform" /> : null}
-          <p class="synth-status" role="status" tabIndex={status ? 0 : undefined}>{status ?? ""}</p>
-        </div>
-        <div class="synth-time-axis">
-          <span>0 ms</span>
-          <span>{audio ? `${Math.round(1000 * audio.samples.length / audio.sampleRate)} ms` : ""}</span>
-        </div>
-      </figure>
+      <SynthTracks
+        key={generation}
+        audio={audio}
+        window={held.current.window}
+        onWindow={(window) => {
+          held.current.window = window;
+          setWindow(window);
+        }}
+        stale={!fresh}
+        status={status}
+      />
       <div class="synth-inspector-fields" ref={fieldsRef} data-stale={pending ? "" : undefined}>
         {base && shown ? <>
           {ordered.map(({ key, title, fields: specs }) => {
@@ -617,6 +639,17 @@ export function SynthInspector({
                     </div>
                     {general ? null : <GroupPlot group={key} synth={shown as unknown as Synth} audio={audio} />}
                   </div>
+                ) : null}
+                {key === "pitch" ? (
+                  <TryNote
+                    key={generation}
+                    frequency={typeof baseFrequency === "number" ? baseFrequency : undefined}
+                    disabled={state.muted || !onTryNote || !base}
+                    baseUnavailable={frequencySource?.kind === "expression" ? calculatedNote(frequencySource) : "The synth cannot be edited right now."}
+                    onTry={(frequency) => onTryNote?.(frequency)}
+                    onPrepare={(frequency) => onPrepareNote?.(frequency)}
+                    onUseBase={baseEditable ? (frequency) => void edit.commit(setField("pitch.frequency", frequency)) : undefined}
+                  />
                 ) : null}
                 {key === "envelope" ? (
                   <EnvelopePoints

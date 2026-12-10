@@ -36,7 +36,7 @@ import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSpa
 import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
 import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
-import { RenderSynthMessage } from "./messages/RenderSynthMessage";
+import { RenderSynthMessage, TRACK_POINTS } from "./messages/RenderSynthMessage";
 import { createDefinitionResolver } from "../../inspector/createDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
@@ -138,7 +138,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         return;
       }
       const samples = buffer.soundBuffer;
-      const count = Math.min(256, buffer.length);
+      const count = Math.min(TRACK_POINTS, buffer.length);
       const sampleTrack = (track: Float32Array) =>
         Array.from({ length: count }, (_, index) =>
           track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,

@@ -27,6 +27,13 @@ export const synthRegistration: DefinitionInspectorRegistration<SynthPreviewStat
     });
   },
   Panel: ({ state, inspector, onBack }) => (
-    <SynthInspector state={state} editor={inspector} onPlay={() => void inspector.play()} onBack={onBack} />
+    <SynthInspector
+      state={state}
+      editor={inspector}
+      onPlay={() => void inspector.play()}
+      onBack={onBack}
+      onTryNote={(frequency) => void inspector.playNote(frequency)}
+      onPrepareNote={inspector.prepareNote}
+    />
   ),
 };

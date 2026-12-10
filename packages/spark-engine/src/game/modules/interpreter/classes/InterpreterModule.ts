@@ -41,6 +41,7 @@ import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import { getNumberValue } from "../../../core/utils/getNumberValue";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
+import { getSyllableLength } from "../utils/getSyllableLength";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
@@ -1142,10 +1143,7 @@ export class InterpreterModule extends Module<
       const phrasePause = typewriter?.phrase_pause_scale ?? 1;
       const emDashPause = typewriter?.em_dash_pause_scale ?? 1;
       const stressPause = typewriter?.stressed_pause_scale ?? 1;
-      const syllableLength = Math.max(
-        typewriter?.min_syllable_length || 0,
-        Math.round(minSynthDuration / letterPause),
-      );
+      const syllableLength = getSyllableLength(minSynthDuration, typewriter);
       const voicedMatcher = this.getMatcher(typewriter?.voiced);
       const yelledMatcher = this.getMatcher(typewriter?.yelled);
 
