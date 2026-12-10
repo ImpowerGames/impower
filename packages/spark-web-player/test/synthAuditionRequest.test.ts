@@ -141,11 +141,18 @@ describe("waiting for an edit's version", () => {
   it("gives up after its bound and stops listening when the version never arrives", async () => {
     const unsubscribe = vi.fn();
     const subscribe = vi.fn(() => unsubscribe);
-    const startedAt = Date.now();
-    await waitForVersion({ version: () => 1, generation: () => 1 }, subscribe, { uri, version: 2, generation: 1 }, 60);
-    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(50);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const waiting = waitForVersion({ version: () => 1, generation: () => 1 }, subscribe, { uri, version: 2, generation: 1 }, 60);
+      vi.advanceTimersByTime(59);
+      expect(unsubscribe).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      await waiting;
+    } finally {
+      vi.useRealTimers();
+    }
     expect(subscribe).toHaveBeenCalledTimes(1);
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it("returns as soon as the version arrives and stops listening", async () => {
@@ -429,17 +436,16 @@ describe("synth audition requests in the preview", () => {
   });
 
   it("rejects an edit that never arrives once the wait's bound has passed", async () => {
-    const { controller, start } = setup(undefined, { waitMs: 500 });
+    const { controller, start, waited } = setup(undefined, { waitMs: 500 });
     await controller.select({ uri, line: 4 });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      let outcome: string | undefined;
       const audition = controller.auditionField({ uri, line: 4, version: 2 });
-      void audition.then((settled) => { outcome = settled; });
-      await vi.advanceTimersByTimeAsync(499);
-      await new Promise((resolve) => setImmediate(resolve));
-      expect(outcome).toBeUndefined();
-      await vi.advanceTimersByTimeAsync(1);
+      await waited(1);
+      vi.advanceTimersByTime(499);
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(1);
+      expect(vi.getTimerCount()).toBe(0);
       expect(await audition).toBe("rejected");
     } finally {
       vi.useRealTimers();
