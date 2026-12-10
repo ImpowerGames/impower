@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
 import type { PackedUpdate } from "../../src/program/packedProgram";
-import { decodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
+import { decodePacked, encodePacked, isPackedProgram } from "../../src/program/packedProgramCodec";
+import { ProgramStory } from "../../src/program/ProgramStory";
 import { exportCount, exportSymbol } from "../../src/program/ProgramChunk";
 import { ProgramRoot, type ProgramRootParts } from "../../src/program/ProgramRoot";
 import { SymbolKind } from "../../src/program/ProgramSymbols";
@@ -18,7 +19,7 @@ import {
   transcriptOf,
   type EditingSession,
 } from "./packedProgramHarness";
-import { reseedBinaryTable } from "./programHarness";
+import { reseedBinaryTable, storyBeats } from "./programHarness";
 
 const session =(source: string): EditingSession =>
   editingSession(scriptProject("updates", [["main.sd", source]]));
@@ -634,5 +635,41 @@ end
     ).toBe(true);
     expect(JSON.stringify(transcriptOf(loadedSecond))).toBe(JSON.stringify(transcriptOf(second)));
     expect(JSON.stringify(transcriptOf(loadedFirst))).toBe(JSON.stringify(transcriptOf(first)));
+  });
+});
+
+describe("an update's byte strings", () => {
+  const shown = (root: ProgramRoot): string[] =>
+    storyBeats(new ProgramStory(root)).beats.map((beat) => beat.text);
+  const BYTES = 'scene start\n  local s = "\\xff"\n  Byte {string.byte(s)}.\nend\n';
+
+  test("an update that appends a byte string loads and plays the line that uses it", () => {
+    const editing = session("scene start\n  First line.\nend\n");
+    const first = editing.compile()!;
+    const second = editing.edit([{ from: 0, to: editing.text.length, insert: BYTES }])!;
+    const update = packProgramUpdate(second, first);
+    const added = decodePacked(update).sections.strings!.items;
+    expect(added.filter((item) => typeof item !== "string").map((item) => [...item])).toEqual([[0xff]]);
+    const loaded = loadProgramUpdate(loadProgram(packProgram(first)), update);
+    expect(firstDifference(packProgram(loaded), packProgram(second))).toBe(-1);
+    expect(shown(loaded)).toEqual(["Byte 255.\n"]);
+  });
+
+  test("an update whose strings repeat a byte string the base holds is refused", () => {
+    const editing = session(BYTES);
+    const first = editing.compile()!;
+    const second = editing.edit([replaceEdit(editing.text, "Byte", "Byte value")])!;
+    const decoded = decodePacked(packProgramUpdate(second, first));
+    const strings = decoded.sections.strings ?? { base: first.table.extent.strings, items: [] };
+    const tampered = encodePacked({
+      ...decoded,
+      sections: {
+        ...decoded.sections,
+        strings: { base: strings.base, items: [...strings.items, Uint8Array.of(0xff)] },
+      },
+    });
+    expect(() => loadProgramUpdate(loadProgram(packProgram(first)), tampered)).toThrow(
+      /holds the byte string "\u00ff" twice among its strings, and a table holds an entry once/,
+    );
   });
 });
