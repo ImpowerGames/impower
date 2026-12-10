@@ -10,10 +10,8 @@ ${keys}  color = red
 }
 
 layout main {
-  textbox {
-    card {
-      text
-    }
+  action.card {
+    text
   }
 }
 
