@@ -74,6 +74,8 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "skip": 0.5,
           "skip_ramp": 0,
         },
+        "bold_pause_scale": 10,
+        "bold_pitch_scale": 1,
         "delay": {
           "feedback": 0.75,
           "length": 0.15,
@@ -117,7 +119,10 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "cutoff_ramp": 0,
           "on": false,
         },
+        "italic_pause_scale": 10,
+        "italic_pitch_scale": 0.5,
         "letter_pause": 0.025,
+        "lilt_pause_scale": 10,
         "lowpass": {
           "cutoff": 6600,
           "cutoff_ramp": 0,
@@ -150,7 +155,8 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength_ramp": 0,
         },
         "shape": "tangent",
-        "stressed_pause_scale": 10,
+        "strikethrough_pause_scale": 0,
+        "strikethrough_pitch_scale": 0,
         "tremolo": {
           "on": false,
           "rate": 10,
@@ -159,6 +165,8 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength": 0.5,
           "strength_ramp": 0,
         },
+        "underline_pause_scale": 10,
+        "underline_pitch_scale": 0.5,
         "vibrato": {
           "on": true,
           "rate": 55,
@@ -178,6 +186,8 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
           "strength_ramp": 0,
         },
         "yelled": "/^([\\p{Lu}]{2,}[^\\p{Ll}\\r\\n]*)$/u",
+        "yelled_pause_scale": 0,
+        "yelled_pitch_scale": 0.5,
       },
       "tones": [
         {
