@@ -137,6 +137,37 @@ describe("a save made now", () => {
     expect(values.map((run) => plainText([run]))).toEqual(["literal"]);
   });
 
+  test("on a dialogue beat keeps its cue's name and parenthetical runs", () => {
+    const compiled = compile(
+      `define ada as image with\n  src = "https://example.com/ada.png"\nend\n\nscene start\n  ADA *the* [[show portrait ada]] (very /softly/):\n    Hello.\n  done\nend\n`,
+    );
+    const story = testStory(compiled);
+    story.keepBeatSnapshots = true;
+    story.Continue();
+    const cueOf = (instructions: readonly ObjectValue[]) => {
+      const cue = instructions.map((table) => field(table, "cue")).find(Boolean) as ObjectValue["value"];
+      const read = (key: string) => (cue?.get(key) as { value?: unknown } | undefined)?.value;
+      return { name: read("name"), parenthetical: read("parenthetical"), speaker: read("speaker") };
+    };
+    const cue = cueOf(story.currentDisplayInstructions);
+    expect(cue.name).toEqual([
+      { kind: "text", text: "ADA " },
+      { kind: "tag", tag: { name: "b", argument: "1", level: 1, look: { "text-weight": "700" } } },
+      { kind: "text", text: "the" },
+      { kind: "tag", tag: { name: "b", closes: true } },
+      { kind: "text", text: " " },
+      {
+        kind: "directive",
+        directive: { kind: "image", control: "show", target: "portrait", assets: ["ada"], clauses: {} },
+      },
+    ]);
+    expect(plainText(cue.parenthetical as DisplayRun[])).toBe("(very softly)");
+    const loaded = testStory(compiled);
+    loaded.loadSave(story.toSave());
+    expect(cueOf(loaded.currentDisplayInstructions)).toEqual(cue);
+    expect(loaded.currentRuns).toEqual(story.currentRuns);
+  });
+
   test("with a styled choice on screen keeps the choice's runs", () => {
     const compiled = compile(
       `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`,
