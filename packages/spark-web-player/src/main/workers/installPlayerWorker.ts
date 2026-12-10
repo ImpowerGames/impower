@@ -33,11 +33,11 @@ import {
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
-import { InspectSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectSynthMessage";
-import { EditSynthMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditSynthMessage";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
-import { RenderSynthMessage } from "./messages/RenderSynthMessage";
-import { createSynthDefinitionResolver } from "../../synth/createSynthDefinitionResolver";
+import { RenderSynthMessage, TRACK_POINTS } from "./messages/RenderSynthMessage";
+import { createDefinitionResolver } from "../../inspector/createDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
@@ -103,10 +103,10 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
-  const resolveSynth = createSynthDefinitionResolver(() => gameState.game);
+  const resolveDefinition = createDefinitionResolver(() => gameState.game);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
-    if (InspectSynthMessage.isRequest(message)) {
+    if (InspectDefinitionMessage.isRequest(message)) {
       connection.sendResponse(message, () => {
         const programs = [...displayable.values()].reverse()
           .filter((entry) => !entry.speculative)
@@ -120,12 +120,12 @@ export function installPlayerWorker(connection: MessageConnection) {
         const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
           ? [...programs.filter(program => program.uri === owner.uri), ...programs.filter(program => program.uri !== owner.uri)]
           : programs;
-        return compiler.inspectSynth(message.params, choices, resolveSynth);
+        return compiler.inspectDefinition(message.params, choices, resolveDefinition);
       });
       return;
     }
-    if (EditSynthMessage.isRequest(message)) {
-      connection.sendResponse(message, () => compiler.editSynth(message.params));
+    if (EditDefinitionMessage.isRequest(message)) {
+      connection.sendResponse(message, () => compiler.editDefinition(message.params));
       return;
     }
     if (RenderSynthMessage.isRequest(message)) {
@@ -138,7 +138,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         return;
       }
       const samples = buffer.soundBuffer;
-      const count = Math.min(256, buffer.length);
+      const count = Math.min(TRACK_POINTS, buffer.length);
       const sampleTrack = (track: Float32Array) =>
         Array.from({ length: count }, (_, index) =>
           track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,

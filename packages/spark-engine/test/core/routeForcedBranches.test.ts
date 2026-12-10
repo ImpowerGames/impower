@@ -57,8 +57,8 @@ function routeTo(lines: string[], label: string, options?: object) {
   });
   const to = game.startAddress;
   const route = Game.planRoute(
-    game.story,
-    program as any,
+    game.vm,
+    (program as any).chunks,
     game.routeStartOf(to),
     to,
     options,

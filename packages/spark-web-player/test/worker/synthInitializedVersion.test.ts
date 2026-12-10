@@ -1,5 +1,5 @@
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { ConfigureSynthPreview, EditSynthInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { expect, it, vi } from "vitest";
 import { createPlayerHarness, LoopbackConnection, settle } from "./playerHarness";
@@ -30,8 +30,8 @@ it("preserves a verified-by-compiler selection on the first edit after a file sn
   window.requestAnimationFrame ??= cb => window.setTimeout(() => cb(performance.now()), 0);
   Object.assign(adapter, { _initializedCompiler: true });
   Object.assign(player.workspace, {
-    inspectSynth: adapter.inspectSynth.bind(adapter),
-    synthSourceVersion: adapter.synthSourceVersion.bind(adapter),
+    inspectDefinition: adapter.inspectDefinition.bind(adapter),
+    sourceVersion: adapter.sourceVersion.bind(adapter),
     sourceGeneration: adapter.sourceGeneration.bind(adapter),
     compileTextDocument: adapter.compileTextDocument.bind(adapter),
   });
@@ -50,10 +50,10 @@ it("preserves a verified-by-compiler selection on the first edit after a file sn
     const program = await compiling.mock.results[0]!.value;
     expect(program?.scripts[child]).toBe(1);
     await player.select(1, owner);
-    sendProtocolMessage(ConfigureSynthPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
-    sendProtocolMessage(EditSynthInPreview.notification({ uri: child, line: 1, sourceVersion: 1 }));
+    sendProtocolMessage(ConfigureDefinitionPreview.notification({ visible: true, followsCursor: false, playInspectorAudio: true }));
+    sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", uri: child, line: 1, sourceVersion: 1 }));
     await held.reached;
-    const record = c._synth.commands[0];
+    const record = c._inspectors.get("synth").commands[0];
     const compilerAtIssue = held.responses[0]?.target;
     expect(compilerAtIssue).toMatchObject({ name: "flute", version: 1 });
     const mapAtIssue = adapter.textDocumentVersion(child);
@@ -65,7 +65,7 @@ it("preserves a verified-by-compiler selection on the first edit after a file sn
     await compiling.mock.results.at(-1)!.value;
     await settle(40);
     const result = { snapshot: program?.scripts[child], mapAtIssue, compilerAtIssue: compilerAtIssue?.version,
-      state: record.state, target: c._synth.state?.target?.name };
+      state: record.state, target: c._inspectors.get("synth").state?.target?.name };
     expect(result.target).toBe("flute");
   } finally {
     held.restore();

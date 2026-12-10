@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapDeclarationStart } from "../../src/compiler/utils/synthDeclarationAt";
+import { mapDeclarationStart } from "../../src/compiler/utils/definitionDeclarationAt";
 
 const at = (line: number, character: number) => ({ line, character });
 const change = (start: ReturnType<typeof at>, end: ReturnType<typeof at>, text: string) => ({ range: { start, end }, text });

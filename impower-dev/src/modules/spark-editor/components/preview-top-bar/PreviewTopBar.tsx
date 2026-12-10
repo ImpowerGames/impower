@@ -40,7 +40,8 @@ import {
   type Preferences,
   type PreviewMode,
 } from "../../workspace/settings/settingsSchema";
-import workspace, { requestSynthPreview } from "../../workspace/WorkspaceStore";
+import workspace, { requestDefinitionPreview } from "../../workspace/WorkspaceStore";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import type WorkspaceWindow from "../../workspace/WorkspaceWindow";
 import { AspectRatioSettings } from "../preview-bar";
 import { SavesMenuButton } from "../preview-saves";
@@ -334,7 +335,7 @@ function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boo
   const { preferences, reducedMotion, setPreference } = useSettings();
   const selected = workspace.previewLine.value;
   const synth = selected?.preview.kind === "synth"
-    ? { uri: selected.uri, line: selected.line, sourceVersion: selected.preview.version }
+    ? { type: SYNTH_TYPE, uri: selected.uri, line: selected.line, sourceVersion: selected.preview.version }
     : undefined;
   return (
     <DropdownRoot>
@@ -359,7 +360,7 @@ function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boo
       >
         {allowSynth && synth ? (
           <DropdownItem onSelect={() => {
-            requestSynthPreview(synth);
+            requestDefinitionPreview(synth);
           }}>Edit Synth</DropdownItem>
         ) : null}
         {QUICK_TOGGLES[mode].map((key) => {

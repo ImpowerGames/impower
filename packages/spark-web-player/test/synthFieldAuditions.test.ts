@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { applySynthValues, effectChain, moveEffect, setField, switchModulator } from "../src/synth/synthFieldOperations";
+import { applyDefinitionValues, setField } from "../src/inspector/fieldOperations";
+import { effectChain, moveEffect, switchModulator } from "../src/synth/synthFieldOperations";
 import { gateRenders, setup, story, uri } from "./synthFieldHarness";
 
 const palette = "file:///palette.sd";
@@ -222,13 +223,13 @@ describe("synth effect chain", () => {
     expect(effectChain({ delay: { order: -1 } })).toEqual(["delay", "tremolo", "ring", "wahwah", "bitcrush"]);
     const change = moveEffect({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, "delay", -1)!;
     expect(change.operations.every((operation) => operation.kind === "set" && Number.isInteger(operation.value))).toBe(true);
-    expect(effectChain(applySynthValues({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, undefined, change.values)))
+    expect(effectChain(applyDefinitionValues({ tremolo: { order: 0.8 }, delay: { order: 0.2 } }, undefined, change.values)))
       .toEqual(["delay", "tremolo", "ring", "wahwah", "bitcrush"]);
   });
 
   it("renumbers the chain instead of overflowing the engine's order", () => {
     const full = { tremolo: { order: 2147483647 }, ring: { order: 2147483647 }, wahwah: { order: 2147483647 }, bitcrush: { order: 2147483647 }, delay: { order: 2147483647 } };
     const change = moveEffect(full, "delay", -1)!;
-    expect(effectChain(applySynthValues(full, undefined, change.values))).toEqual(["tremolo", "ring", "wahwah", "delay", "bitcrush"]);
+    expect(effectChain(applyDefinitionValues(full, undefined, change.values))).toEqual(["tremolo", "ring", "wahwah", "delay", "bitcrush"]);
   });
 });

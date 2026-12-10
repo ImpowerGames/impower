@@ -5,7 +5,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { addEnvelopePoint, envelopePoints, setEnvelopePoint } from "../src/synth/envelopePointOperations";
-import { setField, valueAt } from "../src/synth/synthFieldOperations";
+import { setField, valueAt } from "../src/inspector/fieldOperations";
 import { SynthInspector } from "../src/synth/SynthInspector";
 import { setup, story, uri } from "./synthFieldHarness";
 

@@ -7,7 +7,7 @@ function decimals(value: number): number {
 
 const significant = (value: number) => +value.toPrecision(12);
 
-export function formatSynthNumber(value: number, step?: number, previous?: string): string {
+export function formatFieldNumber(value: number, step?: number, previous?: string): string {
   if (decimals(significant(value)) > 20) return String(significant(value));
   const digits = Math.max(step ? decimals(step) : 0, decimals(significant(value)));
   const previousDigits = previous?.match(/\.(\d+)/)?.[1]?.length ?? 0;
@@ -21,7 +21,7 @@ export function formatSynthNumber(value: number, step?: number, previous?: strin
   return text === "-0" ? "0" : text;
 }
 
-export function nudgeSynthNumber(
+export function nudgeFieldNumber(
   value: number,
   direction: number,
   [step, min, max]: readonly [number, number, number],

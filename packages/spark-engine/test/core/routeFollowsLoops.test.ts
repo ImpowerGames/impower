@@ -192,8 +192,8 @@ describe("a previewed line after a loop shows what the loop wrote", () => {
     });
     const to = game.startAddress;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       game.routeStartOf(to),
       to,
     );
@@ -233,8 +233,8 @@ describe("a previewed line after a loop shows what the loop wrote", () => {
     });
     const to = game.startAddress;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       game.routeStartOf(to),
       to,
       { maxNodes: 200 },
@@ -318,8 +318,8 @@ describe("a previewed line after a loop shows what the loop wrote", () => {
     });
     const to = game.startAddress;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       game.routeStartOf(to),
       to,
     );
@@ -351,8 +351,8 @@ describe("a previewed line after a loop shows what the loop wrote", () => {
     });
     const to = game.startAddress;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       game.routeStartOf(to),
       to,
     );
@@ -421,8 +421,8 @@ function routeTo(lines: string[], label: string, options?: object) {
   });
   const to = game.startAddress;
   const route = Game.planRoute(
-    game.story,
-    program as any,
+    game.vm,
+    (program as any).chunks,
     game.routeStartOf(to),
     to,
     options,

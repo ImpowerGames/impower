@@ -13,7 +13,7 @@ export interface GameState {
   position: { uri: string; line: number } | null;
   shownBeatDescription: ShownBeatDescription | null;
   shownBeatFinished?: boolean;
-  inspectingSynth?: boolean;
+  inspectingDefinition?: boolean;
   completion: {
     request: number;
     status: CompletionPreviewStatus;

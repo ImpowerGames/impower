@@ -38,13 +38,14 @@ import type {
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
-  buildRouteSimulator,
   callDepthExceededMessage,
   lastSearchStats,
   planRoute,
+  routeVerdicts,
   runAhead,
   showsBeatAhead,
   type RunAhead,
+  type RunAheadOptions,
   routeChargeAt,
   stepsBeforeDeparture,
   stepsBeforePinMet,
@@ -54,7 +55,7 @@ import {
   type SearchOptions,
   type RoutePlan,
   type RouteResumePoint,
-  type RouteSimulator,
+  type RouteStart,
 } from "@impower/sparkdown/src/compiler/utils/planRoute";
 import {
   routeDecisions,
@@ -358,6 +359,8 @@ export class Game<T extends M = {}> {
   }
 
   protected _storyEnded: StoryEnding | null = null;
+
+  protected _storyEndedAt: ProgramAddress | null = null;
 
   protected _tunnelEndsAtBase = false;
 
@@ -765,7 +768,11 @@ export class Game<T extends M = {}> {
 
   protected _checkpointDecisionsTaken: (number | undefined)[] = [];
 
-  protected _routeSimulator: RouteSimulator | null = null;
+  protected _routeDecisionsFrom: number | null = null;
+
+  protected _routeExecuted: readonly ProgramAddress[] = [];
+
+  protected _routeCursorAddress: ProgramAddress | null = null;
 
   protected _routeTargetShows?: boolean;
   protected _routeTargetEnding: GameEnding | null = null;
@@ -981,6 +988,7 @@ export class Game<T extends M = {}> {
     }
     this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
     this._storyEnded = null;
+    this._storyEndedAt = null;
     this.noteChangedFlows(before, program);
     this._positions = storyPositions(this._vm, chunks);
     this.hookDirectStoryRuns(this._vm.story);
@@ -1260,22 +1268,6 @@ export class Game<T extends M = {}> {
           this._executingLocation,
       );
     };
-  }
-
-  protected recordingStoryChoices<T>(work: () => T): T {
-    const story = this.story;
-    story.onMakeChoice = (choice) => {
-      const menu = story.currentChoices.map((option) => ({
-        text: option.text,
-        address: Number(option.sourcePath),
-      }));
-      this.noteChoiceTaken(menu, story.currentChoices.indexOf(choice));
-    };
-    try {
-      return work();
-    } finally {
-      story.onMakeChoice = null;
-    }
   }
 
   protected noteChoiceTaken(
@@ -1943,8 +1935,8 @@ export class Game<T extends M = {}> {
   }
 
   static planRoute(
-    story: ProgramStory,
-    program: SparkProgram,
+    vm: Vm,
+    root: ProgramRoot,
     from: string,
     to: ProgramAddress,
     budget?: Pick<
@@ -1959,12 +1951,30 @@ export class Game<T extends M = {}> {
     > & RouteStarts,
   ) {
     const { startPlans, ...rest } = budget ?? {};
-    return planRoute(story, from, to, {
+    const plan = startPlans?.(from);
+    return planRoute(vm, root, from, to, {
       ...rest,
-      start: startPlans?.(from),
-      functions: Object.keys(program.functionLocations || {}),
+      ...(plan ? { start: Game.routeStart(root, from, plan) } : {}),
       stayWithinKnot: true,
     });
+  }
+
+  protected static routeStart(
+    root: ProgramRoot,
+    from: string,
+    plan: StartSetting,
+  ): RouteStart {
+    return {
+      key: startSettingKey(plan),
+      enter: (vm) => {
+        if (from === START_FLOW_NAME && !plan.args?.length) {
+          vm.reset(plan.seed);
+        }
+        if (storyPositions(vm, root).startFlow(from, plan.args, plan)) {
+          throw new Error(`Path not found: '${from}'`);
+        }
+      },
+    };
   }
 
   searchRoute(
@@ -1972,7 +1982,7 @@ export class Game<T extends M = {}> {
     to: ProgramAddress,
     budget?: Parameters<typeof Game.planRoute>[4],
   ): RoutePlan | null {
-    return Game.planRoute(this.story, this._program, from, to, budget);
+    return Game.planRoute(this._vm, this.root, from, to, budget);
   }
 
   protected static readonly _directRuns = new WeakMap<object, Game<any>>();
@@ -2099,7 +2109,7 @@ export class Game<T extends M = {}> {
     this._plannedRouteStart = this.keptStartPlan(route.from).json;
     this.simulateFlow = route.from;
     this._startAddress = route.to;
-    this._routeSimulator = buildRouteSimulator(route.decisions, fromDecision);
+    this._routeDecisionsFrom = fromDecision;
     this._plannedRouteStepMap = null;
     this._plannedRouteStepCursor = fromStep;
     this._routeTargetWrote = undefined;
@@ -2157,12 +2167,16 @@ export class Game<T extends M = {}> {
       return;
     }
     const last = this._checkpoints.length - 1;
+    const ending = this.endedAs();
     const ahead: RunAhead =
-      this.endedAs() === "error"
+      ending === "error"
         ? { kind: "error", message: null, at: null }
-        : this.lookingAhead((story) =>
-            runAhead(story, undefined, this._callDepthLimit),
-          );
+        : ending
+          ? { kind: ending, at: this._storyEndedAt }
+          : runAhead(this._vm, {
+              ...this.aheadOptions(),
+              callDepthLimit: this._callDepthLimit,
+            });
     const shows = ahead.kind === "beat";
     this._routeTargetEnding = this.endingAhead(ahead);
     this.restoreCheckpoint(last);
@@ -2191,6 +2205,7 @@ export class Game<T extends M = {}> {
     }
     this._vm.end();
     this._storyEnded = "error";
+    this._storyEndedAt = null;
     this.endTargetWatch();
     this.checkpoint();
     this._simulation = "success";
@@ -2221,17 +2236,11 @@ export class Game<T extends M = {}> {
 
   jumpShowsBeat(address: ProgramAddress): boolean {
     this.jumpTo(address, true);
-    return this.lookingAhead(showsBeatAhead);
+    return showsBeatAhead(this._vm, this.aheadOptions());
   }
 
-  protected lookingAhead<T>(look: (story: ProgramStory) => T): T {
-    const story = this.story;
-    story.endsTunnelAtBase = this._tunnelEndsAtBase;
-    try {
-      return look(story);
-    } finally {
-      story.endsTunnelAtBase = false;
-    }
+  protected aheadOptions(): RunAheadOptions {
+    return { tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error" };
   }
 
   protected replayRoute(route: RoutePlan, startCheckpoint: number) {
@@ -2247,7 +2256,7 @@ export class Game<T extends M = {}> {
       this._checkpointDecisionsTaken.length = 0;
       this._plannedRouteStepCursor = 0;
       this._routeErrors = [];
-      this._routeSimulator = buildRouteSimulator(route.decisions);
+      this._routeDecisionsFrom = 0;
     }
     if (!resumed) {
       for (const k of this._moduleNames) {
@@ -2261,18 +2270,20 @@ export class Game<T extends M = {}> {
 
     this._executingAddress = null;
     this._executingLocation = null;
+    this._routeExecuted = [];
+    this._routeCursorAddress = null;
 
     if (this._plannedRouteStepCursor >= route.steps.length - 1) {
       this.watchTargetWrites();
     }
-    const story = this.story;
-    const decisions = story.simulator;
-    story.simulator = this._routeSimulator;
+    this._routeDecisionsFrom ??= 0;
+    this._vm.setDecisions(routeVerdicts(route.decisions, this._routeDecisionsFrom));
     try {
-      this.recordingStoryChoices(() => this.continue(true));
+      this.continue(true);
     } finally {
-      story.simulator = decisions;
-      this._routeSimulator = null;
+      this._vm.setDecisions([]);
+      this._routeDecisionsFrom = null;
+      this._routeExecuted = [];
     }
   }
 
@@ -2367,13 +2378,18 @@ export class Game<T extends M = {}> {
       find: (key) => this.heldLevelZeroWorks().get(key),
       keep: (work) => {
         const works = this.heldLevelZeroWorks();
+        const replaced = works.get(work.key);
+        if (replaced && replaced !== work) {
+          this.releaseLevelZeroWork(replaced);
+        }
         works.delete(work.key);
         works.set(work.key, work);
-        for (const key of works.keys()) {
+        for (const [key, evicted] of works) {
           if (works.size <= Game.LEVEL_ZERO_WORKS) {
             break;
           }
           works.delete(key);
+          this.releaseLevelZeroWork(evicted);
         }
       },
     };
@@ -2407,12 +2423,19 @@ export class Game<T extends M = {}> {
           )
         ) {
           this._levelZeroWorks.delete(key);
+          this.releaseLevelZeroWork(work);
         }
       }
       this._levelZeroRoot = root;
       this._levelZeroChangeId = changeId;
     }
     return this._levelZeroWorks;
+  }
+
+  protected releaseLevelZeroWork(work: LevelZeroWork): void {
+    for (const snapshot of work.snapshots) {
+      this._vm.releaseSnapshot(snapshot);
+    }
   }
 
   protected static readonly RESUME_CANDIDATES = 8;
@@ -2475,11 +2498,7 @@ export class Game<T extends M = {}> {
     if (!route || !placed) {
       return null;
     }
-    const { snapshot, at } = placed;
-    const state = this._vm.imageOf(snapshot);
-    if (!state) {
-      return null;
-    }
+    const { snapshot: state, at } = placed;
     const charge = route.fallback ? undefined : routeChargeAt(route, at);
     if (!route.fallback && !charge) {
       return null;
@@ -2792,9 +2811,11 @@ export class Game<T extends M = {}> {
       this._checkpointShownBeats[this._checkpoints.length - 1] = simulating
         ? this._shownBeat
         : undefined;
-      this._checkpointDecisionsTaken[this._checkpoints.length - 1] = simulating
-        ? this._routeSimulator?.decisionsTaken()
-        : undefined;
+      this._checkpointDecisionsTaken[this._checkpoints.length - 1] =
+        simulating && this._routeDecisionsFrom !== null
+          ? Math.max(this._routeDecisionsFrom, 0) +
+            this._vm.decisionCursors().taken
+          : undefined;
     }
   }
 
@@ -3522,6 +3543,7 @@ export class Game<T extends M = {}> {
 
   protected restoreSavedStory(saveData: SaveData): void {
     this._storyEnded = Game.savedEnding(saveData);
+    this._storyEndedAt = null;
     this._savedErrorEnding = Game.savedErrorEnding(saveData);
     if (saveData.simulatedFrom) {
       this._simulation = "success";
@@ -3570,6 +3592,7 @@ export class Game<T extends M = {}> {
     this.reportDiagnostics(diagnostics);
     this.loseTargetWatch();
     this._storyEnded = null;
+    this._storyEndedAt = null;
   }
 
   protected discardOpenStoryLine() {
@@ -3751,32 +3774,18 @@ export class Game<T extends M = {}> {
       this._executionStepsRemaining -= 1;
 
       const address = this._positions.previous();
-      if (address != null) {
-        if (address !== this._executingAddress) {
-          this._executingAddress = address;
-          this.observeScene(address);
-          if (
-            this._plannedRoute &&
-            this._plannedRouteStepCursor < this._plannedRoute?.steps.length
-          ) {
-            const step = this._plannedRoute.steps[this._plannedRouteStepCursor];
-            if (step) {
-              if (step.address === address) {
-                const latestCheckpoint = this._checkpoints.length - 1;
-                if (latestCheckpoint >= 0) {
-                  step.checkpoint = latestCheckpoint;
-                }
-                this._plannedRouteStepCursor++;
-                if (
-                  this._plannedRouteStepCursor ===
-                  this._plannedRoute.steps.length - 1
-                ) {
-                  this.watchTargetWrites();
-                }
-              }
-            }
-          }
+      if (address != null && address !== this._executingAddress) {
+        this._executingAddress = address;
+        this.observeScene(address);
+      }
+      const passed = this._routeExecuted;
+      this._routeExecuted = [];
+      if (passed.length > 0) {
+        for (const executed of passed) {
+          this.advanceRouteCursor(executed);
         }
+      } else if (address != null) {
+        this.advanceRouteCursor(address);
       }
 
       const status = this._vm.standing().status;
@@ -3858,12 +3867,17 @@ export class Game<T extends M = {}> {
           callDepth: this._callDepthLimit,
           tunnelAtBase: this._tunnelEndsAtBase ? "end" : "error",
           recordBeatAddresses: true,
+          recordExecuted: this._routeDecisionsFrom !== null,
           breakpoints: this._breakAddresses,
           watches: this._dataWatches.length > 0 ? "check" : "ignore",
         });
         this._executionStepsRemaining -= Math.max(0, run.steps - 1);
         const overran = run.steps - 1 > budget;
         this.noteRun(run, overran);
+        this._routeExecuted = run.executed;
+        if (run.stop.kind === "chose") {
+          this.noteChoiceTaken(run.stop.choices, run.stop.index);
+        }
         if (overran) {
           continue;
         }
@@ -3950,6 +3964,26 @@ export class Game<T extends M = {}> {
     }
   }
 
+  protected advanceRouteCursor(address: ProgramAddress): void {
+    const route = this._plannedRoute;
+    if (!route || address === this._routeCursorAddress) {
+      return;
+    }
+    this._routeCursorAddress = address;
+    const step = route.steps[this._plannedRouteStepCursor];
+    if (step?.address !== address) {
+      return;
+    }
+    const latestCheckpoint = this._checkpoints.length - 1;
+    if (latestCheckpoint >= 0) {
+      step.checkpoint = latestCheckpoint;
+    }
+    this._plannedRouteStepCursor++;
+    if (this._plannedRouteStepCursor === route.steps.length - 1) {
+      this.watchTargetWrites();
+    }
+  }
+
   protected static runs(status: Standing["status"]): boolean {
     return status === "ready" || status === "paused";
   }
@@ -3986,6 +4020,7 @@ export class Game<T extends M = {}> {
     const stop = run.stop;
     if (stop.kind === "ended" && stop.ending !== null) {
       this._storyEnded = stop.ending;
+      this._storyEndedAt = stop.address;
       if (stop.tunnelReturn) {
         this._tunnelEndedAt = stop.address;
       }

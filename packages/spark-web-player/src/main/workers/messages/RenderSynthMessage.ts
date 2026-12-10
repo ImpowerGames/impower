@@ -1,6 +1,8 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 
+export const TRACK_POINTS = 2048;
+
 export interface RenderSynthParams {
   synth: Synth;
   sampleRate: number;

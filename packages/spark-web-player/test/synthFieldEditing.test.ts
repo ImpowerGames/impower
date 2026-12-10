@@ -3,7 +3,8 @@ import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it, vi } from "vitest";
 import { SynthInspector } from "../src/synth/SynthInspector";
-import { effectChain, moveEffect, resetField, setField, switchModulator } from "../src/synth/synthFieldOperations";
+import { resetField, setField } from "../src/inspector/fieldOperations";
+import { effectChain, moveEffect, switchModulator } from "../src/synth/synthFieldOperations";
 import { coin, setup, story, uri } from "./synthFieldHarness";
 
 describe("synth field editing", () => {

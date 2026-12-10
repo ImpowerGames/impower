@@ -149,8 +149,8 @@ end
       game.setStartFrom({ file: MAIN_URI, line });
       const toPath = game.startAddress!;
       return Game.planRoute(
-        game.story,
-        game.program,
+        game.vm,
+        game.program.chunks!,
         game.routeStartOf(toPath),
         toPath,
       )!;
@@ -212,8 +212,8 @@ end
       game.setStartFrom({ file: MAIN_URI, line });
       const toPath = game.startAddress!;
       return Game.planRoute(
-        game.story,
-        game.program,
+        game.vm,
+        game.program.chunks!,
         game.routeStartOf(toPath),
         toPath,
       )!;

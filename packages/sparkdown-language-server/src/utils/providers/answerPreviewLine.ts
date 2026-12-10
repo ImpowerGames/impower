@@ -4,7 +4,8 @@ import type {
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import type { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { asSynthDeclaration, defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { defineDeclarationAt } from "@impower/sparkdown/src/compiler/utils/definitionDeclarationAt";
+import { asSynthDeclaration } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import type { Tree } from "@lezer/common";
 import { getPreviewLine } from "./getPreviewLine";
 

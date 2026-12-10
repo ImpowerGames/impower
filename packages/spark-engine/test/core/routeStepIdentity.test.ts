@@ -98,8 +98,8 @@ end
     game.setStartFrom({ file: URI, line });
     const toPath = game.startAddress!;
     return Game.planRoute(
-      game.story,
-      program,
+      game.vm,
+      program.chunks!,
       game.routeStartOf(toPath),
       toPath,
     );
@@ -219,8 +219,8 @@ end
       game.setStartFrom({ file: URI, line: ANOTHER_SHARED_BEAT });
       const toPath = game.startAddress!;
       const route = Game.planRoute(
-        game.story,
-        program as any,
+        game.vm,
+        (program as any).chunks,
         game.routeStartOf(toPath),
         toPath,
         { pins: game.pinnedOptions },
@@ -270,8 +270,8 @@ describe("a planned route does not grow quadratically", () => {
     game.setStartFrom({ file: URI, line: 400 });
     const toPath = game.startAddress!;
     const route = Game.planRoute(
-      game.story,
-      program as any,
+      game.vm,
+      (program as any).chunks,
       game.routeStartOf(toPath),
       toPath,
     );
