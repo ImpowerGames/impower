@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
-import { writtenRuns } from "../../src/display/displayRuns";
+import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -86,7 +86,7 @@ const choiceStory = (text: string, context: RecordingContext) => {
 
 const choiceTextOf = (text: string, context: RecordingContext): string =>
   choiceStory(text, context)
-    .currentChoices.map((choice) => writtenRuns(choice.runs))
+    .currentChoices.map((choice) => writtenRuns(choice.runs as unknown as DisplayRun[]))
     .join("|");
 
 const chosenOutputOf = (text: string, context: RecordingContext): string => {

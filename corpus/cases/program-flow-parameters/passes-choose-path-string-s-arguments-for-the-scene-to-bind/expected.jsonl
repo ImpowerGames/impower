@@ -1,4 +1,4 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"start","ok":true}
 {"op":"standing","status":"ready","untouched":false,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Pair 1 2.\n","styledText":"Pair 1 2.\n","tags":[],"display":[{"target":"action","text":"Pair 1 2."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Pair "},{"kind":"value","text":"1"},{"kind":"text","text":" "},{"kind":"value","text":"2"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Pair "},{"kind":"value","text":"1"},{"kind":"text","text":" "},{"kind":"value","text":"2"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
