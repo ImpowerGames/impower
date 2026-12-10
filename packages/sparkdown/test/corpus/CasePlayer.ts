@@ -51,7 +51,7 @@ export interface CaseSource {
 
 export const CORPUS_HOST: Host = {
   log: () => {},
-  unixTime: () => 0,
+  unixTime: () => 1_779_148_800,
   clock: () => 0,
   localOffset: () => 0,
   progress: () => {},
@@ -273,6 +273,10 @@ export class CasePlayer {
     scopeFlows: [...frame.scopeFlows],
     links: frame.links.map(({ name, frame: linked, scope }) => ({ name, frame: linked, scope })),
   });
+
+  get ambientReads(): number {
+    return this._vm?.counts.ambientReads ?? 0;
+  }
 
   protected get vm(): StoryVm {
     if (!this._vm) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Game } from "../../../../../src/game/core/classes/Game";
-import { applyBuiltinDefaults } from "../../../../../src/game/core/utils/applyBuiltinDefaults";
+import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
 import { preludeContext } from "../../../../harness/compilePrelude";
 import { AudioModule } from "../../../../../src/game/modules/audio/classes/AudioModule";
 import { AudioClockMessage } from "../../../../../src/game/modules/audio/classes/messages/AudioClockMessage";

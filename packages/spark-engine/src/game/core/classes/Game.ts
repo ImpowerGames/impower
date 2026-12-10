@@ -98,12 +98,6 @@ import {
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
 import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import {
-  executionWatch,
-  type WatchedStory,
-} from "@impower/sparkdown/src/runtime/ExecutionWatch";
-import { ambientReads } from "@impower/sparkdown/src/runtime/AmbientReads";
-import { storyDraws } from "@impower/sparkdown/src/runtime/StoryRandom";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
@@ -158,7 +152,7 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext } from "../utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -820,9 +814,8 @@ export class Game<T extends M = {}> {
     this._version = options.version ?? "";
     this._saveHistory = options.saveHistory ?? 16;
     this._rewindBeats = options.rewindBeats ?? 128;
-    this._host = this.storyHost(options.progress);
+    this._host = this.storyHost(options.progress, options.log);
     this._program = this.updateProgram(options.program);
-    this.watchDirectRuns();
 
     this._connection = new Connection({
       onReceive: (msg) => this.onReceive(msg),
@@ -1242,9 +1235,12 @@ export class Game<T extends M = {}> {
     }
   }
 
-  protected storyHost(progress: SystemConfiguration["progress"]): Host {
+  protected storyHost(
+    progress: SystemConfiguration["progress"],
+    log: SystemConfiguration["log"],
+  ): Host {
     return {
-      log: (_level, text) => this.log(text, "info"),
+      log: (_level, text) => log?.(text, "info"),
       unixTime: () => Date.now() / 1000,
       clock: () => performance.now() / 1000,
       localOffset: (unixTime) =>
@@ -1254,9 +1250,6 @@ export class Game<T extends M = {}> {
   }
 
   protected hookDirectStoryRuns(story: ProgramStory): void {
-    if (this._watchesDirectRuns) {
-      Game._directRuns.set(story, this);
-    }
     story.onEvaluateCondition = (value) => {
       this._runtimeState.recordCondition(value);
     };
@@ -1985,41 +1978,9 @@ export class Game<T extends M = {}> {
     return Game.planRoute(this._vm, this.root, from, to, budget);
   }
 
-  protected static readonly _directRuns = new WeakMap<object, Game<any>>();
-
-  protected static _directRunWatchers = 0;
-
-  protected static readonly noticeDirectRun = (running: WatchedStory): void => {
-    const game = Game._directRuns.get(running);
-    if (game && game.story === running) {
-      const at = (running as ProgramStory).currentAddress;
-      game._host.progress(at >= 0 ? at : null);
-    }
-  };
-
-  protected _watchesDirectRuns = false;
-
-  protected watchDirectRuns(): void {
-    if (!this._watchesDirectRuns) {
-      this._watchesDirectRuns = true;
-      Game._directRunWatchers += 1;
-    }
-    Game._directRuns.set(this.story, this);
-    executionWatch.listener = Game.noticeDirectRun;
-  }
-
-  protected unwatchDirectRuns(): void {
-    if (this._watchesDirectRuns) {
-      Game._directRuns.delete(this.story);
-      this._watchesDirectRuns = false;
-      Game._directRunWatchers -= 1;
-    }
-    if (
-      Game._directRunWatchers === 0 &&
-      executionWatch.listener === Game.noticeDirectRun
-    ) {
-      executionWatch.listener = null;
-    }
+  protected countedSince(counted: StoryVm["counts"]): boolean {
+    const now = this._vm.counts;
+    return now.draws !== counted.draws || now.ambientReads !== counted.ambientReads;
   }
 
   getCheckpoint(
@@ -2115,8 +2076,7 @@ export class Game<T extends M = {}> {
     this._routeTargetWrote = undefined;
     this._routeTargetVisits = undefined;
     this._routeUnrepeatable = undefined;
-    const drawn = storyDraws.count;
-    const read = ambientReads.count;
+    const counted = this._vm.counts;
 
     const previewing = this._context.system.previewing;
     this._context.system.previewing = undefined;
@@ -2128,7 +2088,7 @@ export class Game<T extends M = {}> {
         this._modules[k]?.onReplay();
       }
       this.replayRoute(route, fromCheckpoint);
-      unrepeatable = storyDraws.count !== drawn || ambientReads.count !== read;
+      unrepeatable = this.countedSince(counted);
       this.noteRouteTarget();
     } finally {
       if (this._simulation === "simulating") {
@@ -2142,7 +2102,7 @@ export class Game<T extends M = {}> {
       }
       this._routeUnrepeatable =
         unrepeatable ??
-        (storyDraws.count !== drawn || ambientReads.count !== read);
+        this.countedSince(counted);
       this._replaying = false;
       this._context.system.simulating = undefined;
       this._context.system.previewing = previewing;
@@ -2772,7 +2732,6 @@ export class Game<T extends M = {}> {
 
   destroy(): void {
     this.cancelPreview();
-    this.unwatchDirectRuns();
     this._destroyed = true;
     this._settleDestroyed();
     this._clock?.stop();

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { buildDefinesContext } from "../../src/game/core/utils/buildContextFromStory";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { programDefinesOf } from "./compileProgram";
 
 const BUILTINS_PRELUDE = readFileSync(

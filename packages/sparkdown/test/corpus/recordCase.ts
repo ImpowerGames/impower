@@ -60,7 +60,7 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
     return "the VM returned a string with a lone UTF-16 surrogate, which a case cannot carry";
   }
   if (story.ambientReads > 0) {
-    return "its script read the clock or the time zone, which reach the machine and not the case's host";
+    return "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM";
   }
   return null;
 };
