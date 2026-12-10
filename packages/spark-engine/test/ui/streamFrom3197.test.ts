@@ -1,0 +1,312 @@
+import { describe, expect, test } from "vitest";
+import type { Instructions } from "../../src/game/core/types/Instructions";
+import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
+
+const FROM = "data-stream-from";
+
+const ORIGIN = "data-stream-origin";
+
+const source = (settings: string, lines: string) => `define MIA as character with
+  name = "MIA"
+end
+
+define SAM as character with
+  name = "SAM"
+end
+
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+    }
+  }
+}
+
+style draft {
+  @hide { opacity = 0 }
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.2s
+${settings}
+}
+
+scene start
+  [[open phone]]
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+type Harness = ReturnType<typeof createHarness>;
+
+const lineText = (beat: Instructions | undefined): string =>
+  (beat?.text?.["dialogue"] ?? []).map((event) => event.text).join("");
+
+const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
+
+const ui = (h: Harness): any => h.game.module.ui as any;
+
+const textOf = (entry: any): string => (entry.text["dialogue"] ?? []).map((event: any) => event.text).join("");
+
+const entries = (h: Harness): string[] => h.game.module.ui.streams.entries("phone").map(textOf);
+
+const mountOf = (h: Harness): any => ui(h).streams._mounted.get("phone/0")?.[0];
+
+const wire = (messages: any[]): any[] =>
+  messages.flatMap((message) =>
+    ["ui/beat", "ui/batch"].includes(message?.method) ? wire(message.params.messages) : [message],
+  );
+
+const sent = (h: Harness): any[] => wire(h.messages);
+
+const marks = (h: Harness, attribute: string) =>
+  sent(h).flatMap((m) =>
+    (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.attributes?.[attribute] != null
+      ? [{ element: m.params.element as string, value: m.params.attributes[attribute] as string }]
+      : [],
+  );
+
+const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
+
+const rootIdsOf = (h: Harness, text: string): string[] => {
+  const all = h.game.module.ui.streams.entries("phone");
+  return mountOf(h).entries.flatMap((view: any, index: number) =>
+    all[index] && textOf(all[index]) === text ? ui(h).collectNodes(view.group).map((root: any) => root.id) : [],
+  );
+};
+
+const liveWrites = (h: Harness, text: string) =>
+  sent(h).filter(
+    (m) =>
+      m?.method === "ui/write-text" &&
+      !m.params?.held &&
+      (m.params?.instructions ?? []).map((i: any) => i.text).join("") === text,
+  );
+
+async function startHeld(script: string, until: string) {
+  const h = createHarness(script, 0, {
+    autoOpenAll: false,
+    holdPresence: true,
+    holdLayout: true,
+    beforeConnect(game) {
+      game.context.system.previewing = undefined;
+      game.context.system.composeBeats = true;
+    },
+  });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  h.game.start();
+  for (let i = 0; i < 200 && !(shown(h) === until && coordinator(h)._finishedExecution); i += 1) {
+    h.releasePresence();
+    h.releaseLayout();
+    await tick(h, 100, 20);
+  }
+  expect(shown(h)).toBe(until);
+  for (let i = 0; i < 5; i += 1) {
+    h.releasePresence();
+    h.releaseLayout();
+    await tick(h, 0, 20);
+  }
+  h.reset();
+  return h;
+}
+
+async function releaseAll(h: Harness) {
+  h.releasePresence();
+  h.releaseLayout();
+  await flushMicrotasks(100);
+}
+
+async function settleHeld(h: Harness) {
+  for (let i = 0; i < 10; i += 1) {
+    await releaseAll(h);
+    await tick(h, 100, 20);
+  }
+}
+
+describe("the order of a `#from` entry's move with a renderer that reports motion (I-3197)", () => {
+  test("at a clear the draft's place is kept at the click, the leaving entries' motion ends, then the entry travels from the draft with the carried entries, then the next line starts", async () => {
+    const h = await startHeld(
+      source(
+        "  clear = run\n  carry = 1",
+        `
+MIA [receive]: one
+MIA [receive]: two
+SAM [send]: reply >
+MIA [receive]: three >
+`,
+      ),
+      "reply",
+    );
+    const draft = draftIds(h);
+    expect(draft).toHaveLength(1);
+    await press(h, 20);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0, 20);
+    }
+    expect(shown(h)).toBe("three");
+    expect(marks(h, ORIGIN).map((mark) => mark.element)).toEqual(draft);
+    expect(marks(h, FROM)).toEqual([]);
+
+    await releaseAll(h);
+    const arriving = rootIdsOf(h, "reply");
+    expect(arriving).toHaveLength(1);
+    expect(marks(h, FROM)).toEqual([{ element: arriving[0], value: draft[0] }]);
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(liveWrites(h, "three")).toEqual([]);
+
+    await settleHeld(h);
+    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+    expect(entries(h)).toEqual(["two", "reply", "three"]);
+  });
+
+  test("with `clear = never` the entry travels from the draft in the beat that empties it", async () => {
+    const h = await startHeld(
+      source(
+        "",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+MIA [receive]: two >
+`,
+      ),
+      "reply",
+    );
+    const draft = draftIds(h);
+    await press(h, 20);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0, 20);
+    }
+    const arriving = rootIdsOf(h, "reply");
+    expect(marks(h, FROM)).toEqual([{ element: arriving[0], value: draft[0] }]);
+    expect(marks(h, ORIGIN)).toEqual([]);
+    await settleHeld(h);
+    expect(entries(h)).toEqual(["one", "reply", "two"]);
+  });
+
+  test("a reply followed by `[[close phone]]`: the entry travels, and the layout's close starts after the move ends", async () => {
+    const h = await startHeld(
+      source(
+        "  clear = run",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+[[close phone]]
+MIA: later
+`,
+      ),
+      "reply",
+    );
+    const draft = draftIds(h);
+    const root = ui(h)._mountedLayouts.get("phone").element.id;
+    await press(h, 20);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(h, 0, 20);
+    }
+    expect(marks(h, FROM).map((mark) => mark.value)).toEqual(draft);
+    const destroyed = () => sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === root);
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(destroyed()).toBe(false);
+    await settleHeld(h);
+    expect(destroyed()).toBe(true);
+  });
+});
+
+describe("a checkpoint, a step back and the preview with a `#from` entry (I-3197)", () => {
+  const SOURCE = source(
+    "  clear = run",
+    `
+MIA [receive]: slight problem
+SAM [send]: Anything you can do about it? >
+MIA [receive]: maybe
+MIA [receive]: could try picking it >
+MIA [receive]: ok
+`,
+  );
+
+  test("the preview on a later line shows the entry at its own place with no move", async () => {
+    const line = SOURCE.split("\n").findIndex((row) => row.includes("could try picking it"));
+    const h = createHarness(SOURCE, line, { reactive: true, autoOpenAll: false, connect: false });
+    h.game.setStartFrom({ file: MAIN_URI, line });
+    h.game.simulate();
+    expect(h.game.simulation).toBe("success");
+    await h.reconnect();
+    await flushMicrotasks(10);
+    await h.preview(line);
+    await flushMicrotasks(30);
+    expect(entries(h)).toEqual(["Anything you can do about it?", "maybe", "could try picking it"]);
+    expect(marks(h, FROM)).toEqual([]);
+  });
+
+  test("a save taken on a later line loads with the entry settled, with no move", async () => {
+    const h = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await h.ready;
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    for (let elapsed = 0; elapsed < 20000 && shown(h) !== "Anything you can do about it?"; elapsed += 50) {
+      await tick(h, 50);
+    }
+    await finishThenPress(h);
+    for (let elapsed = 0; elapsed < 20000 && shown(h) !== "maybe"; elapsed += 50) {
+      await tick(h, 50);
+    }
+    const saved = h.game.saveHere();
+    expect(saved).not.toBeNull();
+    const loaded = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await loaded.ready;
+    loaded.game.context.system.previewing = undefined;
+    expect(loaded.game.loadToResume(saved!.data)).toBe(true);
+    loaded.game.start();
+    await flushMicrotasks(10);
+    for (let i = 0; i < 5; i += 1) {
+      await tick(loaded, 0);
+    }
+    expect(entries(loaded)).toContain("Anything you can do about it?");
+    expect(marks(loaded, FROM)).toEqual([]);
+  });
+
+  test("a step back onto the line after a reply shows the entry with no move", async () => {
+    const h = createHarness(SOURCE, 0, { autoOpenAll: false });
+    await h.ready;
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    for (let elapsed = 0; elapsed < 20000 && shown(h) !== "Anything you can do about it?"; elapsed += 50) {
+      await tick(h, 50);
+    }
+    await finishThenPress(h);
+    for (let elapsed = 0; elapsed < 20000 && shown(h) !== "could try picking it"; elapsed += 50) {
+      await tick(h, 50);
+    }
+    await finishThenPress(h);
+    for (let elapsed = 0; elapsed < 20000 && shown(h) !== "ok"; elapsed += 50) {
+      await tick(h, 50);
+    }
+    h.reset();
+    const back = await h.game.rollBack("beat");
+    expect(back.moved).toBe(true);
+    await flushMicrotasks(10);
+    expect(shown(h)).toBe("could try picking it");
+    expect(entries(h)).toContain("Anything you can do about it?");
+    expect(marks(h, FROM)).toEqual([]);
+  });
+});

@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
-import LayoutMotion, { namesLayoutTransition, type LayoutChanges } from "../../../../spark-dom/src/classes/LayoutMotion";
+import LayoutMotion, { namesLayoutTransition, type LayoutBox, type LayoutChanges } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
@@ -19,6 +19,8 @@ import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAni
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
 import { BeatMarks } from "../utils/BeatMarks";
 import {
+  STREAM_FROM_ATTRIBUTE,
+  STREAM_ORIGIN_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
 } from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
@@ -561,6 +563,8 @@ export default class UIManager extends Manager {
   protected _hold = new AnimationHold();
 
   protected _layoutMotion = new LayoutMotion(this._hold);
+
+  protected _originBoxes = new WeakMap<HTMLElement, LayoutBox | null>();
 
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
@@ -2041,10 +2045,44 @@ export default class UIManager extends Manager {
       this.sweepReconcile();
     }
     this.holdFollowedPlaces();
-    this._layoutMotion.play(layouts);
+    this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
     if (before) {
       this.veilMade(params, before);
     }
+  }
+
+  protected startsOf(ops: IMessage[], boxes: Map<HTMLElement, LayoutBox> | undefined): Map<HTMLElement, LayoutBox> {
+    const starts = new Map<HTMLElement, LayoutBox>();
+    const used = new Set<HTMLElement>();
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      if (!UpdateElementMessage.type.isRequest(msg) && !CreateElementMessage.type.isRequest(msg)) {
+        continue;
+      }
+      const p = (msg.params ?? {}) as { element?: string; attributes?: Record<string, string | null> };
+      const el = p.element ? this.peekElement(p.element) : undefined;
+      if (!el) {
+        continue;
+      }
+      if (p.attributes?.[STREAM_ORIGIN_ATTRIBUTE] != null) {
+        this._originBoxes.set(el, boxes?.get(el) ?? null);
+      }
+      const origin = p.attributes?.[STREAM_FROM_ATTRIBUTE];
+      const from = origin ? this.peekElement(origin) : undefined;
+      if (!from || from === el || el.getAttribute(STREAM_FROM_ATTRIBUTE) !== origin) {
+        continue;
+      }
+      const held = this._originBoxes.get(from);
+      const start = held === undefined ? boxes?.get(from) : held;
+      used.add(from);
+      if (start) {
+        starts.set(el, start);
+      }
+    }
+    for (const from of used) {
+      this._originBoxes.delete(from);
+    }
+    return starts;
   }
 
   protected applyBeatMessage(message: IMessage, decision?: WriteDecision) {

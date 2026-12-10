@@ -45,6 +45,8 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STREAM_FROM_ATTRIBUTE,
+  STREAM_ORIGIN_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
@@ -71,6 +73,7 @@ import {
   addsAfter,
   chooseCastTemplate,
   findTemplate,
+  fromWord,
   isCast,
   isStream,
   isTemplated,
@@ -8033,13 +8036,49 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const element = leaving?.element ?? entry.element;
     this._leavingRoots.add(element);
-    this.streams.joinBeforeClose(name, instant);
+    const travel = this.streams.joinBeforeClose(name, instant);
     const styled =
       layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses) && !instant && this.moving();
     const exit = routed
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
+    const traveling = travel ? this.composingLine() : undefined;
+    if (travel && traveling) {
+      this._mountedLayouts.delete(name);
+      const pin = this._game.module.assets?.retireLayout(name);
+      let closed: Promise<unknown> | undefined;
+      const close = (): Promise<unknown> => {
+        if (closed) {
+          return closed;
+        }
+        if (styled) {
+          this.retireElement(element, name, pin, effects);
+          closed = Promise.resolve();
+          return closed;
+        }
+        const retiring: Retirement = {
+          name,
+          held: this.heldNames(element),
+          element,
+          epoch: this._game.connection.epoch,
+          root: this._root,
+          pin,
+        };
+        element.remove();
+        this._retiring.add(retiring);
+        closed = (effects.length ? this.animateElements(effects) : Promise.resolve()).then(() => this.retire(retiring));
+        return closed;
+      };
+      this.own(traveling, {
+        phase: "leave",
+        removes: true,
+        start: () => travel.then(close),
+        finish: () => void close(),
+        settle: () => void close(),
+      });
+      return;
+    }
     if (styled) {
       this._mountedLayouts.delete(name);
       this.retireElement(
@@ -11447,6 +11486,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const line = $.composingLine();
           const carried = this.carryOver(mount, entries, signatures, line);
           if (line && carried.waits) {
+            if (arriving && !instant && $.moving()) {
+              this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)));
+            }
             this.enterAfterLeave(line, mount, (settled) => {
               const shownNow = settled ? { instant: true } : (this._presented ?? presented);
               const growing = mount.growing?.reused ? mount.growing.index : undefined;
@@ -11488,6 +11530,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           view.reserved = false;
           if (mount.bottom) {
             this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
+          }
+          if (!instant && arriving && $.moving() && (entries[i]!.id === joined || i >= current)) {
+            this.travel(mount, view, entries[i]!);
           }
           if (joins(i)) {
             this.write(mount, i, entries[i]!, { complete: true });
@@ -11549,6 +11594,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             fresh && (!reveal || (reveal.time === time && reveal.lag === presented?.lag)),
           );
+          if (arriving && i >= shown && $.moving() && ((!instant && entry.id === joined) || !atOnce)) {
+            this.travel(mount, view, entry);
+          }
           if (i >= shown && joins(i)) {
             this.arriveView(view, "move");
           } else if (
@@ -11770,6 +11818,65 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
+      protected travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {
+        const own = new Set($.collectNodes(view.group));
+        const origin = this.originOf(mount, entry, own);
+        if (!origin) {
+          return false;
+        }
+        for (const el of own) {
+          $.updateElement(el, { style: { visibility: null }, attributes: { [STREAM_FROM_ATTRIBUTE]: origin.id } });
+        }
+        this.unmarkAfterCompose(own, STREAM_FROM_ATTRIBUTE);
+        return true;
+      }
+
+      protected holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): void {
+        const origins = new Set(
+          entries.flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry, new Set())])).filter(
+            (origin): origin is Element => origin !== undefined,
+          ),
+        );
+        for (const origin of origins) {
+          $.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
+        }
+        this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
+      }
+
+      protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
+        $.afterCompose(() => {
+          for (const el of elements) {
+            if ($.attached(el)) {
+              $.updateElement(el, { attributes: { [attribute]: null } });
+            }
+          }
+        });
+      }
+
+      protected originOf(mount: MountedStream, entry: StreamEntry, own: ReadonlySet<Element>): Element | undefined {
+        const word = fromWord(this.resolvedTemplate(mount.node, entry, mount.at));
+        const root = $._mountedLayouts.get(mount.at.layout)?.element;
+        if (!word || !root) {
+          return undefined;
+        }
+        const find = (el: Element): Element | undefined => {
+          for (const child of el.children) {
+            if (own.has(child)) {
+              continue;
+            }
+            if (child.name.split(" ").includes(word)) {
+              return child;
+            }
+            const found = find(child);
+            if (found) {
+              return found;
+            }
+          }
+          return undefined;
+        };
+        return find(root);
+      }
+
       protected joinPending(stream: StreamState, at: StreamAt): boolean {
         const node = layoutStreams($._game.program?.sparkle, at.layout)[at.index];
         if (!stream.after || !node) {
@@ -11815,14 +11922,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.finishLeaves(this.outsideStreams());
       }
 
-      joinBeforeClose(layout: string, instant: boolean): void {
+      joinBeforeClose(layout: string, instant: boolean): Promise<unknown> | undefined {
         const joined = [...this._closing].filter(([key]) => streamAt(key).layout === layout);
         for (const [key] of joined) {
           this._closing.delete(key);
         }
         const root = $._mountedLayouts.get(layout)?.element;
         if (instant || joined.length === 0 || !root || $.context?.system?.simulating) {
-          return;
+          return undefined;
         }
         const outside = this.outsideStreams();
         const within = (el: Element) => $.isWithin(el, root) && outside(el);
@@ -11830,9 +11937,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const target of Object.keys($._state.text ?? {})) {
           $.text.empty(target, within);
         }
+        let travels = false;
         for (const [key, stream] of joined) {
           this.joinNow(key, stream);
+          travels = this.travelJoined(key, stream) || travels;
         }
+        if (!travels) {
+          return undefined;
+        }
+        $.flushUIBatch();
+        return $.emitSettled(LayoutMotionMessage.type.request({}));
+      }
+
+      protected travelJoined(key: string, stream: StreamState): boolean {
+        const entry = stream.joined;
+        if (!entry || !$._compose || !$.composingLine() || !$.moving()) {
+          return false;
+        }
+        let travels = false;
+        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
+          const index = mount.rendered.findIndex((signature) => Number(signature.split(":", 2)[1]) === entry.id);
+          const view = index < 0 ? undefined : mount.entries[index];
+          travels = (view !== undefined && this.travel(mount, view, entry)) || travels;
+        }
+        return travels;
       }
 
       protected joinNow(key: string, stream: StreamState): void {

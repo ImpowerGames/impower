@@ -1,0 +1,95 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+
+function compile(source: string) {
+  const uri = "file:///main.sd";
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+    ] as never,
+  });
+  const program = compiler.compile({ textDocument: { uri } }).program;
+  return { program, uri };
+}
+
+function diagnostics(source: string): string[] {
+  const { program, uri } = compile(source);
+  return (program.diagnostics?.[uri] ?? [])
+    .map((d) => {
+      const message = typeof d.message === "string" ? d.message : d.message.value;
+      return `${d.range.start.line + 1}: ${message}`;
+    })
+    .filter((line) => !line.includes("Cannot find character"));
+}
+
+const fromWarnings = (source: string) => diagnostics(source).filter((line) => line.includes("`#from`") || line.includes("name or class"));
+
+const phone = (template: string, compose = "dialogue.draft #variant=send #clear { rule\n text }") => `layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      ${template}
+    }
+    compose {
+      ${compose}
+    }
+  }
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: slight problem
+  SAM [send]: Anything? >
+end
+`;
+
+describe("#from names the element a stream entry starts level with (#3197)", () => {
+  test("a word that names an element's class is accepted", () => {
+    const source = phone("template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }");
+    expect(diagnostics(source)).toEqual([]);
+  });
+
+  test("a word that names an element by its name is accepted", () => {
+    expect(diagnostics(phone("template.dialogue.bubble.outgoing #variant=send #from=compose { text }"))).toEqual([]);
+    expect(
+      diagnostics(phone("template.dialogue.bubble.outgoing #variant=send #from=draft { text }", "draft { text }")),
+    ).toEqual([]);
+  });
+
+  test("a word no element written in the layout carries gets a warning that names the layout", () => {
+    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=drft { text }"))).toEqual([
+      "5: No element in `phone` has the name or class `drft`.",
+    ]);
+  });
+
+  test("the template's own name and classes do not count", () => {
+    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from=outgoing { text }"))).toEqual([
+      "5: No element in `phone` has the name or class `outgoing`.",
+    ]);
+  });
+
+  test("#from with no value gets a warning", () => {
+    expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from { text }"))).toEqual([
+      "5: `#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
+    ]);
+  });
+
+  test("#from outside a stream and on a cast's template warns where it applies", () => {
+    expect(
+      fromWarnings(`layout phone {
+  strip #from=strip { text }
+  stream {
+    template.dialogue #from=strip { text }
+  }
+  cast {
+    template.actor #from=strip { portrait { image } }
+  }
+}
+`),
+    ).toEqual([
+      "2: `#from` only applies to a `template` inside a stream.",
+      "7: `#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+    ]);
+  });
+});

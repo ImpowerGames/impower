@@ -564,12 +564,16 @@ export default class LayoutMotion {
     return boxes;
   }
 
-  play(boxes: Map<HTMLElement, LayoutBox> | undefined): void {
+  play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutBox>): void {
     if (!boxes) {
       return;
     }
     const targets = this.targetsOf(boxes);
     const { groups, slides } = this.groupsOf(boxes);
+    for (const [el, slide] of this.travelsOf(starts)) {
+      targets.delete(el);
+      slides.set(el, slide);
+    }
     const kept = new Set<HTMLElement>([...targets.keys(), ...slides.keys()]);
     for (const [list, group] of groups) {
       kept.add(list);
@@ -748,6 +752,46 @@ export default class LayoutMotion {
       resume();
     }
     return targets;
+  }
+
+  protected travelsOf(starts: ReadonlyMap<HTMLElement, LayoutBox> | undefined): Map<HTMLElement, Slide> {
+    const travels = new Map<HTMLElement, Slide>();
+    if (!starts || starts.size === 0) {
+      return travels;
+    }
+    const pass = newPass();
+    const resume = this.suspend();
+    try {
+      for (const [el, start] of starts) {
+        const view = el.ownerDocument.defaultView;
+        if (!view || !el.isConnected) {
+          continue;
+        }
+        const timing = getLayoutTiming(view.getComputedStyle(el));
+        const to = timing ? this.boxOf(el, pass) : undefined;
+        if (!timing || !to) {
+          continue;
+        }
+        const scale = this.scaleOf(el.parentElement, pass, view);
+        const stack = el.parentElement ? view.getComputedStyle(el.parentElement) : undefined;
+        const across =
+          FLEX.test(stack?.display ?? "") && (stack?.flexDirection ?? "").startsWith("row")
+            ? ({ point: "x", size: "width" } as const)
+            : ({ point: "y", size: "height" } as const);
+        const centre = (box: LayoutBox, factor: number) =>
+          box[across.point] + (outerSize(box, across.size) * factor) / 2;
+        const from = {
+          ...to,
+          [across.point]: centre(start, scale[across.point]) - centre({ ...to, [across.point]: 0 }, scale[across.point]),
+        };
+        if (!sameBox(from, to)) {
+          travels.set(el, { from, to, timing });
+        }
+      }
+    } finally {
+      resume();
+    }
+    return travels;
   }
 
   protected shelfOf(

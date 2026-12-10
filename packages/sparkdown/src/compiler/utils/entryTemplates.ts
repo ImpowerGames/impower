@@ -3,6 +3,7 @@ import type { BodyNode, ElementNode } from "../types/SparkleNode";
 import {
   addsAfter,
   droppedEntries,
+  fromWord,
   isTemplated,
   templateKinds,
   templateKindsOf,
@@ -53,6 +54,35 @@ export const notOnCastTemplate = (key: string) =>
 
 export const ADD_VALUE =
   "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts\n> e.g. `#add=after`";
+
+export const FROM_VALUE =
+  "`#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`";
+
+export const fromNamesNothing = (layout: string, word: string) =>
+  `No element in \`${layout}\` has the name or class \`${word}\`.`;
+
+export const writtenWords = (
+  nodes: readonly BodyNode[] | undefined,
+  skip: (node: ElementNode) => boolean,
+  words = new Set<string>(),
+): Set<string> => {
+  for (const node of nodes ?? []) {
+    if (node.kind === "element") {
+      if (skip(node)) {
+        continue;
+      }
+      words.add(node.tag);
+      node.classes.forEach((word) => words.add(word));
+      writtenWords(node.templates, skip, words);
+      writtenWords(node.children, skip, words);
+    } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
+      controlFlowBodies(node).forEach((body) => writtenWords(body, skip, words));
+    } else if (node.kind === "fill") {
+      writtenWords(node.children, skip, words);
+    }
+  }
+  return words;
+};
 
 export const onlyOnTemplateItself = (key: string) =>
   `\`#${key}\` limits the lines of an entry only on its \`template\`, so it limits nothing on an element inside one.`;
@@ -105,6 +135,13 @@ export function entryTemplateWarnings(
       if (add && !addsAfter(node)) {
         warnings.push({ at: add, code: "template-prop", message: ADD_VALUE });
       }
+      const from = Object.hasOwn(node.props ?? {}, "from") ? node.props["from"] : undefined;
+      const word = fromWord(node);
+      if (from && !word) {
+        warnings.push({ at: from, code: "template-prop", message: FROM_VALUE });
+      } else if (from && word && root && !writtenWords(root.children, (seen) => seen === node).has(word)) {
+        warnings.push({ at: from, code: "template-prop", message: fromNamesNothing(root.name, word) });
+      }
     } else {
       for (const key of CAST_IGNORED_PROPS) {
         propWarning(node, key, notOnCastTemplate(key));
@@ -148,9 +185,11 @@ export function entryTemplateWarnings(
       }
     }
   };
+  let root: { name: string; children?: BodyNode[] } | undefined;
   for (const kind of ["layouts", "screens", "components"] as const) {
-    for (const root of Object.values(sparkle?.[kind] ?? {})) {
-      list((root as { children?: BodyNode[] }).children, false);
+    for (const [name, written] of Object.entries(sparkle?.[kind] ?? {})) {
+      root = { name, children: (written as { children?: BodyNode[] }).children };
+      list(root.children, false);
     }
   }
   return warnings;
