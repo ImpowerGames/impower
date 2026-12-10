@@ -16,7 +16,7 @@ import {
   type ProgramChunk,
 } from "./ProgramChunk";
 
-const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
+const mergeBeat = (into: SceneBeat, from: SceneBeat, repeats: boolean): void => {
   for (const key of ["image", "audio", "layouts", "loads"] as const) {
     const names = from[key];
     if (!names) {
@@ -24,7 +24,7 @@ const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
     }
     const merged = [...(into[key] ?? [])];
     for (const name of names) {
-      if (!merged.includes(name)) {
+      if (repeats || !merged.includes(name)) {
         merged.push(name);
       }
     }
@@ -49,7 +49,12 @@ export const captureProgramAssets = (
     return name.split(".")[0] || undefined;
   };
   const scopes: [number, number][] = [];
-  const placeBeat = (capture: SceneAssetCapture, address: number, scanned: SceneBeat | undefined) => {
+  const placeBeat = (
+    capture: SceneAssetCapture,
+    address: number,
+    scanned: SceneBeat | undefined,
+    repeats: boolean,
+  ) => {
     if (!scanned) return;
     if (scopes.length > 0) {
       scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
@@ -58,7 +63,7 @@ export const captureProgramAssets = (
     const before = capture.beats[index - 1];
     if (before?.address === address) {
       capture.beats.splice(index, 1);
-      mergeBeat(before, scanned);
+      mergeBeat(before, scanned, repeats);
     }
   };
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
@@ -92,7 +97,7 @@ export const captureProgramAssets = (
           const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            placeBeat(capture, address, scanAssetDirectives(text, address, capture));
+            placeBeat(capture, address, scanAssetDirectives(text, address, capture), false);
           }
           break;
         }
@@ -100,7 +105,7 @@ export const captureProgramAssets = (
           const directive = auxOf(word0) === RunKind.Directive ? directives[arg] : undefined;
           if (directive) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            placeBeat(capture, address, scanCarriedDirective(directive, address, capture));
+            placeBeat(capture, address, scanCarriedDirective(directive, address, capture), true);
           }
           break;
         }

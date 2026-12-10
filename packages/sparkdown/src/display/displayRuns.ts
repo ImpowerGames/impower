@@ -90,6 +90,7 @@ export function trimRuns(
   if (start) {
     for (let i = 0; i < out.length; i += 1) {
       const run = out[i]!;
+      if (run.kind === "tag") continue;
       if (!isTextRun(run)) break;
       const text = run.text.replace(/^\s+/, "");
       out[i] = { kind: run.kind, text };
@@ -99,6 +100,7 @@ export function trimRuns(
   if (end) {
     for (let i = out.length - 1; i >= 0; i -= 1) {
       const run = out[i]!;
+      if (run.kind === "tag") continue;
       if (!isTextRun(run)) break;
       const text = run.text.replace(/\s+$/, "");
       out[i] = { kind: run.kind, text };
@@ -115,6 +117,7 @@ export function trimmedCounts(
   const count = (ordered: readonly DisplayRun[], edge: RegExp): number => {
     let trimmed = 0;
     for (const run of ordered) {
+      if (run.kind === "tag") continue;
       if (!isTextRun(run)) break;
       const space = edge.exec(run.text)![0].length;
       trimmed += space;
@@ -250,7 +253,8 @@ export function shorthandTag(tag: CompiledTag, open: string[]): string {
 }
 
 const writtenRaw = (text: string): string => {
-  const fence = text.includes("`") ? "``" : "`";
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
   return `${fence}${text}${fence}`;
 };
 

@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { type SyntaxNode } from "@lezer/common";
 import { joinRuns, trimRuns, type DisplayCue, type DisplayRun } from "../../../display/displayRuns";
 import { cueVariant } from "../../utils/readCue";
@@ -21,9 +22,9 @@ export function readCueNode(
   ctx: SourceReader,
 ): DisplayCue | null {
   const cue = getDescendent("DialogueCharacter", node);
-  const name = cue && getDescendent("DialogueCharacterName", cue);
-  if (!cue || !name) return null;
-  const directives = getDescendent("DialogueCharacterDirectives", cue);
+  if (!cue) return null;
+  const name = getDescendent("DialogueCharacterName", cue);
+  const directives = getDescendents("DialogueCharacterDirectives", cue).filter((found) => found.to <= cue.to);
   const speaker = getDescendent("DialogueCharacterSpeaker", cue);
   const parenthetical = getDescendent("DialogueCharacterParenthetical", cue);
   const position = getDescendent("DialogueCharacterPositionContent", cue);
@@ -31,7 +32,12 @@ export function readCueNode(
   const parentheticalRuns = parenthetical ? trimRuns(nodeRuns(parenthetical, ctx)) : [];
   const speakerName = speaker ? ctx.read(speaker.from, speaker.to).trim() : "";
   return {
-    name: trimRuns(joinRuns(directives ? nodeRuns(directives, ctx) : [], nodeRuns(name, ctx))),
+    name: trimRuns(
+      joinRuns(
+        ...directives.map((found) => nodeRuns(found, ctx).filter((run) => run.kind !== "text" || run.text.trim())),
+        name ? nodeRuns(name, ctx) : [],
+      ),
+    ),
     ...(speakerName ? { speaker: speakerName } : {}),
     ...(parentheticalRuns.length > 0 ? { parenthetical: parentheticalRuns } : {}),
     ...(variant ? { variant } : {}),

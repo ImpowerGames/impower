@@ -230,7 +230,7 @@ export function readDirectiveNode(
   const visit = (parent: DirectiveNode) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       if (DIRECTIVE_WORD_NODES.has(child.name)) {
-        const text = read(child.from, child.to).replace(/[+ \t]+$/, "");
+        const text = read(child.from, child.to).replace(/[+ \t]+$/, "").replace(/\\(.)/gu, "$1");
         found.push({ kind: child.name, word: { text, from: child.from, to: child.from + text.length } });
       } else if (child.name !== "Annotation") {
         visit(child);
@@ -263,14 +263,15 @@ export function readDirectiveNode(
     .filter((entry) => entry.kind === "AssetCommandClauseKeyword" || entry.kind === "AssetCommandClauseValue")
     .map((entry) => entry.word);
   const navigates = kind === "layout" && control?.text === LayoutVerb.navigate;
-  const destinationAt = navigates
-    ? found.findIndex(
-        (entry, index) =>
-          entry.kind === "AssetCommandClauseKeyword" &&
-          entry.word.text === "to" &&
-          found[index + 1]?.kind === "AssetCommandClauseValue",
-      )
-    : -1;
+  const controlAt = found.findIndex((entry) => entry.kind === "AssetCommandControl");
+  const toAt = found[controlAt + 1]?.kind === "AssetCommandTarget" ? controlAt + 2 : controlAt + 1;
+  const destinationAt =
+    navigates &&
+    found[toAt]?.kind === "AssetCommandClauseKeyword" &&
+    found[toAt]!.word.text === "to" &&
+    found[toAt + 1]?.kind === "AssetCommandClauseValue"
+      ? toAt
+      : -1;
   if (destinationAt >= 0) {
     reading.destination = found[destinationAt + 1]!.word;
     const skipped = new Set([found[destinationAt]!.word, reading.destination]);

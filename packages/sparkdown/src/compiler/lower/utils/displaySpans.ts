@@ -89,6 +89,17 @@ export function isDirectiveNode(node: SyntaxNode): boolean {
   return DIRECTIVE_NODES.has(node.name);
 }
 
+const DIRECTIVE_END_MARKS: ReadonlySet<string> = new Set(["ImageEndMark", "AudioEndMark"]);
+
+const directiveEnd = (node: SyntaxNode): number => {
+  let end = node.to;
+  const cursor = node.cursor();
+  while (cursor.next() && cursor.from < node.to) {
+    if (DIRECTIVE_END_MARKS.has(cursor.name)) end = cursor.to;
+  }
+  return end;
+};
+
 export function collectDisplayRuns(
   root: SyntaxNode,
   from: number,
@@ -106,15 +117,16 @@ export function collectDisplayRuns(
     if (node.to <= from || node.from >= to) return;
     if (node !== root && isOpaque(node)) return;
     if (DIRECTIVE_NODES.has(node.name) && node.from >= from && node.to <= to) {
-      hide(node.from, node.to);
+      hide(node.from, directiveEnd(node));
       const run = directiveRun(node, ctx);
       if (run) codes.push({ at: node.from, run, closes: false, depth });
       return;
     }
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);
-      const tag = compileTag(ctx.read(node.from + 1, node.to - 1));
-      if (tag) codes.push({ at: node.from, run: { kind: "tag", tag }, closes: false, depth });
+      const content = ctx.read(node.from + 1, node.to - 1);
+      const tag = compileTag(content) ?? { name: content.replace(/\\(.?)/gsu, "$1") };
+      codes.push({ at: node.from, run: { kind: "tag", tag }, closes: false, depth });
       return;
     }
     if (SPAN_NODES.has(node.name)) {

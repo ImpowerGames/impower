@@ -519,14 +519,14 @@ export class InterpreterModule extends Module<
         const extended: Record<string, number> = {
           [textTarget]: box.text.length,
         };
-        if (cue?.name.length && box.cue && sameRuns(cue.name, box.cue.name)) {
+        if (cue?.name.length && box.cue && sameRuns(withoutDirectives(cue.name), box.cue.name)) {
           extended["character_name"] =
             characterNameInstructions?.text?.["character_name"]?.length ?? 0;
         }
         if (
           cue?.parenthetical.length &&
           box.cue &&
-          sameRuns(cue.parenthetical, box.cue.parenthetical)
+          sameRuns(withoutDirectives(cue.parenthetical), box.cue.parenthetical)
         ) {
           extended["character_parenthetical"] =
             characterParentheticalInstructions?.text?.[
