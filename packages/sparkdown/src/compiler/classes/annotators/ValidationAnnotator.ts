@@ -1834,8 +1834,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       const raw = this.read(nodeRef.from, nodeRef.to).trim();
       const name = raw.replace(/^#/, "");
       const isPassThrough =
-        name.startsWith("--") ||
-        name.startsWith("__") ||
+        (name.length > 2 && (name.startsWith("--") || name.startsWith("__"))) ||
         (name.startsWith("data-") && !isReservedAttribute(name)) ||
         name.startsWith("aria-") ||
         isAliasedAttributeProp(name) ||
@@ -1847,7 +1846,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         !VALID_STYLE_PROPS.has(name) &&
         !VALID_STYLE_PROPS.has(normalizeStylePropName(name))
       ) {
-        const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (\`background-color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${name}\` for a custom CSS variable`;
+        const customName = name.replace(/^[_-]+/, "") || "name";
+        const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (\`background-color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${customName}\` for a custom CSS variable`;
         annotations.push(
           SparkdownAnnotation.mark<Diagnostic>({
             message,

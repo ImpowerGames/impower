@@ -32,6 +32,30 @@ describe("an unknown Sparkle prop name", () => {
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([]);
   });
+
+  test("#_accent is told to write #__accent", () => {
+    const found = diagnoseDetailed(
+      'layout main {\n  row #_accent=red {\n    text "x"\n  }\n}\n',
+    );
+    expect(found.map((d) => [d.severity, d.message])).toEqual([
+      [
+        WARNING,
+        "Unrecognized prop `#_accent` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (`background-color`, `gap`, `padding`) or short aliases; use `#__accent` for a custom CSS variable",
+      ],
+    ]);
+  });
+
+  test("#__ with no name is not a custom property", () => {
+    const found = diagnoseDetailed(
+      'layout main {\n  row #__=red {\n    text "x"\n  }\n}\n',
+    );
+    expect(found.map((d) => [d.severity, d.message])).toEqual([
+      [
+        WARNING,
+        "Unrecognized prop `#__` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (`background-color`, `gap`, `padding`) or short aliases; use `#__name` for a custom CSS variable",
+      ],
+    ]);
+  });
 });
 
 describe("an unrecognized rich text tag", () => {
