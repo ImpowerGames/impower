@@ -162,6 +162,7 @@ const LINE_BREAK_BINARY_OPERATORS = new Set(
 const TREE_LINE_FORM =
   "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const TREE_LINE_OPERATOR = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
 const UNCLOSED_STRUCT_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the declaration's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 const UNCLOSED_BLOCK_COMMENT =
@@ -922,8 +923,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return true;
     }
     if (nodeRef.name === "LuauSparkleBlockAssign") {
-      const head = childNamed(nodeRef.node, "LuauSparkleBlockAssign_begin");
-      this.error(annotations, TREE_LINE_FORM, nodeRef.from, head?.to ?? nodeRef.to);
+      const operator = firstDescendant(nodeRef.node, TREE_LINE_OPERATOR);
+      this.error(annotations, TREE_LINE_FORM, nodeRef.from, operator?.to ?? nodeRef.to);
       return true;
     }
     if (nodeRef.name === "LuauStructInvalidColon") {
@@ -1801,7 +1802,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         return annotations;
       }
     }
-    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
+    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute" || nodeRef.name === "LuauSparkleElement") {
       const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
       if (prop?.property === "image" && prop.bound) {
         annotations.push(

@@ -14367,7 +14367,7 @@
       }
     },
     "LuauSparkleBlockAssign": {
-      "begin": "((?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*)|(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))|\\[[^\\]\\n]*\\])((?:[^\\S\\n\\r])*)([=](?![=])|[:](?=(?:[^\\S\\n\\r])))",
+      "begin": "((?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*)|(?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))|\\[[^\\]\\n]*\\])((?:[^\\S\\n\\r])*)([=]|[:](?:[^\\S\\n\\r])+)",
       "beginCaptures": {
         "1": {
           "patterns": [
@@ -14387,6 +14387,9 @@
           "patterns": [
             {
               "include": "#LuauSparkleBlockAssignOperator"
+            },
+            {
+              "include": "#Whitespace"
             }
           ]
         }
@@ -14406,6 +14409,9 @@
         },
         {
           "include": "#LuauSparkleBlockAssignText"
+        },
+        {
+          "include": "#LuauSparkleBlockAssignMark"
         },
         {
           "include": "#Whitespace"
@@ -14452,6 +14458,9 @@
           "include": "#LuauSparkleBlockAssignText"
         },
         {
+          "include": "#LuauSparkleBlockAssignMark"
+        },
+        {
           "include": "#LuauStructBlockSeparator"
         },
         {
@@ -14481,7 +14490,10 @@
       "match": "((?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$)))"
     },
     "LuauSparkleBlockAssignText": {
-      "match": "((?:[^\\s{}\";,/-]|[/](?![/])|[-](?![-]))+)"
+      "match": "([^\\s{}\";,/-]+)"
+    },
+    "LuauSparkleBlockAssignMark": {
+      "match": "([/-])"
     },
     "LuauSparkleElementBlock": {
       "brackets": true,

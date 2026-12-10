@@ -225,11 +225,11 @@ describe("a brace body opened in the wrong place", () => {
   });
 
   test("a header with both `with` and `{` is an error on the header", () => {
-    for (const [header, keyword] of [
-      ["style panel with {", "style"],
-      ["layout hud with {", "layout"],
+    for (const [header, keyword, line] of [
+      ["style panel with {", "style", "corner = 8px"],
+      ["layout hud with {", "layout", 'text "x"'],
     ]) {
-      const errs = errors(`${header}\n  corner = 8px\n}\n${SCENE}`);
+      const errs = errors(`${header}\n  ${line}\n}\n${SCENE}`);
       expect(errs).toHaveLength(1);
       expect(errs[0]!.startLine).toBe(0);
       expect(errs[0]!.message).toBe(

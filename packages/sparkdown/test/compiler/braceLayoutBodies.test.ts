@@ -354,7 +354,7 @@ describe("dotted classes", () => {
   });
 });
 
-describe("one-line blocks and the optional `=`", () => {
+describe("one-line blocks", () => {
   test("`title { stroke; text }` has two children", () => {
     const { tree, struct } = lowered(
       `layout hud {\n  title { stroke; text }\n}\n`,
@@ -667,21 +667,6 @@ layout e {
 `;
     expect(everything(braced)).toEqual(everything(indented));
     expect(lowered(braced, "layout", "hud").struct.row).toEqual({ text: "c", label: "e" });
-  });
-
-  test("`name = value` lines inside a block keep their meaning", () => {
-    const { tree, struct } = lowered(
-      `layout hud {\n  row {\n    image = "black"\n    color = white\n  }\n}\n`,
-      "layout",
-      "hud",
-    );
-    expect(struct.row).toEqual({ image: "black", color: "white" });
-    const row = tree.children[0];
-    expect(row.children[0]).toMatchObject({
-      tag: "image",
-      content: [{ kind: "literal", text: "black" }],
-    });
-    expect(row.props.color).toEqual({ kind: "literal", value: "white" });
   });
 });
 

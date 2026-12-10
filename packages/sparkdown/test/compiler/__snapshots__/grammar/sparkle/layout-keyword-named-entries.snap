@@ -190,14 +190,14 @@ sparkdown [0..261]
  │   │       │   │   └─ LuauSparkleElement_end 141
  │   │       │   ├─ Whitespace [141..142]: " "
  │   │       │   ├─ LuauSparkleBlockAssign [142..159]
- │   │       │   │   ├─ LuauSparkleBlockAssign_begin [142..148]
+ │   │       │   │   ├─ LuauSparkleBlockAssign_begin [142..149]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [142..147]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [142..147]: "trust"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 147
- │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c3 [147..148]
- │   │       │   │   │       └─ LuauSparkleBlockAssignOperator [147..148]: ":"
- │   │       │   │   ├─ LuauSparkleBlockAssign_content [148..159]
- │   │       │   │   │   ├─ Whitespace [148..149]: " "
+ │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c3 [147..149]
+ │   │       │   │   │       ├─ LuauSparkleBlockAssignOperator [147..148]: ":"
+ │   │       │   │   │       └─ Whitespace [148..149]: " "
+ │   │       │   │   ├─ LuauSparkleBlockAssign_content [149..159]
  │   │       │   │   │   ├─ LuauSparkleBlockAssignText [149..155]: "number"
  │   │       │   │   │   ├─ Whitespace [155..156]: " "
  │   │       │   │   │   ├─ LuauSparkleBlockAssignText [156..157]: "="

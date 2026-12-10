@@ -197,14 +197,14 @@ sparkdown [0..434]
  │   │       │   ├─ Newline [168..169]: "\n"
  │   │       │   ├─ Whitespace [169..171]: "  "
  │   │       │   ├─ LuauSparkleBlockAssign [171..183]
- │   │       │   │   ├─ LuauSparkleBlockAssign_begin [171..177]
+ │   │       │   │   ├─ LuauSparkleBlockAssign_begin [171..178]
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [171..176]
  │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [171..176]: "image"
  │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 176
- │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c3 [176..177]
- │   │       │   │   │       └─ LuauSparkleBlockAssignOperator [176..177]: ":"
- │   │       │   │   ├─ LuauSparkleBlockAssign_content [177..183]
- │   │       │   │   │   ├─ Whitespace [177..178]: " "
+ │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c3 [176..178]
+ │   │       │   │   │       ├─ LuauSparkleBlockAssignOperator [176..177]: ":"
+ │   │       │   │   │       └─ Whitespace [177..178]: " "
+ │   │       │   │   ├─ LuauSparkleBlockAssign_content [178..183]
  │   │       │   │   │   └─ LuauSparkleBlockAssignText [178..183]: "black"
  │   │       │   │   └─ LuauSparkleBlockAssign_end 183
  │   │       │   ├─ Newline [183..184]: "\n"

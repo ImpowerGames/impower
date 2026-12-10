@@ -76,12 +76,12 @@ describe("formatting the spacing of a brace body", () => {
     );
   });
 
-  test("an optional `=` takes one space on each side, and a block one space before its `{`", () => {
+  test("a block takes one space before its `{`", () => {
     expectFormat(
       `layout a {
   column{
-    row={text}
-    row   =   {   text   }
+    row{text}
+    row   {   text   }
     title{}
     empty   {   }
   }
@@ -89,8 +89,8 @@ describe("formatting the spacing of a brace body", () => {
 `,
       `layout a {
   column {
-    row = { text }
-    row = { text }
+    row { text }
+    row { text }
     title {}
     empty {}
   }

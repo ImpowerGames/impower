@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { sparkleElementParts } from "../lower/utils/sparkleBlockEntries";
 import { structBlockKeyNode } from "./braceBlocks";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
@@ -17,6 +18,12 @@ export interface StylePictureProp {
 const PICTURE_PROPS = new Set<string>(["image", "background-image"]);
 
 const BOUND_VALUES = new Set(["LuauSparklePropClosure", "LuauInterpolatedStringExpression", "LuauFunctionCallShorthand"]);
+
+const ELEMENT_CONTENT = new Set([
+  "LuauElementContentStringPlain",
+  "LuauElementContentStringInterpolated",
+  "LuauElementContentStringSingleQuoted",
+]);
 
 const STYLE_HOSTS = new Set(["LuauStyle"]);
 
@@ -75,6 +82,18 @@ export const readStylePictureProp = (
       key: { from: keyNode.from, to: keyNode.to },
       ...(valueNode && valueNode.to > valueNode.from ? { value: pictureValue(read, valueNode.from, valueNode.to) } : {}),
       inline: false,
+    };
+  }
+  if (node.name === "LuauSparkleElement") {
+    const { name, head } = sparkleElementParts(node);
+    if (!name || !head || read(name.from, name.to).trim() !== "image") return undefined;
+    const content = firstDescendantIn(head, ELEMENT_CONTENT);
+    if (!content || content.name !== "LuauElementContentStringPlain") return undefined;
+    return {
+      property: "image",
+      key: { from: name.from, to: name.to },
+      value: pictureValue(read, content.from, content.to),
+      inline: true,
     };
   }
   if (node.name === "LuauSparklePropAttribute") {
