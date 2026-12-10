@@ -42,11 +42,19 @@ export const cueCharacter = (
   if (reading.speaker) {
     return own(reading.speaker.text);
   }
-  for (const spelling of cueNameSpellings(reading.name.text)) {
-    const found = own(spelling) ?? own(names[spelling] || "");
-    if (found) return found;
-  }
-  return undefined;
+  const spellings = cueNameSpellings(reading.name.text);
+  const firstOf = (find: (spelling: string) => string | undefined) => {
+    for (const spelling of spellings) {
+      const found = find(spelling);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const named = (spelling: string) => {
+    const key = names[spelling] || "";
+    return characters?.[key]?.name === spelling ? own(key) : undefined;
+  };
+  return firstOf(own) ?? firstOf(named) ?? firstOf((spelling) => own(names[spelling] || ""));
 };
 
 export const cueNameSpellings = (name: string): string[] => [
