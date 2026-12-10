@@ -63,8 +63,8 @@ describe("@ inside names (#2109)", () => {
 end
 `);
     expect(messages(program)).toEqual([]);
-    const shown = (program.chunks?.table.strings ?? []).filter((s) => s.includes("mia@night"));
-    expect(shown.some((s) => /mia@night(?![:~@\w])/.test(s)), shown.join("\n")).toBe(true);
+    const shown = (program.chunks?.table.directives ?? []).flatMap((directive) => directive.assets);
+    expect(shown).toEqual(["mia@night", "mia@night:sad", "mia@night:hat"]);
     expect(program.context?.["filtered_image"]?.["mia@night:sad"]?.attributes).toEqual(["sad"]);
     expect(drawn(program, "filtered_image", "mia@night:sad")).toMatch(/id=['"]sad['"]/);
     expect(drawn(program, "filtered_image", "mia@night:sad")).not.toMatch(/id=['"]happy['"]/);
@@ -85,8 +85,8 @@ end
     expect(party).toMatch(/id=['"]sad['"]/);
     expect(party).toMatch(/id=['"]hat['"]/);
     expect(party).not.toMatch(/id=['"]happy['"]/);
-    expect(program.chunks?.table.strings.filter((s) => s.includes(" + "))).toEqual([
-      expect.stringContaining("mia@night + mia@party:hat"),
+    expect(program.chunks?.table.directives.filter((directive) => directive.assets.length > 1)).toEqual([
+      { kind: "image", assets: ["mia@night", "mia@party:hat"], clauses: {} },
     ]);
     expect(program.sceneAssets?.["start"]?.image).toEqual(expect.arrayContaining(["mia@night", "mia@party"]));
   });

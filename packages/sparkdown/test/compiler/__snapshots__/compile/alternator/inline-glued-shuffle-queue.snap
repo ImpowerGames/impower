@@ -64,14 +64,18 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
                       "Got ",
-                      "",
+                      {
+                        "run": "valueOpen"
+                      },
                       {
                         "type": "Weave"
                       },
-                      ""
+                      {
+                        "run": "valueClose"
+                      }
                     ]
                   }
                 }

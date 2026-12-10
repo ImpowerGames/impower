@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "./runtimeRecordingHarness";
+import { makeRuntimeStoryFromSource, runToEnd, shownRuns, type RecordingContext } from "./runtimeRecordingHarness";
 
 const render = (context: RecordingContext, source: string): string => {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -125,15 +125,26 @@ end
   });
 
   test("an inline asset directive reaches the engine with its spacing intact", (context) => {
+    const shown = (source: string): string => {
+      const ctx = makeRuntimeStoryFromSource(source, context);
+      expect(ctx.errorMessages).toEqual([]);
+      ctx.story.collapseWhitespace = false;
+      let text = "";
+      while (ctx.story.canContinue) {
+        ctx.story.Continue();
+        text += shownRuns(ctx.story.currentRuns);
+      }
+      return text;
+    };
     expect(
-      render(context, `scene start
+      shown(`scene start
   ALICE:
     The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed.
 end
 `),
     ).toBe("The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed.\n");
     expect(
-      render(context, `scene start
+      shown(`scene start
   ALICE:
     The car [[img_car]] drove.
 end

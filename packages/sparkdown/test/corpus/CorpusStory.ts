@@ -159,6 +159,10 @@ export class CorpusStory {
     return this._shown ? plainText(this._shown.runs as unknown as DisplayRun[]) : "";
   }
 
+  get currentRuns(): readonly DisplayRun[] {
+    return this._shown ? (this._shown.runs as unknown as DisplayRun[]) : [];
+  }
+
   get currentTags(): readonly string[] {
     return this._shown?.tags ?? [];
   }

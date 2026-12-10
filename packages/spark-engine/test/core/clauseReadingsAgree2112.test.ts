@@ -383,7 +383,7 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
     }
     if (!navigate) reading.implicitNames = chunk.assets.filter((asset) => asset.includes(":"));
   }
-  if (chunk.tag === "image" && Object.hasOwn(clauses, "morph")) {
+  if (chunk.tag === "image" && parsed.some((clause) => clause.word.text === "morph")) {
     const pick = clauses["morph"];
     if (pick === undefined) reading.pick = "(missing)";
     else if (pick !== "none") reading.pick = String(pick);

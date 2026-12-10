@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { continueShown, makeRuntimeStoryFromSource, shownRuns, type RecordingContext } from "./runtimeRecordingHarness";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -41,7 +41,7 @@ const run = (context: RecordingContext, text: string): string => {
   const story = makeRuntimeStoryFromSource(text, context).story;
   const rtErrors: string[] = [];
   story.onError = (m: string) => rtErrors.push(m);
-  const out = story.ContinueMaximally();
+  const out = continueShown(story);
   expect(rtErrors).toEqual([]);
   return out;
 };
@@ -473,7 +473,7 @@ end
       expect(errors).toEqual([]);
       const story = makeRuntimeStoryFromSource(source, context).story;
       story.Continue();
-      expect(story.currentChoices.map((c: any) => c.text)).toEqual([
+      expect(story.currentChoices.map((c: any) => shownRuns(c.runs))).toEqual([
         `Go ${open}far away${close} home`,
       ]);
     });
@@ -484,7 +484,7 @@ end
       expect(errors).toEqual([]);
       const story = makeRuntimeStoryFromSource(source, context).story;
       story.Continue();
-      expect(story.currentChoices.map((c: any) => c.text)).toEqual(["Go <b=1>far</b> away* home"]);
+      expect(story.currentChoices.map((c: any) => shownRuns(c.runs))).toEqual(["Go <b=1>far</b> away* home"]);
     });
 
     test("a lone `*/` before a comment stays text and the comment is not shown", (context) => {

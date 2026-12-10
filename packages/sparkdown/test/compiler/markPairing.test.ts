@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { writtenRuns } from "../../src/display/displayRuns";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -98,13 +99,18 @@ const choiceStory = (text: string) => {
 
 const choiceTextOf = (text: string): string =>
   choiceStory(text)
-    .currentChoices.map((choice: { text: string }) => choice.text)
+    .currentChoices.map((choice) => writtenRuns(choice.runs))
     .join("|");
 
 const chosenOutputOf = (text: string): string => {
   const story = choiceStory(text);
   story.ChooseChoiceIndex(0);
-  return story.ContinueMaximally();
+  let out = "";
+  while (story.canContinue) {
+    story.Continue();
+    out += writtenRuns(story.currentRuns);
+  }
+  return out;
 };
 
 const SUPPRESSION_BRACKET = "punctuation.definition.template-expression.begin.choice.suppression.sd";
@@ -209,12 +215,12 @@ describe("a backtick run is raw only where a run of its own length closes it", (
     const ticks = "`".repeat(n);
     const closes = `Go [${ticks}a -> next ] b${ticks}] now`;
     expect(await opensSuppressionAt(closes, 3)).toEqual({ tree: true, vscode: true });
-    expect(choiceTextOf(closes)).toBe(`Go ${ticks}a -> next ] b${ticks}`);
+    expect(choiceTextOf(closes)).toBe("Go `a -> next ] b`");
     expect(chosenOutputOf(closes)).toBe("Go now\nBody.\n");
     const holds = `Go [${ticks}a ] b${ticks} now`;
     expect(await opensSuppressionAt(holds, 3)).toEqual({ tree: false, vscode: false });
-    expect(choiceTextOf(holds)).toBe(holds);
-    expect(chosenOutputOf(holds)).toBe(`${holds}\nBody.\n`);
+    expect(choiceTextOf(holds)).toBe("Go [`a ] b` now");
+    expect(chosenOutputOf(holds)).toBe("Go [`a ] b` now\nBody.\n");
   });
 
   test.each([1, 2, 3, 4, 5])("past an unclosed brace a run of %i backticks is text to the suppression's colour, as to its text", async (n) => {

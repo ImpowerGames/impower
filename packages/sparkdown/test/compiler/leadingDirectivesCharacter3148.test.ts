@@ -40,10 +40,10 @@ end
     .parse(source)
     .iterate({
       enter: (node) => {
-        if (node.from < lineFrom || node.to > lineTo) return undefined;
-        if (node.name === "InlineDialogue") {
+        if (node.name === "InlineDialogue" && node.from === lineFrom) {
           read = readCueNode(node.node, { read: (from, to) => source.slice(from, to) });
         }
+        if (node.from < lineFrom || node.to > lineTo) return undefined;
         if (node.name === "DialogueCharacterDirectives" || node.name === "DialogueCharacterName") {
           cue[node.name] = source.slice(node.from, node.to);
           return false;
@@ -95,7 +95,6 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`${TWO} BOB`, "BOB", { DialogueCharacterDirectives: TWO }],
     [`[show illustration a] ADA`, "[show illustration a] ADA", {}],
     [`[[show illustration a] ADA`, "[[show illustration a] ADA", {}],
-    [`ADA ${LEAD}`, `ADA ${LEAD}`, {}],
     [`[[show illustration a # note: later]] ADA`, "[[show illustration a", {}],
     [`((stop music # note: later)) ADA`, "((stop music", {}],
     [`((stop music # wait) here)) ADA`, "((stop music", {}],
@@ -104,6 +103,15 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     const { messages, cue } = compileLine(line);
     expect(cue).toEqual({ ...directives, DialogueCharacterName: name });
     expect(warnings(messages)).toEqual([`Cannot find character named \`${name}\``]);
+  });
+
+  test("`ADA [[show illustration a]]` carries the directive after the name as a run and resolves ada with no warning", () => {
+    const { program, messages, cue, read } = compileLine(`ADA ${LEAD}`);
+    expect(cue).toEqual({ DialogueCharacterName: `ADA ${LEAD}` });
+    expect(warnings(messages)).toEqual([]);
+    expect(read!.name.map((run) => run.kind)).toEqual(["text", "directive"]);
+    const context = (program as any).context;
+    expect(cueCharacter(context, characterNames(context), read!)).toBe("ada");
   });
 
   test("a directive in the body does not close an unclosed bracket in the cue", () => {

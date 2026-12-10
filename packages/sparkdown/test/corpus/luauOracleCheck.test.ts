@@ -211,7 +211,7 @@ describe("recording a plain-Luau case", () => {
       `The TypeScript VM differs from Luau: at step ${exemption?.step}, field stop.beat.display[0].text[0].text, Luau gives "x\\t1" and the TypeScript VM gives "x 1".`,
     );
     const written = readCase(corpusRoot, { area, name: differing });
-    expect(JSON.stringify(written.expected)).toContain("x\\t1\\n");
+    expect(JSON.stringify(written.expected)).toContain('"runs":[{"kind":"value","text":"x\\t1"},{"kind":"text","text":"\\n"}]');
     replayExemptedCase(written, exemption!);
     replayCase(readCase(corpusRoot, { area, name: "a-plain-luau-test-that-agrees-with-luau" }));
   });

@@ -3,6 +3,12 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import {
+  plainText,
+  writtenRuns,
+  type CarriedDirective,
+  type DisplayRun,
+} from "../../src/display/displayRuns";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
 
@@ -206,16 +212,66 @@ export function continueShowedSomething(story: {
   return story.continueShowedSomething;
 }
 
+export function directiveText(directive: CarriedDirective): string {
+  const clauses = Object.entries(directive.clauses).map(([word, value]) =>
+    value === true ? word : `${word} ${value}`,
+  );
+  const words = [directive.control, directive.target, ...directive.assets, ...clauses].filter(Boolean);
+  return directive.kind === "audio" ? `((${words.join(" ")}))` : `[[${words.join(" ")}]]`;
+}
+
+export function shownRuns(runs: readonly DisplayRun[]): string {
+  let text = "";
+  for (const run of runs) {
+    text += run.kind === "directive" ? directiveText(run.directive) : writtenRuns([run]);
+  }
+  return text;
+}
+
+export function continueShown(story: {
+  readonly canContinue: boolean;
+  readonly currentRuns: readonly DisplayRun[];
+  Continue(): unknown;
+}): string {
+  let text = "";
+  while (story.canContinue) {
+    story.Continue();
+    text += shownRuns(story.currentRuns);
+  }
+  return text;
+}
+
+export function plainTableValue(value: unknown): unknown {
+  if (value instanceof Map) {
+    return Object.fromEntries(
+      [...value].map(([key, entry]) => [key, plainTableValue((entry as { value?: unknown } | undefined)?.value)]),
+    );
+  }
+  return value;
+}
+
+export function cueText(cue: unknown): string | undefined {
+  const plain = plainTableValue(cue) as
+    | { name?: DisplayRun[]; parenthetical?: DisplayRun[]; variant?: string }
+    | undefined;
+  if (!plain || typeof plain !== "object") return undefined;
+  const parts = [
+    plainText(plain.name ?? []),
+    plainText(plain.parenthetical ?? []),
+    plain.variant ? `[${plain.variant}]` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" ") : undefined;
+}
+
 export function displayRouting(
   story: Pick<ContinuingStory, "currentDisplayInstructions">,
 ): { target?: string; character?: string }[] {
   return story.currentDisplayInstructions.map((table) => {
     const routing: { target?: string; character?: string } = {};
-    for (const key of ["target", "character"] as const) {
-      const value = (table.value?.get(key) as { value?: unknown } | undefined)
-        ?.value;
-      if (typeof value === "string") routing[key] = value;
-    }
+    const target = (table.value?.get("target") as { value?: unknown } | undefined)?.value;
+    if (typeof target === "string") routing.target = target;
+    const character = cueText((table.value?.get("cue") as { value?: unknown } | undefined)?.value);
+    if (character !== undefined) routing.character = character;
     return routing;
   });
 }

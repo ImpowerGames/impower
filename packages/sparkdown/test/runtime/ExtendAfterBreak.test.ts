@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import {
   continueShowedSomething,
+  shownRuns,
   makeRuntimeStoryFromSource, type RecordingContext,
 } from "./runtimeRecordingHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
@@ -59,7 +60,7 @@ function run(
           out.character = [writtenRuns(cue.name ?? []), writtenRuns(cue.parenthetical ?? [])].filter(Boolean).join(" ");
         }
         const text = read("text");
-        if (Array.isArray(text)) out.text = writtenRuns(text as DisplayRun[]);
+        if (Array.isArray(text)) out.text = shownRuns(text as DisplayRun[]);
         for (const key of [
           "pause",
           "extend",

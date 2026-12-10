@@ -159,7 +159,10 @@ describe("a recorded lowering input", () => {
     const { beats: shown } = storyBeats(new ProgramStory(after));
     const continued = shown.find((b) => b.text.includes("And then more."))!;
     expect(continued.tables[0]).toEqual(
-      expect.arrayContaining([["target", "dialogue"], ["character", "RIVAL"]]),
+      expect.arrayContaining([
+        ["target", "dialogue"],
+        ["cue", [["name", [{ kind: "text", text: "RIVAL" }]]]],
+      ]),
     );
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { continueShown, makeRuntimeStoryFromSource, shownRuns, type RecordingContext } from "./runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
 import { compareEngines } from "../compiler/scopeEquality";
@@ -45,9 +45,9 @@ const outcome = (context: RecordingContext, line: string) => {
   const { errors } = compile(choose(line));
   const story = makeRuntimeStoryFromSource(choose(line), context).story;
   story.Continue();
-  const choices = story.currentChoices.map((c: any) => c.text);
+  const choices = story.currentChoices.map((c: any) => shownRuns(c.runs));
   story.ChooseChoiceIndex(0);
-  return { errors, choices, chosen: story.ContinueMaximally() };
+  return { errors, choices, chosen: continueShown(story) };
 };
 
 const choiceNodeLines = (line: string) => {
@@ -156,13 +156,13 @@ const REGION_END_LINE = "+ Go *a [b] c";
 const COMMAND_LINES = [
   ["an audio command", "+ Go ((a {#{{{{1}}}}} b)) now", "Go ((a {#{{{{1}}}}} b)) now", "meta.audio.sd"],
   ["an image command", "+ Go [x] [[a {#{{{{1}}}}} b]] now", "Go x", "meta.image.sd"],
-  ["a text command", "+ Go <wait {#{{{{1}}}}}> now", "Go <wait {#{{{{1}}}}}> now", "meta.text.sd"],
+  ["a text command", "+ Go <wait {#{{{{1}}}}}> now", "Go <wait> now", "meta.text.sd"],
 ] as const;
 
 const COMMENTED_COMMAND_LINES = [
   ["an audio command", "+ Go ((a /* c */ b)) now", "Go ((a /* c */ b)) now", "meta.audio.sd"],
   ["an image command", "+ Go [x] [[a /* c */ b]] now", "Go x", "meta.image.sd"],
-  ["a text command", "+ Go <wait /* c */ 1> now", "Go <wait /* c */ 1> now", "meta.text.sd"],
+  ["a text command", "+ Go <wait /* c */ 1> now", "Go <wait> now", "meta.text.sd"],
   ["an audio command whose comment holds an arrow", "+ Go ((a /* -> x */ b)) now", "Go ((a /* -> x */ b)) now", "meta.audio.sd"],
 ] as const;
 

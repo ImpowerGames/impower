@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { writtenRuns } from "../../src/display/displayRuns";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
 
@@ -97,9 +98,14 @@ const compile = (source: string) => {
 const choiceOutcome = (text: string) => {
   const { story, errors } = compile(choiceScript(text));
   story.Continue();
-  const labels = story.currentChoices.map((choice: { text: string }) => choice.text);
+  const labels = story.currentChoices.map((choice) => writtenRuns(choice.runs));
   story.ChooseChoiceIndex(0);
-  return { errors, labels, chosen: story.ContinueMaximally() };
+  let chosen = "";
+  while (story.canContinue) {
+    story.Continue();
+    chosen += writtenRuns(story.currentRuns);
+  }
+  return { errors, labels, chosen };
 };
 
 const displayOutput = (text: string) => compile(displayScript(text)).story.ContinueMaximally();

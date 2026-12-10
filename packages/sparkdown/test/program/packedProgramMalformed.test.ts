@@ -110,11 +110,11 @@ describe("a malformed packed program is refused with an error that names what is
 
   test("a version the reader does not know", () => {
     const { bytes } = compiled();
-    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(4);
-    for (const version of [3, 5]) {
+    expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(5);
+    for (const version of [4, 6]) {
       expect(refusal(() => loadProgram(patched(bytes, 8, version)))).toEqual({
         problem: "unknown-version",
-        message: `The packed program is written in version ${version} of the format, and this reader reads version 4.`,
+        message: `The packed program is written in version ${version} of the format, and this reader reads version 5.`,
       });
     }
   });

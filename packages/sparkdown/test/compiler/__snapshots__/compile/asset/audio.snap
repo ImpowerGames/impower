@@ -24,9 +24,22 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
-                      "((play music stars))"
+                      {
+                        "run": {
+                          "kind": "directive",
+                          "directive": {
+                            "kind": "audio",
+                            "control": "play",
+                            "target": "music",
+                            "assets": [
+                              "stars"
+                            ],
+                            "clauses": {}
+                          }
+                        }
+                      }
                     ]
                   }
                 }

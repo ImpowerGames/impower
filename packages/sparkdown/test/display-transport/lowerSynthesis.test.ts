@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ObjectValue } from "../../src/runtime/Value";
 import { styleRuns } from "./styleRuns";
-import type { DisplayRun } from "../../src/display/displayRuns";
+import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+import { plainTableValue, shownRuns } from "../runtime/runtimeTestHarness";
 
 function run(source: string) {
   const compiler = testCompiler();
@@ -36,6 +37,8 @@ function field(obj: ObjectValue, key: string): unknown {
   return (obj.value?.get(key) as { value?: unknown } | undefined)?.value;
 }
 
+const cueOf = (obj: ObjectValue): unknown => plainTableValue(field(obj, "cue"));
+
 describe("lowerer synthesis: display() from authored prose", () => {
   test("a plain action line lowers to a display() call", () => {
     const { story, errors } = run(`scene start\n  The room is quiet.\n  done\nend\n`);
@@ -43,7 +46,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("action");
-    expect(field(instructions[0]!, "text")).toBe("The room is quiet.");
+    expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "The room is quiet." }]);
     expect((story.currentText ?? "").trim()).toBe("The room is quiet.");
   });
 
@@ -69,8 +72,8 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("dialogue");
-    expect(field(instructions[0]!, "character")).toBe("HERO");
-    expect(field(instructions[0]!, "text")).toBe("Hello there.");
+    expect(cueOf(instructions[0]!)).toEqual({ name: [{ kind: "text", text: "HERO" }] });
+    expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "Hello there." }]);
   });
 
   test("a line-end `>` split emits one display() call per beat", () => {
@@ -80,14 +83,14 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     let instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "character")).toBe("HERO");
-    expect(field(instructions[0]!, "text")).toBe("First part.");
+    expect(cueOf(instructions[0]!)).toEqual({ name: [{ kind: "text", text: "HERO" }] });
+    expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "First part." }]);
     expect(story.canContinue).toBe(true);
     story.Continue();
     instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "character")).toBe("HERO");
-    expect(field(instructions[0]!, "text")).toBe("Second part.");
+    expect(cueOf(instructions[0]!)).toEqual({ name: [{ kind: "text", text: "HERO" }] });
+    expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "Second part." }]);
   });
 
   test("an inline conditional rides the table (evaluated at call time)", () => {
@@ -111,9 +114,13 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "text")).toBe(
+    expect(shownRuns(field(instructions[0]!, "text") as DisplayRun[])).toBe(
       "The sun rises. [[show backdrop BG]]",
     );
+    expect((field(instructions[0]!, "text") as DisplayRun[]).at(-1)).toEqual({
+      kind: "directive",
+      directive: { kind: "image", control: "show", target: "backdrop", assets: ["BG"], clauses: {} },
+    });
   });
 
   test("a trailing # tag rides the call's table", () => {
@@ -121,7 +128,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(field(instructions[0]!, "text")).toBe("The bell rings.");
+    expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "The bell rings." }]);
     expect(story.currentTags).toEqual(["ominous"]);
   });
 
@@ -132,7 +139,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(instructions).toHaveLength(1);
     return {
       runs: styleRuns(field(instructions[0]!, "text") as DisplayRun[]),
-      text: (story.currentText ?? "").trim(),
+      text: writtenRuns(story.currentRuns).trim(),
     };
   };
 
@@ -226,7 +233,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
       const instructions = story.currentDisplayInstructions;
       expect(instructions).toHaveLength(1);
       expect(field(instructions[0]!, "target")).toBe(target);
-      expect(field(instructions[0]!, "text")).toBe("SOME CONTENT");
+      expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "SOME CONTENT" }]);
     });
   }
 
@@ -236,8 +243,8 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("dialogue");
-    expect(field(instructions[0]!, "character")).toBe("HERO");
-    expect(field(instructions[0]!, "text")).toBe("A block line.");
+    expect(cueOf(instructions[0]!)).toEqual({ name: [{ kind: "text", text: "HERO" }] });
+    expect(field(instructions[0]!, "text")).toEqual([{ kind: "text", text: "A block line." }]);
   });
 
   test("an inline sequence alternator rides the table (first pass captured)", () => {

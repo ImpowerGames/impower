@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { continueShowedSomething } from "../runtime/runtimeTestHarness";
+import { continueShowedSomething, cueText, shownRuns } from "../runtime/runtimeTestHarness";
+import type { DisplayRun } from "../../src/display/displayRuns";
 import { testCompiler, testStory } from "../engineUnderTest";
 import type { Simulator } from "../../src/runtime/Simulator";
 import { ObjectValue } from "../../src/runtime/Value";
@@ -52,11 +53,14 @@ function steps(source: string, simulator?: Simulator): Step[] {
     if (!continueShowedSomething(story)) continue;
     out.push({
       text,
-      tables: story.currentDisplayInstructions.map((t) => ({
-        target: field(t, "target"),
-        character: field(t, "character"),
-        text: field(t, "text"),
-      })),
+      tables: story.currentDisplayInstructions.map((t) => {
+        const text = field(t, "text");
+        return {
+          target: field(t, "target"),
+          character: cueText(field(t, "cue")),
+          text: Array.isArray(text) ? shownRuns(text as DisplayRun[]) : text,
+        };
+      }),
     });
   }
   expect(errors).toEqual([]);

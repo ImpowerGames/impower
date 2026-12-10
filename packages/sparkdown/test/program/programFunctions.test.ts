@@ -612,7 +612,10 @@ describe("the write barrier", () => {
     expect(story.Continue()).toBe("One.\n");
     expect(marked()).toEqual([]);
     expect(story.Continue()).toBe("Hello there\n");
-    expect(table("shown").value!.get("text")?.valueObject).toBe("Hello there");
+    expect(table("shown").value!.get("text")?.valueObject).toEqual([
+      { kind: "value", text: "Hello " },
+      { kind: "value", text: "there" },
+    ]);
     expect(marked()).toEqual(["shown"]);
     expect(story.Continue()).toBe("Again\n");
     expect(table("unjoined").value!.has("continues")).toBe(false);

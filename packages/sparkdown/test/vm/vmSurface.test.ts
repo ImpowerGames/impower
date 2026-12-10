@@ -869,7 +869,7 @@ const INVENTORY: Record<string, readonly string[]> = {
     "stateIsPristine",
     "stepCount",
     "stepLimit",
-    "currentStyledText",
+    "currentRuns",
     "currentDisplayInstructions",
     "currentChoices",
     "processEscapes",

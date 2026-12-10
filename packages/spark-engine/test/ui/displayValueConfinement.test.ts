@@ -65,15 +65,15 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
   },
   "compiler/lower/utils/lowerTagContent.ts": {
     sites: 2,
-    carries: [`${NO_VALUE}tag content, which writtenText strips for currentTags`],
+    carries: [`${NO_VALUE}tag content, which currentTags reads as written`],
   },
   "inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression.ts": {
     sites: 1,
     carries: [`${NO_VALUE}the runtime's route, Op.Out, which confines a value written outside a capture`],
   },
   "program/ProgramStory.ts": {
-    sites: 7,
-    carries: [`${NO_VALUE}script text, newlines, tags, captures and Op.Out, the runtime's route`],
+    sites: 13,
+    carries: [`${NO_VALUE}script text, run marks, newlines, tags, captures and Op.Out, the runtime's route`],
   },
   "program/ProgramStoryState.ts": {
     sites: 1,
@@ -88,8 +88,8 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
     ],
   },
   "runtime/evaluation.ts": {
-    sites: 1,
-    carries: [`${NO_VALUE}tags kept across a function's output`],
+    sites: 2,
+    carries: [`${NO_VALUE}tags kept across a function's output or a captured run list`],
   },
 };
 
@@ -170,18 +170,13 @@ const HOSTILE_VALUES: [value: string, text: string, style: string][] = [
   ["~~e", "e", "wavy"],
   ["::f", "f", "shaky"],
   ["`g", "g", "raw"],
-  ["x\\u{E002}y", "xy", ""],
-  ["\\u{E010}\\u{E021}z", "z", ""],
+  ["x\\u{E002}y", "x\u{E002}y", ""],
+  ["\\u{E010}\\u{E021}z", "\u{E010}\u{E021}z", ""],
   ["h\\\\", "h", ""],
   ["*i*", "i", "bold"],
   ["/j/", "/j/", ""],
   ["-k-", "-k-", ""],
 ];
-
-const isCodeCharacter = (char: string) => {
-  const point = char.charCodeAt(0);
-  return point >= 0xe000 && point <= 0xf8ff;
-};
 
 const renderProducer = async (producer: Producer, value: string) => {
   const source = script(
@@ -214,7 +209,6 @@ describe("every producer of display text confines a value it carries", () => {
     const middle = cells.slice(before.length, cells.length - after.length);
     expect(show(cells.slice(0, before.length))).toBe(show(before));
     expect(show(cells.slice(cells.length - after.length))).toBe(show(after));
-    expect(middle.some(({ char }) => isCodeCharacter(char))).toBe(false);
     const valueStyle = [
       ...new Set([...plain[at]!.style.split(" "), ...ownStyle.split(" ")]),
     ]

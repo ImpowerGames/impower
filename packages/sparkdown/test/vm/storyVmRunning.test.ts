@@ -60,12 +60,11 @@ describe("the story VM's running operations over ProgramStory", () => {
 
   test("ends with the tags a line wrote after the last line end as its last beat", () => {
     const { vm } = vmOf(script("scene start", "  Content.", "  # closing tag", "  fin", "end"));
-    expect(vm.run().stop).toMatchObject({ kind: "beat", beat: { text: "Content.\n" } });
+    expect(vm.run().stop).toMatchObject({ kind: "beat", beat: { runs: [{ kind: "text", text: "Content.\n" }] } });
     const ended = runToStop(vm).last.stop;
     expect(ended).toMatchObject({ kind: "ended", ending: "fin" });
     expect(ended.kind === "ended" ? ended.last : null).toEqual({
-      text: "",
-      runs: expect.any(Array),
+      runs: [],
       tags: [expect.stringMatching(/^\s*closing tag\s*$/)],
       display: [],
     });

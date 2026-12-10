@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import CORPUS from "./fixtures/choice-corpus-2083.json";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { compareEngines, vscodeScopeStacksPerChar } from "./scopeEquality";
+import { continueShown, shownRuns } from "../runtime/runtimeTestHarness";
 
 interface Run {
   out: string;
@@ -73,9 +74,12 @@ const play = (result: any) => {
     story.onError = (m: string) => rt.push(m);
     const beats: string[] = [];
     let guard = 0;
-    while (story.canContinue && guard++ < 200) beats.push(story.Continue() ?? "");
+    while (story.canContinue && guard++ < 200) {
+      story.Continue();
+      beats.push(shownRuns(story.currentRuns));
+    }
     first = beats.join("|BEAT|");
-    choices = story.currentChoices.map((c: any) => c.text);
+    choices = story.currentChoices.map((c) => shownRuns(c.runs));
   } catch (e: any) {
     rt.push("THROW " + String(e?.message ?? e).slice(0, 200));
   }
@@ -87,8 +91,8 @@ const play = (result: any) => {
       story.onError = (m: string) => errs.push(m);
       story.ContinueMaximally();
       story.ChooseChoiceIndex(i);
-      out = story.ContinueMaximally();
-      const next = story.currentChoices.map((c: any) => c.text);
+      out = continueShown(story);
+      const next = story.currentChoices.map((c) => shownRuns(c.runs));
       if (next.length) out += " ||NEXT " + JSON.stringify(next);
     } catch (e: any) {
       errs.push("THROW " + String(e?.message ?? e).slice(0, 200));

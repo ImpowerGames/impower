@@ -1,9 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { continueShowedSomething } from "../runtime/runtimeTestHarness";
+import { continueShowedSomething, cueText, shownRuns } from "../runtime/runtimeTestHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ControlCommand } from "../../src/runtime/ControlCommand";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
-import { writtenRuns } from "../../src/display/displayRuns";
 import { RunsValue } from "../../src/runtime/RunsValue";
 
 interface Step {
@@ -44,8 +43,9 @@ function steps(source: string): Step[] {
   const out: Step[] = [];
   for (let guard = 0; guard < 50; guard++) {
     if (story.canContinue) {
-      const text = story.Continue() ?? "";
+      story.Continue();
       if (!continueShowedSomething(story)) continue;
+      const text = shownRuns(story.currentRuns);
       const tags = story.currentTags ?? [];
       let flatText = "";
       let inTag = false;
@@ -66,16 +66,20 @@ function steps(source: string): Step[] {
         flatText: flatText.trim(),
         tables: story.currentDisplayInstructions.map((t: ObjectValue) =>
           Object.fromEntries(
-            [...(t.value?.entries() ?? [])].map(([k, v]) => [
-              k,
-              v instanceof ObjectValue
-                ? [...(v.value?.values() ?? [])].map(
-                    (e) => (e as { value?: unknown }).value,
-                  )
-                : v instanceof RunsValue
-                  ? writtenRuns(v.runs)
-                  : (v as { value?: unknown }).value,
-            ]),
+            [...(t.value?.entries() ?? [])].map(([k, v]) =>
+              k === "cue"
+                ? ["character", cueText((v as { value?: unknown }).value)]
+                : [
+                    k,
+                    v instanceof ObjectValue
+                      ? [...(v.value?.values() ?? [])].map(
+                          (e) => (e as { value?: unknown }).value,
+                        )
+                      : v instanceof RunsValue
+                        ? shownRuns(v.runs)
+                        : (v as { value?: unknown }).value,
+                  ],
+            ),
           ),
         ),
       });
@@ -342,28 +346,29 @@ describe("producers outside display statements", () => {
     expect(run[1]!.tags).toEqual(["2", "3"]);
   });
 
-  test("a string constant spelling a long span code compiles, and its value shows without the code", () => {
+  test("a string constant holding private use characters compiles, and its value shows them as text", () => {
     const [step] = steps(
       `store v = "\\u{E010}${"\\u{E03F}".repeat(7)}"\nscene start\n  A {v} Z\n  done\nend\n`,
     );
-    expect(step!.text.replace(/\s+/g, " ").trim()).toBe("A Z");
+    expect(step!.text.replace(/\s+/g, " ").trim()).toBe(`A \u{E010}${"\u{E03F}".repeat(7)} Z`);
   });
 
-  test("a value in a line's tag or a choice's tag reaches the host's tags as written, without style codes", () => {
+  test("a value in a line's tag or a choice's tag reaches the host's tags as written, private use characters included", () => {
     const values = `store v = "*a\\u{E002}b\\u{E010}\\u{E021}c"\n`;
+    const written = "*a\u{E002}b\u{E010}\u{E021}c";
     const [line] = displayCallSteps(`${values}scene start\n  Said. # {v}\n  done\nend\n`, [
-      ["Said.\n", ["*abc"]],
+      ["Said.\n", [written]],
     ]);
-    expect(line!.tables[0]!["tags"]).toEqual(["*abc"]);
+    expect(line!.tables[0]!["tags"]).toEqual([written]);
     const run = displayCallSteps(
       `${values}scene start\n  choose\n    * Take # {v}\n      Taken.\n  end\n  done\nend\n`,
       [
         ["", []],
-        ["Take\n", ["*abc"]],
+        ["Take\n", [written]],
         ["Taken.\n", []],
       ],
     );
-    expect(run[1]!.tables[0]!["tags"]).toEqual(["*abc"]);
+    expect(run[1]!.tables[0]!["tags"]).toEqual([written]);
   });
 
   test("a picked choice ending in an inline divert joins the target's line", () => {

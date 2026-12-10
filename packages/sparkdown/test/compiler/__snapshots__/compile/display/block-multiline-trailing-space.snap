@@ -31,18 +31,26 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "O"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "RunsExpression",
+                          "content": [
+                            "O"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
                       "A meteor.\nMake a wish."
                     ]
