@@ -268,7 +268,6 @@ export namespace SimpleJson {
       this.Assert(this.state === SimpleJson.Writer.State.String);
 
       if (str === null) {
-        console.error("Warning: trying to write a null string");
         return;
       }
 

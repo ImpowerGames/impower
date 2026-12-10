@@ -66,8 +66,16 @@ describe("a route search pays no per-step cost", () => {
     expect(toPath).not.toBe(TOP_LEVEL_START);
     const game = newGame(program);
 
-    const originalGetTime = Date.prototype.getTime;
+    const host = (game.story as any).context.host;
+    const original = { ...host };
     let reads = 0;
+    for (const name of ["unixTime", "clock", "localOffset"] as const) {
+      host[name] = (...args: unknown[]) => {
+        reads += 1;
+        return original[name](...args);
+      };
+    }
+    const originalGetTime = Date.prototype.getTime;
     Date.prototype.getTime = function (this: Date) {
       reads += 1;
       return originalGetTime.call(this);
@@ -81,6 +89,7 @@ describe("a route search pays no per-step cost", () => {
       return { reads, steps: route!.steps.length };
     } finally {
       Date.prototype.getTime = originalGetTime;
+      Object.assign(host, original);
     }
   };
 

@@ -2,12 +2,8 @@ import { debugFileName } from "../compiler/utils/debugFileName";
 import { ControlCommand } from "../runtime/ControlCommand";
 import { DebugMetadata } from "../runtime/DebugMetadata";
 import { ErrorType, type RaisedError } from "../runtime/Error";
-import {
-  EXECUTION_WATCH_STEPS,
-  executionWatch,
-} from "../runtime/ExecutionWatch";
 import { NativeFunctionCall } from "../runtime/NativeFunctionCall";
-import { storyDraws } from "../runtime/StoryRandom";
+import { PROGRESS_STEPS, VmContext } from "../runtime/VmContext";
 import { InkObject } from "../runtime/Object";
 import { stdLibMarkerName } from "../runtime/StdLibMarker";
 import { cleanOutputWhitespace } from "../runtime/outputWhitespace";
@@ -364,6 +360,8 @@ export class ProgramStory implements StoryEngine {
   executedLog: number[] | null = null;
   beatLog: number[] | null = null;
   onChoosePathString: ((path: string, args: unknown[]) => void) | null = null;
+  readonly context: VmContext;
+
   resetSeed: number | null = null;
 
   errorMessageFormatter?: (story: any, message: string) => string;
@@ -435,8 +433,10 @@ export class ProgramStory implements StoryEngine {
       rewindBeats?: number;
       declarations?: CarriedDeclarations;
       reactiveDeps?: boolean;
+      context?: VmContext;
     } = {},
   ) {
+    this.context = options.context ?? new VmContext();
     this.reactiveDeps = options.reactiveDeps ?? false;
     this._reader = new BinaryProgramReader(root);
     this.history = options.history ?? new BeatHistory(options.rewindBeats ?? 128);
@@ -475,7 +475,7 @@ export class ProgramStory implements StoryEngine {
     if (!this._declarationsCarried) {
       return;
     }
-    const run = new ProgramStory(this.root);
+    const run = new ProgramStory(this.root, { context: this.context });
     this._state.variablesState.AdoptDeclared(run.variablesState.Declared);
     this._declarationsCarried = false;
   }
@@ -983,9 +983,7 @@ export class ProgramStory implements StoryEngine {
       callStack,
     );
     this.ending = null;
-    if (this.resetSeed !== null) {
-      this._state.storySeed = this.resetSeed;
-    }
+    this._state.storySeed = this.resetSeed ?? this.context.freshSeed();
     this._state.onBeginLoad = () => {
       this._currentBeat = null;
       this.ending = null;
@@ -1958,8 +1956,9 @@ export class ProgramStory implements StoryEngine {
     if (this.stepLimit !== null && this.stepCount > this.stepLimit) {
       throw new StepLimitExceeded();
     }
-    if ((this.stepCount & (EXECUTION_WATCH_STEPS - 1)) === 0) {
-      executionWatch.listener?.(this);
+    if ((this.stepCount & (PROGRESS_STEPS - 1)) === 0) {
+      const at = this.currentAddress;
+      this.context.host.progress(at >= 0 ? at : null);
     }
     if (!chunk) {
       this.done();
@@ -2213,7 +2212,7 @@ export class ProgramStory implements StoryEngine {
       case Op.MakeTable: {
         const stack = state.evaluationStack;
         const between = stack.splice(stack.length - arg * 2, arg * 2);
-        const table = tableFromPairs(between, 0, (flags & TABLE_SPREAD) !== 0);
+        const table = tableFromPairs(this.context, between, 0, (flags & TABLE_SPREAD) !== 0);
         if (this._imagesOn && table instanceof ObjectValue) {
           this._tracker.made(table);
         }
@@ -3154,7 +3153,7 @@ export class ProgramStory implements StoryEngine {
   }
 
   protected shuffleIndex(symbol: number): void {
-    storyDraws.count += 1;
+    this.context.draws += 1;
     const state = this._state;
     const elements = state.PopEvaluationStack();
     if (!(elements instanceof IntValue) || elements.value === null) {
