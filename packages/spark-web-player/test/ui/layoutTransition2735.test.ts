@@ -8,7 +8,6 @@ import LayoutMotion, {
   getLayoutShift,
   getLayoutTiming,
   getSizeKeyframes,
-  layoutRuleSelectors,
   namesLayoutTransition,
   type LayoutBox,
   type LayoutPoint,
@@ -17,6 +16,33 @@ import { schema_style } from "../../../spark-engine/src/game/modules/ui/construc
 import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+
+const layoutRuleSelectors = (text: string): string[] => {
+  const selectors = new Set<string>();
+  const open: string[] = [];
+  let buffer = "";
+  const declare = () => {
+    const owner = open.find((head) => !head.startsWith("@"));
+    if (owner && namesLayoutTransition(buffer)) {
+      selectors.add(owner);
+    }
+    buffer = "";
+  };
+  for (const ch of text) {
+    if (ch === "{") {
+      open.push(buffer.trim());
+      buffer = "";
+    } else if (ch === "}") {
+      declare();
+      open.pop();
+    } else if (ch === ";") {
+      declare();
+    } else {
+      buffer += ch;
+    }
+  }
+  return [...selectors];
+};
 
 const geometry = new Map<Element, () => LayoutBox>();
 
@@ -290,20 +316,6 @@ end
     expect(namesLayoutTransition('{"style":{"transition":"layout 1s linear"}}')).toBe(true);
     expect(namesLayoutTransition(".a { transition: opacity 0.2s; } .b { display: layout; }")).toBe(false);
     expect(namesLayoutTransition('{"style":{"transition":"opacity 1s"},"text":"layout"}')).toBe(false);
-  });
-
-  test("a sheet's layout transition names the top-level rule it sits in, through nesting and at-rules (I-3293)", () => {
-    expect(
-      layoutRuleSelectors(
-        [
-          "#game .a { transition: layout 0.2s; }",
-          "#game .b { color: red; }",
-          "@media (min-width: 1px) { #game .c { transition-property: opacity, layout; } }",
-          "#game .d { opacity: 1; &:hover { transition: layout 1s } }",
-          "/* .e { transition: layout 1s; } */",
-        ].join("\n"),
-      ),
-    ).toEqual(["#game .a", "#game .c", "#game .d"]);
   });
 
   test("the layout entry of a transition list gives its own duration, delay and easing", () => {

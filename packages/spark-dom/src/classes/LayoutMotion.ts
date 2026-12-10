@@ -157,35 +157,6 @@ const startSize = (from: LayoutBox, to: LayoutBox, axis: "width" | "height") =>
 export const namesLayoutTransition = (text: string): boolean =>
   LAYOUT_TRANSITION.test(text);
 
-export const layoutRuleSelectors = (text: string): string[] => {
-  const selectors = new Set<string>();
-  const open: string[] = [];
-  let buffer = "";
-  const declare = () => {
-    const owner = open.find((head) => !head.startsWith("@"));
-    if (owner && LAYOUT_TRANSITION.test(buffer)) {
-      selectors.add(owner);
-    }
-    buffer = "";
-  };
-  for (const ch of text.replace(/\/\*[\s\S]*?\*\//g, "")) {
-    if (ch === "{") {
-      open.push(buffer.trim());
-      buffer = "";
-    } else if (ch === "}") {
-      declare();
-      open.pop();
-    } else if (ch === ";") {
-      declare();
-    } else {
-      buffer += ch;
-    }
-  }
-  return [...selectors];
-};
-
-const layoutSelectorsBySheet = new WeakMap<Element, { text: string; selectors: string[] }>();
-
 export const splitCssList = (value: string | undefined): string[] => {
   const items: string[] = [];
   let depth = 0;
@@ -758,16 +729,7 @@ export default class LayoutMotion {
 
   protected styled(root: HTMLElement): boolean {
     for (const sheet of Array.from(root.querySelectorAll("style"))) {
-      const text = sheet.textContent ?? "";
-      if (!namesLayoutTransition(text)) {
-        continue;
-      }
-      let known = layoutSelectorsBySheet.get(sheet);
-      if (!known || known.text !== text) {
-        known = { text, selectors: layoutRuleSelectors(text) };
-        layoutSelectorsBySheet.set(sheet, known);
-      }
-      if (known.selectors.length === 0 || known.selectors.some((selector) => root.querySelector(selector) != null)) {
+      if (namesLayoutTransition(sheet.textContent ?? "")) {
         return true;
       }
     }
