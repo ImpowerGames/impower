@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
-import LayoutMotion, { namesLayoutTransition, type LayoutBox, type LayoutChanges } from "../../../../spark-dom/src/classes/LayoutMotion";
+import LayoutMotion, { namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
@@ -2124,9 +2124,11 @@ export default class UIManager extends Manager {
     return this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
   }
 
-  protected startsOf(ops: IMessage[], boxes: Map<HTMLElement, LayoutBox> | undefined): Map<HTMLElement, LayoutBox> {
-    const starts = new Map<HTMLElement, LayoutBox>();
-    const used = new Set<HTMLElement>();
+  protected startsOf(
+    ops: IMessage[],
+    boxes: Map<HTMLElement, LayoutBox> | undefined,
+  ): Map<HTMLElement, LayoutStart> {
+    const starts = new Map<HTMLElement, LayoutStart>();
     for (const op of ops) {
       const msg = op as RequestMessage;
       if (!UpdateElementMessage.type.isRequest(msg) && !CreateElementMessage.type.isRequest(msg)) {
@@ -2137,8 +2139,12 @@ export default class UIManager extends Manager {
       if (!el) {
         continue;
       }
-      if (p.attributes?.[STREAM_ORIGIN_ATTRIBUTE] != null) {
-        this._originBoxes.set(el, boxes?.get(el) ?? null);
+      if (p.attributes && Object.hasOwn(p.attributes, STREAM_ORIGIN_ATTRIBUTE)) {
+        if (p.attributes[STREAM_ORIGIN_ATTRIBUTE] == null) {
+          this._originBoxes.delete(el);
+        } else {
+          this._originBoxes.set(el, boxes?.get(el) ?? null);
+        }
       }
       const origin = p.attributes?.[STREAM_FROM_ATTRIBUTE];
       const from = origin ? this.peekElement(origin) : undefined;
@@ -2146,14 +2152,10 @@ export default class UIManager extends Manager {
         continue;
       }
       const held = this._originBoxes.get(from);
-      const start = held === undefined ? boxes?.get(from) : held;
-      used.add(from);
-      if (start) {
-        starts.set(el, start);
+      const box = held === undefined ? boxes?.get(from) : held;
+      if (box) {
+        starts.set(el, { box, origin: from });
       }
-    }
-    for (const from of used) {
-      this._originBoxes.delete(from);
     }
     return starts;
   }

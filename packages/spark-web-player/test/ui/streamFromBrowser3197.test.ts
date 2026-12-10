@@ -53,6 +53,7 @@ const phone = (options: {
   settings?: string;
   styles?: string;
   transition?: string;
+  settledOutgoing?: boolean;
   script: string;
 }) => `${CHARACTERS}
 layout phone {
@@ -90,9 +91,7 @@ style bubble {
   @hide { opacity = 0; transition-duration = 0.22s }
 }
 
-style outgoing {
-  @initial { opacity = 1; translate = 0 0 }
-}
+${options.settledOutgoing === false ? "" : "style outgoing {\n  @initial { opacity = 1; translate = 0 0 }\n}"}
 
 style draft {
   transition = opacity 0.2s
@@ -192,13 +191,67 @@ describe("in Chromium, `#from` without `layout` in the transition (I-3197)", () 
   test("the entry is at its own place at once", () => {
     const settled = send.settled.entries.find((entry) => entry.text === REPLY)!;
     expect(travelOf(send.moves, REPLY)).toBeUndefined();
+    let checked = 0;
     for (const frame of send.frames) {
       const reply = frame.entries.find((entry) => entry.text === REPLY && entry.visibility === "visible");
-      if (reply && frame.entries.some((entry) => entry.text === "maybe" && entry.visibility !== "visible")) {
+      if (reply) {
+        checked += 1;
         expect(reply.layoutMoving).toBe(false);
         expect(Math.abs(reply.top - translateY(reply.translate) - settled.top)).toBeLessThan(0.6);
       }
     }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe("in Chromium, a `#from` entry whose `@initial` is not its settled look (I-3197)", () => {
+  let page: Page;
+  let send: Across;
+
+  beforeAll(async () => {
+    page = await open(phone({ script: EXAMPLE_SCRIPT, settings: "stack = bottom", settledOutgoing: false }));
+    await call<Sample>(page, "until", REPLY);
+    send = await call<Across>(page, "across", "maybe");
+  }, 180_000);
+
+  afterAll(async () => {
+    await page?.context().close();
+  });
+
+  test("the entry fades in from its `@initial` look while it moves", () => {
+    expect(travelOf(send.moves, REPLY), "no layout move was recorded for the reply").toBeDefined();
+    const moving = send.frames.flatMap((frame) =>
+      frame.entries.filter((entry) => entry.text === REPLY && entry.visibility === "visible" && entry.layoutMoving),
+    );
+    expect(moving.length).toBeGreaterThan(1);
+    expect(moving.some((entry) => entry.opacity > 0 && entry.opacity < 1)).toBe(true);
+  });
+});
+
+describe("in Chromium, `#from` naming an element inside a scaled strip (I-3197)", () => {
+  let page: Page;
+  let send: Across;
+
+  beforeAll(async () => {
+    page = await open(
+      phone({
+        script: EXAMPLE_SCRIPT,
+        styles: "style compose {\n  scale = 0.5\n  transform-origin = top left\n}",
+      }),
+    );
+    await call<Sample>(page, "until", REPLY);
+    send = await call<Across>(page, "across", "maybe");
+  }, 180_000);
+
+  afterAll(async () => {
+    await page?.context().close();
+  });
+
+  test("the entry starts with its centre level with the draft's drawn centre", () => {
+    const draft = send.frames[0]!.marks["draft"]![0]!;
+    const travel = travelOf(send.moves, REPLY);
+    expect(travel, "no layout move was recorded for the reply").toBeDefined();
+    expect(Math.abs(centre(travel![0]!.entry) - centre(draft))).toBeLessThan(1);
   });
 });
 

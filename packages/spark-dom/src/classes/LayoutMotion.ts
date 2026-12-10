@@ -15,6 +15,11 @@ export interface LayoutBox extends LayoutPoint {
 
 export type LayoutInset = (typeof INSETS)[number];
 
+export interface LayoutStart {
+  box: LayoutBox;
+  origin: HTMLElement;
+}
+
 interface PlacePass {
   places: Map<HTMLElement, LayoutPoint>;
   aligned: Map<Element, boolean>;
@@ -564,7 +569,7 @@ export default class LayoutMotion {
     return boxes;
   }
 
-  play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutBox>): boolean {
+  play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutStart>): boolean {
     if (!boxes) {
       return false;
     }
@@ -755,7 +760,7 @@ export default class LayoutMotion {
     return targets;
   }
 
-  protected travelsOf(starts: ReadonlyMap<HTMLElement, LayoutBox> | undefined): Map<HTMLElement, Slide> {
+  protected travelsOf(starts: ReadonlyMap<HTMLElement, LayoutStart> | undefined): Map<HTMLElement, Slide> {
     const travels = new Map<HTMLElement, Slide>();
     if (!starts || starts.size === 0) {
       return travels;
@@ -763,7 +768,7 @@ export default class LayoutMotion {
     const pass = newPass();
     const resume = this.suspend();
     try {
-      for (const [el, start] of starts) {
+      for (const [el, { box: start, origin }] of starts) {
         const view = el.ownerDocument.defaultView;
         if (!view || !el.isConnected) {
           continue;
@@ -774,6 +779,7 @@ export default class LayoutMotion {
           continue;
         }
         const scale = this.scaleOf(el.parentElement, pass, view);
+        const startScale = origin.isConnected ? this.scaleOf(origin.parentElement, pass, view) : scale;
         const stack = el.parentElement ? view.getComputedStyle(el.parentElement) : undefined;
         const across =
           FLEX.test(stack?.display ?? "") && (stack?.flexDirection ?? "").startsWith("row")
@@ -783,7 +789,7 @@ export default class LayoutMotion {
           box[across.point] + (outerSize(box, across.size) * factor) / 2;
         const from = {
           ...to,
-          [across.point]: centre(start, scale[across.point]) - centre({ ...to, [across.point]: 0 }, scale[across.point]),
+          [across.point]: centre(start, startScale[across.point]) - centre({ ...to, [across.point]: 0 }, scale[across.point]),
         };
         if (!sameBox(from, to)) {
           travels.set(el, { from, to, timing });

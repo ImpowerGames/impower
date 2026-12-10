@@ -8046,45 +8046,59 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const traveling = travel ? this.composingLine() : undefined;
     if (travel && traveling) {
       this._mountedLayouts.delete(name);
-      let closed: Promise<unknown> | undefined;
-      const close = (): Promise<unknown> => {
-        if (closed) {
-          return closed;
+      let retiring: Retirement | undefined;
+      let exited: Promise<unknown> | undefined;
+      const closeNow = () => {
+        if (retiring) {
+          this._presence.delete(element);
+          this.retire(retiring);
+          return;
         }
-        if (styled) {
-          this.retireElement(element, name, this._game.module.assets?.retireLayout(name), effects);
-          closed = Promise.resolve();
-          return closed;
+        if (exited) {
+          return;
         }
-        if (effects.length) {
-          const retiring: Retirement = {
-            name,
-            held: this.heldNames(element),
-            element,
-            epoch: this._game.connection.epoch,
-            root: this._root,
-            pin: this._game.module.assets?.retireLayout(name),
-          };
-          element.remove();
-          this._retiring.add(retiring);
-          closed = this.animateElements(effects).then(() => this.retire(retiring));
-          return closed;
-        }
+        exited = Promise.resolve();
         this.flushUIBatch();
         this.destroyElement(element);
         this._game.module.assets?.releaseLayout(name);
         if (frame && !leaving) {
           this.releaseIdleScreen(entry.screen!);
         }
-        closed = Promise.resolve();
-        return closed;
+      };
+      const exit = (): Promise<unknown> => {
+        if (exited) {
+          return exited;
+        }
+        if (!styled && effects.length === 0) {
+          closeNow();
+          return exited!;
+        }
+        const retired: Retirement = {
+          name,
+          held: this.heldNames(element),
+          element,
+          epoch: this._game.connection.epoch,
+          root: this._root,
+          pin: this._game.module.assets?.retireLayout(name),
+          ...(styled && effects.length ? { holders: new Set<"presence" | "beside">(["presence", "beside"]) } : {}),
+        };
+        retiring = retired;
+        element.remove();
+        this._retiring.add(retired);
+        exited = Promise.all([
+          styled
+            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => this.retire(retired, "presence"))
+            : undefined,
+          effects.length ? this.animateElements(effects).then(() => this.retire(retired, "beside")) : undefined,
+        ]);
+        return exited;
       };
       this.own(traveling, {
         phase: "leave",
         removes: true,
-        start: () => travel.then(close),
-        finish: () => void close(),
-        settle: () => void close(),
+        start: () => travel.then(exit),
+        finish: closeNow,
+        settle: closeNow,
       });
       return;
     }
@@ -11495,9 +11509,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const line = $.composingLine();
           const carried = this.carryOver(mount, entries, signatures, line);
           if (line && carried.waits) {
-            if (arriving && !instant && $.moving()) {
-              this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)));
-            }
+            const origins =
+              arriving && !instant && $.moving()
+                ? this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)))
+                : new Set<Element>();
             this.enterAfterLeave(line, mount, (settled) => {
               const shownNow = settled ? { instant: true } : (this._presented ?? presented);
               const growing = mount.growing?.reused ? mount.growing.index : undefined;
@@ -11506,6 +11521,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 this.continueInPlace(mount, growing, shownNow, fresh);
               }
               this.render(mount, shownNow, rewriteFrom, arriving && !settled, fresh);
+              this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
             });
             return;
           }
@@ -11540,12 +11556,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (mount.bottom) {
             this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
           }
-          if (!instant && arriving && $.moving() && (entries[i]!.id === joined || i >= current)) {
-            this.travel(mount, view, entries[i]!);
-          }
+          const travels =
+            !instant && arriving && $.moving() && (entries[i]!.id === joined || i >= current) && this.travel(mount, view, entries[i]!);
           if (joins(i)) {
             this.write(mount, i, entries[i]!, { complete: true });
-            this.arriveView(view, "move");
+            this.arriveView(view, travels ? "leave" : "move");
             continue;
           }
           this.showReserved(view);
@@ -11563,7 +11578,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             atOnce ? { complete: true } : { complete: false, time },
           );
           if (!atOnce && arriving && $.moving() && $.styled("show")) {
-            this.arriveView(view);
+            this.arriveView(view, travels ? "leave" : "arrive");
           }
         }
         if (instant) {
@@ -11603,11 +11618,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             fresh && (!reveal || (reveal.time === time && reveal.lag === presented?.lag)),
           );
-          if (arriving && i >= shown && $.moving() && ((!instant && entry.id === joined) || !atOnce)) {
-            this.travel(mount, view, entry);
-          }
+          const travels =
+            arriving && i >= shown && $.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
           if (i >= shown && joins(i)) {
-            this.arriveView(view, "move");
+            this.arriveView(view, travels ? "leave" : "move");
           } else if (
             !atOnce &&
             arriving &&
@@ -11615,7 +11629,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.moving() &&
             $.styled("show")
           ) {
-            this.arriveView(view);
+            this.arriveView(view, travels ? "leave" : "arrive");
           }
         }
         const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
@@ -11793,7 +11807,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected arriveView(view: StreamEntryView, phase: "move" | "arrive" = "arrive"): void {
+      protected arriveView(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
         const roots = $.collectNodes(view.group);
         for (const root of roots) {
           $.updateElement(root, { attributes: $.presenceMark(root, true) });
@@ -11840,7 +11854,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return true;
       }
 
-      protected holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): void {
+      protected holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): Set<Element> {
         const origins = new Set(
           entries.flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry, new Set())])).filter(
             (origin): origin is Element => origin !== undefined,
@@ -11849,7 +11863,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const origin of origins) {
           $.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
         }
-        this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
+        return origins;
       }
 
       protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {

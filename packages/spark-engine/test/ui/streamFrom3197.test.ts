@@ -7,7 +7,7 @@ const FROM = "data-stream-from";
 
 const ORIGIN = "data-stream-origin";
 
-const source = (settings: string, lines: string) => `define MIA as character with
+const source = (settings: string, lines: string, styles = "") => `define MIA as character with
   name = "MIA"
 end
 
@@ -40,6 +40,8 @@ style bubble {
   @initial { opacity = 0; translate = 0 12px }
   @hide { opacity = 0; transition-duration = 0.22s }
 }
+
+${styles}
 
 stream phone {
   advance = auto
@@ -229,6 +231,154 @@ MIA: later
     expect(destroyed()).toBe(false);
     await settleHeld(h);
     expect(destroyed()).toBe(true);
+  });
+});
+
+const PHONE_HIDE = `style phone {
+  @hide { opacity = 0 }
+}`;
+
+const presenceOf = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
+  h.heldPresence().filter((message: any) =>
+    message.params.effects.some((effect: any) => effect.presence === presence && ids.includes(effect.element)),
+  );
+
+const destroyed = (h: Harness, id: string) => sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === id);
+
+const marksOn = (h: Harness, attribute: string, id: string) =>
+  sent(h).flatMap((m) =>
+    (m?.method === "ui/create" || m?.method === "ui/update") &&
+    m.params?.element === id &&
+    m.params?.attributes &&
+    Object.hasOwn(m.params.attributes, attribute)
+      ? [m.params.attributes[attribute] as string | null]
+      : [],
+  );
+
+async function pressHeld(h: Harness) {
+  await press(h, 20);
+  for (let i = 0; i < 5; i += 1) {
+    await tick(h, 0, 20);
+  }
+}
+
+describe("a `#from` entry's appearance, a close's own exit and a click (I-3197)", () => {
+  test("with no clear the entry's `@show` starts with its move rather than after it", async () => {
+    const h = await startHeld(
+      source(
+        "",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+MIA [receive]: two >
+`,
+      ),
+      "reply",
+    );
+    await pressHeld(h);
+    const arriving = rootIdsOf(h, "reply");
+    expect(marks(h, FROM).map((mark) => mark.element)).toEqual(arriving);
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(presenceOf(h, "show", arriving)).toHaveLength(1);
+  });
+
+  test("a close with a styled exit starts its `@hide` after the move, and the next line waits for it", async () => {
+    const h = await startHeld(
+      source(
+        "  clear = run",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+[[close phone]]
+MIA: later
+`,
+        PHONE_HIDE,
+      ),
+      "reply",
+    );
+    const root = ui(h)._mountedLayouts.get("phone").element.id;
+    await pressHeld(h);
+    expect(marks(h, FROM)).toHaveLength(1);
+    expect(presenceOf(h, "hide", [root])).toEqual([]);
+    h.releaseLayout();
+    await flushMicrotasks(100);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 100, 20);
+    }
+    expect(presenceOf(h, "hide", [root])).toHaveLength(1);
+    expect(destroyed(h, root)).toBe(false);
+    expect(liveWrites(h, "later")).toEqual([]);
+    await settleHeld(h);
+    expect(destroyed(h, root)).toBe(true);
+    expect(liveWrites(h, "later").length).toBeGreaterThan(0);
+  });
+
+  test("a click while the close's `@hide` plays closes the layout at once", async () => {
+    const h = await startHeld(
+      source(
+        "  clear = run",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+[[close phone]]
+MIA: later
+`,
+        PHONE_HIDE,
+      ),
+      "reply",
+    );
+    const root = ui(h)._mountedLayouts.get("phone").element.id;
+    await pressHeld(h);
+    h.releaseLayout();
+    await flushMicrotasks(100);
+    await tick(h, 0, 20);
+    expect(presenceOf(h, "hide", [root])).toHaveLength(1);
+    expect(destroyed(h, root)).toBe(false);
+    await pressHeld(h);
+    expect(destroyed(h, root)).toBe(true);
+  });
+
+  test("a click during the move before a close closes the layout at once", async () => {
+    const h = await startHeld(
+      source(
+        "  clear = run",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+[[close phone]]
+MIA: later
+`,
+        PHONE_HIDE,
+      ),
+      "reply",
+    );
+    const root = ui(h)._mountedLayouts.get("phone").element.id;
+    await pressHeld(h);
+    expect(marks(h, FROM)).toHaveLength(1);
+    expect(destroyed(h, root)).toBe(false);
+    await pressHeld(h);
+    expect(destroyed(h, root)).toBe(true);
+  });
+
+  test("a click that settles a clear while the old page leaves sends no move and lifts the draft's origin mark", async () => {
+    const h = await startHeld(
+      source(
+        "  clear = run",
+        `
+MIA [receive]: one
+SAM [send]: reply >
+MIA [receive]: two >
+`,
+      ),
+      "reply",
+    );
+    const draft = draftIds(h);
+    await pressHeld(h);
+    expect(marksOn(h, ORIGIN, draft[0]!)).toEqual([""]);
+    await pressHeld(h);
+    await settleHeld(h);
+    expect(marks(h, FROM)).toEqual([]);
+    expect(marksOn(h, ORIGIN, draft[0]!).at(-1)).toBeNull();
   });
 });
 
