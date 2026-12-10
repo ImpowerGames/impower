@@ -16,7 +16,7 @@ end
 scene start
   The train rattles on.
   MARA: Did you hear that?
-  MARA: Something is *wrong*.
+  MARA: Something is /wrong/.
   The lights flicker.
 end
 `;

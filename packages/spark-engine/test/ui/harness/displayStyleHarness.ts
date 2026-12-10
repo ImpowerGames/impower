@@ -90,12 +90,14 @@ function cellsIn(beat: Instructions, wavy: unknown, shaky: unknown) {
     for (const event of beat.text?.[target] ?? []) {
       const style = (event.style ?? {}) as Record<string, unknown>;
       const animations = String(style["animation_name"] ?? "").split(",");
+      const decorations = String(style["text-decoration-line"] ?? "").split(" ");
       const styles = [
-        style["font_weight"] === "bold" ? "bold" : "",
-        style["font_style"] === "italic" ? "italic" : "",
-        style["text_decoration"] === "underline" ? "underline" : "",
-        style["text_align"] === "center" ? "centered" : "",
-        style["white_space"] === "pre" ? "raw" : "",
+        style["text-weight"] === "700" ? "bold" : "",
+        style["text-style"] === "italic" ? "italic" : "",
+        decorations.includes("underline") ? "underline" : "",
+        decorations.includes("line-through") ? "strike" : "",
+        style["text-align"] === "center" ? "centered" : "",
+        style["white-space"] === "pre" ? "raw" : "",
         typeof wavy === "string" && animations.includes(wavy) ? "wavy" : "",
         typeof shaky === "string" && animations.includes(shaky) ? "shaky" : "",
       ].filter(Boolean);

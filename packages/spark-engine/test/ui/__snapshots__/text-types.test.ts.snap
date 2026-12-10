@@ -186,7 +186,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.125,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "u",
         },
@@ -194,7 +194,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.15,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "n",
         },
@@ -202,7 +202,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.175,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "d",
         },
@@ -210,7 +210,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.19999999999999998,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "e",
         },
@@ -218,7 +218,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.22499999999999998,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "r",
         },
@@ -226,7 +226,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.24999999999999997,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "l",
         },
@@ -234,7 +234,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.27499999999999997,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "i",
         },
@@ -242,7 +242,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.3,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "n",
         },
@@ -250,7 +250,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.325,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "e",
         },
@@ -258,7 +258,7 @@ exports[`text targets > inline color via underline / centered styling 1`] = `
           "after": 0.35000000000000003,
           "control": "show",
           "style": {
-            "text_decoration": "underline",
+            "text-decoration-line": "underline",
           },
           "text": "d",
         },

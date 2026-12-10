@@ -38,7 +38,7 @@ scene the_diner
   if heard_song_title then
     THEO:
       [[theo:happy]]
-      And that's the song. *Moonlight on the Rails.*
+      And that's the song. /Moonlight on the Rails./
   end
 
   The record's paper label reads\: LAST TRAIN, 12\:10, LINE 4.

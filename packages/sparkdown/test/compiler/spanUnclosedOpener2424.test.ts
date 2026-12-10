@@ -26,19 +26,19 @@ async function italicRuns(source: string, text: string) {
 
 describe("a styled span holding an unclosed doubled opener is read as a span (I-2424)", () => {
   test.each([
-    ["*a [[b*", "*a [[b*"],
-    ["*a ((b*", "*a ((b*"],
-    ["Go *a [[b* now", "*a [[b*"],
-    ["Go *a ((b* now", "*a ((b*"],
-    ["*a [b*", "*a [b*"],
-    ["*a [[b]]*", "*a [[b]]*"],
+    ["/a [[b/", "/a [[b/"],
+    ["/a ((b/", "/a ((b/"],
+    ["Go /a [[b/ now", "/a [[b/"],
+    ["Go /a ((b/ now", "/a ((b/"],
+    ["/a [b/", "/a [b/"],
+    ["/a [[b]]/", "/a [[b]]/"],
   ])("on a display line: `%s`", async (line, italic) => {
     expect(await italicRuns(displayScript(line), line)).toEqual({ tree: italic, vscode: italic });
   });
 
   test.each([
-    ["Go *a [[b* now", "*a [[b*"],
-    ["Go *a ((b* now", "*a ((b*"],
+    ["Go /a [[b/ now", "/a [[b/"],
+    ["Go /a ((b/ now", "/a ((b/"],
   ])("in choice text: `+ %s`", async (text, italic) => {
     expect(await italicRuns(choiceScript(text), text)).toEqual({ tree: italic, vscode: italic });
   });

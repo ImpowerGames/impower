@@ -25,8 +25,8 @@ import { SparkdownDocumentManager } from "../managers/SparkdownDocumentManager";
 import { closesByLanguage, type ClosingSettings } from "./closesByLanguage";
 
 enum EmphasisType {
-  ITALIC = "*",
-  BOLD = "**",
+  ITALIC = "/",
+  BOLD = "*",
   UNDERLINE = "_",
   CENTER = "^",
   WAVY = "~~",
@@ -51,8 +51,8 @@ export const activateAutoFormatting = (context: ExtensionContext) => {
       toggleEmphasis(EmphasisType.ITALIC),
     ),
     commands.registerCommand(
-      "sparkdown.extension.editing.toggleItalicAsterisk",
-      () => toggleEmphasis(EmphasisType.ITALIC),
+      "sparkdown.extension.editing.toggleBoldAsterisk",
+      () => toggleEmphasis(EmphasisType.BOLD),
     ),
     commands.registerCommand(
       "sparkdown.extension.editing.toggleUnderline",

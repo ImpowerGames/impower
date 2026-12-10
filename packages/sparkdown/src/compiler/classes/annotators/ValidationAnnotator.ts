@@ -28,7 +28,7 @@ import {
   TYPE_NAME_EXTRA_QUALIFIER,
 } from "../../lower/utils/lineContinuation";
 import { FIELD_COLON } from "../../lower/utils/fieldColon";
-import { readStoryTag } from "../../../display/storyTags";
+import { readStoryTag, storyTagLevel } from "../../../display/storyTags";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../lower/utils/validateAssignmentValue";
 import { luauPositionOffset, readLuauBlock, readLuauExpressionAfter, readLuauMethod, readLuauStatements } from "../../typecheck/readLuauAst";
 import { closureReadingErrors } from "../../typecheck/closureReading";
@@ -1731,7 +1731,18 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     }
     if (nodeRef.name === "TextCommand") {
       const content = this.read(nodeRef.from + 1, nodeRef.to - 1);
-      if (!readStoryTag(content).known) {
+      const tag = readStoryTag(content);
+      const problem = storyTagLevel(tag)?.problem;
+      if (problem) {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: problem,
+            severity: "warning",
+          }).range(nodeRef.from, nodeRef.to),
+        );
+        return annotations;
+      }
+      if (!tag.known) {
         const [, before, after] = /^([^:]*):(.*)$/s.exec(content) ?? [];
         const equalsForm =
           before !== undefined && readStoryTag(`${before}=${after}`).known
