@@ -407,6 +407,192 @@
               ]
             },
             {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              },
+                              "the key"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "parts",
+                          "value": {
+                            "type": "ObjectExpression",
+                            "entries": [
+                              {
+                                "key": 1,
+                                "value": {
+                                  "type": "StringExpression",
+                                  "content": [
+                                    "Pick the lock "
+                                  ]
+                                }
+                              },
+                              {
+                                "key": 2,
+                                "value": {
+                                  "type": "ObjectExpression",
+                                  "entries": [
+                                    {
+                                      "key": "tag",
+                                      "value": {
+                                        "type": "StringExpression",
+                                        "content": [
+                                          "sfx: click"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              },
+                              " "
+                            ]
+                          }
+                        },
+                        {
+                          "key": "open",
+                          "value": {
+                            "type": "NumberExpression",
+                            "value": true,
+                            "subtype": "bool"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Divert",
+                  "path": [
+                    "next"
+                  ],
+                  "isTunnel": false,
+                  "isThread": false
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": false,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "Gather",
               "name": null,
               "depth": 1

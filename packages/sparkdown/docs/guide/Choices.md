@@ -35,6 +35,10 @@ In the example above, the first option shows `Pick the lock` in the menu, and pi
 
 A label and a condition come before the cue: `* (lock) if has_pick BUNNY: Pick the lock`.
 
-The option's text starts with a cue wherever a colon followed by a space comes after a name, as on a dialogue line, so `* Note: the door is open` is an option spoken by a character named `Note`. Write `\:` to keep such a colon in the option's text: `* Note\: the door is open` shows and echoes `Note: the door is open`. A colon with no space after it, as in `* Meet at 10:30`, starts no cue. An option that starts with a bracket or an arrow starts with its bracketed text or its divert, not with a cue.
+The option's text starts with a cue wherever a colon followed by a space comes after a name, as on a dialogue line, so `* Note: the door is open` is an option spoken by a character named `Note`. Write `\:` to keep such a colon in the option's text: `* Note\: the door is open` shows and echoes `Note: the door is open`. A colon with no space after it, as in `* Meet at 10:30`, starts no cue.
+
+A cue's name holds no square brackets, `#`, `<`, `>` or braces; its only brackets are the variant's, right before the colon. So a colon inside an option's bracketed text, a tag, a text command or an interpolation never starts a cue: `* Ask about [Chapter 1: The Key] the key`, `* Pick the lock # sfx: click` and `* Pick the lock -> next # note: later` are options without a cue, as they read without this feature. An option that starts with a bracket, an arrow or a `((` sound command starts with that, not with a cue.
+
+In the editor, typing a name at the start of an option offers the characters the story knows, and picking one writes its colon and space, as at the start of a dialogue line.
 
 For how a variant changes where and how a line shows, see [Variants](./Variants.md); for the menu's buttons, see "Menus: the `choices` layout" in [Screens & Navigation](./Screens.md).

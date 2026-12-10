@@ -2152,6 +2152,46 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const choiceStartText = leftStack.find((n) => n?.name === "ChoiceStartText");
+  const choiceNode = leftStack.find((n) => n?.name === "Choice");
+  if (
+    choiceStartText &&
+    choiceNode &&
+    !getDescendent("ChoiceCue", choiceNode.node)
+  ) {
+    const written = readSpeakerBeingWritten(
+      read(choiceStartText.from, documentCursorOffset).trimStart(),
+      read(documentCursorOffset, choiceStartText.to),
+    );
+    const speakerEndsCue =
+      written && written.endsCue ? cueBeingTyped(written.name, program) : false;
+    if (written && speakerEndsCue) {
+      addSpeakerCompletions(
+        completions,
+        program,
+        document.range(
+          documentCursorOffset - written.typed.length,
+          documentCursorOffset + written.rest.length + written.tail.length,
+        ),
+        `${written.tail.trimEnd()}: `,
+      );
+      return buildCompletions();
+    }
+    if (isCursorAfterNodeText(choiceStartText)) {
+      addCharacterCompletions(
+        completions,
+        scripts,
+        document.uri,
+        choiceStartText,
+        "",
+        ": ",
+        true,
+        program,
+      );
+      return buildCompletions();
+    }
+  }
+
   if (leftStack[0]?.name === "WriteMark") {
     if (isCursorAfterNodeText(leftStack[0])) {
       addScreenElementReferenceCompletions(completions, program, ["text"], " ");

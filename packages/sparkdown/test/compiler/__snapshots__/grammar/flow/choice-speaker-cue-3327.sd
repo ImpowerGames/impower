@@ -15,5 +15,10 @@ scene start
     * Meet at 10:30
     * if true [Wait]: Hello
     * -> next : later
+    * Ask about [Chapter 1: The Key] the key
+    * Pick the lock # sfx: click
+    * Pick the lock -> next # note: later
+    * Go <b: x> now
+    * ((play chime)) BUNNY: Pick the lock
   end
 end

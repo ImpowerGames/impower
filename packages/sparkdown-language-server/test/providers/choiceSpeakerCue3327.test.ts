@@ -44,11 +44,27 @@ describe("a choice option's speaker cue in the editor (I-3327)", () => {
   test.each([
     ["a name", "BUN@1: Pick the lock"],
     ["a speaker after `as`", "MASKED MAN as r@1: Pick the lock"],
+    ["a name typed before its colon", "RA@1"],
+    ["a speaker typed after `as` before its colon", "MASKED MAN as r@1"],
   ])("completion inside %s offers what the same cue on a dialogue line offers", (_label, cue) => {
     const onChoice = characterLabels(complete(scene(`* ${cue}`), { program }).labels);
     const onDialogue = characterLabels(complete(dialogue(cue), { program }).labels);
     expect(onChoice.length).toBeGreaterThan(0);
     expect(onChoice).toEqual(onDialogue);
+  });
+
+  test("completing a name typed before its colon writes the cue's colon and space, as on a dialogue line", () => {
+    const insert = (source: string) =>
+      complete(source, { program }).items.find((item) => item.label === "RAFFLES") as any;
+    const onChoice = insert(scene("* RA@1"));
+    const onDialogue = insert(dialogue("RA@1"));
+    expect(onChoice).toBeDefined();
+    expect(onChoice.insertText ?? onChoice.textEdit?.newText).toBe(onDialogue.insertText ?? onDialogue.textEdit?.newText);
+    expect(onChoice.insertText ?? onChoice.textEdit?.newText).toBe("RAFFLES: ");
+  });
+
+  test("words typed after a choice cue offer no character", () => {
+    expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);
   });
 
   test.each([

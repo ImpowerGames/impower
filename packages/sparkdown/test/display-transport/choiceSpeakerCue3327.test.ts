@@ -70,6 +70,38 @@ function play(source: string, picks: number[] = []): Played {
   return played;
 }
 
+const DEFINES = `define bunny as character with\n  name = "BUNNY"\nend\n\n`;
+
+function diagnosticsOf(source: string, linePrefix: string) {
+  const compiler = testCompiler();
+  compiler.configure({
+    files: [
+      {
+        uri: "inmemory:///main.sd",
+        type: "script",
+        name: "main",
+        ext: "sd",
+        text: source,
+        version: 1,
+        languageId: "sparkdown",
+      },
+    ],
+  });
+  const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
+  const lines = source.split("\n");
+  return (result.program.diagnostics?.["inmemory:///main.sd"] ?? []).map((d: any) => {
+    const line = lines[d.range.start.line]!;
+    const cueAt = line.startsWith(linePrefix) ? linePrefix.length : 0;
+    return {
+      message: typeof d.message === "string" ? d.message : d.message.value,
+      severity: d.severity,
+      from: d.range.start.character - cueAt,
+      to: d.range.end.character - cueAt,
+      text: line.slice(d.range.start.character, d.range.end.character),
+    };
+  });
+}
+
 const chooseScript = (options: string[], after = "Done.") =>
   `scene start\n  choose\n${options.map((o) => `    ${o}\n`).join("")}  end\n  ${after}\n  done\nend\n`;
 
@@ -194,6 +226,37 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(shown.map((s) => s.tables)).toEqual([[{ target: "action", text: "Next." }]]);
   });
 
+  test("a colon inside a suppression bracket reads no cue", () => {
+    const { menus, shown } = play(chooseScript(["* Ask about [Chapter 1: The Key] the key"]));
+    expect(menus).toEqual([["Ask about Chapter 1: The Key"]]);
+    expect(Object.keys(shown[0]!.tables[0]!)).toEqual(["text"]);
+  });
+
+  test("a colon inside a tag reads no cue", () => {
+    const { menus, shown } = play(chooseScript(["* Pick the lock # sfx: click"]));
+    expect(menus).toEqual([["Pick the lock"]]);
+    expect(shown[0]!.tags).toEqual(["sfx: click"]);
+    expect(shown[0]!.tables[0]).not.toHaveProperty("character");
+  });
+
+  test("a colon after a divert reads no cue, and the option still diverts", () => {
+    const { menus, shown } = play(
+      `scene start\n  choose\n    * Pick the lock -> next # note: later\n  end\nend\n\nscene next\n  Next.\n  done\nend\n`,
+    );
+    expect(menus).toEqual([["Pick the lock"]]);
+    expect(shown.map((s) => s.text.trim())).toEqual(["Pick the lock Next."]);
+    for (const s of shown) {
+      for (const table of s.tables) expect(table).not.toHaveProperty("character");
+    }
+  });
+
+  test("a colon inside a text command reads no cue", () => {
+    const { menus, shown } = play(chooseScript(["* Go <b: x> now"]));
+    expect(menus).toHaveLength(1);
+    expect(menus[0]![0]).toMatch(/^Go /);
+    expect(shown[0]!.tables[0]).not.toHaveProperty("character");
+  });
+
   test("options without a cue echo as narration", () => {
     const { menus, shown } = play(
       chooseScript(["* Pick the lock", "* [Wait] Let's wait."]),
@@ -202,6 +265,34 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(menus).toEqual([["Pick the lock", "Wait"]]);
     expect(shown[0]!.text).toBe("Let's wait.\n");
     expect(Object.keys(shown[0]!.tables[0]!)).toEqual(["text"]);
+  });
+
+  test("a cue's warnings on a choice are the ones the same cue has on a dialogue line, at the same place in the cue", () => {
+    for (const cue of ["BUNNY [two words]: ", "NOBODY: ", "BUNNY (O.S.) []: "]) {
+      const onChoice = diagnosticsOf(`${DEFINES}scene start\n  choose\n    * ${cue}Pick the lock\n  end\nend\n`, "    * ");
+      const onDialogue = diagnosticsOf(`${DEFINES}scene start\n  ${cue}Pick the lock\nend\n`, "  ");
+      expect(onChoice.length).toBeGreaterThan(0);
+      expect(onChoice).toEqual(onDialogue);
+    }
+  });
+
+  test("a cue missing its colon or the space after it reads as option text, with no cue warning", () => {
+    for (const option of ["* BUNNY [send] Pick the lock", "* BUNNY [send]:Pick the lock"]) {
+      const source = `${DEFINES}scene start\n  choose\n    ${option}\n  end\nend\n`;
+      expect(diagnosticsOf(source, "    * ")).toEqual([]);
+      const { menus, shown } = play(source);
+      expect(menus).toEqual([["BUNNY send"]]);
+      expect(shown[0]!.tables[0]).not.toHaveProperty("character");
+    }
+  });
+
+  test("a cue with no text after it is an empty option", () => {
+    const messages = diagnosticsOf(`${DEFINES}scene start\n  choose\n    * BUNNY [send]: \n  end\nend\n`, "    * ").map(
+      (d) => d.message,
+    );
+    expect(messages).toEqual([
+      "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
+    ]);
   });
 
   test("a label and a condition come before the cue", () => {

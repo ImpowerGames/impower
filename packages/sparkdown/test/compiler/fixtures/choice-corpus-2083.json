@@ -1414,19 +1414,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * - ] : :_u_  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    ":<u=1>u</u>"
+    "- ] : :<u=1>u</u>"
    ],
    "runs": [
     {
-     "out": ":<u=1>u</u>\nBody.\n",
+     "out": "- ] : :<u=1>u</u>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
-   "diags": [
-    "2@4:6-4:9 {\"value\":\"Cannot find character named `- ]`\",\"kind\":\"markdown\"}"
-   ],
-   "scopes": "f3b21086"
+   "diags": [],
+   "scopes": "fb9e58b6"
   },
   {
    "id": "plain-choice-85",
@@ -1619,17 +1617,21 @@
   {
    "id": "plain-choice-97",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + <>[[x]] \\[ :  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Body.\n|BEAT|",
-   "choices": [],
-   "runs": [],
+   "first": "",
+   "choices": [
+    "<>[x"
+   ],
+   "runs": [
+    {
+     "out": "<>] [ :\nBody.\n",
+     "errs": []
+    }
+   ],
    "rt": [],
    "diags": [
-    "2@4:10-4:11 {\"value\":\"Cannot find image named `x`\",\"kind\":\"markdown\"}",
-    "2@4:4-4:20 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}",
-    "2@4:6-4:16 {\"value\":\"Cannot find character named `<>[[x]] \\\\[`\",\"kind\":\"markdown\"}",
     "2@4:6-4:8 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
-   "scopes": "ebc257a7"
+   "scopes": "fca554a8"
   },
   {
    "id": "plain-choice-98",
@@ -4597,19 +4599,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x <-: a \\] [\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "a ] ["
+    "<<s>: a ] [</s>"
    ],
    "runs": [
     {
-     "out": "a ] [\nBody.\n",
+     "out": "<<s>: a ] [</s>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
-   "diags": [
-    "2@4:11-4:13 {\"value\":\"Cannot find character named `<-`\",\"kind\":\"markdown\"}"
-   ],
-   "scopes": "461fa3c2"
+   "diags": [],
+   "scopes": "367f48d9"
   },
   {
    "id": "plain-choice-277",
@@ -4883,14 +4883,19 @@
   {
    "id": "plain-choice-296",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) | -> next #tag : ->->\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Next.\n|BEAT|",
-   "choices": [],
-   "runs": [],
-   "rt": [],
-   "diags": [
-    "2@4:12-4:26 {\"value\":\"Cannot find character named `| -> next #tag`\",\"kind\":\"markdown\"}"
+   "first": "",
+   "choices": [
+    "|"
    ],
-   "scopes": "6c72684f"
+   "runs": [
+    {
+     "out": "| Next.\n",
+     "errs": []
+    }
+   ],
+   "rt": [],
+   "diags": [],
+   "scopes": "1feb664b"
   },
   {
    "id": "plain-choice-297",
@@ -8909,19 +8914,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) =[a] : [\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "["
+    "=a"
    ],
    "runs": [
     {
-     "out": "[\nBody.\n",
+     "out": "= : [\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
-   "diags": [
-    "2@4:12-4:16 {\"value\":\"Cannot find character named `=[a]`\",\"kind\":\"markdown\"}"
-   ],
-   "scopes": "6a22fe83"
+   "diags": [],
+   "scopes": "204529bf"
   },
   {
    "id": "plain-choice-546",
@@ -11120,17 +11123,21 @@
    "id": "plain-choice-1052",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  (->-> : [] - \\[\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "D",
-   "first": "- [",
-   "choices": [],
-   "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+   "first": "",
+   "choices": [
+    "("
    ],
-   "diags": [
-    "2@4:4-4:22 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
-    "2@4:7-4:12 {\"value\":\"Cannot find character named `(->->`\",\"kind\":\"markdown\"}"
+   "runs": [
+    {
+     "out": "(",
+     "errs": [
+      "RUNTIME ERROR: 'main' line 5: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
+     ]
+    }
    ],
-   "scopes": "edbfc566"
+   "rt": [],
+   "diags": [],
+   "scopes": "841775fa"
   },
   {
    "id": "plain-choice-1065",

@@ -11,6 +11,11 @@ scene start
     * Note\: the door is open
     * Meet at 10:30
     * Go -> next
+    * Ask about [Chapter 1: The Key] the key
+    * Pick the lock # sfx: click
+    * Pick the lock -> next # note: later
+    * Go <b: x> now
+    + Go <b: \> *x*> now
   end
 end
 
