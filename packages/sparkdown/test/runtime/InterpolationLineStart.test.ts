@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, storyBeats } from "../program/programHarness";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { recordedScript, storyBeats } from "../program/programHarness";
 
 const script = (lines: string[]) =>
   [
@@ -11,13 +11,11 @@ const script = (lines: string[]) =>
     "",
   ].join("\n");
 
-const beats = (lines: string[]) => {
-  const { program } = compileScript(script(lines));
-  return storyBeats(new ProgramStory(program.chunks!)).beats.map((b) => [
+const beats = (lines: string[], context: RecordingContext) =>
+  storyBeats(recordedScript(script(lines), context)).beats.map((b) => [
     b.text,
     b.tags,
   ]);
-};
 
 describe("a display line that starts with an interpolation", () => {
   const cases: [string, [string, string[]][]][] = [
@@ -29,8 +27,8 @@ describe("a display line that starts with an interpolation", () => {
     ["{x}", [["Hi\n", []]]],
   ];
   for (const [line, expected] of cases) {
-    test(`is one beat with its own tags: ${line}`, () => {
-      expect(beats([line])).toEqual([...expected, ["After.\n", []]]);
+    test(`is one beat with its own tags: ${line}`, (context) => {
+      expect(beats([line], context)).toEqual([...expected, ["After.\n", []]]);
     });
   }
 });
@@ -48,9 +46,9 @@ describe("a line that starts with an interpolation shows as plain text would", (
     ["  {x} there # t"],
   ];
   for (const lines of cases) {
-    test(JSON.stringify(lines), () => {
+    test(JSON.stringify(lines), (context) => {
       const plain = lines.map((line) => line.replace(/\{x\}/g, "Hi"));
-      expect(beats(lines)).toEqual(beats(plain));
+      expect(beats(lines, context)).toEqual(beats(plain, context));
     });
   }
 });

@@ -1,0 +1,19 @@
+function maker(a)
+  return function(b)
+    return a .. b
+  end
+end
+
+function f()
+  local x = maker
+    "A"
+    "B"
+  local y = (maker)
+    "C"
+    "D"
+  return x .. y
+end
+
+scene start
+  {f()}
+end

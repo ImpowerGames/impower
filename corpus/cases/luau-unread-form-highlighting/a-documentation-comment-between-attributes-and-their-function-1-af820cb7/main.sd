@@ -1,0 +1,5 @@
+@native --- doc ending with end
+function f(x) return x end
+scene start
+  Value {f(5)}.
+end

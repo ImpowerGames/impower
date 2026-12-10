@@ -1,0 +1,13 @@
+store trail = ""
+
+scene start
+  if false then
+    run helper
+  elseif true then
+    run helper
+    run helper
+  else
+    run helper
+  end
+  Trail {trail}.
+end

@@ -201,7 +201,7 @@ Every list in a record is in the order the operation returned it, and is compare
 
 An address names an instruction of one compiled program, so its number changes whenever the compiler lays a program out differently. A record therefore writes an address as a position: the place in the source where the instruction's range begins, as the program's line rows give it.
 
-A position is the text `<file>:<line>:<column>`. `<file>` is the path of the project file, which follows the path rule of [A case](#a-case), `<line>` and `<column>` are counted from 1, and the column counts UTF-16 code units. An instruction whose line row gives no range takes column 1 of its statement's line. The address `TOP_LEVEL_START` (-1), which a menu's `site` holds when the story has executed nothing since it was placed, is written `start`. Only a menu's `site` may hold `start`; every other position names a project file.
+A position is the text `<file>:<line>:<column>`. `<file>` is the path of the project file, which follows the path rule of [A case](#a-case), `<line>` and `<column>` are counted from 1, and the column counts UTF-16 code units. An instruction whose line row gives no range takes column 1 of its statement's line. An instruction of a file that a `run` line loads is placed in that file at its own line; one of the function the compiler wraps the file in, before or after the file's text, takes column 1 of the file's first or last line. The address `TOP_LEVEL_START` (-1), which a menu's `site` holds when the story has executed nothing since it was placed, is written `start`. Only a menu's `site` may hold `start`; every other position names a project file.
 
 A runner turns each address the VM returns into its position before it compares. `program.positions.json` is one object: each key is an address in decimal, and each value is that address's position. Its keys are, for every chunk of the program, the address of each of its instructions (each even word offset below the length of its code) and, for a chunk with no code, the address of offset 0, which is where a story rests after a statement whose last instruction ends a beat. It has no key for `TOP_LEVEL_START`, which a runner writes `start` itself. After a `setProgram` step the addresses are those of the new program, which `update-<n>.positions.json` gives.
 
@@ -239,7 +239,7 @@ A case is listed at most once, and only a case the corpus holds is listed. Every
 
 ## Recording a case
 
-Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`; a test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
+Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`. A program or compiler test does the same through the runtime harness's `makeRuntimeStoryFromSource` or through `recordedScript(source, context)` in `packages/sparkdown/test/program/programHarness.ts`, whose source is a string or a map from file URI to text. A test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
 
 ```sh
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
@@ -262,23 +262,27 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 ## Tests with no case
 
-The tests of a covered folder, `packages/sparkdown/test/runtime/`, each have a case or a line in `unrecorded.jsonl`, and never both. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
+The covered folders are of two kinds. In `packages/sparkdown/test/runtime/` and `packages/sparkdown/test/inkjs-utils/` every test has a case or a line in `unrecorded.jsonl`, and never both. In `packages/sparkdown/test/program/`, `packages/sparkdown/test/compiler/` and the test files directly under `packages/sparkdown/test/`, a test that plays no story is a check of the compiler and needs neither; a test that plays one has a case or a line. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
 
-- a test that passed played no story through the recording harness, or played one that cannot be recorded, and has no line;
+- a test that passed played a story that cannot be recorded, or, in `runtime/` or `inkjs-utils/`, played no story through the recording harness, and has no line;
 - a test that passed and records its stories has more or fewer cases recorded from it than the stories it played; the cases are counted by the test their `recordedFrom` names, whatever names they took, so a run of some of a file's tests, or one in which another test failed, judges each test the same way;
 - a test that is recorded also has a line;
 - a line names a test the file does not hold;
-- a case recorded from the file names a test the file does not hold, or a test that passed and records no case now.
+- a case recorded from the file names a test the file does not hold, or a test that passed and records no case now;
+- a program or compiler test file plays stories outside the recording harness and `unrecorded.jsonl` lists neither the whole file nor any of its tests;
+- a line lists the whole of a file beside lines for its tests, or a file whose tests record stories, or a file that plays nothing outside the recording harness, or a file in `runtime/` or `inkjs-utils/`.
 
-A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case, so when it passes it needs a line. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. Through its shared recording the harness records the story-layer stories made in a covered folder, and a covered test that records a story of another layer passes its own `CaseRecorder`. Outside the covered folders, the shared recording records every story made in a recording run, as `packages/sparkdown/test/memory/memoryRecordingHarness.ts`'s stories are. The runtime tests' own harness records only from the runtime folder, so the packed-program runs of `packages/sparkdown/test/program/packedRuntimeFixtures.*.test.ts`, which play those tests again, record nothing. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
+A program or compiler test file plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/vm/`, `src/runtime/`, `src/program/storyVm/`, the story, save, snapshot and state modules of `src/program/`, and the route planner of `src/compiler/utils/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. An import counts whether it is a static import, a dynamic `import()` or a re-export. `packages/sparkdown/test/corpus/outsidePlays.ts` lists the modules and harnesses, and reads a file's imports with the TypeScript parser.
 
-Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test:
+A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case: when it passes, each story it played is unrecordable and the test needs a line. In `program/`, `compiler/` and the top-level test files, such a test that plays no story needs none. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. Through its shared recording the harness records the story-layer stories made in a covered folder, and a covered test that records a story of another layer passes its own `CaseRecorder`. Outside the covered folders, the shared recording records every story made in a recording run, as `packages/sparkdown/test/memory/memoryRecordingHarness.ts`'s stories are. The runtime tests' own harness records in every covered folder except in the packed-program runs of `packages/sparkdown/test/program/packedRuntimeFixtures.*.test.ts`, which play the runtime tests again and record nothing. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
+
+Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test or the same whole file:
 
 | Field | Holds |
 | --- | --- |
 | `file` | the test file's path in the repository |
-| `test` | the test's full name: its suites' titles and its own, joined by ` > ` |
-| `reason` | what keeps the test from a case: the VM internals it reads, or what the format cannot carry |
+| `test` | the test's full name: its suites' titles and its own, joined by ` > `; a line without it lists every test of a program or compiler test file |
+| `reason` | what keeps the test from a case: the VM internals it reads, what the format cannot carry, or that it checks the compiler |
 | `fate` | what becomes of the test |
 
 ## Cases of the Luau layer
@@ -300,6 +304,7 @@ A Luau-layer story that is not such a snippet is written as recorded, like a sto
 What the TypeScript tools do not prove:
 
 - The harness ties a step to the test vitest is running when the step runs. Work left running by an earlier test that plays a story while that story's own test runs counts as the story's test.
+- The hook finds the stories a program or compiler test plays outside the recording harness by the file's imports, not per test. Once a file has a line for one of its tests, another test of that file that plays outside the harness has no line and is not detected.
 - The link checks look at each folder when a reader or the harness reaches it. A link another process puts in place of a folder during a read or a write is not detected.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.

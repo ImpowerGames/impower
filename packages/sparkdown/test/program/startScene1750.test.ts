@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import { errorsOf, programCompiler, storyRun } from "./programHarness";
+import { errorsOf, programCompiler, recordedScript, storyRun, type RecordingContext } from "./programHarness";
 
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -22,21 +22,31 @@ const quiet = <T>(run: () => T): T => {
 
 const lines = (...text: string[]) => [...text, ""].join("\n");
 
-const storyOf = (texts: Record<string, string>): ProgramStory => {
+const compiledRoot = (texts: Record<string, string>) => {
   const { program } = quiet(() => programCompiler(texts).compile(MAIN));
   expect(errorsOf(program)).toEqual([]);
-  return new ProgramStory(program.chunks!);
+  return program.chunks!;
 };
 
-const beatsOf = (story: ProgramStory, from?: string) => {
+const programStoryOf = (texts: Record<string, string>): ProgramStory => new ProgramStory(compiledRoot(texts));
+
+const storyOf = (context: RecordingContext, texts: Record<string, string>) => {
+  compiledRoot(texts);
+  return recordedScript(
+    Object.fromEntries(Object.entries(texts).map(([uri, text]) => [`inmemory:///${uri.slice(ROOT.length)}`, text])),
+    context,
+  );
+};
+
+const beatsOf = (story: Parameters<typeof storyRun>[0], from?: string) => {
   const run = quiet(() => storyRun(story, [], { from }));
   expect(run.errors).toEqual([]);
   return run.beats.map((beat) => beat.text);
 };
 
 describe("the start of the story", () => {
-  it("begins in a start scene another script declares, not at main's first scene", () => {
-    const story = storyOf({
+  it("begins in a start scene another script declares, not at main's first scene", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines("scene forest", "  The forest.", "end"),
       [OTHER]: lines("scene start", "  The gate.", "  -> forest", "end"),
     });
@@ -51,18 +61,18 @@ describe("the start of the story", () => {
     ),
   };
 
-  it("counts start as entered when the story starts there", () => {
-    expect(beatsOf(storyOf(counted))).toEqual(["Visits 1, turns 0.\n"]);
+  it("counts start as entered when the story starts there", (context) => {
+    expect(beatsOf(storyOf(context, counted))).toEqual(["Visits 1, turns 0.\n"]);
   });
 
-  it("counts start once when a reset is followed by a jump into it", () => {
-    const story = storyOf(counted);
+  it("counts start once when a reset is followed by a jump into it", (context) => {
+    const story = storyOf(context, counted);
     story.ResetState();
     expect(beatsOf(story, "start")).toEqual(["Visits 1, turns 0.\n"]);
   });
 
-  it("does not enter the first branch of a start scene that opens with one", () => {
-    const story = storyOf({
+  it("does not enter the first branch of a start scene that opens with one", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines(
         "scene start",
         "  branch opening",
@@ -74,8 +84,8 @@ describe("the start of the story", () => {
     expect(beatsOf(story)).toEqual([]);
   });
 
-  it("gives start's locals the scene's scope", () => {
-    const story = storyOf({
+  it("gives start's locals the scene's scope", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines(
         "scene start",
         "  local n = 2",
@@ -102,19 +112,19 @@ describe("the start of the story", () => {
     ),
   };
 
-  it("still enters start after a save of the state before its first step", () => {
-    const plain = storyOf(counted);
-    quiet(() => plain.toSave());
+  it("still enters start after a save of the state before its first step", (context) => {
+    const plain = storyOf(context, counted);
+    quiet(() => plain.state.toJson());
     expect(beatsOf(plain)).toEqual(["Visits 1, turns 0.\n"]);
-    const story = storyOf(branchFirst);
-    quiet(() => story.toSave());
+    const story = storyOf(context, branchFirst);
+    quiet(() => story.state.toJson());
     expect(beatsOf(story)).toEqual(["The opening, 1.\n"]);
   });
 
   it("enters start from a load of a save of the state before its first step", () => {
     for (const texts of [counted, branchFirst]) {
-      const save = quiet(() => storyOf(texts).toSave());
-      const story = storyOf(texts);
+      const save = quiet(() => programStoryOf(texts).toSave());
+      const story = programStoryOf(texts);
       quiet(() => story.loadSave(save));
       expect(beatsOf(story)).toEqual(
         texts === counted ? ["Visits 1, turns 0.\n"] : ["The opening, 1.\n"],
@@ -122,16 +132,16 @@ describe("the start of the story", () => {
     }
   });
 
-  it("still enters start after the host evaluates a function before its first step", () => {
-    const story = storyOf(branchFirst);
+  it("still enters start after the host evaluates a function before its first step", (context) => {
+    const story = storyOf(context, branchFirst);
     expect(quiet(() => story.EvaluateFunction("helper"))).toBe(7);
     expect(beatsOf(story)).toEqual(["The opening, 1.\n"]);
   });
 });
 
 describe("a top-level declaration after a scene", () => {
-  it("writes a member function with the declarations, not in the scene above it", () => {
-    const story = storyOf({
+  it("writes a member function with the declarations, not in the scene above it", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines(
         "store api = {}",
         "scene unused",
@@ -146,8 +156,8 @@ describe("a top-level declaration after a scene", () => {
     expect(beatsOf(story)).toEqual(["Answer 3.\n"]);
   });
 
-  it("writes another script's member function after a scene with the declarations", () => {
-    const story = storyOf({
+  it("writes another script's member function after a scene with the declarations", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines("store api = {}", "scene start", "  Answer {api.f()}.", "end"),
       [OTHER]: lines("scene unused", "  Unused.", "end", "function api.f() return 3 end"),
     });
@@ -156,8 +166,8 @@ describe("a top-level declaration after a scene", () => {
 });
 
 describe("a const function at the top level of a Luau file a top-level run loads", () => {
-  it("reads the file's locals", () => {
-    const story = storyOf({
+  it("reads the file's locals", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines('run "helpers"', "scene start", "  Result {result}.", "end"),
       [HELPERS]: lines("local n = 7", "const function f() return n end", "result = f()"),
     });
@@ -185,20 +195,20 @@ describe("a top-level run", () => {
     ),
   };
 
-  it("runs its file once, after the script's stores and before start's first line", () => {
-    const story = storyOf(project);
+  it("runs its file once, after the script's stores and before start's first line", (context) => {
+    const story = storyOf(context, project);
     expect(beatsOf(story)).toEqual(["Loaded 1 with 11.\n", "Hi from the forest.\n"]);
   });
 
-  it("runs its file once again for each fresh start of the story", () => {
-    const story = storyOf(project);
+  it("runs its file once again for each fresh start of the story", (context) => {
+    const story = storyOf(context, project);
     beatsOf(story);
     story.ResetState();
     expect(beatsOf(story)).toEqual(["Loaded 1 with 11.\n", "Hi from the forest.\n"]);
   });
 
-  it("gives a route into another scene the file's globals", () => {
-    const story = storyOf(project);
+  it("gives a route into another scene the file's globals", (context) => {
+    const story = storyOf(context, project);
     expect(beatsOf(story, "forest")).toEqual(["Hi from the forest.\n"]);
   });
 
@@ -252,8 +262,8 @@ describe("a top-level run", () => {
     expect(handled[0]).toContain("does not join it");
   });
 
-  it("runs a run inside a scene where its line stands", () => {
-    const story = storyOf({
+  it("runs a run inside a scene where its line stands", (context) => {
+    const story = storyOf(context, {
       [MAIN]: lines(
         "store n = 0",
         "scene start",

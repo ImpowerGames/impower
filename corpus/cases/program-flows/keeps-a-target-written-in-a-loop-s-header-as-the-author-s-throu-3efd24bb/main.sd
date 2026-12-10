@@ -1,0 +1,16 @@
+scene start
+  -> A
+end
+scene A
+  label top
+  while READ_COUNT(-> top) > 0 do
+    Entered.
+    break
+  end
+  & n = 0
+  repeat
+    & n = n + 1
+  until READ_COUNT(-> top) < n
+  Left {n}.
+  done
+end

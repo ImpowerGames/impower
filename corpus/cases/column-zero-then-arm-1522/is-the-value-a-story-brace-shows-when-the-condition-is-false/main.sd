@@ -1,0 +1,6 @@
+store c = false
+scene start
+  Hello {if c then
+"a"
+else "b"} there.
+end

@@ -1,0 +1,7 @@
+function X()
+  a = 1 !
+  b = 2
+end
+
+scene start
+end

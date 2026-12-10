@@ -1,0 +1,10 @@
+store visits = 0
+scene start
+  visits += 1
+  if visits > 0 then
+    HERO: Visit {visits}.
+  end
+  for i = 1, 2 do
+    Step {i}.
+  end
+end

@@ -1,0 +1,6 @@
+layout main {
+  button @click={ export local x = 1 }
+}
+
+scene start
+end

@@ -1,0 +1,10 @@
+store trail = ""
+
+scene start
+  choose
+    + Pick
+  then
+    run helper
+  end
+  Trail {trail}.
+end

@@ -1,0 +1,14 @@
+store foo = 9
+scene start
+  choose
+    + [A]
+      local foo = 3
+    + [B]
+      B.
+  end
+  -> b
+  branch b
+    local f = function() return foo end
+    Got {foo} {f()}.
+  end
+end

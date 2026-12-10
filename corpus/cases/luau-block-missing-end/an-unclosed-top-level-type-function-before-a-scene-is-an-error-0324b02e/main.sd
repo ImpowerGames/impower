@@ -1,0 +1,6 @@
+type function F(t)
+  return t
+
+scene main
+  Hi.
+end

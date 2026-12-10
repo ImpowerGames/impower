@@ -1,0 +1,9 @@
+scene start
+  if true then
+    local x = 7
+    -> here
+    label here
+    Value {x}.
+  end
+  done
+end

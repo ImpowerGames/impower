@@ -1,0 +1,10 @@
+function f()
+  queue -- note
+    | print(1)
+    | print(2)
+  end
+  return 3
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-call-1054",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionCall1054.test.ts",
+    "test": "a choice's own condition may call a function (I-1054) > if t:open(#[====[) ] ]====] - 3) / if t:open(--[====[) ] ]====] 2)"
+  }
+}

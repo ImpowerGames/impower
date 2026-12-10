@@ -1,0 +1,18 @@
+scene start
+  choose
+    * Outer one
+      Inside one.
+      choose
+        * Inner A
+          Took inner A.
+        * Inner B
+      then
+        Inner then.
+      end
+      Back in outer one.
+    * Outer two
+  then
+    Outer then.
+  end
+  done
+end

@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "a call through a closure, a method or a table's `__call` handler > that is variadic, in a local, gives its `...` the first value of an earlier argument that returns two"
+  }
+}

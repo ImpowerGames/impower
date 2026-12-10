@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & for i = 1, 2 do if i == 2 then total += 10 end end
+  after
+end

@@ -1,0 +1,8 @@
+{
+  "area": "run-in-block-body-1440",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/runInBlockBody1440.test.ts",
+    "test": "a run line inside a block body of a scene > runs the file in the taken branch of an if, elseif and else, and not in a skipped one"
+  }
+}

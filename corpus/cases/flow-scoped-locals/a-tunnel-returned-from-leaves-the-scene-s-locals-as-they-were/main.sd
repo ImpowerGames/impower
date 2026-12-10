@@ -1,0 +1,11 @@
+scene start
+  local a = 1
+  -> T ->
+  After {a}.
+end
+scene T
+  Before {tostring(a)}.
+  local a = 2
+  In T {a}.
+  ->->
+end

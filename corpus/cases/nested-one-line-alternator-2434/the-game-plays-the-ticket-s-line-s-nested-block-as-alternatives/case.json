@@ -1,0 +1,8 @@
+{
+  "area": "nested-one-line-alternator-2434",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/nestedOneLineAlternator2434.test.ts",
+    "test": "a one-line alternator block inside an arm of another one-line block > the game plays the ticket's line's nested block as alternatives"
+  }
+}

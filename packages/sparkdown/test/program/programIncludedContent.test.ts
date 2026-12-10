@@ -10,10 +10,12 @@ import { blockCount, chunkId } from "../../src/program/ProgramChunk";
 import {
   describeRoot,
   programCompiler,
+  recordedScript,
   rootChunks,
   scriptFiles,
   storyBeats,
   storyRun,
+  type RecordingContext,
 } from "./programHarness";
 
 const MAIN = "file://proj/main.sd";
@@ -66,13 +68,17 @@ const rootOf = (texts: Record<string, string>, luau: Record<string, string> = {}
   return program.chunks!;
 };
 
+const inMemory = (files: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(files).map(([uri, text]) => [uri.replace("file://proj/", "inmemory:///"), text]));
+
 const shows = (
+  context: RecordingContext,
   texts: Record<string, string>,
   picks: number[] = [],
   luau: Record<string, string> = {},
 ) => {
-  const root = rootOf(texts, luau);
-  const actual = quiet(() => storyRun(new ProgramStory(root), picks));
+  rootOf(texts, luau);
+  const actual = quiet(() => storyRun(recordedScript(inMemory({ ...texts, ...luau }), context), picks));
   return {
     beats: actual.beats.map((beat) => beat.text),
     menus: actual.menus.map((menu) => menu.choices.map((choice) => choice.text)),
@@ -94,7 +100,7 @@ const reported = (program: SparkProgram): [string, number, string][] =>
     .sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x - y));
 
 describe("a script other than main", () => {
-  it("is part of the program with no include line: its store and its scene are main's to use, and its top-level content is reported and dropped", () => {
+  it("is part of the program with no include line: its store and its scene are main's to use, and its top-level content is reported and dropped", (context) => {
     const texts = {
       [MAIN]: lines("scene start", "  This is the main file", "  -> knot", "end"),
       [FIRST]: lines("This is include 1."),
@@ -117,14 +123,15 @@ describe("a script other than main", () => {
     const root = program.chunks!;
     expect(root.flowNamed(includedFlowName(FIRST))).toBeUndefined();
     expect(root.flowNamed(includedFlowName(INNER))).toBeUndefined();
-    const shown = shows(texts);
+    const shown = shows(context, texts);
     expect(shown.errors).toEqual([]);
     expect(shown.beats).toEqual(["This is the main file\n", "From the knot, 5.\n"]);
   });
 
-  it("runs a top-level `run` statement's Luau file with the declarations, before the story's first line", () => {
+  it("runs a top-level `run` statement's Luau file with the declarations, before the story's first line", (context) => {
     expect(
       shows(
+        context,
         { [MAIN]: lines("store counter = 0", "run start", "", "scene start", "  Main {counter}.", "end") },
         [],
         { "file://proj/start.luau": "counter = 7\n" },
@@ -132,7 +139,7 @@ describe("a script other than main", () => {
     ).toEqual(["Main 7.\n"]);
   });
 
-  it("has no `$include:` flow of its own, and a top-level `run` statement is a declaration chunk of main, on the run line", () => {
+  it("has no `$include:` flow of its own, and a top-level `run` statement is a declaration chunk of main, on the run line", (context) => {
     const texts = {
       [MAIN]: lines("store counter = 0", "run start", "", "scene start", "  Main {counter}.", "  -> S", "end"),
       [FIRST]: lines(
@@ -177,10 +184,10 @@ describe("a script other than main", () => {
       { uri: MAIN, startLine: 5 },
       { uri: MAIN, startLine: 6 },
     ]);
-    expect(shows(texts, [], luau).beats).toEqual(["Main 7.\n", "In S 8.\n", "More.\n"]);
+    expect(shows(context, texts, [], luau).beats).toEqual(["Main 7.\n", "In S 8.\n", "More.\n"]);
   });
 
-  it("has no `$include:` flow for its member functions' writes, which run before the story's first line", () => {
+  it("has no `$include:` flow for its member functions' writes, which run before the story's first line", (context) => {
     const texts = {
       [MAIN]: lines("scene start", "  Main {api.twice(3)}.", "end"),
       [FIRST]: lines("store api = {}", "", "function api.twice(n)", "  return n * 2", "end"),
@@ -191,10 +198,10 @@ describe("a script other than main", () => {
       .map((row) => [root.table.symbols[row.flow]!, row.uri] as const)
       .filter(([name]) => name.startsWith("$include:"));
     expect(included).toEqual([]);
-    expect(shows(texts).beats).toEqual(["Main 6.\n"]);
+    expect(shows(context, texts).beats).toEqual(["Main 6.\n"]);
   });
 
-  it("emits no `$include:` flow for any script of a project, and declares main's globals, then each script's in path order, then the scripts' writes", () => {
+  it("emits no `$include:` flow for any script of a project, and declares main's globals, then each script's in path order, then the scripts' writes", (context) => {
     const texts = {
       [MAIN]: lines(
         "store total = 2",
@@ -253,7 +260,7 @@ describe("a script other than main", () => {
       { uri: MAIN, startLine: 5 },
       { uri: MAIN, startLine: 6 },
     ]);
-    expect(shows(texts, [], luau)).toEqual({
+    expect(shows(context, texts, [], luau)).toEqual({
       beats: ["Main 6 11.\n", "In S 20.\n"],
       menus: [],
       errors: [],

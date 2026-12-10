@@ -1,0 +1,4 @@
+scene start
+  repeat
+    This is repeated story text.
+end

@@ -1,0 +1,4 @@
+scene start
+  Value {inspect()}.
+end
+function inspect() const T = {}; function T.x() return 3 end; return T.x() end

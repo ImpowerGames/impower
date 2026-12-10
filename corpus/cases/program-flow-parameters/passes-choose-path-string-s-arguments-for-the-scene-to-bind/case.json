@@ -1,0 +1,8 @@
+{
+  "area": "program-flow-parameters",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFlowParameters.test.ts",
+    "test": "a host entering a scene that takes parameters > passes ChoosePathString's arguments for the scene to bind"
+  }
+}

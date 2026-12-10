@@ -1,0 +1,20 @@
+scene start
+  Start.
+  -> back ->
+  Returned {back}.
+  -> A ->
+  Never shown.
+  done
+end
+scene back
+  In back.
+  ->->
+end
+scene A
+  In A.
+  ->-> B
+end
+scene B
+  In B {A} {B}.
+  done
+end

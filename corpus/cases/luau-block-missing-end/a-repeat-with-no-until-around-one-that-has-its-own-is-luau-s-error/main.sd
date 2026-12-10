@@ -1,0 +1,12 @@
+function f()
+  repeat
+    repeat
+      local a = 1
+    until true
+  local b = 2
+end
+
+scene start
+  Hello there.
+  done
+end

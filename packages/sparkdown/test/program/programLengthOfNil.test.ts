@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, storyRun } from "./programHarness";
+import { recordedScript, storyRun, type RecordingContext } from "./programHarness";
 
-const run = (text: string) => {
-  const { program } = compileScript(
+const run = (context: RecordingContext, text: string) => {
+  const story = recordedScript(
     `scene start\n${text
       .split("\n")
       .map((line) => (line ? `  ${line}` : line))
       .join("\n")}end\n`,
+    context,
   );
-  const story = new ProgramStory(program.chunks!);
   return storyRun(story);
 };
 
@@ -22,10 +21,10 @@ const LENGTH_OF_NIL: Record<string, string> = {
 
 describe("the length operator on nil", () => {
   for (const [name, text] of Object.entries(LENGTH_OF_NIL)) {
-    it(`raises Luau's runtime error ${name}`, () => {
+    it(`raises Luau's runtime error ${name}`, (context) => {
       let result: ReturnType<typeof run> | undefined;
       expect(() => {
-        result = run(text);
+        result = run(context, text);
       }).not.toThrow();
       expect(result!.errors).toHaveLength(1);
       expect(result!.errors[0]).toContain(
@@ -35,9 +34,9 @@ describe("the length operator on nil", () => {
   }
 });
 
-it("is reported with the line prefix a binary operator on nil gets", () => {
-  const length = run("Before.\n& local n = #x\n").errors;
-  const binary = run("Before.\n& local n = x + 1\n").errors;
+it("is reported with the line prefix a binary operator on nil gets", (context) => {
+  const length = run(context, "Before.\n& local n = #x\n").errors;
+  const binary = run(context, "Before.\n& local n = x + 1\n").errors;
   expect(binary).toHaveLength(1);
   const prefix = binary[0]!.slice(0, binary[0]!.indexOf("attempt to"));
   expect(prefix).not.toBe("");
@@ -45,10 +44,10 @@ it("is reported with the line prefix a binary operator on nil gets", () => {
 });
 
 describe("the other unary operators on nil", () => {
-  it("unary minus raises Luau's arithmetic error", () => {
+  it("unary minus raises Luau's arithmetic error", (context) => {
     let result: ReturnType<typeof run> | undefined;
     expect(() => {
-      result = run("& local n = -x\nAfter.\n");
+      result = run(context, "& local n = -x\nAfter.\n");
     }).not.toThrow();
     expect(result!.errors).toHaveLength(1);
     expect(result!.errors[0]).toContain(
@@ -56,8 +55,8 @@ describe("the other unary operators on nil", () => {
     );
   });
 
-  it("not nil is true", () => {
-    const result = run("& local t = nil\n{not t}\n");
+  it("not nil is true", (context) => {
+    const result = run(context, "& local t = nil\n{not t}\n");
     expect(result.errors).toEqual([]);
     expect(result.beats.map((b) => JSON.stringify(b))).toEqual([
       expect.stringContaining("true"),

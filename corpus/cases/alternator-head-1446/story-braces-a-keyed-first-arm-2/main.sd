@@ -1,0 +1,3 @@
+scene start
+  Hello {queue | k = 'a' | 'b' end}.
+end

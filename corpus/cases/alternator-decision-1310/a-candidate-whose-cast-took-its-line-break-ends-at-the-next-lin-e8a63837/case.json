@@ -1,0 +1,8 @@
+{
+  "area": "alternator-decision-1310",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/alternatorDecision1310.test.ts",
+    "test": "where a candidate ends > a candidate whose cast took its line break ends at the next line, which is its own statement"
+  }
+}

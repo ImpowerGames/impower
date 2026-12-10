@@ -1,0 +1,8 @@
+scene start
+  local mood = "happy"
+  local n = 2
+  local player = { mood = "happy" }
+  & local v = player --[[c]] . mood
+  {v}
+  After.
+end

@@ -1,0 +1,12 @@
+function run()
+  local base = 10
+  function foo(n, ...) return base + n end
+  local result = 0
+  for foo = 7, 7 do
+    result = foo
+  end
+  return result
+end
+scene start
+  Got {run()}.
+end

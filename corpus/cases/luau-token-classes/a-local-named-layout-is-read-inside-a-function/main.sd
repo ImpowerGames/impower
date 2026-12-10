@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local layout = 7
+  local y = layout
+  return y
+end
