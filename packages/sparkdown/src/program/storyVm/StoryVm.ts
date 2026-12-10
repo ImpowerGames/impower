@@ -1,11 +1,8 @@
 import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/ProgramAddress";
-import { ambientReads } from "../../runtime/AmbientReads";
-import { executionWatch } from "../../runtime/ExecutionWatch";
 import type { InkObject } from "../../runtime/Object";
-import { PRNG } from "../../runtime/PRNG";
 import { SimpleJson } from "../../runtime/SimpleJson";
 import { StepLimitExceeded } from "../../runtime/StoryException";
-import { storyDraws } from "../../runtime/StoryRandom";
+import { VmContext, type VmCounts } from "../../runtime/VmContext";
 import {
   type AbstractValue,
   NullValue,
@@ -161,53 +158,8 @@ interface WriteTracking {
   random: string;
 }
 
-interface Counters {
-  readonly draws: number;
-  readonly ambientReads: number;
-}
-
 const wholeAtLeast = (value: number | undefined, least: number): number =>
   value === undefined ? Infinity : Math.max(least, Math.floor(value));
-
-interface Counting {
-  readonly draws: number;
-  readonly ambientReads: number;
-  nested: Counters;
-}
-
-const counting: Counting[] = [];
-
-const countedWhile = <T>(work: () => T): { value: T; counted: Counters } => {
-  const frame: Counting = {
-    draws: storyDraws.count,
-    ambientReads: ambientReads.count,
-    nested: { draws: 0, ambientReads: 0 },
-  };
-  counting.push(frame);
-  try {
-    const value = work();
-    const total = {
-      draws: storyDraws.count - frame.draws,
-      ambientReads: ambientReads.count - frame.ambientReads,
-    };
-    return {
-      value,
-      counted: {
-        draws: total.draws - frame.nested.draws,
-        ambientReads: total.ambientReads - frame.nested.ambientReads,
-      },
-    };
-  } finally {
-    counting.pop();
-    const outer = counting.at(-1);
-    if (outer) {
-      outer.nested = {
-        draws: outer.nested.draws + storyDraws.count - frame.draws,
-        ambientReads: outer.nested.ambientReads + ambientReads.count - frame.ambientReads,
-      };
-    }
-  }
-};
 
 const canonicalNumber = (key: string): number | null => {
   const number = Number(key);
@@ -221,33 +173,9 @@ const versionText = (value: unknown): string | null =>
       ? String(value)
       : null;
 
-const seedFrom = (unixTime: number): number =>
-  new PRNG(Math.floor(unixTime * 1000)).next() % 100;
-
 const fail = <Failure>(failure: Failure): Failed<Failure> => ({ ok: false, failure });
 
 const DONE: Done = { ok: true };
-
-const withProgress = <T>(
-  host: Host,
-  story: () => object | null,
-  work: () => T,
-): { value: T; counted: Counters } => {
-  const outer = executionWatch.listener;
-  executionWatch.listener = (running) => {
-    if (running === story()) {
-      const at = (running as SurfaceStory).currentAddress;
-      host.progress(at >= 0 ? at : null);
-    } else {
-      outer?.(running);
-    }
-  };
-  try {
-    return countedWhile(work);
-  } finally {
-    executionWatch.listener = outer;
-  }
-};
 
 const saveHeaderOf = (save: string): SaveParsed | Failed<SaveReadFailure> => {
   let parsed: Record<string, unknown>;
@@ -325,36 +253,42 @@ const recordConditions = (story: SurfaceStory): ConditionTaken[] => {
   };
   return conditions;
 };
+
+const countedWhile = <T>(context: VmContext, work: () => T): { value: T; counted: VmCounts } => {
+  const before = context.counts;
+  const value = work();
+  return {
+    value,
+    counted: {
+      draws: context.draws - before.draws,
+      ambientReads: context.ambientReads - before.ambientReads,
+    },
+  };
+};
+
 const constructStory = (
   root: ProgramRoot,
-  host: Host,
+  context: VmContext,
   options: VmOptions,
   carried: Pick<SurfaceStory, "images" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
   decisions: DecisionScript | null,
 ): { story: SurfaceStory } & Declared => {
-  const seed = seedFrom(host.unixTime());
-  let constructing: SurfaceStory | null = null;
   let conditions: ConditionTaken[] = [];
-  const { value: story } = withProgress(
-    host,
-    () => constructing,
-    () =>
-      SurfaceStory.seeded(
-        root,
-        {
-          rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
-          saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
-          ...(carried ? { images: carried.images, history: carried.history } : {}),
-          ...(declarations ? { declarations } : {}),
-        },
-        seed,
-        (begun) => {
-          constructing = begun;
-          begun.simulator = decisions;
-          conditions = recordConditions(begun);
-        },
-      ),
+  const story = SurfaceStory.seeded(
+    root,
+    {
+      rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
+      saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
+      context,
+      ...(carried ? { images: carried.images, history: carried.history } : {}),
+      ...(declarations ? { declarations } : {}),
+    },
+    context.freshSeed(),
+    (begun) => {
+      begun.simulator = decisions;
+      conditions = recordConditions(begun);
+    },
   );
   story.onEvaluateCondition = null;
   story.collapseWhitespace = options.collapseWhitespace ?? true;
@@ -372,8 +306,9 @@ export const createStoryVm = (
   host: Host,
   options: VmOptions = {},
 ): StoryVmCreated => {
-  const { story, ...declared } = constructStory(root, host, options, null, null, null);
-  return { ok: true, vm: new StoryVm(story, host, options), ...declared };
+  const context = new VmContext(host);
+  const { story, ...declared } = constructStory(root, context, options, null, null, null);
+  return { ok: true, vm: new StoryVm(story, context, options), ...declared };
 };
 
 export class StoryVm implements Vm {
@@ -401,7 +336,7 @@ export class StoryVm implements Vm {
 
   constructor(
     story: SurfaceStory,
-    protected readonly _host: Host,
+    protected readonly _context: VmContext,
     protected readonly _options: VmOptions,
   ) {
     this._story = story;
@@ -411,6 +346,10 @@ export class StoryVm implements Vm {
 
   get story(): SurfaceStory {
     return this._story;
+  }
+
+  get counts(): VmCounts {
+    return this._context.counts;
   }
 
   imageOf(snapshot: SnapshotId): ProgramImage | null {
@@ -426,7 +365,7 @@ export class StoryVm implements Vm {
       const declarations = compiled.initializersChanged ? null : previous.declarationsFor(root);
       const { story, ...declared } = constructStory(
         root,
-        this._host,
+        this._context,
         this._options,
         previous,
         declarations,
@@ -465,7 +404,7 @@ export class StoryVm implements Vm {
   reset(seed?: number): Declared {
     return this.operate(() => {
       const story = this._story;
-      story.resetSeed = seed === undefined ? seedFrom(this._host.unixTime()) : Math.floor(seed);
+      story.resetSeed = seed === undefined ? this._context.freshSeed() : Math.floor(seed);
       return this.declare();
     });
   }
@@ -550,7 +489,7 @@ export class StoryVm implements Vm {
       if (refused) {
         return fail(refused);
       }
-      const evaluated = this.evaluate(name, args.map(copyIn), false);
+      const evaluated = this.evaluate(name, args.map((arg) => copyIn(arg, this._context)), false);
       const record = {
         diagnostics: evaluated.diagnostics,
         conditions: evaluated.conditions,
@@ -594,7 +533,7 @@ export class StoryVm implements Vm {
       if (variables.constantNames.has(name)) {
         return fail({ kind: "constant" });
       }
-      variables.SetGlobal(name, copyIn(value));
+      variables.SetGlobal(name, copyIn(value, this._context));
       this._story.forgetChoice();
       this._untouched = false;
       return DONE;
@@ -614,7 +553,7 @@ export class StoryVm implements Vm {
       }
       const map = table.value!;
       const field = path[path.length - 1]!;
-      const written = value === null ? null : copyIn(value);
+      const written = value === null ? null : copyIn(value, this._context);
       this.hostWriteTo(map, tablePath).fields.set(field, written);
       writeHostField(map, field, written);
       variables.recordReactiveTableChange(map);
@@ -1015,7 +954,7 @@ export class StoryVm implements Vm {
       }
       const variables = this._story.state.variablesState;
       const map = target.value!;
-      const written = valueOfLiteral(value);
+      const written = valueOfLiteral(value, this._context);
       variables.WriteBarrier(target);
       if (written instanceof NullValue) {
         map.delete(keyText(key));
@@ -1120,7 +1059,7 @@ export class StoryVm implements Vm {
       }
       const values: InkObject[] = [];
       for (let index = 0; index < args.length; index += 1) {
-        const value = argumentIn(args[index]!, this._targets);
+        const value = argumentIn(args[index]!, this._targets, this._context);
         if (!value) {
           return fail({ kind: "staleArgument", index });
         }
@@ -1196,8 +1135,8 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected script<T>(work: () => T): { value: T; counted: Counters } {
-    return withProgress(this._host, () => this._story, work);
+  protected script<T>(work: () => T): { value: T; counted: VmCounts } {
+    return countedWhile(this._context, work);
   }
 
   protected attach(): void {
@@ -1435,7 +1374,7 @@ export class StoryVm implements Vm {
       return;
     }
     if (target.kind === "flow") {
-      story.ChoosePathString(target.name, true, (target.args ?? []).map(valueOfLiteral));
+      story.ChoosePathString(target.name, true, (target.args ?? []).map((arg) => valueOfLiteral(arg, this._context)));
       return;
     }
     story.ChooseAddress(target.address);
@@ -1463,7 +1402,7 @@ export class StoryVm implements Vm {
     diagnostics: Diagnostic[];
     conditions: ConditionTaken[];
     reads: Deps;
-    counted: Counters;
+    counted: VmCounts;
   } {
     const story = this._story;
     const variables = story.state.variablesState;
@@ -1476,7 +1415,7 @@ export class StoryVm implements Vm {
     }
     let returned: InkObject[] = [];
     let thrown: unknown = null;
-    let counted: Counters = { draws: 0, ambientReads: 0 };
+    let counted: VmCounts = { draws: 0, ambientReads: 0 };
     try {
       counted = this.script(() => {
         try {

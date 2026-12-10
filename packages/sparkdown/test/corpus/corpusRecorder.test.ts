@@ -352,11 +352,11 @@ describe("recording a test's externals and what reaches the machine", () => {
       ],
       [
         "a-test-whose-script-reads-the-clock",
-        "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host",
+        "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM",
       ],
       [
         "a-test-whose-script-reads-the-clock-while-its-vm-is-made",
-        "its script read the clock, the date, a table's address or an unseeded random number, which come from the machine or the process and not the case's host",
+        "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM",
       ],
       [
         "a-test-whose-vm-returns-half-of-a-surrogate-pair",

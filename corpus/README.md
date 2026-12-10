@@ -78,7 +78,7 @@ A runner performs the steps in order on one VM and compares each record.
 
 An operation that declines does not fail a case. Its record says that it declined and why, and that record is compared like any other.
 
-The VM is constructed with a host that gives the same answers on every machine: `unixTime()`, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing.
+The VM is constructed with a host that gives the same answers on every machine: `unixTime()` returns 1779148800, midnight UTC on 19 May 2026, `clock()` and `localOffset(unixTime)` return 0, and `log` and `progress` do nothing. A VM that derives an unseeded story's seed from `unixTime` as the TypeScript VM does (`VmContext.freshSeed`) starts such a story with seed 76.
 
 A step that produces something only its own VM can read gives it a name in the field `as`, and a later step refers to it by that name. The text of a save is such a thing: the record of the step that wrote it leaves the text out, and the runner keeps the text under the name. No two `toSave` steps of a case take the same name, even when the first declined.
 
@@ -253,7 +253,7 @@ SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown tes
 - A test may bind a function of its script from outside, declared in the test's source as `external name(parameters)`. A case holds no such declaration: its source holds each one as a function that returns the constant the test's function returned. A test whose external returns different values over the test, a binding made again included, or a table, is not recorded.
 - When one story a test played cannot be recorded, the test's other stories are not recorded either, so a test is recorded whole or not at all. The harness judges every story of a file, the check of a Luau-layer story against the official VM included, before it writes any case.
 - A test whose VM returned a string with a lone UTF-16 surrogate (half of a character, which `string.sub` can cut) is not recorded, since no case can carry it.
-- The script's clock and date functions, a table's address and an unseeded random draw come from the machine or the process and not the host until I-3022 moves them behind it, so a test whose story made such a read during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
+- A test whose story read the clock or the time zone, or printed a table's identity, during any step, the creation of its VM included, is not recorded. A test whose source holds a carriage return is not recorded either.
 - The harness decides whether a test and its story can be recorded before the case takes its name, so a story that is not recorded never keeps another test from its name.
 
 A case proves what the VM returned for the steps the test made. What the compiler reports for the source, its error and warning messages, stays with the test, which goes on checking it in its ordinary run.

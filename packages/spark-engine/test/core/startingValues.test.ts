@@ -14,6 +14,7 @@ import {
   type StartingValues,
 } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { valueOfLiteral } from "@impower/sparkdown/src/program/startingValues";
+import { VmContext } from "@impower/sparkdown/src/runtime/VmContext";
 import {
   URI,
   compileSrc,
@@ -324,7 +325,7 @@ describe("a value is a literal", () => {
 
   test("a table key is a table of its own, equal to no other key", () => {
     const parsed = parseLiteral("{ [{ a = 1 }] = 5, [{ b = 2 }] = 9 }");
-    const table = valueOfLiteral((parsed as any).value) as any;
+    const table = valueOfLiteral((parsed as any).value, new VmContext()) as any;
     expect([...table.value.values()].map((v: any) => v.value).sort()).toEqual([5, 9]);
   });
 
