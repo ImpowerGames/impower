@@ -10,7 +10,6 @@ import {
   scanned,
   stripStyleCodes,
   stripTagCodes,
-  shorthandText,
   trimStyled,
 } from "@impower/sparkdown/src/display/displayStyle";
 import {
@@ -64,6 +63,7 @@ import {
   type CharacterNames,
   characterNames,
   cueCharacter,
+  cueNameSpellings,
 } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
 
 export interface InterpreterConfig {}
@@ -337,7 +337,7 @@ export class InterpreterModule extends Module<
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const writtenName = shorthandText(characterNameMatch);
+    const spellings = cueNameSpellings(characterNameMatch);
     const character = cueCharacter(
       this.context,
       this._characterNames,
@@ -346,13 +346,16 @@ export class InterpreterModule extends Module<
     const characterObj = character ? ownCharacter(character) : undefined;
     const namedByAlias =
       characterObj &&
-      writtenName !== characterObj.$name &&
-      writtenName !== characterObj.name;
+      !spellings.some(
+        (spelling) =>
+          spelling === characterObj.$name || spelling === characterObj.name,
+      );
     const characterName =
       !cue.speaker &&
       !namedByAlias &&
       typeof characterObj?.name === "string" &&
-      characterObj.name
+      characterObj.name &&
+      !spellings.includes(characterObj.name)
         ? scanned(characterObj.name)
         : characterNameMatch;
     const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;

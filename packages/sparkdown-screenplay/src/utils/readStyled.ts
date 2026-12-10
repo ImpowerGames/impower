@@ -127,7 +127,10 @@ const suppressionRestores = (
       if (child.name === "TextCommand") {
         if (child.from >= range.from && child.to <= range.to) open = applyTag(open, read(child.from + 1, child.to - 1));
       } else if (!hidden(child)) {
+        const span = spanTags(child, { read });
+        if (span && child.from >= range.from) open = applyTag(open, span.open);
         visit(child);
+        if (span && child.to <= range.to) open = applyTag(open, span.close);
       }
     }
   };

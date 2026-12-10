@@ -174,6 +174,24 @@ describe("the screenplay prints a glued alternator's arms", () => {
       );
     }
   });
+
+  test("in choice text a span's tag that a suppression closes is open again after it, as the tags inside the span leave it", () => {
+    const printedChoice = (text: string) =>
+      show(
+        printedCells(
+          printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
+        ),
+      );
+    expect(printedChoice("A ^foo <align=left>bar^ [</align> baz] qux")).toBe(
+      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] qux]",
+    );
+    expect(printedChoice("A ^foo <align=left>bar [</align> baz] qux")).toBe(
+      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] qux]",
+    );
+    expect(printedChoice("A ^foo <align=left>bar^ [</align> baz] .. cycle | one</align> | two .. qux")).toBe(
+      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] {one|two} qux]",
+    );
+  });
 });
 
 describe("the screenplay prints choice text as the grammar reads it", () => {
