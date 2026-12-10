@@ -193,26 +193,22 @@ describe("the screenplay prints a glued alternator's arms", () => {
     );
   });
 
-  test("both restores read a line's tags the same way: a span's tags end at a chain, a cue's span is not open in its dialogue, and a suppression undoes its own tags around a span", () => {
+  test("both restores read a line's tags the same way: a span's tags end at a chain, a tag a cue leaves open is not open in its dialogue, and a suppression undoes the tags opened inside it", () => {
     expect(printedAction("A ^foo <align=left>bar \\ Second .. cycle | one</align> | two .. after")).toBe(
       printedAction("A ^foo <align=left>bar \\ Second .. cycle | one | two .. after"),
     );
     const printedDialogue = (line: string) =>
       show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "dialogue_content")));
-    expect(printedDialogue("^ALICE^: Hi .. cycle | one</align> | two .. after")).toBe(
-      printedDialogue("^ALICE^: Hi .. cycle | one | two .. after"),
-    );
+    expect(printedDialogue("^ALICE <align=left>B^: Hi .. cycle | one</align> | two .. after")).toBe("Hi {one|two} after");
     const printedChoice = (text: string) =>
       show(
         printedCells(
           printedLines(script(`choose\n    + ${text}\n      Done.\n  end`)).filter((printedLine) => printedLine.tag === "choice"),
         ),
       );
-    expect(printedChoice("Go [<b>a] *b* c .. cycle | one</b> | two .. d")).toBe(
-      printedChoice("Go [<b>a] *b* c .. cycle | one | two .. d"),
-    );
-    expect(printedChoice("Go ^a [b^ c] d .. cycle | one</align> | two .. e")).toBe(
-      printedChoice("Go ^a [b^ c] d .. cycle | one | two .. e"),
+    expect(printedChoice("Go [<b>a] *b* c .. cycle | one</b> | two .. d")).toBe("+ Go [[bold: a]] [bold: b] c {one|two} d");
+    expect(printedChoice("Go [^a <align=left>b^] c .. cycle | one</align> | two .. d")).toBe(
+      "+ Go [[centered: a ]b] c {one|two} d",
     );
   });
 });
