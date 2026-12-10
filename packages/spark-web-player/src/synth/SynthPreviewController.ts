@@ -18,6 +18,13 @@ import { scriptsAt } from "../inspector/resolveDefinitionAt";
 import type { SynthAuditionEdit, SynthAuditionResolution } from "./resolveSynthAudition";
 
 const SAMPLE_RATE = 48_000;
+const REPLACE_FADE = 0.005;
+const NOTE_RENDER_LIMIT = 48;
+
+const pitchedSynth = (synth: Record<string, unknown>, frequency: number): Record<string, unknown> => ({
+  ...synth,
+  pitch: { ...(synth["pitch"] as Record<string, unknown> | undefined), frequency },
+});
 
 export interface SynthDraft {
   values: DraftValues;
@@ -48,7 +55,8 @@ export interface SynthPreviewHost extends DefinitionPreviewHost<SynthTarget, Syn
 
 export class SynthPreviewController extends DefinitionPreviewController<SynthTarget, SynthPreviewState, RenderSynthResult, SynthCommitView> {
   private audition = 0;
-  private source?: AudioBufferSourceNode;
+  private source?: { source: AudioBufferSourceNode; gain: GainNode };
+  private noteRenders?: { synth: Record<string, unknown>; sampleRate: number; notes: Map<number, Promise<RenderSynthResult | undefined>> };
   private playInspectorAudio = true;
   private prepared?: { target: string; audio: RenderSynthResult };
   private rendering?: number;
@@ -258,13 +266,71 @@ export class SynthPreviewController extends DefinitionPreviewController<SynthTar
 
   private stopPlayback() {
     ++this.audition;
-    const source = this.source;
+    const playing = this.source;
     this.source = undefined;
-    if (source) {
-      source.stop();
+    if (!playing) return;
+    const { source, gain } = playing;
+    try {
+      const now = source.context.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.linearRampToValueAtTime(0, now + REPLACE_FADE);
+      source.stop(now + REPLACE_FADE);
+    } catch {
+      try {
+        source.stop();
+      } catch (error) {
+        console.warn("Could not stop the replaced audition", error);
+      }
       source.disconnect();
+      gain.disconnect();
     }
   }
+
+  private playingSynth(): Record<string, unknown> | undefined {
+    const draft = this.draftRecord;
+    if (draft) return this.playable(draft) ? draft.value : undefined;
+    return this.state?.target.synth;
+  }
+
+  private noteRender(synth: Record<string, unknown>, frequency: number, sampleRate: number) {
+    if (this.noteRenders?.synth !== synth || this.noteRenders.sampleRate !== sampleRate) {
+      this.noteRenders = { synth, sampleRate, notes: new Map() };
+    }
+    const { notes } = this.noteRenders;
+    let rendering = notes.get(frequency);
+    if (!rendering) {
+      const pending: Promise<RenderSynthResult | undefined> = this.host.render(pitchedSynth(synth, frequency) as unknown as Synth, sampleRate)
+        .catch((error) => {
+          console.warn("Could not render the tried note", error);
+          return undefined;
+        })
+        .then((audio) => {
+          if (!audio && notes.get(frequency) === pending) notes.delete(frequency);
+          return audio;
+        });
+      rendering = pending;
+      notes.set(frequency, rendering);
+      if (notes.size > NOTE_RENDER_LIMIT) notes.delete(notes.keys().next().value!);
+    }
+    return rendering;
+  }
+
+  prepareNote = (frequency: number) => {
+    const synth = this.playingSynth();
+    if (synth && this.playInspectorAudio) void this.noteRender(synth, frequency, this.host.sampleRate?.() ?? SAMPLE_RATE);
+  };
+
+  playNote = async (frequency: number): Promise<boolean> => {
+    const synth = this.playingSynth();
+    if (!synth || !this.playInspectorAudio) return false;
+    this.cancelAudio();
+    const request = this.auditionRequests;
+    const still = () => request === this.auditionRequests && this.playingSynth() === synth;
+    const audio = await this.noteRender(synth, frequency, this.host.sampleRate?.() ?? SAMPLE_RATE);
+    if (!audio || !still()) return false;
+    return this.start(pitchedSynth(synth, frequency), audio, still);
+  };
 
   play = async () => {
     const state = this.state;
@@ -312,8 +378,9 @@ export class SynthPreviewController extends DefinitionPreviewController<SynthTar
       const gain = context.createGain();
       gain.gain.value = Number(synth["volume"] ?? 1);
       source.buffer = buffer;
+      const playing = { source, gain };
       source.onended = () => {
-        if (this.source === source) this.source = undefined;
+        if (this.source === playing) this.source = undefined;
         hooks.ended?.();
         source.disconnect();
         gain.disconnect();
@@ -326,7 +393,7 @@ export class SynthPreviewController extends DefinitionPreviewController<SynthTar
         gain.disconnect();
         throw error;
       }
-      this.source = source;
+      this.source = playing;
       hooks.started?.();
       if (this.state?.message !== this.state?.target.hint && this.state) {
         this.show({ ...this.state, message: this.state.target.hint });

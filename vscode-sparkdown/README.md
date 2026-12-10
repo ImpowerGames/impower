@@ -59,9 +59,12 @@ VS Code tells extensions which suggestion is highlighted through its inline sugg
 ## Inspecting a synth in Game Preview
 
 With Game Preview open, stopped and following the cursor, move the caret into a
-`define … as synth` block to see its waveform and parameters. Use **Sparkdown:
+`define … as synth` block to see its wave, volume and pitch graphs and its
+parameters. Use **Sparkdown:
 Edit Synth** from the Command Palette to open the inspector explicitly. Press
-**Play** in the inspector to audition the sound. Use the preview's **Audio** menu
+**Play** in the inspector to audition the sound, or hold it to hear the sound
+repeat at dialogue pace. Press the keys in
+the Pitch group to try other notes. Use the preview's **Audio** menu
 to set beat audio and inspector audio independently. Drag a slider in the
 inspector to change a value; releasing writes one edit and plays it once. Put
 the caret on a synth value and run **Sparkdown: Increase Value** or

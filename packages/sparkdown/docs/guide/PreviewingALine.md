@@ -26,11 +26,19 @@ define coin as synth with
 end
 ```
 
-With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its waveform and effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the waveform, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
+With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its sound over time and its effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the graphs, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
 
-Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see its waveform, then close the preview to return to the script.
+Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see the inspector, then close the preview to return to the script.
 
-Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the waveform available. If the browser asks for another gesture, press **Play** again.
+Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Hold it with the mouse, a finger, Space or Enter to hear the sound repeat at the pace dialogue voices it: after a short pause the note repeats every syllable, which is the dialogue typewriter's minimum syllable length or the envelope's length in letters, whichever is longer, times its letter pause. A short character beep repeats every 75 ms. Releasing stops the repeats and lets the last note finish. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the graphs available. If the browser asks for another gesture, press **Play** again.
+
+### Reading the graphs
+
+Below the inspector's header, **Wave**, **Volume** and **Pitch** show the rendered sound on one time axis: the waveform, the effective volume, and the pitch against piano-key rows. **Scales** shows the range of each graph. Zoom with the mouse wheel, a two-finger pinch or the **+** and **−** buttons, and drag a zoomed graph or use the arrows to move earlier or later. All three graphs keep the same interval, and the zoom stays while you change values.
+
+### Trying notes
+
+The **Pitch** group has a two-octave keyboard, **Try a note**. Pressing a key plays the synth at that note right away, and sliding across the keys plays each key you enter. The arrows above the keys change the octaves shown. Trying notes never changes the script. When the last note you tried differs from the synth's base pitch, the right side offers **Use C♯4 as base pitch** (named for that note), which writes `pitch.frequency` as one edit that one Undo reverts. Otherwise it shows the current base pitch. A calculated frequency cannot be set this way, and the action names the line to edit.
 
 ### Changing a synth's values
 

@@ -6,7 +6,12 @@ import type {
 } from "../classes/messages/InspectDefinitionMessage";
 import type { SynthDeclaration } from "./synthDeclarationAt";
 
-export type SynthTarget = SynthDeclaration & DefinitionTarget & { synth?: Record<string, unknown> };
+export interface SynthCadence {
+  letter_pause: number;
+  min_syllable_length: number;
+}
+
+export type SynthTarget = SynthDeclaration & DefinitionTarget & { synth?: Record<string, unknown>; cadence?: SynthCadence };
 
 export type InspectSynthParams = DefinitionPoint;
 

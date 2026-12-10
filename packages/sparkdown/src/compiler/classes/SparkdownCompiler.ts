@@ -1406,6 +1406,11 @@ export class SparkdownCompiler {
     const inherited = defaultSynth
       ? getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined
       : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
+    const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
+      getContextEntry(getCompiledPrelude().context, "typewriter", "dialogue");
+    const cadence = typeof dialogue?.letter_pause === "number" && typeof dialogue?.min_syllable_length === "number"
+      ? { letter_pause: dialogue.letter_pause, min_syllable_length: dialogue.min_syllable_length }
+      : undefined;
     return { target: {
       ...declaration,
       diagnostic,
@@ -1413,6 +1418,7 @@ export class SparkdownCompiler {
       projectRevision,
       scripts: program.scripts,
       synth: diagnostic ? undefined : synth,
+      ...(cadence && !diagnostic ? { cadence } : {}),
       ...(define ? { fields: definitionFieldSources(document, define) } : {}),
       ...(inherited && !diagnostic ? { inherited } : {}),
     } };
