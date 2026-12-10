@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { setField } from "../src/synth/synthFieldOperations";
+import { setField } from "../src/inspector/fieldOperations";
 import { gateRenders, setup, uri } from "./synthFieldHarness";
 
 const withPitch = (text: string) => text.replace("  delay = {", "  pitch = { frequency = 880 }\n  delay = {");

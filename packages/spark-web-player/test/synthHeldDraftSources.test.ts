@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
-import { setField } from "../src/synth/synthFieldOperations";
+import { setField } from "../src/inspector/fieldOperations";
 import { parentHost, point } from "./synthHeldDraftHost";
 
 describe("a synth draft whose sources are removed or reopened", () => {

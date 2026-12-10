@@ -2,7 +2,8 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { SynthInspector } from "../src/synth/SynthInspector";
-import { setField, switchModulator } from "../src/synth/synthFieldOperations";
+import { setField } from "../src/inspector/fieldOperations";
+import { switchModulator } from "../src/synth/synthFieldOperations";
 import { coin, setup, story, uri } from "./synthFieldHarness";
 
 describe("synth inspector commit queue", () => {

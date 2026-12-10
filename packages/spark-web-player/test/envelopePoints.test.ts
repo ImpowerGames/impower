@@ -11,9 +11,9 @@ import {
   removeEnvelopePoint,
   setEnvelopePoint,
 } from "../src/synth/envelopePointOperations";
-import { recordAt } from "../src/synth/fieldSources";
+import { recordAt } from "../src/inspector/fieldSources";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
-import { positionAfter } from "../src/synth/SynthPreviewController";
+import { positionAfter } from "../src/inspector/DefinitionPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
 
 const typewriter = readFileSync(

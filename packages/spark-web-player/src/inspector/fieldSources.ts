@@ -1,8 +1,8 @@
-import type { SynthFieldSource, SynthFieldSources } from "@impower/sparkdown/src/compiler/utils/synthFieldSources";
+import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
 import type { Range } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
 import { useEffect, useRef } from "preact/hooks";
 
-export function sourceOf(fields: SynthFieldSources | undefined, path: string): SynthFieldSource | undefined {
+export function sourceOf(fields: FieldSources | undefined, path: string): FieldSource | undefined {
   const parts = path.split(".");
   for (let i = 1; i < parts.length; i++) {
     const parent = fields?.[parts.slice(0, i).join(".")];
@@ -11,14 +11,14 @@ export function sourceOf(fields: SynthFieldSources | undefined, path: string): S
   return fields?.[path];
 }
 
-export const calculatedNote = (source: SynthFieldSource) =>
+export const calculatedNote = (source: FieldSource) =>
   `Calculated on line ${source.range.start.line + 1}. Edit it in the script.`;
 
 const atOrBefore = (a: { line: number; character: number }, b: { line: number; character: number }) =>
   a.line < b.line || (a.line === b.line && a.character <= b.character);
 
 export function recordAt(
-  fields: SynthFieldSources | undefined,
+  fields: FieldSources | undefined,
   path: string,
   line: number | undefined,
   character?: number,

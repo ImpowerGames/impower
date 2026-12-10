@@ -1,10 +1,10 @@
 import { ApplyEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import type { ApplySynthEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import type { ApplyDefinitionEditParams } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { awaitEditorEdit } from "./applyEditorEdit";
 
-export const applySynthEdit = (
-  { label, textDocument, edits }: ApplySynthEditParams,
+export const applyDefinitionEdit = (
+  { label, textDocument, edits }: ApplyDefinitionEditParams,
   target: EventTarget = window,
 ): Promise<{ applied: boolean; version?: number }> => {
   const { uri, version } = textDocument;

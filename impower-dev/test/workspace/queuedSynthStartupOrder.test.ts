@@ -44,7 +44,7 @@ it("sends buffered document changes before an Edit Synth relying on their revisi
   const { default: PreviewGame } = await import("../../src/modules/spark-editor/components/preview-game/PreviewGame");
   const { Workspace } = await import("../../src/modules/spark-editor/workspace/Workspace");
   const { default: WorkspaceWindow } = await import("../../src/modules/spark-editor/workspace/WorkspaceWindow");
-  const { default: store, savedWorkspaceState, requestSynthPreview } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
+  const { default: store, savedWorkspaceState, requestDefinitionPreview } = await import("../../src/modules/spark-editor/workspace/WorkspaceStore");
   const { WorkspaceConstants } = await import("../../src/modules/spark-editor/workspace/WorkspaceConstants");
   localStorage.clear();
   localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
@@ -58,23 +58,23 @@ it("sends buffered document changes before an Edit Synth relying on their revisi
     host.querySelector("iframe")!.dispatchEvent(new Event("load"));
     await vi.waitFor(() => expect(f.release).toBeDefined(), { timeout: 12000 });
     expect(f.snapshot[0].version).toBe(1);
-    const point = { uri, line: 1, sourceVersion: 1 };
-    await act(async () => { requestSynthPreview(point); });
+    const point = { type: "synth", uri, line: 1, sourceVersion: 1 };
+    await act(async () => { requestDefinitionPreview(point); });
     const at = { line: 3, character: 0 };
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification({
       textDocument: { uri, version: 2 }, contentChanges: [{ range: { start: at, end: at }, text: "\n" }],
     }));
-    expect(store.requestedSynthPreviews.peek()[0]?.point.sourceVersion).toBe(2);
+    expect(store.requestedDefinitionPreviews.peek()[0]?.point.sourceVersion).toBe(2);
     f.release!();
     await vi.waitFor(() => expect(f.wire.some(m => m.method === "textDocument/didChange")).toBe(true));
-    const delivery = f.wire.filter(m => ["textDocument/didChange", "preview/editSynth"].includes(m.method))
+    const delivery = f.wire.filter(m => ["textDocument/didChange", "preview/editDefinition"].includes(m.method))
       .map(m => [m.method, m.params.textDocument?.version ?? m.params.sourceVersion]);
-    expect(delivery).toEqual([["textDocument/didChange", 2], ["preview/editSynth", 2]]);
+    expect(delivery).toEqual([["textDocument/didChange", 2], ["preview/editDefinition", 2]]);
   } finally {
     f.release?.();
     await act(async () => render(null, host));
     host.remove();
     f.window.dispose();
-    store.requestedSynthPreviews.value = [];
+    store.requestedDefinitionPreviews.value = [];
   }
 }, 30000);

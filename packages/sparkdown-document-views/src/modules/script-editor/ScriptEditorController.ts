@@ -47,8 +47,9 @@ import {
   renameSymbol,
 } from "@impower/codemirror-vscode-lsp-client/src";
 import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/utils/endsDialogueBlock";
-import { AuditionSynth, DraftSynthField } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { AuditionDefinition, DraftDefinitionField } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import type { SynthScrubEvent } from "../../cm-synth-scrub/synthScrub";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
 import { showLineProblems } from "../../cm-problem-marks/problemMarks";
 import { TextDocumentSaveReason } from "@impower/spark-editor-protocol/src/enums/TextDocumentSaveReason";
 import { ApplyEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
@@ -902,8 +903,8 @@ export class ScriptEditorController {
     const { uri, line, path } = event;
     sendProtocolMessage(
       event.kind === "commit"
-        ? AuditionSynth.request({ uri, line, version: event.version })
-        : DraftSynthField.notification({ uri, line, path, value: event.kind === "draft" ? event.value : null }),
+        ? AuditionDefinition.request({ type: SYNTH_TYPE, uri, line, version: event.version })
+        : DraftDefinitionField.notification({ type: SYNTH_TYPE, uri, line, path, value: event.kind === "draft" ? event.value : null }),
       this.host,
     );
   };

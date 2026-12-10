@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import {
   defineNodeAt,
-  formatSynthNumber,
-  planSynthEdits,
-  synthFieldSources,
-  synthNumberFields,
-  type SynthOperation,
-} from "../../src/compiler/utils/synthFieldSources";
-import { nudgeSynthNumber } from "../../src/compiler/utils/formatSynthNumber";
+  planDefinitionEdits,
+  definitionFieldSources,
+  type FieldOperation,
+} from "../../src/compiler/utils/definitionFieldSources";
+import { synthNumberFields } from "../../src/compiler/utils/synthFieldSources";
+import { formatFieldNumber, nudgeFieldNumber } from "../../src/compiler/utils/formatFieldNumber";
 
 const uri = "file:///synth.sd";
 
@@ -18,11 +17,11 @@ const open = (text: string) => {
   return { document: registry.get(uri)!, tree: registry.tree(uri)! };
 };
 
-const edit = (text: string, line: number, operations: SynthOperation[]) => {
+const edit = (text: string, line: number, operations: FieldOperation[]) => {
   const { document, tree } = open(text);
   const define = defineNodeAt(tree, document, line);
   if (!define) throw new Error("no define at line " + line);
-  const result = planSynthEdits(document, define, operations);
+  const result = planDefinitionEdits(document, define, operations, "synth");
   if ("refused" in result) return result;
   const edits = [...result.edits].sort((a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start));
   let out = text;
@@ -49,7 +48,7 @@ end
 describe("synth field sources", () => {
   it("maps nested literals, expressions and tables to their source ranges", () => {
     const { document, tree } = open(coin);
-    const sources = synthFieldSources(document, defineNodeAt(tree, document, 3)!);
+    const sources = definitionFieldSources(document, defineNodeAt(tree, document, 3)!);
     const textOf = (path: string) => document.getText(sources[path]!.range);
     expect(sources["envelope.attack"]).toMatchObject({ kind: "literal", value: 0.01 });
     expect(textOf("envelope.attack")).toBe("0.010");
@@ -254,7 +253,7 @@ describe("synth field edits", () => {
   it("edits the last of repeated keys and resets them all", () => {
     const twice = "define coin as synth with\n  envelope = { attack = 0.010, attack = 0.020, release = 0.080 }\nend\n";
     const { document, tree } = open(twice);
-    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.attack"]).toMatchObject({ value: 0.02 });
+    expect(definitionFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.attack"]).toMatchObject({ value: 0.02 });
     expect(edit(twice, 0, [{ kind: "set", path: ["envelope", "attack"], value: 0.03, step: 0.001 }])).toEqual({
       text: twice.replace("attack = 0.020", "attack = 0.030"),
       count: 1,
@@ -268,7 +267,7 @@ describe("synth field edits", () => {
   it("maps and edits a field written with a bracketed string key", () => {
     const keyed = "define coin as synth with\n  envelope = { [\"attack\"] = 0.010, release = 0.080 }\nend\n";
     const { document, tree } = open(keyed);
-    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.attack"]).toMatchObject({ kind: "literal", value: 0.01 });
+    expect(definitionFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.attack"]).toMatchObject({ kind: "literal", value: 0.01 });
     expect(edit(keyed, 0, [{ kind: "set", path: ["envelope", "attack"], value: 0.02, step: 0.001 }])).toEqual({
       text: keyed.replace("0.010", "0.020"),
       count: 1,
@@ -295,7 +294,7 @@ describe("synth field edits", () => {
   it("treats a signed number with a comment after its sign as calculated", () => {
     const signed = "define coin as synth with\n  pitch = { frequency_ramp = - --[[ keep pitch note ]] 0.200 }\nend\n";
     const { document, tree } = open(signed);
-    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["pitch.frequency_ramp"]).toMatchObject({ kind: "expression" });
+    expect(definitionFieldSources(document, defineNodeAt(tree, document, 0)!)["pitch.frequency_ramp"]).toMatchObject({ kind: "expression" });
     expect(edit(signed, 0, [{ kind: "set", path: ["pitch", "frequency_ramp"], value: -0.25, step: 0.001 }])).toEqual({
       refused: "pitch.frequency_ramp is calculated on line 2. Edit it in the script.",
     });
@@ -323,7 +322,7 @@ describe("synth field edits", () => {
   it("drops the fields of a group that a later group of the same name replaces", () => {
     const shadowed = "define coin as synth with\n  envelope = { attack = 0.010 }\n  envelope = { release = 0.080 }\nend\n";
     const { document, tree } = open(shadowed);
-    const sources = synthFieldSources(document, defineNodeAt(tree, document, 0)!);
+    const sources = definitionFieldSources(document, defineNodeAt(tree, document, 0)!);
     expect(sources["envelope.attack"]).toBeUndefined();
     expect(sources["envelope.release"]).toMatchObject({ kind: "literal", value: 0.08 });
     const schema = { envelope: { attack: [0.001, 0, 1], release: [0.001, 0, 1] } };
@@ -338,7 +337,7 @@ describe("synth field edits", () => {
       count: 1,
     });
     const { document, tree } = open((result as { text: string }).text);
-    expect(synthFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.release"]).toMatchObject({ kind: "literal", value: 0.08 });
+    expect(definitionFieldSources(document, defineNodeAt(tree, document, 0)!)["envelope.release"]).toMatchObject({ kind: "literal", value: 0.08 });
   });
 
   it("keeps an earlier group of the same name when resetting a field of the later one", () => {
@@ -384,18 +383,18 @@ describe("synth number fields", () => {
 
 describe("synth number formatting", () => {
   it("uses the step's precision and keeps the author's trailing digits", () => {
-    expect(formatSynthNumber(0.011, 0.001, "0.010")).toBe("0.011");
-    expect(formatSynthNumber(0.6, 0.01, "0.5")).toBe("0.6");
-    expect(formatSynthNumber(0.02, 0.001, "0.010")).toBe("0.020");
-    expect(formatSynthNumber(6206, 55, "6151")).toBe("6206");
-    expect(formatSynthNumber(0.000434, 0.000001)).toBe("0.000434");
-    expect(formatSynthNumber(-0, 0.01)).toBe("0");
+    expect(formatFieldNumber(0.011, 0.001, "0.010")).toBe("0.011");
+    expect(formatFieldNumber(0.6, 0.01, "0.5")).toBe("0.6");
+    expect(formatFieldNumber(0.02, 0.001, "0.010")).toBe("0.020");
+    expect(formatFieldNumber(6206, 55, "6151")).toBe("6206");
+    expect(formatFieldNumber(0.000434, 0.000001)).toBe("0.000434");
+    expect(formatFieldNumber(-0, 0.01)).toBe("0");
   });
 
   it("keeps the precision of a value written in scientific notation", () => {
-    expect(formatSynthNumber(0.0001, 0.001, "1e-4")).toBe("0.0001");
-    expect(nudgeSynthNumber(1e-4, 1, [0.001, 0, 1])).toBe(0.0011);
-    expect(formatSynthNumber(nudgeSynthNumber(1e-4, 1, [0.001, 0, 1]), 0.001, "1e-4")).toBe("0.0011");
-    expect(nudgeSynthNumber(0.01, 1, [0.001, 0, 1])).toBe(0.011);
+    expect(formatFieldNumber(0.0001, 0.001, "1e-4")).toBe("0.0001");
+    expect(nudgeFieldNumber(1e-4, 1, [0.001, 0, 1])).toBe(0.0011);
+    expect(formatFieldNumber(nudgeFieldNumber(1e-4, 1, [0.001, 0, 1]), 0.001, "1e-4")).toBe("0.0011");
+    expect(nudgeFieldNumber(0.01, 1, [0.001, 0, 1])).toBe(0.011);
   });
 });

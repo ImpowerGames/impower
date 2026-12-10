@@ -2,7 +2,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
-import { advanceQueuedSynthPoints } from "@impower/spark-editor-protocol/src/protocols/preview/SynthPreviewMessages";
+import { advanceQueuedDefinitionPoints } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 
 const fixture = vi.hoisted(() => ({
@@ -57,15 +57,15 @@ vi.mock("@impower/jsonrpc/src/browser/classes/Port1MessageConnection", () => ({
 const { default: PreviewGame } = await import("../../src/modules/spark-editor/components/preview-game/PreviewGame");
 const { Workspace } = await import("../../src/modules/spark-editor/workspace/Workspace");
 const { default: WorkspaceWindow } = await import("../../src/modules/spark-editor/workspace/WorkspaceWindow");
-const { default: workspace, requestSynthPreview, savedWorkspaceState } = await import(
+const { default: workspace, requestDefinitionPreview, savedWorkspaceState } = await import(
   "../../src/modules/spark-editor/workspace/WorkspaceStore"
 );
 const { WorkspaceConstants } = await import("../../src/modules/spark-editor/workspace/WorkspaceConstants");
 
 const voices = "file://a/voices.sd";
 const child = "file://a/child.sd";
-const bell = { uri: voices, line: 1, sourceVersion: 1 };
-const flute = { uri: child, line: 1, sourceVersion: 1 };
+const bell = { type: "synth", uri: voices, line: 1, sourceVersion: 1 };
+const flute = { type: "synth", uri: child, line: 1, sourceVersion: 1 };
 
 let host: HTMLDivElement | undefined;
 let win: InstanceType<typeof WorkspaceWindow> | undefined;
@@ -78,7 +78,7 @@ const load = async () => {
   host!.querySelector("iframe")!.dispatchEvent(new Event("load"));
   await vi.waitFor(() => expect(fixture.initialized).toBeDefined(), { timeout: 15000 });
 };
-const edits = () => fixture.posted.filter((m) => m.method === "preview/editSynth").map((m) => m.params);
+const edits = () => fixture.posted.filter((m) => m.method === "preview/editDefinition").map((m) => m.params);
 const change = (range: { start: { line: number; character: number }; end: { line: number; character: number } }, text: string) =>
   DidChangeTextDocumentMessage.type.notification({ textDocument: { uri: voices, version: 2 }, contentChanges: [{ range, text }] });
 
@@ -107,17 +107,17 @@ afterEach(async () => {
   }
   win?.dispose();
   fixture.window = undefined;
-  workspace.requestedSynthPreviews.value = [];
+  workspace.requestedDefinitionPreviews.value = [];
 });
 
 it("delivers every Edit Synth made before the preview mounts, in order", async () => {
-  requestSynthPreview(bell);
-  requestSynthPreview(flute);
+  requestDefinitionPreview(bell);
+  requestDefinitionPreview(flute);
   await mount();
   await load();
   await vi.waitFor(() => expect(edits()).toHaveLength(2), { timeout: 15000 });
   expect(edits()).toEqual([bell, flute]);
-  expect(workspace.requestedSynthPreviews.value).toEqual([]);
+  expect(workspace.requestedDefinitionPreviews.value).toEqual([]);
 }, 30000);
 
 it("delivers every Edit Synth made while the preview initializes, in order", async () => {
@@ -125,8 +125,8 @@ it("delivers every Edit Synth made while the preview initializes, in order", asy
   await mount();
   await load();
   await act(async () => {
-    requestSynthPreview(bell);
-    requestSynthPreview(flute);
+    requestDefinitionPreview(bell);
+    requestDefinitionPreview(flute);
   });
   expect(edits()).toEqual([]);
   fixture.release!();
@@ -139,7 +139,7 @@ it("delivers a parent edit made while the preview initializes after an Edit Synt
   await mount();
   await load();
   await act(async () => {
-    requestSynthPreview(flute);
+    requestDefinitionPreview(flute);
   });
   const edited = change({ start: { line: 1, character: 24 }, end: { line: 1, character: 27 } }, "690");
   sendProtocolMessage(edited);
@@ -154,7 +154,7 @@ it("delivers a parent edit made while the preview initializes after an Edit Synt
 it("advances a queued Edit Synth through an edit below its declaration before the preview starts", async () => {
   await mount();
   await act(async () => {
-    requestSynthPreview(bell);
+    requestDefinitionPreview(bell);
   });
   fixture.files[voices] = { ...fixture.files[voices], version: 2, text: fixture.files[voices].text.replace("  A\n", "  B\n") };
   sendProtocolMessage(change({ start: { line: 4, character: 2 }, end: { line: 4, character: 3 } }, "B"));
@@ -170,14 +170,14 @@ it.each([
   ["as a whole", [{ text: "define replaced as synth with\nend\n" }]],
 ])("advances its queued commands by the shared rule for an edit %s, through the store's own listener", (_name, contentChanges) => {
   const queued = [
-    { uri: voices, line: 1, sourceVersion: 1 },
-    { uri: child, line: 0, sourceVersion: 1 },
-    { uri: voices, line: 4, sourceVersion: 1 },
+    { type: "synth", uri: voices, line: 1, sourceVersion: 1 },
+    { type: "synth", uri: child, line: 0, sourceVersion: 1 },
+    { type: "synth", uri: voices, line: 4, sourceVersion: 1 },
   ];
-  for (const point of queued) requestSynthPreview(point);
-  const before = workspace.requestedSynthPreviews.peek();
+  for (const point of queued) requestDefinitionPreview(point);
+  const before = workspace.requestedDefinitionPreviews.peek();
   const params = { textDocument: { uri: voices, version: 2 }, contentChanges };
   sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
-  expect(workspace.requestedSynthPreviews.value).toEqual(advanceQueuedSynthPoints(before, params.textDocument, params.contentChanges));
-  expect(workspace.requestedSynthPreviews.value.map(({ point }) => point)).not.toEqual(queued);
+  expect(workspace.requestedDefinitionPreviews.value).toEqual(advanceQueuedDefinitionPoints(before, params.textDocument, params.contentChanges));
+  expect(workspace.requestedDefinitionPreviews.value.map(({ point }) => point)).not.toEqual(queued);
 });

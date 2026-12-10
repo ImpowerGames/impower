@@ -10,7 +10,7 @@ import {
 } from "@codemirror/view";
 import { getDocumentVersion, LSPPlugin } from "@impower/codemirror-vscode-lsp-client/src";
 import type { SynthField, SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
-import { formatSynthNumber } from "@impower/sparkdown/src/compiler/utils/formatSynthNumber";
+import { formatFieldNumber } from "@impower/sparkdown/src/compiler/utils/formatFieldNumber";
 
 export interface ScrubField {
   from: number;
@@ -107,7 +107,7 @@ export function scrubValue(field: ScrubField, deltaX: number): number {
   const steps = Math.trunc(deltaX / PIXELS_PER_STEP);
   if (steps === 0) return field.value;
   const next = Math.min(field.max, Math.max(field.min, field.value + steps * field.step));
-  return Number(formatSynthNumber(next, field.step, field.text));
+  return Number(formatFieldNumber(next, field.step, field.text));
 }
 
 const toScrubFields = (plugin: LSPPlugin, view: EditorView, fields: readonly SynthField[]) =>
@@ -237,7 +237,7 @@ function startScrub(
       cancel();
       return;
     }
-    view.dispatch({ effects: setDraft.of({ from: field.from, to: field.to, text: formatSynthNumber(value, field.step, field.text) }) });
+    view.dispatch({ effects: setDraft.of({ from: field.from, to: field.to, text: formatFieldNumber(value, field.step, field.text) }) });
     report({ kind: "draft", uri, line, path: field.path, value });
   };
   const onUp = (up: MouseEvent) => {
@@ -251,7 +251,7 @@ function startScrub(
       return;
     }
     view.dispatch({
-      changes: { from: field.from, to: field.to, insert: formatSynthNumber(value, field.step, field.text) },
+      changes: { from: field.from, to: field.to, insert: formatFieldNumber(value, field.step, field.text) },
       userEvent: "input.scrub",
       annotations: isolateHistory.of("full"),
     });
