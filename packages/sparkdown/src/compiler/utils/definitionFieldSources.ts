@@ -648,10 +648,10 @@ export function planDefinitionEdits(
 ): DefinitionEditResult {
   const toEdits = (changes: readonly Change[], base = 0) =>
     ({ edits: changes.map((change) => ({ range: document.range(base + change.from, base + change.to), newText: change.insert })) });
-  const planned = operations.map((op) => planOne(document, define, op, noun));
-  const refused = planned.find((plan): plan is string => typeof plan === "string");
-  if (refused) return { refused };
-  if (operations.length < 2) return toEdits((planned[0] ?? []) as Change[]);
+  if (operations.length < 2) {
+    const planned = operations[0] ? planOne(document, define, operations[0], noun) : [];
+    return typeof planned === "string" ? { refused: planned } : toEdits(planned);
+  }
   const start = lineStart(document.getText(), define.from);
   const before = document.read(start, define.to);
   let text = before;
@@ -659,7 +659,10 @@ export function planDefinitionEdits(
     const step = scratchDefine(text);
     if (!step) return { refused: `These changes cannot be written to this ${noun} together.` };
     const changes = planOne(step.document, step.define, op, noun);
-    if (typeof changes === "string") return { refused: changes };
+    if (typeof changes === "string") {
+      const original = planOne(document, define, op, noun);
+      return { refused: typeof original === "string" ? original : changes };
+    }
     text = applyChanges(text, changes);
   }
   return toEdits(lineHunks(before, text), start);

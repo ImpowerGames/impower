@@ -229,6 +229,33 @@ end
     });
   });
 
+  it("plans an operation that depends on an earlier one in the batch", () => {
+    expect(edit(`define coin as synth with
+  pitch = { frequency = 660 }
+end
+`, 0, [
+      { kind: "set", path: ["envelope", "points"], value: [{ time: 0, level: 1 }] },
+      { kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.069, level: 0 } },
+    ])).toMatchObject({
+      text: `define coin as synth with
+  pitch = { frequency = 660 }
+  envelope = { points = { { time = 0, level = 1 }, { time = 0.069, level = 0 } } }
+end
+`,
+    });
+  });
+
+  it("names the original line when an operation in a batch is refused", () => {
+    expect(edit(`define coin as synth with
+  pitch = { frequency = 660 }
+  delay = { on = true, length = 2 * 0.1 }
+end
+`, 0, [
+      { kind: "set", path: ["volume"], value: 0.31 },
+      { kind: "set", path: ["delay", "length"], value: 0.0004 },
+    ])).toEqual({ refused: "delay.length is calculated on line 3. Edit it in the script." });
+  });
+
   it("refuses to replace a list that holds a calculated value and names it", () => {
     const source = `define coin as synth with
   envelope = { points = { { time = 0, level = 0.5 * 2 } } }
