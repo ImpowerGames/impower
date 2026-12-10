@@ -1,0 +1,21 @@
+function f()
+  local define = 3
+  return
+    define --[[ note
+    ]]
+end
+function g()
+  local define = 3
+  return 1 +
+    define --[[ note
+    ]]
+end
+function h()
+  local a,
+    define --[[ note
+    ]] = 1, 2
+  return a + define
+end
+scene start
+  Go {f()} {g()} {h()}.
+end

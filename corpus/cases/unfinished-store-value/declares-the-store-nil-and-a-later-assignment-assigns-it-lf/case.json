@@ -1,0 +1,8 @@
+{
+  "area": "unfinished-store-value",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/UnfinishedStoreValue.test.ts",
+    "test": "an unfinished `store` value > declares the store nil, and a later assignment assigns it (LF)"
+  }
+}

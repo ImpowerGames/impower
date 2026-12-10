@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  if true then
+    a,
+      g = 1, 2
+  end
+  return a * 10 + g
+end

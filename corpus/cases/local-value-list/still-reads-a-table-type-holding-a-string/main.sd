@@ -1,0 +1,7 @@
+function f()
+  local a: { k: "v" }, b: number = { k = "v" }, 2
+  return a.k .. b
+end
+scene start
+  Value {f()}.
+end

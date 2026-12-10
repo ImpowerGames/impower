@@ -1,0 +1,17 @@
+function tick()
+  n = n + 1
+  return false
+end
+store n = 0
+store seen = 0
+scene start
+  while true do
+    n = n + 1
+    if n >= 4 then
+      break
+    end
+  end
+  n is {n}.
+  fin
+
+end

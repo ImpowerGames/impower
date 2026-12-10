@@ -1,0 +1,8 @@
+{
+  "area": "methods",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Methods.test.ts",
+    "test": "String library methods (I-856) > (\"abc\"):byte(1, 2) gives what string.byte(\"abc\", 1, 2) gives"
+  }
+}

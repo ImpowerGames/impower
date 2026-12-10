@@ -1,0 +1,10 @@
+scene start
+  -> main
+end
+scene main
+  choose
+    + Go http://x
+      Hi.
+      done
+  end
+end

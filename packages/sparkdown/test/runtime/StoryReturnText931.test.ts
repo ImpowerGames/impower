@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 
@@ -17,8 +17,8 @@ function sourceFor(context: typeof contexts[number], line: string) {
 }
 
 describe("unmarked return in story scope is ordinary displayed text", () => {
-  for (const context of runtimeContexts) test.each(lines)(`${context} displays %s and the next line`, (line) => {
-    const ctx = makeRuntimeStoryFromSource(sourceFor(context, line));
+  for (const context of runtimeContexts) test.for(lines)(`${context} displays %s and the next line`, (line, testContext) => {
+    const ctx = makeRuntimeStoryFromSource(sourceFor(context, line), testContext);
     expect(ctx.errorMessages).toEqual([]);
     let output = ctx.story.ContinueMaximally();
     if (context === "choice") {
@@ -42,8 +42,8 @@ describe("unmarked return in story scope is ordinary displayed text", () => {
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
 
-  test.each(runtimeContexts)("%s still diagnoses explicitly marked return", (context) => {
-    const ctx = makeRuntimeStoryFromSource(sourceFor(context, "& return 5"));
+  test.for(runtimeContexts)("%s still diagnoses explicitly marked return", (context, testContext) => {
+    const ctx = makeRuntimeStoryFromSource(sourceFor(context, "& return 5"), testContext);
     expect(ctx.errorMessages.filter((m) => /Return statements can only/.test(m))).toHaveLength(1);
   });
 
@@ -52,8 +52,8 @@ describe("unmarked return in story scope is ordinary displayed text", () => {
     const tree = parseSource(source);
     expect(treeScopeStackAt(tree, source.indexOf("return to"))).toContain("string.display.text.chunk.sd");
   });
-  test.each(["do\n    return 5\n  end", "do\n    -- comment\n\n    return 5\n  end"])("a real function keeps its multiline do block: %s", (body) => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n  Value {f()}.\nend\nfunction f()\n  ${body}\nend\n`);
+  test.for(["do\n    return 5\n  end", "do\n    -- comment\n\n    return 5\n  end"])("a real function keeps its multiline do block: %s", (body, context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n  Value {f()}.\nend\nfunction f()\n  ${body}\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
   });
@@ -61,17 +61,17 @@ describe("unmarked return in story scope is ordinary displayed text", () => {
     const source = `${island}\nreturn to the village\n`;
     expect(treeScopeStackAt(parseSource(source), source.indexOf("return to"))).toContain("string.display.text.chunk.sd");
   });
-  test.each(["", "& "])("a %sfunction expression keeps its multiline code body", (mark) => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n  ${mark}local f = function()\n    do\n      return 5\n    end\n  end\n  Value {f()}.\n  done\nend\n`);
+  test.for(["", "& "])("a %sfunction expression keeps its multiline code body", (mark, context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n  ${mark}local f = function()\n    do\n      return 5\n    end\n  end\n  Value {f()}.\n  done\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
   });
-  test.each(["", "  ", "\t"])("%s indentation leaves a return sentence as prose", (indent) => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n${indent}return to the village\n  done\nend\n`);
+  test.for(["", "  ", "\t"])("%s indentation leaves a return sentence as prose", (indent, context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n${indent}return to the village\n  done\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("return to the village\n");
   });
-  test.each([
+  test.for([
     ["local y = 5 x = y", 5],
     ["local f = function() return 5 end x = f()", 5],
     ["if true then x = 5 end", 5],
@@ -84,15 +84,15 @@ describe("unmarked return in story scope is ordinary displayed text", () => {
     ["repeat x += 1 until x == 2", 2],
     ["do x = 5 end", 5],
     ["--[[comment]] x = 5", 5],
-  ])("a bounded do preserves code effects: %s", async (body, value) => {
+  ])("a bounded do preserves code effects: %s", async ([body, value], context) => {
     const source = `store x = 0\nscene start\n  & do ${body} end\n  return to the village\n  Value {x}.\n  done\nend\n`;
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(`return to the village\nValue ${value}.\n`);
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });
-  test.each(["if true then return 5 end", "if false then return 1 elseif true then return 5 else return 2 end"])("a return inside explicit do/if is still code: %s", (body) => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n  & do ${body} end\n  return to the village\nend\n`);
+  test.for(["if true then return 5 end", "if false then return 1 elseif true then return 5 else return 2 end"])("a return inside explicit do/if is still code: %s", (body, context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n  & do ${body} end\n  return to the village\nend\n`, context);
     expect(ctx.errorMessages.filter((m) => /Return statements can only/.test(m)).length).toBeGreaterThan(0);
   });
   test.each(["if true then", "if true then if true then", "if false then else", "while true do", "for i = 1, 2 do", "for _, value in ipairs({2, 3}) do", "repeat"])("unfinished nested explicit %s leaves the next line as prose", (body) => {

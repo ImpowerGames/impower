@@ -1,0 +1,6 @@
+scene entry(...: string)
+  local first = ...
+  Hello {first}, {select("#", ...)}.
+end
+scene start
+end

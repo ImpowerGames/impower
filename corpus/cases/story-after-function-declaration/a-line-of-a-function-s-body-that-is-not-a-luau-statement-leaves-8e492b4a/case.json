@@ -1,0 +1,8 @@
+{
+  "area": "story-after-function-declaration",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryAfterFunctionDeclaration.test.ts",
+    "test": "story lines after a function declaration > a line of a function's body that is not a Luau statement leaves the lines after its `end` playing from the top"
+  }
+}

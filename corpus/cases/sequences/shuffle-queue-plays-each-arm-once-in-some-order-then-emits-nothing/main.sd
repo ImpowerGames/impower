@@ -1,0 +1,14 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  {shuffle queue|"A"|"B"|"C"}
+  & i = i + 1
+  if i < 5 then
+    -> again
+  end
+  fin
+
+end
+store i = 0

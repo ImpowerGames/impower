@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { continueBeats, makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { continueBeats, makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 describe("chained dialogue `>` break", () => {
-  test("a mid-line break splits dialogue into two separate beats, each re-cued", () => {
+  test("a mid-line break splits dialogue into two separate beats, each re-cued", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       `scene start
   RAFFLES:
     Different rope! >
     ...I think.
 end
-`,
+`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     const beats = continueBeats(ctx.story);
@@ -24,14 +24,14 @@ end
     });
   });
 
-  test("a non-chained multi-line dialogue block stays a single beat", () => {
+  test("a non-chained multi-line dialogue block stays a single beat", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       `scene start
   O:
     A meteor.
     Make a wish.
 end
-`,
+`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     const beats = continueBeats(ctx.story);
@@ -42,7 +42,7 @@ end
     });
   });
 
-  test("three-way chain produces three beats", () => {
+  test("three-way chain produces three beats", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       `scene start
   BUNNY:
@@ -50,7 +50,7 @@ end
     Two. >
     Three.
 end
-`,
+`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     const beats = continueBeats(ctx.story);
@@ -61,8 +61,8 @@ end
     ]);
   });
 
-  test("a trailing break (no content after) stays one beat", () => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n  N: one line >\nend\n`);
+  test("a trailing break (no content after) stays one beat", (context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n  N: one line >\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     const beats = continueBeats(ctx.story);
     expect(beats.length).toBe(1);

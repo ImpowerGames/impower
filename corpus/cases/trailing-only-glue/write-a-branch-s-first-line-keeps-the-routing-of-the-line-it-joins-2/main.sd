@@ -1,0 +1,8 @@
+scene start
+  @hud: A ..
+  if false then
+    X.
+  elseif true then
+    .. B > C
+  end
+end

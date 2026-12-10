@@ -1,0 +1,4 @@
+scene start
+  local function k() return 5 end
+  Value {k()}.
+end

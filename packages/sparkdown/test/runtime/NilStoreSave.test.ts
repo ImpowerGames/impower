@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
 import { NullValue } from "../../src/runtime/Value";
 import { VariablesState } from "../../src/runtime/VariablesState";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
 
 const START = "\n\nscene start\n  Hello there.\n  done\nend\n";
 
@@ -13,15 +14,15 @@ const NIL_STORES = [
 ] as const;
 
 describe("a story state holding a nil store", () => {
-  test.each(NIL_STORES)("`%s` serializes", (_name, src) => {
-    const { story, errorMessages } = makeRuntimeStoryFromSource(src);
+  test.for(NIL_STORES)("`%s` serializes", ([_name, src], context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(src, context);
     expect(errorMessages).toEqual([]);
     expect(() => story.state.toJson()).not.toThrow();
   });
 
   test("a nil store reloads as nil", () => {
     const src = `store trust${START}`;
-    const { story, root } = makeRuntimeStoryFromSource(src);
+    const { story, root } = internal.makeRuntimeStoryFromSource(src);
     const saved = story.state.toJson();
 
     const loaded = testStory(root);
@@ -35,7 +36,7 @@ describe("a story state holding a nil store", () => {
   test("a nil written over a non-nil default saves and loads as nil", () => {
     const src =
       "store trust = 1\n\nscene start\n  trust = nil\n  Hello there.\n  done\nend\n";
-    const { story, root } = makeRuntimeStoryFromSource(src);
+    const { story, root } = internal.makeRuntimeStoryFromSource(src);
     story.ContinueMaximally();
     const saved = story.state.toJson();
     expect(JSON.parse(saved).variablesState.trust).toBe("nil");
@@ -51,7 +52,7 @@ describe("a story state holding a nil store", () => {
     try {
       const src =
         "store nilstore\nstore kept = 1\nstore changed = 1\n\nscene start\n  changed = 2\n  Hello there.\n  done\nend\n";
-      const { story } = makeRuntimeStoryFromSource(src);
+      const { story } = internal.makeRuntimeStoryFromSource(src);
       story.ContinueMaximally();
       const saved = JSON.parse(story.state.toJson());
       const globals = saved.variablesState ?? {};

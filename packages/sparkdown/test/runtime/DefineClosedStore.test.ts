@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
-test("a store below a closed define stays global", () => {
+test("a store below a closed define stays global", (context) => {
   const source = [
     "define hero as character with",
     '  name = "Hero"',
@@ -14,7 +14,7 @@ test("a store below a closed define stays global", () => {
     "end",
     "",
   ].join("\n");
-  const ctx = makeRuntimeStoryFromSource(source);
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Trust is 5.\n");
 });

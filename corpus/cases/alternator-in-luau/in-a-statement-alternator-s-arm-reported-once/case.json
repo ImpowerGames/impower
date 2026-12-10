@@ -1,0 +1,8 @@
+{
+  "area": "alternator-in-luau",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/AlternatorInLuau.test.ts",
+    "test": "an unread token in an arm (I-1284) > in a statement alternator's arm, reported once"
+  }
+}

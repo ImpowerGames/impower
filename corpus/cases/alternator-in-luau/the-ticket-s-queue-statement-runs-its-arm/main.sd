@@ -1,0 +1,11 @@
+function sequential()
+  local n = 0
+  local function touch() n = 7 end
+  queue
+    | touch()
+  end
+  return n
+end
+scene start
+  Queue effect {sequential()}.
+end

@@ -1,0 +1,14 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  A .. queue|red # red|white # white|blue # blue|green # green .. sequence.
+  & i = i + 1
+  if i < 2 then
+    -> again
+  end
+  fin
+
+end
+store i = 0

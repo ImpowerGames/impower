@@ -1,0 +1,8 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"call","name":"function_to_evaluate","args":[]},
+  {"op":"run"}
+]

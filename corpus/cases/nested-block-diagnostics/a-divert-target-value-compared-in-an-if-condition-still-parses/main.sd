@@ -1,0 +1,12 @@
+store x = -> t
+scene start
+  if x == -> t then
+    Same.
+  end
+  fin
+end
+
+scene t
+  Target.
+  fin
+end

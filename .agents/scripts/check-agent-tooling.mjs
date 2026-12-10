@@ -16,7 +16,7 @@ const unlinked = toolDirectories.map((tool) => `${tool}/skills`).filter((link) =
   catch (error) { if (error.code === "ENOENT") return true; throw error; }
 });
 if (unlinked.length) throw new Error(`Skill discovery links missing or foreign: ${unlinked.join(", ")}; run node .agents/scripts/link-agent-skills.mjs from this checkout, then rerun`);
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true }).split("\0").filter(Boolean).filter((f) => !f.startsWith(".agents/scripts/agent-notification-alerts/"));
+const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean).filter((f) => !f.startsWith(".agents/scripts/agent-notification-alerts/"));
 const isCheck = (f) => f.startsWith(".agents/test/") && /\.test\./.test(f);
 const checks = files.filter(isCheck);
 const runnable = checks.filter((f) => /\.test\.(?:mjs|sh)$/.test(f));

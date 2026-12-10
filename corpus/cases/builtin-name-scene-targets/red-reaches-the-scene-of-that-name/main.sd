@@ -1,0 +1,8 @@
+scene start
+  -> red
+end
+scene red
+  Hello from red.
+  fin
+
+end

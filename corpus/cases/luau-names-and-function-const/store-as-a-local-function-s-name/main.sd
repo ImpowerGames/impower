@@ -1,0 +1,9 @@
+function f()
+  local function store()
+    return 3
+  end
+  return store()
+end
+scene start
+  Go {f()}.
+end

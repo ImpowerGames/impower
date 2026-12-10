@@ -1,0 +1,8 @@
+function f()
+  local x = 4
+  local w = nil or --[[c]] x
+  return w
+end
+scene start
+  Value {f()}.
+end

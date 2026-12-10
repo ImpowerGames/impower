@@ -1,0 +1,9 @@
+function f()
+  local store = 1
+  store --[[ explain the update
+  ]] = 3
+  return store
+end
+scene start
+  Go {f()}.
+end

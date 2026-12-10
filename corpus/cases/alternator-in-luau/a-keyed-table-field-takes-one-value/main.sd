@@ -1,0 +1,9 @@
+function pair() return "a", "b" end
+function none() end
+function f()
+  local t = { [1] = cycle | pair() end }
+  return tostring(t[1]) .. tostring(t[2])
+end
+scene start
+  Fields {f()}.
+end

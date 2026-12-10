@@ -1,0 +1,8 @@
+{
+  "area": "luau-names-and-function-const",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauNamesAndFunctionConst.test.ts",
+    "test": "`define` and `store` as Luau names (#1328) > a `store` whose name follows on the next line -- note"
+  }
+}

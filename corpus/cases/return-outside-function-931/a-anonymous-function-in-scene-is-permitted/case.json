@@ -1,0 +1,8 @@
+{
+  "area": "return-outside-function-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ReturnOutsideFunction931.test.ts",
+    "test": "valid return control > a anonymous function in scene is permitted"
+  }
+}

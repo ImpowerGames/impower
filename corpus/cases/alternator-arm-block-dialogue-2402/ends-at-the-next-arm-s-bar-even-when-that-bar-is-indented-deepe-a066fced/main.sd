@@ -1,0 +1,9 @@
+scene start
+  for i = 1, 2 do
+    queue
+      | GUIDE:
+          Hello.
+        | Goodbye.
+    end
+  end
+end

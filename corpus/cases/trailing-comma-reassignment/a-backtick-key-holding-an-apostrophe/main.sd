@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  t[`don't`], g = 1, 2
+  return t[`don't`] * 10 + g
+end

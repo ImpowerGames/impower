@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import {
   continueShowedSomething,
-  makeRuntimeStoryFromSource,
-} from "./runtimeTestHarness";
+  makeRuntimeStoryFromSource, type RecordingContext,
+} from "./runtimeRecordingHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent, rootOf } from "../programListing";
 import { writtenText } from "../../src/display/displayStyle";
@@ -32,10 +32,10 @@ const inStart = (body: string, declarations = "") => {
 };
 
 function run(
-  body: string,
+  context: RecordingContext, body: string,
   declarations = "",
 ): { steps: Table[][]; warnings: string[] } {
-  const ctx = makeRuntimeStoryFromSource(inStart(body, declarations));
+  const ctx = makeRuntimeStoryFromSource(inStart(body, declarations), context);
   expect(ctx.errorMessages).toEqual([]);
   const warnings: string[] = [];
   ctx.story.onError = (message) => {
@@ -74,7 +74,7 @@ const text = (step: Table[]) =>
   step.map((table) => writtenText(table.text ?? "")).join("");
 
 describe("a `..` on each side of a break carries on in the box after the click", () => {
-  test.each<[string, string, string, string, string?]>([
+  test.for<[string, string, string, string, string?]>([
     ["in one line", `A .. > .. B\nAfter.\n`, "A ", "B"],
     ["touching the words", `A.. >..B\nAfter.\n`, "A", "B"],
     ["across two lines", `A .. >\n.. B\nAfter.\n`, "A ", "B"],
@@ -112,8 +112,8 @@ describe("a `..` on each side of a break carries on in the box after the click",
       "B",
       `store n = 3\n`,
     ],
-  ])("%s", (_label, source, first, second, declarations) => {
-    const { steps, warnings } = run(source, declarations);
+  ])("%s", ([_label, source, first, second, declarations], context) => {
+    const { steps, warnings } = run(context, source, declarations);
     expect(warnings).toEqual([]);
     expect(steps).toHaveLength(3);
     const [before, after, last] = steps as [Table[], Table[], Table[]];
@@ -126,8 +126,8 @@ describe("a `..` on each side of a break carries on in the box after the click",
     expect(last[0]?.continues).toBeUndefined();
   });
 
-  test("a chain of three takes three steps, each offering the next the box", () => {
-    const { steps } = run(`One .. > .. two .. > .. three.\nAfter.\n`);
+  test("a chain of three takes three steps, each offering the next the box", (context) => {
+    const { steps } = run(context, `One .. > .. two .. > .. three.\nAfter.\n`);
     expect(steps.map(text)).toEqual(["One ", "two ", "three.", "After."]);
     expect(steps.map((step) => Boolean(step.at(-1)?.extend))).toEqual([
       true,
@@ -143,8 +143,8 @@ describe("a `..` on each side of a break carries on in the box after the click",
     ]);
   });
 
-  test("a continuation keeps its own cue", () => {
-    const { steps } = run(`???: Hello... .. >\nALICE: .. It's me.\n`);
+  test("a continuation keeps its own cue", (context) => {
+    const { steps } = run(context, `???: Hello... .. >\nALICE: .. It's me.\n`);
     expect(steps[1]).toEqual([
       {
         target: "dialogue",
@@ -155,16 +155,16 @@ describe("a `..` on each side of a break carries on in the box after the click",
     ]);
   });
 
-  test("a cue's parenthetical rides the table's cue", () => {
-    const { steps } = run(`HERO: A .. >\nHERO (loudly): .. B\n`);
+  test("a cue's parenthetical rides the table's cue", (context) => {
+    const { steps } = run(context, `HERO: A .. >\nHERO (loudly): .. B\n`);
     expect(steps[1]![0]).toMatchObject({ character: "HERO (loudly)" });
-    const block = run(`HERO (softly):\n  A\n`);
+    const block = run(context, `HERO (softly):\n  A\n`);
     expect(block.steps[0]![0]).toMatchObject({ character: "HERO (softly)" });
   });
 
-  test("logic, blank lines and comments between the two parts run at the click", () => {
+  test("logic, blank lines and comments between the two parts run at the click", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      inStart(`A .. >\n\n// note\n& mood = "happy"\n.. B\n`, `store mood = "calm"\n`),
+      inStart(`A .. >\n\n// note\n& mood = "happy"\n.. B\n`, `store mood = "calm"\n`), context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("A\n");
@@ -173,8 +173,8 @@ describe("a `..` on each side of a break carries on in the box after the click",
     expect(ctx.story.variablesState.$("mood")).toBe("happy");
   });
 
-  test("a picture shown with the continuation goes on its line", () => {
-    const { steps, warnings } = run(`A .. >\n.. [[b]] B\n`);
+  test("a picture shown with the continuation goes on its line", (context) => {
+    const { steps, warnings } = run(context, `A .. >\n.. [[b]] B\n`);
     expect(warnings).toEqual([]);
     expect(steps.map(text)).toEqual(["A ", "[[b]] B"]);
     expect(steps[1]![0]).toMatchObject({ continues: true });
@@ -182,9 +182,9 @@ describe("a `..` on each side of a break carries on in the box after the click",
 });
 
 describe("a mark on one side of a break joins nothing", () => {
-  test("a `..` before the break alone: the next part is a new box, unwarned", () => {
+  test("a `..` before the break alone: the next part is a new box, unwarned", (context) => {
     for (const source of [`A .. > B\n`, `A .. >\nB\n`]) {
-      const { steps, warnings } = run(source);
+      const { steps, warnings } = run(context, source);
       expect(warnings).toEqual([]);
       expect(steps.map(text)).toEqual(["A ", "B"]);
       expect(steps[0]!.at(-1)).toMatchObject({ pause: true, extend: true });
@@ -192,9 +192,9 @@ describe("a mark on one side of a break joins nothing", () => {
     }
   });
 
-  test("a `..` after the break alone: the next part is a new box, warned", () => {
+  test("a `..` after the break alone: the next part is a new box, warned", (context) => {
     for (const source of [`A > .. B\n`, `A >..B\n`, `A >\n.. B\n`]) {
-      const { steps, warnings } = run(source);
+      const { steps, warnings } = run(context, source);
       expect(warnings, source).toEqual([NOT_JOINED]);
       expect(steps.map(text)).toEqual(["A", "B"]);
       expect(steps[0]!.some((table) => table.extend)).toBe(false);
@@ -202,35 +202,35 @@ describe("a mark on one side of a break joins nothing", () => {
     }
   });
 
-  test("a `..` that ends the line after a break marks nothing", () => {
-    const { steps, warnings } = run(`A > ..\n.. B\n`);
+  test("a `..` that ends the line after a break marks nothing", (context) => {
+    const { steps, warnings } = run(context, `A > ..\n.. B\n`);
     expect(warnings).toEqual([NOT_JOINED]);
     expect(steps.map(text)).toEqual(["A", "B"]);
     expect(steps.flat().some((table) => table.extend || table.glue)).toBe(false);
   });
 
-  test("a line shown between the two parts takes the offer away", () => {
+  test("a line shown between the two parts takes the offer away", (context) => {
     for (const between of [`Other.`, `[[b]]`]) {
-      const { steps, warnings } = run(`A .. >\n${between}\n.. B\n`);
+      const { steps, warnings } = run(context, `A .. >\n${between}\n.. B\n`);
       expect(warnings, between).toEqual([NOT_JOINED]);
       expect(steps.map(text)).toEqual(["A ", between, "B"]);
       expect(steps[2]![0]?.continues).toBeUndefined();
     }
   });
 
-  test("a branch taken that shows nothing leaves the next line's mark to decide", () => {
-    const untaken = run(`A .. >\nif false then\n  B\nend\n.. C\n`);
+  test("a branch taken that shows nothing leaves the next line's mark to decide", (context) => {
+    const untaken = run(context, `A .. >\nif false then\n  B\nend\n.. C\n`);
     expect(untaken.warnings).toEqual([]);
     expect(untaken.steps.map(text)).toEqual(["A ", "C"]);
     expect(untaken.steps[1]![0]).toMatchObject({ continues: true });
-    const plain = run(`A .. >\nif false then\n  .. B\nend\nC\n`);
+    const plain = run(context, `A .. >\nif false then\n  .. B\nend\nC\n`);
     expect(plain.warnings).toEqual([]);
     expect(plain.steps.map(text)).toEqual(["A ", "C"]);
     expect(plain.steps[1]![0]?.continues).toBeUndefined();
   });
 
-  test("a plain `>` still ends its beat without offering the box", () => {
-    const { steps } = run(`A >\nB\n`);
+  test("a plain `>` still ends its beat without offering the box", (context) => {
+    const { steps } = run(context, `A >\nB\n`);
     expect(steps.map(text)).toEqual(["A", "B"]);
     expect(steps.flat().some((table) => table.extend)).toBe(false);
   });

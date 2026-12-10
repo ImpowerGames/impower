@@ -1,0 +1,18 @@
+scene start
+  choose
+  + [A]
+    Body A.
+  + [B]
+    Body B.
+  then
+    ## FinalImage
+    [[show backdrop bg]]
+    Action after the choice.
+    -> next
+  end
+end
+
+scene next
+  Done.
+  done
+end

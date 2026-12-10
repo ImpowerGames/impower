@@ -1,0 +1,6 @@
+function f(store)
+  return store
+end
+scene start
+  Go {f(2)}.
+end

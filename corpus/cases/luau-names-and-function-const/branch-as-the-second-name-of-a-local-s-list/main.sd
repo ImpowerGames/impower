@@ -1,0 +1,7 @@
+function f()
+  local a, branch = 1, 2
+  return a + branch
+end
+scene start
+  Go {f()}.
+end

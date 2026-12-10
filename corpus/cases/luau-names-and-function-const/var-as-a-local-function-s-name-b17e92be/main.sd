@@ -1,0 +1,9 @@
+function f()
+  local function VAR()
+    return 3
+  end
+  return VAR()
+end
+scene start
+  Go {f()}.
+end

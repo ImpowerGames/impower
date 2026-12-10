@@ -20,12 +20,14 @@ const hashOf = (text: string): string => {
 export const areaOfTestFile = (path: string): string =>
   kebab(path.replace(/^.*[/\\]/, "").replace(/\.(test|spec)\.[a-z]+$/, ""));
 
-export const caseNameOfTest = (title: string, ordinal: number): string => {
+export const titlesShareCaseName = (title: string, other: string): boolean => kebab(title) === kebab(other);
+
+export const caseNameOfTest = (title: string, ordinal: number, sharedBy: string | null = null): string => {
   const whole = kebab(title);
   const kept = NAME_LIMIT - HASH_DIGITS - 1;
   const name =
-    whole.length > 0 && whole.length <= NAME_LIMIT
+    whole.length > 0 && whole.length <= NAME_LIMIT && sharedBy === null
       ? whole
-      : `${whole.slice(0, kept).replace(/-+$/, "")}${whole.length > 0 ? "-" : "case-"}${hashOf(title)}`;
+      : `${whole.slice(0, kept).replace(/-+$/, "")}${whole.length > 0 ? "-" : "case-"}${hashOf(sharedBy ?? title)}`;
   return ordinal > 1 ? `${name}-${ordinal}` : name;
 };

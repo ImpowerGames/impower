@@ -1,0 +1,7 @@
+function run()
+  local f = "not a target"
+  return f()
+end
+scene start
+  {run()}
+end

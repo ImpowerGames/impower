@@ -1,0 +1,12 @@
+function pair() return "a", "b" end
+function none() end
+function f()
+  return select("#", (match "k" | k = pair() end)) .. " " .. select("#", match "k" | k = pair() end) .. " " .. tostring(match "k" | k = pair() end)
+end
+function g()
+  return select("#", (match "k" | k = none() end)) .. " " .. select("#", match "k" | k = none() end) .. " " .. tostring(match "k" | k = none() end)
+end
+scene start
+  Several {f()}.
+  None {g()}.
+end

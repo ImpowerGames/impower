@@ -1,0 +1,5 @@
+store x = 0
+scene start
+  if true then x = 1 end --[====[ c ]====]
+  Values {x}.
+end

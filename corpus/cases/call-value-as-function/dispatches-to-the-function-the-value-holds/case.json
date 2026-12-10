@@ -1,0 +1,8 @@
+{
+  "area": "call-value-as-function",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/CallValueAsFunction.test.ts",
+    "test": "calling a value as a function > dispatches to the function the value holds"
+  }
+}

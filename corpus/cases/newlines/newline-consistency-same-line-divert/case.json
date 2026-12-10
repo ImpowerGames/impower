@@ -1,0 +1,8 @@
+{
+  "area": "newlines",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Newlines.test.ts",
+    "test": "Newlines (ported from inkjs) > newline consistency: same-line divert"
+  }
+}

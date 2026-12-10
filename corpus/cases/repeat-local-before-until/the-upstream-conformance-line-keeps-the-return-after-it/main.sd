@@ -1,0 +1,8 @@
+function h()
+  repeat local a = 5 until a - 4 < 0 or a - 4 >= 0
+  return 7
+end
+
+scene start
+  Value {h()}.
+end

@@ -1,0 +1,16 @@
+store globalVal = { value = 5 }
+scene start
+  {globalVal.value}
+  & squaresquare(globalVal)
+  {globalVal.value}
+  done
+end
+
+function squaresquare(x)
+  square(x)
+  square(x)
+end
+
+function square(x)
+  x.value = x.value * x.value
+end

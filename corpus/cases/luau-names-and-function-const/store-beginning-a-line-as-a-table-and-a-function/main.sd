@@ -1,0 +1,16 @@
+function f()
+  local store = {n = 1}
+  store.n = store.n + 1
+  store["n"] = store["n"] + 1
+  return store.n
+end
+function g()
+  local n = 0
+  local function store(k) n = n + k end
+  store(2)
+  store (3)
+  return n
+end
+scene start
+  Go {f()} {g()}.
+end

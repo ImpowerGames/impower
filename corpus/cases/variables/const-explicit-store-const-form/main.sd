@@ -1,0 +1,5 @@
+& const c = 5
+& store x = c
+scene start
+  {x}
+end

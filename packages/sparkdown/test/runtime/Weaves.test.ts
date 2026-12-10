@@ -3,11 +3,11 @@ import {
   collectDiagnostics,
   makeRuntimeStoryFromFile,
   runToEnd,
-} from "./runtimeTestHarness";
+} from "./runtimeRecordingHarness";
 
 describe("Weaves (ported from inkjs)", () => {
-  test("choose...then...end block (sparkdown new syntax)", () => {
-    const ctx = makeRuntimeStoryFromFile("weaves", "choose-then-block");
+  test("choose...then...end block (sparkdown new syntax)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("weaves", "choose-then-block", context);
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.Continue();
     expect(ctx.story.currentChoices.map((c) => c.text)).toEqual(["Hi", "Hey"]);
@@ -15,10 +15,10 @@ describe("Weaves (ported from inkjs)", () => {
     expect(runToEnd(ctx.story)).toBe("Hi\nShe nods.\n");
   });
 
-  test("unbalanced weave indentation (* * * nesting)", () => {
+  test("unbalanced weave indentation (* * * nesting)", (context) => {
     const ctx = makeRuntimeStoryFromFile(
       "weaves",
-      "unbalanced-weave-indentation",
+      "unbalanced-weave-indentation", context,
     );
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.Continue();
@@ -33,8 +33,8 @@ describe("Weaves (ported from inkjs)", () => {
     expect(runToEnd(ctx.story)).toBe("Very indented\nEnd\n");
   });
 
-  test("weave gathers (nested * + - - gathers)", () => {
-    const ctx = makeRuntimeStoryFromFile("weaves", "weave-gathers");
+  test("weave gathers (nested * + - - gathers)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("weaves", "weave-gathers", context);
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.Continue();
     expect(ctx.story.currentChoices.map((c) => c.text)).toEqual([
@@ -57,8 +57,8 @@ describe("Weaves (ported from inkjs)", () => {
     );
   });
 
-  test("gather + choices + gather (rewrite of inkjs `conditional_choice_in_weave_2`)", () => {
-    const ctx = makeRuntimeStoryFromFile("weaves", "conditional-choice-in-weave-2");
+  test("gather + choices + gather (rewrite of inkjs `conditional_choice_in_weave_2`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("weaves", "conditional-choice-in-weave-2", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("first gather\n");
     expect(ctx.story.Continue()).toBe("");
@@ -69,8 +69,8 @@ describe("Weaves (ported from inkjs)", () => {
     );
   });
 
-  test("conditional choice in weave (rewrite using `* if cond`)", () => {
-    const ctx = makeRuntimeStoryFromFile("weaves", "conditional-choice-in-weave");
+  test("conditional choice in weave (rewrite using `* if cond`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("weaves", "conditional-choice-in-weave", context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       "start\ngather should be seen\n",
@@ -82,8 +82,8 @@ describe("Weaves (ported from inkjs)", () => {
     expect(ctx.story.ContinueMaximally()).toBe("result\n");
   });
 
-  test("weave within sequence (rewrite of `{shuffle: -* choice nextline -> END}`)", () => {
-    const ctx = makeRuntimeStoryFromFile("weaves", "weave-within-sequence");
+  test("weave within sequence (rewrite of `{shuffle: -* choice nextline -> END}`)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("weaves", "weave-within-sequence", context);
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.Continue();
     expect(ctx.story.currentChoices.length).toBe(1);

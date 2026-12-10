@@ -1,0 +1,8 @@
+{
+  "area": "choice-line-differences-2083",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChoiceLineDifferences2083.test.ts",
+    "test": "choice lines without a comment that read differently from main, as the maintainer decided for #2083 > A: a bracket or an arrow inside an interpolation is part of the interpolation"
+  }
+}

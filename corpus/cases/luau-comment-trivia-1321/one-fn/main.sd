@@ -1,0 +1,7 @@
+function f(c)
+  local w = --[[ a ]] function() return 1 end
+  return w()
+end
+scene start
+  Value {f(true)}.
+end

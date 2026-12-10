@@ -1,0 +1,7 @@
+function x() return 7 end
+function f()
+  return cycle | local type = function() return "arm" end type(1) end
+end
+scene start
+  Value {f()}.
+end

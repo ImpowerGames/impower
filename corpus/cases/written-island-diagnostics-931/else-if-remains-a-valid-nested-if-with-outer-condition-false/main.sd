@@ -1,0 +1,7 @@
+store x = 0
+scene start
+& do if false then x = 1 else if true then x = 5 end end end
+The village waits.
+Value {x}.
+done
+end

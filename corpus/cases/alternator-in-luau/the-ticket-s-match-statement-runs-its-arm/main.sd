@@ -1,0 +1,11 @@
+function conditional()
+  local n = 0
+  local function touch() n = 8 end
+  match "one"
+    | one = touch()
+  end
+  return n
+end
+scene start
+  Match effect {conditional()}.
+end

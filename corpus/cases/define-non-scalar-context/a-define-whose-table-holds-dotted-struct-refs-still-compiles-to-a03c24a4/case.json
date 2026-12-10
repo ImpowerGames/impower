@@ -1,0 +1,8 @@
+{
+  "area": "define-non-scalar-context",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/DefineNonScalarContext.test.ts",
+    "test": "OOP define non-scalar context emission > a define whose table holds DOTTED struct refs still compiles to a runnable story"
+  }
+}

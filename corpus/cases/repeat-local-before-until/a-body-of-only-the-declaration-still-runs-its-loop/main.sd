@@ -1,0 +1,10 @@
+function g()
+  local n = 0
+  repeat local z = 1 n = n + 1 until true
+  repeat local z = 1 until true
+  return n
+end
+
+scene start
+  Result {g()}.
+end

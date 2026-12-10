@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local function empty() return end
+  empty()
+  local a, b = pair()
+  return a + b
+end
+function pair()
+  return 2, 3
+end

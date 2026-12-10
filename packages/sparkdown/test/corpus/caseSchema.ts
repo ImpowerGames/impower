@@ -3,8 +3,9 @@ import marksSchema from "../../../../corpus/schema/case.schema.json";
 import exemptionSchema from "../../../../corpus/schema/exemption.schema.json";
 import recordSchema from "../../../../corpus/schema/record.schema.json";
 import stepsSchema from "../../../../corpus/schema/steps.schema.json";
+import unrecordedSchema from "../../../../corpus/schema/unrecorded.schema.json";
 import valueSchema from "../../../../corpus/schema/value.schema.json";
-import type { CaseMarks, Exemption, Step, StepRecord } from "./caseFormat";
+import type { CaseMarks, Exemption, Step, StepRecord, UnrecordedTest } from "./caseFormat";
 
 const ajv = new Ajv2020({ allowUnionTypes: true, strictTypes: false, strictTuples: false }).addSchema(valueSchema);
 
@@ -25,3 +26,5 @@ export const checkedSteps = checker<readonly Step[]>(stepsSchema, "the steps of 
 export const checkedRecord = checker<StepRecord>(recordSchema, "an expected record of a corpus case");
 
 export const checkedExemption = checker<Exemption>(exemptionSchema, "an exemption of the corpus");
+
+export const checkedUnrecorded = checker<UnrecordedTest>(unrecordedSchema, "a line of the list of unrecorded tests");

@@ -1,0 +1,15 @@
+function counter()
+  local n = 0
+  local function bump() n = n + 1 end
+  return function()
+    queue
+      | bump()
+      | bump()
+    end
+    return n
+  end
+end
+scene start
+  local c = counter()
+  Value {c()} {c()} {c()}.
+end

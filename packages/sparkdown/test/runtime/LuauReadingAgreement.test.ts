@@ -1,17 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function run(source: string) {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   return { errors, text: ctx.story.ContinueMaximally() };
 }
 
 describe("a return list continued on the next line", () => {
-  test("returns every value, as Luau reads it", () => {
-    const { errors, text } = run(
+  test("returns every value, as Luau reads it", (context) => {
+    const { errors, text } = run(context,
       "function f()\n  local a, b = 1, 2\n  return a,\n    b\nend\n" +
         "function g()\n  local x, y = f()\n  return tostring(x) .. tostring(y)\nend\n" +
         "scene start\n  Value {g()}.\nend\n",

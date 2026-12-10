@@ -37,7 +37,7 @@ export function relevantFiles(files, patterns) {
 }
 
 export function changedFiles(base, head, cwd = process.cwd()) {
-  const output = execFileSync("git", ["diff", "--name-only", `${base}...${head}`], { cwd, encoding: "utf8", windowsHide: true });
+  const output = execFileSync("git", ["diff", "--name-only", `${base}...${head}`], { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
   return output.split(/\r?\n/).filter(Boolean);
 }
 

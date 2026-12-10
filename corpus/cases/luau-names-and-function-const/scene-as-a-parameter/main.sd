@@ -1,0 +1,6 @@
+function f(scene)
+  return scene
+end
+scene start
+  Go {f(2)}.
+end

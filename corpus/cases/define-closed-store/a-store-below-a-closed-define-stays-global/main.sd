@@ -1,0 +1,9 @@
+define hero as character with
+  name = "Hero"
+end
+
+store trust = 5
+
+scene start
+  Trust is {trust}.
+end
