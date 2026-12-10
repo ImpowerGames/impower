@@ -39,6 +39,7 @@ import {
   traceSteps,
   type TracedStep,
 } from "./programTrace";
+import { plainText } from "../../src/display/displayRuns";
 
 const chunked = (text: string): ProgramRoot => {
   const { program } = compileScript(text);
@@ -58,7 +59,7 @@ const playVerdicts = (root: ProgramRoot, verdicts: readonly Verdict[], site: num
     if (run.stop.kind !== "beat") {
       return { lines, cursors, executed };
     }
-    lines.push(run.stop.beat.text.trim());
+    lines.push(plainText(run.stop.beat.runs).trim());
     cursors.push(vm.decisionCursors().conditions.find((c) => c.site === site)?.taken);
   }
 };

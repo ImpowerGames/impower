@@ -2,23 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Game } from "../../../../../src/game/core/classes/Game";
 import { preludeContext } from "../../../../harness/compilePrelude";
 import { InterpreterModule } from "../../../../../src/game/modules/interpreter/classes/InterpreterModule";
-import {
-  SPAN_CLOSE,
-  scanned,
-  spanOpen,
-  tagCode,
-} from "@impower/sparkdown/src/display/displayStyle";
+import { opens, rawSpan, runsOf, scanned, span, tagCode } from "../../../../harness/markedRuns";
 import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
 import { LOOK_TAGS } from "@impower/sparkdown/src/display/storyTags";
 import { FLAG_TAGS, VALUE_TAGS } from "../../../../../src/game/modules/ui/utils/parseRichText";
 
 const TARGET = "textbox";
-
-const opens = (mark: string) => tagCode(markTags(mark)!.open);
-
-const closes = (mark: string) => tagCode(markTags(mark)!.close);
-
-const span = (mark: string, text: string) => opens(mark) + text + closes(mark);
 
 const PRELUDE = preludeContext() as Record<string, any>;
 
@@ -59,7 +48,7 @@ const emphasisOf = (style: Record<string, unknown> | undefined): string[] => {
 
 const render = (source: string) => {
   const instructions =
-    createModule().parse(source, TARGET).text?.[TARGET] ?? [];
+    createModule().parse(runsOf(source), TARGET).text?.[TARGET] ?? [];
   const spans: { text: string; emphasis: string[] }[] = [];
   for (const instruction of instructions) {
     const emphasis = emphasisOf(instruction.style as Record<string, unknown>);
@@ -79,12 +68,12 @@ const render = (source: string) => {
 
 const typedTimes = (source: string) =>
   createModule({ typewriter: { $default: { letter_pause: 0.05 } } })
-    .parse(source, TARGET)
+    .parse(runsOf(source), TARGET)
     .text?.[TARGET]?.map((event) => event.after ?? 0) ?? [];
 
 const looks = (source: string) => {
   const runs: { text: string; style?: Record<string, unknown> }[] = [];
-  for (const event of createModule().parse(source, TARGET).text?.[TARGET] ?? []) {
+  for (const event of createModule().parse(runsOf(source), TARGET).text?.[TARGET] ?? []) {
     const style = event.style && Object.keys(event.style).length ? event.style : undefined;
     const previous = runs.at(-1);
     if (previous && JSON.stringify(previous.style) === JSON.stringify(style)) {
@@ -97,7 +86,7 @@ const looks = (source: string) => {
 };
 
 const assets = (source: string) => {
-  const instructions = createModule().parse(source, TARGET);
+  const instructions = createModule().parse(runsOf(source), TARGET);
   const collect = (group: Record<string, any[]> | undefined) =>
     Object.fromEntries(
       Object.entries(group ?? {}).map(([layer, list]) => [
@@ -280,7 +269,7 @@ describe("InterpreterModule text tags", () => {
   describe("choice text", () => {
     const choiceText = (content: string) => {
       const instructions =
-        createModule().parse(content, TARGET, { choice: true }).text?.[TARGET] ?? [];
+        createModule().parse(runsOf(content), TARGET, { choice: true }).text?.[TARGET] ?? [];
       return {
         text: instructions.map((i) => i.text).join(""),
         styled: instructions
@@ -588,14 +577,14 @@ describe("InterpreterModule text tags", () => {
 
 describe("a style boundary inside zero-delay text", () => {
   const timing = (source: string) => {
-    const instructions = createModule().parse(source, TARGET);
+    const instructions = createModule().parse(runsOf(source), TARGET);
     return { end: instructions.end, audio: JSON.stringify(instructions.audio ?? {}) };
   };
 
   const zero = tagCode("speed=0");
 
   it.each([
-    ["a raw span", `${zero}... a${spanOpen("`")}b${SPAN_CLOSE}c`],
+    ["a raw span", `${zero}... a${rawSpan("b")}c`],
     ["a centred span", `${zero}... a${span("^", "b")}c`],
     ["a look tag", `${zero}... a${tagCode("b")}b${tagCode("/b")}c`],
     ["a look tag with a value", `${zero}... a${tagCode("color=red")}b${tagCode("/color")}c`],
@@ -606,7 +595,7 @@ describe("a style boundary inside zero-delay text", () => {
   });
 
   it("keeps the raw span's style", () => {
-    const instructions = createModule().parse(`${zero}a${spanOpen("`")}b${SPAN_CLOSE}c`, TARGET).text?.[TARGET] ?? [];
+    const instructions = createModule().parse(runsOf(`${zero}a${rawSpan("b")}c`), TARGET).text?.[TARGET] ?? [];
     expect(instructions.map((i) => i.text).join("")).toBe("abc");
     expect(instructions.length).toBeGreaterThan(1);
   });
@@ -627,7 +616,7 @@ describe("bold and italic stress", () => {
         ...PRELUDE["typewriter"],
         $default: { ...PRELUDE["typewriter"]?.$default, letter_pause: 0.05 },
       },
-    }).parse(source, TARGET, { character: "hero" });
+    }).parse(runsOf(source), TARGET, { character: "hero" });
     return { end: instructions.end, audio: JSON.stringify(instructions.audio ?? {}) };
   };
 
@@ -710,13 +699,13 @@ describe("InterpreterModule.queue", () => {
 
   it("renders a step with flat text and no table on the default target", () => {
     const module = moduleWithDefaultTarget();
-    module.queue([], [], "Plain text.\n");
+    module.queue([], [], runsOf("Plain text.\n"));
     expect(shownText(module.flush())).toEqual({ action: "Plain text." });
   });
 
   it("renders flat text beginning with load as text", () => {
     const module = moduleWithDefaultTarget();
-    module.queue([], [], "load the cart\n");
+    module.queue([], [], runsOf("load the cart\n"));
     const beat = module.flush();
     expect(beat?.load).toBeUndefined();
     expect(shownText(beat)).toEqual({ action: "load the cart" });

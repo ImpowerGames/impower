@@ -1,6 +1,6 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"start","ok":true}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Elsewhere.\n","styledText":"Elsewhere.\n","tags":[],"display":[{"target":"action","text":"Elsewhere."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:20:1","previous":"main.sd:19:1","restsAfter":"main.sd:19:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Elsewhere.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Elsewhere."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:20:1","previous":"main.sd:19:1","restsAfter":"main.sd:19:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"captureBeat","snapshot":"elsewhere"}
 {"op":"setProgram","ok":true,"declarations":"carried","diagnostics":[]}
 {"op":"restore","ok":false,"failure":{"kind":"unplaced","flow":"other"}}

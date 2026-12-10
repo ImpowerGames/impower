@@ -1,6 +1,6 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"start","ok":true}
 {"op":"standing","status":"ready","untouched":false,"at":"main.sd:1:1","previous":null,"restsAfter":null,"callDepth":1}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Ann and nil.\n","styledText":"Ann and nil.\n","tags":[],"display":[{"target":"action","text":"Ann and nil."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"value","text":"Ann"},{"kind":"text","text":" and "},{"kind":"value","text":"nil"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"Ann"},{"kind":"text","text":" and "},{"kind":"value","text":"nil"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"toSave","ok":true}

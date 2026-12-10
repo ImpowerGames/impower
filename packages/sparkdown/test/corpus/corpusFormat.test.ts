@@ -197,7 +197,7 @@ describe("the schema of a case's files", () => {
   });
 
   test("refuses a record with a field the format does not give it", () => {
-    const beat = { text: "Hi.\n", styledText: "Hi.\n", tags: [], display: [] };
+    const beat = { runs: [{ kind: "text", text: "Hi.\n" }], tags: [], display: [] };
     const standing = { status: "ready", untouched: false, at: "main.sd:2:1", previous: null, restsAfter: null, callDepth: 1 };
     const run = {
       op: "run",
@@ -319,7 +319,7 @@ describe("reading a case from its files", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "run" }], [CREATED, placed]))).toThrow(
       "saves/a-case/expected.jsonl line 2 places at at absent.sd:900:1, and the project holds no absent.sd.",
     );
-    const inDisplay = { ...ENDED, stop: { ...ENDED.stop, last: { text: "", styledText: "", tags: [], display: [{ at: "absent.sd:1:1" }] } } };
+    const inDisplay = { ...ENDED, stop: { ...ENDED.stop, last: { runs: [], tags: [], display: [{ at: "absent.sd:1:1" }] } } };
     parseCase(REF, filesOf([{ op: "createVm" }, { op: "run" }], [CREATED, inDisplay]));
   });
 

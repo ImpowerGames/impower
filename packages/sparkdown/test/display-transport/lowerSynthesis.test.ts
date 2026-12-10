@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ObjectValue } from "../../src/runtime/Value";
 import { styleRuns } from "./styleRuns";
+import type { DisplayRun } from "../../src/display/displayRuns";
 
 function run(source: string) {
   const compiler = testCompiler();
@@ -54,7 +55,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("action");
-    expect(styleRuns(field(instructions[0]!, "text") as string)).toEqual([
+    expect(styleRuns(field(instructions[0]!, "text") as DisplayRun[])).toEqual([
       { text: "You have " },
       { text: "5", value: true },
       { text: " gold." },
@@ -96,7 +97,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(styleRuns(field(instructions[0]!, "text") as string)).toEqual([
+    expect(styleRuns(field(instructions[0]!, "text") as DisplayRun[])).toEqual([
       { text: "You feel " },
       { text: "great", value: true },
       { text: " today." },
@@ -130,7 +131,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     return {
-      runs: styleRuns(field(instructions[0]!, "text") as string),
+      runs: styleRuns(field(instructions[0]!, "text") as DisplayRun[]),
       text: (story.currentText ?? "").trim(),
     };
   };
@@ -201,13 +202,14 @@ describe("lowerer synthesis: display() from authored prose", () => {
     ]);
   });
 
-  test("a styled character cue rides the table's character", () => {
+  test("a styled character cue rides the table's cue", () => {
     const { story, errors } = run(`scene start\n  *NOVA* (_sad_): Hey\n  done\nend\n`);
     expect(errors).toEqual([]);
     const [instruction] = story.currentDisplayInstructions;
-    expect(styleRuns(field(instruction!, "character") as string)).toEqual([
-      { text: "NOVA", marks: ["*"] },
-      { text: " (" },
+    const cue = (field(instruction!, "cue") as Map<string, { value?: unknown }>);
+    expect(styleRuns(cue.get("name")!.value as DisplayRun[])).toEqual([{ text: "NOVA", marks: ["*"] }]);
+    expect(styleRuns(cue.get("parenthetical")!.value as DisplayRun[])).toEqual([
+      { text: "(" },
       { text: "sad", marks: ["_"] },
       { text: ")" },
     ]);
@@ -245,7 +247,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(styleRuns(field(instructions[0]!, "text") as string)).toEqual([
+    expect(styleRuns(field(instructions[0]!, "text") as DisplayRun[])).toEqual([
       { text: "The light " },
       { text: "flickers", value: true },
       { text: " now." },

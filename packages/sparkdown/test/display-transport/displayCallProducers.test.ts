@@ -3,7 +3,8 @@ import { continueShowedSomething } from "../runtime/runtimeTestHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ControlCommand } from "../../src/runtime/ControlCommand";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
-import { writtenText } from "../../src/display/displayStyle";
+import { writtenRuns } from "../../src/display/displayRuns";
+import { RunsValue } from "../../src/runtime/RunsValue";
 
 interface Step {
   text: string;
@@ -71,8 +72,8 @@ function steps(source: string): Step[] {
                 ? [...(v.value?.values() ?? [])].map(
                     (e) => (e as { value?: unknown }).value,
                   )
-                : v instanceof StringValue
-                  ? writtenText(v.value ?? "")
+                : v instanceof RunsValue
+                  ? writtenRuns(v.runs)
                   : (v as { value?: unknown }).value,
             ]),
           ),

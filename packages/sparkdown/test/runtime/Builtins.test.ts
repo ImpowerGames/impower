@@ -9,6 +9,7 @@ import {
   runToEnd,
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
+import { plainText } from "../../src/display/displayRuns";
 
 describe("Builtins (ported from inkjs)", () => {
   test("count.turns() returns the current turn count", (context) => {
@@ -23,7 +24,7 @@ describe("Builtins (ported from inkjs)", () => {
     const texts = () => {
       const out: string[] = [];
       for (let run = vm.run(); run.stop.kind === "beat"; run = vm.run()) {
-        out.push(run.stop.beat.text.trim());
+        out.push(plainText(run.stop.beat.runs).trim());
       }
       return out;
     };

@@ -1,3 +1,4 @@
+import { plainText, type DisplayRun } from "../../src/display/displayRuns";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -561,7 +562,7 @@ describe("a recorded test that loads a save it stores and edits its project", ()
       if (record.stop.kind !== "beat") {
         break;
       }
-      shown.push(record.stop.beat.text);
+      shown.push(plainText(record.stop.beat.runs as unknown as DisplayRun[]));
     }
     expect(shown).toContain("Once more.\n");
     expect(shown).not.toContain("Again.\n");

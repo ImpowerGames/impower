@@ -1,3 +1,4 @@
+import { plainText, type DisplayRun } from "../../src/display/displayRuns";
 import type { VmOptions } from "../../src/vm";
 import { MAIN_FILE, type Files, type RecordOf, type StopRecord } from "../corpus/caseFormat";
 import type { CorpusStory } from "../corpus/CorpusStory";
@@ -20,11 +21,11 @@ export const memoryStory = (
 export const shownText = (stop: StopRecord): string | null => {
   switch (stop.kind) {
     case "beat":
-      return stop.beat.text.trim();
+      return plainText(stop.beat.runs as unknown as DisplayRun[]).trim();
     case "choices":
-      return stop.caption?.text.trim() ?? null;
+      return stop.caption ? plainText(stop.caption.runs as unknown as DisplayRun[]).trim() : null;
     case "ended":
-      return stop.last?.text.trim() ?? null;
+      return stop.last ? plainText(stop.last.runs as unknown as DisplayRun[]).trim() : null;
     default:
       return null;
   }
@@ -55,4 +56,4 @@ export const playOn = (story: CorpusStory, limit = 64): Played => {
 };
 
 export const choicesOf = (stop: StopRecord): string[] =>
-  stop.kind === "choices" ? stop.choices.map((choice) => choice.text) : [];
+  stop.kind === "choices" ? stop.choices.map((choice) => plainText(choice.runs as unknown as DisplayRun[])) : [];
