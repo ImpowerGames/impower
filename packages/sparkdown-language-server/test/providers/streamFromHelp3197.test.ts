@@ -91,6 +91,26 @@ describe("`#from` in the editor (I-3197)", () => {
     expect(found).not.toContain("template");
   });
 
+  const backlog = (value: string) =>
+    `layout main {\n  backlog {\n    stream.history {\n      template.dialogue #add=after #from=${value} { text }\n    }\n  }\n  box {\n    dialogue { text }\n  }\n}\n`;
+
+  test.each([
+    ["with the compiled program", true],
+    ["with no compiled program", false],
+  ])("an element written like the template's own head is still offered %s", (_, withProgram) => {
+    const source = backlog("|");
+    const found = completeAt(source, withProgram ? compiled(source) : undefined).map((i) => i.label);
+    expect(found).toEqual(expect.arrayContaining(["backlog", "stream", "history", "box", "dialogue"]));
+    expect(found).not.toContain("template");
+  }, 60_000);
+
+  test("hover over `#from` on a cast template says it has no effect there", async () => {
+    const hover = await hoverAt("layout main {\n  cast {\n    template.actor #from=stage { portrait { image } }\n  }\n  stage { }\n}\n", "from=");
+    expect(hover?.value).toBe(
+      "`#from` only applies to a `template` inside a stream, so it has no effect on a cast's `template`.",
+    );
+  });
+
   test("hover over `#from` on a stream template describes the prop", async () => {
     const hover = await hoverAt(phone("template.dialogue.bubble.outgoing #from=draft { text }"), "from=");
     expect(hover?.marked).toBe("#from=draft");

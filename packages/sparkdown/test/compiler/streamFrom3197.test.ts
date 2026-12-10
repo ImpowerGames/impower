@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 
@@ -73,6 +76,30 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     expect(fromWarnings(phone("template.dialogue.bubble.outgoing #variant=send #from { text }"))).toEqual([
       "5: `#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
     ]);
+  });
+
+  test.each(["#from=.draft", '#from="draft strip"', "#from=dialogue.draft"])(
+    "a value that is not one word gets the value warning: %s",
+    (prop) => {
+      expect(fromWarnings(phone(`template.dialogue.bubble.outgoing #variant=send ${prop} { text }`))).toEqual([
+        "5: `#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
+      ]);
+    },
+  );
+
+  test("the guide's examples compile with no diagnostics", () => {
+    const guide = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide/Streams.md"), "utf8");
+    const section = guide.slice(
+      guide.indexOf("### Starting level with another element"),
+      guide.indexOf("## A cast keeps one entry per character"),
+    );
+    const blocks = [...section.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
+    expect(blocks).toHaveLength(2);
+    const characters = 'define MIA as character with\n  name = "MIA"\nend\n\ndefine SAM as character with\n  name = "SAM"\nend\n\n';
+    for (const block of blocks) {
+      const scene = block.includes("scene start") ? "" : "\nscene start\n  SAM [send]: hello\nend\n";
+      expect(diagnostics(`${characters}${block}${scene}`), block).toEqual([]);
+    }
   });
 
   test("#from outside a stream and on a cast's template warns where it applies", () => {

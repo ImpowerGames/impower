@@ -52,14 +52,15 @@ export const layoutWords = (
   const body = stack.find((node) => STREAM_BODIES.has(node.name));
   const head = body ? BODY_HEAD.exec(read(body.from, Math.min(body.to, body.from + 200))) : undefined;
   const root = head ? sparkle?.[BODY_KINDS[head[1] as keyof typeof BODY_KINDS]]?.[head[2]!] : undefined;
-  const named = (words: readonly string[]) => words.filter((word) => word && word !== "template").join(".");
-  const ownWords = named(ELEMENT_HEAD.exec(lineBeforeCursor)?.[1]?.split(".") ?? []);
-  const isOwn = (node: ElementNode) => named([node.tag, ...node.classes]) === ownWords;
+  const ownHead = ELEMENT_HEAD.exec(lineBeforeCursor)?.[1] ?? "";
+  const ownWords = ownHead.split(".").filter((word) => word !== "template").join(".");
+  const isOwn = (node: ElementNode, template: boolean) =>
+    template && [node.tag, ...node.classes].filter((word) => word !== "template").join(".") === ownWords;
   const children = (root as { children?: BodyNode[] } | undefined)?.children;
   if (children) {
     return [...writtenWords(children, isOwn)].filter((word) => word !== "template");
   }
-  return body ? headsWritten(read(body.from, Number.POSITIVE_INFINITY), (head) => named(head) === ownWords) : [];
+  return body ? headsWritten(read(body.from, Number.POSITIVE_INFINITY), (head) => head.join(".") === ownHead) : [];
 };
 
 const ELEMENT_LINE = /^[ \t]*([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)(?=[ \t]*(?:[#{"]|$))/gm;

@@ -8046,28 +8046,37 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const traveling = travel ? this.composingLine() : undefined;
     if (travel && traveling) {
       this._mountedLayouts.delete(name);
-      const pin = this._game.module.assets?.retireLayout(name);
       let closed: Promise<unknown> | undefined;
       const close = (): Promise<unknown> => {
         if (closed) {
           return closed;
         }
         if (styled) {
-          this.retireElement(element, name, pin, effects);
+          this.retireElement(element, name, this._game.module.assets?.retireLayout(name), effects);
           closed = Promise.resolve();
           return closed;
         }
-        const retiring: Retirement = {
-          name,
-          held: this.heldNames(element),
-          element,
-          epoch: this._game.connection.epoch,
-          root: this._root,
-          pin,
-        };
-        element.remove();
-        this._retiring.add(retiring);
-        closed = (effects.length ? this.animateElements(effects) : Promise.resolve()).then(() => this.retire(retiring));
+        if (effects.length) {
+          const retiring: Retirement = {
+            name,
+            held: this.heldNames(element),
+            element,
+            epoch: this._game.connection.epoch,
+            root: this._root,
+            pin: this._game.module.assets?.retireLayout(name),
+          };
+          element.remove();
+          this._retiring.add(retiring);
+          closed = this.animateElements(effects).then(() => this.retire(retiring));
+          return closed;
+        }
+        this.flushUIBatch();
+        this.destroyElement(element);
+        this._game.module.assets?.releaseLayout(name);
+        if (frame && !leaving) {
+          this.releaseIdleScreen(entry.screen!);
+        }
+        closed = Promise.resolve();
         return closed;
       };
       this.own(traveling, {

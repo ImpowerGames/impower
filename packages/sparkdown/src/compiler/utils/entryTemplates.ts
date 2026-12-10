@@ -63,17 +63,18 @@ export const fromNamesNothing = (layout: string, word: string) =>
 
 export const writtenWords = (
   nodes: readonly BodyNode[] | undefined,
-  skip: (node: ElementNode) => boolean,
+  skip: (node: ElementNode, template: boolean) => boolean,
   words = new Set<string>(),
+  templates = false,
 ): Set<string> => {
   for (const node of nodes ?? []) {
     if (node.kind === "element") {
-      if (skip(node)) {
+      if (skip(node, templates)) {
         continue;
       }
       words.add(node.tag);
       node.classes.forEach((word) => words.add(word));
-      writtenWords(node.templates, skip, words);
+      writtenWords(node.templates, skip, words, true);
       writtenWords(node.children, skip, words);
     } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
       controlFlowBodies(node).forEach((body) => writtenWords(body, skip, words));
