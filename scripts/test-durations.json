@@ -271,7 +271,7 @@
     "test/core/beatData.test.ts": 2.9,
     "test/core/branchJumpStartingValues.test.ts": 18.8,
     "test/core/buildContextFromStory.test.ts": 10.1,
-    "test/core/checkpointLoadImage.test.ts": 5.2,
+    "test/core/checkpointLoadSnapshot.test.ts": 5.2,
     "test/core/checkpointRetainedMemory.test.ts": 13.6,
     "test/core/checkpointRuntimeRecord.test.ts": 7.9,
     "test/core/checkpointSimulation.test.ts": 18.4,
