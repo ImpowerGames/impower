@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test, vi } from "vitest";
@@ -10,14 +10,23 @@ const GAME = join(dirname(fileURLToPath(import.meta.url)), "../../src/game");
 
 const SPARKDOWN = "@impower/sparkdown/src/";
 
+const SPARKDOWN_SRC = join(GAME, "../../../sparkdown/src");
+
 const VM_MODULES = [/^program\//, /^runtime\//];
 
-const vmModulesImportedBy = (text: string): string[] =>
+const sparkdownModule = (spec: string, file: string): string | null => {
+  if (spec.startsWith(SPARKDOWN)) return spec.slice(SPARKDOWN.length);
+  if (!spec.startsWith(".")) return null;
+  const path = relative(SPARKDOWN_SRC, resolve(dirname(file), spec)).replace(/\\/g, "/");
+  return path.startsWith("..") || isAbsolute(path) ? null : path;
+};
+
+const vmModulesImportedBy = (text: string, file: string): string[] =>
   ts
     .preProcessFile(text, true, true)
-    .importedFiles.map((file) => file.fileName)
-    .filter((spec) => spec.startsWith(SPARKDOWN))
-    .map((spec) => spec.slice(SPARKDOWN.length).replace(/\.(m?ts|m?js)$/, ""))
+    .importedFiles.map((imported) => sparkdownModule(imported.fileName, file))
+    .filter((module): module is string => module !== null)
+    .map((module) => module.replace(/\.(m?ts|m?js)$/, ""))
     .filter((module) => VM_MODULES.some((vm) => vm.test(module)));
 
 const spanTexts = (h: UIHarness, prefix: string): unknown[] =>
@@ -83,7 +92,8 @@ describe("the UI module, the interpreter module and the defines context reach th
     "../../../sparkdown/src/compiler/utils/buildContextFromStory.ts",
     "core/utils/describeShownBeat.ts",
   ])("%s imports nothing from the VM's program or runtime modules", (file) => {
-    expect(vmModulesImportedBy(readFileSync(join(GAME, file), "utf8"))).toEqual([]);
+    const path = join(GAME, file);
+    expect(vmModulesImportedBy(readFileSync(path, "utf8"), path)).toEqual([]);
   });
 });
 
@@ -95,7 +105,20 @@ describe("the scan the check is held to", () => {
       'import type { Vm } from "@impower/sparkdown/src/vm";',
       'import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";',
     ].join("\n");
-    expect(vmModulesImportedBy(text)).toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+    expect(vmModulesImportedBy(text, join(GAME, "core/utils/example.ts"))).toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+  });
+
+  test("resolves a relative import from a file inside sparkdown, and ignores one that stays in the engine", () => {
+    const text = [
+      'import { ProgramStory } from "../../program/ProgramStory";',
+      'import { stripStyleCodes } from "../../runtime/displayStyle";',
+      'import type { Define } from "../../vm";',
+      'import { MORPH_OWN_FIELDS } from "../morph/morphSchema";',
+    ].join("\n");
+    expect(vmModulesImportedBy(text, join(SPARKDOWN_SRC, "compiler/utils/example.ts")))
+      .toEqual(["program/ProgramStory", "runtime/displayStyle"]);
+    expect(vmModulesImportedBy('import { Game } from "../../program/Game";', join(GAME, "core/utils/example.ts")))
+      .toEqual([]);
   });
 });
 

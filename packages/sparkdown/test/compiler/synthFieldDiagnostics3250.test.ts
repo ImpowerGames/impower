@@ -102,6 +102,25 @@ end
       .toEqual([{ message: "envelope.attack expects a finite number.", severity: 1, line: 4 }]);
   });
 
+  test("an invalid default synth is reported on itself, and a synth inheriting it only when it adds an error of its own", () => {
+    const program = compile(`define synth with
+  pitch = { frequency = "high" }
+end
+
+define coin as synth with
+  volume = 0.5
+end
+
+define bell as synth with
+  envelope = { attack = "slow" }
+end
+`);
+    expect(problems(program).filter(({ message }) => message.endsWith("expects a finite number."))).toEqual([
+      { message: "pitch.frequency expects a finite number.", severity: 1, line: 4 },
+      { message: "envelope.attack expects a finite number.", severity: 1, line: 12 },
+    ]);
+  });
+
   test("edits to the story and to the synth keep the report current", () => {
     const compiler = new SparkdownCompiler();
     const bad = `define coin as synth with
