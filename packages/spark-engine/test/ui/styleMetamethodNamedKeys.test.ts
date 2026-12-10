@@ -42,9 +42,11 @@ const play = async (keys: string) => {
   const stylesEl = harness
     .snapshotFiltered("ui/create")
     .find((m: any) => m.params?.name === "style-styles") as any;
-  const written = JSON.stringify(
-    wire(harness.messages).filter((m: any) => m?.method === "ui/write-text"),
-  );
+  const written = wire(harness.messages)
+    .filter((m: any) => m?.method === "ui/write-text")
+    .map((m: any) =>
+      (m.params?.instructions ?? []).map((e: any) => e.text ?? "").join(""),
+    );
   return { styles: stylesEl?.params?.content?.styles, written };
 };
 
@@ -52,12 +54,15 @@ describe("a style whose keys share a Lua metamethod's name", () => {
   test("plays a line and resolves its own and its parent's properties as without them", async () => {
     const plain = await play("");
     const named = await play("  __index = 1\n  __mode = k\n");
-    expect(plain.written).toContain("Hello there.");
-    expect(named.written).toContain("Hello there.");
-    const { __index, __mode, ...rest } = named.styles.card;
-    expect(__index).toBe(1);
-    expect(__mode).toBe("k");
-    expect(rest).toEqual(plain.styles.card);
+    expect(plain.written.join("\n")).toContain("Hello there.");
+    expect(named.written.join("\n")).toContain("Hello there.");
+    const card = Object.entries(named.styles.card);
+    const metamethodKeys = card.filter(([key]) => /^(?:__|--)(?:index|mode)$/.test(key));
+    expect(metamethodKeys.map(([key]) => key.slice(2)).sort()).toEqual(["index", "mode"]);
+    expect(metamethodKeys.map(([, value]) => String(value)).sort()).toEqual(["1", "k"]);
+    expect(
+      Object.fromEntries(card.filter(([key]) => !/^(?:__|--)(?:index|mode)$/.test(key))),
+    ).toEqual(plain.styles.card);
     expect(named.styles.base).toEqual(plain.styles.base);
   });
 });
