@@ -21,15 +21,27 @@ import { countedPlaces, globalsDeclaredBy, parametersOf } from "./rootStartingVa
 import { SurfaceStory } from "./storyVm/SurfaceStory";
 import { readableStoredFieldsOf } from "./storyVm/storyDefines";
 import {
+  fieldPath,
   isLiteralTable,
   isWholeCount,
   literalTableFields,
   storeKey,
+  type FieldKey,
   visitsKey,
   type Literal,
   type LiteralTable,
   type StartSetting,
 } from "./startingValueLiterals";
+
+const keyTextOf = (key: FieldKey): string =>
+  typeof key === "string" ? key : Value.Create(key)!.toString();
+
+const literalKeyOfText = (text: string): FieldKey => {
+  const number = Number(text);
+  return text.trim() === text && !Number.isNaN(number) && keyTextOf(number) === text
+    ? number
+    : text;
+};
 
 export const literalOfValue = (
   value: InkObject | null | undefined,
@@ -76,10 +88,7 @@ export const literalOfValue = (
         table.partial = true;
         continue;
       }
-      table.entries.push({
-        key: /^-?\d+(\.\d+)?$/.test(key) ? Number(key) : key,
-        value: item,
-      });
+      table.entries.push({ key: literalKeyOfText(key), value: item });
     }
     return table;
   }
@@ -202,7 +211,7 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
         }
         if (value instanceof ObjectValue && value.metatable) {
           for (const field of readableStoredFieldsOf(value)) {
-            targets.set(storeKey(`${listedName}.${field}`), [name, field]);
+            targets.set(storeKey(fieldPath(listedName, field)), [name, field]);
           }
           continue;
         }
@@ -213,8 +222,8 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
         targets.set(storeKey(name), [name]);
         if (isLiteralTable(first)) {
           for (const { key: field } of literalTableFields(first).values()) {
-            if (typeof field === "string") {
-              targets.set(storeKey(`${name}.${field}`), [name, field]);
+            if (!isLiteralTable(field)) {
+              targets.set(storeKey(fieldPath(name, field)), [name, keyTextOf(field)]);
             }
           }
         }

@@ -15,6 +15,7 @@ import {
   shown,
 } from "../harness/startingValuesGame";
 import { requireChunks } from "../harness/compileProgram";
+import { presetOrder } from "../../src/game/core/utils/storyPositions";
 
 describe("a change of starting values", () => {
   test.each([
@@ -167,6 +168,59 @@ describe("a define's store fields", () => {
       },
     });
     expect(shown(game)).toContain("Trust 7 8.");
+  });
+});
+
+describe("a store's field whose key is not a name", () => {
+  const lines = [
+    'store bag = { ["23"] = 5, [7] = 1, ["a.b"] = 2, ["007"] = 3, hp = 10 }',
+    "scene s",
+    '  Value {bag["23"]} {bag[7]} {bag["a.b"]} {bag["007"]} {bag.hp}.',
+    "end",
+  ];
+
+  test("is listed under its key written as a literal, a numeric-text key as the number", () => {
+    const listed = routeTo(lines, 3).game.startingValueListing("s");
+    const bag = listed.items.find((i: any) => i.name === "bag");
+    expect(bag.first).toBe('{ [23] = 5, [7] = 1, ["a.b"] = 2, ["007"] = 3, hp = 10 }');
+    expect(bag.fields.map((f: any) => [f.key, f.name, f.first])).toEqual([
+      [storeKey("bag[23]"), "[23]", "5"],
+      [storeKey("bag[7]"), "[7]", "1"],
+      [storeKey('bag["a.b"]'), '["a.b"]', "2"],
+      [storeKey('bag["007"]'), '["007"]', "3"],
+      [storeKey("bag.hp"), ".hp", "10"],
+    ]);
+  });
+
+  test("is set by a starting value under that key", () => {
+    const { game } = routeTo(lines, 3, {
+      s: {
+        [storeKey("bag[23]")]: "50",
+        [storeKey("bag[7]")]: "70",
+        [storeKey('bag["a.b"]')]: "20",
+        [storeKey('bag["007"]')]: "30",
+        [storeKey("bag.hp")]: "100",
+      },
+    });
+    expect(shown(game)).toContain("Value 50 70 20 30 100.");
+  });
+
+  test("comes after its store in a preset's order", () => {
+    const keys = ['store:bag["a.b"]', "store:bag[7]", "store:bag.hp", "store:bagel", "store:bag"];
+    expect(
+      presetOrder(keys.map((key) => ({ key, value: null }))).map(({ key }) => key),
+    ).toEqual(["store:bagel", "store:bag", 'store:bag["a.b"]', "store:bag[7]", "store:bag.hp"]);
+  });
+
+  test("is set after its store's own value, whatever order the values are given in", () => {
+    const { game } = routeTo(lines, 3, {
+      s: {
+        [storeKey('bag["a.b"]')]: "20",
+        [storeKey("bag[7]")]: "70",
+        [storeKey("bag")]: '{ ["23"] = 1, [7] = 1, ["a.b"] = 1, ["007"] = 1, hp = 1 }',
+      },
+    });
+    expect(shown(game)).toContain("Value 1 70 20 1 1.");
   });
 });
 

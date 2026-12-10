@@ -1,10 +1,17 @@
 import {
+  fieldId,
+  fieldKeyOf,
   formatLiteral,
   isLiteralTable,
   listingItems,
   literalTableFields,
   parseLiteral,
+  splitFieldPath,
+  storeKey,
   visitsKey,
+  type FieldKey,
+  type Literal,
+  type LiteralEntry,
   type StartingValueListing,
   type StartingValueSet,
 } from "./startingValueLiterals";
@@ -152,32 +159,58 @@ export const withSavedValue = (
     return out;
   }
   const parsed = parseLiteral(text);
-  const prefix = `${key}.`;
   for (const child of Object.keys(out)) {
-    const name = child.slice(prefix.length);
-    if (!child.startsWith(prefix) || name.includes(".")) {
+    const fieldKey = child.startsWith(key) ? fieldKeyOf(child.slice(key.length)) : undefined;
+    if (fieldKey === undefined) {
       continue;
     }
     const field =
       parsed.ok && isLiteralTable(parsed.value)
-        ? literalTableFields(parsed.value).get(`s:${name}`)
+        ? literalTableFields(parsed.value).get(fieldId(fieldKey))
         : undefined;
     out[child] = field ? formatLiteral(field.value) : "nil";
   }
-  const path = key.slice("store:".length);
-  const dot = path.lastIndexOf(".");
-  const parentKey = `store:${path.slice(0, dot)}`;
+  const split = splitFieldPath(key.slice("store:".length));
+  const parentKey = split ? storeKey(split.store) : undefined;
   const parent =
-    dot > 0 && Object.hasOwn(out, parentKey) ? parseLiteral(out[parentKey]!) : undefined;
-  if (parsed.ok && parent?.ok && isLiteralTable(parent.value)) {
-    const name = path.slice(dot + 1);
-    const entries = parent.value.entries.filter(
-      (entry) => !("key" in entry && entry.key === name),
-    );
-    if (parsed.value !== null) {
-      entries.push({ key: name, value: parsed.value });
+    parentKey && Object.hasOwn(out, parentKey) ? parseLiteral(out[parentKey]!) : undefined;
+  if (split && parsed.ok && parent?.ok && isLiteralTable(parent.value)) {
+    out[parentKey!] = formatLiteral({
+      ...parent.value,
+      entries: withField(parent.value.entries, split.key, parsed.value),
+    });
+  }
+  return out;
+};
+
+const withField = (
+  entries: readonly LiteralEntry[],
+  key: FieldKey,
+  value: Literal,
+): LiteralEntry[] => {
+  const out: LiteralEntry[] = [];
+  let position = 1;
+  let placed = false;
+  let removed = false;
+  for (const entry of entries) {
+    if ("key" in entry) {
+      if (entry.key !== key) {
+        out.push(entry);
+      }
+      continue;
     }
-    out[parentKey] = formatLiteral({ ...parent.value, entries });
+    const at = position++;
+    if (at !== key) {
+      out.push(removed ? { key: at, value: entry.value } : entry);
+    } else if (value === null) {
+      removed = true;
+    } else {
+      out.push({ value });
+      placed = true;
+    }
+  }
+  if (!placed && value !== null) {
+    out.push({ key, value });
   }
   return out;
 };

@@ -117,7 +117,7 @@ Unlike a `Value`, a literal keeps a number key apart from a string key and keeps
 
 ### Keys in the current VM
 
-A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is a number as a number, and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
+A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is the text it writes for a number as that number (`"23"`, `"-1.5"`, and not `"007"` or `"1.0"`), and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
 
 ## Program
 
@@ -446,11 +446,13 @@ Declared in `VmSaveValues.ts`. These operations name a value by the key the edit
 | --- | --- | --- |
 | `seed` | the story's random seed | a whole number |
 | `store:<name>` | a declared global that is not a constant; a define instance is named `<Type>.<name>` | any literal |
-| `store:<name>.<field>` | one field the declarations give the table that store holds | any literal; nil removes the field |
+| `store:<name><accessor>` | one field the declarations give the table that store holds: `<accessor>` is `.<key>` for a key that is a name and not a reserved word, and `[<key>]` for any other key, written as `formatLiteral` writes it (`store:bag.hp`, `store:bag[7]`, `store:bag["23"]`, `store:bag["a.b"]`, `store:bag["end"]`); a table key has none | any literal; nil removes the field |
 | `visits:<flow>` | how many times the scene, branch or label of that qualified name was visited | a whole number, 0 or more |
 | `place:<index>:<line>:<uri>` | the visit count of a once-only option or an alternator: the one at position `index`, counted from 0 in column order, among those on line `line` of the script `uri` | a whole number, 0 or more |
 | `form:<saved form>` | the same kind of count, named by its saved form, which survives edits to the script | a whole number, 0 or more |
 | `local:<frame>:<name>` | the local `name` of frame `frame` of the current thread, the outermost being 0 | any literal |
+
+A field's key keeps its kind, so `store:bag[23]` and `store:bag["23"]` name different fields in a VM that holds both. The current VM holds a key whose text is the text it gives a number as that number, as [Literal](#literal) describes, so it lists and takes such a field by the number's form (`store:bag[23]`), and a string key whose text is no number's (`"007"`) by the string's.
 
 #### `saveValues()`
 
