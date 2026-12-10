@@ -104,8 +104,7 @@ export function lineAfter(line: number, changes: readonly SparkdownDocumentConte
   return line;
 }
 
-const targetKey = ({ uri, name, parent, range }: DefinitionTarget) =>
-  JSON.stringify([uri, name, parent ?? null, range.start.line]);
+const targetKey = ({ uri, name, parent }: DefinitionOwner) => JSON.stringify([uri, name, parent ?? null]);
 
 export type DefinitionDeclarationIdentity = Pick<DefinitionTarget, "uri" | "name" | "declarationId">;
 
