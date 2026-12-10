@@ -262,13 +262,13 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 The covered folders are of two kinds. In `packages/sparkdown/test/runtime/` and `packages/sparkdown/test/inkjs-utils/` every test has a case or a line in `unrecorded.jsonl`, and never both. In `packages/sparkdown/test/program/`, `packages/sparkdown/test/compiler/` and the test files directly under `packages/sparkdown/test/`, a test that plays no story is a check of the compiler and needs neither; a test that plays one has a case or a line. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
 
-- a test that passed played a story that cannot be recorded, or, in `runtime/`, played no story through the recording harness, and has no line;
+- a test that passed played a story that cannot be recorded, or, in `runtime/` or `inkjs-utils/`, played no story through the recording harness, and has no line;
 - a test that passed and records its stories has more or fewer cases recorded from it than the stories it played; the cases are counted by the test their `recordedFrom` names, whatever names they took, so a run of some of a file's tests, or one in which another test failed, judges each test the same way;
 - a test that is recorded also has a line;
 - a line names a test the file does not hold;
 - a case recorded from the file names a test the file does not hold, or a test that passed and records no case now;
 - a program or compiler test file plays stories outside the recording harness and `unrecorded.jsonl` lists neither the whole file nor any of its tests;
-- a line lists the whole of a file beside lines for its tests, or a file whose tests record stories, or a file that plays nothing outside the recording harness, or a file in `runtime/`.
+- a line lists the whole of a file beside lines for its tests, or a file whose tests record stories, or a file that plays nothing outside the recording harness, or a file in `runtime/` or `inkjs-utils/`.
 
 A program or compiler test file plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/vm/`, `src/runtime/`, `src/program/storyVm/`, the story, save, snapshot and state modules of `src/program/`, and the route planner of `src/compiler/utils/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. An import counts whether it is a static import, a dynamic `import()` or a re-export. `packages/sparkdown/test/corpus/outsidePlays.ts` lists the modules and harnesses, and reads a file's imports with the TypeScript parser.
 
