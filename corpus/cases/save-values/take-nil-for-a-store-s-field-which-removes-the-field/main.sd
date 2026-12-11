@@ -1,0 +1,6 @@
+store t = { a = 1, b = 2 }
+
+scene start
+  Has {t.a} {tostring(t.b)}.
+  Has {t.a} {tostring(t.b)}.
+end

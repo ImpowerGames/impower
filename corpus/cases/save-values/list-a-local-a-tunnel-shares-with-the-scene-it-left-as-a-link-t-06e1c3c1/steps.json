@@ -1,0 +1,8 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"saveValues"},
+  {"op":"applySaveValues","changes":[{"key":"local:1:a","value":10}]},
+  {"op":"run"},
+  {"op":"run"}
+]
