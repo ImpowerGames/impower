@@ -1,0 +1,8 @@
+{
+  "area": "choice-echo-node-kinds-3327",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/choiceEchoNodeKinds3327.test.ts",
+    "test": "the echo of a cued option, over every node kind an option's text can hold (I-3327) > SparkdownInlineComment in `[Say nothing] // note`: the cued echo's routing is pinned"
+  }
+}

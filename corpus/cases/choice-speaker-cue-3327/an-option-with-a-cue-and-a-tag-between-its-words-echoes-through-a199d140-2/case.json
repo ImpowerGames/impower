@@ -1,0 +1,8 @@
+{
+  "area": "choice-speaker-cue-3327",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/choiceSpeakerCue3327.test.ts",
+    "test": "a choice option that starts with a speaker cue (I-3327) > an option with a cue and a tag between its words echoes through the ordered call with the same speaker"
+  }
+}

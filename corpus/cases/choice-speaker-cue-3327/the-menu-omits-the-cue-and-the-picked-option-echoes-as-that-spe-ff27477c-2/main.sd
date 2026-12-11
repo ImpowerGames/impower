@@ -1,0 +1,4 @@
+scene start
+  BUNNY [send]: Pick the lock
+  done
+end

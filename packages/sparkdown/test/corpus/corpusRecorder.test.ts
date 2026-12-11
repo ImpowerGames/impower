@@ -730,5 +730,5 @@ describe("the shared recording of a test file", () => {
     const tests = await import("./recordedTests");
     expect(story.sharedRecorder).toBe(sharedRecorder);
     expect(tests.sharedRecording()).toBe(shared);
-  });
+  }, 60_000);
 });

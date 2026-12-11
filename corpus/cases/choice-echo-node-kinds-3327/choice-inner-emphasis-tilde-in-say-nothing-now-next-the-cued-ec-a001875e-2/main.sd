@@ -1,0 +1,12 @@
+scene start
+  choose
+    * [Say nothing] ~~now~~ -> next
+  end
+  Done.
+  done
+end
+
+scene next
+  RAFFLES: Later.
+  done
+end
