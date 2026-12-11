@@ -1,10 +1,9 @@
-const listItems: Readonly<Record<string, unknown>> = {
-  "arpeggio.tones": 0,
-  "arpeggio.levels": 0,
-  "arpeggio.phases": 0,
-  "arpeggio.shapes": "",
+const listItems: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  "arpeggio.steps": { tone: 0, level: 0, phase: 0, shape: "" },
   "envelope.points": { time: 0, level: 0 },
 };
+
+const optionalItemFields = new Set(["arpeggio.steps"]);
 
 export function invalidSynthField(
   value: unknown,
@@ -16,7 +15,10 @@ export function invalidSynthField(
   if (example !== undefined) {
     if (Array.isArray(value)) {
       for (const [index, item] of value.entries()) {
-        const error = invalidSynthField(item, example, choices, field + "[" + (index + 1) + "]");
+        const itemField = field + "[" + (index + 1) + "]";
+        const error = optionalItemFields.has(field)
+          ? invalidOptionalRecord(item, example, choices, itemField)
+          : invalidSynthField(item, example, choices, itemField);
         if (error) return error;
       }
       return undefined;
@@ -40,13 +42,30 @@ export function invalidSynthField(
   if (typeof expected === "number" && !Number.isFinite(value)) return field + " expects a finite number.";
   if (typeof value !== typeof expected) return field + " expects a " + typeof expected + ".";
   if (typeof value === "string" && choices.shapes &&
-      (field === "shape" || field.endsWith(".shape") || field.startsWith("arpeggio.shapes[")) &&
+      (field === "shape" || field.endsWith(".shape")) &&
       !choices.shapes.includes(value)) {
     return field + " has an unsupported oscillator shape '" + value + "'.";
   }
   if (field === "arpeggio.direction" && typeof value === "string" && choices.directions &&
       !choices.directions.includes(value)) {
     return "Arpeggio direction must be " + choices.directions.join(", ") + ".";
+  }
+  return undefined;
+}
+
+function invalidOptionalRecord(
+  value: unknown,
+  example: Readonly<Record<string, unknown>>,
+  choices: { shapes?: readonly string[]; directions?: readonly string[] },
+  field: string,
+): string | undefined {
+  if (value == null || typeof value !== "object" || Array.isArray(value)) return field + " expects a table.";
+  for (const [key, item] of Object.entries(value)) {
+    if (!(key in example)) {
+      return field + "." + key + " is not a field of this record; use " + Object.keys(example).join(", ") + ".";
+    }
+    const error = invalidSynthField(item, example[key], choices, field + "." + key);
+    if (error) return error;
   }
   return undefined;
 }

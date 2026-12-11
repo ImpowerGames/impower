@@ -52,6 +52,34 @@ Below the Envelope controls and graph, **Envelope points** lists each `envelope.
 
 Each optional effect has a switch. Switching on an effect the definition does not mention adds `name = { on = true }`. Switching off an effect you turned on removes its whole block, and switching it back on before any other change restores the numbers and choices it had. A calculated value such as `rate = 3 * 3` is not restored; Undo brings back the exact block. When the parent synth turns an effect on, switching it off writes `on = false` instead. Tremolo, Ring, Wah-wah, Bitcrush and Delay process the sound in the order their cards appear. The arrows beside them move an effect earlier or later by writing `order` values. The reset buttons on a field, on a group and at the bottom of the list remove those values from the definition so the inherited ones apply again.
 
+### Writing an arpeggio
+
+An arpeggio plays its notes as an ordered list of steps. Each step is one table in `arpeggio.steps` and holds only the values that differ from a plain note:
+
+```sparkdown
+define chime as synth with
+  shape = "sine"
+  arpeggio = {
+    on = true,
+    rate = 12,
+    steps = {
+      { tone = 0 },
+      { tone = 4, level = 0.65, shape = "triangle" },
+      { tone = 7 }
+    }
+  }
+end
+```
+
+- `tone` is the step's offset from the synth's pitch in semitones, 0 when left out.
+- `level` multiplies the step's volume, 1 when left out. A step with `level = 0` is silent and still takes its place in the rhythm.
+- `phase` offsets where the step's wave starts, 0 when left out.
+- `shape` is the step's oscillator, the synth's own `shape` when left out.
+
+A step that sets only `level` plays at the synth's pitch, so a list of level-only steps writes a volume rhythm on one note, as the built-in `typewriter` does. `{}` in the list is one plain step, and `steps = {}` is an arpeggio with no steps, which plays the plain note. `rate`, `rate_ramp`, `direction`, `glide`, `max_notes` and `max_octaves` belong to the whole arpeggio. The number of steps is one cycle: `direction` walks the list in that order and `max_octaves` raises or lowers each further cycle by an octave. A synth that sets `arpeggio` without `steps`, for example to change only `rate`, plays its parent's steps.
+
+`arpeggio` has no `tones`, `levels`, `phases` or `shapes` lists. Write each position of those lists as one step: `tones = { 0, 4, 7 }` is `steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } }`, and `tones = { 0 }, levels = { 1, 0.5 }` is `steps = { { level = 1 }, { level = 0.5 } }`. A step field the synth does not know, such as `tones` inside a step, is reported on the define.
+
 ### Rolling a new sound
 
 Select **Randomize** beside **Edit** in the inspector's header to see one button for each of the engine's preset families: Any, Coin, Jump, Power-up, Lose, Zap, Hurt, Boom, Push, Blip, Beep, Tweet, Tap, Snap, Clack and Typewriter. Opening the tab is silent. Pressing a family draws one new variation of it and writes it straight into the definition as one edit, then plays that exact sound once if **Play inspector audio** is on. Press the same family again to roll again; the button keeps focus, so Space or Enter rolls once more. With inspector audio off, a roll still writes the script and redraws the graphs, and **Play** plays what was written.
