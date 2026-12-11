@@ -50,7 +50,6 @@ function recorded(chunks: unknown) {
 
 function recordedRun(files: Record<string, string>, context: RecordingContext) {
   const { story } = recordedStory(new Map(Object.entries(files)), "story", context);
-  story.onError = () => {};
   const values: unknown[] = [];
   story.BindExternalFunction("harness_record", (v: unknown) => {
     values.push(v);

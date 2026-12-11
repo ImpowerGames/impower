@@ -516,6 +516,32 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.perform({ op: "run" })).toMatchObject({ stop: { kind: "beat", beat: { text: "It costs 15.\n" } } });
   });
 
+  test("a test that gives its external half of a surrogate pair", (context) => {
+    const { story } = recordedStory(
+      project("external note(value)", "scene start", '  & note(string.sub("\u{1F600}", 1, 1))', "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    const given: unknown[] = [];
+    story.BindExternalFunction("note", (value: unknown) => {
+      given.push(value);
+    });
+    expect(story.Continue()).toBe("Done.\n");
+    expect(given).toEqual(["\u{1F600}".slice(0, 1)]);
+  });
+
+  test("a test whose external returns half of a surrogate pair", (context) => {
+    const { story } = recordedStory(
+      project("external half()", "scene start", "  & half()", "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("half", () => "\u{1F600}".slice(0, 1));
+    expect(story.Continue()).toBe("Done.\n");
+  });
+
   test("a test whose script reads the clock", (context) => {
     const { story } = recordedStory(
       project("function tick()", "  return os.clock()", "end", "scene start", "  Hello.", "end"),
@@ -584,6 +610,14 @@ describe("recording a test's externals and what reaches the machine", () => {
       [
         "a-test-whose-edit-moves-the-function-a-case-writes-for-its-external",
         "an edit of its story moves the externals of main.sd, and a case reads each stub's conditions at one place",
+      ],
+      [
+        "a-test-that-gives-its-external-half-of-a-surrogate-pair",
+        "its external note is given or returns a string with a lone UTF-16 surrogate, which a case's function for it cannot hold",
+      ],
+      [
+        "a-test-whose-external-returns-half-of-a-surrogate-pair",
+        "its external half is given or returns a string with a lone UTF-16 surrogate, which a case's function for it cannot hold",
       ],
       [
         "a-test-whose-script-reads-the-clock",

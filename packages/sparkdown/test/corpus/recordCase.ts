@@ -247,6 +247,12 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
   if (firstMalformedString(story.records) !== null) {
     return "the VM returned a string with a lone UTF-16 surrogate, which a case cannot carry";
   }
+  for (const name of new Set([...story.externalCalls.keys(), ...story.externalResults.keys()])) {
+    const calls = story.externalCalls.get(name) ?? [];
+    if (firstMalformedString(calls) !== null || firstMalformedString(story.externalResults.get(name) ?? []) !== null) {
+      return `its external ${name} is given or returns a string with a lone UTF-16 surrogate, which a case's function for it cannot hold`;
+    }
+  }
   if (story.ambientReads > 0) {
     return "its script read the clock or the time zone, or printed a table's identity, during a step or the creation of its VM";
   }
