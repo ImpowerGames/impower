@@ -18,7 +18,7 @@ import {
   type RecordOutcome,
 } from "./recordCase";
 import {
-  passedFinally,
+  ranToAPass,
   recordingRequested,
   shareRecording,
   testUnrecordableReason,
@@ -34,7 +34,7 @@ export interface RecordedStory {
 }
 
 export {
-  passedFinally,
+  ranToAPass,
   recordingRequested,
   testsOf,
   testUnrecordableReason,
@@ -89,7 +89,7 @@ export class CaseRecorder {
   }
 
   protected *settling(write: boolean): Generator<SettledStory> {
-    const kept = this._made.splice(0).filter(({ test, story }) => passedFinally(test) && story.steps.length > 0);
+    const kept = this._made.splice(0).filter(({ test, story }) => ranToAPass(test) && story.steps.length > 0);
     const ordinals = new Map<RecordedTest, number>();
     const stories = kept.map(({ test, story, layer }) => {
       const ordinal = (ordinals.get(test) ?? 0) + 1;

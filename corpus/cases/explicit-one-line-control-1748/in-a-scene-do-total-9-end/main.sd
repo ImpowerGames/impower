@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & do total = 9 end
+  after
+end

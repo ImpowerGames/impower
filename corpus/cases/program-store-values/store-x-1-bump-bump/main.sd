@@ -1,0 +1,10 @@
+store calls = 0
+function bump()
+  calls = calls + 1
+  return 9
+end
+store x = 1, bump(), bump()
+
+scene start
+  Value {x} {calls}.
+end

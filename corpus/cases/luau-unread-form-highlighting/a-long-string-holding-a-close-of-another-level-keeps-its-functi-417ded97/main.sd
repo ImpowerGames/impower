@@ -1,0 +1,4 @@
+@[deprecated{reason = [========[a]=========]b]========]}] function first() return 7 end
+scene start
+  The answer is {first()}.
+end

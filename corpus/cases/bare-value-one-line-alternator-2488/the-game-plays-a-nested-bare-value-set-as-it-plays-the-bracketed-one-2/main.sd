@@ -1,0 +1,9 @@
+scene start
+  local mood = "happy"
+  local n = 2
+  local player = { mood = "happy" }
+  for i = 1, 2 do
+    cycle | match(mood) | happy = A. | other = B. end | C. end
+  end
+  After.
+end

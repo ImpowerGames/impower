@@ -1,0 +1,4 @@
+scene start
+  Seen {start}.
+  shuffle x
+end

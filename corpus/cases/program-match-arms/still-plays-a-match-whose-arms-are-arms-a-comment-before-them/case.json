@@ -1,0 +1,8 @@
+{
+  "area": "program-match-arms",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programMatchArms.test.ts",
+    "test": "a match > still plays a match whose arms are `|` arms, a comment before them"
+  }
+}

@@ -84,8 +84,8 @@ describe("inline rich text", () => {
 }
 `);
     const byText = Object.fromEntries(runs(h));
-    expect(byText["tinted"]).toContain("var(--theme-color-sky_60)");
-    expect(byText["hl"]).toContain("var(--theme-color-amber_60)");
+    expect(byText["tinted"]).toContain("var(--theme-color-sky-60)");
+    expect(byText["hl"]).toContain("var(--theme-color-amber-60)");
     expect(byText["big"]).toContain("font-size: 2rem");
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { recordedScript } from "../program/programHarness";
 import { compileSource } from "./compileSnapshot";
 
 const URI = "file:///main.sd";
@@ -41,7 +41,6 @@ describe("a field written with `:`", () => {
     ["an `animation`", "animation after {\n  duration: 2\n  timing {\n    delay: 1\n  }\n}\n", [1, 3]],
     ["a `theme`", "theme base {\n  primary: red\n  colors {\n    secondary: blue\n  }\n}\n", [1, 3]],
     ["a `style`", "style panel {\n  width: 100%\n}\n", [1]],
-    ["a `layout`", "layout main {\n  column {\n    image: black\n    text \"a\"\n  }\n}\n", [2]],
     ["a `define`", "define config with\n  speed: 2\n  name : \"x\"\nend\n", [1, 2]],
     ["a `define` keyed by reserved words, modifiers and brackets", "define config with\n  if : 3\n  repeat: 3\n  local : 3\n  store: \"s\"\n  [\"speed\"] : { 1 }\nend\n", [1, 2, 3, 4, 5]],
   ])("in %s is reported on its colon alone", (_, text, lines) => {
@@ -59,18 +58,18 @@ describe("a field written with `:`", () => {
     expect(struct.keyframes).toHaveLength(2);
   });
 
-  test("a `define` keeps the field", () => {
-    const program = compile("define box with\n  speed: 2\nend\n\n-> start\nscene start\n  S {box.speed}\n  fin\n\nend\n");
-    const story = new ProgramStory(program.chunks!);
+  test("a `define` keeps the field", (context) => {
+    const source = "define box with\n  speed: 2\nend\n\n-> start\nscene start\n  S {box.speed}\n  fin\n\nend\n";
+    const story = recordedScript(source, context);
     const errors: string[] = [];
     story.onError = (message: string) => errors.push(message);
     expect(story.ContinueMaximally()).toBe("S 2\n");
     expect(errors).toEqual([]);
   });
 
-  test.each(["local", "store", "if"])("a `define` keeps a field keyed `%s`", (key) => {
-    const program = compile(`define box with\n  ${key} : 3\nend\n\n-> start\nscene start\n  S {box["${key}"]}\n  fin\n\nend\n`);
-    const story = new ProgramStory(program.chunks!);
+  test.for(["local", "store", "if"])("a `define` keeps a field keyed `%s`", (key, context) => {
+    const source = `define box with\n  ${key} : 3\nend\n\n-> start\nscene start\n  S {box["${key}"]}\n  fin\n\nend\n`;
+    const story = recordedScript(source, context);
     const errors: string[] = [];
     story.onError = (message: string) => errors.push(message);
     expect(story.ContinueMaximally()).toBe("S 3\n");

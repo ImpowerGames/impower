@@ -1,0 +1,29 @@
+store got = ""
+
+function note(s)
+  got = got .. s
+end
+
+function size(t)
+  got = got .. #t
+end
+
+function f()
+  local t = { add = note }
+  note
+    "a"
+  size
+    { 1, 2 }
+  note -- the next one
+
+    'b'
+  t.add
+    "c";
+  (note)
+    "d"
+  return got
+end
+
+scene start
+  {f()}
+end

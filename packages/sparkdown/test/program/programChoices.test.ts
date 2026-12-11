@@ -11,6 +11,7 @@ import {
 } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
+import type { CorpusStory } from "../corpus/CorpusStory";
 import { SymbolKind, isAnonymousSymbol } from "../../src/program/ProgramSymbols";
 import {
   BLOCK_CHOICE,
@@ -27,8 +28,10 @@ import {
   compileScript,
   MAIN_URI,
   programCompiler,
+  recordedScript,
   rootChunks,
   storyRun,
+  type RecordingContext,
 } from "./programHarness";
 
 const injectDraws = () => {
@@ -51,17 +54,17 @@ const silence = <T>(run: () => T): T => {
   }
 };
 
-const programRun = (text: string, picks: number[] = [], from?: string) =>
+const programRun = (context: RecordingContext, text: string, picks: number[] = [], from?: string) =>
   silence(() => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
     injectDraws();
-    const run = storyRun(new ProgramStory(program.chunks!), picks, { from });
+    const run = storyRun(recordedScript(text, context), picks, { from });
     return { run, root: program.chunks! };
   });
 
-const runsOf = (text: string, pickLists: number[][], from?: string) =>
-  pickLists.map((picks) => programRun(text, picks, from));
+const runsOf = (context: RecordingContext, text: string, pickLists: number[][], from?: string) =>
+  pickLists.map((picks) => programRun(context, text, picks, from));
 
 const texts = (run: { beats: { text: string }[] }) =>
   run.beats.map((beat) => beat.text.trim());
@@ -111,6 +114,9 @@ const session = (text: string) => {
     get emitted() {
       return c.compiler.chunkStore!.emittedLastBuild;
     },
+    get text() {
+      return current;
+    },
   };
 };
 
@@ -142,7 +148,7 @@ const bodyOf = (root: ProgramRoot, chunk: ProgramChunk, k: number): SequenceRow 
   root.body(chunk, k)!;
 
 describe("choose blocks on the program engine", () => {
-  it("raises a block's choices and takes each one", () => {
+  it("raises a block's choices and takes each one", (context) => {
     const text = [
       "scene start",
       "  The door is shut.",
@@ -158,7 +164,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [first, second] = runsOf(text, [[0], [1]]);
+    const [first, second] = runsOf(context, text, [[0], [1]]);
     expect(menuTexts(first!.run)).toEqual([["Open the door", "Knock"]]);
     expect(texts(first!.run)).toEqual([
       "The door is shut.",
@@ -175,7 +181,7 @@ describe("choose blocks on the program engine", () => {
     ]);
   });
 
-  it("runs nested blocks, whose inner choices continue after their own block", () => {
+  it("runs nested blocks, whose inner choices continue after their own block", (context) => {
     const text = [
       "scene start",
       "  choose",
@@ -197,7 +203,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [a, b, c] = runsOf(text, [[0, 0], [0, 1], [1]]);
+    const [a, b, c] = runsOf(context, text, [[0, 0], [0, 1], [1]]);
     expect(texts(a!.run)).toEqual([
       "Outer one",
       "Inside one.",
@@ -211,7 +217,7 @@ describe("choose blocks on the program engine", () => {
     expect(texts(c!.run)).toEqual(["Outer two", "Outer then."]);
   });
 
-  it("hides a conditional choice whose condition is false, and an `if` that gates a choice", () => {
+  it("hides a conditional choice whose condition is false, and an `if` that gates a choice", (context) => {
     const text = [
       "store has_key = false",
       "store coins = 2",
@@ -233,13 +239,13 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [pay, beg] = runsOf(text, [[0], [1]]);
+    const [pay, beg] = runsOf(context, text, [[0], [1]]);
     expect(menuTexts(pay!.run)).toEqual([["Pay", "Beg"]]);
     expect(texts(pay!.run)).toEqual(["Pay", "Paid.", "After."]);
     expect(texts(beg!.run)).toEqual(["for more", "Begged.", "After."]);
   });
 
-  it("hides a once-only choice taken before, and offers a sticky one again", () => {
+  it("hides a once-only choice taken before, and offers a sticky one again", (context) => {
     const text = [
       "scene start",
       "  label top",
@@ -258,7 +264,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [run] = runsOf(text, [[0, 0, 0, 0]]);
+    const [run] = runsOf(context, text, [[0, 0, 0, 0]]);
     expect(menuTexts(run!.run).slice(0, 5)).toEqual([
       ["Once", "Sticky", "Leave"],
       ["Sticky", "Leave"],
@@ -266,7 +272,7 @@ describe("choose blocks on the program engine", () => {
       ["Sticky", "Leave"],
       ["Sticky", "Leave"],
     ]);
-    const [leave, again, away] = runsOf(text, [[0, 1], [1, 1, 1, 0, 1], [2]]);
+    const [leave, again, away] = runsOf(context, text, [[0, 1], [1, 1, 1, 0, 1], [2]]);
     expect(texts(leave!.run)).toEqual(["Once", "Took once.", "Leave", "Out."]);
     expect(menuTexts(again!.run)).toEqual([
       ["Once", "Sticky", "Leave"],
@@ -290,8 +296,8 @@ describe("choose blocks on the program engine", () => {
     expect(texts(away!.run)).toEqual(["Leave", "Out."]);
   });
 
-  it("keeps the locals of the branch that gates a choice, through a jump inside its body, and drops them after it", () => {
-    const [a, b] = runsOf(
+  it("keeps the locals of the branch that gates a choice, through a jump inside its body, and drops them after it", (context) => {
+    const [a, b] = runsOf(context,
       [
         "scene start",
         "  choose",
@@ -359,7 +365,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const runs = runsOf(text, [[0], [1], [1, 2], [2, 0, 1, 2, 3], [0, 1, 2, 3, 4], [4, 3, 2, 1]]);
+    const runs = runsOf(context, text, [[0], [1], [1, 2], [2, 0, 1, 2, 3], [0, 1, 2, 3, 4], [4, 3, 2, 1]]);
     expect(texts(runs[0]!.run)).toContain("Value A 7 o.");
     expect(texts(runs[1]!.run)).toContain("Value B 8.");
     expect(texts(runs[2]!.run)).toContain("Deep 9.");
@@ -371,7 +377,7 @@ describe("choose blocks on the program engine", () => {
       ["A 7", "Value A 7 o.", "Deep", "Deep 9.", "Leave", "Out."],
       ["A 7", "Value A 7 o.", "Leave", "Out."],
     ]);
-    const [after] = runsOf(
+    const [after] = runsOf(context,
       [
         "store open = false",
         "scene start",
@@ -396,8 +402,8 @@ describe("choose blocks on the program engine", () => {
     expect(texts(after!.run)).toEqual(["Pick", "Inside true.", "After false."]);
   });
 
-  it("reads the global in a later choice's condition, not the local of the branch that gated an earlier choice", () => {
-    const { run: actual } = programRun(
+  it("reads the global in a later choice's condition, not the local of the branch that gated an earlier choice", (context) => {
+    const { run: actual } = programRun(context,
       [
         "store open = false",
         "scene start",
@@ -416,7 +422,7 @@ describe("choose blocks on the program engine", () => {
     expect(menuTexts(actual)).toEqual([["First"]]);
   });
 
-  it("runs a block written in another block's preamble, with and without a then clause of its own", () => {
+  it("runs a block written in another block's preamble, with and without a then clause of its own", (context) => {
     const WITH_THEN = [
       ["Caption 1.", "Inner A", "Took inner A.", "Inner then 1.", "Caption 2.", "Leave", "Out."],
       ["Caption 1.", "Inner B", "Inner then 1.", "Caption 2.", "Leave", "Out."],
@@ -453,7 +459,7 @@ describe("choose blocks on the program engine", () => {
         "end",
         "",
       ].join("\n");
-      const runs = runsOf(text, [[0, 2], [1, 2], [2], [0, 0, 0, 2]]);
+      const runs = runsOf(context, text, [[0, 2], [1, 2], [2], [0, 0, 0, 2]]);
       expect(menuTexts(runs[0]!.run)[0]).toContain("Inner A");
       expect(menuTexts(runs[0]!.run)[0]).toContain("Outer");
       const starts = inner.length === 7 ? WITH_THEN : WITHOUT_THEN;
@@ -461,7 +467,7 @@ describe("choose blocks on the program engine", () => {
         expect(texts(run).slice(0, starts[i]!.length)).toEqual(starts[i]);
       });
     }
-    const [inner, middle, outer] = runsOf(
+    const [inner, middle, outer] = runsOf(context,
       [
         "scene start",
         "  choose",
@@ -489,7 +495,7 @@ describe("choose blocks on the program engine", () => {
     expect(texts(outer!.run)).toEqual(["Outer", "Outer then."]);
   });
 
-  it("runs a preamble block whose choices an if gates, with its then clause, and keeps the owner through an edit of the clause", () => {
+  it("runs a preamble block whose choices an if gates, with its then clause, and keeps the owner through an edit of the clause", (context) => {
     const nested = [
       "scene start",
       "  choose",
@@ -508,7 +514,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const program = (text: string, picks: number[]) => programRun(text, picks).run;
+    const program = (text: string, picks: number[]) => programRun(context, text, picks).run;
     expect(menuTexts(program(nested, [0]))).toEqual([["Inner", "Outer"]]);
     expect(texts(program(nested, [0]))).toEqual([
       "Inner",
@@ -583,7 +589,7 @@ describe("choose blocks on the program engine", () => {
     expect(chooseChunks(root)[0]).toBe(chunk);
   });
 
-  it("runs a choice inside a do block of a block's preamble from chunks", () => {
+  it("runs a choice inside a do block of a block's preamble from chunks", (context) => {
     const preambles = [
       ["    do", "      choose", "        * Inner", "          Chose inner.", "      end", "    end"],
       ["    do", "      local x = 1", "      * Inner {x}", "        Chose inner.", "    end"],
@@ -599,7 +605,7 @@ describe("choose blocks on the program engine", () => {
         "end",
         "",
       ].join("\n");
-      const [inner, outer] = runsOf(text, [[0], [1]]);
+      const [inner, outer] = runsOf(context, text, [[0], [1]]);
       expect(texts(inner!.run)).toEqual([
         preamble.length === 6 ? "Inner" : "Inner 1",
         "Chose inner.",
@@ -609,7 +615,7 @@ describe("choose blocks on the program engine", () => {
     }
   });
 
-  it("follows a fallback choice when every other choice is unavailable", () => {
+  it("follows a fallback choice when every other choice is unavailable", (context) => {
     const text = [
       "store has_key = false",
       "scene start",
@@ -631,7 +637,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [run] = runsOf(text, [[0]]);
+    const [run] = runsOf(context, text, [[0]]);
     expect(texts(run!.run)).toEqual([
       "Look",
       "Looked.",
@@ -642,7 +648,7 @@ describe("choose blocks on the program engine", () => {
     ]);
   });
 
-  it("raises the choices a thread offers before the block's own, and takes one in the thread's scene", () => {
+  it("raises the choices a thread offers before the block's own, and takes one in the thread's scene", (context) => {
     const text = [
       "scene start",
       "  <- side",
@@ -663,7 +669,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [side, hub] = runsOf(text, [[0], [1]]);
+    const [side, hub] = runsOf(context, text, [[0], [1]]);
     expect(menuTexts(side!.run)).toEqual([["Side choice", "Hub choice"]]);
     expect(texts(side!.run)).toEqual([
       "Hub 1.",
@@ -674,7 +680,7 @@ describe("choose blocks on the program engine", () => {
     expect(texts(hub!.run)).toEqual(["Hub 1.", "Hub choice", "In the hub.", "Hub after."]);
   });
 
-  it("runs a labelled then clause another scene diverts to, and the scene after the clause", () => {
+  it("runs a labelled then clause another scene diverts to, and the scene after the clause", (context) => {
     const text = [
       "scene start",
       "  choose",
@@ -694,12 +700,12 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [stay, away] = runsOf(text, [[0], [1]]);
+    const [stay, away] = runsOf(context, text, [[0], [1]]);
     expect(texts(stay!.run)).toEqual(["Stay", "Stayed.", "Rejoined 1.", "More of the scene."]);
     expect(texts(away!.run)).toEqual(["Away", "Away.", "Rejoined 1.", "More of the scene."]);
   });
 
-  it("gives a choice its tags and its text in parts, and a named choice a count that a divert reaches", () => {
+  it("gives a choice its tags and its text in parts, and a named choice a count that a divert reaches", (context) => {
     const text = [
       "scene start",
       "  label top",
@@ -718,7 +724,7 @@ describe("choose blocks on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const [start, named, wait] = runsOf(text, [[0], [1], [2]]);
+    const [start, named, wait] = runsOf(context, text, [[0], [1], [2]]);
     expect(menuTexts(start!.run)[0]!.slice(0, 2)).toEqual(["Start only", "Named choice"]);
     expect(start!.run.beats[0]).toMatchObject({ text: "Start after\n", tags: ["first", "second"] });
     expect(texts(start!.run).slice(0, 4)).toEqual(["Start after", "Took it 0.", "Named", "Named 1."]);
@@ -726,7 +732,7 @@ describe("choose blocks on the program engine", () => {
     expect(texts(wait!.run).slice(1, 5)).toEqual(["Named", "Named 1.", "Start after", "Took it 1."]);
   });
 
-  it("returns the first line of two with a thread that raises choices between them before the assignment after it", () => {
+  it("returns the first line of two with a thread that raises choices between them before the assignment after it", (context) => {
     const text = [
       "store x = 0",
       "scene start",
@@ -748,7 +754,7 @@ describe("choose blocks on the program engine", () => {
     silence(() => {
       const { program } = compileScript(text);
       expect(program.chunks).toBeDefined();
-      const engine = new ProgramStory(program.chunks!);
+      const engine = recordedScript(text, context);
       expect(engine.Continue()).toBe("First line.\n");
       expect(engine.variablesState.$("x")).toBe(0);
       expect(engine.Continue()).toBe("Second line 1.\n");
@@ -899,7 +905,7 @@ describe("the choose chunk", () => {
     expect(before).not.toContain("StoreIndex");
   });
 
-  it("re-emits only the edited statement for an edit inside the body of a choice an if gates, and keeps the choose chunk", () => {
+  it("re-emits only the edited statement for an edit inside the body of a choice an if gates, and keeps the choose chunk", (context) => {
     const gated = [
       "store open = true",
       "scene start",
@@ -919,7 +925,7 @@ describe("the choose chunk", () => {
       "end",
       "",
     ].join("\n");
-    expect(runsOf(gated, [[0], [1], [2]]).map(({ run }) => texts(run))).toEqual([
+    expect(runsOf(context, gated, [[0], [1], [2]]).map(({ run }) => texts(run))).toEqual([
       ["Before the gated choice.", "Pay", "Paid.", "Paid again.", "After."],
       ["Before the gated choice.", "Wait", "Waited.", "After."],
       ["Before the gated choice.", "Leave", "Left.", "After."],
@@ -981,8 +987,8 @@ describe("the counts of choices", () => {
       "",
     ].join("\n");
 
-  const takeAndSave = (root: ProgramRoot, take: string): string => {
-    const story = new ProgramStory(root);
+  const takeAndSave = (context: RecordingContext, text: string, take: string): string => {
+    const story = recordedScript(text, context);
     while (story.canContinue) story.Continue();
     const index = story.currentChoices.findIndex((c) => c.text === take);
     expect(index, take).toBeGreaterThanOrEqual(0);
@@ -994,22 +1000,22 @@ describe("the counts of choices", () => {
     return story.state.toJson();
   };
 
-  const menuAfter = (root: ProgramRoot, saved: string): string[] => {
-    const story = new ProgramStory(root);
+  const menuAfter = (context: RecordingContext, text: string, saved: string): string[] => {
+    const story = recordedScript(text, context);
     story.state.LoadJson(saved);
     while (story.canContinue) story.Continue();
     return story.currentChoices.map((c) => c.text);
   };
 
-  it("leaves no chunk and no count symbol of a block changed when a second block is inserted above it, and a once-only choice taken stays hidden", () => {
+  it("leaves no chunk and no count symbol of a block changed when a second block is inserted above it, and a once-only choice taken stays hidden", (context) => {
     const text = looping(["    * Once", "      Took once."]);
     const s = session(text);
     const root = s.first.chunks!;
     const [chunk] = chooseChunks(root);
     const symbols = choicesOf(chunk!).map((c) => c.symbol);
     const chunks = rootChunks(root);
-    const saved = takeAndSave(root, "Once");
-    expect(menuAfter(root, saved)).toEqual(["Leave"]);
+    const saved = takeAndSave(context, text, "Once");
+    expect(menuAfter(context, text, saved)).toEqual(["Leave"]);
     const edited = s.edit(
       "  label top\n",
       "  choose\n    * Before\n      Took before.\n  end\n  label top\n",
@@ -1020,14 +1026,14 @@ describe("the counts of choices", () => {
     expect(choicesOf(chunk!).map((c) => c.symbol)).toEqual(symbols);
     const kept = new Set(rootChunks(edited));
     expect(chunks.filter((c) => !kept.has(c))).toEqual([]);
-    expect(menuAfter(edited, saved)).toEqual(["Leave"]);
+    expect(menuAfter(context, s.text, saved)).toEqual(["Leave"]);
   });
 
-  it("offers a choice written above a once-only choice taken, and keeps the taken one hidden", () => {
+  it("offers a choice written above a once-only choice taken, and keeps the taken one hidden", (context) => {
     const s = session(looping(["    * Once", "      Took once."]));
-    const saved = takeAndSave(s.first.chunks!, "Once");
-    const edited = s.edit("    * Once\n", "    * New\n      Took new.\n    * Once\n");
-    expect(menuAfter(edited, saved)).toEqual(["New", "Leave"]);
+    const saved = takeAndSave(context, s.text, "Once");
+    s.edit("    * Once\n", "    * New\n      Took new.\n    * Once\n");
+    expect(menuAfter(context, s.text, saved)).toEqual(["New", "Leave"]);
   });
 
   for (const [where, choices, edit] of [
@@ -1035,23 +1041,24 @@ describe("the counts of choices", () => {
     ["the last", ["    * Alpha", "      A.", "    * Beta", "      B."], "Beta"],
     ["the only", ["    * Alpha", "      A."], "Alpha"],
   ] as const) {
-    it(`keeps the count of ${where} choice when its text is edited`, () => {
+    it(`keeps the count of ${where} choice when its text is edited`, (context) => {
       const s = session(looping([...choices]));
-      const saved = takeAndSave(s.first.chunks!, edit);
-      const edited = s.edit(`* ${edit}`, `* ${edit} edited`);
-      expect(menuAfter(edited, saved)).not.toContain(`${edit} edited`);
-      expect(menuAfter(edited, saved)).toContain("Leave");
+      const saved = takeAndSave(context, s.text, edit);
+      s.edit(`* ${edit}`, `* ${edit} edited`);
+      const menu = menuAfter(context, s.text, saved);
+      expect(menu).not.toContain(`${edit} edited`);
+      expect(menu).toContain("Leave");
     });
   }
 
-  it("keeps each choice's count when two choices swap places", () => {
+  it("keeps each choice's count when two choices swap places", (context) => {
     const s = session(looping(["    * Alpha", "      A.", "    * Beta", "      B."]));
-    const saved = takeAndSave(s.first.chunks!, "Alpha");
-    const edited = s.edit(
+    const saved = takeAndSave(context, s.text, "Alpha");
+    s.edit(
       "    * Alpha\n      A.\n    * Beta\n      B.\n",
       "    * Beta\n      B.\n    * Alpha\n      A.\n",
     );
-    expect(menuAfter(edited, saved)).toEqual(["Beta", "Leave"]);
+    expect(menuAfter(context, s.text, saved)).toEqual(["Beta", "Leave"]);
   });
 
   it("keeps each body's sequence id and arrays when a choice is added or removed above it", () => {
@@ -1082,12 +1089,12 @@ describe("the counts of choices", () => {
     }
   });
 
-  it("pins the limit of three identical once-only choices: deleting the first leaves the taken one offered again", () => {
+  it("pins the limit of three identical once-only choices: deleting the first leaves the taken one offered again", (context) => {
     const s = session(
       looping(["    * Same", "      One.", "    * Same", "      Two.", "    * Same", "      Three."]),
     );
-    const root = s.first.chunks!;
-    const story = new ProgramStory(root);
+    const text = s.text;
+    const story = recordedScript(text, context);
     while (story.canContinue) story.Continue();
     expect(story.currentChoices.map((c) => c.text)).toEqual(["Same", "Same", "Same", "Leave"]);
     story.ChooseChoiceIndex(1);
@@ -1099,9 +1106,9 @@ describe("the counts of choices", () => {
     }
     expect(shown).toContain("Two.");
     const saved = story.state.toJson();
-    expect(menuAfter(root, saved)).toEqual(["Same", "Same", "Leave"]);
-    const edited = s.edit("    * Same\n      One.\n", "");
-    const after = new ProgramStory(edited);
+    expect(menuAfter(context, text, saved)).toEqual(["Same", "Same", "Leave"]);
+    s.edit("    * Same\n      One.\n", "");
+    const after = recordedScript(s.text, context);
     after.state.LoadJson(saved);
     while (after.canContinue) after.Continue();
     expect(after.currentChoices.map((c) => c.text)).toEqual(["Same", "Leave"]);
@@ -1171,7 +1178,7 @@ describe("a menu restored from the beat before it", () => {
 });
 
 describe("a state saved at a waiting menu", () => {
-  it("loads the choices waiting with their threads, and takes one with the thread's locals", () => {
+  it("loads the choices waiting with their threads, and takes one with the thread's locals", (context) => {
     const text = [
       "scene start",
       "  local here = \"hub local\"",
@@ -1196,18 +1203,20 @@ describe("a state saved at a waiting menu", () => {
     ].join("\n");
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    const root = program.chunks!;
     for (const pick of [0, 1]) {
-      const story = new ProgramStory(root);
+      const story = recordedScript(text, context);
       while (story.canContinue) story.Continue();
       const saved = story.state.toJson();
-      const loaded = new ProgramStory(root);
+      const loaded = recordedScript(text, context);
       loaded.state.LoadJson(saved);
-      const menu = (s: ProgramStory) =>
-        s.currentChoices.map((c) => [c.text, c.tags, c.sourcePath]);
+      const reached: string[] = [];
+      while (loaded.canContinue) reached.push(loaded.Continue());
+      expect(reached.filter(Boolean)).toEqual([]);
+      const menu = (s: CorpusStory) =>
+        s.currentChoices.map((c) => [c.text, c.tags, c.address]);
       expect(menu(loaded)).toEqual(menu(story));
       expect(menu(loaded).map(([t]) => t)).toEqual(["Side choice", "Hub choice"]);
-      const after = (s: ProgramStory) => {
+      const after = (s: CorpusStory) => {
         s.ChooseChoiceIndex(pick);
         const shown: string[] = [];
         while (s.canContinue) shown.push(s.Continue()!.trim());
@@ -1223,7 +1232,7 @@ describe("a state saved at a waiting menu", () => {
 });
 
 describe("large blocks", () => {
-  it("compiles and runs a choose of 5,000 choices", () => {
+  it("compiles and runs a choose of 5,000 choices", (context) => {
     const count = 5000;
     const lines = ["scene start", "  Pick one.", "  choose"];
     for (let i = 0; i < count; i += 1) {
@@ -1233,7 +1242,7 @@ describe("large blocks", () => {
     const text = lines.join("\n");
     const { program } = silence(() => compileScript(text));
     expect(program.chunks).toBeDefined();
-    const story = new ProgramStory(program.chunks!);
+    const story = recordedScript(text, context);
     expect(story.Continue()).toBe("Pick one.\n");
     while (story.canContinue) story.Continue();
     expect(story.currentChoices).toHaveLength(count);
@@ -1248,10 +1257,10 @@ describe("large blocks", () => {
     ]);
   });
 
-  it("runs the preview fixture, whose then clause holds 1,100 lines, from chunks", () => {
+  it("runs the preview fixture, whose then clause holds 1,100 lines, from chunks", (context) => {
     const { files } = buildPreviewFixture();
     const text = files.get("main.sd")!;
-    const [first, other] = runsOf(text, [[0], [1]], "MAIN");
+    const [first, other] = runsOf(context, text, [[0], [1]], "MAIN");
     expect(first!.run.beats.length).toBeGreaterThan(700);
     expect(texts(first!.run).at(-1)).toBe("A CRASH of thunder.");
     expect(first!.run.menus).toHaveLength(1);
@@ -1294,19 +1303,19 @@ describe("a label in the body of a then clause", () => {
     expect(diagnostics(silence(() => compileScript(reentered)).program)).toEqual([]);
   });
 
-  it("is reached by a divert from another scene", () => {
-    const [run] = runsOf(reentered, [[0]]);
+  it("is reached by a divert from another scene", (context) => {
+    const [run] = runsOf(context, reentered, [[0]]);
     expect(texts(run!.run)).toEqual(["Up", "Then.", "Back.", "Then.", "Back."]);
   });
 
-  it("keeps both names when the clause names its own label", () => {
+  it("keeps both names when the clause names its own label", (context) => {
     const named = reentered
       .replace("  then\n", "  then (after)\n")
       .replace("-> start.inner", "-> start.after");
     expect(diagnostics(silence(() => compileScript(named)).program)).toEqual([]);
-    const [run] = runsOf(named, [[0]]);
+    const [run] = runsOf(context, named, [[0]]);
     expect(texts(run!.run)).toEqual(["Up", "Then.", "Back.", "Then.", "Back."]);
-    const [inner] = runsOf(named.replace("-> start.after", "-> start.inner"), [[0]]);
+    const [inner] = runsOf(context, named.replace("-> start.after", "-> start.inner"), [[0]]);
     expect(texts(inner!.run)).toEqual(["Up", "Then.", "Back.", "Then.", "Back."]);
   });
 });

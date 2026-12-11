@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "choose blocks on the program engine > reads the global in a later choice's condition, not the local of the branch that gated an earlier choice"
+  }
+}

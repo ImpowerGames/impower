@@ -1,0 +1,5 @@
+scene start
+  local f = function(...) return 7 end
+  & f = function(...) return 2 end
+  f is {f()}.
+end

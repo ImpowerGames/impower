@@ -3,7 +3,7 @@ import { type Reference } from "@impower/sparkdown/src/compiler/classes/annotato
 import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/utils/characterAliasOwners";
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
   AnnotatedTextEdit,
   ErrorCodes,
@@ -69,6 +69,28 @@ const characterNameQuotes = (
   return quotes;
 };
 
+const anyInChoiceCue = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): boolean =>
+  (references ?? []).some(({ uri, range }) => {
+    const document = workspace.document(uri);
+    const tree = workspace.tree(uri);
+    if (!document || !tree) {
+      return false;
+    }
+    for (
+      let node: SyntaxNode | null = tree.resolveInner(document.offsetAt(range.start), 1);
+      node;
+      node = node.parent
+    ) {
+      if (node.name === "ChoiceCue") {
+        return true;
+      }
+    }
+    return false;
+  });
+
 export const getRenameEdits = (
   settings: SparkdownConfiguration | undefined,
   document: SparkdownDocument | undefined,
@@ -124,6 +146,7 @@ export const getRenameEdits = (
       newName,
       resolvedSymbolIds,
       characterNameQuotes(workspace, references),
+      anyInChoiceCue(workspace, references),
     );
     if (refusal) {
       throw new ResponseError(ErrorCodes.InvalidRequest, refusal);

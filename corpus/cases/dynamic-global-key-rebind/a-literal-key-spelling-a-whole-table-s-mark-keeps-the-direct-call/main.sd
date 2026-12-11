@@ -1,0 +1,6 @@
+function f() return 7 end
+scene start
+  & _G['*vars'] = 1
+  & _G['*'] = 1
+  f is {f()}.
+end

@@ -88,6 +88,18 @@ A snapshot is named the same way, because its id belongs to one VM. The record o
 
 A `form:` key is the VM's saved form of a count, so a case names it too: a `savedKey` step keeps the key the VM returned under its `as`, its record says whether there was one, and a later change or `placeSavedKey` step names the key by that name, which an earlier `savedKey` step whose record is `"found": true` gave. A change names a key either as `key`, the key's text, or as `form`, such a name. No two `savedKey` steps of a case take the same `as`, even when the first found no key.
 
+Tables and functions are named the same way, because their ids belong to one VM. A `variables` or `callTracked` step names, under its `as`, each table and function its record holds that no earlier record named: the first such is `<as>-1`, the next `<as>-2`, and so on, in the order the record lists them. A table or function an earlier record named keeps that name. A record writes a table as `{ "kind": "table", "table": <name> }` and a function as `{ "kind": "function", "function": <name> }`, and a `callTracked` step passes either back by the same form. No two `variables` and `callTracked` steps of a case take the same `as`. A set of tables (the `tables` of a write summary, of a tracked call's `reads` and of a changed set) lists the names earlier records gave, sorted, and counts the tables no record named in `otherTables`; a table that a tracked call reads and first names among its own `values` counts in its `otherTables`.
+
+A digest belongs to one VM too, and a case compares digests only with each other. The record of a `snapshotDigest` step holds `digest`: `null` for a stale snapshot, the name an earlier record gave an equal digest, or else the step's `as`. So two records hold the same name exactly when the VM gave the two snapshots equal digests. No two `snapshotDigest` steps of a case take the same `as`.
+
+A changed set is kept by the runner: a `takeChanges` step keeps the set the VM returned under its `as`, and a `restoreChanges` step hands that same set back, so tables no record named are restored as well. No two `takeChanges` steps of a case take the same `as`.
+
+A thread is named by its place in the list the latest `threads` step returned, counted from 0, because a thread's id belongs to one VM. A `frames` step and a frame scope name a thread so, and a case plays a `threads` step before either. A place past the end of that list names no thread.
+
+### Addresses in steps
+
+A step names an address as a position, which can be the position of several instructions. A breakpoint stands for the first of them: the lowest address that the positions file of the program gives that position. A verdict's `site` and `choice` stand for the address an earlier record of the case wrote as that position in a decision field, the latest one to do so: the `site` of a menu, a `decision` stop or a condition, a choice's `address`, an entry of a `decision` stop's `raised`, or the `site` of a decision cursor. A search learns its sites from what the VM returns, and a case does too, so a verdict names only a position some earlier record gave such an address. A `setProgram` step changes the addresses, so a verdict after one names only a position that a record after it gave. A menu site written `start` stands for `TOP_LEVEL_START`.
+
 ## Steps
 
 A step is one object. `op` is the name of the operation as the surface's specification spells it, and the other fields are the operation's arguments by name. The first step of every case is `createVm`, and no later step is.
@@ -99,7 +111,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `reseed` | `seed`, a whole number | `reseed(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
-| `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history` and `tunnelAtBase` | `run(options)` |
+| `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history`, `tunnelAtBase`, `recordExecuted`, `recordBeatAddresses`, `breakpoints` (a list of positions), `watches`, `decisions` and `stopAtBeats` | `run(options)`, with each breakpoint's address |
 | `choose` | `index` | `choose(index)` |
 | `call` | `name`, and `args`, a list of [values](#values) | `call(name, args)` |
 | `standing` | none | `standing()` |
@@ -117,6 +129,20 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `loadSaveValues` | `save`, as `loadSave` | `loadSaveValues(save)` with that save's text |
 | `savedKey` | `key`, a `place:` key, and `as`, the name the `form:` key takes | `savedKey(key)` |
 | `placeSavedKey` | `form`, the name of a `form:` key | `placeSavedKey(form)` with that key |
+| `setWatches` | `watches`, a list of `scope` (a frame's scope label, or `null` for a global) and `name` | `setWatches(watches)` |
+| `threads` | none | `threads()` |
+| `frames` | `thread`, a thread's place | `frames(thread)` with that thread's id |
+| `variables` | `scope`: `{ "kind": "globals" }` or `{ "kind": "frame", "thread": ..., "frame": ... }`, the thread by its place; and `as`, the stem of the names the tables and functions it lists take | `variables(scope)` |
+| `setVariable` | `scope`, as `variables`; `name`; and `value`, a literal | `setVariable(scope, name, value)` |
+| `setDecisions`, `extendDecisions` | `verdicts`, a list of `{ "kind": "condition", "site": ..., "value": ... }` and `{ "kind": "choice", "site": ..., "choice": ... }`, each address a position | `setDecisions(verdicts)` or `extendDecisions(verdicts)` with each verdict's addresses |
+| `decisionCursors` | none | `decisionCursors()` |
+| `snapshotDigest` | `snapshot`, a snapshot's name, and `as`, the name the digest takes | `snapshotDigest(snapshot)` |
+| `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
+| `takeWriteSummary` | none | `takeWriteSummary()` |
+| `trackChanges` | `tracking` | `trackChanges(tracking)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `takeChanges` | `as`, the name the set takes | `takeChanges()` |
+| `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
 
 The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil, and `"partial": true` beside the entries of a table the VM marked partial, one it left an entry out of because that entry has no literal form. Their numbers are written as [values](#values) write them.
 
@@ -150,7 +176,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `reset` | `diagnostics`, a list of declaration diagnostics | |
 | `reseed` | `ok` | |
 | `start` | `ok`; for a start with a preset, on success `diagnostics`, a list of declaration diagnostics, and `skipped`, a list of skipped values | for a start with no preset, `diagnostics` and `skipped`, which are empty |
-| `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses`, which are empty for a run that asks for none of them |
+| `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads`; `breaks`, a list of breaks, when the step sets `breakpoints` or `"watches": "check"`; `executed`, a list of positions, when it sets `"recordExecuted": true`; and `beatAddresses`, a list of positions, when it sets `"recordBeatAddresses": true` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses` when the step does not ask for them, since they are empty then |
 | `choose` | `ok` | |
 | `call` | `ok`; on success `values`, a list of values, with `diagnostics`, `conditions`, `draws` and `ambientReads`; a `raised` failure holds those four as well | |
 | `standing` | `status`, `untouched`, `at`, `previous`, `restsAfter` and `callDepth` | |
@@ -167,6 +193,16 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `loadSaveValues` | `ok` | |
 | `savedKey` | `found`, whether the VM returned a key | the key, which the runner keeps under the step's name |
 | `placeSavedKey` | `key`, a `place:` key or `null` | |
+| `setWatches`, `setDecisions`, `extendDecisions`, `trackWrites`, `trackChanges`, `restoreChanges` | nothing beside `op` | |
+| `threads` | `threads`, a list with `current` for each thread | each thread's `id` |
+| `frames` | `frames`, a list of frames, or `null` | |
+| `variables` | `variables`, a list of variables, or `null` | |
+| `setVariable` | `ok` | |
+| `decisionCursors` | `taken`; `conditions` and `choices`, each a list of site cursors sorted by `site` in UTF-16 code units and then by `taken` | |
+| `snapshotDigest` | `digest`, a digest's name or `null` | the digest |
+| `takeWriteSummary` | a set of reads; `captures`; `visits`, each counter as the save-value key that names it, `visits:<name>` for a scene, branch or label and the `place:` key for an option or an alternator; `calls`; and `random` | each counter's number, which belongs to one build of the compiler |
+| `callTracked` | `ok`; on success `values`, a list of value references, and `reads`, a set of reads, with `diagnostics`, `conditions`, `draws` and `ambientReads`; a `raised` failure holds `reads` and those four as well | |
+| `takeChanges` | a set of reads | |
 
 A save is compared by what it loads and never by its text: a case writes a save, loads it and goes on, and the records after the load are the comparison.
 
@@ -185,6 +221,12 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | save value | `key` and `value` (a literal). The surface gives a save's values as a set, so a record lists them once each, sorted by key in UTF-16 code units, and a reader refuses a record listing them otherwise |
 | saved frame | `flow` (a name or `null`), `address` (a position or `null`), `scopes` (a list of scopes, each a list of locals, each `name` and, where it has one, `value`, a literal), `scopeFlows` (a list of names) and `links` (a list of `name`, `frame` and `scope`) |
 | skipped value | `key`, or `form` for a change that named a `form:` key, and `reason` |
+| break | `{ "kind": "address", "address": <position> }` for a breakpoint, or `{ "kind": "write", "watch": <place in the watch list> }` |
+| frame | `kind` (`"tunnel"`, `"function"` or `"call"`), `name`, `scope` and `address` (a position or `null`) |
+| variable | `name` and `value`, a value reference |
+| value reference | `{ "kind": "value", "value": <value> }`, or a table or function by its [name](#running-a-case) |
+| site cursor | `site` (a position) and `taken` |
+| set of reads | `globals` (names, sorted in UTF-16 code units), `tables` (names, sorted) and `otherTables` |
 
 The `stop` of a `run` record has `kind` and the fields of that kind:
 
@@ -192,18 +234,20 @@ The `stop` of a `run` record has `kind` and the fields of that kind:
 | --- | --- |
 | `beat` | `beat` |
 | `choices` | `site`, `caption` and `choices`, the fields of a menu |
+| `chose` | the fields of a menu, and `index`, the choice the verdict took |
 | `ended` | `ending` (`"fin"`, `"out"`, `"error"` or `null`), `last` (a beat or `null`), `address` (a position or `null`) and `tunnelReturn` |
-| `stepLimit`, `depthLimit` | none |
+| `stepLimit`, `depthLimit`, `breakpoint` | none |
+| `decision` | `site` (a position), `on` (`"jump"` or `"choice"`), `value` (a boolean or `null`) and `raised` (a list of positions) |
 
-Every list in a record is in the order the operation returned it, and is compared in that order.
+Every list in a record is in the order the operation returned it, and is compared in that order, apart from the lists of the sets the surface gives in no fixed order, which a record sorts as the tables above say: save values, decision cursors and the parts of a set of reads. A reader refuses a record listing any of them otherwise, or listing a save value, global or table twice.
 
 ## Positions
 
 An address names an instruction of one compiled program, so its number changes whenever the compiler lays a program out differently. A record therefore writes an address as a position: the place in the source where the instruction's range begins, as the program's line rows give it.
 
-A position is the text `<file>:<line>:<column>`. `<file>` is the path of the project file, which follows the path rule of [A case](#a-case), `<line>` and `<column>` are counted from 1, and the column counts UTF-16 code units. An instruction whose line row gives no range takes column 1 of its statement's line. The address `TOP_LEVEL_START` (-1), which a menu's `site` holds when the story has executed nothing since it was placed, is written `start`. Only a menu's `site` may hold `start`; every other position names a project file.
+A position is the text `<file>:<line>:<column>`. `<file>` is the path of the project file, which follows the path rule of [A case](#a-case), `<line>` and `<column>` are counted from 1, and the column counts UTF-16 code units. An instruction whose line row gives no range takes column 1 of its statement's line. An instruction of a file that a `run` line loads is placed in that file at its own line; one of the function the compiler wraps the file in, before or after the file's text, takes column 1 of the file's first or last line. The address `TOP_LEVEL_START` (-1), which a menu's `site` holds when the story has executed nothing since it was placed, is written `start`. Only a menu's `site` may hold `start`; every other position names a project file.
 
-A runner turns each address the VM returns into its position before it compares. `program.positions.json` is one object: each key is an address in decimal, and each value is that address's position. Its keys are, for every chunk of the program, the address of each of its instructions (each even word offset below the length of its code) and, for a chunk with no code, the address of offset 0, which is where a story rests after a statement whose last instruction ends a beat. It has no key for `TOP_LEVEL_START`, which a runner writes `start` itself. After a `setProgram` step the addresses are those of the new program, which `update-<n>.positions.json` gives.
+A runner turns each address the VM returns into its position before it compares. `program.positions.json` is one object: each key is an address in decimal, and each value is that address's position. Its keys are, for every chunk of the program, the address of each of its instructions (each even word offset below the length of its code) and the address at the length of its code, just past its last instruction. A frame that called out of a chunk's last instruction resumes at that address, so a saved frame other than the innermost can hold it; for a chunk with no code it is offset 0, which is where a story rests after a statement whose last instruction ends a beat. It has no key for `TOP_LEVEL_START`, which a runner writes `start` itself. After a `setProgram` step the addresses are those of the new program, which `update-<n>.positions.json` gives.
 
 ## Values
 
@@ -239,7 +283,7 @@ A case is listed at most once, and only a case the corpus holds is listed. Every
 
 ## Recording a case
 
-Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`; a test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
+Expected records are recorded from tests and never typed. A test that drives its story through the recording harness (`packages/sparkdown/test/runtime/runtimeRecordingHarness.ts`) plays it through the surface. It passes the harness its own vitest test context, as in `makeRuntimeStoryFromFile(feature, name, context)`, `makeRuntimeStoryFromDirectory(feature, name, context)` and `makeRuntimeStoryFromSource(source, context)`. A program or compiler test does the same through the runtime harness's `makeRuntimeStoryFromSource` or through `recordedScript(source, context)` in `packages/sparkdown/test/program/programHarness.ts`, whose source is a string or a map from file URI to text. A test that runs once for each of a list of cases is written with `test.for`, whose callback takes the context after the case. In recording mode the harness writes the steps the test made and the records the surface returned:
 
 ```sh
 SPARKDOWN_CORPUS_RECORD=1 node scripts/test-suite.mjs run packages/sparkdown test/runtime/Choices.test.ts
@@ -262,23 +306,27 @@ A case proves what the VM returned for the steps the test made. What the compile
 
 ## Tests with no case
 
-The tests of a covered folder, `packages/sparkdown/test/runtime/`, each have a case or a line in `unrecorded.jsonl`, and never both. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
+The covered folders are of two kinds. In `packages/sparkdown/test/runtime/` and `packages/sparkdown/test/inkjs-utils/` every test has a case or a line in `unrecorded.jsonl`, and never both. In `packages/sparkdown/test/program/`, `packages/sparkdown/test/compiler/` and the test files directly under `packages/sparkdown/test/`, a test that plays no story is a check of the compiler and needs neither; a test that plays one has a case or a line. A test that is skipped is not counted. After each test file of a covered folder finishes, in an ordinary run as in a recording, a hook that the package's vitest configuration loads checks the file, and fails it when:
 
-- a test that passed played no story through the recording harness, or played one that cannot be recorded, and has no line;
+- a test that passed played a story that cannot be recorded, or, in `runtime/` or `inkjs-utils/`, played no story through the recording harness, and has no line;
 - a test that passed and records its stories has more or fewer cases recorded from it than the stories it played; the cases are counted by the test their `recordedFrom` names, whatever names they took, so a run of some of a file's tests, or one in which another test failed, judges each test the same way;
 - a test that is recorded also has a line;
 - a line names a test the file does not hold;
-- a case recorded from the file names a test the file does not hold, or a test that passed and records no case now.
+- a case recorded from the file names a test the file does not hold, or a test that passed and records no case now;
+- a program or compiler test file plays stories outside the recording harness and `unrecorded.jsonl` lists neither the whole file nor any of its tests;
+- a line lists the whole of a file beside lines for its tests, or a file whose tests record stories, or a file that plays nothing outside the recording harness, or a file in `runtime/` or `inkjs-utils/`.
 
-A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case, so when it passes it needs a line. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. Through its shared recording the harness records the story-layer stories made in a covered folder, and a covered test that records a story of another layer passes its own `CaseRecorder`. Outside the covered folders, the shared recording records every story made in a recording run, as `packages/sparkdown/test/memory/memoryRecordingHarness.ts`'s stories are. The runtime tests' own harness records only from the runtime folder, so the packed-program runs of `packages/sparkdown/test/program/packedRuntimeFixtures.*.test.ts`, which play those tests again, record nothing. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
+A program or compiler test file plays stories outside the recording harness when it imports, as a value and not only as a type, a module of the VM (`src/vm/`, `src/runtime/`, `src/program/storyVm/`, the story, save, snapshot and state modules of `src/program/`, and the route planner of `src/compiler/utils/`) or a test harness that makes stories of its own, such as `testStory` from `packages/sparkdown/test/engineUnderTest.ts`. An import counts whether it is a static import, a dynamic `import()` or a re-export. `packages/sparkdown/test/corpus/outsidePlays.ts` lists the modules and harnesses, and reads a file's imports with the TypeScript parser.
 
-Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test:
+A test that failed is left to its own failure. A test expected to fail (`test.fails`) records no case: when it passes, each story it played is unrecordable and the test needs a line. In `program/`, `compiler/` and the top-level test files, such a test that plays no story needs none. `packages/sparkdown/test/corpus/corpusCoverageFiles.test.ts` checks the whole corpus at once: every line of `unrecorded.jsonl` names an existing test file of a covered folder, and every case's `recordedFrom` names an existing test file whose area is the case's. Through its shared recording the harness records the story-layer stories made in a covered folder, and a covered test that records a story of another layer passes its own `CaseRecorder`. Outside the covered folders, the shared recording records every story made in a recording run, as `packages/sparkdown/test/memory/memoryRecordingHarness.ts`'s stories are. The runtime tests' own harness records in every covered folder except in the packed-program runs of `packages/sparkdown/test/program/packedRuntimeFixtures.*.test.ts`, which play the runtime tests again and record nothing. When a test of a covered folder finishes, each story it made lets go of its VM and program and keeps only its steps and records, so a file holds one test's VMs at a time; a step asked of such a story afterwards fails.
+
+Each line of `unrecorded.jsonl` is one object, which `schema/unrecorded.schema.json` checks, and no two lines name the same test or the same whole file:
 
 | Field | Holds |
 | --- | --- |
 | `file` | the test file's path in the repository |
-| `test` | the test's full name: its suites' titles and its own, joined by ` > ` |
-| `reason` | what keeps the test from a case: the VM internals it reads, or what the format cannot carry |
+| `test` | the test's full name: its suites' titles and its own, joined by ` > `; a line without it lists every test of a program or compiler test file |
+| `reason` | what keeps the test from a case: the VM internals it reads, what the format cannot carry, or that it checks the compiler |
 | `fate` | what becomes of the test |
 
 ## Cases of the Luau layer
@@ -300,6 +348,7 @@ A Luau-layer story that is not such a snippet is written as recorded, like a sto
 What the TypeScript tools do not prove:
 
 - The harness ties a step to the test vitest is running when the step runs. Work left running by an earlier test that plays a story while that story's own test runs counts as the story's test.
+- The hook finds the stories a program or compiler test plays outside the recording harness by the file's imports, not per test. Once a file has a line for one of its tests, another test of that file that plays outside the harness has no line and is not detected.
 - The link checks look at each folder when a reader or the harness reaches it. A link another process puts in place of a folder during a read or a write is not detected.
 - Numbers are read as doubles, so a reader cannot tell a whole-number field written with more digits than a double holds from the rounded value.
 - The path rules aim at one file per path on Windows, macOS and Linux file systems. They do not cover every reserved name or length limit of every file system.

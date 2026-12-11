@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local queue = "q"
+  local s = queue .. "a|b"
+  return s
+end

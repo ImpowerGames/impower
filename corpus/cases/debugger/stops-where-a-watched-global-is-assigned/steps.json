@@ -1,0 +1,7 @@
+[
+  {"op":"createVm"},
+  {"op":"setWatches","watches":[{"scope":null,"name":"health"}]},
+  {"op":"run"},
+  {"op":"run","options":{"watches":"check"}},
+  {"op":"global","name":"health"}
+]

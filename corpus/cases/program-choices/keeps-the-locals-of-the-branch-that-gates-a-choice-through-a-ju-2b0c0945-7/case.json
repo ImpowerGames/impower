@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "choose blocks on the program engine > keeps the locals of the branch that gates a choice, through a jump inside its body, and drops them after it"
+  }
+}

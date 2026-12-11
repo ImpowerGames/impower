@@ -1,0 +1,8 @@
+{
+  "area": "mark-pairing",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/markPairing.test.ts",
+    "test": "a backtick run is raw only where a run of its own length closes it > past an unclosed brace a run of 1 backticks is text to the suppression's colour, as to its text"
+  }
+}

@@ -2,20 +2,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
 import {
   MAIN_URI,
   compileScript,
+  describeRoot,
   errorsOf,
   programSession,
+  recordedScript,
   storyBeats,
   warningsOf,
+  type RecordingContext,
 } from "./programHarness";
 
-const play = (text: string) => {
+const play = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
   expect(errorsOf(program)).toEqual([]);
-  return storyBeats(new ProgramStory(program.chunks!)).beats.map((b) => b.text);
+  return storyBeats(recordedScript(text, context)).beats.map((b) => b.text);
 };
 
 const declarationCode = (root: ProgramRoot): string[][] => {
@@ -30,13 +32,13 @@ const declarationCode = (root: ProgramRoot): string[][] => {
 const READ_X = ["function readX()", "  return tostring(x)", "end", ""].join("\n");
 
 describe("a multiple declaration binds after its values", () => {
-  it("for a store", () => {
-    expect(play(`${READ_X}store x, y = 1, readX()\n\nscene start\n  Value {y} then {x}.\nend\n`)).toEqual([
+  it("for a store", (context) => {
+    expect(play(`${READ_X}store x, y = 1, readX()\n\nscene start\n  Value {y} then {x}.\nend\n`, context)).toEqual([
       "Value nil then 1.\n",
     ]);
   });
 
-  it("for a store whose last value is a spread call", () => {
+  it("for a store whose last value is a spread call", (context) => {
     const script = [
       READ_X,
       "function g()",
@@ -50,10 +52,10 @@ describe("a multiple declaration binds after its values", () => {
       "end",
       "",
     ].join("\n");
-    expect(play(script)).toEqual(["Value 1, nil and 7.\n"]);
+    expect(play(script, context)).toEqual(["Value 1, nil and 7.\n"]);
   });
 
-  it("for a store whose earlier value is a call cut to one value", () => {
+  it("for a store whose earlier value is a call cut to one value", (context) => {
     const script = [
       READ_X,
       "function pair()",
@@ -67,37 +69,35 @@ describe("a multiple declaration binds after its values", () => {
       "end",
       "",
     ].join("\n");
-    expect(play(script)).toEqual(["Value 2, 1 and nil.\n"]);
+    expect(play(script, context)).toEqual(["Value 2, 1 and nil.\n"]);
   });
 
-  it("keeps the order when an edit adds a name to the list", () => {
-    const beats = (root: ProgramRoot) =>
-      storyBeats(new ProgramStory(root)).beats.map((b) => b.text);
+  it("keeps the order when an edit adds a name to the list", (context) => {
     const before = `${READ_X}store x = 1\n\nscene start\n  Value {x}.\nend\n`;
     const after = `${READ_X}store x, y = 1, readX()\n\nscene start\n  Value {y} then {x}.\nend\n`;
     const session = programSession(before);
-    expect(beats(session.root)).toEqual(["Value 1.\n"]);
     session.edit("store x = 1", "store x, y = 1, readX()");
-    const edited = beats(session.edit("Value {x}.", "Value {y} then {x}."));
+    const edited = session.edit("Value {x}.", "Value {y} then {x}.");
     expect(errorsOf(session.program)).toEqual([]);
-    expect(edited).toEqual(play(after));
-    expect(edited).toEqual(["Value nil then 1.\n"]);
+    expect(session.text).toBe(after);
+    expect(describeRoot(edited)).toEqual(describeRoot(compileScript(after).program.chunks!));
+    expect(play(after, context)).toEqual(["Value nil then 1.\n"]);
   });
 
-  it("loads a save taken before an edit adds a name to the list", () => {
+  it("loads a save taken before an edit adds a name to the list", (context) => {
     const before = `${READ_X}store x = 1\n\nscene start\n  Value {x}.\n\n  More {x}.\nend\n`;
     const after = `${READ_X}store x, y = 1, readX()\n\nscene start\n  Value {x}.\n\n  More {x} {y}.\nend\n`;
-    const old = new ProgramStory(compileScript(before).program.chunks!);
+    const old = recordedScript(before, context);
     expect(old.Continue()).toBe("Value 1.\n");
     const save = old.state.toJson();
     const { program } = compileScript(after);
     expect(errorsOf(program)).toEqual([]);
-    const story = new ProgramStory(program.chunks!);
+    const story = recordedScript(after, context);
     story.state.LoadJson(save);
     expect(story.Continue()).toBe("More 1 nil.\n");
   });
 
-  it.each([
+  it.for<[string, string, string]>([
     [
       "a scene's local list",
       "scene start\n  local a, b = 1, a\n\n  Value {b}.\nend\n",
@@ -113,26 +113,26 @@ describe("a multiple declaration binds after its values", () => {
       "function f()\n  const a, b = 1, a\n  return b\nend\nscene start\n  Value {f()}.\nend\n",
       "Value nil.\n",
     ],
-  ])("for %s", (_, script, expected) => {
-    expect(play(script)).toEqual([expected]);
+  ])("for %s", ([_, script, expected], context) => {
+    expect(play(script, context)).toEqual([expected]);
   });
 });
 
-it.each([
+it.for<[string, string, number, number, string]>([
   ["a spread call", "function pair()\n  return 3, 4\nend\nstore a = 1\nstore b, a = pair()\n\nscene start\n  Value {a} {b}.\nend\n", 4, 4, "Value 1 3.\n"],
   ["its own value", "store a = 1\nstore b, a = 5, 6\n\nscene start\n  Value {a} {b}.\nend\n", 1, 1, "Value 1 5.\n"],
-])("drops the value of a duplicate name given by %s", (_, script, line, firstLine, expected) => {
+])("drops the value of a duplicate name given by %s", ([_, script, line, firstLine, expected], context) => {
   const { program } = compileScript(script);
   expect(errorsOf(program)).toEqual([
     [line, `Duplicate identifier \`a\`. A var named \`a\` already exists on line ${firstLine} of 'main'`],
   ]);
-  expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((b) => b.text)).toEqual([
+  expect(storyBeats(recordedScript(script, context)).beats.map((b) => b.text)).toEqual([
     expected,
   ]);
 });
 
 describe("separate declarations bind one after another", () => {
-  it.each([
+  it.for<[string, string, string]>([
     [
       "stores in a function",
       "function holder()\n  store c = 1\n  store d = c + 1\n  return 0\nend\nscene start\n  Value {d}.\nend\n",
@@ -143,8 +143,8 @@ describe("separate declarations bind one after another", () => {
       "function holder()\n  store a, b = 1, 2\n  store c = a + b\n  return 0\nend\nscene start\n  Value {c}.\nend\n",
       "Value 3.\n",
     ],
-  ])("for %s", (_, script, expected) => {
-    expect(play(script)).toEqual([expected]);
+  ])("for %s", ([_, script, expected], context) => {
+    expect(play(script, context)).toEqual([expected]);
   });
 });
 

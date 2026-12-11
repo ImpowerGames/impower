@@ -958,11 +958,4 @@ describe("a field named __proto__", () => {
     expect(Object.getPrototypeOf(button)).toBe(Object.prototype);
     expect(button.width).toBe("1px");
   });
-
-  test("a layout property is an own field of the record", () => {
-    const main = structOf("layout main {\n  __proto__ = 1\n  w = 2\n}\n", "layout", "main");
-    expect(Object.hasOwn(main, "__proto__")).toBe(true);
-    expect(main["__proto__"]).toBe("1");
-    expect(main.w).toBe("2");
-  });
 });

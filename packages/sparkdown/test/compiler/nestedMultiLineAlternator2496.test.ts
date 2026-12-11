@@ -1,13 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
-const play = (lines: string[]) => {
-  const ctx = makeRuntimeStoryFromSource([...lines, ""].join("\n"));
+const play = (lines: string[], context: RecordingContext) => {
+  const ctx = makeRuntimeStoryFromSource([...lines, ""].join("\n"), context);
   return { errors: ctx.errorMessages, out: ctx.story.ContinueMaximally() };
 };
 
 describe("a multi-line alternator block inside an arm of another multi-line block", () => {
-  test.each([
+  test.for<[string, string[], string]>([
     [
       "a queue in the first arm of a cycle",
       ["scene start", "  Before.", "  cycle", "  | queue", "    | In A.", "    | In B.", "    end", "  | Out.", "  end", "  After.", "end"],
@@ -62,11 +63,11 @@ describe("a multi-line alternator block inside an arm of another multi-line bloc
       ["scene start", "  cycle", "  |", "    queue", "    | In A.", "    | In B.", "    end", "  | Out.", "  end", "  After.", "end"],
       "In A.\nAfter.\n",
     ],
-  ])("%s compiles without errors and plays", (_, lines, out) => {
-    expect(play(lines)).toEqual({ errors: [], out });
+  ])("%s compiles without errors and plays", ([_, lines, out], context) => {
+    expect(play(lines, context)).toEqual({ errors: [], out });
   });
 
-  test("a queue in a cycle arm inside a choice body compiles without errors and plays", () => {
+  test("a queue in a cycle arm inside a choice body compiles without errors and plays", (context) => {
     const source = [
       "scene start",
       "  choose",
@@ -83,14 +84,14 @@ describe("a multi-line alternator block inside an arm of another multi-line bloc
       "end",
       "",
     ].join("\n");
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     ctx.story.ContinueMaximally();
     ctx.story.ChooseChoiceIndex(0);
     expect({ errors: ctx.errorMessages, out: ctx.story.ContinueMaximally() }).toEqual({ errors: [], out: "In A.\nAfter.\n" });
   });
 
-  test("a multi-line if in an arm stays clean", () => {
-    expect(play(["scene start", "  x = 1", "  cycle", "  | if x == 1 then", "      In if.", "    end", "  | Out.", "  end", "  After.", "end"])).toEqual({
+  test("a multi-line if in an arm stays clean", (context) => {
+    expect(play(["scene start", "  x = 1", "  cycle", "  | if x == 1 then", "      In if.", "    end", "  | Out.", "  end", "  After.", "end"], context)).toEqual({
       errors: [],
       out: "In if.\nAfter.\n",
     });

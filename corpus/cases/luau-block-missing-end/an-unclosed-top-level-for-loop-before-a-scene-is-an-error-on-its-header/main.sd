@@ -1,0 +1,6 @@
+for i = 1, 2 do
+  Hello.
+
+scene main
+  Hi.
+end

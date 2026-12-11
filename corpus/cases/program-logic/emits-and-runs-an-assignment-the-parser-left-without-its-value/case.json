@@ -1,0 +1,8 @@
+{
+  "area": "program-logic",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programLogic.test.ts",
+    "test": "the constructs a compile builds > emits and runs an assignment the parser left without its value"
+  }
+}

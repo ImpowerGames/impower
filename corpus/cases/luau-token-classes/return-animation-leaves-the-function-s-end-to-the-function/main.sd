@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local animation = 7
+  return animation
+end
+
+scene after
+  After.
+end

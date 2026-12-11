@@ -1,0 +1,22 @@
+store gold = 2
+store rounds = 0
+
+scene start
+  label top
+  & rounds = rounds + 1
+  if gold > 1 then
+    Rich {rounds}.
+  else
+    Poor {rounds}.
+  end
+  if rounds < 2 then
+    -> top
+  end
+  choose
+    * [Left]
+      Went left.
+    * [Right]
+      Went right.
+  end
+  done
+end

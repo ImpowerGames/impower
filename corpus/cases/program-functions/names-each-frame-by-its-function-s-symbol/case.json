@@ -1,0 +1,8 @@
+{
+  "area": "program-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFunctions.test.ts",
+    "test": "a stack trace > names each frame by its function's symbol"
+  }
+}

@@ -188,32 +188,24 @@ sparkdown [0..261]
  │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [136..141]
  │   │       │   │   │       └─ LuauSparkleElementName [136..141]: "store"
  │   │       │   │   └─ LuauSparkleElement_end 141
- │   │       │   ├─ Whitespace [141..142]: " "
- │   │       │   ├─ LuauStructBlockProperty [142..159]
- │   │       │   │   ├─ LuauStructBlockProperty_c1 [142..147]
- │   │       │   │   │   └─ StylingDeclarationScalarPropertyName [142..147]
- │   │       │   │   │       └─ StylingDeclarationScalarPropertyName_c1 [142..147]
- │   │       │   │   │           └─ DeclarationScalarPropertyKey [142..147]: "trust"
- │   │       │   │   ├─ LuauStructBlockProperty_c2 [147..149]
- │   │       │   │   │   ├─ LuauStructInvalidColon [147..148]: ":"
- │   │       │   │   │   └─ Whitespace [148..149]: " "
- │   │       │   │   ├─ LuauStructBlockProperty_c3 [149..159]
- │   │       │   │   │   └─ StylingValue [149..159]
- │   │       │   │   │       ├─ StylingValue_c1 149
- │   │       │   │   │       ├─ StylingValue_c2 149
- │   │       │   │   │       ├─ StylingValue_c3 149
- │   │       │   │   │       ├─ StylingValue_c4 [149..159]
- │   │       │   │   │       │   └─ StylingValueContent [149..159]
- │   │       │   │   │       │       └─ StylingValueContent_c1 [149..159]
- │   │       │   │   │       │           ├─ StylingStringIdentifier [149..155]: "number"
- │   │       │   │   │       │           ├─ Separator [155..156]: " "
- │   │       │   │   │       │           ├─ UnquotedChar [156..157]: "="
- │   │       │   │   │       │           ├─ Separator [157..158]: " "
- │   │       │   │   │       │           └─ NumberLiteral [158..159]: "5"
- │   │       │   │   │       ├─ StylingValue_c5 159
- │   │       │   │   │       ├─ StylingValue_c6 159
- │   │       │   │   │       └─ StylingValue_c7 159
- │   │       │   │   └─ LuauStructBlockProperty_c4 159
+ │   │       │   ├─ LuauSparkleBlockAssign [141..159]
+ │   │       │   │   ├─ LuauSparkleBlockAssign_begin [141..149]
+ │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [141..142]
+ │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [141..142]
+ │   │       │   │   │   │       └─ OptionalWhitespace [141..142]: " "
+ │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [142..147]
+ │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [142..147]: "trust"
+ │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 147
+ │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c4 [147..149]
+ │   │       │   │   │       ├─ LuauSparkleBlockAssignOperator [147..148]: ":"
+ │   │       │   │   │       └─ Whitespace [148..149]: " "
+ │   │       │   │   ├─ LuauSparkleBlockAssign_content [149..159]
+ │   │       │   │   │   ├─ LuauSparkleBlockAssignText [149..155]: "number"
+ │   │       │   │   │   ├─ Whitespace [155..156]: " "
+ │   │       │   │   │   ├─ LuauSparkleBlockAssignText [156..157]: "="
+ │   │       │   │   │   ├─ Whitespace [157..158]: " "
+ │   │       │   │   │   └─ LuauSparkleBlockAssignText [158..159]: "5"
+ │   │       │   │   └─ LuauSparkleBlockAssign_end 159
  │   │       │   ├─ Newline [159..160]: "\n"
  │   │       │   ├─ LuauSparkleElement [160..165]
  │   │       │   │   ├─ LuauSparkleElement_begin [160..165]

@@ -1,0 +1,10 @@
+scene start
+  choose
+    Pick.
+    & print("Aside.")
+    * One
+  end
+end
+scene other
+  Elsewhere.
+end

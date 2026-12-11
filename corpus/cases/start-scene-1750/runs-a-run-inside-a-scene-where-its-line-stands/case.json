@@ -1,0 +1,8 @@
+{
+  "area": "start-scene-1750",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/startScene1750.test.ts",
+    "test": "a top-level run > runs a run inside a scene where its line stands"
+  }
+}

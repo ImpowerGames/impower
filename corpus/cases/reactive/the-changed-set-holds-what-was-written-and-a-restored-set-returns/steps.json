@@ -1,0 +1,13 @@
+[
+  {"op":"createVm"},
+  {"op":"trackChanges","tracking":"on"},
+  {"op":"variables","scope":{"kind":"globals"},"as":"globals"},
+  {"op":"run"},
+  {"op":"takeChanges","as":"gold"},
+  {"op":"run"},
+  {"op":"setGlobal","name":"label","value":"wallet"},
+  {"op":"takeChanges","as":"coins"},
+  {"op":"takeChanges","as":"none"},
+  {"op":"restoreChanges","changes":"coins"},
+  {"op":"takeChanges","as":"restored"}
+]

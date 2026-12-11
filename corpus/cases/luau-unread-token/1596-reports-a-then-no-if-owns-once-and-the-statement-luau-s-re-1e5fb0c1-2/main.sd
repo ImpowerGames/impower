@@ -1,0 +1,7 @@
+function f(c)
+x = (if c)then
+print(x)
+end
+scene start
+  After.
+end

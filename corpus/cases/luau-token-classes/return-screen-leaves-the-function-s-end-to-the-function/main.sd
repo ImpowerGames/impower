@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local screen = 7
+  return screen
+end
+
+scene after
+  After.
+end

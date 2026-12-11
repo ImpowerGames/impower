@@ -62,8 +62,8 @@ layout main {
   box.tinted
 }
 `);
-    expect(out).toContain("accent-color: var(--theme-color-sky_60);");
-    expect(out).toContain("caret-color: var(--theme-color-amber_60);");
+    expect(out).toContain("accent-color: var(--theme-color-sky-60);");
+    expect(out).toContain("caret-color: var(--theme-color-amber-60);");
     expect(out).not.toContain("accent-color: sky_60;");
   });
 
@@ -182,7 +182,7 @@ layout main {
     expect(rule).toContain("[data-tooltip]");
     expect(rule).toContain("content: attr(data-tooltip);");
     expect(rule).toMatch(/opacity: 0;/);
-    expect(rule).toContain("border-top-color: var(--theme-color-slate_95);");
+    expect(rule).toContain("border-top-color: var(--theme-color-slate-95);");
     expect(rule).toContain("border-left-color: transparent;");
     expect(rule).toContain("&:hover::before");
     expect(rule).toContain("&:focus::before");
@@ -356,7 +356,7 @@ layout main {
     expect(block).toContain("border-color: oklch(70% 0.1 200);");
     expect(out).not.toContain("var(--theme-color-color-mix");
     expect(out).not.toContain("var(--theme-color-oklch");
-    expect(block).toContain("background-color: var(--theme-color-slate_30);");
+    expect(block).toContain("background-color: var(--theme-color-slate-30);");
   });
 
   test("every custom-property alias is actually emitted by CSS_UTILITIES", () => {
@@ -388,7 +388,7 @@ layout main {
 `);
     const block = out.slice(out.indexOf(".shaped"));
     expect(block).toContain("clip-path: circle(50%);");
-    expect(block).toContain("fill: var(--theme-color-sky_60);");
+    expect(block).toContain("fill: var(--theme-color-sky-60);");
     expect(block).toContain("stroke: #ff0000;");
     expect(block).toContain("stroke-width: 2px;");
   });

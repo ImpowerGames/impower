@@ -12,6 +12,7 @@ import {
   LayoutVerb,
 } from "../../../../language/sparkdown.layout-verbs";
 import VALID_STYLE_PROPS_DATA from "../../constants/validStyleProps.json";
+import { hyphenateName } from "../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import {
   CUSTOM_PROPERTY_ALIASES,
   ENGINE_PROPS,
@@ -159,6 +160,11 @@ const MISSING_EXPRESSION = "Expected identifier when parsing expression";
 const LINE_BREAK_BINARY_OPERATORS = new Set(
   ["LuauArithmeticOperator", "LuauCompareOperator", "LuauConcatOperator", "LuauLogicalOperator"].flatMap(explicitRuleNames),
 );
+const TREE_LINE_FORM =
+  "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const TREE_LINE_OPERATOR = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
+const TREE_LINE_NAME = nodeNameSet(["LuauSparkleBlockAssignName"]);
 const UNCLOSED_STRUCT_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the declaration's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 const UNCLOSED_BLOCK_COMMENT =
@@ -918,8 +924,19 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       this.error(annotations, "Invalid syntax", nodeRef.from, nodeRef.to);
       return true;
     }
+    if (nodeRef.name === "LuauSparkleBlockAssign") {
+      const name = firstDescendant(nodeRef.node, TREE_LINE_NAME);
+      const operator = firstDescendant(nodeRef.node, TREE_LINE_OPERATOR);
+      this.error(annotations, TREE_LINE_FORM, name?.from ?? nodeRef.from, operator?.to ?? nodeRef.to);
+      return true;
+    }
+    if (nodeRef.name === "LuauSparkleElementEqual") {
+      this.error(annotations, TREE_LINE_FORM, nodeRef.from, nodeRef.to);
+      return true;
+    }
     if (nodeRef.name === "LuauStructInvalidColon") {
-      this.error(annotations, FIELD_COLON, nodeRef.from, nodeRef.to);
+      const inTree = getContextNames(nodeRef.node).some((name) => TREE_DECLARATIONS.has(name));
+      this.error(annotations, inTree ? TREE_LINE_FORM : FIELD_COLON, nodeRef.from, nodeRef.to);
       return true;
     }
     if (INVALID_STRUCT_BLOCK_TOKENS.has(nodeRef.name)) {
@@ -1833,10 +1850,11 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     ) {
       const raw = this.read(nodeRef.from, nodeRef.to).trim();
       const name = raw.replace(/^#/, "");
+      const hyphenated = hyphenateName(name);
       const isPassThrough =
-        name.startsWith("--") ||
-        (name.startsWith("data-") && !isReservedAttribute(name)) ||
-        name.startsWith("aria-") ||
+        (name.length > 2 && (name.startsWith("--") || name.startsWith("__"))) ||
+        (hyphenated.startsWith("data-") && !isReservedAttribute(hyphenated)) ||
+        hyphenated.startsWith("aria-") ||
         isAliasedAttributeProp(name) ||
         ENGINE_PROPS.has(name) ||
         CUSTOM_PROPERTY_ALIASES.has(normalizeStylePropName(name));
@@ -1846,7 +1864,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         !VALID_STYLE_PROPS.has(name) &&
         !VALID_STYLE_PROPS.has(normalizeStylePropName(name))
       ) {
-        const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (\`background-color\`, \`gap\`, \`padding\`) or short aliases; use \`#--${name}\` for a custom CSS variable`;
+        const customName = name.replace(/^[_-]+/, "") || "name";
+        const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are style property names (\`background_color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${customName}\` for a custom CSS variable`;
         annotations.push(
           SparkdownAnnotation.mark<Diagnostic>({
             message,
@@ -1888,10 +1907,14 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       } else if (state !== "theme") {
         const takes = selectorStateArguments(state);
         const called = this.read(nodeRef.to, nodeRef.to + 1) === "(";
+        const empty =
+          takes === "required" && called && /^\(\s*\)/.test(this.read(nodeRef.to, nodeRef.to + 200));
         const problem =
           takes === "required" && !called
             ? `needs its arguments in parentheses right after it`
-            : takes === "none" && called
+            : empty
+              ? `needs an argument between its parentheses`
+              : takes === "none" && called
               ? `takes no arguments`
               : undefined;
         if (problem) {
@@ -1900,6 +1923,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
             : undefined;
           const hint = state === "show" && argument
             ? `> Write \`@showing(${argument})\` to apply while \`${argument}\` is on screen, or remove the parentheses after \`@show\``
+            : empty
+            ? `> e.g. \`@${state}(…)\`, with the argument between the parentheses`
             : called
             ? `> Remove the parentheses after \`@${state}\``
             : `> e.g. \`@${state}(…)\`, with no space before \`(\``;

@@ -1,0 +1,8 @@
+{
+  "area": "const-declaration-validity",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/constDeclarationValidity.test.ts",
+    "test": "const declaration validity > a shadowing local is read inside its function, and the const outside it"
+  }
+}

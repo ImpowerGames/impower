@@ -1,0 +1,19 @@
+store get = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  do
+    local x = "inner"
+    <- side
+  end
+  done
+end
+scene side
+  Side.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end

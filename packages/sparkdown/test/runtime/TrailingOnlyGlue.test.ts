@@ -611,16 +611,16 @@ end
     expect(ctx.story.currentChoices.map((c) => c.text)).toEqual(["One"]);
   });
 
-  test("runs the step that shows after it once, before the next continue", () => {
+  test("runs the step that shows after it once, before the next continue", (context) => {
     const source = `store count = 0\nchoose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  count = count + 1\n  print("Aside.")\nend\n`;
-    const ctx = makeInternalStory(source);
+    const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
     expect(ctx.story.variablesState.$("count")).toBe(1);
     const saved = ctx.story.state.ToJson();
     expect(ctx.story.Continue()?.trim()).toBe("Aside.");
     expect(ctx.story.variablesState.$("count")).toBe(1);
-    const again = makeInternalStory(source);
+    const again = makeStory(context, source);
     again.story.state.LoadJson(saved);
     expect(again.story.Continue()?.trim()).toBe("Aside.");
     expect(again.story.variablesState.$("count")).toBe(1);
@@ -737,9 +737,9 @@ end
     }
   });
 
-  test("carries a caption's own waiting line end", () => {
+  test("carries a caption's own waiting line end", (context) => {
     const source = `choose\n  Outer.\n  if true then\n    choose\n      Inner.\n      & print("Aside.")\n      * Inner choice\n    end\n  end\n  * Outer choice\nend\n`;
-    const ctx = makeInternalStory(source);
+    const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(texts(ctx.story)).toEqual([
       "Outer.\n",
@@ -747,23 +747,23 @@ end
       "Aside.\n",
       "\n",
     ]);
-    const first = makeInternalStory(source);
+    const first = makeStory(context, source);
     expect(first.story.Continue()).toBe("Outer.\n");
-    const again = makeInternalStory(source);
+    const again = makeStory(context, source);
     again.story.state.LoadJson(first.story.state.ToJson());
     expect(again.story.Continue()).toBe("Inner.\n");
     expect(again.story.Continue()).toBe("Aside.\n");
   });
 
-  test("drops what it carries when the host jumps elsewhere", () => {
+  test("drops what it carries when the host jumps elsewhere", (context) => {
     const source = `choose\n  Pick.\n  & print("Aside.")\n  * One\nend\n\nscene other\n  Elsewhere.\nend\n`;
-    const ctx = makeInternalStory(source);
+    const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
     const saved = ctx.story.state.ToJson();
     ctx.story.ChoosePathString("other");
     expect(ctx.story.Continue()).toBe("Elsewhere.\n");
-    const again = makeInternalStory(source);
+    const again = makeStory(context, source);
     again.story.state.LoadJson(saved);
     again.story.ChoosePathString("other");
     expect(again.story.Continue()).toBe("Elsewhere.\n");
@@ -781,13 +781,13 @@ end
     expect(ctx.story.currentChoices.map((c) => c.text)).toEqual(["One"]);
   });
 
-  test("carries what showed after it through a save", () => {
+  test("carries what showed after it through a save", (context) => {
     const source = `choose\n  Pick.\n  & print("Aside.")\n  * One\nend\n`;
-    const ctx = makeInternalStory(source);
+    const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
     const saved = ctx.story.state.ToJson();
-    const again = makeInternalStory(source);
+    const again = makeStory(context, source);
     again.story.state.LoadJson(saved);
     expect(again.story.Continue()).toBe("Aside.\n");
     expect(again.story.Continue()).toBe("");

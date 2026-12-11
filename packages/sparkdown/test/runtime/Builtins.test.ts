@@ -1,14 +1,25 @@
 import { describe, expect, test } from "vitest";
 import { enterStart } from "../../src/compiler/utils/planRoute";
 import { START_FLOW_NAME } from "../../src/program/ProgramSymbols";
-import { startStoryAt } from "../../src/program/startingValues";
 import { testVm } from "../engineUnderTest";
 import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
   runToEnd,
+  type CorpusStory,
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
+
+const visitsOf = (story: CorpusStory, flow: string) =>
+  story.perform({ op: "saveValues" }).values.find((value) => value.key === `visits:${flow}`)?.value;
+
+const beatTexts = (vm: ReturnType<typeof testVm>["vm"]): string[] => {
+  const out: string[] = [];
+  for (let run = vm.run(); run.stop.kind === "beat"; run = vm.run()) {
+    out.push(run.stop.beat.text.trim());
+  }
+  return out;
+};
 
 describe("Builtins (ported from inkjs)", () => {
   test("count.turns() returns the current turn count", (context) => {
@@ -20,23 +31,25 @@ describe("Builtins (ported from inkjs)", () => {
   test("count.turns() reads 0 after a route enters the story at its start", () => {
     const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
     const { vm } = testVm(ctx.root);
-    const texts = () => {
-      const out: string[] = [];
-      for (let run = vm.run(); run.stop.kind === "beat"; run = vm.run()) {
-        out.push(run.stop.beat.text.trim());
-      }
-      return out;
-    };
-    expect(texts()).toEqual(["0"]);
+    expect(beatTexts(vm)).toEqual(["0"]);
     enterStart(vm, START_FLOW_NAME);
-    expect(texts()).toEqual(["0"]);
+    expect(beatTexts(vm)).toEqual(["0"]);
   });
 
-  test("count.turns() reads 0 after a start plan places the story at its start", () => {
+  test("count.turns() reads 0 after a reset to a new seed places a played story at its start", () => {
     const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
-    runToEnd(ctx.story);
-    startStoryAt(ctx.story, { from: START_FLOW_NAME, seed: 7, values: [] });
-    expect(runToEnd(ctx.story)).toBe("0\n");
+    const { vm } = testVm(ctx.root);
+    expect(beatTexts(vm)).toEqual(["0"]);
+    expect(vm.reseed(7)).toEqual({ ok: false, failure: { kind: "touched" } });
+    vm.reset(7);
+    expect(beatTexts(vm)).toEqual(["0"]);
+  });
+
+  test("count.turns() reads 0 after an untouched story is reseeded in place", () => {
+    const ctx = internal.makeRuntimeStoryFromFile("builtins", "count-turns");
+    const { vm } = testVm(ctx.root);
+    expect(vm.reseed(7)).toEqual({ ok: true });
+    expect(beatTexts(vm)).toEqual(["0"]);
   });
 
   test("a constructed story whose start scene takes parameters runs from its beginning and saves", (context) => {
@@ -47,17 +60,18 @@ describe("Builtins (ported from inkjs)", () => {
     expect(() => ctx.story.state.toJson()).not.toThrow();
   });
 
-  test("a start plan with arguments binds the start scene's parameters and begins a turn", () => {
+  test("a start with arguments binds the start scene's parameters and begins a turn", () => {
     const ctx = internal.makeRuntimeStoryFromSource(
       "scene start(a)\n  Value {a} turn {count.turns()}.\n  done\nend\n",
     );
-    startStoryAt(ctx.story, {
-      from: START_FLOW_NAME,
-      seed: 7,
-      values: [],
-      args: [42],
-    });
-    expect(runToEnd(ctx.story)).toBe("Value 42 turn 1.\n");
+    const { vm } = testVm(ctx.root);
+    expect(
+      vm.start(
+        { kind: "flow", name: START_FLOW_NAME, args: [42] },
+        { seed: 7, values: [] },
+      ).ok,
+    ).toBe(true);
+    expect(beatTexts(vm)).toEqual(["Value 42 turn 1."]);
   });
 
   test("math.floor and math.ceil", (context) => {
@@ -151,31 +165,31 @@ describe("Builtins (ported from inkjs)", () => {
     }
   });
 
-  test("visit counts when choosing (VisitCountAtPathString)", () => {
-    const ctx = internal.makeRuntimeStoryFromFile("builtins", "visit-counts-when-choosing");
+  test("visit counts when choosing (VisitCountAtPathString)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "visit-counts-when-choosing", context);
     expect(ctx.errorMessages).toEqual([]);
 
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(0);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.ChoosePathString("TestKnot", true, []);
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.ChooseChoiceIndex(0);
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(1);
   });
 
   test("visit count bug due to nested containers", (context) => {

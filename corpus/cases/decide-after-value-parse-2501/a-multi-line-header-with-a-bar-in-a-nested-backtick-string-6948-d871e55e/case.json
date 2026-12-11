@@ -1,0 +1,8 @@
+{
+  "area": "decide-after-value-parse-2501",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/decideAfterValueParse2501.test.ts",
+    "test": "a story match or plural is one-line or multi-line by what follows its parsed value > a multi-line header with a bar in a nested backtick string (6948037598) stays multi-line and plays its arms"
+  }
+}

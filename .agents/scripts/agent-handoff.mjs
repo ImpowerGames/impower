@@ -246,16 +246,16 @@ export function tallyRounds(events) {
   const planOf = (e) => (declares(e) ? declares(e).join(", ") : e.plannedCount === null ? null : `${e.plannedCount} unnamed`);
   const rounds = new Map();
   for (const e of events) {
-    const r = rounds.get(e.round) ?? { round: e.round, planned: declares(e) ?? null, plannedCount: e.plannedCount, plan: planOf(e), completedReviewers: {}, counted: 0, seen: 0, complete: false, changed: [] };
+    const r = rounds.get(e.round) ?? { round: e.round, planned: declares(e) ?? null, plannedCount: e.plannedCount, plan: planOf(e), completedReviewers: {}, counted: 0, posted: 0, seen: 0, complete: false, changed: [] };
     rounds.set(e.round, r);
     if (r.plan === null && planOf(e) !== null) { r.plan = planOf(e); r.plannedCount = e.plannedCount; }
     else if (planOf(e) !== null && planOf(e) !== r.plan) r.changed.push({ file: e.file, declared: planOf(e) });
-    if (e.plannedCount === null && !declares(e)) r.unknownPlans = [...new Set([...(r.unknownPlans ?? []), e.file])];
     if (e.launch) continue;
     if (e.reviewerId) r.completedReviewers[e.reviewerId] = Math.max(Object.hasOwn(r.completedReviewers, e.reviewerId) ? r.completedReviewers[e.reviewerId] : 0, e.attempt);
-    r.counted = Math.max(r.counted, e.completedRoundReviews ?? 0);
+    if (e.posted) r.posted++;
+    else r.counted = Math.max(r.counted, e.completedRoundReviews ?? 0);
     r.seen++;
-    r.complete = r.planned ? r.planned.every((id) => Object.hasOwn(r.completedReviewers, id)) : r.plannedCount !== null && Math.min(r.counted, r.seen) >= r.plannedCount;
+    r.complete = r.planned ? r.planned.every((id) => Object.hasOwn(r.completedReviewers, id)) : r.plannedCount !== null && Math.min(r.counted + r.posted, r.seen) >= r.plannedCount;
     e.complete = r.complete;
   }
   return rounds;
@@ -271,14 +271,19 @@ export function reviewAccounting(journals) {
     for (const row of rows) {
       if (row.event === "launching" && row.role === "review") {
         const declared = plan?.steps && Object.hasOwn(plan.steps, row.step) ? plan.steps[row.step]?.reviewers : undefined;
-        const launch = { file, index: row.index, time: row.time, round: row.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, plannedReviewers: row.plannedReviewers ?? null, plannedCount: !plan ? null : Array.isArray(declared) ? declared.length : Number.isSafeInteger(declared) ? declared : 1, evidence: launchEvidence(rows, row.index), terminal: TERMINAL_ROWS.has(last) };
+        const launch = { file, index: row.index, time: row.time, round: row.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, plannedReviewers: row.plannedReviewers ?? null, reportToken: typeof row.reportToken === "string" ? row.reportToken : null, reportNotBefore: row.reportNotBefore ?? row.time, plannedCount: !plan ? null : Array.isArray(declared) ? declared.length : Number.isSafeInteger(declared) ? declared : 1, evidence: launchEvidence(rows, row.index), terminal: TERMINAL_ROWS.has(last) };
         launch.head = launch.evidence.running?.head ?? null;
+        const after = rows.slice(rows.indexOf(row) + 1), next = after.findIndex((r) => r.event === "launching"), slice = next < 0 ? after : after.slice(0, next);
+        const changed = slice.some((r) => (r.event === "review-state-checked" && (r.headUnchanged !== true || r.changedPaths || r.installChanges?.length)) || (r.event === "blocked" && /Review changed|Role left uncommitted work/.test(r.reason ?? "")));
+        const verified = !plan || !plan.steps?.[row.step] || row.agyAppDataDir || plan.steps[row.step].nativeResult ? slice.some((r) => r.event === "reviewer-result-verified" && r.index === row.index) : true;
+        const exited = launch.evidence.exited;
+        launch.reportStands = Boolean(launch.reportToken && launch.head && exited?.code === 0 && !exited.signal && !exited.stopped && verified && !changed);
         launchOf.set(row.index, launch);
         launches.push(launch);
       }
       if (row.event === "completed" && launchOf.has(row.index)) {
         const launch = launchOf.get(row.index);
-        const completion = { file, time: row.time, recordedAt: row.recordedAt ?? null, round: launch.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, reviewedHead: row.reviewedHead, comments: [...(row.commentIds ?? [])], completedRoundReviews: row.completedRoundReviews ?? null, plannedCount: launch.plannedCount, plannedRoundReviewers: row.plannedRoundReviewers ?? null, pendingReviewers: row.pendingReviewers ?? null };
+        const completion = { file, index: row.index, time: row.time, recordedAt: row.recordedAt ?? null, round: launch.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, reviewedHead: row.reviewedHead, comments: [...(row.commentIds ?? [])], completedRoundReviews: row.completedRoundReviews ?? null, plannedCount: launch.plannedCount, plannedRoundReviewers: row.plannedRoundReviewers ?? null, pendingReviewers: row.pendingReviewers ?? null };
         completionOf.set(row.index, completion);
         completions.push(completion);
       }
@@ -289,7 +294,6 @@ export function reviewAccounting(journals) {
   completions.sort(byTime);
   const rounds = tallyRounds([...launches.map((l) => ({ ...l, launch: true })), ...completions].sort(byTime));
   for (const r of rounds.values()) {
-    r.pending = r.planned ? r.planned.filter((id) => !Object.hasOwn(r.completedReviewers, id)) : null;
     r.completedCount = r.planned ? Object.keys(r.completedReviewers).length : Math.min(r.counted, r.seen);
   }
   const completedRound = Math.max(0, ...completions.map((c) => c.round));
@@ -421,7 +425,7 @@ export function coordinatorReport(file, head, reportToken) {
 }
 
 const attributionFooter = /\n+---\n_Generated by [^\n]*_$/;
-const endsWithToken = (body, token) => typeof body === "string" && normalizeBody(normalizeBody(body).replace(attributionFooter, "")).split("\n").map((line) => line.trim()).filter(Boolean).at(-1) === token;
+export const endsWithToken = (body, token) => typeof body === "string" && normalizeBody(normalizeBody(body).replace(attributionFooter, "")).split("\n").map((line) => line.trim()).filter(Boolean).at(-1) === token;
 
 export function completeReviewAccounting(before, step, head) {
   const newRound = step.round > before.completedRound;
@@ -1553,6 +1557,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
             fs.writeFileSync(report,native.response,{flag:'wx'});
             append({event:"reviewer-conversation",index,step:current,conversationId:native.conversationId,effective:native.effective,report});
           }
+          if(step.role==="review")append({event:"reviewer-result-verified",index,step:current});
         }
         if (step.role === "review") {
           const changedPaths = gitStatus(cwd).split("\n").filter(Boolean).length;

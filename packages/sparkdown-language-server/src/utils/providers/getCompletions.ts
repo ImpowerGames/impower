@@ -74,6 +74,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
@@ -133,6 +134,16 @@ const FLOW_BEAT_KEYWORDS =
   GRAMMAR_DEFINITION.variables.FLOW_BEAT_KEYWORDS || [];
 const FLOW_MODULE_KEYWORDS =
   GRAMMAR_DEFINITION.variables.FLOW_MODULE_KEYWORDS || [];
+
+const CHOICE_CODE_RULES: SparkdownNodeName[] = [
+  "ChoiceCondition",
+  "ChoiceConditional",
+  "LuauInterpolatedStringExpression",
+  "LuauFunctionCallShorthand",
+  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+  "TextCommand",
+];
 
 const END_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_END_KEYWORDS || [];
 const FLOW_BLOCK_KEYWORDS =
@@ -1806,6 +1817,46 @@ const completionsAt = (
     }));
   };
 
+  const cueStartBeingWritten = (contentNode: SyntaxNode | undefined) => {
+    const written =
+      contentNode &&
+      readSpeakerBeingWritten(
+        read(contentNode.from, documentCursorOffset).trimStart(),
+        read(documentCursorOffset, contentNode.to),
+      );
+    const speakerEndsCue =
+      written && written.endsCue ? cueBeingTyped(written.name, program) : false;
+    return { written, speakerEndsCue };
+  };
+
+  const addCueStartCompletions = (
+    contentNode: GrammarSyntaxNode<SparkdownNodeName> | undefined,
+    { written, speakerEndsCue }: ReturnType<typeof cueStartBeingWritten>,
+  ) => {
+    if (written && speakerEndsCue) {
+      addSpeakerCompletions(
+        completions,
+        program,
+        document.range(
+          documentCursorOffset - written.typed.length,
+          documentCursorOffset + written.rest.length + written.tail.length,
+        ),
+        `${written.tail.trimEnd()}: `,
+      );
+    } else {
+      addCharacterCompletions(
+        completions,
+        scripts,
+        document.uri,
+        contentNode,
+        "",
+        ": ",
+        true,
+        program,
+      );
+    }
+  };
+
   const showingTyped = leftStack.some((node) => node.name === "SimpleSelectorFunction")
     ? SHOWING_ARGUMENT_BEFORE.exec(
         read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
@@ -2004,6 +2055,13 @@ const completionsAt = (
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
+  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset);
+  if (customPropertyTyping) {
+    for (const item of getCustomPropertyCompletions(program, customPropertyTyping, propLineAfter, (from, to) => document.range(from, to))) {
+      completions.set(String(item.label), item);
+    }
+    return buildCompletions();
+  }
   const addValues = getAddValueCompletions(
     propPlace,
     propLineBefore,
@@ -2153,17 +2211,11 @@ const completionsAt = (
       leftStack.some((n) => n?.name === "InlineDialogue_begin")) ||
     leftStack.some((n) => n?.name === "DialogueCharacter")
   ) {
-    const dialogueCharacterNode =
-      getDescendentInsideParent(
-        "DialogueCharacter",
-        "BlockDialogue_begin",
-        leftStack,
-      ) ||
-      getDescendentInsideParent(
-        "DialogueCharacter",
-        "InlineDialogue_begin",
-        leftStack,
-      );
+    const dialogueCharacterNode = getDescendentInsideParent(
+      "DialogueCharacter",
+      ["BlockDialogue_begin", "InlineDialogue_begin", "ChoiceCue"],
+      leftStack,
+    );
     const written =
       dialogueCharacterNode &&
       readSpeakerBeingWritten(
@@ -3081,6 +3133,32 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const choiceStartText = leftStack.find((n) => n.name === "ChoiceStartText");
+  const choiceNode = leftStack.find((n) => n.name === "Choice");
+  const inChoiceCode = leftStack.some((n) =>
+    CHOICE_CODE_RULES.some((rule) => isExplicitRuleName(n.name, rule)),
+  );
+  if (choiceNode && !inChoiceCode) {
+    const trailing = leftStack[0];
+    const beforeTrailing =
+      trailing?.name === "ExtraWhitespace" && trailing.parent?.name === "Choice_content"
+        ? trailing.prevSibling
+        : null;
+    const startText =
+      choiceStartText ??
+      (beforeTrailing?.name === "ChoiceStartText"
+        ? (beforeTrailing as GrammarSyntaxNode<SparkdownNodeName>)
+        : undefined);
+    if (startText && !getDescendent("ChoiceCue", choiceNode.node)) {
+      const cueStart = cueStartBeingWritten(startText);
+      if (cueStart.speakerEndsCue || isCursorAfterNodeText(startText)) {
+        addCueStartCompletions(startText, cueStart);
+        return buildCompletions();
+      }
+    }
+    return undefined;
+  }
+
   const rootLevelNode = leftStack.at(-2);
 
   if (rootLevelNode) {
@@ -3242,17 +3320,8 @@ const completionsAt = (
     ) {
       const contentNode = leftStack.find((n) => n.name === "ImplicitAction");
       const text = getNodeText(contentNode).trimStart();
-      const written =
-        contentNode &&
-        readSpeakerBeingWritten(
-          read(contentNode.from, documentCursorOffset).trimStart(),
-          read(documentCursorOffset, contentNode.to),
-        );
-      const speakerEndsCue =
-        written && written.endsCue
-          ? cueBeingTyped(written.name, program)
-          : false;
-      if (speakerEndsCue || isCursorAfterNodeText(contentNode)) {
+      const cueStart = cueStartBeingWritten(contentNode);
+      if (cueStart.speakerEndsCue || isCursorAfterNodeText(contentNode)) {
         if (text === "@") {
           addScreenElementReferenceCompletions(
             completions,
@@ -3267,27 +3336,8 @@ const completionsAt = (
           addSnippet(completions, "heading", "$:", ": ");
         } else if (text === "%") {
           addSnippet(completions, "transitional", "%:", ": ");
-        } else if (written && speakerEndsCue) {
-          addSpeakerCompletions(
-            completions,
-            program,
-            document.range(
-              documentCursorOffset - written.typed.length,
-              documentCursorOffset + written.rest.length + written.tail.length,
-            ),
-            `${written.tail.trimEnd()}: `,
-          );
         } else {
-          addCharacterCompletions(
-            completions,
-            scripts,
-            document.uri,
-            contentNode,
-            "",
-            ": ",
-            true,
-            program,
-          );
+          addCueStartCompletions(contentNode, cueStart);
         }
 
         addTriggeredKeywordCompletions(

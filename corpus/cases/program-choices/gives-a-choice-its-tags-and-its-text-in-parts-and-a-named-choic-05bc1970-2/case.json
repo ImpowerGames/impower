@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "choose blocks on the program engine > gives a choice its tags and its text in parts, and a named choice a count that a divert reaches"
+  }
+}

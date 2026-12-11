@@ -164,8 +164,8 @@ describe("a game restyles the page through its colour roles (#1990)", () => {
       return { paper: rule("paper"), ink: rule("ink") };
     };
     const builtin = await stylesheet(STORY);
-    expect(builtin.paper).toContain("--theme-color-neutral_99");
-    expect(builtin.ink).toContain("--theme-color-slate_20");
+    expect(builtin.paper).toContain("--theme-color-neutral-99");
+    expect(builtin.ink).toContain("--theme-color-slate-20");
     const restyled = await stylesheet(`${STORY}
 style paper {
   background-color = slate_10
@@ -175,9 +175,9 @@ style ink {
   text-color = slate_95
 }
 `);
-    expect(restyled.paper).toContain("--theme-color-slate_10");
-    expect(restyled.paper).not.toContain("neutral_99");
-    expect(restyled.ink).toContain("--theme-color-slate_95");
+    expect(restyled.paper).toContain("--theme-color-slate-10");
+    expect(restyled.paper).not.toContain("--theme-color-neutral-99");
+    expect(restyled.ink).toContain("--theme-color-slate-95");
   });
 });
 

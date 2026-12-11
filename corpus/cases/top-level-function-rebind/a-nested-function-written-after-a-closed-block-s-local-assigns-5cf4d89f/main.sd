@@ -1,0 +1,16 @@
+function f() return 7 end
+function swap()
+  if true then
+    local f = function() return 3 end
+  end
+  if true then
+    function h(...)
+      f = function() return 2 end
+    end
+    h()
+  end
+end
+scene start
+  & swap()
+  f is {f()}.
+end

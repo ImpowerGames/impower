@@ -65,7 +65,7 @@ function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNo
   const children: BodyNode[] = [];
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.name === "LuauSparkleBlockLine" || child.name === "LuauSparkleBraceBody") children.push(...buildBracedEntries(child, ctx).children);
+      if (child.name === "LuauSparkleBlockLine" || child.name === "LuauSparkleBraceBody") children.push(...buildBracedEntries(child, ctx));
       else if (CONTROL_BLOCK_NAMES.has(child.name)) children.push(buildControl(child, ctx));
       else if (!CONTROL_CLAUSE_NAMES.has(child.name)) walk(child);
     }
@@ -73,11 +73,6 @@ function buildBodyEntries(content: SyntaxNode | null, ctx: LowerContext): BodyNo
   walk(content);
   return children;
 }
-
-const KEY_TOKEN_NAMES = nodeNameSet([
-  "BuiltinComponentName",
-  "DeclarationScalarPropertyKey",
-]);
 
 const FIELD_VALUE_NAMES = nodeNameSet([
   "StringFieldValueInterpolated",
@@ -658,9 +653,8 @@ const HEAD_CLASS_NAMES = nodeNameSet([
 function buildBracedEntries(
   container: SyntaxNode,
   ctx: LowerContext,
-): { children: BodyNode[]; props: Record<string, PropValue> } {
+): BodyNode[] {
   const children: BodyNode[] = [];
-  const props: Record<string, PropValue> = {};
   const owner = ctx.sparkleTemplateOwner;
   for (const entry of sparkleBlockEntries(container)) {
     if (isContinuation(entry, ctx)) {
@@ -677,28 +671,11 @@ function buildBracedEntries(
         locateProp(element, bindingSpan(name.from, name.to, ctx));
       }
       children.push(element);
-    } else if (entry.name === "LuauStructBlockProperty") {
-      const keyNode = firstDescendant(entry, KEY_TOKEN_NAMES);
-      const valueNode = firstContentDescendant(entry, FIELD_VALUE_NAMES);
-      const key = keyNode ? ctx.read(keyNode.from, keyNode.to).trim() : "";
-      if (keyNode?.name === "BuiltinComponentName") {
-        children.push({
-          kind: "element",
-          tag: key,
-          classes: [],
-          content: readContentParts(valueNode, ctx),
-          props: {},
-          events: [],
-          children: [],
-        });
-      } else if (key) {
-        props[key] = locateProp(readLiteralValue(valueNode, ctx), bindingSpan(entry.from, entry.to, ctx));
-      }
     } else if (entry.name !== "LuauSparkleElementBlock") {
       children.push(buildControl(entry, ctx));
     }
   }
-  return { children, props };
+  return children;
 }
 
 function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
@@ -718,9 +695,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     const owner = ctx.sparkleTemplateOwner;
     ctx.sparkleTemplateOwner = TEMPLATED_TAGS.has(tag) ? tag : undefined;
     try {
-      return blockContent
-        ? buildBracedEntries(blockContent, ctx)
-        : { children: [] as BodyNode[], props: {} as Record<string, PropValue> };
+      return blockContent ? buildBracedEntries(blockContent, ctx) : [];
     } finally {
       ctx.sparkleTemplateOwner = owner;
     }
@@ -732,7 +707,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
       : {
           kind: "fill",
           ...(name ? { name } : {}),
-          children: buildBlockEntries().children,
+          children: buildBlockEntries(),
         };
   }
   const read = readParts(parts, ctx);
@@ -758,10 +733,10 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
         kind: "element",
         tag,
         classes: read.classes,
-        props: { ...read.props, ...sub.props },
+        props: read.props,
         events: read.events,
         children: [],
-        templates: sub.children.filter(
+        templates: sub.filter(
           (child): child is ElementNode =>
             child.kind === "element" && child.tag === TEMPLATE_TAG && !isTemplated(child),
         ),
@@ -779,11 +754,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     ...(args ? { params: readComponentArgs(args, ctx) } : {}),
     children: [],
   };
-  const sub = buildBlockEntries();
-  element.children = sub.children;
-  if (Object.keys(sub.props).length > 0) {
-    element.props = { ...element.props, ...sub.props };
-  }
+  element.children = buildBlockEntries();
   return element;
 }
 
@@ -832,14 +803,6 @@ function nonTemplateEntries(container: SyntaxNode, ctx: LowerContext): DroppedEn
     if (isContinuation(entry, ctx)) {
       continue;
     }
-    if (entry.name === "LuauStructBlockProperty") {
-      const key = firstDescendant(entry, KEY_TOKEN_NAMES);
-      if (key?.name === "BuiltinComponentName") {
-        const tag = ctx.read(key.from, key.to).trim();
-        found.push(locateProp({ tag, head: tag, scalar: true as const }, bindingSpan(key.from, key.to, ctx)));
-      }
-      continue;
-    }
     if (entry.name !== "LuauSparkleElement") {
       continue;
     }
@@ -855,7 +818,6 @@ function nonTemplateEntries(container: SyntaxNode, ctx: LowerContext): DroppedEn
 }
 
 const STREAM_KEPT_ENTRIES = nodeNameSet([
-  "LuauStructBlockProperty",
   "LuauSparkleElementBlock",
 ]);
 
@@ -955,7 +917,7 @@ function buildBranchChildren(
 ): BodyNode[] {
   if (!content) return [];
   return BRACED_BRANCH_CONTENT.has(content.name)
-    ? buildBracedEntries(content, ctx).children
+    ? buildBracedEntries(content, ctx)
     : buildBodyEntries(content, ctx);
 }
 

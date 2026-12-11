@@ -1,0 +1,8 @@
+scene start
+  -> s(10)
+end
+
+scene s(a)
+  First {a}.
+  Second {a}.
+end

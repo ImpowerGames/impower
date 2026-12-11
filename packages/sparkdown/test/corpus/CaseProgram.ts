@@ -3,16 +3,20 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/P
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
+import { RUN_QUERY, RUN_WRAPPER_SUFFIX, runDeclarationText, runWrapperName } from "../../src/compiler/utils/runWrapper";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
 import { initializersKept } from "../../src/program/initializersKept";
 import type { CaseSource, UpdateFacts } from "./CasePlayer";
-import { addressesOf } from "./programAddresses";
+import { addressesOf, firstAddresses } from "./programAddresses";
 
 const PROJECT_URI = "inmemory:///";
 
 const uriOf = (path: string): string => `${PROJECT_URI}${path}`;
+
+const runPrefixLines = (wrapper: string): number =>
+  runDeclarationText(wrapper, "").slice(0, -RUN_WRAPPER_SUFFIX.length).split("\n").length - 1;
 
 const fileOf = (uri: string): string => {
   if (!uri.startsWith(PROJECT_URI)) {
@@ -58,6 +62,7 @@ export class CaseProgram implements CaseSource {
   protected _compiled: ProgramRoot;
   protected _loaded: ProgramRoot;
   protected _packed: Uint8Array;
+  protected _firstAddresses: { readonly root: ProgramRoot; readonly first: Map<Position, ProgramAddress> } | null = null;
 
   constructor(
     project: Files,
@@ -142,7 +147,31 @@ export class CaseProgram implements CaseSource {
     if (!location) {
       throw new Error(`Address ${address} names no instruction of the case's program.`);
     }
-    return `${fileOf(location.uri)}:${location.startLine + 1}:${location.startColumn + 1}`;
+    const wrapper = runWrapperName(location.uri);
+    if (wrapper === undefined) {
+      return `${fileOf(location.uri)}:${location.startLine + 1}:${location.startColumn + 1}`;
+    }
+    const file = fileOf(location.uri.slice(0, location.uri.indexOf(RUN_QUERY)));
+    const text = this._texts.get(file);
+    if (text === undefined) {
+      throw new Error(`An instruction of the case's program is in a run of ${file}, which is no file of its project.`);
+    }
+    const lines = text.split("\n").length;
+    const line = location.startLine + 1 - runPrefixLines(wrapper);
+    if (line < 1 || line > lines) {
+      return `${file}:${Math.min(Math.max(line, 1), lines)}:1`;
+    }
+    return `${file}:${line}:${location.startColumn + 1}`;
+  }
+
+  firstAddressAt(position: Position): ProgramAddress | undefined {
+    const kept = this._firstAddresses;
+    const first =
+      kept?.root === this._loaded
+        ? kept.first
+        : firstAddresses(addressesOf(this._loaded), (address) => this.positionOf(address));
+    this._firstAddresses = { root: this._loaded, first };
+    return first.get(position);
   }
 
   positions(): Record<string, Position> {

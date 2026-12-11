@@ -112,11 +112,9 @@ describe("an element's parts on later lines", () => {
       @input={ combo = 1 }
     {
       text "Confirm"
-      color = white
     }`;
   const ONE_LINE = `    button.fancy.large #bg-color=green #width={score} "Okay {score}" @click=go @input={ combo = 1 } {
       text "Confirm"
-      color = white
     }`;
 
   test.each([
@@ -151,7 +149,7 @@ describe("an element's parts on later lines", () => {
     expect(errorsOf(`${STATE}\n${wrap(WRAPPED)}`)).toEqual([]);
   });
 
-  test("the element takes every part, its block and its block's props", () => {
+  test("the element takes every part and its block", () => {
     const { tree, struct } = lowered(
       `${STATE}\nlayout hud {\n${WRAPPED}\n}\n`,
       "layout",
@@ -161,7 +159,7 @@ describe("an element's parts on later lines", () => {
     expect(button.tag).toBe("button");
     expect(button.classes).toEqual(["fancy", "large"]);
     expect(button.content.map((p: any) => p.kind)).toEqual(["literal", "binding"]);
-    expect(Object.keys(button.props)).toEqual(["bg-color", "width", "color"]);
+    expect(Object.keys(button.props)).toEqual(["bg-color", "width"]);
     expect(button.events.map((e: any) => [e.event, e.handler.kind])).toEqual([
       ["click", "ref"],
       ["input", "closure"],
@@ -169,7 +167,6 @@ describe("an element's parts on later lines", () => {
     expect(button.children.map((c: any) => c.content[0].text)).toEqual(["Confirm"]);
     expect(struct['button fancy large "Okay {score}"']).toEqual({
       text: "Confirm",
-      color: "white",
     });
   });
 
@@ -224,7 +221,7 @@ describe("where a wrapped element ends", () => {
     ]);
   });
 
-  test("a `name = value` line after an element is a property of the enclosing block", () => {
+  test("a `name = value` line after an element ends the element and adds nothing to the block", () => {
     const text = `layout hud {
   column {
     text
@@ -234,19 +231,23 @@ describe("where a wrapped element ends", () => {
   }
 }
 `;
-    const { tree, struct } = lowered(text, "layout", "hud");
+    const { tree } = lowered(text, "layout", "hud");
     const [column] = tree.children;
-    expect(column.props).toEqual({ color: { kind: "literal", value: "white" } });
+    expect(column.props).toEqual({});
     expect(column.children).toHaveLength(1);
     expect(column.children[0].props).toEqual({});
     expect(column.children[0].classes).toEqual([]);
-    expect(struct.column).toEqual({ text: "a", color: "white" });
-    expect(errorsOf(text).map((e) => [e.line, e.text, e.message.split(".")[0]])).toEqual([
+    expect(
+      errorsOf(text)
+        .map((e) => [e.line, e.text, e.message.split(/[.:]/)[0]])
+        .sort((a, b) => (a[0] as number) - (b[0] as number)),
+    ).toEqual([
+      [4, "color =", "A line in a layout, component or screen is an element or a control block"],
       [5, ".after", "There is no element for this line to continue"],
     ]);
   });
 
-  test("a property with a quoted key is a property, and ends the element before it", () => {
+  test("a `\"name\" = value` line ends the element before it and adds nothing", () => {
     const text = `layout hud {
   column {
     button
@@ -262,7 +263,12 @@ describe("where a wrapped element ends", () => {
     expect(column.children[0].content).toBeUndefined();
     expect(column.props).toEqual({});
     expect(struct.column.button).toEqual({});
-    expect(errorsOf(text).map((e) => [e.line, e.text, e.message.split(".")[0]])).toEqual([
+    expect(
+      errorsOf(text)
+        .map((e) => [e.line, e.text, e.message.split(/[.:]/)[0]])
+        .sort((a, b) => (a[0] as number) - (b[0] as number)),
+    ).toEqual([
+      [3, '"color" =', "A line in a layout, component or screen is an element or a control block"],
       [4, ".after", "There is no element for this line to continue"],
     ]);
   });

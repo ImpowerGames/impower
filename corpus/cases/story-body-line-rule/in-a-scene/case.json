@@ -1,0 +1,8 @@
+{
+  "area": "story-body-line-rule",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/storyBodyLineRule.test.ts",
+    "test": "a trailing operator does not carry a story statement on (#1254) > in a scene"
+  }
+}

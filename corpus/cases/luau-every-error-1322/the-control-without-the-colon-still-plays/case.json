@@ -1,0 +1,8 @@
+{
+  "area": "luau-every-error-1322",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauEveryError1322.test.ts",
+    "test": "every syntax error Luau reports inside a function is reported (I-1322) > a method name on the next line > the control without the colon still plays"
+  }
+}

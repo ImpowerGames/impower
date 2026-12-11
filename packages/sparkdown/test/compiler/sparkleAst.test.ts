@@ -48,7 +48,7 @@ describe("reactive sparkle AST", () => {
     const ast = screenAst(`layout main {
   stage {
     backdrop {
-      image = "black"
+      image "black"
     }
     portrait {
       mask.shadow_1
@@ -141,7 +141,7 @@ describe("reactive sparkle AST", () => {
 
   test("interpolated content lowers to ordered literal + binding parts", () => {
     const ast = screenAst(`layout hud {
-  text = "HP: {hp} / {max_hp}"
+  text "HP: {hp} / {max_hp}"
 }
 `);
     const text = ast.hud.children[0];
@@ -489,7 +489,7 @@ describe("reactive sparkle AST", () => {
 
   test("literal `\\{`/`\\}` brace escapes unescape, no binding emitted", () => {
     const ast = screenAst(`layout hud {
-  text = "literal \\{braces\\} kept"
+  text "literal \\{braces\\} kept"
 }
 `);
     expect(ast.hud.children[0].content).toEqual([
@@ -499,7 +499,7 @@ describe("reactive sparkle AST", () => {
 
   test("`{{fn}}` call shorthand in content lowers to a binding calling fn", () => {
     const ast = screenAst(`layout hud {
-  text = "Cry: {{shout}}!"
+  text "Cry: {{shout}}!"
 }
 `);
     const parts = ast.hud.children[0].content;

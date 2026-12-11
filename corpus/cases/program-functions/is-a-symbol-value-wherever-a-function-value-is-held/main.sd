@@ -1,0 +1,37 @@
+store byName = nil
+store made = nil
+store sorted = ""
+store proxied = ""
+store guarded = ""
+define counter with
+  count = 0
+  function bump(by)
+    self.count = self.count + by
+    return self.count
+  end
+end
+scene start
+  byName = double
+  made = adder(3)
+  sorted = sortDescending()
+  proxied = viaIndex()
+  guarded = viaPcall()
+  Values {byName(2)} {made(1)} {sorted} {proxied} {guarded} {counter:bump(5)}.
+  done
+end
+
+function double(x) return x * 2 end
+function adder(n) return function(x) return x + n end end
+function sortDescending()
+  local t = {3, 1, 2}
+  table.sort(t, function(a, b) return a > b end)
+  return table.concat(t, ",")
+end
+function viaIndex()
+  local t = setmetatable({}, { __index = function(_, key) return key .. "!" end })
+  return t.hi
+end
+function viaPcall()
+  local ok, message = pcall(function() error("no", 0) end)
+  return tostring(ok) .. ":" .. message
+end

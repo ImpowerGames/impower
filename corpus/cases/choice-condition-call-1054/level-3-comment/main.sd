@@ -1,0 +1,17 @@
+store calls = 0
+store t = { n = 1 }
+function allowed()
+  return true
+end
+function denied()
+  return false
+end
+function t:open(k)
+  return k == self.n
+end
+scene start
+  choose
+    * if (t:open(1) --[===[a]]===] ) ]===]) Tail First
+    * if denied() Second
+  end
+end

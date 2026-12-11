@@ -1,0 +1,8 @@
+{
+  "area": "trailing-only-glue",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingOnlyGlue.test.ts",
+    "test": "a choose block's caption > carries what showed after it through a save"
+  }
+}

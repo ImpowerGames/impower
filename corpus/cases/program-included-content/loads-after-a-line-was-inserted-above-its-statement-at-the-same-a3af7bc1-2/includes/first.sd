@@ -1,0 +1,14 @@
+scene F
+  First one.
+  First one and a half.
+  First two.
+  First three.
+  choose
+    * Pick
+      Picked.
+  then
+    After pick.
+  end
+  First four.
+  ->->
+end

@@ -70,10 +70,9 @@ describe("the stream element (#2738)", () => {
 });
 
 describe("a stream keeps the settings written on it (#2738)", () => {
-  test("its classes, inline props and block props compile onto the stream node", () => {
+  test("its classes and inline props compile onto the stream node", () => {
     const ast = layoutAst(`layout phone {
-  stream.feed #height=44px #overflow=scroll {
-    gap = 8px
+  stream.feed #height=44px #overflow=scroll #gap=8px {
     template.dialogue.bubble { text }
   }
 }

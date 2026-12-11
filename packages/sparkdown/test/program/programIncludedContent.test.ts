@@ -5,15 +5,18 @@ import { describe, expect, it } from "vitest";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
+import type { CorpusStory } from "../corpus/CorpusStory";
 import { loweredOutsideRebuilt } from "./memoLowering";
 import { blockCount, chunkId } from "../../src/program/ProgramChunk";
 import {
   describeRoot,
   programCompiler,
+  recordedScript,
   rootChunks,
   scriptFiles,
   storyBeats,
   storyRun,
+  type RecordingContext,
 } from "./programHarness";
 
 const MAIN = "file://proj/main.sd";
@@ -66,13 +69,17 @@ const rootOf = (texts: Record<string, string>, luau: Record<string, string> = {}
   return program.chunks!;
 };
 
+const inMemory = (files: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(files).map(([uri, text]) => [uri.replace("file://proj/", "inmemory:///"), text]));
+
 const shows = (
+  context: RecordingContext,
   texts: Record<string, string>,
   picks: number[] = [],
   luau: Record<string, string> = {},
 ) => {
-  const root = rootOf(texts, luau);
-  const actual = quiet(() => storyRun(new ProgramStory(root), picks));
+  rootOf(texts, luau);
+  const actual = quiet(() => storyRun(recordedScript(inMemory({ ...texts, ...luau }), context), picks));
   return {
     beats: actual.beats.map((beat) => beat.text),
     menus: actual.menus.map((menu) => menu.choices.map((choice) => choice.text)),
@@ -94,7 +101,7 @@ const reported = (program: SparkProgram): [string, number, string][] =>
     .sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x - y));
 
 describe("a script other than main", () => {
-  it("is part of the program with no include line: its store and its scene are main's to use, and its top-level content is reported and dropped", () => {
+  it("is part of the program with no include line: its store and its scene are main's to use, and its top-level content is reported and dropped", (context) => {
     const texts = {
       [MAIN]: lines("scene start", "  This is the main file", "  -> knot", "end"),
       [FIRST]: lines("This is include 1."),
@@ -117,14 +124,15 @@ describe("a script other than main", () => {
     const root = program.chunks!;
     expect(root.flowNamed(includedFlowName(FIRST))).toBeUndefined();
     expect(root.flowNamed(includedFlowName(INNER))).toBeUndefined();
-    const shown = shows(texts);
+    const shown = shows(context, texts);
     expect(shown.errors).toEqual([]);
     expect(shown.beats).toEqual(["This is the main file\n", "From the knot, 5.\n"]);
   });
 
-  it("runs a top-level `run` statement's Luau file with the declarations, before the story's first line", () => {
+  it("runs a top-level `run` statement's Luau file with the declarations, before the story's first line", (context) => {
     expect(
       shows(
+        context,
         { [MAIN]: lines("store counter = 0", "run start", "", "scene start", "  Main {counter}.", "end") },
         [],
         { "file://proj/start.luau": "counter = 7\n" },
@@ -132,7 +140,7 @@ describe("a script other than main", () => {
     ).toEqual(["Main 7.\n"]);
   });
 
-  it("has no `$include:` flow of its own, and a top-level `run` statement is a declaration chunk of main, on the run line", () => {
+  it("has no `$include:` flow of its own, and a top-level `run` statement is a declaration chunk of main, on the run line", (context) => {
     const texts = {
       [MAIN]: lines("store counter = 0", "run start", "", "scene start", "  Main {counter}.", "  -> S", "end"),
       [FIRST]: lines(
@@ -177,10 +185,10 @@ describe("a script other than main", () => {
       { uri: MAIN, startLine: 5 },
       { uri: MAIN, startLine: 6 },
     ]);
-    expect(shows(texts, [], luau).beats).toEqual(["Main 7.\n", "In S 8.\n", "More.\n"]);
+    expect(shows(context, texts, [], luau).beats).toEqual(["Main 7.\n", "In S 8.\n", "More.\n"]);
   });
 
-  it("has no `$include:` flow for its member functions' writes, which run before the story's first line", () => {
+  it("has no `$include:` flow for its member functions' writes, which run before the story's first line", (context) => {
     const texts = {
       [MAIN]: lines("scene start", "  Main {api.twice(3)}.", "end"),
       [FIRST]: lines("store api = {}", "", "function api.twice(n)", "  return n * 2", "end"),
@@ -191,10 +199,10 @@ describe("a script other than main", () => {
       .map((row) => [root.table.symbols[row.flow]!, row.uri] as const)
       .filter(([name]) => name.startsWith("$include:"));
     expect(included).toEqual([]);
-    expect(shows(texts).beats).toEqual(["Main 6.\n"]);
+    expect(shows(context, texts).beats).toEqual(["Main 6.\n"]);
   });
 
-  it("emits no `$include:` flow for any script of a project, and declares main's globals, then each script's in path order, then the scripts' writes", () => {
+  it("emits no `$include:` flow for any script of a project, and declares main's globals, then each script's in path order, then the scripts' writes", (context) => {
     const texts = {
       [MAIN]: lines(
         "store total = 2",
@@ -253,7 +261,7 @@ describe("a script other than main", () => {
       { uri: MAIN, startLine: 5 },
       { uri: MAIN, startLine: 6 },
     ]);
-    expect(shows(texts, [], luau)).toEqual({
+    expect(shows(context, texts, [], luau)).toEqual({
       beats: ["Main 6 11.\n", "In S 20.\n"],
       menus: [],
       errors: [],
@@ -771,26 +779,33 @@ describe("an edit to main's `run` lines", () => {
   });
 });
 
-const saving = (root: ProgramRoot) => {
-  const story = new ProgramStory(root);
-  story.keepBeatSnapshots = true;
-  story.onError = () => {};
-  return story;
+const recordedProject = (context: RecordingContext, texts: Record<string, string>): CorpusStory =>
+  quiet(() => recordedScript(inMemory(texts), context));
+
+const loadStored = (story: CorpusStory, save: string) => {
+  const record = quiet(() => story.perform({ op: "loadSave", save: story.store("stored-1", save) }));
+  if (!record.ok) {
+    throw new Error(`The save could not be loaded: ${record.failure.message}`);
+  }
+  return record;
+};
+
+const playToMenu = (story: CorpusStory) => {
+  quiet(() => {
+    while (story.canContinue) story.Continue();
+  });
+  return story.currentChoices.map((choice) => choice.text);
 };
 
 describe("a save taken inside a scene of a script other than main", () => {
-  it("loads after an edit above it at a menu the scene raised, and takes a choice there", () => {
+  it("loads after an edit above it at a menu the scene raised, and takes a choice there", (context) => {
     const s = session(PROJECT);
-    const story = saving(s.root);
-    while (story.canContinue) {
-      story.Continue();
-    }
-    expect(story.currentChoices.map((choice) => choice.text)).toEqual(["Pick"]);
-    const save = story.toSave();
-    const after = s.edit(FIRST, "  First three.", "  First two and a half.\n  First three.");
-    const loaded = saving(after);
-    loaded.loadSave(save);
-    expect(loaded.loadedSaveReport!.exact).toBe(true);
+    const story = recordedProject(context, s.texts);
+    expect(playToMenu(story)).toEqual(["Pick"]);
+    const save = story.state.toJson();
+    s.edit(FIRST, "  First three.", "  First two and a half.\n  First three.");
+    const loaded = recordedProject(context, s.texts);
+    expect(loadStored(loaded, save).report.exact).toBe(true);
     expect(storyRun(loaded, [0]).beats.map((beat) => beat.text)).toEqual([
       "Pick\n",
       "Picked.\n",
@@ -801,7 +816,7 @@ describe("a save taken inside a scene of a script other than main", () => {
     ]);
   });
 
-  it("loads after an edit above it inside a tunnel the scene called, and returns into the scene", () => {
+  it("loads after an edit above it inside a tunnel the scene called, and returns into the scene", (context) => {
     const texts = {
       [MAIN]: lines("scene start", "  -> F ->", "  Main.", "end"),
       [FIRST]: lines(
@@ -820,17 +835,16 @@ describe("a save taken inside a scene of a script other than main", () => {
       ),
     };
     const s = session(texts);
-    const story = saving(s.root);
+    const story = recordedProject(context, s.texts);
     const shown: string[] = [];
     while (story.canContinue && shown.length < 2) {
       shown.push(story.Continue()!.trim());
     }
     expect(shown).toEqual(["Before.", "Side one."]);
-    const save = story.toSave();
-    const after = s.edit(FIRST, "  Before.", "  Before.\n  Also before.");
-    const loaded = saving(after);
-    loaded.loadSave(save);
-    expect(loaded.loadedSaveReport!.exact).toBe(true);
+    const save = story.state.toJson();
+    s.edit(FIRST, "  Before.", "  Before.\n  Also before.");
+    const loaded = recordedProject(context, s.texts);
+    expect(loadStored(loaded, save).report.exact).toBe(true);
     expect(storyRun(loaded).beats.map((beat) => beat.text)).toEqual([
       "Side two.\n",
       "Back in the scene.\n",
@@ -838,31 +852,23 @@ describe("a save taken inside a scene of a script other than main", () => {
     ]);
   });
 
-  it("loads after a line was inserted above its statement, at the same statement", () => {
+  it("loads after a line was inserted above its statement, at the same statement", (context) => {
     const s = session(PROJECT);
-    const story = new ProgramStory(s.root);
-    story.keepBeatSnapshots = true;
-    story.onError = () => {};
+    const story = recordedProject(context, s.texts);
     const shown: string[] = [];
     while (story.canContinue && shown.length < 2) {
       shown.push(story.Continue()!.trim());
     }
     expect(shown).toEqual(["First one.", "First two."]);
-    const save = story.toSave();
-    const saved = JSON.parse(save).beats.at(-1).position.st.levels;
-    expect(saved[0].flow).toBe("F");
+    expect(story.perform({ op: "standing" })).toMatchObject({ at: "includes/first.sd:4:1", previous: "includes/first.sd:3:1" });
+    const save = story.state.toJson();
 
-    const after = s.edit(FIRST, "  First two.", "  First one and a half.\n  First two.");
-    const loaded = new ProgramStory(after);
-    loaded.keepBeatSnapshots = true;
-    loaded.onError = () => {};
-    loaded.loadSave(save);
-    const report = loaded.loadedSaveReport!;
+    s.edit(FIRST, "  First two.", "  First one and a half.\n  First two.");
+    const loaded = recordedProject(context, s.texts);
+    const { report } = loadStored(loaded, save);
     expect(report.exact).toBe(true);
     expect(report.beat).toBe(report.beats - 1);
-    const position = loaded.state.position!;
-    expect(after.table.symbols[position.sequence.flow]).toBe("F");
-    expect(position.entry).toBe(saved.at(-1).at + 1);
+    expect(loaded.perform({ op: "standing" })).toMatchObject({ at: "includes/first.sd:5:1" });
     expect(storyRun(loaded, [0]).beats.map((beat) => beat.text)).toEqual([
       "First three.\n",
       "Pick\n",
@@ -921,11 +927,29 @@ describe("a save of a member function written on a line that declares its table"
     expect(run.errors).toEqual([]);
     expect(errors).toEqual([]);
   };
+  const recordedSaveAtMenu = (context: RecordingContext, script: string) => {
+    const story = recordedProject(context, { [MAIN]: menu, [A]: script });
+    expect(playToMenu(story)).toEqual(["Go"]);
+    return story.state.toJson();
+  };
+  const recordedLoadsTheWrite = (context: RecordingContext, save: string, script: string, uri = A) => {
+    expect(reported(programOf(script, uri))).toEqual([]);
+    const loaded = recordedProject(context, { [MAIN]: menu, [uri]: script });
+    const { report, diagnostics } = loadStored(loaded, save);
+    const run = storyRun(loaded, [0]);
+    expect({ exact: report.exact, warnings: report.warnings, beats: run.beats.map((beat) => beat.text) }).toEqual({
+      exact: true,
+      warnings: [],
+      beats: ["Go\n", "Result 7.\n"],
+    });
+    expect(run.errors).toEqual([]);
+    expect(diagnostics).toEqual([]);
+  };
 
-  it.each(Object.entries(edits))(
+  it.for(Object.entries(edits))(
     "keeps the write's function when a save taken on this program loads after %s",
-    (_, edited) => {
-      loadsTheWrite(saveAtMenu(new ProgramStory(programOf(shared).chunks!)), edited);
+    ([, edited], context) => {
+      recordedLoadsTheWrite(context, recordedSaveAtMenu(context, shared), edited);
     },
   );
 
@@ -942,14 +966,14 @@ describe("a save of a member function written on a line that declares its table"
     },
   );
 
-  it("keeps the write's function when its script is renamed, below other writes", () => {
+  it("keeps the write's function when its script is renamed, below other writes", (context) => {
     const script = lines(
       "function api.a() return 11 end",
       "function api.b() return 12 end",
       "& store api = { decoy = function() return 2 end }; function api.f() return 7 end",
     );
-    const save = saveAtMenu(new ProgramStory(programOf(script).chunks!));
-    loadsTheWrite(save, script, "file://proj/scripts/renamed.sd");
+    const save = recordedSaveAtMenu(context, script);
+    recordedLoadsTheWrite(context, save, script, "file://proj/scripts/renamed.sd");
   });
 });
 
@@ -973,25 +997,17 @@ describe("a save of a closure a global's function made, in a script that writes 
     quiet(() =>
       programCompiler({ [MAIN]: menu, [uri]: text }, { seedBuiltinsIntoStory: true }).compile(MAIN),
     ).program;
-  const saveAtMenu = (text: string) => {
-    const story = new ProgramStory(programOf(text).chunks!);
-    story.keepBeatSnapshots = true;
-    quiet(() => {
-      while (story.canContinue) story.Continue();
-    });
-    expect(story.currentChoices.map((choice) => choice.text)).toEqual(["Go"]);
-    const save = story.toSave();
-    expect(save).toContain(`decl\\":\\"${A}`);
+  const saveAtMenu = (context: RecordingContext, text: string) => {
+    const story = recordedProject(context, { [MAIN]: menu, [A]: text });
+    expect(playToMenu(story)).toEqual(["Go"]);
+    const save = story.state.toJson();
+    expect(save).toContain(`decl\\":\\"${A.replace("file://proj/", "inmemory:///")}`);
     return save;
   };
-  const load = (save: string, text: string, uri = A) => {
-    const program = programOf(text, uri);
-    expect(reported(program)).toEqual([]);
-    const loaded = new ProgramStory(program.chunks!);
-    loaded.keepBeatSnapshots = true;
-    loaded.onError = () => {};
-    loaded.loadSave(save);
-    const report = loaded.loadedSaveReport!;
+  const load = (context: RecordingContext, save: string, text: string, uri = A) => {
+    expect(reported(programOf(text, uri))).toEqual([]);
+    const loaded = recordedProject(context, { [MAIN]: menu, [uri]: text });
+    const { report } = loadStored(loaded, save);
     const run = quiet(() => storyRun(loaded, [0]));
     return {
       exact: report.exact,
@@ -1001,8 +1017,9 @@ describe("a save of a closure a global's function made, in a script that writes 
     };
   };
 
-  it("never takes a write's closure for it after a global above is removed and both functions are edited", () => {
+  it("never takes a write's closure for it after a global above is removed and both functions are edited", (context) => {
     const save = saveAtMenu(
+      context,
       script(
         "store removed = 1",
         "store maker = function() return function() return 2 end end",
@@ -1010,6 +1027,7 @@ describe("a save of a closure a global's function made, in a script that writes 
       ),
     );
     const loaded = load(
+      context,
       save,
       script(
         "store maker = function() local z = 0 return function() return 2 end end",
@@ -1025,13 +1043,13 @@ describe("a save of a closure a global's function made, in a script that writes 
     }
   });
 
-  it("keeps it when its script is renamed", () => {
+  it("keeps it when its script is renamed", (context) => {
     const text = script(
       "store x = 1",
       "store maker = function() return function() return 2 end end",
       "function api.f() return function() return 7 end end",
     );
-    expect(load(saveAtMenu(text), text, "file://proj/scripts/renamed.sd")).toEqual({
+    expect(load(context, saveAtMenu(context, text), text, "file://proj/scripts/renamed.sd")).toEqual({
       exact: true,
       warnings: [],
       beats: ["Go\n", "Result 2.\n"],

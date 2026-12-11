@@ -1,0 +1,8 @@
+{
+  "area": "program-length-of-nil",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programLengthOfNil.test.ts",
+    "test": "is reported with the line prefix a binary operator on nil gets"
+  }
+}

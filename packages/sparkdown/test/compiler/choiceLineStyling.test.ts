@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { recordedScript, type RecordingContext } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
 
@@ -71,7 +72,7 @@ async function choiceReadings(text: string) {
   return { tree: show(treeCells), vscode: show(vscodeCells), doubled };
 }
 
-const compile = (source: string) => {
+const compile = (source: string, context: RecordingContext) => {
   const compiler = testCompiler();
   compiler.configure({
     files: [
@@ -91,18 +92,18 @@ const compile = (source: string) => {
     .flat()
     .filter((d: any) => d?.severity === 1)
     .map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
-  return { story: testStory(result.program.chunks), errors };
+  return { story: recordedScript(source, context), errors };
 };
 
-const choiceOutcome = (text: string) => {
-  const { story, errors } = compile(choiceScript(text));
+const choiceOutcome = (text: string, context: RecordingContext) => {
+  const { story, errors } = compile(choiceScript(text), context);
   story.Continue();
   const labels = story.currentChoices.map((choice: { text: string }) => choice.text);
   story.ChooseChoiceIndex(0);
   return { errors, labels, chosen: story.ContinueMaximally() };
 };
 
-const displayOutput = (text: string) => compile(displayScript(text)).story.ContinueMaximally();
+const displayOutput = (text: string, context: RecordingContext) => compile(displayScript(text), context).story.ContinueMaximally();
 
 const both = (reading: string) => ({ tree: reading, vscode: reading, doubled: false });
 
@@ -131,8 +132,8 @@ describe("a span in choice text closes at its region's end, a suppression bracke
     expect(await choiceReadings(text)).toEqual(both(reading));
   });
 
-  test("the label and the output write the span closed at the bracket, and a mark after it is text", () => {
-    expect(choiceOutcome("Cross *far [away] now* x")).toEqual({
+  test("the label and the output write the span closed at the bracket, and a mark after it is text", (context) => {
+    expect(choiceOutcome("Cross *far [away] now* x", context)).toEqual({
       errors: [],
       labels: ["Cross <b=1>far</b> away"],
       chosen: "Cross <b=1>far</b> now* x\nBody.\n",
@@ -141,23 +142,23 @@ describe("a span in choice text closes at its region's end, a suppression bracke
 });
 
 describe("a raw span in choice text holds a bracket as its text, as a code span holds a link bracket in CommonMark", () => {
-  test.each([
+  test.for<[string, string, string[], string]>([
     ["Go `a [b` c] d", "Go [raw: a [b] c] d", ["Go `a [b` c] d"], "Go `a [b` c] d\nBody.\n"],
     ["Go `a [b] c` d", "Go [raw: a [b] c] d", ["Go `a [b] c` d"], "Go `a [b] c` d\nBody.\n"],
     ["Go [a `b] c` d", "Go [a [raw: b] c] d", ["Go [a `b] c` d"], "Go [a `b] c` d\nBody.\n"],
-  ])("%s opens no suppression", async (text, reading, labels, chosen) => {
+  ])("%s opens no suppression", async ([text, reading, labels, chosen], context) => {
     expect(await choiceReadings(text)).toEqual(both(reading));
-    expect(choiceOutcome(text)).toEqual({ errors: [], labels, chosen });
+    expect(choiceOutcome(text, context)).toEqual({ errors: [], labels, chosen });
   });
 });
 
 describe("a glued alternator in choice text is read as the grammar marks it", () => {
-  test.each([
+  test.for<[string, string]>([
     ["Alt .. cycle |a|b .. now", "Alt a now"],
     ["Alt .. cycle |a {x}|b .. now", "Alt a {x} now"],
-  ])("%s reads an arm in the label and the output, as the same display line does", (text, shown) => {
-    expect(displayOutput(text).trim()).toBe(shown);
-    const outcome = choiceOutcome(text);
+  ])("%s reads an arm in the label and the output, as the same display line does", ([text, shown], context) => {
+    expect(displayOutput(text, context).trim()).toBe(shown);
+    const outcome = choiceOutcome(text, context);
     expect(outcome.errors).toEqual([]);
     expect(outcome.labels).toEqual([shown]);
     expect(outcome.chosen).not.toMatch(/\||\.\.|cycle/);
@@ -165,13 +166,13 @@ describe("a glued alternator in choice text is read as the grammar marks it", ()
 });
 
 describe("a backslash before a suppression bracket escapes it", () => {
-  test("an escaped bracket is text in the label and the output, and the grammar opens no suppression", async () => {
-    expect(choiceOutcome("Go \\[a] b")).toEqual({ errors: [], labels: ["Go [a] b"], chosen: "Go [a] b\nBody.\n" });
+  test("an escaped bracket is text in the label and the output, and the grammar opens no suppression", async (context) => {
+    expect(choiceOutcome("Go \\[a] b", context)).toEqual({ errors: [], labels: ["Go [a] b"], chosen: "Go [a] b\nBody.\n" });
     expect(await choiceReadings("Go \\[a] b")).toEqual(both("Go [a] b"));
   });
 
-  test("a later bracket still suppresses", async () => {
-    expect(choiceOutcome("Go \\[a] [b] c")).toEqual({ errors: [], labels: ["Go [a] b"], chosen: "Go [a] c\nBody.\n" });
+  test("a later bracket still suppresses", async (context) => {
+    expect(choiceOutcome("Go \\[a] [b] c", context)).toEqual({ errors: [], labels: ["Go [a] b"], chosen: "Go [a] c\nBody.\n" });
     expect(await choiceReadings("Go \\[a] [b] c")).toEqual(both("Go [a] [bracket: []b[bracket: ]] c"));
   });
 });

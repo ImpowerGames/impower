@@ -1,0 +1,9 @@
+scene start
+  local a = 0
+  label top
+  & a = a + 1
+  if a < 3 then
+    -> top
+  end
+  Counted {a}.
+end

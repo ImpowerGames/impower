@@ -1,0 +1,8 @@
+store k = "b"
+scene start
+  match (k)
+  // the key
+  | a = Ay.
+  | b = Bee.
+  end
+end

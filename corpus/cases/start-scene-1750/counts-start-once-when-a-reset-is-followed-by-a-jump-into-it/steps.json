@@ -1,0 +1,8 @@
+[
+  {"op":"createVm"},
+  {"op":"reset"},
+  {"op":"start","target":{"kind":"flow","name":"start"}},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"}
+]

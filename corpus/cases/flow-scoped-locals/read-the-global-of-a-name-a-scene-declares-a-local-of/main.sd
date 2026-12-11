@@ -1,0 +1,12 @@
+function get()
+  return tostring(a)
+end
+define thing with
+  function read()
+    return tostring(a)
+  end
+end
+scene start
+  local a = 1
+  Got {get()} {thing.read()} {a}.
+end
