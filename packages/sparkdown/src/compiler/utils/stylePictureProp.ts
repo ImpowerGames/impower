@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
@@ -102,15 +103,39 @@ export const readImageElementContent = (
   read: (from: number, to: number) => string,
 ): { text: string; from: number; to: number } | undefined => {
   if (!ELEMENT_CONTENT.has(node.name)) return undefined;
-  let element = node.parent;
-  while (element && element.name !== "LuauSparkleElement") element = element.parent;
+  let owner = node.parent;
+  while (owner && owner.name !== "LuauSparkleElement" && owner.name !== "LuauSparkleElementContinuation") {
+    owner = owner.parent;
+  }
+  const element = owner?.name === "LuauSparkleElementContinuation" ? continuedElement(owner) : owner;
   if (!element) return undefined;
   const { name } = sparkleElementKeyParts(element);
   if (!name || read(name.from, name.to).trim() !== "image") return undefined;
   return pictureValue(read, node.from, node.to);
 };
 
-export const stylePictureTargets =(node: SyntaxNode, read: (from: number, to: number) => string): string[] => {
+const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent", "LuauScreen"]);
+
+const continuedElement = (continuation: SyntaxNode): SyntaxNode | null => {
+  let host = continuation.parent;
+  while (host && !SPARKLE_HOSTS.has(host.name)) host = host.parent;
+  const body = host ? childNamed(host, `${host.name}_content`) : null;
+  if (!body) return null;
+  for (const [from, lines] of joinSparkleContinuations(body).continuations) {
+    if (lines.some((line) => line.from === continuation.from)) return elementStartingAt(body, from);
+  }
+  return null;
+};
+
+const elementStartingAt = (body: SyntaxNode, from: number): SyntaxNode | null => {
+  const cursor = body.cursor();
+  do {
+    if (cursor.from === from && cursor.name === "LuauSparkleElement") return cursor.node;
+  } while (cursor.from <= from && cursor.next());
+  return null;
+};
+
+export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: number) => string): string[] => {
   const keys: string[] = [];
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.name === "LuauStructBlock") {

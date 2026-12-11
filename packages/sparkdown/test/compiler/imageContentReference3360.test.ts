@@ -119,8 +119,25 @@ describe("an image element's content names a picture (#3360)", () => {
     });
   });
 
+  test("content on a continuation line records the reference of the image element it continues", () => {
+    const source = lines("component card {", "  image #width=100", '    "ui_box"', "}", "scene start", "end");
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+    expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 2, text: "ui_box" }]);
+  });
+
+  test("content on a continuation line in an indented body records the reference of the image element it continues", () => {
+    const source = lines("component card", "  image #width=100", '    "ui_box"', "end", "scene start", "end");
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+  });
+
+  test("a continuation line of another element inside an image element's block names no picture", () => {
+    const source = lines("component card {", '  image "frame" {', "    text #color=white", '      "ui_box"', "  }", "}", "scene start", "end");
+    expect(pictureReads(source, '"ui_box"')).toEqual([]);
+    expect(missing(source, [{ ...UI_BOX, name: "frame", uri: "file:///project/assets/frame.png" }])).toEqual([]);
+  });
+
   test.each([
-    ["an element of another kind", lines("component card {", '  text "ui_box"', "}", "scene start", "end"), '"ui_box"'],
+    ["an element of another kind",lines("component card {", '  text "ui_box"', "}", "scene start", "end"), '"ui_box"'],
     ["empty content", lines("component card {", '  image ""', "}", "scene start", "end"), '""'],
     ["bound content", lines("component card {", '  image "{ui_box}"', "}", "scene start", "end"), '"{ui_box}"'],
   ])("%s names no picture", (_kind, source, value) => {
