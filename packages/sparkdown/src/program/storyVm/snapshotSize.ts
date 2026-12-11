@@ -128,7 +128,11 @@ const measureSnapshot = (snapshot: ProgramSnapshot): SnapshotParts => {
   carried.forEach(hold);
   positional.threads.forEach(thread);
   for (const choice of positional.choices) {
-    bytes += OBJECT_BYTES + choice.text.length * 2 + choice.sourcePath.length * 2;
+    bytes +=
+      OBJECT_BYTES +
+      choice.text.length * 2 +
+      choice.sourcePath.length * 2 +
+      choice.runs.reduce((sum, run) => sum + runBytes(run), 0);
     thread(choice.thread);
   }
   return { bytes, roots };
