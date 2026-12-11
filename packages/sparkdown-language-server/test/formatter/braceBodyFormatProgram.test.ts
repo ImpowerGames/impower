@@ -44,6 +44,13 @@ function program(text: string) {
         version: 1,
         languageId: "sparkdown",
       },
+      {
+        uri: "file:///assets/black.png",
+        type: "image",
+        name: "black",
+        ext: "png",
+        src: "/file:/local/assets/black.png",
+      },
     ],
   } as any);
   const result = compiler.compile({ textDocument: { uri: URI } }).program;
