@@ -2,6 +2,7 @@
   {"op":"createVm"},
   {"op":"standing"},
   {"op":"run"},
+  {"op":"run"},
   {"op":"toSave","gameVersion":"","as":"save-1"},
   {"op":"choose","index":0},
   {"op":"run"},

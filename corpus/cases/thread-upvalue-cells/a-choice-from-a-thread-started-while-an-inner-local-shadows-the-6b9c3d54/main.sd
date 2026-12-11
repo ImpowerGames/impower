@@ -9,6 +9,7 @@ scene start
   done
 end
 scene side
+  Side.
   choose
     * Pick
       Result {get()}.

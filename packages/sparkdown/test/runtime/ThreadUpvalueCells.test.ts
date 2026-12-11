@@ -19,7 +19,7 @@ function chooseFirst(context: RecordingContext, source: string): {
   const again = makeRuntimeStoryFromSource(source, context).story;
   again.onError = (m: string) => errors.push(`[after load] ${m}`);
   again.state.LoadJson(savedJson);
-  again.ContinueMaximally();
+  expect(again.ContinueMaximally()).toBe("");
   expect(again.currentChoices.map((c) => c.text)).toEqual(["Pick"]);
   again.ChooseChoiceIndex(0);
   const afterLoad = again.ContinueMaximally();
@@ -131,6 +131,7 @@ scene start
   done
 end
 scene side
+  Side.
   choose
     * Pick
       Result {get()}.
@@ -140,6 +141,7 @@ scene side
 end
 `);
     expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side.\n");
     expect(run.afterChoice).toBe("Pick\nResult outer.\n");
     expect(run.afterLoad).toBe("Pick\nResult outer.\n");
   });

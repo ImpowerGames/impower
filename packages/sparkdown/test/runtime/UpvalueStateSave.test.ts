@@ -267,6 +267,7 @@ scene start
   do
     local x = "inner"
     f = function() return x end
+    Ready {f()}.
     choose
       * Pick
     end
@@ -280,7 +281,7 @@ end
     const { story, errorMessages } = makeRecordedStory(source, context);
     const errors = [...errorMessages];
     story.onError = (m: string) => errors.push(`[straight] ${m}`);
-    story.ContinueMaximally();
+    expect(story.ContinueMaximally()).toBe("Ready inner.\n");
     expect(story.currentChoices.map((c) => c.text)).toEqual(["Pick"]);
     const savedJson = story.state.ToJson();
     story.ChooseChoiceIndex(0);
@@ -289,7 +290,7 @@ end
     const again = makeRecordedStory(source, context).story;
     again.onError = (m: string) => errors.push(`[after load] ${m}`);
     again.state.LoadJson(savedJson);
-    again.ContinueMaximally();
+    expect(again.ContinueMaximally()).toBe("");
     expect(again.currentChoices.map((c) => c.text)).toEqual(["Pick"]);
     again.ChooseChoiceIndex(0);
     expect(again.ContinueMaximally()).toBe("Pick\nResult changed.\n");

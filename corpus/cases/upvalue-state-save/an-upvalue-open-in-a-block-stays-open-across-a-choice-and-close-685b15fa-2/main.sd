@@ -5,6 +5,7 @@ scene start
   do
     local x = "inner"
     f = function() return x end
+    Ready {f()}.
     choose
       * Pick
     end
