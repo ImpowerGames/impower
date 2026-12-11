@@ -1,0 +1,146 @@
+import { describe, expect, test } from "vitest";
+import { getAnimationContent } from "@impower/spark-dom/src/utils/getAnimationContent";
+import { getStyleContent } from "@impower/spark-dom/src/utils/getStyleContent";
+import { getVarName } from "@impower/spark-engine/src/game/modules/ui/utils/getVarName";
+import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { createDOMHarness } from "./domTestHarness";
+
+const styles = (overlay: HTMLElement) =>
+  [...overlay.querySelectorAll("style")]
+    .map((e) => e.textContent ?? "")
+    .join("\n");
+
+describe("a custom property written with a leading __", () => {
+  test("an inline prop sets the custom property and a child's var() reads it", async () => {
+    const h = createDOMHarness(
+      `layout main {
+  box.outer #__theme_size_gutter=20px {
+    box.inner #padding="var(__theme_size_gutter)"
+  }
+}
+`,
+      0,
+    );
+    await h.ready;
+    const outer = h.overlay.querySelector(".outer") as HTMLElement;
+    const inner = h.overlay.querySelector(".inner") as HTMLElement;
+    expect(outer.style.getPropertyValue("--theme-size-gutter")).toBe("20px");
+    expect(inner.getAttribute("style") ?? "").toContain(
+      "padding: var(--theme-size-gutter)",
+    );
+  });
+
+  test("a style key sets the custom property and a value in the same style reads it", async () => {
+    const h = createDOMHarness(
+      `style card {
+  __accent = red
+  border_color = var(__accent)
+}
+layout main {
+  box.card
+}
+`,
+      0,
+    );
+    await h.ready;
+    const css = styles(h.overlay);
+    expect(css).toContain("--accent: red;");
+    expect(css).toContain("border-color: var(--accent);");
+    expect(css).not.toContain("__accent");
+  });
+
+  test("a var() written as CSS text passes through as written", async () => {
+    const h = createDOMHarness(
+      `layout main {
+  box.sample #--raw-name=4px #padding="var(--raw-name)"
+}
+`,
+      0,
+    );
+    await h.ready;
+    const box = h.overlay.querySelector(".sample") as HTMLElement;
+    expect(box.getAttribute("style") ?? "").toContain(
+      "padding: var(--raw-name)",
+    );
+  });
+});
+
+describe("a var() naming a __ custom property in a value", () => {
+  const theme = new Set<string>();
+
+  test("is rewritten in a style value", () => {
+    const css = getStyleContent(
+      { card: { border_color: "var(__accent)" } },
+      { breakpoints: {}, theme },
+    );
+    expect(css).toContain("border-color: var(--accent);");
+  });
+
+  test("is rewritten in an inline prop value", () => {
+    expect(getCssEquivalent("padding", "var(__theme_size_gutter)", theme)).toEqual([
+      ["padding", "var(--theme-size-gutter)"],
+    ]);
+  });
+
+  test("is rewritten in a keyframe value", () => {
+    const css = getAnimationContent(
+      { pulse: { keyframes: [{ opacity: "var(__dim)" }] } } as never,
+      theme,
+    );
+    expect(css).toContain("opacity: var(--dim);");
+  });
+
+  test("keeps a fallback argument and rewrites the var() inside it", () => {
+    expect(
+      getCssEquivalent(
+        "border_top_color",
+        "var(__spinner_color, var(__theme_color_slate_65))",
+        theme,
+      ),
+    ).toEqual([
+      ["border-top-color", "var(--spinner-color, var(--theme-color-slate-65))"],
+    ]);
+  });
+
+  test("keeps an escaped character of the name escaped", () => {
+    expect(
+      getCssEquivalent("padding", String.raw`var(__theme_size_mia\:night)`, theme),
+    ).toEqual([["padding", String.raw`var(--theme-size-mia\:night)`]]);
+  });
+
+  test("reads the name past a comment after var(", () => {
+    expect(
+      getCssEquivalent("padding", "var(/* gutter */ __theme_size_gutter)", theme),
+    ).toEqual([["padding", "var(/* gutter */ --theme-size-gutter)"]]);
+  });
+
+  test("passes a var() written as CSS text through unchanged", () => {
+    expect(getCssEquivalent("padding", "var(--raw-name)", theme)).toEqual([
+      ["padding", "var(--raw-name)"],
+    ]);
+  });
+});
+
+describe("a theme variable is named through the underscore mapping", () => {
+  test("the colour sky_40 is the variable --theme-color-sky-40", () => {
+    expect(getVarName("color", "sky_40")).toBe("--theme-color-sky-40");
+  });
+
+  test("a style naming the colour sky_40 resolves to its variable, which an inline __ prop sets", async () => {
+    const h = createDOMHarness(
+      `define sky_40 as color with
+  value = "#0000ff"
+end
+style sample { color = sky_40 }
+layout main {
+  box.sample #__theme_color_sky_40="#ff0000"
+}
+`,
+      0,
+    );
+    await h.ready;
+    expect(styles(h.overlay)).toContain("color: var(--theme-color-sky-40);");
+    const box = h.overlay.querySelector(".sample") as HTMLElement;
+    expect(box.style.getPropertyValue("--theme-color-sky-40")).toBe("#ff0000");
+  });
+});

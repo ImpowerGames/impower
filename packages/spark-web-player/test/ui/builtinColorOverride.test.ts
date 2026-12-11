@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { getThemeVariableName } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const OVERRIDE = "rgb(1,2,3)";
@@ -57,7 +58,7 @@ function themeColor(h: { overlay: HTMLElement }, name: string): string | null {
   const doc = h.overlay.ownerDocument;
   for (const style of doc.querySelectorAll("style")) {
     const css = style.textContent ?? "";
-    const m = new RegExp(`--theme-color-${name}:\\s*([^;}]+)`).exec(css);
+    const m = new RegExp(`${getThemeVariableName("color", name)}:\\s*([^;}]+)`).exec(css);
     if (m) return m[1]!.trim();
   }
   return null;

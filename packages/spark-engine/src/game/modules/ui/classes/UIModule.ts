@@ -11910,13 +11910,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!stream.after || !node) {
           return false;
         }
-        const settings = streamSettings($._game, at.layout);
-        const turns = settings.clear === "run";
         this.recordStream(
           stream,
           node,
           {} as Instructions,
-          { repeat: false, carry: turns ? settings.carry : undefined, closed: false, holdsOwn: false },
+          { repeat: false, closed: false, holdsOwn: false },
           [],
           at,
         );
