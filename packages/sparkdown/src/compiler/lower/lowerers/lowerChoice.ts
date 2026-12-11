@@ -291,6 +291,7 @@ function chosenTextAsDisplayCall(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
   const target = character ? "dialogue" : undefined;
+  const routesIfShown = Boolean(character);
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
@@ -300,6 +301,7 @@ function chosenTextAsDisplayCall(
       character,
       open,
       onward,
+      routesIfShown,
     });
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
@@ -307,6 +309,7 @@ function chosenTextAsDisplayCall(
     call = buildDisplayCall(target, character, body, null, ctx, [], {
       open,
       onward,
+      routesIfShown,
     });
   }
   const out: ParsedObject[] = [call];

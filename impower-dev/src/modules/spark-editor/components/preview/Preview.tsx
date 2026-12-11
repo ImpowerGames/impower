@@ -71,6 +71,7 @@ export default function Preview(_props: PreviewProps) {
   const inStrip = stripped && !full && !workspace.state.value.preview?.revealed;
   const framed = !fullscreen && !inStrip;
   const stageMode = inStrip && !playsGame(mode) ? "game" : mode;
+  const inspecting = workspace.previewInspectingDefinition.value;
 
   const stage = (
     <>
@@ -81,7 +82,7 @@ export default function Preview(_props: PreviewProps) {
         <PreviewGame visible={!inStrip && playsGame(mode) && !workspace.debugSession.value.stopped} />
       </div>
       {stageMode === "screenplay" ? <PreviewScreenplay /> : null}
-      {inStrip ? null : <PreviewStatuses mode={mode} inline={workspace.previewInspectingDefinition.value} />}
+      {inStrip ? null : <PreviewStatuses mode={mode} inline={inspecting} />}
     </>
   );
 
@@ -95,7 +96,8 @@ export default function Preview(_props: PreviewProps) {
       <div
         data-preview-card
         class={cn(
-          "relative isolate flex min-h-0 flex-1 flex-col overflow-hidden bg-preview-frame-fill",
+          "relative isolate flex min-h-0 flex-1 flex-col overflow-hidden",
+          inspecting ? "bg-panel" : "bg-preview-frame-fill",
           framed && "rounded-preview-frame",
         )}
       >
