@@ -4,10 +4,10 @@ import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharac
 
 const URI = "file:///main.sd";
 
-function compile(text: string) {
+function compile(text: string, extraFiles: object[] = []) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }, ...extraFiles],
   } as any);
   return compiler.compile({ textDocument: { uri: URI } }).program;
 }
@@ -156,6 +156,90 @@ end
     expect(context.cycle_a.cycle_b).toMatchObject({ trust: 2 });
     expect(context.cycle_b.cycle_a).toMatchObject({ name: "CYCLE" });
     expect(context.character.ok).toMatchObject({ name: "OK", trust: 1 });
+  });
+
+  test("the parent is the declared one even when an asset, a structural declaration or a builtin shares its name", () => {
+    const program = compile(
+      `define companion as character with
+  trust = 1
+end
+
+define hero as companion with
+  name = "HERO"
+end
+
+style card {
+}
+
+define card as character with
+  trust = 2
+end
+
+define orion as card with
+  name = "ORION"
+end
+
+define rose as character with
+  trust = 3
+end
+
+define thorn as rose with
+  name = "THORN"
+end
+
+define stray as portrait with
+  name = "STRAY"
+end
+
+scene start
+  HERO:
+    Hi.
+  ORION:
+    Hey.
+  THORN:
+    Ouch.
+end
+`,
+      ["companion", "portrait"].map((name) => ({
+        uri: `file:///${name}.png`,
+        type: "image",
+        name,
+        ext: "png",
+        src: `https://example.com/${name}.png`,
+      })),
+    );
+    expect(messagesOf(program)).toEqual(["Cannot find type named `portrait`"]);
+    const context = program.context as any;
+    expect(context.character.hero).toMatchObject({ name: "HERO", trust: 1 });
+    expect(context.companion.hero).toMatchObject({ name: "HERO", trust: 1 });
+    expect(context.character.orion).toMatchObject({ name: "ORION", trust: 2 });
+    expect(context.character.thorn).toMatchObject({ name: "THORN", trust: 3 });
+    const elsewhere: [string, string][] = [
+      ["image", "hero"],
+      ["style", "orion"],
+      ["color", "thorn"],
+      ["image", "stray"],
+    ];
+    for (const [table, name] of elsewhere) {
+      expect(Object.hasOwn(context[table], name)).toBe(false);
+    }
+  });
+
+  test("a subtype define in an intermediate table carries the root type's defaults", () => {
+    const context = compile(`define character with
+  voice = "warm"
+end
+
+define companion as character with
+  trust = 1
+end
+
+define hero as companion with
+  name = "HERO"
+end
+`).context as any;
+    expect(context.companion.hero).toMatchObject({ name: "HERO", trust: 1, voice: "warm" });
+    expect(context.character.hero).toMatchObject({ name: "HERO", trust: 1, voice: "warm" });
   });
 
   test("a direct character keeps its place when a subtype define shares its name", () => {

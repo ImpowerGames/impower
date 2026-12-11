@@ -4588,8 +4588,8 @@ export class SparkdownCompiler {
     }
     this.populateAssets(state, staging);
     this.populateImplicitImageDefs(staging);
-    this.populateAncestorEntries(staging);
     this.populateDefinedDefaultProperties(state, staging);
+    this.populateAncestorEntries(context, program.defineBindings);
     this._contextBaseBuilds++;
     this._contextBase = {
       uri,
@@ -5106,21 +5106,19 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "populateImplicitDefs", uri);
   }
 
-  populateAncestorEntries(program: SparkProgram) {
-    const context = program.context;
-    if (!context) return;
+  populateAncestorEntries(
+    context: { [type: string]: { [name: string]: any } },
+    bindings: SparkProgram["defineBindings"],
+  ) {
     const parentOf = new Map<string, string>();
-    for (const [parent, table] of Object.entries(context)) {
-      for (const type of Object.keys(table ?? {})) {
-        if (
-          type.startsWith("$") ||
-          type === parent ||
-          parentOf.has(type) ||
-          !Object.hasOwn(context, type) ||
-          Object.hasOwn(context[type] ?? {}, "$default")
-        ) {
-          continue;
-        }
+    for (const [type, binding] of bindings ?? []) {
+      const parent = binding.parent;
+      if (
+        parent !== type &&
+        Object.hasOwn(context, type) &&
+        Object.hasOwn(context, parent) &&
+        !Object.hasOwn(context[type] ?? {}, "$default")
+      ) {
         parentOf.set(type, parent);
       }
     }
@@ -5162,15 +5160,11 @@ export class SparkdownCompiler {
       }
     }
     for (const [type, name, struct] of registrations) {
-      const table = context[type]!;
-      if (
-        Object.hasOwn(table, name) &&
-        table[name]?.$type !== undefined &&
-        table[name].$type !== struct?.$type
-      ) {
+      const existing = getContextEntry(context, type, name);
+      if (existing?.$type !== undefined && existing.$type !== struct?.$type) {
         continue;
       }
-      table[name] = struct;
+      setContextEntry(context, type, name, struct);
     }
   }
 
