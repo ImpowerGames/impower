@@ -45,7 +45,7 @@ await check("arguments: a project run needs a line and a word, the file is a pro
   assert.equal(parseDiagnosticsArgs(["--line", "3", "--word", "x"], "vscode").file, "main.sd");
   assert.throws(() => parseDiagnosticsArgs(["--project", "a", "--fixture"], "web"), /exclusive/);
   assert.throws(() => parseDiagnosticsArgs(["--fixture", "--samples", "0"], "web"), /--samples must be an integer of at least 1/);
-  for (const bad of ["../main.sd", "/main.sd", "C:/x/main.sd", "Scripts//ui.sd", "Scripts/./ui.sd"]) assert.throws(() => projectFile(bad), /a path inside the project/, bad);
+  for (const bad of ["../main.sd", "/main.sd", "C:/x/main.sd", "Scripts//ui.sd", "Scripts/./ui.sd", "."]) assert.throws(() => projectFile(bad), /a path inside the project/, bad);
   assert.equal(projectFile("./Scripts/ui.sd"), "Scripts/ui.sd");
 });
 
@@ -104,6 +104,9 @@ await check("a sample fails without keys, without an edit, on the wrong file, or
   assert.match(attributeDiagnosticsSample({ keys: [], server: [], file: "main.sd" }).failure, /no keydown/);
   assert.match(attributeDiagnosticsSample({ keys: [key(1)], server: [], file: "main.sd" }).failure, /no textDocument\/didChange/);
   assert.match(attributeDiagnosticsSample({ keys: [key(1)], server: [change(2, 3, "file://local/main.sd")], file: "Scripts/ui.sd" }).failure, /reached file:\/\/local\/main.sd, not Scripts\/ui.sd/);
+  const early = attributeDiagnosticsSample({ keys: [key(900), key(1000)], server: [change(905, 2), compile(940, 2), publish(940, 2)], file: "Scripts/ui.sd" });
+  assert.match(early.failure, /came 95 ms before the last key, so the last key's change never reached it/);
+  assert.equal(early.firstMs, undefined);
   const noCompile = attributeDiagnosticsSample({ keys: [key(1)], server: [change(2, 3), publish(30, 3)], file: "Scripts/ui.sd" });
   assert.match(noCompile.failure, /no project compile of file:\/\/local\/Scripts\/ui.sd version 3/);
   assert.equal(noCompile.firstMs, 29);
@@ -115,7 +118,7 @@ await check("the clock check reports the coarsest step and how far the server's 
   assert.equal(clockCheck({ now: 100, step: 0.1 }, { now: 96, step: 0.1 }, { now: 110, step: 0.1 }).skewMs, 4);
 });
 
-await check("the server hook records what the language server sends and receives, stamped on its own clock, and installs once", () => {
+await check("the server hook records what the language server sends and receives on its own clock, a received message at its event's creation rather than after earlier listeners ran, and installs once", () => {
   const posted = [];
   const listeners = [];
   let now = 5;
@@ -126,7 +129,8 @@ await check("the server hook records what the language server sends and receives
   });
   vm.runInContext(`(${installServerHook})()`, context);
   assert.equal(vm.runInContext(`(${installServerHook})().installed`, context), false);
-  listeners.find(([type]) => type === "message")[1]({ data: { jsonrpc: "2.0", method: "textDocument/didChange", params: { textDocument: { uri: URI, version: 7 } } } });
+  now = 31;
+  listeners.find(([type]) => type === "message")[1]({ timeStamp: 5, data: { jsonrpc: "2.0", method: "textDocument/didChange", params: { textDocument: { uri: URI, version: 7 } } } });
   now = 40;
   vm.runInContext(`postMessage({ jsonrpc: "2.0", method: "compiler/didCompile", params: { program: { scripts: { "${URI}": 7 } } } })`, context);
   vm.runInContext(`postMessage({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: "${URI}", version: 7, diagnostics: [{}, {}] } })`, context);
@@ -146,9 +150,11 @@ await check("the sample loop types each option over the word, restores it, and s
   let text = line;
   let selection = null;
   let version = 1;
-  let server = [];
-  let keys = [];
   let clock = 0;
+  const server = [];
+  const keys = [];
+  globalThis.__diagnosticTiming = server;
+  globalThis.window = { __diagnosticKeys: keys };
   const adapter = {
     readLine: async () => text,
     selectToken: async (start, length) => {
@@ -162,13 +168,8 @@ await check("the sample loop types each option over the word, restores it, and s
       version++;
       server.push(change(clock + 5, version), compile(clock + 200, version), publish(clock + 200, version));
     },
-    evaluatePage: async (fn) => (fn === timing.takePageKeys ? keys.splice(0) : null),
-    evaluateServer: async (fn) => {
-      if (fn === timing.takeServerEvents) return server.splice(0);
-      if (fn === timing.serverQuietFor) return { quietMs: null };
-      if (fn === projectCompiledInServer) return server.some((e) => e.method === "compiler/didCompile");
-      throw new Error("unexpected server call");
-    },
+    evaluatePage: async (fn) => fn(),
+    evaluateServer: async (fn) => fn(),
   };
   const report = { samples: [] };
   await runDiagnosticSamples({ file: "Scripts/ui.sd", line: 303, word: "100%", options: ["90%", "80%"], warmup: 1, samples: 2, settle: 0, timeout: 1000 }, adapter, report);
@@ -182,6 +183,56 @@ await check("the sample loop types each option over the word, restores it, and s
   await runDiagnosticSamples({ file: "Scripts/ui.sd", line: 303, word: "100%", options: ["90%"], warmup: 0, samples: 3, settle: 0, timeout: 1000 }, drifting, broken);
   assert.equal(broken.samples.length, 1);
   assert.match(broken.samples[0].failure, /line 303 reads "  height = 90% " after typing "90%"/);
+  delete globalThis.__diagnosticTiming;
+  delete globalThis.window;
+});
+
+await check("a sample waits for the last key's change even when an earlier key's compile has already finished", async () => {
+  const line = "  height = 100%";
+  let text = line;
+  let selection = null;
+  const server = [];
+  const keys = [];
+  globalThis.__diagnosticTiming = server;
+  globalThis.window = { __diagnosticKeys: keys };
+  const timers = [];
+  const adapter = {
+    readLine: async () => text,
+    selectToken: async (start, length) => {
+      selection = { start, length };
+    },
+    dismiss: async () => {},
+    type: async (typed) => {
+      text = text.slice(0, selection.start) + typed + text.slice(selection.start + selection.length);
+      if (typed !== "90%") return;
+      keys.push(key(1000), key(1010));
+      server.push(change(1005, 2), compile(1006, 2), publish(1006, 2));
+      timers.push(setTimeout(() => server.push(change(1060, 3)), 100));
+      timers.push(setTimeout(() => server.push(compile(1400, 3), publish(1400, 3)), 400));
+    },
+    evaluatePage: async (fn) => fn(),
+    evaluateServer: async (fn) => fn(),
+  };
+  const report = { samples: [] };
+  try {
+    await runDiagnosticSamples({ file: "Scripts/ui.sd", line: 303, word: "100%", options: ["90%"], warmup: 0, samples: 1, settle: 0, timeout: 5000 }, adapter, report);
+  } finally {
+    timers.forEach(clearTimeout);
+    delete globalThis.__diagnosticTiming;
+    delete globalThis.window;
+  }
+  const [sample] = report.samples;
+  assert.equal(sample.failure, undefined, sample.failure);
+  assert.equal(sample.version, 3);
+  assert.equal(sample.deliveryMs, 50);
+  assert.equal(sample.projectMs, 390);
+  assert.equal(sample.earlierCompiles, 1);
+});
+
+await check("a line the editor does not have stops the run with the file and line, not a TypeError", async () => {
+  const adapter = { readLine: async () => null, evaluatePage: async () => null, evaluateServer: async () => null };
+  await assert.rejects(runDiagnosticSamples({ file: "main.sd", line: 9999, word: "x", options: ["y"], warmup: 0, samples: 1, settle: 0, timeout: 10 }, adapter, { samples: [] }), /main\.sd has no line 9999 in the editor/);
+  assert.equal(tokenAt(null, "x"), null);
 });
 
 if (failures) {

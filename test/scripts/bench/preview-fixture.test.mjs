@@ -592,7 +592,7 @@ await check("language server benchmark arguments take a project or the fixture, 
   assert.throws(() => parse(["--fixture", "--file", "scripts/start.sd"]), /--fixture --file needs --line <N> and --word <text>/);
   assert.throws(() => parse(["--fixture", "--project", "rb"]), /exclusive/);
   assert.throws(() => parse([]), /--project <dir> or --fixture/);
-  for (const bad of ["../x.sd", "/x.sd", "C:/x.sd", "a//b.sd"]) assert.throws(() => parse(["--fixture", "--file", bad, "--line", "1", "--word", "x"]), /a path inside the project/, bad);
+  for (const bad of ["../x.sd", "/x.sd", "C:/x.sd", "a//b.sd", "a/./b.sd", "."]) assert.throws(() => parse(["--fixture", "--file", bad, "--line", "1", "--word", "x"]), /a path inside the project/, bad);
 });
 
 await check("compiler-profile arguments parse defaults, overrides and reject unknown flags", () => {

@@ -138,6 +138,7 @@ export function replacementCycle(token, options) {
 }
 
 export function tokenAt(lineText, word) {
+  if (typeof lineText !== "string") return null;
   const at = lineText.indexOf(word);
   if (at < 0) return null;
   let start = at;
@@ -171,7 +172,7 @@ export function installServerHook() {
     record("out", message, clock());
     return post.call(this, message, ...rest);
   };
-  scope.addEventListener("message", (event) => record("in", event.data, clock()));
+  scope.addEventListener("message", (event) => record("in", event.data, typeof event.timeStamp === "number" && event.timeStamp > 0 ? performance.timeOrigin + event.timeStamp : clock()));
   return { installed: true };
 }
 
@@ -231,6 +232,8 @@ export function classifyServerEvents(events, uri) {
   });
 }
 
+export const CLOCK_SLACK_MS = 1;
+
 export function attributeDiagnosticsSample({ keys, server, file }) {
   if (!keys?.length) return { failure: "no keydown was recorded in the page" };
   const key = keys.at(-1);
@@ -242,6 +245,7 @@ export function attributeDiagnosticsSample({ keys, server, file }) {
   if (!sameFile(uri, file)) return { ...base, failure: `the edit reached ${uri}, not ${file}` };
   if (changes.some((c) => c.uri !== uri)) return { ...base, failure: `the keys changed more than one document: ${[...new Set(changes.map((c) => c.uri))].join(", ")}` };
   if (version == null) return { ...base, failure: "the last textDocument/didChange carried no version" };
+  if (change.t < key.t - CLOCK_SLACK_MS) return { ...base, failure: `the last change the server received came ${ms(key.t - change.t)} ms before the last key, so the last key's change never reached it` };
   const classified = classifyServerEvents(server, uri);
   const compiles = classified.filter((e) => e.method === "compiler/didCompile");
   const compiled = compiles.find((e) => (e.scripts?.[uri] ?? -1) >= version);
@@ -298,7 +302,7 @@ export function verdict(summary) {
 
 export const HOW_TAKEN = [
   "The clock starts at the keydown of the last key a sample types, read in the page as performance.timeOrigin + event.timeStamp.",
-  "The language server's events are read in its own worker: its postMessage is wrapped and a message listener added, and each event is stamped performance.timeOrigin + performance.now() there.",
+  "The language server's events are read in its own worker: its postMessage is wrapped and a message listener added; a sent message is stamped performance.timeOrigin + performance.now() as it is posted, and a received one performance.timeOrigin + event.timeStamp, before the server's own listener handles it.",
   "first: the first textDocument/publishDiagnostics for the edited file carrying the edit's version or later, leaving out one that a compile of an older version sent.",
   "project: the publishDiagnostics that follows the compiler/didCompile whose program holds the edit's version; when the server sends none because the file's diagnostics and version are unchanged, the didCompile itself.",
   "delivery: from the key to the language server receiving the edit's textDocument/didChange.",
@@ -345,9 +349,30 @@ export async function readClock(adapter) {
   return clockCheck(before, server, after);
 }
 
+export const latestChangeInServer = () => {
+  const log = globalThis.__diagnosticTiming ?? [];
+  for (let i = log.length - 1; i >= 0; i--) if (log[i].method === "textDocument/didChange") return `${log[i].uri} ${log[i].version}`;
+  return null;
+};
+
+export const EDIT_HOLD_FLOOR_MS = 250;
+
+export async function waitEditCompiled(adapter, settleMs, timeout) {
+  const until = Date.now() + timeout;
+  const hold = Math.max(settleMs, EDIT_HOLD_FLOOR_MS);
+  for (;;) {
+    const left = until - Date.now();
+    if (left <= 0 || !(await waitFor(() => adapter.evaluateServer(projectCompiledInServer), left))) return false;
+    const seen = await adapter.evaluateServer(latestChangeInServer);
+    await sleep(hold);
+    if ((await adapter.evaluateServer(latestChangeInServer)) === seen && (await adapter.evaluateServer(projectCompiledInServer))) return true;
+  }
+}
+
 export async function runDiagnosticSamples(options, adapter, report) {
   const lineText = await adapter.readLine();
   report.lineText = lineText;
+  if (lineText == null) throw new Error(`${options.file} has no line ${options.line} in the editor`);
   const around = tokenAt(lineText, options.word);
   if (!around) throw new Error(`"${options.word}" is not on line ${options.line} of ${options.file}: ${JSON.stringify(lineText)}`);
   const cycle = replacementCycle(around.token, options.options);
@@ -366,8 +391,7 @@ export async function runDiagnosticSamples(options, adapter, report) {
       await adapter.evaluatePage(takePageKeys);
       await adapter.type(option);
       current = option;
-      const compiled = await waitFor(() => adapter.evaluateServer(projectCompiledInServer), options.timeout);
-      await sleep(options.settle);
+      const compiled = await waitEditCompiled(adapter, options.settle, options.timeout);
       const server = await adapter.evaluateServer(takeServerEvents);
       const keys = await adapter.evaluatePage(takePageKeys);
       const sample = { index: i + 1, warmup: i < options.warmup, option, ...attributeDiagnosticsSample({ keys, server, file: options.file }), events: { keys, server } };
@@ -389,7 +413,7 @@ export async function runDiagnosticSamples(options, adapter, report) {
         await adapter.selectToken(around.start, current.length);
         await adapter.type(around.token);
         await adapter.dismiss();
-        await waitFor(() => adapter.evaluateServer(projectCompiledInServer), options.timeout);
+        await waitEditCompiled(adapter, options.settle, options.timeout);
       }
       report.restored = await adapter.readLine();
       report.restoredMatches = report.restored === lineText;

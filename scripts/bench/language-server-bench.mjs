@@ -11,7 +11,7 @@ import { writePreviewFixture } from "./preview-fixture.mjs";
 
 export function projectFile(file) {
   const rel = file.split("\\").join("/").replace(/^\.\//, "");
-  if (!rel || rel.startsWith("/") || /^[A-Za-z]:/.test(rel) || rel.split("/").some((part) => part === ".." || part === "")) {
+  if (!rel || rel.startsWith("/") || /^[A-Za-z]:/.test(rel) || rel.split("/").some((part) => part === ".." || part === "" || part === ".")) {
     throw new Error(`--file is a path inside the project, such as Scripts/ui.sd: ${JSON.stringify(file)}`);
   }
   return rel;
