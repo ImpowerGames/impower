@@ -13,6 +13,12 @@ export const isRootDefine = (obj: ParsedObject): obj is VariableAssignment =>
   !obj.structDefinition &&
   !obj.identifier?.name?.startsWith("$");
 
+export const isBlockDefine = (obj: ParsedObject): obj is VariableAssignment =>
+  obj instanceof VariableAssignment &&
+  obj.isDefineDeclaration &&
+  !obj.structDefinition &&
+  !!obj.identifier?.name?.startsWith("$");
+
 export const scopedDefineKey = (
   obj: VariableAssignment,
   typeNames: ReadonlySet<string>,
@@ -61,7 +67,7 @@ export function scopeDefineInstances(
       if (classifyDefine(obj, typeNames)) {
         renamed?.push(obj);
       }
-    } else if (isRootDefine(obj) && !(skip && skip.has(obj))) {
+    } else if ((isRootDefine(obj) || isBlockDefine(obj)) && !(skip && skip.has(obj))) {
       collect?.add(obj);
     }
     const content = obj.content;

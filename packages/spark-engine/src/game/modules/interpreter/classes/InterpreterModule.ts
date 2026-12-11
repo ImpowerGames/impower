@@ -43,6 +43,7 @@ import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import { pictureLineEnd, screenLineEnd, withTiming, type AnimationContext } from "../../ui/utils/lineAnimations";
+import { presenceLooks, type PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -698,9 +699,14 @@ export class InterpreterModule extends Module<
     if (read(tables[0], "continues") !== true) {
       delete this._state.box;
     }
+    const showsText = (table: Value): boolean => {
+      const text = read(table, "text");
+      return typeof text === "string" && /\S/.test(this.plainText(text));
+    };
     const routed = tables.find((table) => {
       const target = read(table, "target");
-      return typeof target === "string" && target;
+      if (typeof target !== "string" || !target) return false;
+      return read(table, "routes_if_shown") !== true || showsText(table);
     });
     const groupOf = (table: Value | undefined): string | undefined => {
       const group = read(table, "group");
@@ -941,7 +947,20 @@ export class InterpreterModule extends Module<
       { ...(line?.using ? { using: line.using } : {}), after: line?.after, over: line?.over, ease: line?.ease },
       ...entries.map((entry) => ({ with: entry.name, ...withTiming(entry) })),
     ];
-    return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses);
+    const sparkle = this._game.program?.sparkle;
+    const styles = (this.context as unknown as AnimationContext | undefined)?.style;
+    const navigates = chunk.control === LayoutVerb.navigate;
+    const names = (direction: "enter" | "exit") =>
+      navigates ? (direction === "exit" ? [chunk.target ?? ""] : (chunk.assets ?? [])) : [chunk.target ?? ""];
+    return screenLineEnd(this.context as unknown as AnimationContext, chunk.control ?? "", clauses, (direction) =>
+      names(direction).reduce<PresenceLooks>(
+        (looks, layout) => {
+          const own = presenceLooks(sparkle, styles, { layout });
+          return { show: looks.show || own.show, hide: looks.hide || own.hide, layout: looks.layout || own.layout };
+        },
+        { show: false, hide: false, layout: false },
+      ),
+    );
   }
 
   protected pictureHold(chunk: Chunk, over: number | undefined): number {

@@ -569,6 +569,7 @@ export class Coordinator<G extends Game> {
         }
       },
       finish: () => {
+        game.module.ui.streams.typed();
         for (const p of presenters) {
           p.finish();
         }

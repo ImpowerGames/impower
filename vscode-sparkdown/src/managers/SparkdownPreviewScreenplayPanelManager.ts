@@ -15,6 +15,7 @@ import { getEditor } from "../utils/getEditor";
 import { getNonce } from "../utils/getNonce";
 import { getServerRange } from "../utils/getServerRange";
 import { getSparkdownPreviewConfig } from "../utils/getSparkdownPreviewConfig";
+import { setEditorSelections } from "../utils/authorSelection";
 import { getUri } from "../utils/getUri";
 import { getWebviewUri } from "../utils/getWebviewUri";
 
@@ -162,7 +163,7 @@ export class SparkdownPreviewScreenplayPanelManager {
                 false,
               );
             }
-            editor.selection = new vscode.Selection(range.start, range.end);
+            setEditorSelections(editor, [new vscode.Selection(range.start, range.end)]);
             editor.revealRange(
               range,
               vscode.TextEditorRevealType.InCenterIfOutsideViewport,

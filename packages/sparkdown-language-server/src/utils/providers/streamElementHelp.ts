@@ -32,6 +32,11 @@ export const TEMPLATE_ELEMENT = "template";
 export const TEMPLATE_ELEMENT_DESCRIPTION =
   "The pattern a `stream` or a `cast` copies for each entry, written directly inside it. In a stream, a template takes lines of every kind it carries as a class, as in `template.dialogue.bubble { text }`, and of every kind named by an element inside it, as in `template.bubble { framed { dialogue { text } } }`. `#variant=` and `#speaker=` limit it, and a line uses the template that matches both, then one that matches its `#variant`, then its `#speaker`, then one with neither. In a cast, a template with `#speaker=mia` makes Mia's entry and one without `#speaker` makes every other character's. Outside a stream or a cast, a template is ignored.";
 
+export const AVATAR_ELEMENT = "avatar";
+
+export const AVATAR_ELEMENT_DESCRIPTION =
+  "In a stream's `template`, shows the picture the entry's speaker names with `avatar` in their `define … as character`, such as `template.dialogue.bubble { avatar { image }; text }`. An entry whose speaker has no `avatar`, or a line with no speaker, leaves it empty.";
+
 export const STREAM_BLOCK_DESCRIPTION = [
   "`stream NAME { … }` sets the streams in the layout of that name.",
   "",
@@ -79,6 +84,10 @@ export const STREAM_ENTRY_STATE_DOCS: Readonly<Record<string, string>> = {
   latest: "`@latest` is true on the newest entry of a stream, and on the entry of whoever is speaking now in a cast.",
   carried:
     "`@carried` is true on a stream entry that was kept through a clear, by the stream's `carry` setting. It is no longer `@latest` once a newer entry arrives.",
+  speaker_repeated:
+    "`@speaker_repeated` is true on a stream entry whose line has the same speaker as the entry just before it. An entry after a line with no speaker, or the first entry, is never `@speaker_repeated`.",
+  typing:
+    "`@typing` is true on a stream entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line.",
 };
 
 const TEMPLATED_ELEMENTS: ReadonlyMap<string, string> = new Map([
@@ -89,6 +98,7 @@ const TEMPLATED_ELEMENTS: ReadonlyMap<string, string> = new Map([
 const DESCRIBED_ELEMENTS: ReadonlyMap<string, string> = new Map([
   ...TEMPLATED_ELEMENTS,
   [TEMPLATE_ELEMENT, TEMPLATE_ELEMENT_DESCRIPTION],
+  [AVATAR_ELEMENT, AVATAR_ELEMENT_DESCRIPTION],
 ]);
 
 const TEMPLATE_PLACEHOLDERS: Readonly<Record<string, string>> = {
@@ -120,15 +130,24 @@ export const templateElementCompletion = (owner: string): CompletionItem => ({
 
 const LAYOUT_BODIES = new Set<string>(["LuauLayout", "LuauComponent"]);
 
-export const templatedElementCompletions = (): CompletionItem[] =>
-  [...TEMPLATED_ELEMENTS].map(([label, value]) => ({
+export const templatedElementCompletions = (): CompletionItem[] => [
+  ...[...TEMPLATED_ELEMENTS].map(([label, value]) => ({
     label,
     insertText: `${label} {\n\t$0\n}`,
     insertTextFormat: InsertTextFormat.Snippet,
     kind: CompletionItemKind.Keyword,
     labelDetails: { description: "element" },
     documentation: { kind: MarkupKind.Markdown, value },
-  }));
+  })),
+  {
+    label: AVATAR_ELEMENT,
+    insertText: `${AVATAR_ELEMENT} {\n\timage\n}`,
+    insertTextFormat: InsertTextFormat.Snippet,
+    kind: CompletionItemKind.Keyword,
+    labelDetails: { description: "speaker's picture" },
+    documentation: { kind: MarkupKind.Markdown, value: AVATAR_ELEMENT_DESCRIPTION },
+  },
+];
 
 export const getTemplatedElementHover = (
   document: SparkdownDocument,
