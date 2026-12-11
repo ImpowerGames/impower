@@ -55,6 +55,23 @@ describe("which caret moves retarget the preview", () => {
     expect(isAuthorSelectionChange(change(target, 3, 8, 2))).toBe(true);
   });
 
+  it("gives every preview listener the same answer for one selection change", () => {
+    const target = editor();
+    setEditorSelections(target as any, [selection(8, 2) as any]);
+    const placed = change(target, 3, 8, 2);
+    expect(isAuthorSelectionChange(placed)).toBe(false);
+    expect(isAuthorSelectionChange(placed)).toBe(false);
+    const jump = change(target, 3, 8, 2);
+    expect(isAuthorSelectionChange(jump)).toBe(true);
+    expect(isAuthorSelectionChange(jump)).toBe(true);
+  });
+
+  it("records nothing when the extension places the caret where it already is", () => {
+    const target = { selections: [selection(8, 2)] as unknown[] };
+    setEditorSelections(target as any, [selection(8, 2) as any]);
+    expect(isAuthorSelectionChange(change(target, 3, 8, 2))).toBe(true);
+  });
+
   it("follows a command move that lands elsewhere than the extension's pending placement", () => {
     const target = editor();
     setEditorSelections(target as any, [selection(8, 2) as any]);
