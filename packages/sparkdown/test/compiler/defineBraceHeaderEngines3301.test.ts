@@ -1,4 +1,6 @@
+import vm from "node:vm";
 import { describe, expect, test } from "vitest";
+import grammar from "../../language/sparkdown.language-grammar.json";
 import { parseSource } from "./grammarSnapshot";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 
@@ -51,5 +53,38 @@ describe("a brace header with text it cannot read still opens its body at the `{
     parseSource(source).iterate({ enter: (node) => void names.push(node.name) });
     expect(names).toContain("LuauDefineBody");
     expect(names).not.toContain("LuauTable");
+  });
+});
+
+describe("a define header's strings are read without backtracking", () => {
+  test.each([
+    `define ${'"a" '.repeat(12)}with`,
+    `define character.hero as ${'"a" '.repeat(12)}"unclosed with`,
+    `define ${'"'.repeat(30)} with`,
+  ])("%j", (line) => {
+    const matched = vm.runInNewContext(
+      'new RegExp(begin, "muy").exec(line)?.[0]',
+      { begin: grammar.repository.LuauDefine.begin, line },
+      { timeout: 1000 },
+    );
+    expect(typeof matched).toBe("string");
+  });
+
+  test("a closed string before an unclosed block comment leaves the comment its later lines", () => {
+    const source = 'define character.hero as "foo" --[[unclosed\ndefine character.bob {\n  name = "Bob"\n}\n]]\n';
+    const defines: number[] = [];
+    parseSource(source).iterate({ enter: (node) => void (node.name === "LuauDefine" && defines.push(node.from)) });
+    expect(defines).toEqual([0]);
+  });
+});
+
+describe("a closer in a brace header's unread text is read whole", () => {
+  test.each(["as end", "end", "as else", "as elseif", "as until"])("`define character.hero %s {`", async (text) => {
+    const source = `define character.hero ${text} {\n  name = "Hero"\n}\n`;
+    const skipped: string[] = [];
+    parseSource(source).iterate({ enter: (node) => void (node.type.isError && skipped.push(source.slice(node.from, node.to))) });
+    expect(skipped).toEqual([]);
+    const { divergences } = await compareEnginesFull(source);
+    expect(divergences, formatDivergences(source, divergences)).toEqual([]);
   });
 });

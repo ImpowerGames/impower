@@ -839,11 +839,11 @@ variables:
   # and which `LUAU_DEFINE_NAMELESS_WITH_HEADER` leaves to the define's
   # content when its header has no name.
   LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--|{{LUAU_LONG_BRACKET_OPEN}}|{{LUAU_DEFINE_WITH_WORD}})
-  LUAU_DEFINE_UNREAD_OPEN_QUOTE: (?:["'`]{{LUAU_DEFINE_UNREAD_NOT_WITH_CHAR}}*)
-  # lookaround: a string that does not close on the header line runs to the
-  # line's end but not past the word `with`; the rival is a `with` header's
-  # body, as for `LUAU_DEFINE_UNREAD_HEADER_GUARD`.
-  LUAU_DEFINE_UNREAD_NOT_WITH_CHAR: (?:(?!{{LUAU_DEFINE_WITH_WORD}})[^\r\n])
+  # lookaround: a string that does not close on the header line is the
+  # rest of that line; its text cannot hold its own closing quote, so a
+  # closed string is only ever `LUAU_DEFINE_HEADER_STRING`'s. The rival is
+  # that closed string, which the header text passes over whole.
+  LUAU_DEFINE_UNREAD_OPEN_QUOTE: (?:(?:"{{LUAU_DOUBLE_QUOTED_STRING_TEXT}}|'{{LUAU_SINGLE_QUOTED_STRING_TEXT}}|`{{LUAU_BACKTICK_STRING_TEXT}})\\?(?={{LUAU_LINE_END}}))
   # lookaround: the begin takes unread text that a `{`, a line comment or
   # the line's end follows (`LUAU_DEFINE_UNREAD_HEADER_END`). Either group
   # that holds it, once matched, turns the define's end to the brace form's
@@ -1522,7 +1522,7 @@ repository:
       1:
         patterns:
           - { include: "#ExtraWhitespace" }
-          - { include: "#LuauComment" }
+          - { include: "#LuauStrayCloser" }
           - { include: "#LuauUnreadToken" }
 
   LuauDefineNameAndInheritance:
