@@ -3,7 +3,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { findChildByName } from "./findChildByName";
 import { nodeNameSet } from "./nodeNameSet";
 
-export const DEFINE_MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
+const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 
 export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set([
   "style",

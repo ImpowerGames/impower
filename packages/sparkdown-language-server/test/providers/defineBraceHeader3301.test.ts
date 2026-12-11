@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { getFoldingRanges } from "../../src/utils/providers/getFoldingRanges";
 import { getReferences } from "../../src/utils/providers/getReferences";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
+import { getSymbol } from "../../src/utils/providers/getSymbol";
 import { formatSource } from "../formatter/formatSource";
 import { complete } from "./completionHarness";
 
@@ -113,6 +114,38 @@ describe("folding a brace define", () => {
       documents.tree(URI),
     ).map((range) => [range.startLine, range.endLine]);
     expect(folds).toEqual(expect.arrayContaining([[0, 4], [1, 3]]));
+  });
+});
+
+describe("a brace define inside a block", () => {
+  test("folds from its header to its `}`", () => {
+    const source = [
+      "scene start",
+      "  if true then",
+      "    define character.other {",
+      '      name = "Other"',
+      "    }",
+      "  end",
+      "end",
+      "",
+    ].join("\n");
+    const { documents } = workspaceOf(source);
+    const folds = getFoldingRanges(documents.get(URI), documents.annotations(URI), undefined, documents.tree(URI)).map(
+      (range) => [range.startLine, range.endLine],
+    );
+    expect(folds).toEqual(expect.arrayContaining([[2, 4]]));
+  });
+});
+
+describe("a character's name in a brace define", () => {
+  const source = ["define character.hero {", '  name = "Hero"', "  sub {", '    name = "Inner"', "  }", "}", ""].join("\n");
+
+  test("is renamed from the define's own `name`, not from a block's", () => {
+    const { documents } = workspaceOf(source);
+    const own = getSymbol(documents.get(URI), documents.tree(URI), posAt(source, "Hero"));
+    const nested = getSymbol(documents.get(URI), documents.tree(URI), posAt(source, "Inner"));
+    expect(own.canRename).toBe(true);
+    expect(nested.canRename).not.toBe(true);
   });
 });
 

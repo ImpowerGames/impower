@@ -65,7 +65,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineHeader, defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -89,7 +89,8 @@ import { isDefineMethodCall } from "../../utils/defineMethodCall";
 import { getFunctionBodyContent } from "../utils/getFunctionBodyContent";
 import { lowerArguments } from "../utils/lowerArguments";
 import { validateAssignmentValue } from "../utils/validateAssignmentValue";
-import { isTrivia, validateDefineStructure } from "../utils/validateDefineStructure";
+import { isTrivia, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
+import { blockIsClosed, blockOpenBrace } from "../utils/structBodyEntries";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { KEYFRAMES_KEY } from "./lowerStructBodyTyped";
 import { functionBindings } from "../utils/functionBindings";
@@ -416,7 +417,8 @@ export function lowerLuauDefine(
 ): CompiledBlock {
   const structureErrors = validateDefineStructure(nodeRef.node, ctx);
   ctx.diagnostics?.push(...structureErrors);
-  const nameNode = getDescendent("LuauDefineName", nodeRef.node);
+  const header = defineHeader(nodeRef.node);
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
 
   const headerLine = ctx.lineNumber(nodeRef.node.from);
   const body = defineBody(nodeRef.node);
@@ -425,13 +427,16 @@ export function lowerLuauDefine(
   let firstMember = body ? null : (memberContent?.firstChild ?? null);
   while (firstMember && isBlockTrivia(firstMember)) firstMember = firstMember.nextSibling;
   const content = firstMember?.name === "LuauTable" ? null : memberContent;
-  if (body && content) reportUnseparatedMembers(content, ctx);
   const properties: DefineProperty[] = [];
   const methodNodes: { name: string; node: SyntaxNode }[] = [];
   if (content) {
     let child = content.firstChild;
+    let openLine: number | null = null;
     while (child) {
-      if (child.name === "LuauPropertyDefinition") {
+      if (BLOCK_SEPARATORS.has(child.name)) {
+        openLine = null;
+      } else if (child.name === "LuauPropertyDefinition") {
+        if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
         const readEnd = inBody(child) ? reportDefineProperty(child, ctx, structureErrors) : null;
         const prop = nameNode ? readPropertyDefinition(child, ctx, readEnd !== null) : null;
         if (prop) properties.push(prop);
@@ -439,7 +444,13 @@ export function lowerLuauDefine(
         if (end !== null) {
           while (child.nextSibling && child.nextSibling.from < end) child = child.nextSibling;
         }
-      } else if (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))) {
+        openLine = ctx.lineNumber(Math.max(end ?? child.to, child.to));
+        child = child.nextSibling;
+        continue;
+      } else if (!isBlockTrivia(child)) {
+        openLine = null;
+      }
+      if (isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))) {
         if (inBody(child)) child = reportDefineStatement(child, ctx, structureErrors, true);
       } else if (child.name === "LuauMethodDefinition") {
         const methodNameNode = getDescendent("LuauFunctionName", child);
@@ -873,37 +884,26 @@ const BLOCK_SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSepara
 const isBlockTrivia = isTrivia;
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
+const UNCLOSED_BLOCK =
+  "This block is missing its closing `}`. Without it, every line up to the next `}`, the define's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
 function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({
     message: UNSEPARATED_FIELDS,
     severity: ErrorType.Error,
-    source: {
-      fileName: null,
-      filePath: ctx.filePath ?? null,
-      startLineNumber: ctx.lineNumber(at.from) + 1,
-      endLineNumber: ctx.lineNumber(at.to) + 1,
-      startCharacterNumber: ctx.characterNumber(at.from) + 1,
-      endCharacterNumber: ctx.characterNumber(at.to) + 1,
-    },
+    source: makeSource(at.from, at.to, ctx),
   });
 }
 
-function reportUnseparatedMembers(content: SyntaxNode, ctx: LowerContext): void {
-  let openLine: number | null = null;
-  for (let child = content.firstChild; child; child = child.nextSibling) {
-    if (BLOCK_SEPARATORS.has(child.name)) {
-      openLine = null;
-    } else if (child.name === "LuauPropertyDefinition") {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      openLine = ctx.lineNumber(child.to);
-    } else if (!isBlockTrivia(child)) {
-      openLine = null;
-    }
-  }
-}
-
 function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpression {
+  if (!blockIsClosed(block)) {
+    const open = blockOpenBrace(block);
+    ctx.diagnostics?.push({
+      message: UNCLOSED_BLOCK,
+      severity: ErrorType.Error,
+      source: makeSource(open?.from ?? block.from, open?.to ?? block.from + 1, ctx),
+    });
+  }
   const content = findChildByName(block, "LuauDefineBlock_content");
   const entries: ObjectExpressionEntry[] = [];
   let index = 1;
@@ -945,7 +945,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       startEntry(child);
       const candidates: SyntaxNode[] = [];
       for (let next: SyntaxNode | null = child; next; next = next.nextSibling) {
-        if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition") break;
+        if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") break;
         candidates.push(next);
       }
       const reading = readExpressionAst(candidates, ctx);

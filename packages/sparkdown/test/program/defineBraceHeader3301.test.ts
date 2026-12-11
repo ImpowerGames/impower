@@ -4,7 +4,7 @@ import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
-import { defineNodeAt, definitionFieldSources } from "../../src/compiler/utils/definitionFieldSources";
+import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "../../src/compiler/utils/definitionFieldSources";
 import { compileScript, MAIN_URI } from "./programHarness";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
@@ -136,6 +136,15 @@ describe("block and table fields build the same table", () => {
     expect(block.code).toEqual(table.code);
   });
 
+  it.each([
+    [["    1", "    2"], "{ 1, 2 }"],
+    [["    1", "    -2"], "{ 1, -2 }"],
+    [['    "a"', "    (1 + 2)"], '{ "a", (1 + 2) }'],
+  ])("positional values one per line in a block are one entry each: %j", (lines, table) => {
+    const block = timing("  values {", ...lines, "  }");
+    expect(block.code).toEqual(timing(`  values = ${table}`).code);
+  });
+
   it("a call at the end of a block spreads its values as it does at the end of a table", () => {
     const block = timing('  values { 1, string.byte("ab", 1, 2) }');
     const table = timing('  values = { 1, string.byte("ab", 1, 2) }');
@@ -151,9 +160,22 @@ describe("a brace define's members end where its body does", () => {
     expect(brace.code).toEqual(withForm.code);
   });
 
-  it("a block left open in a `with` body leaves the define its `end`", () => {
+  it("a block left open in a `with` body reports its missing `}` and leaves the define its `end`", () => {
     const { errors } = compiled("define soft as shadow with", "  timing {", "    delay = 0", "end");
-    expect(errors.map((e) => e.message).filter((m) => m.includes("end"))).toEqual([]);
+    expect(errors.map((e) => [e.line, e.message.split(".")[0]])).toEqual([[1, "This block is missing its closing `}`"]]);
+  });
+
+  it("a call statement before the body's `}` on its line leaves the `}` to the body", () => {
+    const { program, errors } = compiled("define Lamp {", '  print("hi") }', "define character.bob {", '  name = "Bob"', "}");
+    expect(errors).toEqual([]);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it("a define with no name ends at its body's `}`, before the next define", () => {
+    const { program } = compileScript(["define {", '  name = "Hero"', "}", "define character.bob {", '  name = "Bob"', "}", SCENE].join("\n"));
+    const errors = diagnosticsOf(program).filter((d) => d.severity === 1);
+    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, "This define has no name"]]);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
   it("a brace define left open inside a block leaves the block its `end`", () => {
@@ -174,6 +196,23 @@ describe("a block's field sources", () => {
     const sources = definitionFieldSources(document, defineNodeAt(registry.tree(MAIN_URI)!, document, 0)!);
     return Object.fromEntries(Object.entries(sources).map(([path, { kind, value }]) => [path, { kind, value }]));
   };
+
+  it.each([
+    ["the first field", "volume", "define synth.lead { pitch = 1 }\n"],
+    ["the last field", "pitch", "define synth.lead { volume = 0.5 }\n"],
+  ])("resetting %s of a one-line body keeps its separators valid", (_label, field, expected) => {
+    const text = "define synth.lead { volume = 0.5, pitch = 1 }\n";
+    const registry = new SparkdownDocumentRegistry(["semantics"]);
+    registry.set({ textDocument: { uri: MAIN_URI, text, version: 1, languageId: "sparkdown" } });
+    const document = registry.get(MAIN_URI)!;
+    const result = planDefinitionEdits(document, defineNodeAt(registry.tree(MAIN_URI)!, document, 0)!, [{ kind: "reset", path: [field] }], "synth");
+    if ("refused" in result) throw new Error(result.refused);
+    let out = text;
+    for (const { range, newText } of [...result.edits].sort((a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start))) {
+      out = out.slice(0, document.offsetAt(range.start)) + newText + out.slice(document.offsetAt(range.end));
+    }
+    expect(out).toBe(expected);
+  });
 
   it("a block of list entries and positional values reads as the table of them does", () => {
     const block = sourcesOf(["define Clock.c {", "  layers {", "    { x = 0, y = 1 }", "    { x = 2 }", "  }", "  values { 1, 2 }", "}", ""].join("\n"));
@@ -244,6 +283,20 @@ describe("a define's structure errors state the form", () => {
   it("fields on one line need a separator", () => {
     const { errors } = compiled("define character.hero {", '  name = "Hero" color = "teal"', "}");
     expect(errors.map((e) => e.message)).toEqual(["Put `,` or `;` between fields written on the same line."]);
+  });
+
+  it("a field on the line where the field before it ends its value needs a separator", () => {
+    const { errors } = compiled("define character.hero {", "  color =", '    "teal" age = 1', "}");
+    expect(errors.map((e) => [e.line, e.message])).toEqual([[2, "Put `,` or `;` between fields written on the same line."]]);
+  });
+
+  it.each([
+    ["an `as` parent", 'define character.X as style { name = "X" }', "A style is declared with its own keyword"],
+    ["a kind", 'define style.box as character { name = "X" }', "A style is declared with its own keyword"],
+  ])("a kind with its own keyword as %s reports that keyword once", (_label, line, message) => {
+    const { errors } = compiled(line);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toContain(message);
   });
 
   it.each([

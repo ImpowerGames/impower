@@ -23,7 +23,7 @@ sparkdown [0..79]
  │   │   │       └─ LuauDefineNameAndInheritance_end 19
  │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 19
  │   │   │           └─ LuauDefineNameAndInheritance_end_c2 19
- │   │   └─ LuauDefine_begin_c12 19
+ │   │   └─ LuauDefine_begin_c13 19
  │   ├─ LuauDefine_content [19..21]
  │   │   └─ LuauDefineBody [19..21]
  │   │       ├─ LuauDefineBody_begin [19..20]
@@ -70,7 +70,7 @@ sparkdown [0..79]
  │   │   │       └─ LuauDefineNameAndInheritance_end 49
  │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 49
  │   │   │           └─ LuauDefineNameAndInheritance_end_c2 49
- │   │   └─ LuauDefine_begin_c12 49
+ │   │   └─ LuauDefine_begin_c13 49
  │   ├─ LuauDefine_content [49..63]
  │   │   └─ LuauDefineBody [49..63]
  │   │       ├─ LuauDefineBody_begin [49..50]

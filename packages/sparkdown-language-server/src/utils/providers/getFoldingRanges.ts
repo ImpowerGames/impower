@@ -57,15 +57,15 @@ const getBraceFoldingRanges = (
       visit(child);
     }
   };
-  for (
-    let declaration = tree.topNode.firstChild;
-    declaration;
-    declaration = declaration.nextSibling
-  ) {
-    if (STRUCT_KEYWORD_BLOCK_NAMES.has(declaration.name) || declaration.name === "LuauDefine") {
-      visit(declaration);
-    }
-  }
+  tree.iterate({
+    enter: (node) => {
+      if (node.name === "LuauDefine" || STRUCT_KEYWORD_BLOCK_NAMES.has(node.name)) {
+        visit(node.node);
+        return false;
+      }
+      return undefined;
+    },
+  });
   return [...byStart].map(([startLine, endLine]) => ({
     startLine,
     endLine,

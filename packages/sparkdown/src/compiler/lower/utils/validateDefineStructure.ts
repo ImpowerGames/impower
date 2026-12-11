@@ -87,11 +87,12 @@ export function validateDefineStructure(
     ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
 
   const content = findChildByName(node, "LuauDefine_content");
-  if (!getDescendent("LuauDefineName", node)) {
+  const namedHeader = defineHeader(node);
+  if (!namedHeader || !getDescendent("LuauDefineName", namedHeader)) {
     let first = unreadHeaderToken(node) ?? content?.firstChild ?? null;
     while (first && isTrivia(first)) first = first.nextSibling;
     const token =
-      first && onHeaderLine(first.from)
+      first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)
         ? lineTextSpan(first.from, first.to, ctx)
         : null;
     if (token) {

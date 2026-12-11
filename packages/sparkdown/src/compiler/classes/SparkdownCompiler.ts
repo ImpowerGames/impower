@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineParentNode, headerTypeNode } from "../utils/defineParts";
+import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -6059,6 +6059,7 @@ export class SparkdownCompiler {
       return known ? false : undefined;
     };
     for (const check of checks) {
+      if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
       if (reaches(check.parent, check.kind) !== false) continue;
       const doc = this.documents.get(check.uri);
       if (!doc) continue;

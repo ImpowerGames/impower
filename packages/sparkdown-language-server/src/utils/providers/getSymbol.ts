@@ -3,7 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineTypeNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineTypeNode, isDefineMemberContent } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -26,7 +26,7 @@ const findCharacterNameValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition) {
+  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
     return undefined;
   }
   const propertyNameNode = getDescendent("LuauVariableName", propertyDefinition);

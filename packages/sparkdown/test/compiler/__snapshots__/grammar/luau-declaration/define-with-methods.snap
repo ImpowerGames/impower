@@ -33,7 +33,7 @@ sparkdown [0..206]
  │   │   │           │       └─ OptionalWhitespace 23
  │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [23..27]
  │   │   │               └─ LuauWithKeyword [23..27]: "with"
- │   │   └─ LuauDefine_begin_c12 27
+ │   │   └─ LuauDefine_begin_c13 27
  │   ├─ LuauDefine_content [27..202]
  │   │   ├─ Newline [27..28]: "\n"
  │   │   ├─ LuauPropertyDefinition [28..44]

@@ -18,7 +18,7 @@ sparkdown [0..75]
  │   │   │       └─ LuauDefineNameAndInheritance_end 12
  │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 12
  │   │   │           └─ LuauDefineNameAndInheritance_end_c2 12
- │   │   └─ LuauDefine_begin_c12 12
+ │   │   └─ LuauDefine_begin_c13 12
  │   ├─ LuauDefine_content [12..74]
  │   │   └─ LuauDefineBody [12..74]
  │   │       ├─ LuauDefineBody_begin [12..13]

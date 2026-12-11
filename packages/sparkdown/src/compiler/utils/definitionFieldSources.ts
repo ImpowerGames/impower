@@ -68,6 +68,7 @@ interface Body {
   define: SyntaxNode;
   headerEnd: number;
   end?: number;
+  close?: number;
   entries: Entry[];
 }
 
@@ -266,7 +267,7 @@ function readBody(document: SparkdownDocument, define: SyntaxNode): Body {
   const end = braceBody
     ? (closing && closing.to > closing.from ? closing.from : undefined)
     : (closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined);
-  return { define, headerEnd: header?.to ?? define.from, end, entries };
+  return { define, headerEnd: header?.to ?? define.from, end, close: braceBody ? end : undefined, entries };
 }
 
 function collect(document: SparkdownDocument, entries: Entry[], prefix: string, into: FieldSources) {
@@ -593,10 +594,16 @@ function planInsert(document: SparkdownDocument, body: Body, op: Extract<FieldOp
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
+    const ownsLine = (entry: Entry) =>
+      /^[ \t]*$/.test(text.slice(lineStart(text, entry.from), entry.from)) &&
+      /^[ \t]*$/.test(text.slice(afterTrailingComments(text, entry.to, lineEnd(text, entry.to)), lineEnd(text, entry.to)));
+    if (body.close !== undefined && !body.entries.every(ownsLine)) {
+      return [{ from: body.headerEnd, to: body.close, insert: "" }];
+    }
     return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
   }
   let entries = body.entries;
-  let close: number | undefined;
+  let close: number | undefined = body.close;
   const chain: { entries: Entry[]; key: string; close?: number }[] = [];
   for (let depth = 0; depth < path.length; depth++) {
     const key = path[depth]!;
