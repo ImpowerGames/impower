@@ -303,7 +303,7 @@ describe("the writer", () => {
         'Str "target"',
         'Str "action"',
         'Str "text"',
-        'Str "Small."',
+        'Str "Small." runs',
         "MakeTable 2",
         "CallStd display/1 flags 1",
       ],

@@ -49,7 +49,7 @@ const startFlowText = (program: any): string[] => {
   return listing.flatMap((line, i) => {
     const text =
       /^Text (".*")$/.exec(line) ??
-      (listing[i - 1] === 'Str "text"' ? /^Str (".*")$/.exec(line) : null);
+      (listing[i - 1] === 'Str "text"' ? /^Str (".*") runs$/.exec(line) : null);
     return text ? [JSON.parse(text[1]!) as string] : [];
   });
 };

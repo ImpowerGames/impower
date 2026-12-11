@@ -108,6 +108,47 @@ describe("a malformed packed program is refused with an error that names what is
     );
   });
 
+  test("a tag or directive that is not one the compiler writes", () => {
+    const { file } = compiled();
+    const withTag = (tag: unknown) =>
+      changed(file, (sections) => {
+        sections.tags = { ...sections.tags, items: [...sections.tags.items, tag as never] };
+      });
+    const withDirective = (directive: unknown) =>
+      changed(file, (sections) => {
+        sections.directives = { ...sections.directives, items: [...sections.directives.items, directive as never] };
+      });
+    for (const tag of [null, 42, {}, { name: 1 }, { name: "b", level: Infinity }, { closes: true, name: "b" }, { name: "b", extra: 1 }]) {
+      expect(refusal(() => loadProgram(withTag(tag))), JSON.stringify(tag)).toMatchObject({
+        problem: "malformed",
+        message: expect.stringContaining("not a tag as the compiler writes one"),
+      });
+    }
+    for (const directive of [
+      null,
+      {},
+      { kind: "image" },
+      { kind: "other", assets: [], clauses: {} },
+      { kind: "image", assets: [1], clauses: {} },
+      { kind: "image", assets: [], clauses: { over: Infinity } },
+      { kind: "image", assets: [], clauses: {}, with: [{ name: "shake" }] },
+      { assets: [], kind: "image", clauses: {} },
+    ]) {
+      expect(refusal(() => loadProgram(withDirective(directive))), JSON.stringify(directive)).toMatchObject({
+        problem: "malformed",
+        message: expect.stringContaining("not a directive as the compiler writes one"),
+      });
+    }
+    expect(refusal(() => loadProgram(withTag({ name: "unread" })))).toBeNull();
+    expect(
+      refusal(() =>
+        loadProgram(
+          withDirective({ kind: "image", control: "show", target: "backdrop", assets: ["a"], clauses: { over: 0.5 }, with: [{ name: "shake", clauses: {} }] }),
+        ),
+      ),
+    ).toBeNull();
+  });
+
   test("a version the reader does not know", () => {
     const { bytes } = compiled();
     expect(new DataView(bytes.buffer).getUint32(8, true)).toBe(5);
@@ -529,7 +570,7 @@ describe("a malformed packed program is refused with an error that names what is
     const stringsAt = view.getUint32(directory, true);
     const numbersAt = view.getUint32(directory + 8, true);
     expect(stringsAt % 8).toBe(0);
-    expect(stringsAt).toBeGreaterThan(directory + 15 * 8);
+    expect(stringsAt).toBeGreaterThan(directory + 17 * 8);
     const padded = bytes.slice();
     padded[stringsAt - 1] = 1;
     expect(refusal(() => loadProgram(padded))?.message).toContain(
