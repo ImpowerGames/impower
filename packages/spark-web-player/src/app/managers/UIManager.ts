@@ -2317,7 +2317,6 @@ export default class UIManager extends Manager {
     const waiting: {
       clears: IMessage[];
       kind: WriteKind;
-      target: string;
       els: HTMLElement[];
       at: Map<HTMLElement, { rev: number; held: HeldState }>;
     }[] = [];
@@ -2457,22 +2456,40 @@ export default class UIManager extends Manager {
           waiting.push({
             clears: [],
             kind,
-            target: p.target,
             els: replaced,
             at: new Map(replaced.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
           });
+        }
+      }
+      if (els && p.instructions.length === 0) {
+        const [into, ...rest] = waiting.filter(
+          (w) => w.kind === kind && w.els.some((el) => els.includes(el)),
+        );
+        if (into) {
+          for (const w of rest) {
+            waiting.splice(waiting.indexOf(w), 1);
+            into.clears.push(...w.clears);
+            for (const el of w.els) {
+              into.els.push(el);
+              into.at.set(el, w.at.get(el)!);
+            }
+          }
+          into.clears.push(op);
+          for (const el of els) {
+            if (!into.at.has(el)) {
+              into.els.push(el);
+              into.at.set(el, { rev: rev(el), held: { ...state(el) } });
+            }
+          }
+          plan.set(op, "skip");
+          continue;
         }
       }
       for (const w of [...waiting]) {
         if (w.kind !== kind || !els || !w.els.some((el) => els.includes(el))) {
           continue;
         }
-        const same = w.target === p.target && sameElements(w.els, els);
-        if (same && p.instructions.length === 0) {
-          w.clears.push(op);
-          plan.set(op, "skip");
-          break;
-        }
+        const same = sameElements(w.els, els);
         waiting.splice(waiting.indexOf(w), 1);
         const shows =
           kind === WriteTextMessage.type ||
@@ -2535,7 +2552,6 @@ export default class UIManager extends Manager {
         waiting.push({
           clears: [op],
           kind,
-          target: p.target,
           els,
           at: new Map(els.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
         });
