@@ -81,13 +81,7 @@
                       },
                       " ",
                       {
-                        "run": "valueOpen"
-                      },
-                      {
                         "type": "Weave"
-                      },
-                      {
-                        "run": "valueClose"
                       },
                       " in the basket."
                     ]

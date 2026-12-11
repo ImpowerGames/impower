@@ -68,13 +68,7 @@
                     "content": [
                       "Got ",
                       {
-                        "run": "valueOpen"
-                      },
-                      {
                         "type": "Weave"
-                      },
-                      {
-                        "run": "valueClose"
                       }
                     ]
                   }

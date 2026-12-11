@@ -55,16 +55,17 @@ describe("display runs at the edges of arms, tags, raw spans and cues (I-3275)",
   });
 
   test("a glued alternator's arm is shown as written, with its spans and tags and nothing read from it at run time", async () => {
-    const [underscores] = await play(`scene start\n  Go .. cycle | a_b_c | other end.\nend\n`);
-    expect(text(underscores, "action")).toBe("Go a_b_c");
+    const [underscores] = await play(`scene start\n  Go .. cycle | a_b_c | other .. done.\nend\n`);
+    expect(text(underscores, "action")).toBe("Go a_b_c done.");
     expect(styled(underscores, "action")).toEqual([]);
-    const [stars] = await play(`scene start\n  Go .. cycle | 2 * 3 * 4 | other end.\nend\n`);
-    expect(text(stars, "action")).toBe("Go 2 * 3 * 4");
+    const [stars] = await play(`scene start\n  Go .. cycle | 2 * 3 * 4 | other .. done.\nend\n`);
+    expect(text(stars, "action")).toBe("Go 2 * 3 * 4 done.");
     expect(styled(stars, "action")).toEqual([]);
-    const [span] = await play(`scene start\n  Go .. cycle | *bold* | other end.\nend\n`);
-    expect(text(span, "action")).toBe("Go bold");
+    const [span] = await play(`scene start\n  Go .. cycle | *bold* | other .. done.\nend\n`);
+    expect(text(span, "action")).toBe("Go bold done.");
     expect(bold(span, "action")).toBe("bold");
-    const [tagged] = await play(`scene start\n  Go .. cycle | <b>tagged</b> | other end.\nend\n`);
+    const [tagged] = await play(`scene start\n  Go .. cycle | <b>tagged</b> | other .. done.\nend\n`);
+    expect(text(tagged, "action")).toBe("Go tagged done.");
     expect(bold(tagged, "action")).toBe("tagged");
   });
 
