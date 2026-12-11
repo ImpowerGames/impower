@@ -56,6 +56,7 @@ import {
 } from "../../../../spark-dom/src/utils/getStyleContent";
 import { ColorSchemeHost } from "../ColorSchemeHost";
 import { SkipCutsceneMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SkipCutsceneMessage";
+import { EndLeaveMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UnobserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
@@ -170,6 +171,7 @@ interface PendingBeat {
   drawing?: MorphLayer[];
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
+  leaving?: boolean;
 }
 
 type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat };
@@ -273,6 +275,23 @@ function beatOps(params: BeatParams): IMessage[] {
       ? (((message as NotificationMessage).params as { messages?: IMessage[] })
           ?.messages ?? [])
       : [message],
+  );
+}
+
+function remainingMs(el: Element, subtree: boolean): number {
+  const animations = (el as Element & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] }).getAnimations?.({ subtree }) ?? [];
+  return Math.max(
+    0,
+    ...animations.map((animation) => {
+      const end = Number(animation.effect?.getComputedTiming().endTime);
+      if (!Number.isFinite(end) || animation.playState === "finished" || animation.playState === "idle") {
+        return 0;
+      }
+      if (animation.playState === "paused") {
+        return Infinity;
+      }
+      return (end - Number(animation.currentTime ?? 0)) / Math.abs(animation.playbackRate || 1);
+    }),
   );
 }
 
@@ -578,6 +597,12 @@ export default class UIManager extends Manager {
   protected _heldAt?: number;
 
   protected _lag = 0;
+
+  protected _hiding = new Set<Element>();
+
+  protected _leaveCheck?: () => void;
+
+  protected _leaveCut = false;
 
   protected _beatMarks = new BeatMarks();
 
@@ -973,6 +998,9 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
+    this._hiding.clear();
+    this._leaveCheck = undefined;
+    this._leaveCut = false;
     this._unfired?.drop();
     this._hold.release();
     for (const id of Object.keys(this._listeners)) {
@@ -1322,7 +1350,7 @@ export default class UIManager extends Manager {
 
   protected drawingPending(): boolean {
     const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
-    return !!this._veil || (!!pending && pending.owner === this && !!pending.drawing);
+    return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
   }
 
   protected drainWaiting() {
@@ -1352,7 +1380,8 @@ export default class UIManager extends Manager {
     const now = this.documentNow();
     const lag = this._heldAt != null ? this._lag : this.lag(now);
     const storyNow = now - (this.lag(now) - lag);
-    const wait = this.waitToCommit(params, ops, plan, storyNow);
+    const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
+    const leaving = params.swap && !force ? this.leaveEnded() : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
     let drawing = prepared.layers.filter((layer) => !layer.drawn);
     if (force) {
@@ -1365,9 +1394,9 @@ export default class UIManager extends Manager {
     if (drawing.length === 0 && !veil) {
       this._beatMarks.ready(params);
     }
-    if (!overlay || force || (wait <= 0 && drawing.length === 0)) {
+    if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       this.shiftBeat(params, ops, this.lag(now) - lag);
-      this.applyBeat(params, ops, plan, veil, force);
+      this.applyBeat(params, ops, plan, veil, force || params.swap === true);
       if (force) {
         this._veil?.overdue();
       }
@@ -1375,6 +1404,17 @@ export default class UIManager extends Manager {
     }
     const pending: PendingBeat = { params, ops, plan, at: storyNow + wait, lag, owner: this, ...(veil ? { veil } : {}) };
     overlay.__sdBeat = pending;
+    if (leaving) {
+      pending.leaving = true;
+      void leaving.then(() => {
+        if (overlay.__sdBeat !== pending || !pending.leaving) {
+          return;
+        }
+        pending.leaving = false;
+        pending.owner.scheduleCommit();
+        pending.owner.drainWaiting();
+      });
+    }
     if (drawing.length > 0) {
       pending.drawing = drawing;
       const landed = () => {
@@ -1407,6 +1447,48 @@ export default class UIManager extends Manager {
       }
     }
     this.scheduleCommit();
+  }
+
+  protected leaveEnded(): Promise<void> | undefined {
+    const overlay = this.app.overlay;
+    const view = overlay?.ownerDocument.defaultView;
+    const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
+    if (!overlay || !view?.requestAnimationFrame || (this._hiding.size === 0 && layout().length === 0)) {
+      return undefined;
+    }
+    return new Promise((resolve) => {
+      const check = () => {
+        if (this._leaveCheck !== check) {
+          return;
+        }
+        const hiding = [...this._hiding].filter((el) => el.isConnected);
+        const remaining = Math.max(
+          0,
+          ...hiding.map((el) => remainingMs(el, true)),
+          ...layout().map((el) => remainingMs(el, false)),
+        );
+        if (remaining > PREPARED_FRAME_MS) {
+          view.requestAnimationFrame(check);
+          return;
+        }
+        this._leaveCheck = undefined;
+        for (const el of hiding) {
+          this._presence.settle(el);
+        }
+        resolve();
+      };
+      this._leaveCheck = check;
+      view.requestAnimationFrame(check);
+    });
+  }
+
+  protected endLeave(): void {
+    this._leaveCut = true;
+    for (const el of this._hiding) {
+      this._presence.settle(el);
+    }
+    this._layoutMotion.settle();
+    this._leaveCheck?.();
   }
 
   protected drawSeconds(): number {
@@ -1751,7 +1833,7 @@ export default class UIManager extends Manager {
     }
     clearTimeout(pending.timer);
     pending.timer = undefined;
-    if (pending.drawing) {
+    if (pending.drawing || pending.leaving) {
       return;
     }
     const now = this.documentNow();
@@ -1776,7 +1858,7 @@ export default class UIManager extends Manager {
 
   protected commitWhenDue(pending: PendingBeat) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    if (overlay?.__sdBeat !== pending || this._heldAt != null || pending.drawing) {
+    if (overlay?.__sdBeat !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
       return;
     }
     const view = overlay.ownerDocument.defaultView;
@@ -1804,8 +1886,12 @@ export default class UIManager extends Manager {
         }
       }
       pending.drawing = undefined;
+      if (pending.leaving) {
+        pending.leaving = false;
+        this._leaveCheck = undefined;
+      }
       this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
-      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force);
+      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
     }
     if (!force || this._applying > 0) {
       this.drainWaiting();
@@ -2036,6 +2122,12 @@ export default class UIManager extends Manager {
     this._applying += 1;
     try {
       moves = this.applyBeatOps(params, ops, plan);
+      if (params.swap && this._leaveCut) {
+        this._leaveCut = false;
+        this._layoutMotion.settle();
+        this._presence.settleAll();
+        moves = false;
+      }
     } finally {
       this._applying -= 1;
       if (gated) {
@@ -2954,6 +3046,10 @@ export default class UIManager extends Manager {
             effect.presence,
             effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
           );
+          if (effect.presence === "hide") {
+            this._hiding.add(element);
+            void presence.then(() => this._hiding.delete(element));
+          }
           motions.push(
             effect.presence === "hide"
               ? presence.then(() => this._layoutMotion.finished(element))
@@ -3041,6 +3137,10 @@ export default class UIManager extends Manager {
     }
     if (SkipCutsceneMessage.type.isNotification(msg)) {
       this.endCutscene();
+      return;
+    }
+    if (EndLeaveMessage.type.isNotification(msg)) {
+      this.endLeave();
       return;
     }
     if (msg.method.startsWith("ui/")) {

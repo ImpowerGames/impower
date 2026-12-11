@@ -205,27 +205,15 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
   test.each([
     ["`clear = run` and `carry = 1`", RUNS(1)],
     ["`[[clear phone]]` and `carry = 1`", CLEARED],
-  ])("with %s the leaving entries' motion ends, then the carried entry moves once to the place above the first line's room, then the first line starts", async (_, source) => {
+  ])("with %s the swap sent at the click removes the leaving entries, moves the carried entry once to the place above the first line's room and brings the next run in together; the first line starts after the move", async (_, source) => {
     const h = await clearFrom(source);
     const two = idOf(h, "two");
 
     expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
-    expect(placed(h)).toEqual(["two"]);
-    expect(mountOf(h).entries).toHaveLength(1);
-    expect(lastSent(h, two, "attributes", "data-carried")).toBeUndefined();
-    expect(lastSent(h, two, "attributes", "data-latest")).toBeUndefined();
-    const ui = h.game.module.ui as any;
-    const carriedRoot = entryRoots(h)[0];
-    ui.streams.remounted((el: any) => ui.isWithin(el, carriedRoot));
-    await flushMicrotasks(10);
-    expect(lastSent(h, two, "attributes", "data-carried")).toBeUndefined();
-
-    h.releasePresence();
-    h.releaseLayout();
-    await flushMicrotasks(40);
     const [leaving] = motions(h);
     const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
     expect(removed).toBeGreaterThan(-1);
+    expect(h.messages[removed].params.swap).toBe(true);
     const three = idOf(h, "three");
     const four = idOf(h, "four");
     expect(createdIn(h, three)).toBe(removed);
@@ -234,8 +222,12 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     expect(beatOf(h, (m) => m?.params?.element === two && m.params?.attributes?.["data-latest"] === null)).toBe(removed);
     expect(beatOf(h, (m) => m?.params?.element === three && m.params?.attributes?.["data-latest"] === "")).toBe(removed);
     expect(placed(h)).toEqual(["(four)", "two", "three"]);
-    expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
     expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(typedWrites(h, "three")).toEqual([]);
+
+    h.releasePresence();
+    await flushMicrotasks(40);
+    expect(motions(h).map((m: any) => m.presence)).toEqual(["hide"]);
     expect(typedWrites(h, "three")).toEqual([]);
 
     h.releaseLayout([two]);
@@ -260,7 +252,7 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     const h = await clearFrom(
       story("  clear = run\n  carry = 2", "  RAFFLES: zero\n  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >"),
     );
-    expect(placed(h)).toEqual(["one", "two"]);
+    expect(placed(h)).toEqual(["(four)", "one", "two", "three"]);
     h.releasePresence();
     h.releaseLayout();
     await flushMicrotasks(40);
@@ -270,27 +262,27 @@ describe("a clear in a stream with `stack = bottom` (I-3169)", () => {
     expect(placed(h)).toEqual(["one", "two", "three", "four"]);
   });
 
-  test("with `stack = top` the next run's entries also enter only once the leaving ones are removed", async () => {
+  test("with `stack = top` the next run's entries also enter in the swap that removes the leaving ones", async () => {
     const h = await clearFrom(
       story("  clear = run\n  carry = 1\n  stack = top", "  RAFFLES: one\n  RAFFLES: two >\n  BUNNY: three\n  BUNNY: four >").replace(
         "  stack = bottom\n",
         "",
       ),
     );
-    expect(placed(h)).toEqual(["two"]);
-    expect(mountOf(h).entries).toHaveLength(1);
+    const [leaving] = motions(h);
+    const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
+    expect(h.messages[removed].params.swap).toBe(true);
+    expect(createdIn(h, idOf(h, "three"))).toBe(removed);
+    expect(placed(h)).toEqual(["two", "three", "(four)"]);
     h.releasePresence();
     h.releaseLayout();
     await flushMicrotasks(40);
-    const [leaving] = motions(h);
-    const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === leaving.element);
-    expect(createdIn(h, idOf(h, "three"))).toBe(removed);
     expect(placed(h)).toEqual(["two", "three", "(four)"]);
   });
 });
 
 describe("a clear whose first line continues the carried entry, in a stream with `stack = bottom` (I-3169)", () => {
-  test("keeps the carried entry's root through the leave and writes the continuation into it once the leaving entries are removed", async () => {
+  test("keeps the carried entry's root through the leave and swaps the continuation into it with the removal of the leaving entries", async () => {
     const h = await start(
       story("  carry = 1", "  RAFFLES: one\n  RAFFLES: two\n  BUNNY: kept .. >\n  [[clear phone]] BUNNY: .. and more"),
     );
@@ -304,14 +296,14 @@ describe("a clear whose first line continues the carried entry, in a stream with
     }
     expect(mountOf(h).entries).toHaveLength(1);
     expect(entryRoots(h).map((root) => root.id)).toEqual([kept]);
-    expect(lastSent(h, kept, "attributes", "data-carried")).toBeUndefined();
     expect(typedWrites(h, "kept and more")).toEqual([]);
+    const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element !== kept);
+    expect(removed).toBeGreaterThan(-1);
+    expect(h.messages[removed].params.swap).toBe(true);
 
     h.releasePresence();
     h.releaseLayout();
     await flushMicrotasks(40);
-    const removed = beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element !== kept);
-    expect(removed).toBeGreaterThan(-1);
     expect(entryRoots(h).map((root) => root.id)).toEqual([kept]);
     expect(beatOf(h, (m) => m?.method === "ui/destroy" && m.params?.element === kept)).toBe(-1);
     expect(beatOf(h, (m) => m?.params?.element === kept && m.params?.attributes?.["data-carried"] === "")).toBe(removed);
@@ -487,7 +479,7 @@ end
       .filter((m: any) => m?.method === "ui/write-text" && m.params.elements?.includes(id))
       .map((m: any) => m.params.instructions.map((i: any) => i.text).join(""));
 
-  test("a line that starts while a clear's entries are still leaving does not bring in the next page before they are removed", async () => {
+  test("a line that starts while a clear's entries are still leaving brings in the next page only through the swap held behind their removal", async () => {
     const h = await clearAfter(BOUNDARIES, "kept");
     const leaving = h
       .heldPresence()
@@ -497,12 +489,11 @@ end
     expect(leaving.length).toBeGreaterThan(0);
     void (h.game.module.ui as any).beginLine(h.game.context.system.now());
     await flushMicrotasks(30);
-    expect(
-      wire(h.messages).filter((m: any) => m?.method === "ui/destroy" && leaving.includes(m.params.element)),
-    ).toEqual([]);
-    expect(
-      wire(h.messages).filter((m: any) => m?.method === "ui/update" && m.params.attributes?.["data-carried"] === ""),
-    ).toEqual([]);
+    const unswapped = wire(h.messages.filter((m: any) => !(m?.method === "ui/beat" && m.params?.swap === true)));
+    expect(unswapped.filter((m: any) => m?.method === "ui/destroy" && leaving.includes(m.params.element))).toEqual([]);
+    expect(unswapped.filter((m: any) => m?.method === "ui/update" && m.params.attributes?.["data-carried"] === "")).toEqual([]);
+    const swapped = wire(h.messages.filter((m: any) => m?.method === "ui/beat" && m.params?.swap === true));
+    expect(swapped.filter((m: any) => m?.method === "ui/destroy" && leaving.includes(m.params.element)).length).toBeGreaterThan(0);
   });
 
   test("a continued carried entry takes the next line's saved styles, such as its hidden continue indicator, as the page turns", async () => {

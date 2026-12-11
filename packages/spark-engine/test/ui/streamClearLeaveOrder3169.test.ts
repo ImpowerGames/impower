@@ -113,7 +113,7 @@ function complete(h: Harness, request: any) {
 }
 
 describe("the order of a clear's leave in a stream with `stack = bottom` (I-3169)", () => {
-test.each([false, true])("two streams on the cleared layout wait for both hides (abandon=%s)", async (abandon) => {
+test.each([false, true])("two streams on the cleared layout swap together, and the next line waits for both hides (abandon=%s)", async (abandon) => {
   const h = await start(fixture({ double: true }));
   const [first] = roots(h);
   const [second] = roots(h, 1);
@@ -121,12 +121,17 @@ test.each([false, true])("two streams on the cleared layout wait for both hides 
   expect(storyText(h)).toBe("this is the next line");
   const leave = hides(h);
   expect(leave.map((request) => request.params.effects[0].element)).toEqual([first, second]);
+  const swapped = h.messages
+    .filter((message) => message.method === "ui/beat" && message.params?.swap === true)
+    .flatMap((message) => wire(message.params.messages))
+    .filter((message) => message.method === "ui/destroy")
+    .map((message) => message.params.element);
+  expect(swapped).toEqual(expect.arrayContaining([first, second]));
   if (abandon) void uiOf(h).beginLine(h.game.context.system.now());
   complete(h, leave[0]);
   h.releaseLayout();
   await flushMicrotasks(100);
-  expect(destroys(h)).not.toContain(second);
-  const earlyWrites = writes(h, "this is the next line");
+  const earlyWrites = writes(h, "this is the next line").filter((message) => !message.params.held);
   complete(h, leave[1]);
   h.releaseLayout();
   await flushMicrotasks(100);
@@ -139,13 +144,10 @@ async function lateRetirement(setup?: (h: Harness) => void) {
   const kept = bubbles(h).at(-1)!;
   const ui = uiOf(h);
   setup?.(h);
-  await press(h);
-  expect(storyText(h)).toBe("kept adds these words");
-  expect(hides(h)).toHaveLength(1);
   const endCompose = ui.endCompose.bind(ui);
   let swapped = false;
   ui.endCompose = (...args: unknown[]) => {
-    if (ui._compose?.adopted && !swapped) {
+    if ((args[0] as { swap?: boolean } | undefined)?.swap && !swapped) {
       swapped = true;
       queueMicrotask(() => {
         (h.game.story as any).variablesState.$("swap", true);
@@ -154,14 +156,23 @@ async function lateRetirement(setup?: (h: Harness) => void) {
     }
     return endCompose(...args);
   };
-  h.releasePresence();
+  await press(h);
+  expect(storyText(h)).toBe("kept adds these words");
+  expect(swapped).toBe(true);
+  const isLate = (request: any) => request.params.effects.some((effect: any) => effect.element === kept);
+  const late = hides(h).filter(isLate);
+  expect(late).toHaveLength(1);
+  const leaving = hides(h).filter((request) => !isLate(request));
+  expect(leaving.length).toBeGreaterThan(0);
+  for (const request of leaving) {
+    complete(h, request);
+  }
   h.releaseLayout();
   await flushMicrotasks(100);
-  expect(swapped).toBe(true);
-  expect(hides(h).some((request) => request.params.effects.some((effect: any) => effect.element === kept))).toBe(true);
   expect(destroys(h)).not.toContain(kept);
-  return { h, kept };
+  return { h, kept, late: late[0] };
 }
+
 
 test("the timed continuation stays held while a late hide from its own stream is pending", async () => {
   const { h, kept } = await lateRetirement();
