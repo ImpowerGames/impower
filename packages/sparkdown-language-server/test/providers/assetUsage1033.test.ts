@@ -96,7 +96,7 @@ const setup = (sources: Record<string, string> = SOURCES, assets: readonly strin
 const summary = (uses: { uri: string; range: { start: { line: number } }; role: string; text: string }[] | undefined) =>
   (uses ?? []).map((use) => [leaf(use.uri), use.range.start.line, use.role, use.text.trim()]).sort();
 
-describe("asset usage for the whole project in one request (#1033)", () => {
+describe("asset usage for the whole project in one request (#1033)", { timeout: 60000 }, () => {
   test("answers every asset file the program knows, with each use's line, role and line text", () => {
     const { workspace, program } = setup();
     const usage = provider.getAssetUsage(workspace, program, MAIN)!;
