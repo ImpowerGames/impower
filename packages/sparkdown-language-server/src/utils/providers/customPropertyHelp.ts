@@ -11,7 +11,9 @@ import {
   type Position,
   type Range,
 } from "vscode-languageserver";
+import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getCssPropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyName";
+import { getThemeVariableName } from "../../../../sparkle-style-transformer/src/utils/themeVariableName";
 
 const CUSTOM_PROPERTIES_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/StyleProps.md#custom-properties";
@@ -58,9 +60,9 @@ export interface CustomPropertyNames {
 
 const authored = (name: string) => name.replaceAll("-", "_");
 
-const themeName = (kind: string, name: string) => `${PREFIX}theme_${authored(kind)}${name ? `_${authored(name)}` : ""}`;
+const authoredVariable = (variable: string) => `${PREFIX}${authored(variable.replace(/^--/, ""))}`;
 
-const isAuthorable = (name: string) => AUTHORED_NAME.test(authored(name));
+const NO_THEME: ReadonlySet<string> = new Set();
 
 const addThemeStructEntries = (
   theme: Map<string, ThemeEntry>,
@@ -69,17 +71,19 @@ const addThemeStructEntries = (
   path: string[],
 ) => {
   for (const [key, value] of Object.entries(table)) {
-    if (key.startsWith("$") || !isAuthorable(key)) {
+    if (key.startsWith("$")) {
       continue;
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {
       addThemeStructEntries(theme, themeStructName, value as Record<string, unknown>, [...path, key]);
       continue;
     }
-    const [kind, ...names] = [...path, key];
-    const label = themeName(kind!, names.join("_"));
-    if (!theme.has(label)) {
-      theme.set(label, { kind: kind!, name: names.join("_"), value: String(value), theme: themeStructName });
+    for (const [property, cssValue] of getCssEquivalent(key, value, NO_THEME)) {
+      const [kind, ...names] = [...path, property];
+      const label = authoredVariable(names.length > 0 ? getThemeVariableName(kind!, names.join("-")) : `--theme-${kind}`);
+      if (AUTHORED_NAME.test(label) && !theme.has(label)) {
+        theme.set(label, { kind: kind!, name: authored(names.join("-")), value: cssValue, theme: themeStructName });
+      }
     }
   }
 };
@@ -131,8 +135,8 @@ export const getCustomPropertyNames = (program: SparkProgram | undefined): Custo
   for (const { kind, contexts, value } of ENGINE_THEME_KINDS) {
     for (const type of contexts) {
       for (const [name, entry] of Object.entries(context?.[type] ?? {})) {
-        const label = themeName(kind, name);
-        if (name.startsWith("$") || !isAuthorable(name) || theme.has(label)) {
+        const label = authoredVariable(getThemeVariableName(kind, name));
+        if (name.startsWith("$") || !AUTHORED_NAME.test(label) || theme.has(label)) {
           continue;
         }
         const written = value(entry);

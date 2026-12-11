@@ -15,6 +15,7 @@ const PROJECT = `style card {
 theme dusk {
   size {
     gutter = 8px
+    corner = 4px
   }
 }
 
@@ -74,6 +75,12 @@ describe("custom property and theme names complete (I-3339)", () => {
 
   it("keeps a theme entry's underscores as the author wrote them", () => {
     expect(labels(`style panel {\n  __|\n}\n`)).toContain("__theme_ease_in_out_sine");
+  });
+
+  it("names a theme block entry by the CSS property it sets, as the runtime does", () => {
+    const found = labels(`style panel {\n  __|\n}\n`);
+    expect(found).toContain("__theme_size_border_radius");
+    expect(found).not.toContain("__theme_size_corner");
   });
 
   it("narrows to the typed prefix and replaces the whole name", () => {
