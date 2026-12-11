@@ -2383,8 +2383,8 @@ export default class UIManager extends Manager {
             if (existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
               remove(existing);
               make(params.element, undefined, parent);
-              leafMade(params.name, undefined, parent);
             }
+            leafMade(params.name, undefined, parent);
           }
           if (parent) {
             cursor.set(parent, existing && !gone.has(existing) ? existing : null);

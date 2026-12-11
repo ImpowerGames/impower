@@ -355,11 +355,14 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     ["an element the beat renames into a leaf, after a clear", "renamed", true],
     ["an element whose class the beat changes into a leaf", "reclassed", false],
     ["an element whose class the beat changes into a leaf, after a clear", "reclassed", true],
+    ["an element the beat renames in place into a leaf with content", "refilled", false],
+    ["an element the beat renames in place into a leaf with content, after a clear", "refilled", true],
   ])("%s directly under a target with no leaf is written by an identical text write (I-3367)", async (_, change, cleared) => {
     const { h, outer, writes } = await nestedShowing();
     const leaf = `${outer.__sdId}-leaf`;
+    const before = (h.overlay.querySelector(".line") as any).__sdId;
     if (change !== "created") {
-      apply(h, CreateElementMessage.type.request({ parent: outer.__sdId, element: leaf, type: "div", name: "slot", breakpoints }));
+      apply(h, CreateElementMessage.type.request({ parent: outer.__sdId, before, element: leaf, type: "div", name: "slot", breakpoints }));
     }
     h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
     await flushMicrotasks(10);
@@ -372,7 +375,9 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
           [
             change === "reclassed"
               ? UpdateElementMessage.type.request({ element: leaf, attributes: { class: "text" } } as any)
-              : CreateElementMessage.type.request({ parent: outer.__sdId, element: leaf, type: "div", name: "text", breakpoints }),
+              : change === "refilled"
+                ? CreateElementMessage.type.request({ parent: outer.__sdId, before, element: leaf, type: "div", name: "text", content: "placeholder", breakpoints } as any)
+                : CreateElementMessage.type.request({ parent: outer.__sdId, element: leaf, type: "div", name: "text", breakpoints }),
           ],
           writes(false),
         ],
