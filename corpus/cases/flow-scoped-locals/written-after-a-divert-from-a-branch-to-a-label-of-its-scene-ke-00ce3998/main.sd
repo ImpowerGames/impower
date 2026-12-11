@@ -1,0 +1,16 @@
+scene start
+  -> S(3)
+end
+scene S(x)
+  local a = 1
+  -> B
+  label L
+  First {x} {a}.
+  & a = a + 1
+  Second {x} {a}.
+  done
+  branch B
+    & a = a + 1
+    -> L
+  end
+end

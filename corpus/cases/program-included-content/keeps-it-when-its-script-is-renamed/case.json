@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a save of a closure a global's function made, in a script that writes member functions > keeps it when its script is renamed"
+  }
+}

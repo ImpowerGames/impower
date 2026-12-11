@@ -170,13 +170,6 @@ export function collectDiagnostics(
   return compileMessages(compiler.compile({ textDocument: { uri } }).program);
 }
 
-export function visitCountOf(story: TestStory, name: string): number {
-  const entries = (
-    story.state as unknown as { GetVisitCountEntries(): [string, number][] }
-  ).GetVisitCountEntries();
-  return entries.find(([key]) => key === name)?.[1] ?? 0;
-}
-
 export function collectDiagnosticsFromFile(
   feature: string,
   name: string,

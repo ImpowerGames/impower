@@ -1,0 +1,8 @@
+{
+  "area": "packed-luau-values-3220",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/packedLuauValues3220.test.ts",
+    "test": "a save resumes inside a statement that makes closures (I-3220) > a table of three closures and a call that pauses"
+  }
+}

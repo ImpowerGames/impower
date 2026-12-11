@@ -1,0 +1,9 @@
+define Bird with
+  name = "Bird"
+end
+store state = { bird = Bird }
+scene start
+  First.
+  Second {state.bird.name} {rawequal(state.bird, Bird)}.
+  fin
+end

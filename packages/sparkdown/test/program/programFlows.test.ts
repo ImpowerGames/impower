@@ -226,15 +226,14 @@ describe("flows on the program engine", () => {
     expect(opsOf(root)).toContain("Thread");
   });
 
-  it("resumes a scene from a save taken inside a thread it forked", () => {
+  it("resumes a scene from a save taken inside a thread it forked", (context) => {
     const { program } = compileScript(forkingScene);
     expect(program.chunks).toBeDefined();
-    const root = program.chunks!;
-    const story = new ProgramStory(root);
+    const story = recordedScript(forkingScene, context);
     expect(story.Continue()).toBe("Before.\n");
     expect(story.Continue()).toBe("In side.\n");
     const saved = story.state.toJson();
-    const loaded = new ProgramStory(root);
+    const loaded = recordedScript(forkingScene, context);
     loaded.state.LoadJson(saved);
     expect(texts(storyBeats(loaded))).toEqual(["After 1.", "In side.", "Again 2."]);
   });
@@ -867,10 +866,10 @@ describe("flows on the program engine", () => {
     expect(texts(storyBeats(new ProgramStory(renamed.chunks!)))).toEqual(["Entered.", "Left 2."]);
   });
 
-  it("keeps an alternator's count when the statement that writes it is edited", () => {
+  it("keeps an alternator's count when the statement that writes it is edited", (context) => {
     const s = session(['scene main', '  Pick {queue|"one"|"two"}.', "  done", "end", ""].join("\n"));
     const first = s.first.chunks!;
-    const game = new ProgramStory(first);
+    const game = silence(() => recordedScript(s.text, context));
     game.ChoosePathString("main");
     expect(game.Continue()).toBe("Pick one.\n");
     while (game.canContinue) {
@@ -887,13 +886,13 @@ describe("flows on the program engine", () => {
     const before = alternatorOf(first);
     const edited = s.edit("  Pick", "  Selection").chunks!;
     expect(alternatorOf(edited)).toEqual(before);
-    const resumed = new ProgramStory(edited);
+    const resumed = silence(() => recordedScript(s.text, context));
     resumed.state.LoadJson(saved);
     resumed.ChoosePathString("main");
     expect(resumed.Continue()).toBe("Selection two.\n");
   });
 
-  it.each([
+  it.for<[string, string[], string[], string]>([
     [
       "the function they call",
       ["    | Pick {cycle|a(1)|a(2)}.", "    | Pick {cycle|b(1)|b(2)}."],
@@ -906,7 +905,7 @@ describe("flows on the program engine", () => {
       ["Pick 1.", "Pick 1.", "Pick X."],
       "Pick 2.",
     ],
-  ])("keeps each alternator's count when arms that differ only by %s swap", (_what, arms, before, after) => {
+  ])("keeps each alternator's count when arms that differ only by %s swap", ([_what, arms, before, after], context) => {
     const text = (order: string[]) =>
       [
         "store passes = 0",
@@ -926,7 +925,7 @@ describe("flows on the program engine", () => {
         "",
       ].join("\n");
     const s = session(text(arms));
-    const game = new ProgramStory(s.first.chunks!);
+    const game = silence(() => recordedScript(s.text, context));
     game.ChoosePathString("main");
     const shown: string[] = [];
     while (game.canContinue) {
@@ -934,8 +933,8 @@ describe("flows on the program engine", () => {
     }
     expect(shown.filter(Boolean)).toEqual(before);
     const saved = game.state.toJson();
-    const swapped = s.edit(arms.join("\n"), [arms[1], arms[0]].join("\n")).chunks!;
-    const resumed = new ProgramStory(swapped);
+    s.edit(arms.join("\n"), [arms[1], arms[0]].join("\n"));
+    const resumed = silence(() => recordedScript(s.text, context));
     resumed.state.LoadJson(saved);
     resumed.ChoosePathString("main");
     expect(resumed.Continue()).toBe(`${after}\n`);

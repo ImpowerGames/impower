@@ -1,0 +1,9 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"global","name":"count"},
+  {"op":"toSave","gameVersion":"","as":"save-1"},
+  {"op":"run"},
+  {"op":"global","name":"count"}
+]

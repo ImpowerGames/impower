@@ -1,0 +1,7 @@
+scene start
+  local a = 3
+  local f = function() return a end
+  First {a}.
+  & a = a + 1
+  Second {a} {f()}.
+end

@@ -1,0 +1,16 @@
+function make()
+  local n = 0
+  return {
+    inc = function() n = n + 1 return n end,
+    get = function() return n end
+  }
+end
+define Holder with
+  pair = make()
+end
+scene start
+  & local inc = Holder.pair.inc
+  First {inc()}.
+  Second {inc()} {Holder.pair.get()}.
+  fin
+end

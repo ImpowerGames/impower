@@ -1,0 +1,4 @@
+scene main
+  Pick {queue|"one"|"two"}.
+  done
+end
