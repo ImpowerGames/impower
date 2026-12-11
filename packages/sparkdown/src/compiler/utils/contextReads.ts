@@ -10,17 +10,15 @@ export interface ContextReads {
   entries: Map<string, Set<string>>;
 }
 
-export const emptyContextReads = (): ContextReads => ({
-  listed: false,
-  types: new Set(),
-  tables: new Set(),
-  entries: new Map(),
-});
-
 export const recordContextReads = <T extends Context>(
   context: T,
-  reads: ContextReads = emptyContextReads(),
 ): { view: T; reads: ContextReads } => {
+  const reads: ContextReads = {
+    listed: false,
+    types: new Set(),
+    tables: new Set(),
+    entries: new Map(),
+  };
   const namesRead = (type: string): Set<string> => {
     let names = reads.entries.get(type);
     if (!names) {
