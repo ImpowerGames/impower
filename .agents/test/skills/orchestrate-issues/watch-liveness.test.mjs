@@ -97,7 +97,7 @@ try { assert.throws(() => mergeOptions.checkWatch(), (e) => refusal.test(e.messa
 finally { table.set(LIVE.pid, LIVE); }
 
 const startArgs = (r) => ["watch", "--record", r.file, "--coordinator", "coord-1", "--work-dir", r.dir];
-const quiet = { tickets: [{ number: 1, action: "done", reason: "merged" }], sweep: { read: [], deadLaunches: [] }, filed: [], checkIn: { state: "none" } };
+const quiet = { tickets: [{ number: 1, action: "done", reason: "merged" }], sweep: { read: [], notRead: [] }, filed: [], checkIn: { state: "none" } };
 
 const detached = recordIn("start-detached", watchCheckIn);
 assert.throws(() => run.main(startArgs(detached), { liveness: { stdout: null, identity: LIVE, identify } }), /neither a file nor a pipe/);

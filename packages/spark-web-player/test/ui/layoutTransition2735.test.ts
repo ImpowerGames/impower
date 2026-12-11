@@ -8,6 +8,7 @@ import LayoutMotion, {
   getLayoutShift,
   getLayoutTiming,
   getSizeKeyframes,
+  layoutRuleSelectors,
   namesLayoutTransition,
   type LayoutBox,
   type LayoutPoint,
@@ -733,7 +734,7 @@ end
     let grown = false;
     geometry.set(late, () => box(0, 0, 200, grown ? 120 : 40));
     const motion = new LayoutMotion();
-    const boxes = motion.measure(root);
+    const boxes = motion.measure(root, () => true);
     grown = true;
     late.classList.add("box");
     motion.play(boxes);
@@ -752,6 +753,37 @@ end
     expect(new LayoutMotion().measure(root, () => false)).toBeUndefined();
     expect([...new LayoutMotion().measure(root, () => true)!.keys()]).toEqual([el]);
     root.remove();
+  });
+
+  test("a sheet whose layout rules style nothing on the page measures nothing until an element takes one (I-3293)", () => {
+    useLayout();
+    const root = document.createElement("div");
+    root.innerHTML = `<style>.chat_message { transition: opacity 0.2s, layout 0.3s; }</style><div class="box"></div>`;
+    document.body.append(root);
+    const el = root.querySelector(".box")!;
+    geometry.set(el, () => box(0, 0, 10, 10));
+    expect(new LayoutMotion().measure(root)).toBeUndefined();
+    el.classList.add("chat_message");
+    expect([...new LayoutMotion().measure(root)!.keys()]).toEqual([el]);
+    root.remove();
+  });
+});
+
+describe("a beat measures layouts only where a layout rule can apply (I-3293)", () => {
+  test("a game that never opens the chat measures nothing on a beat, though the chat's rules name layout", async () => {
+    const { h } = await showing(false);
+    const sheets = Array.from(h.overlay.querySelectorAll("style")).map((s) => s.textContent ?? "");
+    expect(sheets.some((text) => layoutRuleSelectors(text).some((selector) => selector.includes(".chat_message")))).toBe(true);
+    expect((h.ui as any).measureLayouts({ time: 1_000 }, write("Next.", 1_000))).toBeUndefined();
+  });
+
+  test("a beat that gives an element a class a layout rule styles measures the page", async () => {
+    const { h, dialogue } = await showing(false);
+    const giving = UpdateElementMessage.type.request({
+      element: (dialogue as any).__sdId,
+      attributes: { class: "dialogue chat_message" },
+    } as any);
+    expect((h.ui as any).measureLayouts({ time: 1_000 }, [giving, ...write("Next.", 1_000)])).toBeDefined();
   });
 });
 
@@ -917,7 +949,11 @@ describe("a box whose text grows (I-2735)", () => {
 
   test("a beat that first names layout in its own style update animates the box", async () => {
     const { h, dialogue, shown } = await showing(false);
-    expect(Array.from(h.overlay.querySelectorAll("style")).some((s) => namesLayoutTransition(s.textContent ?? ""))).toBe(false);
+    expect(
+      Array.from(h.overlay.querySelectorAll("style")).some((s) =>
+        layoutRuleSelectors(s.textContent ?? "").some((selector) => h.overlay.querySelector(selector) != null),
+      ),
+    ).toBe(false);
     timeline.currentTime = 1_000;
     const styling = UpdateElementMessage.type.request({
       element: (dialogue as any).__sdId,

@@ -11,7 +11,6 @@ import { processIdentity, reviewerSlotCount } from "../../../scripts/reviewer-sl
 import { admissionSlots, poolSlotLimit } from "../../../scripts/test-suite-process.mjs";
 import { routeVendor, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
-import { reviewJobFiles } from "../../scripts/review-job-root.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
@@ -1168,39 +1167,6 @@ function transcriptOf(owner) {
   return `${handle.kind} ${handle.id}`;
 }
 
-const launcherLogs = (plan, journal, kind) => [...new Set([path.dirname(plan), path.dirname(journal)])].map((dir) => path.join(dir, `${path.basename(plan, path.extname(plan))}.coordinator.${kind}.log`));
-function launchPlans(files) {
-  const plans = [];
-  for (const { file, size } of files) {
-    if (size === 0 || size > 4 * 2 ** 20) continue;
-    let plan;
-    try { plan = readJson(file); } catch { continue; }
-    if (typeof plan?.journal === "string" && plan.steps && typeof plan.steps === "object") plans.push({ file, journal: path.resolve(path.dirname(file), plan.journal) });
-  }
-  return plans;
-}
-export function deadLaunches(jobRoot, prs, census = processCensus) {
-  const dead = [];
-  let list;
-  for (const { ticket, pr } of prs) {
-    const files = reviewJobFiles(path.join(jobRoot, `pr-${pr}`));
-    const sizes = new Map(files.map(({ file, size }) => [file, size]));
-    for (const { file, journal } of launchPlans(files)) {
-      const started = ["out", "err"].some((kind) => launcherLogs(file, journal, kind).some((log) => fs.existsSync(log)));
-      if (!started || (sizes.get(journal) || fs.statSync(journal, { throwIfNoEntry: false })?.size) > 0) continue;
-      if (list === undefined) { try { list = census(); } catch { list = null; } }
-      if (!Array.isArray(list)) return [];
-      if (usersOf(file, list, process.pid).length) continue;
-      const errLogs = launcherLogs(file, journal, "err");
-      const errLog = errLogs.find((log) => fs.existsSync(log)) ?? errLogs[0];
-      let error = "";
-      try { error = fs.readFileSync(errLog, "utf8").trim().split(/\r?\n/).slice(-5).join("\n"); } catch (failure) { if (failure.code !== "ENOENT") throw failure; }
-      dead.push({ ticket, pr, plan: file, journal, errLog, error });
-    }
-  }
-  return dead;
-}
-
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 const STRICT_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 function fencedLines(lines, { strict = false } = {}) {
@@ -1386,12 +1352,12 @@ export const writerKnownEnded = (own) => !own.owner && !own.pending && Boolean(o
 
 const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
-export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), reviewJobs = `${record.checkout}.review-jobs`, census = processCensus, env = process.env, machine }) {
+export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
   snapshot = withDeliveries(record, snapshot);
   const routes = routeOptions(record.writer.model, defaults);
   const tickets = [], eligible = [], existingWork = [];
-  const sweep = { read: [], notRead: [], deadLaunches: [] }, reviewed = [];
+  const sweep = { read: [], notRead: [] };
   const interval = (record.checkIn?.interval ?? CHECK_IN_MINUTES) * 60000;
   const heldPlaces = new Set();
   const holdPlace = (number, own) => heldPlaces.add(writerPlace(record, number, own));
@@ -1664,8 +1630,6 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (["waiting", "exited"].includes(s.status)) sweep.read.push({ ticket: Number(n), from: transcriptOf(own.owner) });
     else sweep.notRead.push({ ticket: Number(n), reason: s.status === "live" ? "running; a running writer cannot be waiting on the coordinator" : s.reason });
   }
-  for (const t of snapshot.tickets) reviewed.push(...t.prs.filter((p) => p.state === "OPEN").map((p) => ({ ticket: t.number, pr: p.number })));
-  sweep.deadLaunches = deadLaunches(reviewJobs, reviewed, census);
   const waiters = new Map();
   for (const t of snapshot.tickets) {
     if (t.state !== "open") continue;

@@ -309,7 +309,108 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     expect(leaf.textContent).toBe("Do you understand?");
     expect(rebuilt).toEqual([]);
   });
+
+  test.each([
+    ["with no clear", false],
+    ["after a clear", true],
+  ])("an identical text write %s, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async (_, cleared) => {
+    const { h, inner, writes } = await nestedShowing();
+    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
+    const rewrite = () => beat({ text: [writes(cleared)] });
+    h.ui.onReceiveNotification(rewrite());
+    await flushMicrotasks(10);
+    const before = letters();
+    expect(before.length).toBeGreaterThan(0);
+
+    apply(h, UpdateElementMessage.type.request({ element: inner.__sdId, style: { color: "red" } } as any));
+    h.ui.onReceiveNotification(rewrite());
+    await flushMicrotasks(10);
+
+    expect(inner.querySelector(".text").textContent).toBe("Do you understand?");
+    expect(letters().length).toBe(before.length);
+    expect(letters().every((l, i) => l === before[i]), "the letters written before").toBe(true);
+  });
+
+  test("a reconcile pass's identical text write, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async () => {
+    const { h, inner, writes } = await nestedShowing();
+    h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
+    await flushMicrotasks(10);
+    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
+    const before = letters();
+    expect(before.length).toBeGreaterThan(0);
+
+    h.ui.onReceiveNotification(BeginReconcileMessage.type.notification({ content: true } as any));
+    apply(h, UpdateElementMessage.type.request({ element: inner.__sdId, style: { color: "red" } } as any));
+    await h.ui.onReceiveRequest(writes(false)[0] as any);
+    await flushMicrotasks(10);
+
+    expect(inner.querySelector(".text").textContent).toBe("Do you understand?");
+    expect(letters().every((l, i) => l === before[i]), "the letters written before").toBe(true);
+  });
+
+  test.each([
+    ["a leaf the beat creates", "created", false],
+    ["a leaf the beat creates, after a clear", "created", true],
+    ["an element the beat renames into a leaf", "renamed", false],
+    ["an element the beat renames into a leaf, after a clear", "renamed", true],
+    ["an element whose class the beat changes into a leaf", "reclassed", false],
+    ["an element whose class the beat changes into a leaf, after a clear", "reclassed", true],
+    ["an element the beat renames in place into a leaf with content", "refilled", false],
+    ["an element the beat renames in place into a leaf with content, after a clear", "refilled", true],
+  ])("%s directly under a target with no leaf is written by an identical text write (I-3367)", async (_, change, cleared) => {
+    const { h, outer, writes } = await nestedShowing();
+    const leaf = `${outer.__sdId}-leaf`;
+    const before = (h.overlay.querySelector(".line") as any).__sdId;
+    if (change !== "created") {
+      apply(h, CreateElementMessage.type.request({ parent: outer.__sdId, before, element: leaf, type: "div", name: "slot", breakpoints }));
+    }
+    h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
+    await flushMicrotasks(10);
+    expect(h.overlay.querySelector(".outer > .text")).toBeNull();
+
+    h.ui.onReceiveNotification(
+      beat({
+        text: [
+          cleared ? writes(true).slice(0, 1) : [],
+          [
+            change === "reclassed"
+              ? UpdateElementMessage.type.request({ element: leaf, attributes: { class: "text" } } as any)
+              : change === "refilled"
+                ? CreateElementMessage.type.request({ parent: outer.__sdId, before, element: leaf, type: "div", name: "text", content: "placeholder", breakpoints } as any)
+                : CreateElementMessage.type.request({ parent: outer.__sdId, element: leaf, type: "div", name: "text", breakpoints }),
+          ],
+          writes(false),
+        ],
+      }),
+    );
+    await flushMicrotasks(10);
+
+    expect(h.overlay.querySelector(".outer > .text")?.textContent).toBe("Do you understand?");
+  });
 });
+
+async function nestedShowing() {
+  const { h } = await showing(NESTED, LAYOUT_LINE);
+  const outer = h.overlay.querySelector(".outer") as any;
+  const inner = h.overlay.querySelector(".inner") as any;
+  const instructions = JSON.parse(outer.__sdTxt);
+  const writes = (cleared: boolean) => [
+    ...(cleared ? [WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true })] : []),
+    WriteTextMessage.type.request({ target: "dialogue", instructions, instant: true }),
+  ];
+  return { h, outer, inner, writes };
+}
+
+const NESTED = `layout main {
+  textbox {
+    dialogue.outer {
+      line {
+        dialogue.inner { text }
+      }
+    }
+  }
+}
+${SOURCE}`;
 
 describe("a composed beat on the page, round 1 of PR #1865", () => {
   test("a message for another of the page's managers leaves a waiting beat waiting", async () => {

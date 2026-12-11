@@ -337,7 +337,7 @@ end
 - At `maybe`, a new run starts and the thread clears: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
-The thread fills from the top, the stream's default `stack = top`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `stack = bottom` to the `stream phone` block ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)).
+The thread fills from the top, the stream's default `stack = top`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `stack = bottom` to the `stream phone` block ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
 
 ## 22.10 Casts
 

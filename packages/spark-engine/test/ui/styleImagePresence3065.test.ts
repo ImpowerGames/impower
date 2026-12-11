@@ -398,9 +398,6 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     await p.releaseBends();
     await tick();
     expect(destroyed(p, root)).toHaveLength(1);
-    expect(texts().filter((m) => !m.params.held)).toEqual([]);
-    await p.releasePresence();
-    await tick();
     expect(texts().filter((m) => !m.params.held).length).toBeGreaterThan(0);
   });
 
