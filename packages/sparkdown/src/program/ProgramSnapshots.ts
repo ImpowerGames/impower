@@ -6,6 +6,7 @@ import {
   Value,
   VariablePointerValue,
 } from "../runtime/Value";
+import { RunMark, RunsValue } from "../runtime/RunsValue";
 import type { SnapshotBarrier } from "../runtime/VariablesState";
 import type { ProgramRoot } from "./ProgramRoot";
 import { countIdOf } from "./ProgramSymbols";
@@ -869,7 +870,7 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
   }
   p.threads.forEach(thread);
   for (const choice of p.choices) {
-    out.add(choice.text);
+    out.add(JSON.stringify(choice.runs));
     out.add(`${choice.tags?.length ?? -1}`);
     for (const tag of choice.tags ?? []) out.add(tag);
     out.add(`${choice.sourcePath}`);
@@ -1006,7 +1007,13 @@ class ValueHasher {
       return `M${parts.length}(${parts.map((h) => `${h.length}:${h}`).join("")})`;
     }
     const text =
-      obj instanceof Value && Object.is(obj.value, -0) ? "-0" : String(obj);
+      obj instanceof RunsValue
+        ? JSON.stringify(obj.runs)
+        : obj instanceof RunMark
+          ? JSON.stringify(obj.mark)
+          : obj instanceof Value && Object.is(obj.value, -0)
+            ? "-0"
+            : String(obj);
     return `${obj.constructor.name}:${text.length}:${text}`;
   }
 

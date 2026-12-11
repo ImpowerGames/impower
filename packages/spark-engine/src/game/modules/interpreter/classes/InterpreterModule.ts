@@ -386,7 +386,7 @@ export class InterpreterModule extends Module<
       }
       lines.splice(i, 1);
       return {
-        parenthetical: parenthetical ? [{ kind: "text", text: parenthetical }] : [],
+        parenthetical: parenthetical ? trimRuns(line) : [],
         rest: lines.flatMap((rest, index) =>
           index === 0 ? rest : [{ kind: "text" as const, text: "\n" }, ...rest],
         ),
