@@ -24,11 +24,28 @@ const AUTHORED_NAME = /^[\p{L}\p{N}_]+$/u;
 
 const NAME_CHARS = /^[\p{L}\p{N}_-]*/u;
 
-const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_-]*)$/u;
+const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_]*)$/u;
 
-const KEY_BEFORE = /(?:^|[{;])\s*(_[\p{L}\p{N}_-]*)$/u;
+const KEY_BEFORE = /(?:^|[{;])\s*(_[\p{L}\p{N}_]*)$/u;
 
-const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_-]*)?$/u;
+const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_]*)?$/u;
+
+const insideQuotes = (text: string) => {
+  let quote = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i]!;
+    if (quote) {
+      if (char === "\\") {
+        i += 1;
+      } else if (char === quote) {
+        quote = "";
+      }
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    }
+  }
+  return quote !== "";
+};
 
 const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_-]*)(?=\s*(?:[,)]|$))/gu;
 
@@ -178,6 +195,9 @@ export const customPropertyTypingAt = (
   lineBeforeCursor: string,
   cursor: number,
 ): Typing | undefined => {
+  if (leftStack.some((node) => node.name.includes("Comment"))) {
+    return undefined;
+  }
   const at = (typed: string) => ({ typed, start: cursor - typed.length });
   const inValue = leftStack.some((node) => VALUE_CONTEXT.test(node.name));
   const variable = VAR_BEFORE.exec(lineBeforeCursor);
@@ -189,7 +209,7 @@ export const customPropertyTypingAt = (
     return at(prop[1]!);
   }
   const key = KEY_BEFORE.exec(lineBeforeCursor);
-  if (key && leftStack.some((node) => node.name === "LuauStyle")) {
+  if (key && leftStack.some((node) => node.name === "LuauStyle") && !insideQuotes(lineBeforeCursor.slice(0, key.index))) {
     return at(key[1]!);
   }
   return undefined;
@@ -228,7 +248,7 @@ export const getCustomPropertyCompletions = (
     sortText,
   });
   const items: CompletionItem[] = [];
-  const typed = authored(typing.typed);
+  const { typed } = typing;
   for (const [label, places] of [...project].sort(([a], [b]) => a.localeCompare(b))) {
     if (label.startsWith(typed)) {
       items.push(item(label, "custom property", projectDocumentation(label, places), `0${label}`));
@@ -242,7 +262,11 @@ export const getCustomPropertyCompletions = (
   return items;
 };
 
-const NAME_NODES = new Set(["StyleAttributeName", "DeclarationScalarPropertyKey"]);
+const NAME_HOSTS: Record<string, (stack: { name: string }[]) => boolean> = {
+  StyleAttributeName: (stack) =>
+    stack.some((node) => node.name === "LuauSparklePropAttribute") && stack.some((node) => SPARKLE_BODIES.has(node.name)),
+  DeclarationScalarPropertyKey: (stack) => stack.some((node) => node.name === "LuauStyle"),
+};
 
 export const getCustomPropertyHover = (
   document: SparkdownDocument,
@@ -252,9 +276,12 @@ export const getCustomPropertyHover = (
 ): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
+  if (stack.some((node) => node.name.includes("Comment"))) {
+    return null;
+  }
   let span: { from: number; to: number } | undefined;
-  const nameNode = stack.find((node) => NAME_NODES.has(node.name));
-  if (nameNode && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
+  const nameNode = stack.find((node) => Object.hasOwn(NAME_HOSTS, node.name));
+  if (nameNode && NAME_HOSTS[nameNode.name]!(stack) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
     span = { from: nameNode.from, to: nameNode.to };
   } else if (stack.some((node) => VALUE_HOSTS.has(node.name))) {
     const lineStart = document.offsetAt({ line: position.line, character: 0 });

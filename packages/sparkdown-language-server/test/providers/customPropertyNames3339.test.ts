@@ -80,11 +80,14 @@ describe("custom property and theme names complete (I-3339)", () => {
     expect(labels(source)).toEqual(expect.arrayContaining(EXPECTED));
   });
 
-  it("matches a name typed with hyphens and replaces it with the underscore spelling", () => {
-    const source = `style panel {\n  background_color = var(__theme-color-sky-4|)\n}\n`;
-    const item = completeAt(source, program).find((candidate) => candidate.label === "__theme_color_sky_40");
-    expect(item).toBeDefined();
-    expect(accept(source, item!).text).toBe(`style panel {\n  background_color = var(__theme_color_sky_40)\n}\n`);
+  it.each([
+    ["a hyphenated prefix", `style panel {\n  background_color = var(__theme-color-sky-4|)\n}\n`],
+    ["a key position inside a quoted value", `style panel {\n  content = "; __|"\n}\n`],
+    ["var( inside a comment", `style panel {\n  -- var(__|\n}\n`],
+  ])("offers no custom property for %s", (_, source) => {
+    const found = labels(source);
+    expect(found).not.toContain("__accent");
+    expect(found).not.toContain("__theme_color_sky_40");
   });
 
   it("keeps a theme entry's underscores as the author wrote them", () => {
@@ -141,6 +144,16 @@ describe("custom property and theme names hover (I-3339)", () => {
     const value = await hoverAt(text, "__theme-color-sky-40", 12);
     expect(value).toContain("`sky_40`");
     expect(value).toContain("rgb(3,105,161)");
+  });
+
+  it("gives no custom-property hover for a key outside a style", async () => {
+    const text = `theme dusk {\n  __accent = red\n}\n`;
+    expect(await hoverAt(text, "__accent", 3)).not.toContain("custom property");
+  });
+
+  it("gives no custom-property hover inside a comment", async () => {
+    const text = `style panel {\n  -- var(__accent)\n  opacity = 1\n}\n`;
+    expect(await hoverAt(text, "__accent", 3)).not.toContain("custom property");
   });
 
   it("gives no hover for a name var( cannot read", async () => {
