@@ -1388,11 +1388,7 @@ export const fillSoundBuffer = (
     let samplePitch = baseSampleFrequency * arpFrequencyFactor;
     let periodLength = samplePitch > 0 ? sampleRate / samplePitch : 0;
 
-    if (
-      arpeggio_on &&
-      numNotesInArp > 0 &&
-      arpNumNotesPlayed < arpeggio_max_notes - 1
-    ) {
+    if (arpeggio_on && numNotesInArp > 0) {
       const isZeroCrossing =
         localIndex > 0 && Math.floor(currentAngle) > Math.floor(previousAngle);
 
@@ -1415,7 +1411,8 @@ export const fillSoundBuffer = (
 
       if (
         arpWaitingForZeroCrossing &&
-        (isZeroCrossing || arpNumNotesPlayed === -1)
+        (isZeroCrossing || arpNumNotesPlayed === -1) &&
+        arpNumNotesPlayed < arpeggio_max_notes - 1
       ) {
         arpWaitingForZeroCrossing = false;
         arpNumNotesPlayed += 1;

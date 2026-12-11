@@ -188,6 +188,24 @@ describe("arpeggio step records (impower-internal#2998)", () => {
     expect(pitchSequence(synth, 6).map(nearest)).toEqual([0, 4, 7, 12, 12, 12]);
   });
 
+  it("keeps the last step's shape and level through the note limit", () => {
+    const samples = render(synthWith({ max_notes: 2, steps: [{}, { tone: 12, level: 0.5, shape: "square" }] }), 4);
+    const first = window(samples, 0);
+    for (const slot of [1, 2, 3]) {
+      const held = window(samples, slot);
+      expect(semitones(held)).toBeCloseTo(12, 1);
+      expect(rms(held) / peak(held)).toBeGreaterThan(0.95);
+      expect(peak(held) / peak(first)).toBeCloseTo(0.5, 2);
+    }
+  });
+
+  it("finishes a glide into the last step at the note limit", () => {
+    const samples = render(synthWith({ max_notes: 2, glide: 0.05, steps: [{ tone: 0 }, { tone: 12 }] }), 3);
+    expect(semitones(samples.subarray(SLOT + 200, SLOT + 1200))).toBeLessThan(9);
+    expect(semitones(samples.subarray(SLOT + 2400, 2 * SLOT - 200))).toBeCloseTo(12, 1);
+    expect(semitones(window(samples, 2))).toBeCloseTo(12, 1);
+  });
+
   it("glides into each step's pitch", () => {
     const samples = render(synthWith({ glide: 0.05, steps: [{ tone: 0 }, { tone: 12 }] }), 2);
     expect(semitones(samples.subarray(SLOT + 200, SLOT + 1200))).toBeLessThan(9);
