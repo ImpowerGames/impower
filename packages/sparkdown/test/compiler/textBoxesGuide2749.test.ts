@@ -18,6 +18,7 @@ const ART = readdirSync(resolve(SAMPLE, "assets")).map((file) => {
 const SAMPLE_SCRIPT = readFileSync(resolve(SAMPLE, "main.sd"), "utf8");
 const CHAPTER = readFileSync(resolve(GUIDE, "TextBoxes.md"), "utf8");
 const README = readFileSync(resolve(GUIDE, "README.md"), "utf8");
+const TEXT_BOXES = CHAPTER.slice(0, CHAPTER.indexOf("\n## 22.13 "));
 
 const CHARACTERS = `define mia as character with
   name = "MIA"
@@ -72,6 +73,7 @@ const SECTIONS = [
   "22.10 Casts",
   "22.11 The editor preview, stepping back and skipping",
   "22.12 How the sample differs from the prototype",
+  "22.13 A phone thread that stacks from the bottom",
 ];
 
 describe("the text boxes chapter and its sample project (#2749)", () => {
@@ -89,7 +91,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   });
 
   test("every example in the chapter compiles with no diagnostics against the sample's art", () => {
-    const blocks = sparkdownBlocks(CHAPTER);
+    const blocks = sparkdownBlocks(TEXT_BOXES);
     expect(blocks).toHaveLength(19);
     const alone = blocks.filter((block) => !block.startsWith("stream phone {"));
     expect(alone).toHaveLength(18);
@@ -124,7 +126,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
 
   test("the worked layouts, streams and stories are the sample's own text", () => {
     const sampleLines = new Set(SAMPLE_SCRIPT.split("\n").map((line) => line.trim()));
-    for (const block of sparkdownBlocks(CHAPTER)) {
+    for (const block of sparkdownBlocks(TEXT_BOXES)) {
       if (/^style /.test(block)) {
         continue;
       }
