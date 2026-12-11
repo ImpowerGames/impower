@@ -193,6 +193,37 @@ describe("the entry states the built-in chat uses (I-3293)", () => {
     expect(typingEntries(h)).toEqual([]);
   });
 
+  test("a typing entry the streams have forgotten gets no @typing update when its line ends", async () => {
+    const h = await play(STORY);
+    await until(h, () => typingEntries(h).length > 0, "the first message types");
+    const ui = h.game.module.ui as any;
+    ui.flushUIBatch();
+    const before = h.messages.length;
+    ui.streams.forget();
+    ui.streams.typed();
+    ui.flushUIBatch();
+    const typingWrites = wire(h.messages.slice(before)).filter(
+      (m: any) => m?.params?.attributes && "data-typing" in m.params.attributes,
+    );
+    expect(typingWrites).toEqual([]);
+  });
+
+  test("a typing entry whose elements are rebuilt is marked @typing again", async () => {
+    const h = await play(STORY);
+    await until(h, () => typingEntries(h).length > 0, "the first message types");
+    const [id] = typingEntries(h);
+    const ui = h.game.module.ui as any;
+    const mount = [...ui.streams._mounted.values()].flat()[0];
+    ui.flushUIBatch();
+    const before = h.messages.length;
+    ui.streams.remounted((el: unknown) => el !== mount.element);
+    ui.flushUIBatch();
+    const marks = wire(h.messages.slice(before)).filter(
+      (m: any) => m?.params?.element === id && m.params.attributes && "data-typing" in m.params.attributes,
+    );
+    expect(marks.map((m: any) => m.params.attributes["data-typing"])).toEqual([""]);
+  });
+
   test("an entry is @speaker_repeated only when the entry just before it has the same speaker", async () => {
     const h = await play(STORY);
     await until(h, () => entryIds(h).length === 5, "five entries");

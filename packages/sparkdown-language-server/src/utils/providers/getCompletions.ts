@@ -1989,7 +1989,8 @@ const completionsAt = (
       getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "avatar" &&
       getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], attributeProperty)?.from === quotedAttribute.from) {
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
-    if (open && documentCursorOffset >= open.to) {
+    const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
+    if (open && documentCursorOffset >= open.to && (!close || documentCursorOffset <= close.from)) {
       const typing = { inline: false, typed: read(open.to, documentCursorOffset), start: open.to };
       for (const item of getStylePictureNameCompletions(program, typing, (from, to) => document.range(from, to), documentCursorOffset)) {
         if (item.label !== "none") {

@@ -10819,7 +10819,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       typed(): void {
         for (const [view, reveal] of this._typing) {
           this._typed.add(reveal);
-          this.mark(view, "data-typing", null);
+          if ($.collectNodes(view.group).some((root) => $.attached(root))) {
+            this.mark(view, "data-typing", null);
+          }
         }
         this._typing.clear();
       }
@@ -10852,6 +10854,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._loaded = true;
         this._reveals.clear();
         this._closing.clear();
+        this._typing.clear();
         this._line = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
           if (stream.next !== undefined) {
@@ -11253,6 +11256,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       forget(): void {
         this._mounted.clear();
         this._closing.clear();
+        this._typing.clear();
       }
 
       rewriteHeld(affected: (el: Element) => boolean): void {
@@ -11668,10 +11672,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           mount.latest = latest;
         }
-        const shownEntries = $._state.streams?.[mount.key]?.entries ?? [];
         mount.entries.forEach((view, index) => {
-          const speaker = shownEntries[index]?.speaker;
-          const repeated = Boolean(speaker) && shownEntries[index - 1]?.speaker === speaker;
+          const speaker = entries[index]?.speaker;
+          const repeated = Boolean(speaker) && entries[index - 1]?.speaker === speaker;
           if (repeated !== Boolean(view.repeated)) {
             view.repeated = repeated;
             this.mark(view, "data-speaker-repeated", repeated ? "" : null);
@@ -11832,6 +11835,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 }
                 if (view.repeated) {
                   this.mark(view, "data-speaker-repeated", "");
+                }
+                if (this._typing.has(view)) {
+                  this.mark(view, "data-typing", "");
                 }
               }
             });

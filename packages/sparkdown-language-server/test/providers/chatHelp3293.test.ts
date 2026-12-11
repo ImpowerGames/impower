@@ -73,6 +73,11 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
       expect(labels, source).toEqual(expect.arrayContaining(["raffles_face", "bunny_face"]));
       expect(labels, source).not.toContain("none");
     }
+    const after = complete('define RAFFLES as character with\n  avatar = "raffles_face"@0\nend\n', { program: pictures });
+    const insideQuotes = after.items.filter(
+      (item) => (item.textEdit as { range?: { start: { line: number; character: number } } } | undefined)?.range?.start.character === 12,
+    );
+    expect(insideQuotes.map((item) => item.label)).toEqual([]);
   });
 
   it("describes `avatar` on hover inside a layout", async () => {
