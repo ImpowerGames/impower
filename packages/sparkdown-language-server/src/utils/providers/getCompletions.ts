@@ -9,6 +9,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import {
   braceBlockPathAt,
+  braceBodyHolds,
   braceEntryAt,
   entryInsideValue,
   insideElementValue,
@@ -49,6 +50,14 @@ import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/utils/dire
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import {
+  defineHeader,
+  defineKindNode,
+  defineTypeNode,
+  OWN_KEYWORD_KINDS,
+  parenKeyText,
+  propertyKeyNode,
+} from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -215,6 +224,7 @@ const STRUCTURAL_DEFINE_TYPE: Partial<Record<SparkdownNodeName, string>> = {
 };
 
 const STRUCT_KEYWORD_HEADER_NAMES = nodeNameSet([
+  "LuauDefineNameAndInheritance",
   "LuauStyleNameAndInheritance",
   "LuauAnimationThemeNameAndInheritance",
   "LuauLayoutNameAndInheritance",
@@ -242,7 +252,7 @@ const getDefineContext = (
   }
   const defineNode = leftStack.find((n) => n.name === "LuauDefine");
   if (defineNode) {
-    const parentNode = getDescendent("LuauDefineParentName", defineNode);
+    const parentNode = defineTypeNode(defineNode.node);
     const nameNode = getDescendent("LuauDefineName", defineNode);
     const parent = parentNode
       ? read(parentNode.from, parentNode.to).trim()
@@ -752,6 +762,79 @@ const addStructTypeNameCompletions = (
         }
       }
     }
+  }
+};
+
+const defineBlockPathAt = (
+  tree: Tree,
+  offset: number,
+  read: (from: number, to: number) => string,
+): string[] => {
+  const path: string[] = [];
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
+    if (node.name !== "LuauDefineBlock" || offset <= node.from || !braceBodyHolds(node, offset)) continue;
+    const assignment = node.parent?.parent;
+    const property = assignment?.name === "LuauDefineBlockAssignment" ? assignment.parent?.parent : null;
+    const key = property ? propertyKeyNode(property) : null;
+    if (key) {
+      path.unshift(key.name === "LuauDefineParenKey" ? parenKeyText(key, read) : read(key.from, key.to).trim());
+      continue;
+    }
+    path.unshift("0");
+  }
+  return path;
+};
+
+const addDefineKindCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+) => {
+  for (const type of Object.keys(program?.context ?? {}).sort()) {
+    if (type.startsWith("$") || OWN_KEYWORD_KINDS.has(type) || completions.has(type)) continue;
+    completions.set(type, {
+      label: type,
+      labelDetails: { description: "kind" },
+      kind: CompletionItemKind.TypeParameter,
+      insertText: `${type}.\${1:name}`,
+      insertTextFormat: InsertTextFormat.Snippet,
+    });
+  }
+};
+
+const definedNamesOfKind = (program: SparkProgram | undefined, kind: string): string[] => {
+  const typesOf = new Map<string, Set<string>>();
+  for (const [type, entries] of Object.entries(program?.context ?? {})) {
+    for (const name of Object.keys(entries ?? {})) {
+      if (name.startsWith("$")) continue;
+      const types = typesOf.get(name) ?? new Set<string>();
+      types.add(type);
+      typesOf.set(name, types);
+    }
+  }
+  const reaches = (name: string, seen: Set<string>): boolean => {
+    if (seen.has(name)) return false;
+    seen.add(name);
+    for (const type of typesOf.get(name) ?? []) {
+      if (type === kind || reaches(type, seen)) return true;
+    }
+    return false;
+  };
+  return [...typesOf.keys()].filter((name) => reaches(name, new Set())).sort();
+};
+
+const addDefineParentCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  kind: string,
+  excluded: readonly string[],
+) => {
+  for (const name of definedNamesOfKind(program, kind)) {
+    if (excluded.includes(name) || completions.has(name)) continue;
+    completions.set(name, {
+      label: name,
+      labelDetails: { description: kind },
+      kind: CompletionItemKind.TypeParameter,
+    });
   }
 };
 
@@ -2675,6 +2758,25 @@ const completionsAt = (
   }
 
 
+  const headerDefine = leftStack.find((n) => n.name === "LuauDefine");
+  const headerKind = headerDefine ? defineKindNode(headerDefine.node) : null;
+  if (
+    headerDefine &&
+    ((isWhitespaceNode(leftStack[0]?.name) && prevNode.name === "LuauDefineKeyword") ||
+      (leftStack[0]?.name === "LuauDefineName" && !headerKind && isCursorAfterNodeText(leftStack[0])))
+  ) {
+    addDefineKindCompletions(completions, program);
+    return buildCompletions();
+  }
+  if (
+    headerDefine &&
+    (leftStack[0]?.name === "LuauDefineName" ||
+      leftStack.some((n) => n.name === "LuauDefineKindPrefix") ||
+      (getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName"))
+  ) {
+    return buildCompletions();
+  }
+
   if (
     (isWhitespaceNode(leftStack[0]?.name) &&
       prevNode.name === "LuauAsKeyword") ||
@@ -2685,7 +2787,14 @@ const completionsAt = (
     );
     if (isCursorAfterNodeText(parentNode)) {
       const type = parentNode ? getNodeText(parentNode) : "";
-      addStructTypeNameCompletions(completions, program, type);
+      if (headerKind) {
+        const header = headerDefine ? defineHeader(headerDefine.node) : null;
+        const ownName = header ? getDescendent("LuauDefineName", header) : null;
+        const excluded = ownName ? [type, getNodeText(ownName).trim()] : [type];
+        addDefineParentCompletions(completions, program, getNodeText(headerKind).trim(), excluded);
+      } else {
+        addStructTypeNameCompletions(completions, program, type);
+      }
     }
     return buildCompletions();
   }
@@ -2819,6 +2928,7 @@ const completionsAt = (
       (!braceStructPath || !braceBlock) &&
       /^\s*[A-Za-z_][\w-]*$/.test(entryBefore)
     ) {
+      const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -2826,7 +2936,7 @@ const completionsAt = (
         "",
         braceDefine.type,
         braceDefine.name,
-        "",
+        blockPath.length ? "." + blockPath.join(".") : "",
         " = ",
         true,
         lineText,

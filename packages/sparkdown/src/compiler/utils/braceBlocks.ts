@@ -86,6 +86,18 @@ export function braceBodyParts(body: SyntaxNode): {
         content: findChildByName(body, "LuauSparkleBraceBody_content"),
         end: findChildByName(body, "LuauSparkleBraceBody_end"),
       };
+    case "LuauDefineBody":
+      return {
+        begin: findChildByName(body, "LuauDefineBody_begin"),
+        content: findChildByName(body, "LuauDefineBody_content"),
+        end: findChildByName(body, "LuauDefineBody_end"),
+      };
+    case "LuauDefineBlock":
+      return {
+        begin: findChildByName(body, "LuauDefineBlock_begin"),
+        content: findChildByName(body, "LuauDefineBlock_content"),
+        end: findChildByName(body, "LuauDefineBlock_end"),
+      };
     default:
       return {
         begin: findChildByName(body, "LuauStructBlockBody_begin"),

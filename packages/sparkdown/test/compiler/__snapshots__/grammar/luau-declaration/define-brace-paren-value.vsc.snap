@@ -1,0 +1,74 @@
+text.source.sparkdown [0..85]
+ ├─ meta.function.luau [0..20]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..13]: "config"
+ │   ├─ meta.template.expression.accessor.sd [13..14]: "."
+ │   ├─ entity.name.type.define.luau [14..18]: "card"
+ │   ├─ punctuation.whitespace.extra.sd [18..19]: " "
+ │   └─ meta.embedded.block.luau [19..20]
+ │       └─ punctuation.definition.template-expression.begin.sd [19..20]: "{"
+ ├─ Newline [20..21]: "\n"
+ ├─ meta.function.luau [21..32]
+ │   └─ meta.embedded.block.luau [21..32]
+ │       ├─ punctuation.whitespace.optional.sd [21..23]: "  "
+ │       ├─ string.unquoted.paren-key.luau [23..24]
+ │       │   └─ punctuation.definition.template-expression.begin.sd [23..24]: "("
+ │       ├─ string.unquoted.paren-key.luau [24..27]: "end"
+ │       ├─ string.unquoted.paren-key.luau [27..28]
+ │       │   └─ punctuation.definition.template-expression.end.sd [27..28]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [28..29]: " "
+ │       ├─ keyword.operator.assignment.luau [29..30]: "="
+ │       ├─ punctuation.whitespace.optional.sd [30..31]: " "
+ │       └─ constant.numeric.decimal.luau [31..32]: "1"
+ ├─ Newline [32..33]: "\n"
+ ├─ meta.function.luau [33..51]
+ │   └─ meta.embedded.block.luau [33..51]
+ │       ├─ punctuation.whitespace.optional.sd [33..35]: "  "
+ │       ├─ string.unquoted.paren-key.luau [35..36]
+ │       │   └─ punctuation.definition.template-expression.begin.sd [35..36]: "("
+ │       ├─ string.unquoted.paren-key.luau [36..40]: "else"
+ │       ├─ string.unquoted.paren-key.luau [40..41]
+ │       │   └─ punctuation.definition.template-expression.end.sd [40..41]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [41..42]: " "
+ │       ├─ punctuation.definition.template-expression.begin.sd [42..43]: "{"
+ │       ├─ punctuation.whitespace.optional.sd [43..44]: " "
+ │       ├─ variable.other.readwrite.luau [44..45]: "a"
+ │       ├─ punctuation.whitespace.optional.sd [45..46]: " "
+ │       ├─ keyword.operator.assignment.luau [46..47]: "="
+ │       ├─ punctuation.whitespace.optional.sd [47..48]: " "
+ │       ├─ constant.numeric.decimal.luau [48..49]: "1"
+ │       ├─ punctuation.whitespace.extra.sd [49..50]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [50..51]: "}"
+ ├─ Newline [51..52]: "\n"
+ ├─ meta.function.luau [52..62]
+ │   └─ meta.embedded.block.luau [52..62]
+ │       ├─ punctuation.whitespace.optional.sd [52..54]: "  "
+ │       ├─ variable.other.readwrite.luau [54..60]: "values"
+ │       ├─ punctuation.whitespace.optional.sd [60..61]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [61..62]: "{"
+ ├─ Newline [62..63]: "\n"
+ ├─ meta.function.luau [63..78]
+ │   └─ meta.embedded.block.luau [63..78]
+ │       ├─ punctuation.whitespace.extra.sd [63..67]: "    "
+ │       ├─ punctuation.definition.template-expression.begin.sd [67..68]: "("
+ │       ├─ constant.numeric.decimal.luau [68..69]: "1"
+ │       ├─ punctuation.whitespace.optional.sd [69..70]: " "
+ │       ├─ keyword.operator.arithmetic.luau [70..71]: "+"
+ │       ├─ punctuation.whitespace.optional.sd [71..72]: " "
+ │       ├─ constant.numeric.decimal.luau [72..73]: "2"
+ │       ├─ punctuation.definition.template-expression.end.sd [73..74]: ")"
+ │       ├─ punctuation.whitespace.optional.sd [74..75]: " "
+ │       ├─ keyword.operator.arithmetic.luau [75..76]: "*"
+ │       ├─ punctuation.whitespace.optional.sd [76..77]: " "
+ │       └─ constant.numeric.decimal.luau [77..78]: "3"
+ ├─ Newline [78..79]: "\n"
+ ├─ meta.function.luau [79..82]
+ │   └─ meta.embedded.block.luau [79..82]
+ │       ├─ punctuation.whitespace.extra.sd [79..81]: "  "
+ │       └─ punctuation.definition.template-expression.end.sd [81..82]: "}"
+ ├─ Newline [82..83]: "\n"
+ ├─ meta.function.luau [83..84]
+ │   └─ meta.embedded.block.luau [83..84]
+ │       └─ punctuation.definition.template-expression.end.sd [83..84]: "}"
+ └─ Newline [84..85]: "\n"

@@ -7,6 +7,7 @@ import { RUN_QUERY, runWrapperName } from "../utils/runWrapper";
 import { VARIABLE_DEFINITION_NAMES } from "../utils/variableDefinitionNames";
 import { RESERVED } from "../utils/luauReservedWords";
 import { LUAU_NAME_SOURCE } from "../utils/luauName";
+import { isDefineMemberContent } from "../utils/defineParts";
 
 const LAST_NAME = new RegExp(`(?:^|[^A-Za-z0-9_@])(${LUAU_NAME_SOURCE})$`);
 const FIRST_NAME = new RegExp(String.raw`^\s*(${LUAU_NAME_SOURCE})(\s+[A-Za-z_])?`);
@@ -131,7 +132,7 @@ export function loweredLuauBodyOf(node: SyntaxNode | null): SyntaxNode | null {
     const content = n.parent;
     const method =
       content.name === "LuauMethodDefinition_content" ||
-      (content.name === "LuauFunctionDefinition_content" && content.parent?.parent?.name === "LuauDefine_content");
+      (content.name === "LuauFunctionDefinition_content" && isDefineMemberContent(content.parent?.parent));
     if (method) return METHOD_HEADER.has(n.name) ? null : content.parent;
     if (content.name === "LuauSparkleHandlerClosure_content") return content.parent;
   }

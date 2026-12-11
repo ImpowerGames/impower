@@ -2,6 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -2203,6 +2204,7 @@ export class SparkdownCompiler {
     if (!this._config.skipValidation) {
       this.validateSyntax(program);
       this.validateReferences(program);
+      this.validateDefineKinds(program);
       this.validateImageAttributes(program);
       this.validateMorphs(program);
       const writeTargets = this.writeTargets(program);
@@ -4364,7 +4366,7 @@ export class SparkdownCompiler {
     }
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
-      const type = header ? getDescendent("LuauDefineParentName", header) : undefined;
+      const type = headerTypeNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
     tree.iterate({
@@ -5615,7 +5617,7 @@ export class SparkdownCompiler {
         if (declarations.value.type === "define") {
           let header: SyntaxNode | null = tree?.resolveInner(declarations.from, 1) ?? null;
           while (header && header.name !== "LuauDefineNameAndInheritance") header = header.parent;
-          const typeNode = header ? getDescendent("LuauDefineParentName", header) : undefined;
+          const typeNode = headerTypeNode(header);
           const type = typeNode ? doc.read(typeNode.from, typeNode.to).trim() : "";
           if (["image", "filtered_image", "layered_image"].includes(type)) {
             const name = doc.read(declarations.from, declarations.to);
@@ -6174,6 +6176,65 @@ export class SparkdownCompiler {
       }
     }
     profile("end", this._profilerId, "validateClearTargets", uri);
+  }
+
+  validateDefineKinds(program: SparkProgram) {
+    const context = program.context ?? {};
+    const kinds = Object.keys(context).filter((type) => !type.startsWith("$"));
+    const typesOf = (name: string) =>
+      name.startsWith("$") ? [] : kinds.filter((type) => Object.hasOwn(context[type] ?? {}, name));
+    const checks: { uri: string; kind: string; parent: string; from: number; to: number }[] = [];
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = doc ? this.documents.tree(scriptUri) : undefined;
+      if (!doc || !tree) continue;
+      tree.iterate({
+        enter: (node) => {
+          if (!DEFINE_NODES.has(node.name)) return undefined;
+          const kind = defineKindNode(node.node);
+          const parent = defineParentNode(node.node);
+          if (kind && parent) {
+            checks.push({
+              uri: scriptUri,
+              kind: doc.read(kind.from, kind.to).trim(),
+              parent: doc.read(parent.from, parent.to).trim(),
+              from: parent.from,
+              to: parent.to,
+            });
+          }
+          return undefined;
+        },
+      });
+    }
+    const reaches = (type: string, kind: string): boolean | undefined => {
+      const seen = new Set<string>();
+      const queue = [type];
+      let known = Object.hasOwn(context[type] ?? {}, "$default");
+      while (queue.length > 0) {
+        const next = queue.shift()!;
+        if (next === kind) return true;
+        if (seen.has(next)) continue;
+        seen.add(next);
+        const parents = typesOf(next);
+        if (parents.length > 0) {
+          known = true;
+          queue.push(...parents);
+        }
+      }
+      return known ? false : undefined;
+    };
+    for (const check of checks) {
+      if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
+      if (reaches(check.parent, check.kind) !== false) continue;
+      const doc = this.documents.get(check.uri);
+      if (!doc) continue;
+      ((program.diagnostics ??= {})[check.uri] ??= []).push({
+        range: doc.range(check.from, check.to),
+        severity: DiagnosticSeverity.Error,
+        message: `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
+        source: LANGUAGE_NAME,
+      });
+    }
   }
 
   validateStreamLayouts(program: SparkProgram) {

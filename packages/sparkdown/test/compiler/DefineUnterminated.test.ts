@@ -98,18 +98,20 @@ describe("define without `end`", () => {
     );
   });
 
-  test("a body-less define with no `end` is an error", () => {
-    const errs = errors("define X as character\n\nHi.\nscene start\nend\n");
-    expect(errs.map((e) => e.message).join("\n")).toContain(MISSING_END);
+  test("a define header with no body is an error", () => {
+    const errs = errors("define character.X\n\nHi.\nscene start\nend\n");
+    expect(errs.map((e) => e.message)).toContain(
+      "A define's body goes in braces: `define KIND.NAME [as PARENT] { … }`.",
+    );
   });
 });
 
 describe("define header", () => {
-  test("a `:` header is an error at the colon", () => {
+  test("a `:` header is reported on the text before it", () => {
     const source = [
-      "define hero as character:",
+      "define character.hero: {",
       '  name = "Hero"',
-      "end",
+      "}",
       "",
       "scene start",
       "  Hi.",
@@ -119,29 +121,11 @@ describe("define header", () => {
     const errs = errors(source);
     const header = errs.filter((e) => e.message.includes(HEADER));
     expect(header).toHaveLength(1);
-    expect(header[0]!.message).toContain("`:`");
+    expect(header[0]!.message).toContain("cannot be read past `define character.hero`");
     expect(header[0]!.startLine).toBe(0);
-    expect(header[0]!.startCharacter).toBe("define hero as character".length);
+    expect(header[0]!.startCharacter).toBe(0);
     expect(header[0]!.endLine).toBe(0);
-    expect(header[0]!.endCharacter).toBe("define hero as character:".length);
-    expect(errs.some((e) => e.message.includes(MISSING_END))).toBe(false);
-  });
-
-  test("a `:` header with no `end` reports both problems", () => {
-    const source = [
-      "define hero as character:",
-      '  name = "Hero"',
-      "",
-      "store trust = 5",
-      "",
-      "scene start",
-      "  Trust is {trust}.",
-      "end",
-      "",
-    ].join("\n");
-    const messages = errors(source).map((e) => e.message);
-    expect(messages.some((m) => m.includes(HEADER))).toBe(true);
-    expect(messages.some((m) => m.includes(MISSING_END))).toBe(true);
+    expect(header[0]!.endCharacter).toBe("define character.hero".length);
   });
 
   test("text between the parent and `with` is an error at that text", () => {
@@ -151,42 +135,53 @@ describe("define header", () => {
       "end",
       "",
     ].join("\n");
+    const errs = errors(source).filter((e) => e.message.includes(HEADER));
+    expect(errs).toHaveLength(1);
+    expect(errs[0]!.message).toContain("`extra with`");
+    expect(errs[0]!.startLine).toBe(0);
+    expect(errs[0]!.startCharacter).toBe("define hero as character ".length);
+  });
+
+  test("text between the parent and the body is an error", () => {
+    const source = [
+      "define character.hero as companion extra {",
+      '  name = "Hero"',
+      "}",
+      "",
+    ].join("\n");
     const header = errors(source).filter((e) => e.message.includes(HEADER));
     expect(header).toHaveLength(1);
-    expect(header[0]!.message).toContain("`extra with`");
+    expect(header[0]!.message).toContain("cannot be read past `define character.hero as companion`");
     expect(header[0]!.startLine).toBe(0);
-    expect(header[0]!.startCharacter).toBe("define hero as character ".length);
   });
 
-  test("properties under a header with no `with` are an error", () => {
+  test("a body after a header with no `{` is reported on the header", () => {
     const source = [
-      "define hero as character",
+      "define character.hero",
       '  name = "Hero"',
+      "scene start",
       "end",
+      "",
+    ].join("\n");
+    const errs = errors(source).filter((e) => e.message.includes("define"));
+    expect(errs).toHaveLength(1);
+    expect(errs[0]!.message).toBe("A define's body goes in braces: `define KIND.NAME [as PARENT] { … }`.");
+    expect(errs[0]!.startLine).toBe(0);
+  });
+
+  test("a `{` on the line below the header is reported there", () => {
+    const source = [
+      "define character.hero",
+      "{",
+      '  name = "Hero"',
+      "}",
       "scene start",
       "end",
       "",
     ].join("\n");
     const errs = errors(source);
     expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("header line needs `with` at the end");
-    expect(errs[0]!.startLine).toBe(1);
-    expect(errs[0]!.startCharacter).toBe(2);
-  });
-
-  test("`with` on the line below the header is reported there", () => {
-    const source = [
-      "define hero as character",
-      "with",
-      '  name = "Hero"',
-      "end",
-      "scene start",
-      "end",
-      "",
-    ].join("\n");
-    const errs = errors(source);
-    expect(errs).toHaveLength(1);
-    expect(errs[0]!.message).toContain("header line needs `with` at the end");
+    expect(errs[0]!.message).toBe("A define's `{` goes at the end of its header line: `define KIND.NAME [as PARENT] {`.");
     expect(errs[0]!.startLine).toBe(1);
     expect(errs[0]!.startCharacter).toBe(0);
   });
@@ -195,9 +190,9 @@ describe("define header", () => {
     const source = [
       "scene start",
       "  if true then",
-      "    define X as character:",
+      "    define character.X: {",
       "      a = 1",
-      "    end",
+      "    }",
       "  end",
       "  Hi.",
       "end",
@@ -205,28 +200,36 @@ describe("define header", () => {
     ].join("\n");
     const header = errors(source).filter((e) => e.message.includes(HEADER));
     expect(header).toHaveLength(1);
-    expect(header[0]!.message).toContain("`:`");
+    expect(header[0]!.message).toContain("cannot be read past `define character.X`");
     expect(header[0]!.startLine).toBe(2);
   });
 });
 
 describe("define header the grammar cannot read", () => {
   const cases: Record<string, [string, string]> = {
-    "a dotted name": [
-      "define config.thing with\n  value = 1\nend\nscene start\n  Hi.\nend\n",
-      "define config",
+    "a name with two dots": [
+      "define config.thing.more {\n  value = 1\n}\nscene start\n  Hi.\nend\n",
+      "define config.thing",
     ],
     "a dotted parent": [
+      "define config.thing as config.sub {\n  value = 1\n}\nscene start\n  Hi.\nend\n",
+      "define config.thing as config",
+    ],
+    "a name with a letter outside A-Z": [
+      'define character.héro {\n  name = "H"\n}\nscene start\n  Hi.\nend\n',
+      "define character.h",
+    ],
+    "a dotted parent before `with`": [
       "define thing as config.sub with\n  value = 1\nend\nscene start\n  Hi.\nend\n",
       "define thing as config",
     ],
-    "a name with a letter outside A-Z": [
+    "a name with a letter outside A-Z before `with`": [
       'define héro as character with\n  name = "H"\nend\nscene start\n  Hi.\nend\n',
       "define h",
     ],
   };
   for (const [label, [source, readable]] of Object.entries(cases)) {
-    test(`${label} is reported on the header, not as a missing \`end\``, () => {
+    test(`${label} is reported on the header, not as a missing \`end\` or \`}\``, () => {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
       expect(errs[0]!.message).toContain(`cannot be read past \`${readable}\``);
@@ -305,13 +308,16 @@ describe("a script with a define error still compiles", () => {
 describe("valid define forms stay clean", () => {
   const cases: Record<string, string> = {
     "one-line define": 'define red as color with value = "#13171f" end\nscene start\n  Hi.\nend\n',
-    "body-less define": "define X as character\nend\nscene start\n  Hi.\nend\n",
-    "one-line body-less define": "define X as character end\nscene start\n  Hi.\nend\n",
+    "empty body": "define character.X {}\nscene start\n  Hi.\nend\n",
+    "one-line body": 'define character.X { name = "X", store trust = 0 }\nscene start\n  Hi.\nend\n',
+    "brace body": 'define character.hero {\n  name = "Hero"\n  store trust = 0\n}\nscene start\n  Hi.\nend\n',
+    "brace body with a parent": 'define character.companion {\n  store trust = 0\n}\ndefine character.O as companion {\n  name = "O"\n}\nscene start\n  Hi.\nend\n',
+    "brace body with a method": "define Lamp {\n  lit = false\n  toggle()\n    self.lit = not self.lit\n  end\n}\nscene start\n  Hi.\nend\n",
     "root define": "define thing with\n  size = 1\nend\nscene start\n  Hi.\nend\n",
     "comment after `with`":
       'define hero as character with -- the lead\n  name = "Hero"\nend\nscene start\n  Hi.\nend\n',
-    "comment on a body-less header":
-      "define X as character -- note\nend\nscene start\n  Hi.\nend\n",
+    "comment after a brace body":
+      "define character.X {} -- note\nscene start\n  Hi.\nend\n",
     "comment line in the body":
       'define hero as character with\n  -- the lead\n  name = "Hero"\nend\nscene start\n  Hi.\nend\n',
     "method in the body":
@@ -399,6 +405,6 @@ describe("define diagnostics across incremental edits", () => {
       seen.push(...incremental);
     }
     expect(seen.some((m) => m.includes(MISSING_END))).toBe(true);
-    expect(seen.some((m) => m.includes("Unexpected `:`"))).toBe(true);
+    expect(seen.some((m) => m.includes("cannot be read past `define hero as character`"))).toBe(true);
   });
 });
