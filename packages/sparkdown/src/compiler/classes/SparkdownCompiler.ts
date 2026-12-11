@@ -4588,6 +4588,7 @@ export class SparkdownCompiler {
     }
     this.populateAssets(state, staging);
     this.populateImplicitImageDefs(staging);
+    this.populateAncestorEntries(staging);
     this.populateDefinedDefaultProperties(state, staging);
     this._contextBaseBuilds++;
     this._contextBase = {
@@ -5103,6 +5104,74 @@ export class SparkdownCompiler {
       }
     }
     profile("end", this._profilerId, "populateImplicitDefs", uri);
+  }
+
+  populateAncestorEntries(program: SparkProgram) {
+    const context = program.context;
+    if (!context) return;
+    const parentOf = new Map<string, string>();
+    for (const [parent, table] of Object.entries(context)) {
+      for (const type of Object.keys(table ?? {})) {
+        if (
+          type.startsWith("$") ||
+          type === parent ||
+          parentOf.has(type) ||
+          !Object.hasOwn(context, type) ||
+          Object.hasOwn(context[type] ?? {}, "$default")
+        ) {
+          continue;
+        }
+        parentOf.set(type, parent);
+      }
+    }
+    if (parentOf.size === 0) return;
+    const isStruct = (value: unknown): value is Record<string, any> =>
+      value != null && typeof value === "object" && !Array.isArray(value);
+    const effective = new Map<string, any>();
+    const resolving = new Set<string>();
+    const effectiveEntry = (type: string, name: string): any => {
+      const key = `${type}/${name}`;
+      if (effective.has(key)) return effective.get(key);
+      const own = context[type]?.[name];
+      const parent = parentOf.get(type);
+      if (!isStruct(own) || parent === undefined || resolving.has(key)) {
+        return own;
+      }
+      resolving.add(key);
+      const base = effectiveEntry(parent, type);
+      resolving.delete(key);
+      const result = isStruct(base) ? this.inheritDefaults(base, own) : own;
+      effective.set(key, result);
+      return result;
+    };
+    const registrations: [string, string, any][] = [];
+    for (const type of parentOf.keys()) {
+      for (const name of Object.keys(context[type] ?? {})) {
+        if (name.startsWith("$")) continue;
+        const struct = effectiveEntry(type, name);
+        registrations.push([type, name, struct]);
+        const seen = new Set([type]);
+        for (
+          let ancestor = parentOf.get(type);
+          ancestor !== undefined && !seen.has(ancestor);
+          ancestor = parentOf.get(ancestor)
+        ) {
+          seen.add(ancestor);
+          registrations.push([ancestor, name, struct]);
+        }
+      }
+    }
+    for (const [type, name, struct] of registrations) {
+      const table = context[type]!;
+      if (
+        Object.hasOwn(table, name) &&
+        table[name]?.$type !== undefined &&
+        table[name].$type !== struct?.$type
+      ) {
+        continue;
+      }
+      table[name] = struct;
+    }
   }
 
   populateDefinedDefaultProperties(
