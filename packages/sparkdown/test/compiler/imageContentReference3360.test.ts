@@ -1,3 +1,4 @@
+import { TreeCursor } from "@lezer/common";
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
@@ -159,6 +160,24 @@ describe("an image element's content names a picture (#3360)", () => {
     vi.mocked(joinSparkleContinuations).mockClear();
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
     expect(vi.mocked(joinSparkleContinuations)).toHaveBeenCalledTimes(1);
+  });
+
+  test("finding a continuation's element walks no further than its body", () => {
+    const script = (component: string[], tailLines: number) =>
+      lines(...component, "scene start", ...Array.from({ length: tailLines }, (_, i) => `  Line ${i}.`), "end");
+    const continued = ["component card {", "  image #width=100", '    "ui_box"', "}"];
+    const sameLine = ["component card {", '  image "ui_box" #width=100', "}"];
+    const steps = (source: string) => {
+      const next = vi.spyOn(TreeCursor.prototype, "next");
+      try {
+        annotated(source);
+        return next.mock.calls.length;
+      } finally {
+        next.mockRestore();
+      }
+    };
+    const continuationSteps = (tailLines: number) => steps(script(continued, tailLines)) - steps(script(sameLine, tailLines));
+    expect(continuationSteps(200)).toBe(continuationSteps(10));
   });
 
   test("a continuation line of another element inside an image element's block names no picture", () => {

@@ -134,12 +134,13 @@ const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners):
 
 const continuationOwnersIn = (body: SyntaxNode): Map<number, SyntaxNode> => {
   const { continuations } = joinSparkleContinuations(body);
+  const byLine = new Map<number, SyntaxNode>();
+  if (continuations.size === 0) return byLine;
   const elements = new Map<number, SyntaxNode>();
   const cursor = body.cursor();
   do {
     if (cursor.name === "LuauSparkleElement" && continuations.has(cursor.from)) elements.set(cursor.from, cursor.node);
-  } while (cursor.next());
-  const byLine = new Map<number, SyntaxNode>();
+  } while (elements.size < continuations.size && cursor.next() && cursor.from < body.to);
   for (const [from, lines] of continuations) {
     const element = elements.get(from);
     if (element) for (const line of lines) byLine.set(line.from, element);
