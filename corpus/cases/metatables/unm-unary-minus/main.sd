@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __unm = function(v) return -v.x end }
+local p = setmetatable({ x = 5 }, mt)
+host_record(-p)
+end
+
+function host_record(...)
+  return -5
+end

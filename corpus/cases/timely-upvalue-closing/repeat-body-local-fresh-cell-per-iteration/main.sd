@@ -1,0 +1,23 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local res = {}
+local i = 0
+repeat
+    local j = i
+    res[#res+1] = (function() return j end)
+    i = i + 1
+until i > 5
+local sum = 0
+for i, f in pairs(res) do sum = sum + f() end
+host_record(sum)
+end
+
+function host_record(...)
+  return 15
+end

@@ -1,0 +1,8 @@
+{
+  "area": "enclosing-local-function-statement",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/EnclosingLocalFunctionStatement.test.ts",
+    "test": "a function nested in a define's method > a function statement assigns the method's local"
+  }
+}

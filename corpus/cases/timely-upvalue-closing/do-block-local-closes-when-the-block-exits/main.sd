@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local f = nil
+do local a = 1 f = function() return a end end
+host_record(f())
+end
+
+function host_record(...)
+  return 1
+end

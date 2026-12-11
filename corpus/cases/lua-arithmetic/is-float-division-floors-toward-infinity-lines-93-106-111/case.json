@@ -1,0 +1,8 @@
+{
+  "area": "lua-arithmetic",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArithmetic.test.ts",
+    "test": "division and modulo > / is float division; // floors toward -infinity (lines 93, 106-111)"
+  }
+}

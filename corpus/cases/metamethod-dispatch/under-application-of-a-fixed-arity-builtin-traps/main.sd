@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(pcall(rawequal, "a") == false)
+end
+
+function host_record(...)
+  return true
+end

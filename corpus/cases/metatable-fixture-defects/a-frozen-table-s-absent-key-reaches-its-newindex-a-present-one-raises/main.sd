@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local seen = {}
+local t = { a = 1 }
+setmetatable(t, { __newindex = function(_, k) table.insert(seen, k) end })
+table.freeze(t)
+assert(pcall(function() t.a = 42 end) == false)
+assert(pcall(function() t.c = 42 end) == true)
+assert(#seen == 1 and seen[1] == "c")
+
+
+end

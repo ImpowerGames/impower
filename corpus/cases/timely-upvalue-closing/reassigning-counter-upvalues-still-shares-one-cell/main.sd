@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 0
+local function bump() n = n + 1 end
+bump()
+bump()
+host_record(n)
+end
+
+function host_record(...)
+  return 2
+end

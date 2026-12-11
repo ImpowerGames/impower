@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local counts = { apples = 3, oranges = 7 }
+local result = string.gsub("apples=?, oranges=?", "(%a+)=%?", counts)
+host_record(result)
+end
+
+function host_record(...)
+  return "3, 7"
+end

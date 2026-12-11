@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record((function() local abs = math.abs function foo(...) return abs(...) end return foo(-5) end)())
+end
+
+function host_record(...)
+  return 5
+end

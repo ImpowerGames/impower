@@ -1,0 +1,17 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local n = 0
+local x = 0
+while x do
+  n = n + 1
+  x = nil
+end
+assert(n == 1, "got " .. tostring(n))
+
+end

@@ -1,0 +1,8 @@
+{
+  "area": "lua-arithmetic",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArithmetic.test.ts",
+    "test": "division and modulo > % is floor-mod (negative operands)"
+  }
+}

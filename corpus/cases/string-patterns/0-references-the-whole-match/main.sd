@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.gsub("abc", "%a", "[%0]")
+host_record(result)
+end
+
+function host_record(...)
+  return "[a][b][c]"
+end

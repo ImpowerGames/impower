@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.match("before (a (b c) d) after", "%b()")
+host_record(result)
+end
+
+function host_record(...)
+  return "(a (b c) d)"
+end

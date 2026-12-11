@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function f(...)
+  host_record(string.format("%d/%d/%d", ...))
+end
+f(10, 20, 30)
+end
+
+function host_record(...)
+  return "10/20/30"
+end

@@ -1,0 +1,8 @@
+{
+  "area": "variadic-sub-flow-capture",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicSubFlowCapture.test.ts",
+    "test": "inner closure references a variadic sibling SubFlow > variadic top-level fn called from inside an IIFE"
+  }
+}

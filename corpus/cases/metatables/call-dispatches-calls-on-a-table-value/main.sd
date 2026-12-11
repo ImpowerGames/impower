@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __call = function(t) return t.value * 2 end }
+local f = setmetatable({ value = 21 }, mt)
+host_record(f())
+end
+
+function host_record(...)
+  return 42
+end

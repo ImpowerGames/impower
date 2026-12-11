@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = {}
+local mt = {}
+local r = setmetatable(t, mt)
+host_record(r == t)
+host_record(getmetatable(t) == mt)
+end
+
+function host_record(...)
+  return true
+end

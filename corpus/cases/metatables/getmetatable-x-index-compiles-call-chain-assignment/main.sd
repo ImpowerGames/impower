@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = {}
+setmetatable(t, {})
+getmetatable(t).__index = function() return 7 end
+host_record(1)
+end
+
+function host_record(...)
+  return 1
+end

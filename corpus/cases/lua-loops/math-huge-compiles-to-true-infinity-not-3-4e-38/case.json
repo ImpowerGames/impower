@@ -1,0 +1,8 @@
+{
+  "area": "lua-loops",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaLoops.test.ts",
+    "test": "Infinity/NaN survive the story-JSON round trip > math.huge compiles to true Infinity (not 3.4e38)"
+  }
+}

@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f(head, ...) return select('#', ...) end
+assert(f(1, 2, 3, 4) == 3)
+
+end

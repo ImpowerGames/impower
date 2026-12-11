@@ -1,0 +1,14 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local r = string.gsub("hello", "(%a)", "%2")
+end
+
+function host_record(...)
+  
+end

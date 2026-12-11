@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local function eq(l, r) return #l == #r end
+local a = setmetatable({}, { __eq = eq })
+local b = setmetatable({}, { __eq = eq })
+host_record(a == b)
+end
+
+function host_record(...)
+  return true
+end

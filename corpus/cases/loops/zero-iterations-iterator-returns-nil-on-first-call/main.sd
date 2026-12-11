@@ -1,0 +1,23 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function empty_iter()
+return function()
+local done = true
+end
+end
+
+function run()
+for n in empty_iter() do
+host_record(n)
+end
+host_record(99)
+end
+
+function host_record(...)
+  return 99
+end

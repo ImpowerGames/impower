@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __call = function() return 42 end }
+local fn = mt.__call
+host_record(fn())
+end
+
+function host_record(...)
+  return 42
+end

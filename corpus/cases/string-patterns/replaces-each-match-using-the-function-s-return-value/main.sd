@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.gsub("hello", "%a", function(c) return c .. c end)
+host_record(result)
+end
+
+function host_record(...)
+  return "hheelllloo"
+end

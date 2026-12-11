@@ -1,0 +1,14 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.match("<a><b>", "<(.*)>"))
+end
+
+function host_record(...)
+  return "a><b"
+end

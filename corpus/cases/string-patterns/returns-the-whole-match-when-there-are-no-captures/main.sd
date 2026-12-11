@@ -1,0 +1,14 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.match("hello 42 world", "%d+"))
+end
+
+function host_record(...)
+  return "42"
+end

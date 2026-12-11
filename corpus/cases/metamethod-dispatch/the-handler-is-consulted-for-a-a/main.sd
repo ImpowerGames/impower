@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local a = setmetatable({}, { __eq = function() return false end })
+host_record(a == a)
+end
+
+function host_record(...)
+  return false
+end

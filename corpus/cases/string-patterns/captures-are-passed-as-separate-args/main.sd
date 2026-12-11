@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.gsub("k=v", "(%a+)=(%a+)", function(k, v) return v .. "=" .. k end)
+host_record(result)
+end
+
+function host_record(...)
+  return "v=k"
+end

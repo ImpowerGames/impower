@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local i = 100
+for i = 1, 3 do
+end
+host_record(i)
+end
+
+function host_record(...)
+  return 100
+end

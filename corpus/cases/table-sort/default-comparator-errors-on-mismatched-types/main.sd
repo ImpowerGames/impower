@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = { 1, "two", 3 }
+table.sort(t)
+end
+
+function host_record(...)
+  
+end

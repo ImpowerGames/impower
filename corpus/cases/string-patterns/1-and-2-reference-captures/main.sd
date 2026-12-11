@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.gsub("year=2026, month=05", "(%a+)=(%d+)", "%2 %1")
+host_record(result)
+end
+
+function host_record(...)
+  return "2026 year, 05 month"
+end

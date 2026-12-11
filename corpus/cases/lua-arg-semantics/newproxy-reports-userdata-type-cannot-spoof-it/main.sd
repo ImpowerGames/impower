@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(typeof(newproxy()))
+local ud = newproxy(true)
+getmetatable(ud).__type = "number"
+host_record(type(ud))
+host_record(typeof(ud))
+end
+
+function host_record(...)
+  return "userdata"
+end

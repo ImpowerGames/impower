@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __add = function(a, b) return 99 end }
+local v = setmetatable({}, mt)
+local w = setmetatable({}, mt)
+host_record(v + w)
+end
+
+function host_record(...)
+  return 99
+end

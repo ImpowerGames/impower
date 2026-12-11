@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+for w in string.gmatch("no digits here", "%d+") do
+host_record(w)
+end
+host_record("done")
+end
+
+function host_record(...)
+  return "done"
+end

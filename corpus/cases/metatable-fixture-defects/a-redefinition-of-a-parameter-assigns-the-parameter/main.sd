@@ -1,0 +1,24 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local function change(f)
+  assert(f() == 1)
+  function f(...) return 2 end
+  assert(f() == 2)
+end
+change(function() return 1 end)
+local function fixed(g)
+  assert(g() == 1)
+  function g() return 3 end
+  assert(g() == 3)
+end
+fixed(function() return 1 end)
+
+
+end

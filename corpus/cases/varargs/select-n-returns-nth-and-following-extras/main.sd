@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function f(...) return select(2, ...) end
+host_record(f(10, 20, 30))
+end
+
+function host_record(...)
+  return 20
+end
