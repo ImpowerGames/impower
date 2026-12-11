@@ -18,6 +18,8 @@ import {
   sharedTracks,
   testUnrecordableReason,
 } from "./recordedStory";
+import type { CorpusStory } from "./CorpusStory";
+import { judgeCase } from "./recordCase";
 import { sharedRecording } from "./recordedTests";
 import { CaseMismatch, replayCase } from "./replayCase";
 
@@ -323,13 +325,15 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Done.\n");
   });
 
-  test("a test with not-a-number, a table and an uncalled external", (context) => {
+  test("a test with not-a-number, signed zeros and an uncalled external", (context) => {
     const { story } = recordedStory(
       project(
         "external note(value, detail)",
         "external unused(value)",
         "function run()",
-        "  note(0/0, {})",
+        "  note(0/0, -math.huge)",
+        "  note(-0)",
+        "  note(0)",
         "end",
         "scene start",
         "  & run()",
@@ -386,18 +390,32 @@ describe("recording a test's externals and what reaches the machine", () => {
     );
   });
 
-  test("fails the replay of a case whose script gives its external a number for not-a-number or nothing for a table, or calls an external its recording never called", () => {
-    const written = readCase(corpusRoot, caseNamed("a-test-with-not-a-number-a-table-and-an-uncalled-external"));
+  test("fails the replay of a case whose script gives its external a number for not-a-number, a zero of the other sign or the other infinity, or calls an external its recording never called", () => {
+    const written = readCase(corpusRoot, caseNamed("a-test-with-not-a-number-signed-zeros-and-an-uncalled-external"));
     const source = written.project.get(MAIN_FILE)!;
     replayCase(written);
-    const call = "  note(0/0, {})\n";
-    expect(source).toContain(call);
-    for (const changedCall of ["  note(1, {})\n", "  note(0/0, nil)\n", "  note(0/0)\n", "  note(0/0, {}); unused(1)\n"]) {
-      const changed = { ...written, project: new Map([[MAIN_FILE, source.replace(call, changedCall)]]) };
-      expect(() => replayCase(changed), changedCall).toThrow(CaseMismatch);
+    const calls = "  note(0/0, -math.huge)\n  note(-0)\n  note(0)\n";
+    expect(source).toContain(calls);
+    for (const changedCalls of [
+      "  note(1, -math.huge)\n  note(-0)\n  note(0)\n",
+      "  note(0/0, math.huge)\n  note(-0)\n  note(0)\n",
+      "  note(0/0, -math.huge)\n  note(0)\n  note(0)\n",
+      "  note(0/0, -math.huge)\n  note(-0)\n  note(-0)\n",
+      "  note(0/0, -math.huge)\n  note(0)\n  note(-0)\n",
+      "  note(0/0, -math.huge); unused(1)\n  note(-0)\n  note(0)\n",
+    ]) {
+      const changed = { ...written, project: new Map([[MAIN_FILE, source.replace(calls, changedCalls)]]) };
+      expect(() => replayCase(changed), changedCalls).toThrow(CaseMismatch);
     }
     expect(source).toContain(
-      'function note(...)\n  if select("#", ...) == 2 and (select(1, ...)) ~= (select(1, ...)) and (select(2, ...)) ~= nil then\n  end\nend',
+      [
+        "function note(...)",
+        '  if select("#", ...) == 2 and (select(1, ...)) ~= (select(1, ...)) and (select(2, ...)) == -1/0 then',
+        '  elseif select("#", ...) == 1 and (select(1, ...)) == 0 and 1 / (select(1, ...)) == -1/0 then',
+        '  elseif select("#", ...) == 1 and (select(1, ...)) == 0 and 1 / (select(1, ...)) == 1/0 then',
+        "  end",
+        "end",
+      ].join("\n"),
     );
     expect(source).toContain('function unused(...)\n  if select("#", ...) < 0 then\n  end\nend');
   });
@@ -430,6 +448,72 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("It costs 15.\n");
     story.BindExternalFunction("price", () => 16);
     expect(story.Continue()).toBe("Now 16.\n");
+  });
+
+  test("a test whose external is given a table", (context) => {
+    const { story } = recordedStory(
+      project("external note(value)", "scene start", "  & note({})", "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("note", () => undefined);
+    expect(story.Continue()).toBe("Done.\n");
+  });
+
+  test("a test that calls an external it never binds", (context) => {
+    const { story } = recordedStory(
+      project("external lost(value)", "scene start", "  & lost(1)", "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    const errors: string[] = [];
+    story.onError = (message) => {
+      errors.push(message);
+    };
+    story.Continue();
+    expect(errors).not.toEqual([]);
+  });
+
+  test("refuses a story whose function for an external would not take the branch of a call its script makes", (context) => {
+    const { story } = recordedStory(
+      project("external price(item)", "scene start", '  It costs {price("lamp")}.', "end"),
+      "story",
+      context,
+      null,
+    );
+    story.BindExternalFunction("price", () => 15);
+    expect(story.Continue()).toBe("It costs 15.\n");
+    const misrecorded = {
+      sources: story.sources,
+      edits: story.edits,
+      storedSaves: story.storedSaves,
+      steps: story.steps,
+      records: story.records,
+      externalResults: story.externalResults,
+      externalCalls: new Map([["price", [["chair"]]]]),
+    } as unknown as CorpusStory;
+    const identity = { area: AREA, name: "misrecorded", layer: "story", recordedFrom: { file: FILE, test: "misrecorded" } } as const;
+    expect(judgeCase(corpusRoot, misrecorded, identity)).toEqual({
+      kind: "unrecordable",
+      reason: "the function written for its external price chose other branches than its recorded calls: it recorded [false] for [true]",
+    });
+  });
+
+  test("a test whose edit moves the function a case writes for its external", (context) => {
+    const { story } = recordedStory(
+      project("external price(item)", "scene start", '  It costs {price("lamp")}.', "end"),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("price", () => 15);
+    story.perform({ op: "createVm" });
+    expect(
+      story.edit(project("external price(item)", "scene start", '  It costs {price("lamp")}.', "  Again.", "end")),
+    ).toMatchObject({ ok: true });
+    expect(story.perform({ op: "run" })).toMatchObject({ stop: { kind: "beat", beat: { text: "It costs 15.\n" } } });
   });
 
   test("a test whose script reads the clock", (context) => {
@@ -488,6 +572,18 @@ describe("recording a test's externals and what reaches the machine", () => {
       [
         "a-test-that-binds-its-external-again-with-another-constant",
         "its external price returns more than one value or a table, and a case holds an external as one constant",
+      ],
+      [
+        "a-test-whose-external-is-given-a-table",
+        "its external note is given a table or a function, and a case's function for an external compares each argument with a constant",
+      ],
+      [
+        "a-test-that-calls-an-external-it-never-binds",
+        "its externals, written as functions that check their calls, change what step 3 records at field diagnostics[0]",
+      ],
+      [
+        "a-test-whose-edit-moves-the-function-a-case-writes-for-its-external",
+        "an edit of its story moves the externals of main.sd, and a case reads each stub's conditions at one place",
       ],
       [
         "a-test-whose-script-reads-the-clock",

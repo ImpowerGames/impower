@@ -65,22 +65,19 @@ const literalOf = (value: Scalar): string => {
   return typeof value === "string" ? formatLiteral(value).replaceAll("{", "\\{") : formatLiteral(value);
 };
 
-const NOT_SCALAR = Symbol("not a scalar");
-
-const argumentOf = (value: unknown): Scalar | typeof NOT_SCALAR =>
-  value === undefined ? null : isScalar(value) ? value : NOT_SCALAR;
+const argumentOf = (value: unknown): unknown => (value === undefined ? null : value);
 
 const sameCall = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((value, index) => Object.is(argumentOf(value), argumentOf(b[index])));
 
 const argumentTestOf = (value: unknown, position: number): string => {
   const argument = `(select(${position}, ...))`;
-  const plain = argumentOf(value);
-  if (plain === NOT_SCALAR) {
-    return `${argument} ~= nil`;
-  }
+  const plain = argumentOf(value) as Scalar;
   if (typeof plain === "number" && Number.isNaN(plain)) {
     return `${argument} ~= ${argument}`;
+  }
+  if (plain === 0) {
+    return `${argument} == 0 and 1 / ${argument} == ${Object.is(plain, -0) ? "-1/0" : "1/0"}`;
   }
   return `${argument} == ${literalOf(plain)}`;
 };
@@ -181,8 +178,11 @@ const withoutStubConditions = (records: readonly StepRecord[], stubs: ReadonlyMa
 
 const plainOf = (record: StepRecord): Plain => record as unknown as Plain;
 
-const stubbedRecordsOf = (story: CorpusStory, stubbed: CorpusCase): { readonly records: StepRecord[] } | { readonly reason: string } => {
-  const names = [...story.externalResults.keys()];
+const stubbedRecordsOf = (
+  story: CorpusStory,
+  stubbed: CorpusCase,
+  names: readonly string[],
+): { readonly records: StepRecord[] } | { readonly reason: string } => {
   const stubs = new Map<string, StubLine[]>();
   const versions = [stubbed.project, ...stubbed.edits.values()];
   for (const files of versions) {
@@ -227,6 +227,11 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
       return `its external ${name} returns more than one value or a table, and a case holds an external as one constant`;
     }
   }
+  for (const [name, calls] of story.externalCalls) {
+    if (calls.some((call) => call.some((value) => value !== undefined && !isScalar(value)))) {
+      return `its external ${name} is given a table or a function, and a case's function for an external compares each argument with a constant`;
+    }
+  }
   const texts: [string, string][] = [
     ...[...story.sources].map(([path, text]): [string, string] => [`source ${path}`, text]),
     ...[...story.edits].flatMap(([edit, files]) =>
@@ -265,13 +270,15 @@ export const judgeCase = (
   identity: CaseIdentity,
   oracle: LuauOracle | null = null,
 ): JudgedCase => {
+  const declared = new Set<string>();
   const constantExternals = (files: Files): Files =>
     new Map(
       [...files].map(([path, text]) => [
         path,
-        withExternalBodies(text, (name) =>
-          stubBodyOf(story.externalResults.get(name) ?? [], story.externalCalls.get(name) ?? []),
-        ),
+        withExternalBodies(text, (name) => {
+          declared.add(name);
+          return stubBodyOf(story.externalResults.get(name) ?? [], story.externalCalls.get(name) ?? []);
+        }),
       ]),
     );
   const stubbed: CorpusCase = {
@@ -284,7 +291,7 @@ export const judgeCase = (
     steps: story.steps,
     expected: story.records,
   };
-  const played = story.externalResults.size === 0 ? { records: story.records } : stubbedRecordsOf(story, stubbed);
+  const played = declared.size === 0 ? { records: story.records } : stubbedRecordsOf(story, stubbed, [...declared]);
   if ("reason" in played) {
     return { kind: "unrecordable", reason: played.reason };
   }
