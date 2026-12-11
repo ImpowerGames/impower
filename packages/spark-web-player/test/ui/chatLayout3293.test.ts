@@ -100,8 +100,8 @@ describe("the built-in chat layout (I-3293)", () => {
     ]);
   });
 
-  test("an avatar written as a picture's bare name shows that picture", async () => {
-    const story = STORY.replace('avatar = "bunny_face"', "avatar = bunny_face").replace(
+  test("an avatar written as `image.<name>` or in single quotes shows that picture", async () => {
+    const story = STORY.replace('avatar = "bunny_face"', "avatar = image.bunny_face").replace(
       'avatar = "raffles_face"',
       "avatar = 'raffles_face'",
     );
