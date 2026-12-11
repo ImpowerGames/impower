@@ -9,6 +9,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import {
   braceBlockPathAt,
+  braceBodyHolds,
   braceEntryAt,
   entryInsideValue,
   insideElementValue,
@@ -49,7 +50,13 @@ import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/utils/dire
 import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.clause-words";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineTypeNode, OWN_KEYWORD_KINDS } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import {
+  defineKindNode,
+  defineTypeNode,
+  OWN_KEYWORD_KINDS,
+  parenKeyText,
+  propertyKeyNode,
+} from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -744,6 +751,30 @@ const addStructTypeNameCompletions = (
       }
     }
   }
+};
+
+const defineBlockPathAt = (
+  tree: Tree,
+  offset: number,
+  read: (from: number, to: number) => string,
+): string[] => {
+  const path: string[] = [];
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
+    if (node.name !== "LuauDefineBlock" || offset <= node.from || !braceBodyHolds(node, offset)) continue;
+    const assignment = node.parent?.parent;
+    const property = assignment?.name === "LuauDefineBlockAssignment" ? assignment.parent?.parent : null;
+    const key = property ? propertyKeyNode(property) : null;
+    if (key) {
+      path.unshift(key.name === "LuauDefineParenKey" ? parenKeyText(key, read) : read(key.from, key.to).trim());
+      continue;
+    }
+    let index = 0;
+    for (let sibling = node.prevSibling; sibling; sibling = sibling.prevSibling) {
+      if (sibling.name === "LuauDefineBlock") index += 1;
+    }
+    path.unshift(String(index));
+  }
+  return path;
 };
 
 const addDefineKindCompletions = (
@@ -2828,6 +2859,7 @@ const completionsAt = (
       (!braceStructPath || !braceBlock) &&
       /^\s*[A-Za-z_][\w-]*$/.test(entryBefore)
     ) {
+      const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -2835,7 +2867,7 @@ const completionsAt = (
         "",
         braceDefine.type,
         braceDefine.name,
-        "",
+        blockPath.length ? "." + blockPath.join(".") : "",
         " = ",
         true,
         lineText,

@@ -742,8 +742,13 @@ variables:
   # without taking it, for the end's brace gate; `LuauDefineBody` takes it.
   # The rival is a `with` define, whose begin records nothing there.
   _LUAU_DEFINE_NAMELESS_BODY_IN_GROUP_12_: (?=([{]))
-  _LUAU_DEFINE_HEADER_IN_GROUP_7_BRACE_HEADER_IN_GROUPS_9_AND_11_: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_}}|{{LUAU_DEFINE_NAMELESS_WITH_HEADER}}|({{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)|{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_10_}}*|({{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?))
+  _LUAU_DEFINE_HEADER_IN_GROUP_7_BRACE_HEADER_IN_GROUPS_9_AND_11_: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_8_}}|{{LUAU_DEFINE_NAMELESS_WITH_HEADER}}|{{LUAU_DEFINE_WITH_LINE_HEADER}}|({{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)|{{LUAU_DEFINE_MISSING_AS_HEADER}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_10_}}*|({{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?))
   LUAU_DEFINE_HEADER_NAME: (?:{{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
+  # lookaround: a brace header's name is never the bare word `as`, which
+  # starts a parent; the rival is `LuauDefineUnreadHeader`, which takes
+  # `define as { … }` as text the header cannot read, so the define
+  # reports it and declares nothing.
+  LUAU_DEFINE_BRACE_HEADER_NAME: (?:(?!as{{LUAU_NAME_END}}){{LUAU_DEFINE_HEADER_NAME}})
   # lookaround: a balanced `( … )` that begins a define member, at the start
   # of its line or after a `{`, `,` or `;` with whitespace between, and that
   # `=` or `{` follows, is a parenthesised key (`LuauDefineParenKey`). The
@@ -764,6 +769,23 @@ variables:
   LUAU_PAREN_KEY_CHAR: '[^()\r\n]'
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_PARENT}}|{{WS}})
+  LUAU_DEFINE_MISSING_AS_HEADER: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}})
+  # lookaround: a header line that reaches the word `with` before any `{`
+  # is a `with` header even where the header cannot be read up to it
+  # (`define hero as true with`, `define X as Y --[[c]] with`), so the
+  # define reads its body to `end` and its validation names what stopped
+  # the read. The rival is a brace header, captured in the ninth or
+  # eleventh group of `_LUAU_DEFINE_HEADER_IN_GROUP_7_BRACE_HEADER_IN_GROUPS_9_AND_11_`,
+  # which ends at the next line when no `{` follows; this alternative comes
+  # before those groups, and the word `with` later on the line is all that
+  # tells the two apart. A parent written without its `as`
+  # (`LUAU_DEFINE_MISSING_AS_HEADER`) is left to its own alternative, which
+  # this one would otherwise take first.
+  LUAU_DEFINE_WITH_LINE_HEADER: (?:(?!{{LUAU_DEFINE_MISSING_AS_HEADER}}){{LUAU_DEFINE_HEADER_NAME}}(?:{{LUAU_DEFINE_HEADER_AS_PARENT}})?{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?=[^\r\n{]*?{{LUAU_DEFINE_WITH_WORD}}))
+  # lookaround: `with` as a word of the header line, not the end of a
+  # longer name (`notwith`, `config.with`); the rival is `LuauUnreadName`,
+  # which reads such a name whole.
+  LUAU_DEFINE_WITH_WORD: (?:(?<![a-zA-Z0-9_@.])with{{LUAU_NAME_END}})
   # lookaround: a header that is only `as`, with `with` later on its line
   # (`define as PARENT with`), is a `with` define with no name, which reads
   # its body to `end` and leaves the rest of its header line unread. The
@@ -1181,12 +1203,15 @@ repository:
   # ninth or eleventh group, at most one of which matches, the `{` of a
   # define with no header in its twelfth, and text it cannot read before a
   # `{` in its thirteenth, and the brace alternatives open with
-  # `(?<!\9\11\12\13)`, which no position satisfies when all four are
+  # `(?<!\9\11\12\12\13)`, which no position satisfies when all four are
   # empty, as they are for a `with` header. The brace alternatives never
-  # test the position right after the header's own text, so a matched group
-  # lets them through. The `end` alternative takes the opposite gate,
-  # `(?<=\9\11\12\13)`: its rival is the `end` of a block around a brace
-  # define left without its `}`, which that block's own end must take. Reordering cannot
+  # test the position right after the gate's text, so a matched group lets
+  # them through; the twelfth group, the `{` itself, appears twice, since a
+  # body left empty hands back right after that `{`. The `end` alternative
+  # takes the opposite gate, `(?<=\9\11\12\12\13)`, and a brace define
+  # ends before a closer it did not open (`LUAU_NOT_BRACE_CLOSER`), as its
+  # body does: their rival is the `end` of a block around a brace define
+  # left without its `}`, which that block's own end must take. Reordering cannot
   # decide it, since an end does not choose among a rule's patterns; a
   # second rule for the brace form would give every reader of a define a
   # second node name; and the body's own rule cannot end its parent.
@@ -1233,7 +1258,7 @@ repository:
       - { include: "#LuauBlockBody" }
       - { include: "#LuauStrayCloser" }
       - { include: "#LuauUnreadToken" }
-    end: (?:(?={{BEAT}})|(?<=\9\11\12\13)({{WS}}*)(end){{LUAU_NAME_END}}|(?<!\9\11\12\13)(?<=[}])|(?<!\9\11\12\13)^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}})))({{_LUAU_END_TRAILING_COMMENTS_}})?
+    end: (?:(?={{BEAT}})|(?<=\9\11\12\12\13)({{WS}}*)(end){{LUAU_NAME_END}}|(?<!\9\11\12\12\13)(?<=[}])|(?<!\9\11\12\12\13)(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})|(?<!\9\11\12\12\13)^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}})))({{_LUAU_END_TRAILING_COMMENTS_}})?
     endCaptures:
       1:
         name: meta.embedded.block.luau
@@ -1354,7 +1379,9 @@ repository:
   # lookbehind over block comments that begin the line (`--[[c]] f()`,
   # comments being trivia, `LUAU_LINE_LEADING_BLOCK_COMMENTS`), or its `\G`
   # where LuauDefine's begin stopped after the header's `with`
-  # (`_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`), leaves a
+  # (`_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`), or its `(?<=[{])` right
+  # after a brace body's `{` (`LuauDefineBody`, the only rule that includes
+  # this one and opens with `{`), leaves a
   # `name(` after code on its line (`y = 1; print(1)`) to LuauBlockBody,
   # which reads it as a call statement of the define's body: `LuauDefine`
   # tries its patterns again at every position of its body, so without it a
@@ -1382,7 +1409,7 @@ repository:
   LuauMethodDefinition:
     tag: meta
     name: meta.function.luau
-    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_}})({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
+    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_}}|(?<=[{]))({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
     beginCaptures:
       2:
         patterns:

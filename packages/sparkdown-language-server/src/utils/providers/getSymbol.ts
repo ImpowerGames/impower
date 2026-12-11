@@ -3,7 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineTypeNode, isDefineMemberContent } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineTypeNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -29,10 +29,20 @@ const findCharacterNameValue = (
   if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
     return undefined;
   }
-  const propertyNameNode = getDescendent("LuauVariableName", propertyDefinition);
+  const keyNode = propertyKeyNode(propertyDefinition.node);
+  if (keyNode && keyNode.name !== "LuauVariableName") {
+    return undefined;
+  }
+  const assignmentBegin = keyNode
+    ? null
+    : getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], propertyDefinition.node);
+  const propertyNameNode = keyNode ?? (assignmentBegin ? getDescendent("LuauVariableName", assignmentBegin) : null);
   const propertyName = propertyNameNode
     ? document.read(propertyNameNode.from, propertyNameNode.to).trim()
     : "";
+  if (keyNode && propertyName !== "aliases") {
+    return undefined;
+  }
   if (
     propertyName !== "aliases" &&
     (propertyName !== "name" ||

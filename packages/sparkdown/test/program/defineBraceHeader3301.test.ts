@@ -171,11 +171,33 @@ describe("a brace define's members end where its body does", () => {
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
-  it.each([["define {"], ["define as {"]])("`%s … }` has no name and ends at its body's `}`, before the next define", (header) => {
+  it.each([
+    ["define {", "This define has no name"],
+    ["define as {", "`as` cannot be a define name. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`)."],
+  ])("`%s … }` declares nothing and ends at its body's `}`, before the next define", (header, message) => {
     const { program } = compileScript([header, '  name = "Hero"', "}", "define character.bob {", '  name = "Bob"', "}", SCENE].join("\n"));
     const errors = diagnosticsOf(program).filter((d) => d.severity === 1);
-    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, "This define has no name"]]);
+    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, message.split(":")[0]]]);
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+    expect(Object.keys(program.context ?? {})).not.toContain("as");
+  });
+
+  it("`define { end` inside a block leaves the block its `end`", () => {
+    const { program } = compileScript(["scene start", "  if true then define { end", "  Hi.", "end", ""].join("\n"));
+    const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
+    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+  });
+
+  it("a `with` body that begins with a table keeps its fields", () => {
+    const { program } = compileScript(["define Lamp with", "  { 1, 2 }", "  lit = false", "end", SCENE].join("\n"));
+    expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ lit: false });
+  });
+
+  it("a method on a one-line brace body reads as it does on a one-line `with` body", () => {
+    const brace = compiled("define Lamp { toggle() self.lit = not self.lit end }");
+    const withForm = compiled("define Lamp with toggle() self.lit = not self.lit end end");
+    expect(brace.errors).toEqual(withForm.errors);
+    expect(brace.code).toEqual(withForm.code);
   });
 
   it("`define as PARENT with … end` has no name and reads its body to `end`", () => {
@@ -226,6 +248,26 @@ describe("a block's field sources", () => {
     expect(out).toBe(expected);
   });
 
+  it.each([
+    ["a comment", "define synth.lead {\n  -- keep\n  volume = 0.5, pitch = 1\n}\n", "-- keep"],
+    ["a method", "define synth.lead {\n  volume = 0.5, pitch = 1\n  play()\n    print(self.volume)\n  end\n}\n", "play()"],
+    ["fields with trailing separators", "define synth.lead {\n  -- keep\n  volume = 0.5,\n  pitch = 1,\n}\n", "-- keep"],
+  ])("resetting every field of a body keeps %s", (_label, text, kept) => {
+    const registry = new SparkdownDocumentRegistry(["semantics"]);
+    registry.set({ textDocument: { uri: MAIN_URI, text, version: 1, languageId: "sparkdown" } });
+    const document = registry.get(MAIN_URI)!;
+    const result = planDefinitionEdits(document, defineNodeAt(registry.tree(MAIN_URI)!, document, 0)!, [{ kind: "reset", path: [] }], "synth");
+    if ("refused" in result) throw new Error(result.refused);
+    let out = text;
+    for (const { range, newText } of [...result.edits].sort((a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start))) {
+      out = out.slice(0, document.offsetAt(range.start)) + newText + out.slice(document.offsetAt(range.end));
+    }
+    expect(out).toContain(kept);
+    expect(out).not.toContain("volume =");
+    expect(out).not.toContain("pitch =");
+    expect(out).not.toMatch(/[{,]\s*,/);
+  });
+
   it("a block of list entries and positional values reads as the table of them does", () => {
     const block = sourcesOf(["define Clock.c {", "  layers {", "    { x = 0, y = 1 }", "    { x = 2 }", "  }", "  values { 1, 2 }", "}", ""].join("\n"));
     const table = sourcesOf(["define Clock.c {", "  layers = { { x = 0, y = 1 }, { x = 2 } }", "  values = { 1, 2 }", "}", ""].join("\n"));
@@ -247,6 +289,16 @@ describe("a brace define's fields annotate as a `with` define's", () => {
     }
     return out;
   };
+
+  it("an `aliases` block declares each alias, as an `aliases` table does", () => {
+    const aliasesOf = (line: string) =>
+      referencesOf(["define character.hero {", '  name = "Hero"', line, "}", ""].join("\n"))
+        .filter((r) => r.declaration === "character_alias")
+        .map((r) => r.symbolIds);
+    const table = aliasesOf('  aliases = { "H", "The Hero" }');
+    expect(table).toHaveLength(2);
+    expect(aliasesOf('  aliases { "H", "The Hero" }')).toEqual(table);
+  });
 
   it("a block's key is the define's field, and the block's own fields are not", () => {
     const source = ["define character.hero {", '  name = "Hero"', "  sub {", '    name = "Inner"', "  }", "  (> text) = other", "}", ""].join("\n");
@@ -285,6 +337,13 @@ describe("a define's structure errors state the form", () => {
     const { errors } = compiled(`define ${kind}.box {`, "  color = 1", "}");
     expect(errors).toHaveLength(1);
     expect(errors[0]!.message).toContain(message);
+  });
+
+  it("a block field whose value fails on the next line reports it once, with no separator error", () => {
+    const { errors } = compiled("define Clock {", "  size = 0", "}", "define Clock.c {", "  timing {", "    delay =", "      +", "  }", "}");
+    const messages = errors.map((e) => e.message);
+    expect(messages.filter((m) => m.startsWith("Put `,`"))).toEqual([]);
+    expect(new Set(messages).size).toBe(messages.length);
   });
 
   it("a value inside a block reports its Luau error once", () => {

@@ -128,6 +128,20 @@ describe("define header", () => {
     expect(header[0]!.endCharacter).toBe("define character.hero".length);
   });
 
+  test("text between the parent and `with` is an error at that text", () => {
+    const source = [
+      "define hero as character extra with",
+      '  name = "Hero"',
+      "end",
+      "",
+    ].join("\n");
+    const errs = errors(source).filter((e) => e.message.includes(HEADER));
+    expect(errs).toHaveLength(1);
+    expect(errs[0]!.message).toContain("`extra with`");
+    expect(errs[0]!.startLine).toBe(0);
+    expect(errs[0]!.startCharacter).toBe("define hero as character ".length);
+  });
+
   test("text between the parent and the body is an error", () => {
     const source = [
       "define character.hero as companion extra {",
@@ -205,9 +219,17 @@ describe("define header the grammar cannot read", () => {
       'define character.héro {\n  name = "H"\n}\nscene start\n  Hi.\nend\n',
       "define character.h",
     ],
+    "a dotted parent before `with`": [
+      "define thing as config.sub with\n  value = 1\nend\nscene start\n  Hi.\nend\n",
+      "define thing as config",
+    ],
+    "a name with a letter outside A-Z before `with`": [
+      'define héro as character with\n  name = "H"\nend\nscene start\n  Hi.\nend\n',
+      "define h",
+    ],
   };
   for (const [label, [source, readable]] of Object.entries(cases)) {
-    test(`${label} is reported on the header`, () => {
+    test(`${label} is reported on the header, not as a missing \`end\` or \`}\``, () => {
       const errs = errors(source);
       expect(errs).toHaveLength(1);
       expect(errs[0]!.message).toContain(`cannot be read past \`${readable}\``);

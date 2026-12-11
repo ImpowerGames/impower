@@ -341,29 +341,35 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       name: this.defineName,
       property: "aliases",
     };
-    const operation = getDescendent("LuauAssignmentOperation_content", property);
-    const values: SyntaxNode[] = [];
-    for (let child = operation?.firstChild; child; child = child.nextSibling) {
-      if (child.name !== "LuauAssignmentOperator" && !isTrivia(child)) {
-        values.push(child);
+    const own = findChildByName(property, "LuauPropertyDefinition_content");
+    const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
+    const block = blockAssignment ? (getDescendent("LuauDefineBlock", blockAssignment) ?? null) : null;
+    let container: SyntaxNode | null = block ? findChildByName(block, "LuauDefineBlock_content") : null;
+    if (!block) {
+      const operation = getDescendent("LuauAssignmentOperation_content", property);
+      const values: SyntaxNode[] = [];
+      for (let child = operation?.firstChild; child; child = child.nextSibling) {
+        if (child.name !== "LuauAssignmentOperator" && !isTrivia(child)) {
+          values.push(child);
+        }
       }
-    }
-    const table = values.length === 1 && values[0]!.name === "LuauTable" ? values[0]! : null;
-    if (!table) {
-      return values.length === 0
-        ? []
-        : [
-            SparkdownAnnotation.mark<Reference>({
-              declaration: "character_alias",
-              assigned,
-            }).range(values[0]!.from, values.at(-1)!.to),
-          ];
+      const table = values.length === 1 && values[0]!.name === "LuauTable" ? values[0]! : null;
+      if (!table) {
+        return values.length === 0
+          ? []
+          : [
+              SparkdownAnnotation.mark<Reference>({
+                declaration: "character_alias",
+                assigned,
+              }).range(values[0]!.from, values.at(-1)!.to),
+            ];
+      }
+      container = findChildByName(table, "LuauTable_content");
     }
     const entries: SyntaxNode[][] = [];
     let entry: SyntaxNode[] = [];
-    const tableContent = findChildByName(table, "LuauTable_content");
-    for (let child = tableContent?.firstChild; child; child = child.nextSibling) {
-      if (child.name.endsWith("Separator")) {
+    for (let child = container?.firstChild; child; child = child.nextSibling) {
+      if (child.name.endsWith("Separator") || (block && child.name === "Newline")) {
         entries.push(entry);
         entry = [];
       } else if (!isTrivia(child) && child.name !== "Newline") {
@@ -890,7 +896,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
             kind: "write",
           }).range(nameNode.from, nameNode.to),
         );
-        if (blockKey) return annotations;
+        if (blockKey && propName !== "aliases") return annotations;
         if (this.defineType === "character" && propName === "name") {
           const stringNode = getDescendent(
             "LuauDoubleQuotedString",

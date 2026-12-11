@@ -591,16 +591,26 @@ function planInsert(document: SparkdownDocument, body: Body, op: Extract<FieldOp
   return insertItem(document.getText(), { entries: list.entries, open: list.open, close: list.close, list: true }, index, valueText(op.value));
 }
 
+function removeBodyEntry(text: string, entries: Entry[], index: number, close: number): Change[] {
+  const entry = entries[index]!;
+  const next = entries[index + 1];
+  const start = lineStart(text, entry.from);
+  const end = lineEnd(text, entry.to);
+  const startsLine = /^[ \t]*$/.test(text.slice(start, entry.from));
+  const separator = separatorAfter(text, entry.to, next ? next.from : close);
+  const after = separator !== undefined && separator < end ? separator + 1 : entry.to;
+  if (startsLine && /^[ \t]*$/.test(text.slice(after, end))) {
+    return [{ from: start, to: end < text.length ? end + 1 : end, insert: "" }];
+  }
+  return [{ from: entry.from, to: after + text.slice(after).match(/^[ \t]*/)![0].length, insert: "" }];
+}
+
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
-    const ownsLine = (entry: Entry) =>
-      /^[ \t]*$/.test(text.slice(lineStart(text, entry.from), entry.from)) &&
-      /^[ \t]*$/.test(text.slice(afterTrailingComments(text, entry.to, lineEnd(text, entry.to)), lineEnd(text, entry.to)));
-    if (body.close !== undefined && !body.entries.every(ownsLine)) {
-      return [{ from: body.headerEnd, to: body.close, insert: "" }];
-    }
-    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
+    const close = body.close;
+    if (close === undefined) return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
+    return body.entries.flatMap((_, index) => removeBodyEntry(text, body.entries, index, close));
   }
   let entries = body.entries;
   let close: number | undefined = body.close;

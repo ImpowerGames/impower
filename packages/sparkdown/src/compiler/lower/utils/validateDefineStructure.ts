@@ -116,6 +116,10 @@ export function validateDefineStructure(
     ];
   }
   if (!isWithDefine(node)) {
+    const withWord = withWordOnHeaderLine(content, ctx, onHeaderLine);
+    if (namedHeader && withWord) {
+      return validateUnreadWithHeader(node, ctx, headerLine, error, onHeaderLine, namedHeader, withWord);
+    }
     return validateBraceDefine(node, ctx, headerLine, error, onHeaderLine);
   }
 
@@ -175,15 +179,7 @@ export function validateDefineStructure(
 
   const kindError = structKeywordKind(parentNode ?? null, ctx, error);
   if (kindError) diagnostics.push(kindError);
-  if (!hasEnd) {
-    diagnostics.push(
-      error(
-        "Define is missing its closing `end` keyword. Without it, every line up to the next `scene`, `branch` or the end of the file is read as part of this define.",
-        headerLine.from,
-        headerLine.to,
-      ),
-    );
-  }
+  if (!hasEnd) diagnostics.push(error(MISSING_END, headerLine.from, headerLine.to));
   if (!content || !header) return diagnostics;
 
   let child = content.firstChild;
@@ -226,6 +222,74 @@ function structKeywordKind(node: SyntaxNode | null, ctx: LowerContext, error: De
     node.from,
     node.to,
   );
+}
+
+function withWordOnHeaderLine(
+  content: SyntaxNode | null,
+  ctx: LowerContext,
+  onHeaderLine: (pos: number) => boolean,
+): SyntaxNode | null {
+  for (let child = content?.firstChild ?? null; child && onHeaderLine(child.from); child = child.nextSibling) {
+    if (child.name === "LuauDefineBody") return null;
+    if (!isTrivia(child) && ctx.read(child.from, child.to) === "with") return child;
+  }
+  return null;
+}
+
+const MISSING_END =
+  "Define is missing its closing `end` keyword. Without it, every line up to the next `scene`, `branch` or the end of the file is read as part of this define.";
+
+function validateUnreadWithHeader(
+  node: SyntaxNode,
+  ctx: LowerContext,
+  headerLine: { from: number; to: number; text: string },
+  error: DefineError,
+  onHeaderLine: (pos: number) => boolean,
+  header: SyntaxNode,
+  withWord: SyntaxNode,
+): InkDiagnostic[] {
+  const content = findChildByName(node, "LuauDefine_content");
+  const endNode = findChildByName(node, "LuauDefine_end");
+  const hasEnd = !!endNode && !!getDescendent("LuauEndKeyword", endNode);
+  let first = content?.firstChild ?? null;
+  let comment: SyntaxNode | null = null;
+  while (first && isTrivia(first)) {
+    if (!TRIVIA.has(first.name)) comment = first;
+    first = first.nextSibling;
+  }
+  if (first && onHeaderLine(first.from) && UNREAD_TOKENS.has(first.name) && first.from === header.to) {
+    const readable = lineTextSpan(headerLine.from, header.to, ctx) ?? headerLine;
+    return [error(`This define header cannot be read past \`${readable.text}\`. ${NAME_RULE}`, readable.from, readable.to)];
+  }
+  const diagnostics: InkDiagnostic[] = [];
+  const kindError = structKeywordKind(getDescendent("LuauDefineParentName", header) ?? null, ctx, error);
+  if (kindError) diagnostics.push(kindError);
+  if (!hasEnd) diagnostics.push(error(MISSING_END, headerLine.from, headerLine.to));
+  if (!first) return diagnostics;
+  for (let sibling: SyntaxNode | null = first; sibling && sibling.from < withWord.from; sibling = sibling.nextSibling) {
+    if (isTrivia(sibling) && !TRIVIA.has(sibling.name)) comment = sibling;
+  }
+  const commentText = comment && onHeaderLine(comment.from) ? lineTextSpan(comment.from, comment.to, ctx) : null;
+  const asWord = first.resolveInner(first.from, 1);
+  const parent =
+    asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as"
+      ? lineTextSpan(asWord.to, withWord.from, ctx)
+      : null;
+  if (commentText) {
+    diagnostics.push(
+      error(
+        `The comment \`${commentText.text}\` before \`with\` stops this define header from being read. Move the comment after \`with\`.`,
+        commentText.from,
+        commentText.to,
+      ),
+    );
+  } else if (parent) {
+    diagnostics.push(error(`\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`, parent.from, parent.to));
+  } else {
+    const unexpected = lineTextSpan(first.from, withWord.to, ctx);
+    if (unexpected) diagnostics.push(error(`Unexpected \`${unexpected.text}\` in the define header.`, unexpected.from, unexpected.to));
+  }
+  return diagnostics;
 }
 
 function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {

@@ -65,7 +65,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineHeader, defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineHeader, defineMemberContent, defineTypeNode, isWithDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -424,7 +424,7 @@ export function lowerLuauDefine(
   const body = defineBody(nodeRef.node);
   const inBody = (node: SyntaxNode) => !!body || ctx.lineNumber(node.from) !== headerLine;
   const memberContent = defineMemberContent(nodeRef.node);
-  let firstMember = body ? null : (memberContent?.firstChild ?? null);
+  let firstMember = body || isWithDefine(nodeRef.node) ? null : (memberContent?.firstChild ?? null);
   while (firstMember && isBlockTrivia(firstMember)) firstMember = firstMember.nextSibling;
   const content = firstMember?.name === "LuauTable" ? null : memberContent;
   const properties: DefineProperty[] = [];
@@ -933,8 +933,9 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
           ),
         );
         spreadsLast = false;
-        child = skipThrough(child, prop.value ? rangeOf(prop.value.expr.location, ctx).to : child.to);
       }
+      const end = prop ? (prop.value ? rangeOf(prop.value.expr.location, ctx).to : child.to) : readEnd;
+      if (end !== null) child = skipThrough(child, end);
       openLine = ctx.lineNumber(child.to);
     } else if (child.name === "LuauDefineBlock") {
       startEntry(child);
@@ -1037,14 +1038,7 @@ function readPropertyDefinition(
     stampDebugMetadata([expr], valueNode.from, opNode.to, ctx);
   }
 
-  const scopeNode = getDescendent("LuauScopeModifier", propNode);
-  const accessNode = getDescendent("LuauAccessModifier", propNode);
-  const scope = scopeNode
-    ? ctx.read(scopeNode.from, scopeNode.to).trim()
-    : "";
-  const access = accessNode
-    ? ctx.read(accessNode.from, accessNode.to).trim()
-    : "";
+  const { scope, access } = modifiersOf(propNode, ctx);
 
   return {
     name,

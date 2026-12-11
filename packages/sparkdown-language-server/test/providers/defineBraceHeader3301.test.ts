@@ -140,6 +140,15 @@ describe("a brace define inside a block", () => {
 describe("a character's name in a brace define", () => {
   const source = ["define character.hero {", '  name = "Hero"', "  sub {", '    name = "Inner"', "  }", "}", ""].join("\n");
 
+  test.each([
+    ["a block named `name`", ["define character.hero {", '  name { "Inner" }', "}", ""]],
+    ["a parenthesised key whose value reads `name`", ["define character.hero {", '  (> text) = name .. "Inner"', "}", ""]],
+  ])("is not offered from %s", (_label, lines) => {
+    const text = lines.join("\n");
+    const { documents } = workspaceOf(text);
+    expect(getSymbol(documents.get(URI), documents.tree(URI), posAt(text, "Inner")).canRename).not.toBe(true);
+  });
+
   test("is renamed from the define's own `name`, not from a block's", () => {
     const { documents } = workspaceOf(source);
     const own = getSymbol(documents.get(URI), documents.tree(URI), posAt(source, "Hero"));
@@ -186,6 +195,21 @@ describe("completion in a brace define header", () => {
     const { labels } = complete("define character.X as @0\n", { program });
     expect(labels).toEqual(expect.arrayContaining(["O", "companion", "hero"]));
     expect(labels).not.toContain("pulse");
+  });
+
+  test.each([
+    ["a field's block", "define synth.lead {\n  envelope {\n    a@0\n  }\n}\n", "attack", "volume"],
+    ["a list entry's block", "define shadow.soft {\n  layers {\n    { b@0 }\n  }\n}\n", "blur", "layers"],
+  ])("offers the fields of %s inside it", (_label, text, offered, outer) => {
+    const nested = {
+      context: {
+        synth: { $default: { volume: 1, envelope: { attack: 0, release: 0 } } },
+        shadow: { $default: { layers: [{ x: 0, y: 0, blur: 0 }] } },
+      },
+    } as any;
+    const { labels } = complete(text, { program: nested });
+    expect(labels).toContain(offered);
+    expect(labels).not.toContain(outer);
   });
 
   test("offers the body after the header", () => {
