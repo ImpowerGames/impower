@@ -89,6 +89,22 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     expect(beat?.text?.["dialogue"]?.[0]?.style?.["text-align"]).toBe("center");
   });
 
+  test.each([
+    ["a value", 'store louder = "*louder*"', "({louder})", "(louder)", "louder"],
+    ["a raw span", "", "(`a\\b`)", "(a\\b)", ""],
+    ["a span", "", "(*louder*)", "(louder)", "louder"],
+  ])("a parenthetical line written with %s keeps its runs when it carries on a box", async (_label, prelude, line, shown, strong) => {
+    const beats = await play(`${prelude}\nscene start\n  ADA:\n    Quiet .. >\n    .. ${line}\n    now!\nend\n`, 2);
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["Quiet", "Quiet now!"]);
+    expect(text(beats[1], "character_parenthetical")).toBe(shown);
+    expect(
+      (beats[1]?.text?.["character_parenthetical"] ?? [])
+        .filter((event) => event.style?.["text-weight"] === "700")
+        .map((event) => event.text ?? "")
+        .join(""),
+    ).toBe(strong);
+  });
+
   test("a raw span's spaces right after a directive stay", async () => {
     const [beat] = await play("scene start\n  [[show illustration picture]]`   x` y\nend\n", 1);
     expect(text(beat, "action")).toBe("   x y");

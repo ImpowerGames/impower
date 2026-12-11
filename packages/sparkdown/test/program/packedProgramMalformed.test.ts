@@ -132,6 +132,7 @@ describe("a malformed packed program is refused with an error that names what is
       { kind: "image", assets: [1], clauses: {} },
       { kind: "image", assets: [], clauses: { over: Infinity } },
       { kind: "image", assets: [], clauses: {}, with: [{ name: "shake" }] },
+      { kind: "image", assets: [], clauses: {}, with: [] },
       { assets: [], kind: "image", clauses: {} },
     ]) {
       expect(refusal(() => loadProgram(withDirective(directive))), JSON.stringify(directive)).toMatchObject({
