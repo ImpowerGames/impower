@@ -6,5 +6,6 @@ scene start
 end
 
 function harness_record(...)
+  assert((...) == "number", 'harness_record was given another value than its recording was given')
   return "number"
 end

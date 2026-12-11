@@ -13,5 +13,6 @@ host_record(obj:Foo(10))
 end
 
 function host_record(...)
+  assert((...) == 52, 'host_record was given another value than its recording was given')
   return 52
 end

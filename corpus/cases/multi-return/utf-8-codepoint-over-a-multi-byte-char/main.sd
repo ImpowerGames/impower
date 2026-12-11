@@ -9,5 +9,6 @@ host_record(utf8.codepoint("\xC3\xA9"))
 end
 
 function host_record(...)
+  assert((...) == 233, 'host_record was given another value than its recording was given')
   return 233
 end

@@ -57,6 +57,7 @@ export class CorpusStory {
   protected readonly _records: StepRecord[] = [];
   protected readonly _externals: TestExternals = new Map();
   protected readonly _externalResults = new Map<string, unknown[]>();
+  protected readonly _externalArguments = new Map<string, unknown[]>();
   protected readonly _saveNames = new Map<string, string>();
   protected _saves = 0;
   protected _ambientReads = 0;
@@ -143,6 +144,10 @@ export class CorpusStory {
 
   get externalResults(): ReadonlyMap<string, readonly unknown[]> {
     return this._externalResults;
+  }
+
+  get externalArguments(): ReadonlyMap<string, readonly unknown[]> {
+    return this._externalArguments;
   }
 
   get ambientReads(): number {
@@ -284,7 +289,10 @@ export class CorpusStory {
   BindExternalFunction(name: string, external: (...args: any[]) => unknown): void {
     const results = this._externalResults.get(name) ?? [];
     this._externalResults.set(name, results);
+    const firstArguments = this._externalArguments.get(name) ?? [];
+    this._externalArguments.set(name, firstArguments);
     this._externals.set(name, (...args) => {
+      firstArguments.push(args[0]);
       const result = external(...args);
       results.push(result);
       return result;

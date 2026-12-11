@@ -9,5 +9,6 @@ host_record(string.packsize("BHI4d"))
 end
 
 function host_record(...)
+  assert((...) == 15, 'host_record was given another value than its recording was given')
   return 15
 end

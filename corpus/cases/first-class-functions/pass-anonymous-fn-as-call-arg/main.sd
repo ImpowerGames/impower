@@ -13,5 +13,6 @@ host_record(call_with_5(function(x) return x * 3 end))
 end
 
 function host_record(...)
+  assert((...) == 15, 'host_record was given another value than its recording was given')
   return 15
 end

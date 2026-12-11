@@ -13,5 +13,6 @@ host_record(typeof(ud))
 end
 
 function host_record(...)
+  assert((...) == "userdata", 'host_record was given another value than its recording was given')
   return "userdata"
 end

@@ -12,5 +12,6 @@ host_record(math.noise(1, 1, 1))
 end
 
 function host_record(...)
+  assert((...) == 0, 'host_record was given another value than its recording was given')
   return 0
 end

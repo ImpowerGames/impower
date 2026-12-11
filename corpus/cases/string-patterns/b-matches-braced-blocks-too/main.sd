@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+-- Single quotes keep the subject raw; double quotes would interpolate it.
+local result = string.match('{x {y} z}', '%b{}')
+host_record(result)
+end
+
+function host_record(...)
+  assert((...) == "\{x \{y} z}", 'host_record was given another value than its recording was given')
+  return "\{x \{y} z}"
+end

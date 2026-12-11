@@ -10,5 +10,6 @@ host_record(string.match("<a><b>", "<(.-)>"))
 end
 
 function host_record(...)
+  assert((...) == "a", 'host_record was given another value than its recording was given')
   return "a"
 end

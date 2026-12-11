@@ -10,5 +10,6 @@ host_record(os.time({ ["year"] = 2026, ["month"] = 1, ["day"] = 15, ["hour"] = 9
 end
 
 function host_record(...)
+  assert((...) == 1768469400, 'host_record was given another value than its recording was given')
   return 1768469400
 end

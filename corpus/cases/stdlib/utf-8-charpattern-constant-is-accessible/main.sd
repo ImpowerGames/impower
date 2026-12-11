@@ -10,5 +10,6 @@ host_record(utf8.charpattern)
 end
 
 function host_record(...)
+  assert((...) == "[\000-Â-ô][-¿]*", 'host_record was given another value than its recording was given')
   return "[\000-Â-ô][-¿]*"
 end

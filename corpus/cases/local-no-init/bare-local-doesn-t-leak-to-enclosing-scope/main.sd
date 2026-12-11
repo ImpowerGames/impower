@@ -15,5 +15,6 @@ host_record(y == 42)
 end
 
 function host_record(...)
+  assert((...) == false, 'host_record was given another value than its recording was given')
   return false
 end

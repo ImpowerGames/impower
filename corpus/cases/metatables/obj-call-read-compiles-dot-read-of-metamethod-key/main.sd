@@ -11,5 +11,6 @@ host_record(fn())
 end
 
 function host_record(...)
+  assert((...) == 42, 'host_record was given another value than its recording was given')
   return 42
 end

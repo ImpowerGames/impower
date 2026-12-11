@@ -11,5 +11,6 @@ host_record(result)
 end
 
 function host_record(...)
+  assert((...) == "2026 year, 05 month", 'host_record was given another value than its recording was given')
   return "2026 year, 05 month"
 end

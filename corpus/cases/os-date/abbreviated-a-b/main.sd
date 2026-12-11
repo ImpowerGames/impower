@@ -9,5 +9,6 @@ host_record(os.date("!%a %b %d", 1779287445))
 end
 
 function host_record(...)
+  assert((...) == "Wed May 20", 'host_record was given another value than its recording was given')
   return "Wed May 20"
 end

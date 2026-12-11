@@ -25,5 +25,6 @@ return { bump = bump, peek = peek }
 end
 
 function host_record(...)
+  assert((...) == 2, 'host_record was given another value than its recording was given')
   return 2
 end

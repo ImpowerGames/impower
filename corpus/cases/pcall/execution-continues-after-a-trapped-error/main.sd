@@ -10,5 +10,6 @@ host_record("after pcall")
 end
 
 function host_record(...)
+  assert((...) == "after pcall", 'host_record was given another value than its recording was given')
   return "after pcall"
 end

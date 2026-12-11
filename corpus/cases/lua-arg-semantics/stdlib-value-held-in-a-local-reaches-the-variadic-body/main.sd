@@ -9,5 +9,6 @@ host_record((function() local abs = math.abs function foo(...) return abs(...) e
 end
 
 function host_record(...)
+  assert((...) == 5, 'host_record was given another value than its recording was given')
   return 5
 end

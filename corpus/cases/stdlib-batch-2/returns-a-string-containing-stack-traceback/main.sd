@@ -10,5 +10,6 @@ host_record(string.contains(t, "stack traceback"))
 end
 
 function host_record(...)
+  assert((...) == true, 'host_record was given another value than its recording was given')
   return true
 end

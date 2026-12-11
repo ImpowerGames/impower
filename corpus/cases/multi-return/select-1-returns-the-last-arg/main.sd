@@ -9,5 +9,6 @@ host_record(select(-1, "x", "y", "z"))
 end
 
 function host_record(...)
+  assert((...) == "z", 'host_record was given another value than its recording was given')
   return "z"
 end

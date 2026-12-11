@@ -13,5 +13,6 @@ host_record(99)
 end
 
 function host_record(...)
+  assert((...) == 99, 'host_record was given another value than its recording was given')
   return 99
 end

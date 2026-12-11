@@ -12,5 +12,6 @@ host_record(c.name)
 end
 
 function host_record(...)
+  assert((...) == "grandparent", 'host_record was given another value than its recording was given')
   return "grandparent"
 end

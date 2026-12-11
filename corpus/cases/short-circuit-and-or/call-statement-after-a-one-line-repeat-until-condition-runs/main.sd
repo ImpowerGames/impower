@@ -11,5 +11,6 @@ repeat b = b + 1 until (b > 2) host_record(b)
 end
 
 function host_record(...)
+  assert((...) == 3, 'host_record was given another value than its recording was given')
   return 3
 end

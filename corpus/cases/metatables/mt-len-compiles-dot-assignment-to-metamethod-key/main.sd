@@ -11,5 +11,6 @@ host_record(1)
 end
 
 function host_record(...)
+  assert((...) == 1, 'host_record was given another value than its recording was given')
   return 1
 end

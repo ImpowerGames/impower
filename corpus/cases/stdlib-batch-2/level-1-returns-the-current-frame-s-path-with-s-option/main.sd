@@ -10,5 +10,6 @@ host_record(type(src))
 end
 
 function host_record(...)
+  assert((...) == "string", 'host_record was given another value than its recording was given')
   return "string"
 end

@@ -118,8 +118,8 @@ local ok, err = pcall(string.format, "%s", v)
 assert(not ok and rawequal(err, t))`, context);
   });
 
-  test("an uncaught table error still ends the story with an error", () => {
-    const r = runConformanceSourceInternally(`error({})`, "repro.luau");
+  test("an uncaught table error still ends the story with an error", (context) => {
+    const r = runConformanceSource(`error({})`, context);
     expect(r.errorMessages.length).toBe(1);
     expect(r.errorMessages[0]).toMatch(/^RUNTIME ERROR/);
     expect(r.returnedOK).toBe(false);

@@ -160,5 +160,5 @@ end
     second.ContinueMaximally();
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, 1]);
-  });
+  }, 60_000);
 });

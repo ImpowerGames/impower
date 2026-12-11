@@ -42,8 +42,24 @@ const returnsOneConstant = (results: readonly unknown[]): boolean =>
   results.every((result) => result === undefined) ||
   (isScalar(results[0]) && results.every((result) => Object.is(result, results[0])));
 
-const constantBodyOf = (results: readonly unknown[]): string =>
-  isScalar(results[0]) ? `return ${formatLiteral(results[0])}` : "";
+const literalOf = (value: Parameters<typeof formatLiteral>[0]): string =>
+  typeof value === "string" ? formatLiteral(value).replaceAll("{", "\\{") : formatLiteral(value);
+
+const argumentCheckOf = (name: string, firstArguments: readonly unknown[]): string | null => {
+  const first = firstArguments[0];
+  if (firstArguments.length === 0 || !firstArguments.every((argument) => Object.is(argument, first))) {
+    return null;
+  }
+  if (first !== undefined && (!isScalar(first) || Number.isNaN(first))) {
+    return null;
+  }
+  return `assert((...) == ${first === undefined ? "nil" : literalOf(first)}, '${name} was given another value than its recording was given')`;
+};
+
+const constantBodyOf = (name: string, results: readonly unknown[], firstArguments: readonly unknown[]): string =>
+  [argumentCheckOf(name, firstArguments), isScalar(results[0]) ? `return ${literalOf(results[0])}` : null]
+    .filter((line) => line !== null)
+    .join("\n  ");
 
 export const storyUnrecordableReason = (story: CorpusStory): string | null => {
   if (story.playedOutsideItsTest) {
@@ -96,7 +112,9 @@ export const judgeCase = (
     new Map(
       [...files].map(([path, text]) => [
         path,
-        withExternalBodies(text, (name) => constantBodyOf(story.externalResults.get(name) ?? [])),
+        withExternalBodies(text, (name) =>
+          constantBodyOf(name, story.externalResults.get(name) ?? [], story.externalArguments.get(name) ?? []),
+        ),
       ]),
     );
   const recorded: CorpusCase = {

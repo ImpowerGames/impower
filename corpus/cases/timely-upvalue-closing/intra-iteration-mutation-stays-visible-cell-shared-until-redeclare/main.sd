@@ -18,5 +18,6 @@ host_record(sum)
 end
 
 function host_record(...)
+  assert((...) == 60, 'host_record was given another value than its recording was given')
   return 60
 end

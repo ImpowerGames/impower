@@ -11,5 +11,6 @@ host_record(tostring(p))
 end
 
 function host_record(...)
+  assert((...) == "Point(1,2)", 'host_record was given another value than its recording was given')
   return "Point(1,2)"
 end

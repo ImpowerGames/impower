@@ -77,9 +77,9 @@ assert(err == "repro.luau:3: attempt to call missing method 'foo' of table", err
 assert(calls == 1, calls)`);
   });
 
-  test("an uncaught one ends the story with the message", () => {
-    const r = runConformanceSourceInternally(`local t = {}
-t:foo()`, "repro.luau");
+  test("an uncaught one ends the story with the message", (context) => {
+    const r = runConformanceSource(`local t = {}
+t:foo()`, context);
     expect(r.returnedOK).toBe(false);
     expect(r.errorMessages.join("\n")).toContain(
       "attempt to call missing method 'foo' of table",

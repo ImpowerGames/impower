@@ -10,5 +10,6 @@ host_record(string.byte(s, 1))
 end
 
 function host_record(...)
+  assert((...) == 255, 'host_record was given another value than its recording was given')
   return 255
 end

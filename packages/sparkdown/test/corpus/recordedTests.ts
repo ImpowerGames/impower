@@ -58,10 +58,11 @@ export interface SharedRecording {
   announce(outcomes: readonly RecordOutcome[]): void;
 }
 
-let shared: SharedRecording | null = null;
+const SHARED = Symbol.for("impower.corpus.sharedRecording");
 
-export const shareRecording = (recording: SharedRecording): void => {
-  shared = recording;
-};
+const holder = globalThis as { [SHARED]?: SharedRecording };
 
-export const sharedRecording = (): SharedRecording | null => shared;
+export const shareRecording = <Recording extends SharedRecording>(make: () => Recording): Recording =>
+  (holder[SHARED] ??= make()) as Recording;
+
+export const sharedRecording = (): SharedRecording | null => holder[SHARED] ?? null;

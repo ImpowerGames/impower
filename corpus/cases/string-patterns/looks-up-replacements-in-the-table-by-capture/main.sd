@@ -12,5 +12,6 @@ host_record(result)
 end
 
 function host_record(...)
+  assert((...) == "hi Anonymous and stranger!", 'host_record was given another value than its recording was given')
   return "hi Anonymous and stranger!"
 end

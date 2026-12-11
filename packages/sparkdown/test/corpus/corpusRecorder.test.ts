@@ -18,7 +18,8 @@ import {
   sharedTracks,
   testUnrecordableReason,
 } from "./recordedStory";
-import { replayCase } from "./replayCase";
+import { sharedRecording } from "./recordedTests";
+import { CaseMismatch, replayCase } from "./replayCase";
 
 const AREA = "corpus-recorder";
 const FILE = "packages/sparkdown/test/corpus/corpusRecorder.test.ts";
@@ -270,12 +271,58 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("It costs 15.\n");
   });
 
-  test("writes a constant external into the case's source as a function that returns it", () => {
+  test("a test whose external hands back what the script gives it", (context) => {
+    const { story } = recordedStory(
+      project("external echo(value)", "scene start", "  Got {echo(2 + 3)}.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("echo", (value: unknown) => value);
+    expect(story.Continue()).toBe("Got 5.\n");
+  });
+
+  test("a test whose external returns a string holding braces", (context) => {
+    const { story } = recordedStory(
+      project(
+        "external shape()",
+        "function matches()",
+        "  return shape() == '{x {y} z}'",
+        "end",
+        "scene start",
+        "  Matches {matches()}.",
+        "end",
+      ),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("shape", () => "{x {y} z}");
+    expect(story.Continue()).toBe("Matches true.\n");
+  });
+
+  test("writes a constant external into the case's source as a function that checks its argument and returns the constant", () => {
     finishRecording();
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-one-constant"));
     const source = written.project.get(MAIN_FILE)!;
-    expect(source).toContain("function price(...)\n  return 15\nend");
+    expect(source).toContain(
+      "function price(...)\n  assert((...) == \"lamp\", 'price was given another value than its recording was given')\n  return 15\nend",
+    );
     expect(source).not.toContain("external");
+    replayCase(written);
+  });
+
+  test("fails the replay of a case whose script gives its external another value than the recording", () => {
+    const written = readCase(corpusRoot, caseNamed("a-test-whose-external-hands-back-what-the-script-gives-it"));
+    expect(written.project.get(MAIN_FILE)!).toContain("assert((...) == 5, ");
+    replayCase(written);
+    const changed = { ...written, project: new Map([[MAIN_FILE, written.project.get(MAIN_FILE)!.replace("2 + 3", "2 + 4")]]) };
+    expect(() => replayCase(changed)).toThrow(CaseMismatch);
+  });
+
+  test("writes a string constant with a brace so that the case reads it as written", () => {
+    const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-a-string-holding-braces"));
+    expect(written.project.get(MAIN_FILE)!).toContain('return "\\{x \\{y} z}"');
     replayCase(written);
   });
 
@@ -655,5 +702,17 @@ describe("what a recorded story refuses", () => {
     expect(() => {
       story.collapseWhitespace = false;
     }).toThrow(/before its first step/);
+  });
+});
+
+describe("the shared recording of a test file", () => {
+  test("stays the one recording after a test resets the modules", async () => {
+    const shared = sharedRecording();
+    expect(shared).not.toBeNull();
+    vi.resetModules();
+    const story = await import("./recordedStory");
+    const tests = await import("./recordedTests");
+    expect(story.sharedRecorder).toBe(sharedRecorder);
+    expect(tests.sharedRecording()).toBe(shared);
   });
 });

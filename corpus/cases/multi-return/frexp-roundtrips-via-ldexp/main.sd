@@ -10,5 +10,6 @@ host_record(math.ldexp(m, e))
 end
 
 function host_record(...)
+  assert((...) == 42.5, 'host_record was given another value than its recording was given')
   return 42.5
 end

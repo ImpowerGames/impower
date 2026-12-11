@@ -13,5 +13,6 @@ host_record(table.concat(b, ","))
 end
 
 function host_record(...)
+  assert((...) == "2,3,4,0,0", 'host_record was given another value than its recording was given')
   return "2,3,4,0,0"
 end

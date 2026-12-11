@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local pos = string.match("hello world", "()")
+host_record(pos)
+end
+
+function host_record(...)
+  assert((...) == 1, 'host_record was given another value than its recording was given')
+  return 1
+end

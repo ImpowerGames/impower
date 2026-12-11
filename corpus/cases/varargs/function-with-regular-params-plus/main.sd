@@ -13,5 +13,6 @@ host_record(f(100, 200, 1, 2, 3))
 end
 
 function host_record(...)
+  assert((...) == 303, 'host_record was given another value than its recording was given')
   return 303
 end

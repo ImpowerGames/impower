@@ -14,5 +14,6 @@ host_record(pcall(function() return type(nothing()) end) == false)
 end
 
 function host_record(...)
+  assert((...) == true, 'host_record was given another value than its recording was given')
   return true
 end

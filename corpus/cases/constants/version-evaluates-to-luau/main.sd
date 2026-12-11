@@ -9,5 +9,6 @@ host_record(_VERSION)
 end
 
 function host_record(...)
+  assert((...) == "Luau", 'host_record was given another value than its recording was given')
   return "Luau"
 end

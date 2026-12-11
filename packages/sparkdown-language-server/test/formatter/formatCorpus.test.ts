@@ -25,6 +25,8 @@ const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
     "I-3329",
   "corpus/cases/decide-after-value-parse-2501/a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced-2/main.sd":
     "I-3329",
+  "corpus/cases/leading-dot-continuation/a-minus-negative-first-condition-line-runs/main.sd":
+    "I-3376",
   "corpus/cases/luau-unread-token/1318-another-language-s-operators/main.sd":
     "I-3330",
   "corpus/cases/luau-unread-token/1318-reports-the-export-and-the-other-language-s-operators-2/main.sd":
