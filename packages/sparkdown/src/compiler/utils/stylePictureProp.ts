@@ -98,16 +98,19 @@ export const readStylePictureProp = (
 
 const ELEMENT_CONTENT = new Set(["LuauElementContentStringPlain", "LuauElementContentStringSingleQuoted"]);
 
+export type ContinuationOwners = Map<number, Map<number, SyntaxNode>>;
+
 export const readImageElementContent = (
   node: SyntaxNode,
   read: (from: number, to: number) => string,
+  owners: ContinuationOwners,
 ): { text: string; from: number; to: number } | undefined => {
   if (!ELEMENT_CONTENT.has(node.name)) return undefined;
   let owner = node.parent;
   while (owner && owner.name !== "LuauSparkleElement" && owner.name !== "LuauSparkleElementContinuation") {
     owner = owner.parent;
   }
-  const element = owner?.name === "LuauSparkleElementContinuation" ? continuedElement(owner) : owner;
+  const element = owner?.name === "LuauSparkleElementContinuation" ? continuedElement(owner, owners) : owner;
   if (!element) return undefined;
   const { name } = sparkleElementKeyParts(element);
   if (!name || read(name.from, name.to).trim() !== "image") return undefined;
@@ -116,23 +119,32 @@ export const readImageElementContent = (
 
 const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent", "LuauScreen"]);
 
-const continuedElement = (continuation: SyntaxNode): SyntaxNode | null => {
+const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners): SyntaxNode | null => {
   let host = continuation.parent;
   while (host && !SPARKLE_HOSTS.has(host.name)) host = host.parent;
   const body = host ? childNamed(host, `${host.name}_content`) : null;
   if (!body) return null;
-  for (const [from, lines] of joinSparkleContinuations(body).continuations) {
-    if (lines.some((line) => line.from === continuation.from)) return elementStartingAt(body, from);
+  let byLine = owners.get(body.from);
+  if (!byLine) {
+    byLine = continuationOwnersIn(body);
+    owners.set(body.from, byLine);
   }
-  return null;
+  return byLine.get(continuation.from) ?? null;
 };
 
-const elementStartingAt = (body: SyntaxNode, from: number): SyntaxNode | null => {
+const continuationOwnersIn = (body: SyntaxNode): Map<number, SyntaxNode> => {
+  const { continuations } = joinSparkleContinuations(body);
+  const elements = new Map<number, SyntaxNode>();
   const cursor = body.cursor();
   do {
-    if (cursor.from === from && cursor.name === "LuauSparkleElement") return cursor.node;
-  } while (cursor.from <= from && cursor.next());
-  return null;
+    if (cursor.name === "LuauSparkleElement" && continuations.has(cursor.from)) elements.set(cursor.from, cursor.node);
+  } while (cursor.next());
+  const byLine = new Map<number, SyntaxNode>();
+  for (const [from, lines] of continuations) {
+    const element = elements.get(from);
+    if (element) for (const line of lines) byLine.set(line.from, element);
+  }
+  return byLine;
 };
 
 export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: number) => string): string[] => {

@@ -1,7 +1,13 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { joinSparkleContinuations } from "../../src/compiler/lower/utils/sparkleContinuations";
 import type { File } from "../../src/compiler/types/File";
+
+vi.mock("../../src/compiler/lower/utils/sparkleContinuations", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/compiler/lower/utils/sparkleContinuations")>();
+  return { ...actual, joinSparkleContinuations: vi.fn(actual.joinSparkleContinuations) };
+});
 
 const NEWLINE = String.fromCharCode(10);
 const lines = (...rows: string[]) => [...rows, ""].join(NEWLINE);
@@ -128,6 +134,31 @@ describe("an image element's content names a picture (#3360)", () => {
   test("content on a continuation line in an indented body records the reference of the image element it continues", () => {
     const source = lines("component card", "  image #width=100", '    "ui_box"', "end", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+  });
+
+  test("content after several continuation lines records the reference of the image element they continue", () => {
+    const source = lines("component card {", "  image #width=100", "    #height=50", '    "ui_box"', "}", "scene start", "end");
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+  });
+
+  test("content continuing an image element inside a control block records its reference", () => {
+    const source = lines("component card {", "  if busy then", "    image #width=100", '      "ui_box"', "  end", "}", "scene start", "end");
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+  });
+
+  test.each([
+    ["at the start of a body", lines("component card {", '  "ui_box"', "}", "scene start", "end")],
+    ["after an image element's block", lines("component card {", '  image "frame" {', "    slot", "  }", '  "ui_box"', "}", "scene start", "end")],
+  ])("a continuation line %s continues no element and names no picture", (_where, source) => {
+    expect(pictureReads(source, '"ui_box"')).toEqual([]);
+  });
+
+  test("a body's continuation lines are joined once however many content strings they hold", () => {
+    const rows = Array.from({ length: 20 }, (_, i) => [`  text #id=t${i}`, `    "line ${i}"`]).flat();
+    const source = lines("component card {", ...rows, "  image #width=100", '    "ui_box"', "}", "scene start", "end");
+    vi.mocked(joinSparkleContinuations).mockClear();
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+    expect(vi.mocked(joinSparkleContinuations)).toHaveBeenCalledTimes(1);
   });
 
   test("a continuation line of another element inside an image element's block names no picture", () => {

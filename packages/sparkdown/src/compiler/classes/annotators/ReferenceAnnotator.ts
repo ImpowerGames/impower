@@ -27,7 +27,12 @@ import type { SparkDeclaration } from "../../types/SparkDeclaration";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { SparkSelector } from "../../types/SparkSelector";
 import { sortFilteredName } from "../../utils/sortFilteredName";
-import { pictureNameParts, readImageElementContent, readStylePictureProp } from "../../utils/stylePictureProp";
+import {
+  type ContinuationOwners,
+  pictureNameParts,
+  readImageElementContent,
+  readStylePictureProp,
+} from "../../utils/stylePictureProp";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import { isLuauName } from "../../utils/luauName";
@@ -319,7 +324,10 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
   divertPathParts: string[] = [];
 
+  continuationOwners: ContinuationOwners = new Map();
+
   override begin() {
+    this.continuationOwners = new Map();
     this.defineType = "";
     this.defineName = "";
     this.inStructural = false;
@@ -656,7 +664,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       this.pushPropAssetPath(annotations, nodeRef.node);
     }
     const declaresFiltered = prop?.property === "image";
-    const value = declaresFiltered ? prop.value : readImageElementContent(nodeRef.node, read);
+    const value = declaresFiltered ? prop.value : readImageElementContent(nodeRef.node, read, this.continuationOwners);
     if (value && value.text && value.text !== "none") {
       const { base } = pictureNameParts(value.text);
       const shown = (from: number, to: number, types: string[], name: string) =>
