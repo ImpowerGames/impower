@@ -112,6 +112,14 @@ describe("reading a case with debug, search and reactive steps", () => {
     );
   });
 
+  test("takes a verdict's site from the site of a decision cursor, of a condition or of a menu", () => {
+    const verdict = { op: "extendDecisions", verdicts: [{ kind: "choice", site: "main.sd:4:3", choice: "main.sd:4:3" }] };
+    const cursors = { op: "decisionCursors", taken: 1, conditions: [], choices: [{ site: "main.sd:4:3", taken: 1 }] };
+    expect(parseCase(REF, filesOf([{ op: "createVm" }, { op: "decisionCursors" }, verdict], [CREATED, cursors, { op: "extendDecisions" }])).steps).toHaveLength(3);
+    const conditions = { ...cursors, choices: [], conditions: [{ site: "main.sd:4:3", taken: 1 }] };
+    expect(parseCase(REF, filesOf([{ op: "createVm" }, { op: "decisionCursors" }, verdict], [CREATED, conditions, { op: "extendDecisions" }])).steps).toHaveLength(3);
+  });
+
   test("refuses a thread named before a threads step listed the threads", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "frames", thread: 0 }], [CREATED, { op: "frames", frames: null }]))).toThrow(
       "Step 2 of debugger/a-case names a thread by its place in a threads record, and no threads step came before it.",
@@ -140,7 +148,41 @@ describe("reading a case with debug, search and reactive steps", () => {
           [CREATED, { op: "variables", variables: [{ name: "bag", value: { kind: "table", table: "other-1" } }] }],
         ),
       ),
-    ).toThrow("debugger/a-case/expected.jsonl line 2 names a table other-1, which is neither a name step 2 gives nor one an earlier record gave a table.");
+    ).toThrow("debugger/a-case/expected.jsonl line 2 names a table other-1, which is neither g-1, the next name step 2 gives, nor one an earlier record gave a table.");
+  });
+
+  test("refuses a name out of sequence, and one name given to a table and a function", () => {
+    const variables = (...values: object[]): [object[], object[]] => [
+      [{ op: "createVm" }, { op: "variables", scope: { kind: "globals" }, as: "g" }],
+      [CREATED, { op: "variables", variables: values.map((value, at) => ({ name: `v${at}`, value })) }],
+    ];
+    const table = (name: string) => ({ kind: "table", table: name });
+    const fn = (name: string) => ({ kind: "function", function: name });
+    expect(parseCase(REF, filesOf(...variables(table("g-1"), fn("g-2"), table("g-1")))).steps).toHaveLength(2);
+    expect(() => parseCase(REF, filesOf(...variables(table("g-2"))))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 names a table g-2, which is neither g-1, the next name step 2 gives, nor one an earlier record gave a table.",
+    );
+    expect(() => parseCase(REF, filesOf(...variables(table("g-1"), fn("g-1"))))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 names a function g-1, which is neither g-2, the next name step 2 gives, nor one an earlier record gave a function.",
+    );
+  });
+
+  test("counts a table a tracked call first names in its values among its other reads", () => {
+    const steps = [{ op: "createVm" }, { op: "callTracked", name: "purse", args: [], as: "purse" }];
+    const called = (tables: string[], otherTables: number) => ({
+      op: "callTracked",
+      ok: true,
+      values: [{ kind: "table", table: "purse-1" }],
+      reads: { globals: ["bag"], tables, otherTables },
+      diagnostics: [],
+      conditions: [],
+      draws: 0,
+      ambientReads: 0,
+    });
+    expect(parseCase(REF, filesOf(steps, [CREATED, called([], 1)])).steps).toHaveLength(2);
+    expect(() => parseCase(REF, filesOf(steps, [CREATED, called(["purse-1"], 0)]))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 lists the table purse-1, and no earlier record gave a table that name.",
+    );
   });
 
   test("refuses a changed set restored before a takeChanges step took it", () => {

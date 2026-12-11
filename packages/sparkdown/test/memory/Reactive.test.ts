@@ -23,6 +23,19 @@ const WORTH = lines(
   "end",
 );
 
+const PURSE = lines(
+  "store bag = { coins = 3 }",
+  "",
+  "function purse()",
+  "  local coins = bag.coins",
+  "  return bag",
+  "end",
+  "",
+  "scene start",
+  "  done",
+  "end",
+);
+
 describe("reactive tracking", () => {
   test("a tracked call returns its reads and passes a table by id", (context) => {
     const story = memoryStory(WORTH, context);
@@ -56,6 +69,23 @@ describe("reactive tracking", () => {
     expect(story.perform({ op: "takeChanges", as: "none" })).toEqual({ op: "takeChanges", globals: [], tables: [], otherTables: 0 });
     story.perform({ op: "restoreChanges", changes: "coins" });
     expect(story.perform({ op: "takeChanges", as: "restored" })).toEqual({ ...coins });
+  });
+
+  test("counts a table first named in its own values among other tables", (context) => {
+    const story = memoryStory(PURSE, context);
+    story.perform({ op: "trackChanges", tracking: "on" });
+    const purse = story.perform({ op: "callTracked", name: "purse", args: [], as: "purse" });
+    expect(purse).toMatchObject({
+      ok: true,
+      values: [{ kind: "table", table: "purse-1" }],
+      reads: { globals: ["bag"], tables: [], otherTables: 1 },
+    });
+    const again = story.perform({ op: "callTracked", name: "purse", args: [], as: "again" });
+    expect(again).toMatchObject({
+      ok: true,
+      values: [{ kind: "table", table: "purse-1" }],
+      reads: { globals: ["bag"], tables: ["purse-1"], otherTables: 0 },
+    });
   });
 
   test("nothing is read or changed while tracking is off", (context) => {

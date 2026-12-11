@@ -308,11 +308,12 @@ export class CasePlayer {
     const name = this.refNamer(step.as);
     const called = this.vm.callTracked(step.name, step.args.map(this.argument));
     if (called.ok) {
+      const reads = this.deps(called.reads);
       return {
         op: "callTracked",
         ok: true,
         values: called.values.map(name),
-        reads: this.deps(called.reads),
+        reads,
         ...this.callFields(called),
       };
     }

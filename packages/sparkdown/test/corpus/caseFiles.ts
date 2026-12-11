@@ -311,7 +311,13 @@ const decisionPositionsOf = (inside: unknown, found: Set<string>): void => {
     } else if (key === "raised" && Array.isArray(value)) {
       value.forEach((position) => typeof position === "string" && found.add(position));
     } else if (key === "choices" && Array.isArray(value)) {
-      value.forEach((choice) => typeof choice?.address === "string" && found.add(choice.address));
+      for (const choice of value) {
+        for (const position of [choice?.address, choice?.site]) {
+          if (typeof position === "string") {
+            found.add(position);
+          }
+        }
+      }
     } else {
       decisionPositionsOf(value, found);
     }
@@ -347,7 +353,7 @@ const checkThreads = (id: string, steps: readonly Step[]): void => {
   });
 };
 
-const refsOf = (inside: unknown, found: Map<string, string>): void => {
+const refsOf = (inside: unknown, found: (readonly [string, string])[]): void => {
   if (inside === null || typeof inside !== "object") {
     return;
   }
@@ -357,9 +363,9 @@ const refsOf = (inside: unknown, found: Map<string, string>): void => {
   }
   const ref = inside as { kind?: unknown; table?: unknown; function?: unknown; value?: unknown };
   if (ref.kind === "table" && typeof ref.table === "string") {
-    found.set(ref.table, "table");
+    found.push([ref.table, "table"]);
   } else if (ref.kind === "function" && typeof ref.function === "string") {
-    found.set(ref.function, "function");
+    found.push([ref.function, "function"]);
   } else if (ref.kind !== "value") {
     Object.values(inside).forEach((value) => refsOf(value, found));
   }
@@ -381,20 +387,6 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
         }
       }
     }
-    if (step.op === "variables" || step.op === "callTracked") {
-      if (stems.has(step.as)) {
-        throw new Error(`Step ${index + 1} of ${id} names its tables and functions ${step.as}, and an earlier step took that name.`);
-      }
-      stems.add(step.as);
-      const found = new Map<string, string>();
-      refsOf(record.op === "callTracked" && record.ok ? record.values : record.op === "variables" ? record.variables : [], found);
-      for (const [name, kind] of found) {
-        if (named.has(name) ? named.get(name) !== kind : !name.startsWith(`${step.as}-`)) {
-          throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} names a ${kind} ${name}, which is neither a name step ${index + 1} gives nor one an earlier record gave a ${kind}.`);
-        }
-        named.set(name, kind);
-      }
-    }
     const deps =
       record.op === "takeWriteSummary" || record.op === "takeChanges"
         ? [record]
@@ -406,6 +398,29 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
         if (named.get(table) !== "table") {
           throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} lists the table ${table}, and no earlier record gave a table that name.`);
         }
+      }
+    }
+    if (step.op === "variables" || step.op === "callTracked") {
+      if (stems.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its tables and functions ${step.as}, and an earlier step took that name.`);
+      }
+      stems.add(step.as);
+      const found: (readonly [string, string])[] = [];
+      refsOf(record.op === "callTracked" && record.ok ? record.values : record.op === "variables" ? record.variables : [], found);
+      let count = 0;
+      for (const [name, kind] of found) {
+        const earlier = named.get(name);
+        if (earlier === kind) {
+          continue;
+        }
+        const next = `${step.as}-${count + 1}`;
+        if (earlier !== undefined || name !== next) {
+          throw new Error(
+            `${id}/${EXPECTED_FILE} line ${index + 1} names a ${kind} ${name}, which is neither ${next}, the next name step ${index + 1} gives, nor one an earlier record gave a ${kind}.`,
+          );
+        }
+        count += 1;
+        named.set(name, kind);
       }
     }
     if (step.op === "takeChanges") {
