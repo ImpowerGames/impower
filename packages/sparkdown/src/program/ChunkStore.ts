@@ -3659,7 +3659,9 @@ const choiceFingerprint = (
   }
   const text = (list: ParsedObject): string =>
     list.content
-      .map((obj) => (obj instanceof Text ? obj.text : obj.typeName))
+      .map((obj) =>
+        obj instanceof Text ? obj.text : obj instanceof RunObject ? `Run:${JSON.stringify(obj.run)}` : obj.typeName,
+      )
       .join("");
   return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;
 };

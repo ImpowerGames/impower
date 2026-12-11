@@ -6,7 +6,7 @@ import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
 import { hasContent, plainText, type DisplayRun } from "../display/displayRuns";
-import { runsOf, tableRuns } from "../runtime/RunsValue";
+import { RunMark, runsOf, tableRuns } from "../runtime/RunsValue";
 import { Tag } from "../runtime/Tag";
 import {
   MultiValue,
@@ -640,7 +640,7 @@ export class ProgramStoryState {
         this.outputCut = this.outputStream.length;
       }
     }
-    if (obj instanceof StringValue) {
+    if (obj instanceof StringValue || obj instanceof RunMark) {
       if (this.inStringEvaluation) {
         const currEl = this.callStack.currentElement!;
         if (
@@ -648,14 +648,14 @@ export class ProgramStoryState {
           currEl.functionStartInOutputStream > this._openStringIndex &&
           this.innermostOpenString < currEl.functionStartInOutputStream
         ) {
-          if (obj.isNewline) return;
-          if (obj.isNonWhitespace) this.MarkFunctionsShown();
+          if (obj instanceof RunMark || obj.isNonWhitespace) this.MarkFunctionsShown();
+          else if (obj.isNewline) return;
         }
         this.outputStream.push(obj);
         this.OutputStreamDirty();
         return;
       }
-      const listText = this.TrySplittingHeadTailWhitespace(obj);
+      const listText = obj instanceof StringValue ? this.TrySplittingHeadTailWhitespace(obj) : null;
       if (listText !== null) {
         for (const textObj of listText) {
           this.PushToOutputStreamIndividual(textObj);
@@ -698,6 +698,8 @@ export class ProgramStoryState {
       if (hasContent(tableRuns(obj))) {
         this.MarkFunctionsShown();
       }
+    } else if (obj instanceof RunMark) {
+      this.MarkFunctionsShown();
     }
     if (includeInOutput) {
       this.outputStream.push(obj);
@@ -729,7 +731,7 @@ export class ProgramStoryState {
     }
     for (let i = this.outputStream.length - 1; i >= functionStartPoint; i--) {
       const obj = this.outputStream[i];
-      if (obj instanceof ObjectValue) break;
+      if (obj instanceof ObjectValue || obj instanceof RunMark) break;
       if (!(obj instanceof StringValue)) continue;
       if (obj.isNewline || obj.isInlineWhitespace) {
         this.outputStream.splice(i, 1);
@@ -754,7 +756,7 @@ export class ProgramStoryState {
   get outputStreamEndsInNewline(): boolean {
     for (let i = this.outputStream.length - 1; i >= 0; i--) {
       const obj = this.outputStream[i];
-      if (obj instanceof ControlCommand) break;
+      if (obj instanceof ControlCommand || obj instanceof RunMark) break;
       if (obj instanceof StringValue) {
         if (obj.isNewline) return true;
         else if (obj.isNonWhitespace) break;
@@ -765,7 +767,7 @@ export class ProgramStoryState {
 
   get outputStreamContainsContent(): boolean {
     for (const content of this.outputStream) {
-      if (content instanceof StringValue || content instanceof ObjectValue) {
+      if (content instanceof StringValue || content instanceof ObjectValue || content instanceof RunMark) {
         return true;
       }
     }
@@ -1960,7 +1962,7 @@ const writePosition = (
 
 function showsOutput(obj: InkObject | null): boolean {
   if (obj instanceof StringValue) return /[^ \t\n]/.test(obj.value ?? "");
-  if (obj instanceof ObjectValue || obj instanceof Tag) return true;
+  if (obj instanceof ObjectValue || obj instanceof Tag || obj instanceof RunMark) return true;
   return (
     obj instanceof ControlCommand &&
     obj.commandType == ControlCommand.CommandType.BeginTag

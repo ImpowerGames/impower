@@ -216,7 +216,7 @@ The waiting newline is four fields of `ProgramStoryState`:
 | --- | --- |
 | `lineEndPending` | A `glue` or `caption` table's newline has not been written yet. |
 | `lineJoinable` | The line shown last offers to join a line that begins with `..` (§3.1). |
-| `outputCut` | Where the first output that shows something began while a newline was waiting (`PushToOutputStream` sets it): text that is not only whitespace, a display table or a tag. |
+| `outputCut` | Where the first output that shows something began while a newline was waiting (`PushToOutputStream` sets it): text that is not only whitespace, a display table, a tag or a `RunMark`. |
 | `carried` | The output after the cut, and whether its own line still waits, carried to the next continue (`CarryOutputPastCut`, `TakeCarriedStep`). |
 
 If the step reaches its choices or the story's end without showing anything else, the caption completes with them. Otherwise the continue ends after the step that cut: `ContinueSingleStep` reports the line as ended, `ContinueInternal` calls `CarryOutputPastCut`, which ends the output at the cut with the waiting newline and moves the rest into `carried`, and the next continue starts from the carried output, so nothing is run twice. Carried output that already ends its line is returned by that continue without stepping. A step that leaves the story unable to continue keeps its output whole, with the newline written at the cut (`CloseOutputCut`), since no continue follows to carry it to.
