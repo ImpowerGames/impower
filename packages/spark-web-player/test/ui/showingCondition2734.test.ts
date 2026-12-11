@@ -197,7 +197,7 @@ end
 
 layout hud {
   frame {
-    text = HUD
+    text "HUD"
   }
 }
 

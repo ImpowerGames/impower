@@ -11,7 +11,7 @@ layout phone {
     stream {
       template.dialogue.bubble {
         text
-        continue_indicator { text = ▼ }
+        continue_indicator { text "▼" }
       }
     }
   }

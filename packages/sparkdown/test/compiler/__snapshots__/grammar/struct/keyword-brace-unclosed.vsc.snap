@@ -1,4 +1,4 @@
-text.source.sparkdown [0..265]
+text.source.sparkdown [0..268]
  ├─ meta.style.luau [0..14]
  │   ├─ keyword.control.style.luau [0..5]: "style"
  │   ├─ punctuation.whitespace.optional.sd [5..6]: " "
@@ -159,13 +159,13 @@ text.source.sparkdown [0..265]
  │       ├─ punctuation.whitespace.sd [254..255]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [255..256]: "{"
  ├─ Newline [256..257]: "\n"
- ├─ meta.screen.luau [257..264]
- │   └─ meta.embedded.block.luau [257..264]
+ ├─ meta.screen.luau [257..267]
+ │   └─ meta.embedded.block.luau [257..267]
  │       ├─ punctuation.whitespace.sd [257..259]: "  "
- │       ├─ variable.other.property.define.sd [259..260]: "x"
- │       ├─ markup.raw.whitespace.separator.optional.sd [260..261]: " "
- │       ├─ keyword.operator.assignment.sd [261..262]: "="
- │       ├─ markup.raw.whitespace.separator.optional.sd [262..263]: " "
- │       └─ constant.numeric.sd [263..264]
- │           └─ constant.numeric.sd [263..264]: "1"
- └─ Newline [264..265]: "\n"
+ │       ├─ keyword.other.component.builtin.name.sd [259..263]: "text"
+ │       ├─ punctuation.whitespace.required.sd [263..264]: " "
+ │       └─ string.quoted.double.sd [264..267]
+ │           ├─ punctuation.definition.string.begin.sd [264..265]: "\""
+ │           ├─ markup.raw.whitespace.sd [265..266]: "1"
+ │           └─ punctuation.definition.string.end.sd [266..267]: "\""
+ └─ Newline [267..268]: "\n"

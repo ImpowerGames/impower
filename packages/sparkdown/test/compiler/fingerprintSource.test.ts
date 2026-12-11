@@ -61,6 +61,7 @@ const COMMENTS: [string, string][] = [
 
 const STRINGS: [string, string][] = [
   ['& s = "a  b"', '& s = "a b"'],
+  ['layout a {\n  b = "x  y"\n}', 'layout a {\n  b = "x y"\n}'],
   [
     'style card {\n  ("a  b") {\n  }\n}',
     'style card {\n  ("a b") {\n  }\n}',

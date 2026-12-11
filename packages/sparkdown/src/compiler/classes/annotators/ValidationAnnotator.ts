@@ -160,6 +160,11 @@ const MISSING_EXPRESSION = "Expected identifier when parsing expression";
 const LINE_BREAK_BINARY_OPERATORS = new Set(
   ["LuauArithmeticOperator", "LuauCompareOperator", "LuauConcatOperator", "LuauLogicalOperator"].flatMap(explicitRuleNames),
 );
+const TREE_LINE_FORM =
+  "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const TREE_LINE_OPERATOR = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
+const TREE_LINE_NAME = nodeNameSet(["LuauSparkleBlockAssignName"]);
 const UNCLOSED_STRUCT_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the declaration's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 const UNCLOSED_BLOCK_COMMENT =
@@ -919,8 +924,19 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       this.error(annotations, "Invalid syntax", nodeRef.from, nodeRef.to);
       return true;
     }
+    if (nodeRef.name === "LuauSparkleBlockAssign") {
+      const name = firstDescendant(nodeRef.node, TREE_LINE_NAME);
+      const operator = firstDescendant(nodeRef.node, TREE_LINE_OPERATOR);
+      this.error(annotations, TREE_LINE_FORM, name?.from ?? nodeRef.from, operator?.to ?? nodeRef.to);
+      return true;
+    }
+    if (nodeRef.name === "LuauSparkleElementEqual") {
+      this.error(annotations, TREE_LINE_FORM, nodeRef.from, nodeRef.to);
+      return true;
+    }
     if (nodeRef.name === "LuauStructInvalidColon") {
-      this.error(annotations, FIELD_COLON, nodeRef.from, nodeRef.to);
+      const inTree = getContextNames(nodeRef.node).some((name) => TREE_DECLARATIONS.has(name));
+      this.error(annotations, inTree ? TREE_LINE_FORM : FIELD_COLON, nodeRef.from, nodeRef.to);
       return true;
     }
     if (INVALID_STRUCT_BLOCK_TOKENS.has(nodeRef.name)) {
