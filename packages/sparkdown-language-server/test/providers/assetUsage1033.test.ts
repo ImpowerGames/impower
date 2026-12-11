@@ -301,6 +301,70 @@ describe("asset usage for the whole project in one request (#1033)", () => {
     });
   });
 
+  describe("an image named by an image element's content or a head prop (#3360)", () => {
+    const UI_BOX = `${ROOT}Assets/Images/ui_box.png`;
+    const TREES = {
+      [MAIN]: lines(
+        "screen menu {",
+        '  image "ui_box"',
+        "  slot",
+        "}",
+        "component card {",
+        '  image "ui_box"',
+        "}",
+        "layout title in menu {",
+        '  image "ui_box"',
+        "  panel #background_image=image.ui_box",
+        "}",
+        "scene start",
+        "  Hello.",
+        "end",
+      ),
+    };
+    const treeSetup = () => setup(TREES, [UI_BOX, UNUSED]);
+    const USES = [
+      ["main.sd", 1, '  image "ui_box"'],
+      ["main.sd", 5, '  image "ui_box"'],
+      ["main.sd", 8, '  image "ui_box"'],
+      ["main.sd", 9, "  panel #background_image=image.ui_box"],
+    ];
+
+    test("counts each use with its line, so the page reads the image as used", () => {
+      const { workspace, program } = treeSetup();
+      const usage = provider.getAssetUsage(workspace, program, MAIN)!;
+      expect((usage.uses[UI_BOX] ?? []).map((use) => [leaf(use.uri), use.range.start.line, use.text]).sort()).toEqual(USES);
+      expect(usage.uses[UNUSED]).toEqual([]);
+    });
+
+    test("find references on the file lists every use", () => {
+      const { workspace, program } = treeSetup();
+      const symbol = getFileSymbol(workspace, UI_BOX)!;
+      const { references } = collectReferencesForTarget(
+        program,
+        workspace,
+        { symbolName: symbol.name, symbolIds: symbol.symbolIds },
+        { searchOtherFiles: true, includeDeclaration: true, includeInterdependent: false, includeLinks: true, addAssetFiles: false },
+      );
+      expect(references.map(({ uri: at, range }) => [leaf(at), range.start.line, range.start.character]).sort()).toEqual([
+        ["main.sd", 1, 9],
+        ["main.sd", 5, 9],
+        ["main.sd", 8, 9],
+        ["main.sd", 9, 32],
+      ]);
+    });
+
+    test("renaming the file rewrites every use", () => {
+      const { workspace, program } = treeSetup();
+      const edits = getFileRenameEdits(workspace, program, UI_BOX, "panel_box").changes?.[MAIN] ?? [];
+      expect(edits.map(({ range, newText }) => [range.start.line, range.start.character, range.end.character, newText]).sort()).toEqual([
+        [1, 9, 15, "panel_box"],
+        [5, 9, 15, "panel_box"],
+        [8, 9, 15, "panel_box"],
+        [9, 32, 38, "panel_box"],
+      ]);
+    });
+  });
+
   test("follows a script edit: a use added or removed changes the next answer", () => {
     const before = setup();
     expect(provider.getAssetUsage(before.workspace, before.program, MAIN)!.uses[UNUSED]).toEqual([]);

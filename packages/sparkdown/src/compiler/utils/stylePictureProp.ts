@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
-import { structBlockKeyNode } from "./braceBlocks";
+import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
 export type StylePictureName = "image" | "background-image";
@@ -95,7 +95,22 @@ export const readStylePictureProp = (
   return undefined;
 };
 
-export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: number) => string): string[] => {
+const ELEMENT_CONTENT = new Set(["LuauElementContentStringPlain", "LuauElementContentStringSingleQuoted"]);
+
+export const readImageElementContent = (
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): { text: string; from: number; to: number } | undefined => {
+  if (!ELEMENT_CONTENT.has(node.name)) return undefined;
+  let element = node.parent;
+  while (element && element.name !== "LuauSparkleElement") element = element.parent;
+  if (!element) return undefined;
+  const { name } = sparkleElementKeyParts(element);
+  if (!name || read(name.from, name.to).trim() !== "image") return undefined;
+  return pictureValue(read, node.from, node.to);
+};
+
+export const stylePictureTargets =(node: SyntaxNode, read: (from: number, to: number) => string): string[] => {
   const keys: string[] = [];
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.name === "LuauStructBlock") {

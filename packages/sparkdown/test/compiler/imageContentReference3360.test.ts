@@ -1,0 +1,139 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import type { File } from "../../src/compiler/types/File";
+
+const NEWLINE = String.fromCharCode(10);
+const lines = (...rows: string[]) => [...rows, ""].join(NEWLINE);
+const uri = "file:///project/main.sd";
+
+const UI_BOX: File = {
+  uri: "file:///project/assets/ui_box.png",
+  type: "image",
+  name: "ui_box",
+  ext: "png",
+  src: "/file:/local/assets/ui_box.png",
+};
+
+const annotated = (source: string) => {
+  const documents = new SparkdownDocumentRegistry(["references", "implicits"]);
+  documents.set({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
+  return documents.annotations(uri);
+};
+
+const reads = (source: string, value: string) => {
+  const start = source.indexOf(value);
+  expect(start, value).toBeGreaterThanOrEqual(0);
+  const found: { text: string; symbolIds?: string[]; selectors?: unknown; asset?: unknown }[] = [];
+  for (const c = annotated(source).references.iter(); c.value; c.next()) {
+    if (c.from < start || c.to > start + value.length) continue;
+    const { symbolIds, selectors, asset } = c.value.type;
+    found.push({
+      text: source.slice(c.from, c.to),
+      symbolIds,
+      ...(selectors ? { selectors } : {}),
+      ...(asset ? { asset } : {}),
+    });
+  }
+  return found;
+};
+
+const implicits = (source: string) => {
+  const found: string[] = [];
+  for (const c = annotated(source).implicits.iter(); c.value; c.next()) {
+    found.push(source.slice(c.from, c.to));
+  }
+  return found;
+};
+
+const missing = (source: string, files: File[] = []) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri, name: "main", type: "script", ext: "sd", text: source, version: 1, languageId: "sparkdown" }, ...files],
+  });
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    const program = compiler.compile({ textDocument: { uri } }).program;
+    return (program.diagnostics?.[uri] ?? [])
+      .map((d) => ({
+        message: typeof d.message === "string" ? d.message : d.message.value,
+        line: d.range.start.line,
+        text: source.split(NEWLINE)[d.range.start.line]!.slice(d.range.start.character, d.range.end.character),
+      }))
+      .filter((d) => d.message.startsWith("Cannot find image"));
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    console.log = log;
+  }
+};
+
+const IMAGE_TYPES = ["filtered_image", "layered_image", "image"];
+const picture = (name: string) => ({
+  text: name,
+  symbolIds: IMAGE_TYPES.map((type) => `${type}.${name}`),
+  selectors: [{ types: IMAGE_TYPES, name, displayType: "image" }],
+});
+
+const HOSTS: [string, string][] = [
+  ["screen", lines("screen menu {", "  panel {", '    image "ui_box"', "    slot", "  }", "}", "scene start", "end")],
+  ["component", lines("component card {", '  image "ui_box"', "}", "scene start", "end")],
+  ["layout", lines("screen menu {", "  slot", "}", "layout title in menu {", '  image "ui_box"', "}", "scene start", "end")],
+];
+
+describe("an image element's content names a picture (#3360)", () => {
+  test.each(HOSTS)("in a %s body it records a picture reference", (_host, source) => {
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
+  });
+
+  test("single-quoted content records the same reference", () => {
+    const source = lines("component card {", "  image 'ui_box'", "}", "scene start", "end");
+    expect(reads(source, "'ui_box'")).toEqual([picture("ui_box")]);
+  });
+
+  test("content with options records the picture with its options and the picture it is drawn from", () => {
+    const source = lines("component card {", '  image "ui_box:sad"', "}", "scene start", "end");
+    expect(reads(source, '"ui_box:sad"')).toEqual([picture("ui_box"), picture("ui_box:sad")]);
+  });
+
+  test("content with options declares no filtered picture implicitly", () => {
+    const source = lines("component card {", '  image "ui_box:sad"', "}", "scene start", "end");
+    expect(implicits(source)).toEqual([]);
+  });
+
+  test("the content of an element of another kind names no picture", () => {
+    const source = lines("component card {", '  text "ui_box"', "}", "scene start", "end");
+    expect(reads(source, '"ui_box"')).toEqual([]);
+  });
+
+  test.each(HOSTS)("in a %s body a missing picture is warned about at its name", (_host, source) => {
+    expect(missing(source)).toEqual([
+      { message: "Cannot find image named `ui_box`", line: source.split(NEWLINE).findIndex((row) => row.includes('"ui_box"')), text: "ui_box" },
+    ]);
+    expect(missing(source, [UI_BOX])).toEqual([]);
+  });
+});
+
+describe("a head prop's asset path names a picture (#3360)", () => {
+  const source = lines("component card {", "  panel #background_image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
+
+  test("records what a style block's asset path records", () => {
+    const style = lines("style card {", "  background_image = image.ui_box", "}");
+    const expected = [
+      { text: "image", symbolIds: [".image", "image"] },
+      { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box", typed: true } },
+    ];
+    expect(reads(style, "image.ui_box")).toEqual(expected);
+    expect(reads(source, "image.ui_box")).toEqual(expected);
+  });
+
+  test("a missing picture is warned about at its name", () => {
+    expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 1, text: "ui_box" }]);
+    expect(missing(source, [UI_BOX])).toEqual([]);
+  });
+
+  test("declares no filtered picture implicitly", () => {
+    expect(implicits(source)).toEqual([]);
+  });
+});
