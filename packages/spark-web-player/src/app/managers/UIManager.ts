@@ -2467,6 +2467,9 @@ export default class UIManager extends Manager {
           els.every((el) => {
             const at = w.at.get(el)!;
             const h = at.held;
+            if (kind === WriteTextMessage.type && !h.leaves) {
+              return h.txt === sig && JSON.stringify(h.all) === sig;
+            }
             return (
               rev(el) === at.rev &&
               (kind === WriteTextMessage.type
@@ -2524,7 +2527,7 @@ export default class UIManager extends Manager {
         const shown = els.every((el) => state(el).txt === sig);
         decision = !shown
           ? "write"
-          : els.every((el) => state(el).txtRev === rev(el))
+          : els.every((el) => !state(el).leaves || state(el).txtRev === rev(el))
             ? "same"
             : els.every((el) => JSON.stringify(state(el).all) === sig)
               ? "rebuild"

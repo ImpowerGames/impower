@@ -309,7 +309,50 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     expect(leaf.textContent).toBe("Do you understand?");
     expect(rebuilt).toEqual([]);
   });
+
+  test.each([
+    ["with no clear", false],
+    ["after a clear", true],
+  ])("an identical text write %s, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async (_, cleared) => {
+    const { h } = await showing(NESTED, LAYOUT_LINE);
+    const outer = h.overlay.querySelector(".outer") as any;
+    const inner = h.overlay.querySelector(".inner") as any;
+    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
+    const instructions = JSON.parse(outer.__sdTxt);
+    const rewrite = () =>
+      beat({
+        text: [
+          [
+            ...(cleared ? [WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true })] : []),
+            WriteTextMessage.type.request({ target: "dialogue", instructions, instant: true }),
+          ],
+        ],
+      });
+    h.ui.onReceiveNotification(rewrite());
+    await flushMicrotasks(10);
+    const before = letters();
+    expect(before.length).toBeGreaterThan(0);
+
+    apply(h, UpdateElementMessage.type.request({ element: inner.__sdId, style: { color: "red" } } as any));
+    h.ui.onReceiveNotification(rewrite());
+    await flushMicrotasks(10);
+
+    expect(inner.querySelector(".text").textContent).toBe("Do you understand?");
+    expect(letters().length).toBe(before.length);
+    expect(letters().every((l, i) => l === before[i]), "the letters written before").toBe(true);
+  });
 });
+
+const NESTED = `layout main {
+  textbox {
+    dialogue.outer {
+      line {
+        dialogue.inner { text }
+      }
+    }
+  }
+}
+${SOURCE}`;
 
 describe("a composed beat on the page, round 1 of PR #1865", () => {
   test("a message for another of the page's managers leaves a waiting beat waiting", async () => {
