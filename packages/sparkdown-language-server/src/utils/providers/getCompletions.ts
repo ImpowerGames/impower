@@ -51,6 +51,7 @@ import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
+  defineHeader,
   defineKindNode,
   defineTypeNode,
   OWN_KEYWORD_KINDS,
@@ -829,10 +830,10 @@ const addDefineParentCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
   kind: string,
-  typed: string,
+  excluded: readonly string[],
 ) => {
   for (const name of definedNamesOfKind(program, kind)) {
-    if (name === typed || completions.has(name)) continue;
+    if (excluded.includes(name) || completions.has(name)) continue;
     completions.set(name, {
       label: name,
       labelDetails: { description: kind },
@@ -2774,7 +2775,10 @@ const completionsAt = (
     if (isCursorAfterNodeText(parentNode)) {
       const type = parentNode ? getNodeText(parentNode) : "";
       if (headerKind) {
-        addDefineParentCompletions(completions, program, getNodeText(headerKind).trim(), type);
+        const header = headerDefine ? defineHeader(headerDefine.node) : null;
+        const ownName = header ? getDescendent("LuauDefineName", header) : null;
+        const excluded = ownName ? [type, getNodeText(ownName).trim()] : [type];
+        addDefineParentCompletions(completions, program, getNodeText(headerKind).trim(), excluded);
       } else {
         addStructTypeNameCompletions(completions, program, type);
       }

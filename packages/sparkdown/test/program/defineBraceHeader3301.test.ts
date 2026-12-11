@@ -182,10 +182,44 @@ describe("a brace define's members end where its body does", () => {
     expect(Object.keys(program.context ?? {})).not.toContain("as");
   });
 
-  it("`define { end` inside a block leaves the block its `end`", () => {
-    const { program } = compileScript(["scene start", "  if true then define { end", "  Hi.", "end", ""].join("\n"));
-    const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
-    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+  it.each(["define { end", "define {{ end", "define a{ a end", "define character.a { character.a end"])(
+    "`%s` inside a block leaves the block its `end`",
+    (line) => {
+      const { program } = compileScript(["scene start", `  if true then ${line}`, "  Hi.", "end", ""].join("\n"));
+      const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
+      expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+    },
+  );
+
+  it.each(["--[[ starts with a hat ]]", "--[==[ with ]==]", "--[[a]] --[[ with ]]"])(
+    "a `with` in the block comment %s of a brace header leaves it a brace header",
+    (comment) => {
+      const { program, errors } = compiled(
+        `define character.alice ${comment} {`,
+        '  name = "Alice"',
+        "}",
+        "define character.bob {",
+        '  name = "Bob"',
+        "}",
+      );
+      expect(errors).toEqual([]);
+      expect(program.context?.["character"]?.["alice"]).toMatchObject({ name: "Alice" });
+      expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+    },
+  );
+
+  it("a `with` in a brace header's line comment leaves it a brace header whose `{` is on the next line", () => {
+    const { program, errors } = compiled(
+      "define character.alice -- compatible with v2",
+      "{",
+      '  name = "Alice"',
+      "}",
+      "define character.bob {",
+      '  name = "Bob"',
+      "}",
+    );
+    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[1, "A define's `{` goes at the end of its header line"]]);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
   it("a `with` body that begins with a table keeps its fields", () => {

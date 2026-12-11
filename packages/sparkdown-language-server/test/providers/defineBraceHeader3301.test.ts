@@ -197,6 +197,12 @@ describe("completion in a brace define header", () => {
     expect(labels).not.toContain("pulse");
   });
 
+  test("leaves the define's own name out of its parents after `as`", () => {
+    const { labels } = complete("define character.hero as @0\n", { program });
+    expect(labels).toEqual(expect.arrayContaining(["O", "companion"]));
+    expect(labels).not.toContain("hero");
+  });
+
   test.each([
     ["a field's block", "define synth.lead {\n  envelope {\n    a@0\n  }\n}\n", "attack", "volume"],
     ["a list entry's block", "define shadow.soft {\n  layers {\n    { b@0 }\n  }\n}\n", "blur", "layers"],
