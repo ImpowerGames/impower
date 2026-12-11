@@ -241,6 +241,31 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     expect(fakeOf("newer", "show")!.playState).toBe("running");
   });
 
+  test("direct ops held behind a swap run in arrival order once it lands", async () => {
+    swapIn("old", "new");
+    await frame();
+    const first = ui.onReceiveRequest(create("a", "new") as never);
+    const second = ui.onReceiveRequest(create("b", "a") as never);
+    await frame();
+    expect(exists("a")).toBe(false);
+    await until(() => exists("new"));
+    await Promise.all([first, second]);
+    expect(overlay.querySelector("#new #a #b")).not.toBeNull();
+  });
+
+  test("a direct op held behind a swap does not force a timed beat queued after it", async () => {
+    swapIn("old", "new");
+    await frame();
+    const direct = ui.onReceiveRequest(create("a", "new") as never);
+    beat([create("later")], { time: now - ORIGIN + 500 });
+    await until(() => exists("new"));
+    await direct;
+    expect(exists("a")).toBe(true);
+    expect(exists("later")).toBe(false);
+    await until(() => exists("later"));
+    expect(exists("later")).toBe(true);
+  });
+
   test("a direct op that arrives while a swap is held waits behind it instead of cutting the leave", async () => {
     swapIn("old", "new");
     await frame();

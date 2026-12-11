@@ -2824,7 +2824,9 @@ export default class UIManager extends Manager {
     const decision = this._decision;
     this.endPreviewCutscene(msg);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
-      this.flushPendingBeat(true);
+      if (!this._runningDirect) {
+        this.flushPendingBeat(true);
+      }
       this.morphs?.requestRelayout();
     }
     this.touch(this.touchesOf(msg));
@@ -3245,7 +3247,7 @@ export default class UIManager extends Manager {
     if (msg.method.startsWith("ui/")) {
       this.morphs?.requestRelayout();
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && !this._runningDirect) {
       this.flushPendingBeat(true);
     }
     if (ShowingMessage.type.isNotification(msg)) {
