@@ -298,6 +298,15 @@ function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
   return unread ? unread.resolveInner(unread.from, 1) : null;
 }
 
+function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
+  const cursor = define.cursor();
+  do {
+    if (cursor.from >= to) return null;
+    if (cursor.from >= from && isTrivia(cursor.node) && !TRIVIA.has(cursor.name)) return cursor.from;
+  } while (cursor.next());
+  return null;
+}
+
 function validateBraceDefine(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -320,16 +329,12 @@ function validateBraceDefine(
       if (next.name === "LuauTable") opener = next;
     }
     const bodyFrom = opener && onHeaderLine(opener.from) ? opener.from : headerLine.to;
-    const parent =
-      asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as"
-        ? lineTextSpan(asWord.to, bodyFrom, ctx)
-        : null;
+    const startsWithAs = asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as";
+    const parent = startsWithAs
+      ? lineTextSpan(asWord.to, firstCommentFrom(node, asWord.to, bodyFrom) ?? bodyFrom, ctx)
+      : null;
     let commented = false;
     for (let next = header.nextSibling; next; next = next.nextSibling) {
-      if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;
-    }
-    const openerFrom = opener ? opener.from : node.to;
-    for (let next = first.nextSibling; next && next.from < openerFrom; next = next.nextSibling) {
       if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;
     }
     if (parent && !commented) {

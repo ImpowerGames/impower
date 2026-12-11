@@ -8,7 +8,8 @@ sparkdown [0..75]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   ├─ LuauDefine_begin_c7 [7..12]
+ │   │   ├─ LuauDefine_begin_c7 7
+ │   │   ├─ LuauDefine_begin_c10 [7..12]
  │   │   │   └─ LuauDefineNameAndInheritance [7..12]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..11]
  │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..11]
@@ -18,6 +19,7 @@ sparkdown [0..75]
  │   │   │       └─ LuauDefineNameAndInheritance_end 12
  │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 12
  │   │   │           └─ LuauDefineNameAndInheritance_end_c2 12
+ │   │   ├─ LuauDefine_begin_c11 12
  │   │   └─ LuauDefine_begin_c13 12
  │   ├─ LuauDefine_content [12..74]
  │   │   └─ LuauDefineBody [12..74]
@@ -66,12 +68,12 @@ sparkdown [0..75]
  │   │       │   ├─ Newline [27..28]: "\n"
  │   │       │   ├─ LuauMethodDefinition [28..72]
  │   │       │   │   ├─ LuauMethodDefinition_begin [28..36]
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [28..30]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c3 [28..30]
  │   │       │   │   │   │   └─ OptionalWhitespace [28..30]: "  "
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c5 [30..36]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c6 [30..36]
  │   │       │   │   │   │   └─ LuauFunctionName [30..36]: "toggle"
- │   │       │   │   │   └─ LuauMethodDefinition_begin_c6 36
- │   │       │   │   │       └─ LuauMethodDefinition_begin_c6 36
+ │   │       │   │   │   └─ LuauMethodDefinition_begin_c7 36
+ │   │       │   │   │       └─ LuauMethodDefinition_begin_c7 36
  │   │       │   │   │           └─ OptionalWhitespace 36
  │   │       │   │   ├─ LuauMethodDefinition_content [36..67]
  │   │       │   │   │   ├─ LuauFunctionParameters [36..38]

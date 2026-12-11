@@ -33,6 +33,8 @@ sparkdown [0..206]
  │   │   │           │       └─ OptionalWhitespace 23
  │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [23..27]
  │   │   │               └─ LuauWithKeyword [23..27]: "with"
+ │   │   ├─ LuauDefine_begin_c10 27
+ │   │   ├─ LuauDefine_begin_c11 27
  │   │   └─ LuauDefine_begin_c13 27
  │   ├─ LuauDefine_content [27..202]
  │   │   ├─ Newline [27..28]: "\n"
@@ -114,12 +116,12 @@ sparkdown [0..206]
  │   │   ├─ Newline [65..66]: "\n"
  │   │   ├─ LuauMethodDefinition [66..114]
  │   │   │   ├─ LuauMethodDefinition_begin [66..71]
- │   │   │   │   ├─ LuauMethodDefinition_begin_c2 [66..68]
+ │   │   │   │   ├─ LuauMethodDefinition_begin_c3 [66..68]
  │   │   │   │   │   └─ OptionalWhitespace [66..68]: "  "
- │   │   │   │   ├─ LuauMethodDefinition_begin_c5 [68..71]
+ │   │   │   │   ├─ LuauMethodDefinition_begin_c6 [68..71]
  │   │   │   │   │   └─ LuauFunctionName [68..71]: "fly"
- │   │   │   │   └─ LuauMethodDefinition_begin_c6 71
- │   │   │   │       └─ LuauMethodDefinition_begin_c6 71
+ │   │   │   │   └─ LuauMethodDefinition_begin_c7 71
+ │   │   │   │       └─ LuauMethodDefinition_begin_c7 71
  │   │   │   │           └─ OptionalWhitespace 71
  │   │   │   ├─ LuauMethodDefinition_content [71..109]
  │   │   │   │   ├─ LuauFunctionParameters [71..73]
@@ -181,12 +183,12 @@ sparkdown [0..206]
  │   │   ├─ Newline [114..115]: "\n"
  │   │   ├─ LuauMethodDefinition [115..201]
  │   │   │   ├─ LuauMethodDefinition_begin [115..121]
- │   │   │   │   ├─ LuauMethodDefinition_begin_c2 [115..117]
+ │   │   │   │   ├─ LuauMethodDefinition_begin_c3 [115..117]
  │   │   │   │   │   └─ OptionalWhitespace [115..117]: "  "
- │   │   │   │   ├─ LuauMethodDefinition_begin_c5 [117..121]
+ │   │   │   │   ├─ LuauMethodDefinition_begin_c6 [117..121]
  │   │   │   │   │   └─ LuauFunctionName [117..121]: "swim"
- │   │   │   │   └─ LuauMethodDefinition_begin_c6 121
- │   │   │   │       └─ LuauMethodDefinition_begin_c6 121
+ │   │   │   │   └─ LuauMethodDefinition_begin_c7 121
+ │   │   │   │       └─ LuauMethodDefinition_begin_c7 121
  │   │   │   │           └─ OptionalWhitespace 121
  │   │   │   ├─ LuauMethodDefinition_content [121..196]
  │   │   │   │   ├─ LuauFunctionParameters [121..123]

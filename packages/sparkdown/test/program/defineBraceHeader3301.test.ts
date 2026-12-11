@@ -250,6 +250,63 @@ describe("a brace define's members end where its body does", () => {
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
+  it.each([
+    "define Lamp with\n  --[[ { ]]print(1)\n  lit = false\nend",
+    "define Lamp with\n  --[[{]]print(1)\n  lit = false\nend",
+    "define Lamp {\n  --[[ { ]]print(1)\n  lit = false\n}",
+  ])("a call after a block comment holding `{` leaves the next member its own: %j", (text) => {
+    const { program, errors } = compiled(...text.split("\n"), "define character.bob {", '  name = "Bob"', "}");
+    expect(errors).toEqual([]);
+    expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ lit: false });
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it("a method left open after a block comment holding `{` leaves the define its `end`", () => {
+    const { program, errors } = compiled(
+      "define Lamp with",
+      "  --[[ { ]]f()",
+      "    if true then",
+      "      return 1",
+      "    end",
+      "end",
+      "define character.bob {",
+      '  name = "Bob"',
+      "}",
+    );
+    expect(errors.filter((e) => e.message.includes("missing its closing `end`"))).toEqual([]);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it.each(["-- note", "--[[c]]"])("a trailing `%s` is not part of an unreadable `as` parent", (comment) => {
+    const { errors } = compiled(`define character.hero as true ${comment}`, '  name = "Hero"');
+    expect(errors[0]?.message).toMatch(/^`true` cannot be an `as` parent/);
+  });
+
+  it.each([
+    'define as --[[c]] {\n  name = "Hero"\n}',
+    "define 123 --[[c]] {\n  x = 1\n}",
+    'define as companion --[[c]] {\n  name = "Hero"\n}',
+    'define as companion --[[c]] extra\n  name = "Hero"',
+    "define 123 --[[c]] 456\n  x = 1",
+    'define character.hero as [[play with fire]] {\n  name = "Hero"\n}',
+    'define "hello\\\n  world"',
+    "define `hello {1\n}",
+    "define with! {\n  envelope {\n    attack = 0.1\n  }\n}",
+    "define with --[[c]] ! {\n  envelope {\n    attack = 0.1\n  }\n}",
+  ])("`%s` ends as a brace define and leaves the next define its own", (text) => {
+    const { program, errors } = compiled(...text.split("\n"), "define character.bob {", '  name = "Bob"', "}");
+    expect(errors.length).toBeGreaterThan(0);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it("`define as --[[c]] { … }` inside a block leaves the block its `end`", () => {
+    const { program } = compileScript(
+      ["scene start", "  if true then", "    define as --[[c]] {", "      x = 1", "    }", "  end", "  Hi.", "end", ""].join("\n"),
+    );
+    const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
+    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+  });
+
   it("`define as companion` inside a block leaves the block its `end`", () => {
     const { program } = compileScript(["scene start", "  if true then", "    define as companion", "  end", "  Hi.", "end", ""].join("\n"));
     const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
