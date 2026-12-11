@@ -349,6 +349,21 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Done.\n");
   });
 
+  test("a test whose external is given a delete character", (context) => {
+    const { story } = recordedStory(
+      project("external note(value)", "scene start", '  & note("a\\127b")', "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    const given: unknown[] = [];
+    story.BindExternalFunction("note", (value: unknown) => {
+      given.push(value);
+    });
+    expect(story.Continue()).toBe("Done.\n");
+    expect(given).toEqual(["a\x7fb"]);
+  });
+
   test("writes a constant external into the case's source as a function that records each call and returns the constant", () => {
     finishRecording();
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-one-constant"));
@@ -423,6 +438,14 @@ describe("recording a test's externals and what reaches the machine", () => {
   test("writes a string constant with a brace so that the case reads it as written", () => {
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-a-string-holding-braces"));
     expect(written.project.get(MAIN_FILE)!).toContain('return "\\{x \\{y} z}"');
+    replayCase(written);
+  });
+
+  test("writes a delete character in a string constant as an escape", () => {
+    const written = readCase(corpusRoot, caseNamed("a-test-whose-external-is-given-a-delete-character"));
+    const source = written.project.get(MAIN_FILE)!;
+    expect(source).toContain('if select("#", ...) == 1 and (select(1, ...)) == "a\\127b" then');
+    expect(source).not.toContain("\x7f");
     replayCase(written);
   });
 
@@ -542,6 +565,32 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Done.\n");
   });
 
+  test("a test that gives its external a byte and the character of the same code", (context) => {
+    const { story } = recordedStory(
+      project("external note(byte, character)", "scene start", '  & note(string.char(0xC2), "Â")', "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    const given: unknown[][] = [];
+    story.BindExternalFunction("note", (byte: unknown, character: unknown) => {
+      given.push([byte, character]);
+    });
+    expect(story.Continue()).toBe("Done.\n");
+    expect(given).toEqual([["Â", "Â"]]);
+  });
+
+  test("a test whose external returns an accented character", (context) => {
+    const { story } = recordedStory(
+      project("external accented()", "scene start", "  & accented()", "  Done.", "end"),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("accented", () => "café");
+    expect(story.Continue()).toBe("Done.\n");
+  });
+
   test("a test whose script reads the clock", (context) => {
     const { story } = recordedStory(
       project("function tick()", "  return os.clock()", "end", "scene start", "  Hello.", "end"),
@@ -618,6 +667,14 @@ describe("recording a test's externals and what reaches the machine", () => {
       [
         "a-test-whose-external-returns-half-of-a-surrogate-pair",
         "its external half is given or returns a string with a lone UTF-16 surrogate, which a case's function for it cannot hold",
+      ],
+      [
+        "a-test-that-gives-its-external-a-byte-and-the-character-of-the-same-code",
+        "its external note is given or returns a string with a code unit from 0x80 to 0xFF, which the VM holds alike for a byte and a character, so a case's function for it cannot say which one Luau compares",
+      ],
+      [
+        "a-test-whose-external-returns-an-accented-character",
+        "its external accented is given or returns a string with a code unit from 0x80 to 0xFF, which the VM holds alike for a byte and a character, so a case's function for it cannot say which one Luau compares",
       ],
       [
         "a-test-whose-script-reads-the-clock",

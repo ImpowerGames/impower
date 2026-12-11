@@ -62,8 +62,12 @@ const literalOf = (value: Scalar): string => {
   if (value === Number.NEGATIVE_INFINITY) {
     return "-1/0";
   }
-  return typeof value === "string" ? formatLiteral(value).replaceAll("{", "\\{") : formatLiteral(value);
+  return typeof value === "string"
+    ? formatLiteral(value).replaceAll("{", "\\{").replaceAll("\x7f", "\\127")
+    : formatLiteral(value);
 };
+
+const holdsAmbiguousByte = (value: unknown): boolean => typeof value === "string" && /[\x80-\xff]/.test(value);
 
 const argumentOf = (value: unknown): unknown => (value === undefined ? null : value);
 
@@ -251,6 +255,9 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
     const calls = story.externalCalls.get(name) ?? [];
     if (firstMalformedString(calls) !== null || firstMalformedString(story.externalResults.get(name) ?? []) !== null) {
       return `its external ${name} is given or returns a string with a lone UTF-16 surrogate, which a case's function for it cannot hold`;
+    }
+    if ([...calls.flat(), ...(story.externalResults.get(name) ?? [])].some(holdsAmbiguousByte)) {
+      return `its external ${name} is given or returns a string with a code unit from 0x80 to 0xFF, which the VM holds alike for a byte and a character, so a case's function for it cannot say which one Luau compares`;
     }
   }
   if (story.ambientReads > 0) {
