@@ -74,6 +74,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
@@ -1987,6 +1988,13 @@ const completionsAt = (
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
+  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset);
+  if (customPropertyTyping) {
+    for (const item of getCustomPropertyCompletions(program, customPropertyTyping, propLineAfter, (from, to) => document.range(from, to))) {
+      completions.set(String(item.label), item);
+    }
+    return buildCompletions();
+  }
   const addValues = getAddValueCompletions(
     propPlace,
     propLineBefore,
