@@ -12,12 +12,14 @@ export type { Direction, Modulator } from "../types/Synth";
 export type { OscillatorType } from "../types/OscillatorType";
 export type Synth = Omit<GameSynth, "$type" | "$name">;
 
+export type Oscillator = (t: number, state: OscillatorState) => number;
+
 export class OscillatorState {
   angle?: number;
   prevPhase?: number;
   prevRandom?: number;
   b?: [number, number, number, number, number, number, number];
-  rng?: () => number;
+  rng: () => number;
 
   constructor(rng: () => number) {
     this.rng = rng;
@@ -41,18 +43,9 @@ export class OscillatorState {
 }
 
 export class ModulatorState extends OscillatorState {
-  oscillators?: Record<
-    OscillatorType,
-    (t: number, state?: OscillatorState) => number
-  >;
+  oscillators?: Record<OscillatorType, Oscillator>;
 
-  constructor(
-    rng: () => number,
-    oscillators?: Record<
-      OscillatorType,
-      (t: number, state?: OscillatorState) => number
-    >,
-  ) {
+  constructor(rng: () => number, oscillators?: Record<OscillatorType, Oscillator>) {
     super(rng);
     this.oscillators = oscillators;
   }
@@ -111,9 +104,8 @@ const scaleLinear = (value: number, coefficient: number, constant: number) => {
   return value * coefficient + constant;
 };
 
-const random = (range: number, rng: (() => number) | undefined): number => {
-  const r = rng || Math.random;
-  return Math.ceil(r() * range) * (Math.round(r()) ? 1 : -1);
+const random = (range: number, rng: () => number): number => {
+  return Math.ceil(rng() * range) * (Math.round(rng()) ? 1 : -1);
 };
 
 const sin = (x: number): number => {
@@ -151,21 +143,21 @@ const jitter = (x: number): number => {
   return 0.75 * Math.sin(PI2 * x) + 0.25 * Math.sin(4 * PI2 * x);
 };
 
-export const randomizer = (seed: number): (() => number) => {
-  return function (): number {
-    let t = (seed += 0x6d2b79f5);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+const SEED_INCREMENT = 0x6d2b79f5;
+
+const NOISE_SEED = 0;
+
+const mulberry32 = (seed: number): number => {
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const rng = randomizer(0);
+export const randomizer = (seed: number): (() => number) => {
+  return (): number => mulberry32((seed += SEED_INCREMENT));
+};
 
-const whiteState = new OscillatorState(rng);
-
-const whitenoise = (x: number, state?: OscillatorState): number => {
-  const s = state || whiteState;
+const whitenoise = (x: number, s: OscillatorState): number => {
   const prevPhase = s.prevPhase || 0;
   const prevRandom = s.prevRandom || 0;
   const currPhase = frac(x * 2);
@@ -176,10 +168,7 @@ const whitenoise = (x: number, state?: OscillatorState): number => {
   return value;
 };
 
-const pinkState = new OscillatorState(rng);
-
-const pinknoise = (x: number, state?: OscillatorState): number => {
-  const s = state || pinkState;
+const pinknoise = (x: number, s: OscillatorState): number => {
   const prevPhase = s.prevPhase || 0;
   const prevRandom = s.prevRandom || 0;
   const currPhase = frac(x * 2);
@@ -213,10 +202,7 @@ const pinknoise = (x: number, state?: OscillatorState): number => {
   return value;
 };
 
-const brownState = new OscillatorState(rng);
-
-const brownnoise = (x: number, state?: OscillatorState): number => {
-  const s = state || brownState;
+const brownnoise = (x: number, s: OscillatorState): number => {
   const prevPhase = s.prevPhase || 0;
   const prevRandom = s.prevRandom || 0;
   const currPhase = frac(x * 2);
@@ -230,10 +216,7 @@ const brownnoise = (x: number, state?: OscillatorState): number => {
   return value;
 };
 
-export const OSCILLATORS: Record<
-  OscillatorType,
-  (t: number, state?: OscillatorState) => number
-> = {
+export const OSCILLATORS: Record<OscillatorType, Oscillator> = {
   sine,
   triangle,
   sawtooth,
@@ -756,20 +739,17 @@ export class SynthesisState {
   fmState: FMState;
   bitcrushState: BitCrushState;
   effectChainState: EffectChainState;
+  harmonicState: OscillatorState;
+  noiseSeed = NOISE_SEED;
+  readonly rng = (): number => mulberry32((this.noiseSeed += SEED_INCREMENT));
 
-  constructor(
-    sampleRate: number,
-    rng: () => number,
-    oscillators?: Record<
-      OscillatorType,
-      (t: number, state?: OscillatorState) => number
-    >,
-  ) {
-    this.waveState = new ModulatorState(rng, oscillators);
-    this.vibratoState = new ModulatorState(rng, oscillators);
-    this.tremoloState = new ModulatorState(rng, oscillators);
-    this.ringState = new ModulatorState(rng, oscillators);
-    this.wahwahState = new ModulatorState(rng, oscillators);
+  constructor(sampleRate: number, oscillators?: Record<OscillatorType, Oscillator>) {
+    this.waveState = new ModulatorState(this.rng, oscillators);
+    this.vibratoState = new ModulatorState(this.rng, oscillators);
+    this.tremoloState = new ModulatorState(this.rng, oscillators);
+    this.ringState = new ModulatorState(this.rng, oscillators);
+    this.wahwahState = new ModulatorState(this.rng, oscillators);
+    this.harmonicState = new OscillatorState(this.rng);
     this.wahwahBandpassState = new BandpassFilterState();
     this.lowpassState = new PassFilterState();
     this.highpassState = new PassFilterState(true);
@@ -781,6 +761,8 @@ export class SynthesisState {
   }
 
   reset(sampleRate: number): void {
+    this.noiseSeed = NOISE_SEED;
+    this.harmonicState.reset();
     this.waveState.reset();
     this.vibratoState.reset();
     this.tremoloState.reset();
@@ -1587,7 +1569,7 @@ export const fillSoundBuffer = (
       sampleValue +=
         oscillator(
           currentAngle * harmonicAngleMult,
-          h === 0 ? currentState.waveState : undefined,
+          h === 0 ? currentState.waveState : currentState.harmonicState,
         ) * harmonicStrength;
 
       harmonicStrength *= harmonicsFalloff;
@@ -1808,7 +1790,7 @@ export const synthesizeSound = (
     state = currentState;
   } else {
     if (!_pooledState) {
-      _pooledState = new SynthesisState(sampleRate, rng, OSCILLATORS);
+      _pooledState = new SynthesisState(sampleRate, OSCILLATORS);
     } else {
       _pooledState.reset(sampleRate);
     }
