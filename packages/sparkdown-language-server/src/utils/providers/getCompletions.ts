@@ -3100,7 +3100,7 @@ const completionsAt = (
 
   const choiceStartText = leftStack.find((n) => n.name === "ChoiceStartText");
   const choiceNode = leftStack.find((n) => n.name === "Choice");
-  if (choiceNode) {
+  if (choiceNode && !leftStack.some((n) => n.name === "ChoiceCondition")) {
     if (choiceStartText && !getDescendent("ChoiceCue", choiceNode.node)) {
       const cueStart = cueStartBeingWritten(choiceStartText);
       if (cueStart.speakerEndsCue || isCursorAfterNodeText(choiceStartText)) {

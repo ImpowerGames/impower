@@ -105,32 +105,64 @@ scene start
 end
 `;
 
-  test.each(["if ready then", "for i = 1, 1 do", "while ready do", "do"])(
-    "inside `%s`, completion in a choice option offers what it offers at the scene's top level",
-    (block) => {
-      for (const line of [
-        "* RA@1",
-        "* MASKED MAN as r@1",
-        "* BUNNY: RA@1",
-        "* BUNNY: Pick RA@1",
-        "* BUNNY [send]: @1",
-        "* @1",
-        "* [Wait@1]",
-        "* BUNNY [send]: [Wait] @1",
-        "* BUNNY [send]: [Wait] RA@1",
-      ]) {
-        const nested = complete(nestedScene(block, line), { program });
-        const top = complete(scene(line), { program });
-        expect(nested.labels, line).toEqual(top.labels);
-        expect(
-          nested.items.map((i: any) => i.insertText ?? i.textEdit?.newText),
-          line,
-        ).toEqual(top.items.map((i: any) => i.insertText ?? i.textEdit?.newText));
+  const CHOICE_POSITIONS: Record<string, string[]> = {
+    mark: ["* @1"],
+    label: ["* (lb@1) Pick", "* (lbl) @1"],
+    "condition name": ["* if re@1 Pick", "* if not re@1 Pick", "* if (re@1) Pick", "* (lbl) if re@1 BUNNY: Pick"],
+    cue: ["* BUN@1: Pick", "* MASKED MAN as r@1: Pick", "* BUNNY [send]: @1"],
+    "start text": ["* RA@1", "* MASKED MAN as r@1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1", "* if ready @1", "* if ready RA@1"],
+    "only text": ["* Pick [@1]", "* Pick [Wa@1]", "* [Wait@1]", "* BUNNY [send]: Pick [Wa@1]"],
+    "inner text": ["* BUNNY [send]: [Wait] @1", "* BUNNY [send]: [Wait] RA@1", "* BUNNY [send]: Pick [Wait] th@1"],
+  };
+
+  const BLANK_CONDITION_POSITIONS = [
+    "* if (ready @1) Pick",
+    "* if (not @1) Pick",
+    "* if (ready or @1) Pick",
+    "* (lbl) if (ready @1) BUNNY: Pick",
+  ];
+
+  const BLOCKS = ["if ready then", "for i = 1, 1 do", "while ready do", "do"];
+
+  const topScene = (line: string) => `${DEFS}
+scene start
+  RAFFLES: Ready?
+  local ready = true
+  choose
+    ${line}
+  end
+end
+`;
+
+  const inserts = (result: ReturnType<typeof complete>) =>
+    result.items.map((i: any) => i.insertText ?? i.textEdit?.newText);
+
+  describe.each(BLOCKS)("inside `%s`", (block) => {
+    test.each(Object.entries(CHOICE_POSITIONS))(
+      "completion at a choice option's %s offers what it offers at the scene's top level",
+      (_position, lines) => {
+        for (const line of lines) {
+          const nested = complete(nestedScene(block, line), { program });
+          const top = complete(topScene(line), { program });
+          expect(nested.labels, line).toEqual(top.labels);
+          expect(inserts(nested), line).toEqual(inserts(top));
+        }
+      },
+    );
+
+    test("completion at a blank place in a choice option's condition offers the logical keywords", () => {
+      for (const line of BLANK_CONDITION_POSITIONS) {
+        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(
+          expect.arrayContaining(["and", "or", "not"]),
+        );
       }
+    });
+
+    test("a name typed at an option's start offers only the matching character, and words after a cue offer none", () => {
       expect(characterLabels(complete(nestedScene(block, "* RA@1"), { program }).labels)).toEqual(["RAFFLES"]);
       expect(complete(nestedScene(block, "* BUNNY: RA@1"), { program }).labels).toEqual([]);
-    },
-  );
+    });
+  });
 
   test("words typed after a choice cue offer no character", () => {
     expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);
