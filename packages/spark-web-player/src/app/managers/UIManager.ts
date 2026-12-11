@@ -1898,20 +1898,21 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
+    let written: string[] | undefined;
+    const writtenOps = () => (written ??= ops.map((op) => JSON.stringify((op as { params?: unknown }).params ?? null)));
     let names: boolean | undefined;
-    const incoming = () => {
-      if (names === undefined) {
-        const written = ops.map((op) => JSON.stringify((op as { params?: unknown }).params ?? null));
+    const incoming = () => (names ??= writtenOps().some((text) => namesLayoutTransition(text)));
+    let styles: boolean | undefined;
+    const styling = () => {
+      if (styles === undefined) {
         const classes = layoutRuleClasses(overlay);
-        names = written.some(
-          (text) => namesLayoutTransition(text) || classes.some((name) => text.includes(name)),
-        );
+        styles = incoming() || writtenOps().some((text) => classes.some((name) => text.includes(name)));
       }
-      return names;
+      return styles;
     };
     return this._layoutMotion.measure(
       overlay,
-      incoming,
+      styling,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
       this.layoutChangesOf(params, ops, incoming),
     );
