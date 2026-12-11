@@ -542,6 +542,7 @@ function collectBodySegments(
       const { run, beforeSpace } = codes[codeIdx++]!;
       if (textBuf.length === 0) textStart = at;
       const last = textBuf[textBuf.length - 1];
+      // value-level: the buffered text, whose trailing spaces precede the glue
       const space = beforeSpace && typeof last === "string" ? /[ \t]*$/.exec(last)![0] : "";
       if (space) {
         textBuf[textBuf.length - 1] = (last as string).slice(0, -space.length);

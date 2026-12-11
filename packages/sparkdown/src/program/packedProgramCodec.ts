@@ -1,4 +1,10 @@
-import { deepFreeze, type CarriedDirective, type CompiledTag } from "../display/displayRuns";
+import {
+  canonicalDirective,
+  canonicalTag,
+  deepFreeze,
+  type CarriedDirective,
+  type CompiledTag,
+} from "../display/displayRuns";
 import { setStructField, type StructDefinitionTable } from "../runtime/StructDefinition";
 import { ByteReader } from "./ByteReader";
 import { ByteWriter } from "./ByteWriter";
@@ -57,16 +63,25 @@ const textItem: ItemCodec<string> = {
   read: (input) => input.text(),
 };
 
-const jsonItem = <T>(what: string): ItemCodec<T> => ({
+const jsonItem = <T>(what: string, canonical: (value: unknown) => T | undefined): ItemCodec<T> => ({
   size: 4,
   write: (out, value) => out.text(JSON.stringify(value)),
   read: (input) => {
     const text = input.text();
+    let parsed: unknown;
     try {
-      return deepFreeze(JSON.parse(text) as T);
+      parsed = JSON.parse(text);
     } catch {
       throw new PackedProgramError("malformed", `${input.what} holds a ${what} that is not JSON.`);
     }
+    const value = canonical(parsed);
+    if (value === undefined || JSON.stringify(value) !== text) {
+      throw new PackedProgramError(
+        "malformed",
+        `${input.what} holds ${JSON.stringify(text)}, which is not a ${what} as the compiler writes one.`,
+      );
+    }
+    return deepFreeze(value);
   },
 });
 
@@ -568,8 +583,8 @@ const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]>
   constantNames: arrayOf(textItem),
   structDefinitions,
   chunkParts: keyedOf(RECORDS.chunkParts),
-  tags: listOf(jsonItem<CompiledTag>("tag")),
-  directives: listOf(jsonItem<CarriedDirective>("directive")),
+  tags: listOf(jsonItem<CompiledTag>("tag", canonicalTag)),
+  directives: listOf(jsonItem<CarriedDirective>("directive", canonicalDirective)),
 };
 
 export const PACKED_SECTION_NAMES = Object.keys(SECTIONS) as readonly (keyof PackedSections)[];

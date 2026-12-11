@@ -1576,9 +1576,12 @@ export const describeInstruction = (
   };
   switch (op) {
     case Op.Text:
-    case Op.Str:
     case Op.Tag:
       return `${name} ${JSON.stringify(table.strings[arg])}`;
+    case Op.Str:
+      return `${name} ${JSON.stringify(table.strings[arg])}${flags & STRING_RUNS ? " runs" : ""}`;
+    case Op.EndString:
+      return flags & STRING_RUNS ? `${name} runs` : name;
     case Op.Run:
       return aux === RunKind.Tag
         ? `${name} tag ${JSON.stringify(table.tags[arg])}`

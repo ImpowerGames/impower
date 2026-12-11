@@ -216,7 +216,7 @@ const tagValue = (tag: StoryTag): number | undefined => {
 
 const numberOr = (written: string | undefined, fallback: number): number => {
   const value = Number(written);
-  return Number.isNaN(value) ? fallback : value;
+  return Number.isFinite(value) ? value : fallback;
 };
 
 export function compileTag(content: string): CompiledTag | undefined {
@@ -233,6 +233,69 @@ export function compileTag(content: string): CompiledTag | undefined {
     ...(level !== undefined ? { level } : {}),
     ...(value !== undefined ? { value } : {}),
     ...(look ? { look } : {}),
+  };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio"]);
+
+export function canonicalTag(value: unknown): CompiledTag | undefined {
+  if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
+  const name = value["name"];
+  if (value["closes"] !== undefined) return value["closes"] === true ? { name, closes: true } : undefined;
+  const { argument, level, value: number, look } = value;
+  if (argument !== undefined && typeof argument !== "string") return undefined;
+  if (level !== undefined && !isFiniteNumber(level)) return undefined;
+  if (number !== undefined && !isFiniteNumber(number)) return undefined;
+  if (look !== undefined && !(isRecord(look) && Object.values(look).every((entry) => typeof entry === "string"))) {
+    return undefined;
+  }
+  return {
+    name,
+    ...(argument !== undefined ? { argument } : {}),
+    ...(level !== undefined ? { level } : {}),
+    ...(number !== undefined ? { value: number } : {}),
+    ...(look !== undefined ? { look: Object.fromEntries(Object.entries(look as Record<string, string>)) } : {}),
+  };
+}
+
+const canonicalClauses = (value: unknown): Record<string, ClauseValue> | undefined => {
+  if (!isRecord(value)) return undefined;
+  const entries = Object.entries(value);
+  return entries.every(([, entry]) => typeof entry === "string" || entry === true || isFiniteNumber(entry))
+    ? Object.fromEntries(entries as [string, ClauseValue][])
+    : undefined;
+};
+
+export function canonicalDirective(value: unknown): CarriedDirective | undefined {
+  if (!isRecord(value) || !DIRECTIVE_KINDS.has(value["kind"])) return undefined;
+  const { control, target, assets } = value;
+  if (control !== undefined && typeof control !== "string") return undefined;
+  if (target !== undefined && typeof target !== "string") return undefined;
+  if (!Array.isArray(assets) || !assets.every((asset) => typeof asset === "string")) return undefined;
+  const clauses = canonicalClauses(value["clauses"]);
+  if (!clauses) return undefined;
+  let withs: CarriedWith[] | undefined;
+  if (value["with"] !== undefined) {
+    if (!Array.isArray(value["with"])) return undefined;
+    withs = [];
+    for (const entry of value["with"]) {
+      const entryClauses = isRecord(entry) ? canonicalClauses(entry["clauses"]) : undefined;
+      if (!isRecord(entry) || typeof entry["name"] !== "string" || !entryClauses) return undefined;
+      withs.push({ name: entry["name"], clauses: entryClauses });
+    }
+  }
+  return {
+    kind: value["kind"] as CarriedDirective["kind"],
+    ...(control !== undefined ? { control } : {}),
+    ...(target !== undefined ? { target } : {}),
+    assets: [...(assets as string[])],
+    clauses,
+    ...(withs ? { with: withs } : {}),
   };
 }
 
@@ -284,11 +347,11 @@ const SECONDS = /((?:\d*[.])?\d+)s/;
 export function timeValue(written: string | undefined): number | undefined {
   if (written === undefined) return undefined;
   const number = Number(written);
-  if (!Number.isNaN(number)) return number;
+  if (Number.isFinite(number)) return number;
   const ms = written.match(MILLISECONDS);
-  if (ms && !Number.isNaN(Number(ms[1]))) return Number(ms[1]) / 1000;
+  if (ms && Number.isFinite(Number(ms[1]))) return Number(ms[1]) / 1000;
   const s = written.match(SECONDS);
-  if (s && !Number.isNaN(Number(s[1]))) return Number(s[1]);
+  if (s && Number.isFinite(Number(s[1]))) return Number(s[1]);
   return undefined;
 }
 
@@ -313,7 +376,7 @@ function clauseValues(
 
 const numberValue = (written: string | undefined): number | undefined => {
   const value = Number(written);
-  return Number.isNaN(value) ? undefined : value;
+  return Number.isFinite(value) ? value : undefined;
 };
 
 export function carryDirective(reading: DirectiveReading): CarriedDirective {

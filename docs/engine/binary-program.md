@@ -159,7 +159,7 @@ Values are the engine's value classes, and a pushed constant is a value object c
 | `Run` | aux: tag 0, directive 1, raw 2, value open 3, value close 4; arg: tag id, directive id or string id | | appends a run mark (`RunMark`): the pooled tag or directive, the raw text, or the edge of a value, which a capture with the runs flag reads into runs | | |
 | `Int` | arg: the value | pushes | | | |
 | `Num` | arg: number id; flag: float | pushes | | | |
-| `Str` | arg: string id, a text or a byte string (section 11) | pushes | | | |
+| `Str` | arg: string id, a text or a byte string (section 11); flag: runs | pushes the string, or with the flag a run list holding the text as its one text run (`RunsValue`) | | | |
 | `Const` | aux: nil, void, true or false | pushes | | | |
 | `Sym` | arg: symbol | pushes a symbol value (section 10) | | | |
 | `VarPtr` | arg: name; flags: root slot, root global | pushes a variable pointer resolved against the current frame, reusing an open upvalue for the same variable; with the root-slot flag, `arg` names the slot of one declaration of a name the document declares more than once in the root frame's own scope (a local, or a scene's or a branch's parameter), and it pushes the cell that slot holds (where the slot is missing, the cell `<name>$0` keeps of a binding a save written before the slots holds, or that binding by name while the scope holds no slot of the name, and otherwise a pointer at the global); with the root-global flag, a pointer at the global of the name, for a closure built in the root frame that reads a name the scope declares only out of its scope (I-1374) | | registers the open upvalue on its frame | |
@@ -217,7 +217,7 @@ The writer gives each class that generates runtime objects an emit path beside i
 | `Text` | `Text`, or `Newline` when the text is a newline |
 | `Tag` | `BeginTag` or `EndTag` |
 | `RunObject` | `Run`: a tag or directive run names its pool entry, a raw run its text |
-| `RunsExpression` | `BeginString`, its content, and `EndString` with the runs flag |
+| `RunsExpression` | `Str` with the runs flag when its content is text alone; otherwise `BeginString`, its content, and `EndString` with the runs flag |
 | `ContentList` | the code of its children in order, with no container |
 | `Statement` | the code of its children; the chunk is the statement, so the named container it exists to provide is not needed |
 | `Expression` and its subclasses | the code of `GenerateIntoContainer`: `Int`, `Num`, `Str`, `Const` for literals; `BeginString` to `EndString` for an interpolated string; `MakeTable` for a table; `Sym`, the captured `VarPtr`s and `MakeClosure` for a function value; `Index`; `Native` for an operator; `JumpIfKeep` for `and` and `or`; `JumpIfFalse` and `Jump` for the `if` expression; `GetVar`, `SetVar` and `Native` for an increment; `Dup` and `SetVar` for a stash and reread; `VarPtr`; then `Out` when the expression is output |

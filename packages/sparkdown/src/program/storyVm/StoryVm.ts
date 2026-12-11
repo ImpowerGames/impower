@@ -140,6 +140,7 @@ import {
   copyIn,
   copyOut,
   copyReturned,
+  copyRuns,
   isKeyedByReference,
   isStoryTable,
   keyText,
@@ -1540,7 +1541,7 @@ export class StoryVm implements Vm {
   protected beat(): Beat {
     const state = this._story.state;
     return {
-      runs: state.currentRuns,
+      runs: copyRuns(state.currentRuns),
       tags: [...state.currentTags],
       display: state.currentDisplayInstructions.map((table) => copyOut(table)),
     };
@@ -1555,7 +1556,7 @@ export class StoryVm implements Vm {
     return this._story.currentChoices.map((choice, index) => ({
       index,
       address: Number(choice.sourcePath),
-      runs: choice.runs,
+      runs: copyRuns(choice.runs),
       tags: [...(choice.tags ?? [])],
     }));
   }

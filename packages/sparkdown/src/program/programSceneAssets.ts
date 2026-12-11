@@ -97,6 +97,9 @@ export const captureProgramAssets = (
         case Op.EnterBlock:
           visitBody(arg);
           break;
+        case Op.EndString:
+          if (directed) firstSegment = false;
+          break;
         case Op.Str: {
           const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {

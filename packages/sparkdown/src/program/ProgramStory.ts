@@ -153,6 +153,7 @@ import {
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
 import {
   cleanRuns,
+  deepFreeze,
   joinRuns,
   plainText,
   type CarriedDirective,
@@ -2139,7 +2140,7 @@ export class ProgramStory implements StoryEngine {
   protected textRuns(text: string): RunsValue {
     let runs = this._textRuns.get(text);
     if (!runs) {
-      runs = new RunsValue(text ? [{ kind: "text", text }] : []);
+      runs = new RunsValue(deepFreeze<DisplayRun[]>(text ? [{ kind: "text", text }] : []));
       this._textRuns.set(text, runs);
     }
     return runs;
@@ -2153,7 +2154,7 @@ export class ProgramStory implements StoryEngine {
       const text = table.strings[arg]!;
       let mark = this._rawMarks.get(text);
       if (!mark) {
-        mark = new RunMark({ kind: "raw", text });
+        mark = new RunMark(deepFreeze({ kind: "raw", text }));
         this._rawMarks.set(text, mark);
       }
       return mark;
@@ -2162,9 +2163,11 @@ export class ProgramStory implements StoryEngine {
     let mark = this._runMarks.get(pooled);
     if (!mark) {
       mark = new RunMark(
-        kind === RunKind.Tag
-          ? { kind: "tag", tag: pooled as CompiledTag }
-          : { kind: "directive", directive: pooled as CarriedDirective },
+        deepFreeze(
+          kind === RunKind.Tag
+            ? { kind: "tag", tag: pooled as CompiledTag }
+            : { kind: "directive", directive: pooled as CarriedDirective },
+        ),
       );
       this._runMarks.set(pooled, mark);
     }
