@@ -112,6 +112,11 @@ const dialogueTable = (line: string): Record<string, unknown> => {
   return shown[0]!.tables[0]!;
 };
 
+const echoTable = (line: string): Record<string, unknown> => ({
+  ...dialogueTable(line),
+  routes_if_shown: true,
+});
+
 describe("a choice option that starts with a speaker cue (I-3327)", () => {
   test("the menu omits the cue and the picked option echoes as that speaker's dialogue line with its variant", () => {
     const { menus, shown } = play(
@@ -119,22 +124,22 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     );
     expect(menus).toEqual([["Pick the lock", "Say nothing"]]);
     expect(shown[0]!.tables).toEqual([
-      { target: "dialogue", character: "BUNNY [send]", text: "Pick the lock" },
+      { target: "dialogue", character: "BUNNY [send]", routes_if_shown: true, text: "Pick the lock" },
     ]);
-    expect(shown[0]!.tables[0]).toEqual(dialogueTable("BUNNY [send]: Pick the lock"));
+    expect(shown[0]!.tables[0]).toEqual(echoTable("BUNNY [send]: Pick the lock"));
     expect(shown[0]!.text).toBe("Pick the lock\n");
   });
 
   test("a cue without a variant names the speaker alone", () => {
     const { menus, shown } = play(chooseScript(["* BUNNY: Pick the lock"]));
     expect(menus).toEqual([["Pick the lock"]]);
-    expect(shown[0]!.tables).toEqual([dialogueTable("BUNNY: Pick the lock")]);
+    expect(shown[0]!.tables).toEqual([echoTable("BUNNY: Pick the lock")]);
   });
 
   test("a cue's parenthetical is part of the speaker, as on a dialogue line", () => {
     const { menus, shown } = play(chooseScript(["* BUNNY (O.S.) [send]: Pick the lock"]));
     expect(menus).toEqual([["Pick the lock"]]);
-    expect(shown[0]!.tables).toEqual([dialogueTable("BUNNY (O.S.) [send]: Pick the lock")]);
+    expect(shown[0]!.tables).toEqual([echoTable("BUNNY (O.S.) [send]: Pick the lock")]);
   });
 
   test("an option with a cue and a tag between its words echoes through the ordered call with the same speaker", () => {
@@ -144,7 +149,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(cued.shown[0]!.text).toBe(plain.shown[0]!.text);
     expect(cued.shown[0]!.tags).toEqual(["quiet", "done"]);
     expect(cued.shown[0]!.tables).toEqual([
-      { target: "dialogue", character: "BUNNY [send]", ...plain.shown[0]!.tables[0]! },
+      { target: "dialogue", character: "BUNNY [send]", routes_if_shown: true, ...plain.shown[0]!.tables[0]! },
     ]);
     expect(Object.keys(plain.shown[0]!.tables[0]!)).toEqual(["text", "tags"]);
   });
@@ -156,7 +161,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(cued.shown[0]!.tags).toEqual(["quiet"]);
     expect(cued.shown[0]!.text).toBe(plain.shown[0]!.text);
     expect(cued.shown[0]!.tables).toEqual([
-      { target: "dialogue", character: "BUNNY [send]", ...plain.shown[0]!.tables[0]! },
+      { target: "dialogue", character: "BUNNY [send]", routes_if_shown: true, ...plain.shown[0]!.tables[0]! },
     ]);
     expect(String(cued.shown[0]!.tables[0]!["text"]).trim()).toBe("Pick the lock");
   });
@@ -169,7 +174,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     const echo = plain.shown[0]!.tables[0]!["text"] as string;
     expect(echo.trim()).toBe("Let's just wait for help.");
     expect(cued.shown[0]!.tables).toEqual([
-      { target: "dialogue", character: "BUNNY [send]", text: echo },
+      { target: "dialogue", character: "BUNNY [send]", routes_if_shown: true, text: echo },
     ]);
     expect(cued.shown[0]!.text).toBe(plain.shown[0]!.text);
   });
@@ -180,7 +185,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(cued.menus).toEqual(plain.menus);
     expect(cued.menus).toEqual([["Hello there"]]);
     expect(cued.shown[0]!.tables).toEqual([
-      { target: "dialogue", character: "BUNNY", text: "Hello!" },
+      { target: "dialogue", character: "BUNNY", routes_if_shown: true, text: "Hello!" },
     ]);
     expect(plain.shown[0]!.tables).toEqual([{ text: "Hello!" }]);
   });
@@ -196,7 +201,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
   test("an option whose text holds a colon followed by a space reads that colon as a cue's, as a display line does", () => {
     const { menus, shown } = play(chooseScript(["* Note: the door is open"]));
     expect(menus).toEqual([["the door is open"]]);
-    expect(shown[0]!.tables).toEqual([dialogueTable("Note: the door is open")]);
+    expect(shown[0]!.tables).toEqual([echoTable("Note: the door is open")]);
   });
 
   test("an escaped colon keeps the option's text whole and its echo narration", () => {
@@ -400,7 +405,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     );
     expect(menus).toEqual([["Pick the lock"]]);
     expect(shown[0]!.tables).toEqual([
-      { target: "dialogue", character: "BUNNY [send]", text: "Pick the lock" },
+      { target: "dialogue", character: "BUNNY [send]", routes_if_shown: true, text: "Pick the lock" },
     ]);
   });
 });
