@@ -1,0 +1,11 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"start","target":{"kind":"beginning"},"preset":{"seed":7,"values":[{"key":"store:t.a","value":5},{"key":"store:t","value":{"entries":[{"key":"a","value":3}]}}]}},
+  {"op":"saveValues"},
+  {"op":"run"}
+]

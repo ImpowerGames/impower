@@ -1,0 +1,7 @@
+store n = 0
+store roll = math.random(1, 1000)
+store broken = roll == 383 and error("declared") or 0
+
+scene start
+  Count {n}.
+end
