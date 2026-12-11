@@ -28,6 +28,15 @@ layout hud {
     text "x"
   }
   a =
+  button @click={
+    go()
+  } .hero = {
+    text "x"
+  }
+  button @click={
+    go()
+  } .hero =
+  text "after"
   column #value = {x} #child_gap=16 @click={ go() } {
     text "Score"
   }

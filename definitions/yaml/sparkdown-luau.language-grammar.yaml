@@ -2058,6 +2058,7 @@ repository:
       - { include: "#LuauSparkleEventClosureAttribute" }
       - { include: "#LuauSparklePropClosureAttribute" }
       - { include: "#LuauSparkleElementParts" }
+      - { include: "#LuauSparkleElementStrayEqual" }
       - { include: "#LuauSparkleEventParenAttribute" }
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
@@ -2075,6 +2076,7 @@ repository:
       - { include: "#LuauSparkleEventClosureAttribute" }
       - { include: "#LuauSparklePropClosureAttribute" }
       - { include: "#LuauSparkleElementParts" }
+      - { include: "#LuauSparkleElementStrayEqual" }
       - { include: "#LuauSparkleEventParenAttribute" }
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
@@ -2399,8 +2401,18 @@ repository:
       - { include: "#LuauElementContentStringInterpolated" }
       - { include: "#LuauElementContentStringPlain" }
       - { include: "#LuauElementContentStringSingleQuoted" }
-      - { include: "#LuauSparkleElementEqual" }
       - { include: "#LuauSparkleElementInvalid" }
+
+  LuauSparkleElementStrayEqual:
+    match: ({{WS}}*)([=])
+    captures:
+      1:
+        emit: true
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      2:
+        patterns:
+          - { include: "#LuauSparkleElementEqual" }
 
   LuauSparkleElementEqual:
     tag: invalid

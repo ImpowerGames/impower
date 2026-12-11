@@ -909,8 +909,8 @@ variables:
   SPARKLE_ATTR_NO_VALUE: (?:(?={{WS}}*(?:$|[;}]|[,](?:[\s;}]|$))))
   SPARKLE_VALUE_END: (?![^\s;}",]|[,](?![\s;}]|$))
   SPARKLE_ENTRY_COMMA: (?:[,](?:{{WS}}|$|[;}]))
-  SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}]|{{SPARKLE_ENTRY_COMMA}}|$)
-  # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign and the element's end own the whitespace before a block or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
+  SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)
+  # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
   _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
   SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
@@ -943,7 +943,7 @@ variables:
   SPARKLE_COMMENT: (?:{{SPARKLE_LUAU_COMMENT}}|[/][/](?={{WS}}|$)[^\n]*$)
   SPARKLE_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*)
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}][0-9_\p{L}-]*{{IDENTIFIER_AT_PART}}*)
-  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.]{{SPARKLE_CLASS_NAME}}|[=]|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
+  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.]{{SPARKLE_CLASS_NAME}}|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})

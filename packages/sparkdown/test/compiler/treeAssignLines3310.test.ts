@@ -120,6 +120,25 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     expect(trailing.errors).toEqual([{ line: 4, endLine: 4, text: "=", message: TREE_LINE_FORM }]);
   });
 
+  test("head parts between a closure attribute's later `}` and an `=` leave the block and the next line where they belong", () => {
+    const blocks = [
+      `button @click={\n    go()\n  } .hero = {\n    text "x"\n  }`,
+      `button @click={\n    go()\n  } "Go" = {\n    text "x"\n  }`,
+      `input #value={\n    x\n  } .hero = {\n    text "x"\n  }`,
+    ];
+    for (const element of blocks) {
+      const { program, errors } = compile(`store x = ""\nfunction go() end\nlayout hud {\n  ${element}\n}\n`);
+      expect(errors, element).toEqual([{ line: 5, endLine: 5, text: "=", message: TREE_LINE_FORM }]);
+      const tree = strip(program.sparkle?.layouts?.["hud"]) as any;
+      expect(tree.children[0].children.map((child: any) => child.tag), element).toEqual(["text"]);
+    }
+    const trailing = compile(`function go() end\nlayout hud {\n  button @click={\n    go()\n  } .hero =\n  text "after"\n}\n`);
+    expect(trailing.errors).toEqual([{ line: 4, endLine: 4, text: "=", message: TREE_LINE_FORM }]);
+    const tree = strip(trailing.program.sparkle?.layouts?.["hud"]) as any;
+    expect(tree.children.map((child: any) => child.tag)).toEqual(["button", "text"]);
+    expect(tree.children[0].content).toBeUndefined();
+  });
+
   test("a line with a name and `=` and no value reports the same error and leaves the block whole", () => {
     const withLine = compile(`layout hud {\n  row {\n    a =\n    text "after"\n  }\n}\n`);
     const without = compile(`layout hud {\n  row {\n    text "after"\n  }\n}\n`);
