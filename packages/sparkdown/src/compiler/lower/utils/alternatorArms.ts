@@ -21,7 +21,7 @@ import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tu
 import { Tag as RuntimeTag } from "../../../runtime/Tag";
 import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readDisplayRuns, type RunPiece } from "./displaySpans";
-import { pieceObjects } from "./runObjects";
+import { pieceObjects, RunObject } from "./runObjects";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { LowerContext } from "../context";
 import { asOneValue, containerValueNodes, lowerExpression, lowerExpressionFromNodes } from "../expression/lowerExpression";
@@ -512,7 +512,7 @@ function armLineAsDisplayCall(
       tagObjects.push(obj);
     } else if (inTag) {
       tagObjects.push(obj);
-    } else if (tail.length === 0 && obj instanceof Text) {
+    } else if (tail.length === 0 && (obj instanceof Text || obj instanceof RunObject)) {
       text.push(obj);
     } else {
       tail.push(obj);

@@ -101,8 +101,16 @@ export function buildDisplayCall(
   return finishCall(entries, tags, range, ctx);
 }
 
+const AUTHORED_ALTERNATORS = new WeakSet<ParsedObject>();
+
+export function authoredAlternator<T extends ParsedObject>(objects: T[]): T[] {
+  for (const obj of objects) AUTHORED_ALTERNATORS.add(obj);
+  return objects;
+}
+
 export function displayText(body: ParsedObject[]): ParsedObject[] {
   return body.flatMap((obj) =>
+    AUTHORED_ALTERNATORS.has(obj) ||
     obj instanceof Text ||
     obj instanceof RunObject ||
     obj instanceof Tag ||

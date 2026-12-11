@@ -31,6 +31,7 @@ import {
 } from "../utils/buildDivert";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import {
+  authoredAlternator,
   buildDisplayCall,
   buildLoadCall,
   buildUnjoinedWarning,
@@ -1254,7 +1255,7 @@ export function lowerInlineGluedAlternator(
       ? lowerSparkdownSequentialAlternatorBlock(makeAltNodeRef(node), ctx)
       : lowerSparkdownConditionalAlternatorBlock(makeAltNodeRef(node), ctx);
   forwardBlockDiagnostics(lowered, ctx);
-  return lowered.content ?? [];
+  return authoredAlternator(lowered.content ?? []);
 }
 
 function makeAltNodeRef(node: SyntaxNode): SparkdownSyntaxNodeRef {

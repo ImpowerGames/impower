@@ -409,7 +409,7 @@ export class InterpreterModule extends Module<
     if (cue && (namesSpeaker(cue) || cue.character)) {
       beat.speaker = {
         name: runsText(withoutDirectives(cue.name)),
-        parenthetical: runsText(cue.parenthetical),
+        parenthetical: runsText(withoutDirectives(cue.parenthetical)),
       };
       if (cue.character) beat.speaker.character = cue.character;
     } else {

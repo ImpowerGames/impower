@@ -51,9 +51,7 @@ export function withoutDirectives(runs: readonly DisplayRun[]): DisplayRun[] {
       removed = true;
       continue;
     }
-    const last = out.at(-1);
-    const joinsSpace = removed && run.kind === "text" && last?.kind === "text" && /\s$/.test(last.text);
-    appendRun(out, joinsSpace ? { kind: "text", text: run.text.replace(/^\s+/, "") } : run);
+    appendRun(out, removed && run.kind === "text" ? { kind: "text", text: run.text.replace(/^[ \t]+/, "") } : run);
     removed = false;
   }
   return out;
@@ -108,7 +106,7 @@ export function trimRuns(
     for (let i = 0; i < out.length; i += 1) {
       const run = out[i]!;
       if (passes(run)) continue;
-      if (!isTextRun(run)) break;
+      if (!isTextRun(run) || run.kind === "raw") break;
       const text = run.text.replace(/^\s+/, "");
       out[i] = { kind: run.kind, text };
       if (text) break;
@@ -118,7 +116,7 @@ export function trimRuns(
     for (let i = out.length - 1; i >= 0; i -= 1) {
       const run = out[i]!;
       if (passes(run)) continue;
-      if (!isTextRun(run)) break;
+      if (!isTextRun(run) || run.kind === "raw") break;
       const text = run.text.replace(/\s+$/, "");
       out[i] = { kind: run.kind, text };
       if (text) break;
@@ -135,7 +133,7 @@ export function trimmedCounts(
     let trimmed = 0;
     for (const run of ordered) {
       if (run.kind === "tag") continue;
-      if (!isTextRun(run)) break;
+      if (!isTextRun(run) || run.kind === "raw") break;
       const space = edge.exec(run.text)![0].length;
       trimmed += space;
       if (space < run.text.length) break;
