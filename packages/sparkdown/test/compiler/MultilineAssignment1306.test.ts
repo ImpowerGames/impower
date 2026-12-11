@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { ProgramStory } from "../../src/program/ProgramStory";
+import { recordedScript, type RecordingContext } from "../program/programHarness";
 import { officialSyntaxErrors } from "./officialSyntax";
 
 const URI = "inmemory:///main.sd";
@@ -20,10 +20,10 @@ function compile(text: string) {
   return { errors, program };
 }
 
-function execute(text: string) {
+function execute(text: string, context: RecordingContext) {
   const { errors, program } = compile(text);
   expect(program.chunks != null, JSON.stringify(errors)).toBe(true);
-  const story = new ProgramStory(program.chunks!);
+  const story = recordedScript(text, context);
   const runtimeErrors: string[] = [];
   story.onError = (message: string) => runtimeErrors.push(message);
   return { errors, output: story.ContinueMaximally(), runtimeErrors };
@@ -59,7 +59,7 @@ end
 `;
 
 describe("next-line values", () => {
-  test.each([
+  test.for<[string, string, string]>([
     ["a local", "function f()\n  local a =\n    1\n  return a\nend\n\nscene start\n  {f()}\nend\n", "1\n"],
     ["a reassignment", "function f()\n  local a = 0\n  a =\n    1\n  return a\nend\n\nscene start\n  {f()}\nend\n", "1\n"],
     ["two locals", "function f()\n  local a, b =\n    1, 2\n  return b\nend\n\nscene start\n  {f()}\nend\n", "2\n"],
@@ -68,14 +68,14 @@ describe("next-line values", () => {
     ["a reassignment of comma-ended lines", "function f()\n  local a, b = 0, 0\n  a, b =\n    tostring(3),\n    tostring(4)\n  return a .. b\nend\n\nscene start\n  {f()}\nend\n", "34\n"],
     ["comma-ended lines after a comment ending in then", "function f()\n  local x, y = -- then\n    tostring(1),\n    tostring(2)\n  return x .. y\nend\n\nscene start\n  {f()}\nend\n", "12\n"],
     ["comma-ended lines after a comment ending in else", "function f()\n  local x, y = -- else\n    tostring(1),\n    tostring(2)\n  return x .. y\nend\n\nscene start\n  {f()}\nend\n", "12\n"],
-  ])("reads %s", (_name, source, output) => {
+  ])("reads %s", ([_name, source, output], context) => {
     for (const text of [source, crlf(source)]) {
-      expect(execute(text)).toEqual({ errors: [], runtimeErrors: [], output });
+      expect(execute(text, context)).toEqual({ errors: [], runtimeErrors: [], output });
     }
   });
 
-  test.each(["LF", "CRLF"])("calls all eight next-line values in order exactly once (%s)", (ending) => {
-    const result = execute(ending === "CRLF" ? crlf(EIGHT_CALLS) : EIGHT_CALLS);
+  test.for(["LF", "CRLF"])("calls all eight next-line values in order exactly once (%s)", (ending, context) => {
+    const result = execute(ending === "CRLF" ? crlf(EIGHT_CALLS) : EIGHT_CALLS, context);
     expect(result).toEqual({ errors: [], runtimeErrors: [], output: "Value 12345678:12345678:8.\n" });
   });
 });
@@ -118,21 +118,21 @@ describe.each(["LF", "CRLF"])("Luau's errors after a line-ending operator (%s)",
 
 describe.each(["LF", "CRLF"])("story after an unfinished marked statement (%s)", (ending) => {
   const lines = (text: string) => (ending === "CRLF" ? crlf(text) : text);
-  test.each([
+  test.for<[string, string, number, string]>([
     ["prose", "store x = 0\nscene start\n  & x =\n  Story follows.\nend\n", 2, "Story follows.\n"],
     ["a value-looking line", "store x = 0\nscene start\n  & x =\n  2\n  Story follows.\nend\n", 2, "2\nStory follows.\n"],
     ["comma-ended prose", "store x = 0\nscene start\n  & x =\n  Well, then,\n  Story follows.\nend\n", 2, "Well, then,\nStory follows.\n"],
     ["a reassignment", "store x = 0\nstore y = 0\nscene start\n  & x =\n  y, x = 1, 2\n  Value {x}{y}.\nend\n", 3, "Value 21.\n"],
     ["a scene's prose", "scene start\n  & local x =\n  Story follows.\nend\n", 1, "Story follows.\n"],
     ["a scene's comma-ended prose", "scene start\n  & local x =\n  a, b,\n  Story follows.\nend\n", 1, "a, b,\nStory follows.\n"],
-  ])("keeps %s out of the value", (_name, source, line, output) => {
-    const result = execute(lines(source));
+  ])("keeps %s out of the value", ([_name, source, line, output], context) => {
+    const result = execute(lines(source), context);
     expect(result.errors.map((e) => [e.message, e.line])).toEqual([["Expected identifier when parsing expression, got <eof>", line]]);
     expect(result.runtimeErrors).toEqual([]);
     expect(result.output).toBe(output);
   });
 
-  test("runs a complete marked assignment", () => {
-    expect(execute(lines("store x = 0\nscene start\n  & x = 2\n  Value {x}.\nend\n"))).toEqual({ errors: [], runtimeErrors: [], output: "Value 2.\n" });
+  test("runs a complete marked assignment", (context) => {
+    expect(execute(lines("store x = 0\nscene start\n  & x = 2\n  Value {x}.\nend\n"), context)).toEqual({ errors: [], runtimeErrors: [], output: "Value 2.\n" });
   });
 });

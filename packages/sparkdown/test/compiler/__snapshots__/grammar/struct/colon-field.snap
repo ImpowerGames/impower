@@ -182,26 +182,20 @@ sparkdown [0..222]
  │   │       │   │   │       │       └─ LuauStructBlockOpen [111..112]: "{"
  │   │       │   │   │       ├─ LuauSparkleElementBlock_content [112..132]
  │   │       │   │   │       │   ├─ Newline [112..113]: "\n"
- │   │       │   │   │       │   ├─ Whitespace [113..117]: "    "
- │   │       │   │   │       │   ├─ LuauStructBlockProperty [117..129]
- │   │       │   │   │       │   │   ├─ LuauStructBlockProperty_c1 [117..122]
- │   │       │   │   │       │   │   │   └─ BuiltinComponentName [117..122]: "image"
- │   │       │   │   │       │   │   ├─ LuauStructBlockProperty_c2 [122..124]
- │   │       │   │   │       │   │   │   ├─ LuauStructInvalidColon [122..123]: ":"
- │   │       │   │   │       │   │   │   └─ Whitespace [123..124]: " "
- │   │       │   │   │       │   │   ├─ LuauStructBlockProperty_c3 [124..129]
- │   │       │   │   │       │   │   │   └─ StylingValue [124..129]
- │   │       │   │   │       │   │   │       ├─ StylingValue_c1 124
- │   │       │   │   │       │   │   │       ├─ StylingValue_c2 124
- │   │       │   │   │       │   │   │       ├─ StylingValue_c3 124
- │   │       │   │   │       │   │   │       ├─ StylingValue_c4 [124..129]
- │   │       │   │   │       │   │   │       │   └─ StylingValueContent [124..129]
- │   │       │   │   │       │   │   │       │       └─ StylingValueContent_c1 [124..129]
- │   │       │   │   │       │   │   │       │           └─ StylingStringIdentifier [124..129]: "black"
- │   │       │   │   │       │   │   │       ├─ StylingValue_c5 129
- │   │       │   │   │       │   │   │       ├─ StylingValue_c6 129
- │   │       │   │   │       │   │   │       └─ StylingValue_c7 129
- │   │       │   │   │       │   │   └─ LuauStructBlockProperty_c4 129
+ │   │       │   │   │       │   ├─ LuauSparkleBlockAssign [113..129]
+ │   │       │   │   │       │   │   ├─ LuauSparkleBlockAssign_begin [113..124]
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c1 [113..117]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleBlockAssign_begin_c1 [113..117]
+ │   │       │   │   │       │   │   │   │       └─ OptionalWhitespace [113..117]: "    "
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c2 [117..122]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleBlockAssignName [117..122]: "image"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleBlockAssign_begin_c3 122
+ │   │       │   │   │       │   │   │   └─ LuauSparkleBlockAssign_begin_c4 [122..124]
+ │   │       │   │   │       │   │   │       ├─ LuauSparkleBlockAssignOperator [122..123]: ":"
+ │   │       │   │   │       │   │   │       └─ Whitespace [123..124]: " "
+ │   │       │   │   │       │   │   ├─ LuauSparkleBlockAssign_content [124..129]
+ │   │       │   │   │       │   │   │   └─ LuauSparkleBlockAssignText [124..129]: "black"
+ │   │       │   │   │       │   │   └─ LuauSparkleBlockAssign_end 129
  │   │       │   │   │       │   ├─ Newline [129..130]: "\n"
  │   │       │   │   │       │   └─ Whitespace [130..132]: "  "
  │   │       │   │   │       └─ LuauSparkleElementBlock_end [132..133]

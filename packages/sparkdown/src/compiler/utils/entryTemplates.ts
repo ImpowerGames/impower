@@ -27,18 +27,13 @@ export interface EntryTemplateWarning {
   message: string;
 }
 
-export type DroppedForm = "element" | "component" | "property";
+export type DroppedForm = "element" | "component";
 
 export const notTemplate = (owner: string, head: string, form: DroppedForm) => {
   const lead = `A ${owner} makes its entries only from \`template\` elements, so \`${head}\` makes none.`;
-  switch (form) {
-    case "component":
-      return `${lead} Put it inside one: \`template { ${head} { … } }\`.`;
-    case "property":
-      return `${lead} Put it inside one: \`template { ${head} = … }\`.`;
-    default:
-      return `${lead} Write \`template.${head}\`.`;
-  }
+  return form === "component"
+    ? `${lead} Put it inside one: \`template { ${head} { … } }\`.`
+    : `${lead} Write \`template.${head}\`.`;
 };
 
 export const templateTakesNoLine = () =>
@@ -169,7 +164,7 @@ export function entryTemplateWarnings(
           message: notTemplate(
             node.tag,
             dropped.head,
-            dropped.scalar ? "property" : Object.hasOwn(components, dropped.tag) ? "component" : "element",
+            Object.hasOwn(components, dropped.tag) ? "component" : "element",
           ),
         });
       }

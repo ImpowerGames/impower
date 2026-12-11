@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "choose blocks on the program engine > returns the first line of two with a thread that raises choices between them before the assignment after it"
+  }
+}

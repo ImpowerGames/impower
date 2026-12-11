@@ -34,7 +34,7 @@ function lineOf(code: string, offset: number): number {
 
 const SELECTOR_NAME = String.raw`[_\p{L}][_\p{L}\p{N}-]*`;
 const ALLOWED_SELECTOR = new RegExp(
-  String.raw`^(?:(?:>>?\s+)?(?:&|${SELECTOR_NAME})(?:\.${SELECTOR_NAME})*|@${SELECTOR_NAME}(?:\(${SELECTOR_NAME}\))?|#${SELECTOR_NAME}=${SELECTOR_NAME})`,
+  String.raw`^(?:(?:(?:>>?|\+)\s+)?(?:&|${SELECTOR_NAME})(?:\.${SELECTOR_NAME})*|@${SELECTOR_NAME}(?:\(${SELECTOR_NAME}\))?|#${SELECTOR_NAME}=${SELECTOR_NAME})`,
   "u",
 );
 const BARE_WORD = new RegExp(
@@ -210,7 +210,8 @@ describe("the guide's old-form check", () => {
     ["after a hyphen-ending class", "> text.headline- secondary", "secondary"],
     ["after `&` and a class", "&.secondary- extra", "extra"],
     ["after a state", "@hovered secondary", "secondary"],
-  ])("reports a bare class %s", (_, selector, word) => {
+    ["after `+` and a name", "+ incoming grouped", "grouped"],
+  ])("reports a bare class %s",(_, selector, word) => {
     expect(readDeclarations(style(selector)).oldForms).toEqual([
       `2: the bare class \`${word}\` in a selector`,
     ]);
@@ -253,6 +254,8 @@ describe("the guide's old-form check", () => {
     ["`> text`", style("> text")],
     ["`> text.headline`", style("> text.headline")],
     ["`>> image`", style(">> image")],
+    ["`+ incoming`", style("+ incoming")],
+    ["`+ bubble.incoming`", style("+ bubble.incoming")],
     ["`@screen-size(sm)`", style("@screen-size(sm)")],
     ["`@hovered`", style("@hovered")],
     ["`#variant=left`", style("#variant=left")],

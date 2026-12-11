@@ -1,0 +1,8 @@
+{
+  "area": "start-scene-1750",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/startScene1750.test.ts",
+    "test": "a top-level run > runs its file once, after the script's stores and before start's first line"
+  }
+}

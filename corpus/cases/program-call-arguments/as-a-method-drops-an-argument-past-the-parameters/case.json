@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "a call through a closure, a method or a table's `__call` handler > as a method drops an argument past the parameters"
+  }
+}

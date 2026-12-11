@@ -1,0 +1,12 @@
+function run()
+  local t = { x = 0 }
+  local o = {}
+  function o:get() return t end
+  local a
+  local k = "x"
+  k, t[k] = "y", 1
+  return k .. "/" .. tostring(t.x) .. "/" .. tostring(t.y)
+end
+scene start
+  Got {run()}.
+end

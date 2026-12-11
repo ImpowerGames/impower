@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { testCompiler } from "../engineUnderTest";
+import { recordedScript } from "../program/programHarness";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -75,34 +77,19 @@ const choiceReadings = (text: string) => readingsOf(choiceScript(text), text);
 
 const both = (reading: string) => ({ tree: reading, vscode: reading });
 
-const choiceStory = (text: string) => {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: choiceScript(text),
-        version: 1,
-        languageId: "sparkdown",
-      } as any,
-    ],
-  });
-  const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
-  const story = testStory(result.program.chunks);
+const choiceStory = (text: string, context: RecordingContext) => {
+  const story = recordedScript(choiceScript(text), context);
   story.ContinueMaximally();
   return story;
 };
 
-const choiceTextOf = (text: string): string =>
-  choiceStory(text)
+const choiceTextOf = (text: string, context: RecordingContext): string =>
+  choiceStory(text, context)
     .currentChoices.map((choice: { text: string }) => choice.text)
     .join("|");
 
-const chosenOutputOf = (text: string): string => {
-  const story = choiceStory(text);
+const chosenOutputOf = (text: string, context: RecordingContext): string => {
+  const story = choiceStory(text, context);
   story.ChooseChoiceIndex(0);
   return story.ContinueMaximally();
 };
@@ -143,26 +130,26 @@ describe("a backtick run is raw only where a run of its own length closes it", (
     expect(await choiceReadings(text)).toEqual(both(reading));
   });
 
-  test("an interpolation after an unclosed backtick evaluates", () => {
-    expect(choiceTextOf("Go `far {x} now")).toBe("Go `far plain now");
+  test("an interpolation after an unclosed backtick evaluates", (context) => {
+    expect(choiceTextOf("Go `far {x} now", context)).toBe("Go `far plain now");
   });
 
   test("a raw span holding an arrow is raw on a display line", async () => {
     expect(await readings('A `far {"->"} away` now')).toEqual(both('A [raw: far {"->"} away] now'));
   });
 
-  test("in choice text a raw span holding an arrow inside braces is raw, as on a display line", async () => {
+  test("in choice text a raw span holding an arrow inside braces is raw, as on a display line", async (context) => {
     expect(await choiceReadings('Go `far {"->"} away` now')).toEqual(both('Go [raw: far {"->"} away] now'));
-    expect(choiceTextOf('Go `far {"->"} away` now')).toBe('Go `far {"->"} away` now');
+    expect(choiceTextOf('Go `far {"->"} away` now', context)).toBe('Go `far {"->"} away` now');
   });
 
-  test("in choice text a raw span holding a bracket inside braces is raw, as on a display line", async () => {
+  test("in choice text a raw span holding a bracket inside braces is raw, as on a display line", async (context) => {
     expect(await readings("A `far {[[a]]} away` now")).toEqual(both("A [raw: far {[[a]]} away] now"));
     expect(await choiceReadings("Go `far {[[a]]} away` now")).toEqual(both("Go [raw: far {[[a]]} away] now"));
-    expect(choiceTextOf("Go `far {[[a]]} away` now")).toBe("Go `far {[[a]]} away` now");
+    expect(choiceTextOf("Go `far {[[a]]} away` now", context)).toBe("Go `far {[[a]]} away` now");
   });
 
-  test.each([
+  test.for([
     ["`far [a] away`", "far [a] away"],
     ["`far ] away`", "far ] away"],
     ["`far -> next away`", "far -> next away"],
@@ -172,70 +159,70 @@ describe("a backtick run is raw only where a run of its own length closes it", (
     ["`far {[===[a]===]} away`", "far {[===[a]===]} away"],
     [`\`far {[[${"a".repeat(65)}]]} away\``, `far {[[${"a".repeat(65)}]]} away`],
     ["``far `[a]` away``", "far `[a]` away"],
-  ])("in choice text a raw span holding %s is raw in each part, as on a display line", async (span, raw) => {
+  ])("in choice text a raw span holding %s is raw in each part, as on a display line", async ([span, raw], context) => {
     expect(await readings(`A ${span} now`)).toEqual(both(`A [raw: ${raw}] now`));
     expect(await choiceReadings(`Go ${span} now`)).toEqual(both(`Go [raw: ${raw}] now`));
-    expect(choiceTextOf(`Go ${span} now`)).toBe(`Go ${span} now`);
-    expect(chosenOutputOf(`Go ${span} now`)).toBe(`Go ${span} now\nBody.\n`);
+    expect(choiceTextOf(`Go ${span} now`, context)).toBe(`Go ${span} now`);
+    expect(chosenOutputOf(`Go ${span} now`, context)).toBe(`Go ${span} now\nBody.\n`);
     expect(await choiceReadings(`Go [${span}] now`)).toEqual(both(`Go [[raw: ${raw}]] now`));
-    expect(choiceTextOf(`Go [${span}] now`)).toBe(`Go ${span}`);
+    expect(choiceTextOf(`Go [${span}] now`, context)).toBe(`Go ${span}`);
     expect(await opensSuppressionAt(`Go [${span}] now`, 3)).toEqual({ tree: true, vscode: true });
     expect(await choiceReadings(`Go [a] ${span} now`)).toEqual(both(`Go [a] [raw: ${raw}] now`));
-    expect(chosenOutputOf(`Go [a] ${span} now`)).toBe(`Go ${span} now\nBody.\n`);
+    expect(chosenOutputOf(`Go [a] ${span} now`, context)).toBe(`Go ${span} now\nBody.\n`);
   });
 
-  test("an unclosed backtick is text, and a suppression after it still opens and closes", async () => {
-    expect(choiceTextOf("Go `far [away] now")).toBe("Go `far away");
-    expect(chosenOutputOf("Go `far [away] now")).toBe("Go `far now\nBody.\n");
+  test("an unclosed backtick is text, and a suppression after it still opens and closes", async (context) => {
+    expect(choiceTextOf("Go `far [away] now", context)).toBe("Go `far away");
+    expect(chosenOutputOf("Go `far [away] now", context)).toBe("Go `far now\nBody.\n");
     expect(await opensSuppressionAt("Go `far [away] now", 8)).toEqual({ tree: true, vscode: true });
-    expect(choiceTextOf("Go [far `away] now")).toBe("Go far `away");
-    expect(chosenOutputOf("Go [far `away] now")).toBe("Go now\nBody.\n");
+    expect(choiceTextOf("Go [far `away] now", context)).toBe("Go far `away");
+    expect(chosenOutputOf("Go [far `away] now", context)).toBe("Go now\nBody.\n");
   });
 
-  test("a raw span that opens before a bracket takes the bracket as its text, so no suppression opens", async () => {
+  test("a raw span that opens before a bracket takes the bracket as its text, so no suppression opens", async (context) => {
     expect(await choiceReadings("Go `far [away` now] then")).toEqual(both("Go [raw: far [away] now] then"));
-    expect(choiceTextOf("Go `far [away` now] then")).toBe("Go `far [away` now] then");
-    expect(chosenOutputOf("Go `far [away` now] then")).toBe("Go `far [away` now] then\nBody.\n");
+    expect(choiceTextOf("Go `far [away` now] then", context)).toBe("Go `far [away` now] then");
+    expect(chosenOutputOf("Go `far [away` now] then", context)).toBe("Go `far [away` now] then\nBody.\n");
   });
 
-  test("a raw span that opens inside a suppression and holds its only closer leaves the opening bracket as text", async () => {
+  test("a raw span that opens inside a suppression and holds its only closer leaves the opening bracket as text", async (context) => {
     expect(await choiceReadings("Go [far `away] now` then")).toEqual(both("Go [far [raw: away] now] then"));
     expect(await opensSuppressionAt("Go [far `away] now` then", 3)).toEqual({ tree: false, vscode: false });
-    expect(choiceTextOf("Go [far `away] now` then")).toBe("Go [far `away] now` then");
-    expect(chosenOutputOf("Go [far `away] now` then")).toBe("Go [far `away] now` then\nBody.\n");
+    expect(choiceTextOf("Go [far `away] now` then", context)).toBe("Go [far `away] now` then");
+    expect(chosenOutputOf("Go [far `away] now` then", context)).toBe("Go [far `away] now` then\nBody.\n");
   });
 
-  test.each([1, 2, 3, 4, 8])("a suppression's bracket is coloured as a raw span of %i backticks inside it is read", async (n) => {
+  test.for([1, 2, 3, 4, 8])("a suppression's bracket is coloured as a raw span of %i backticks inside it is read", async (n, context) => {
     const ticks = "`".repeat(n);
     const closes = `Go [${ticks}a -> next ] b${ticks}] now`;
     expect(await opensSuppressionAt(closes, 3)).toEqual({ tree: true, vscode: true });
-    expect(choiceTextOf(closes)).toBe(`Go ${ticks}a -> next ] b${ticks}`);
-    expect(chosenOutputOf(closes)).toBe("Go now\nBody.\n");
+    expect(choiceTextOf(closes, context)).toBe(`Go ${ticks}a -> next ] b${ticks}`);
+    expect(chosenOutputOf(closes, context)).toBe("Go now\nBody.\n");
     const holds = `Go [${ticks}a ] b${ticks} now`;
     expect(await opensSuppressionAt(holds, 3)).toEqual({ tree: false, vscode: false });
-    expect(choiceTextOf(holds)).toBe(holds);
-    expect(chosenOutputOf(holds)).toBe(`${holds}\nBody.\n`);
+    expect(choiceTextOf(holds, context)).toBe(holds);
+    expect(chosenOutputOf(holds, context)).toBe(`${holds}\nBody.\n`);
   });
 
-  test.each([1, 2, 3, 4, 5])("past an unclosed brace a run of %i backticks is text to the suppression's colour, as to its text", async (n) => {
+  test.for([1, 2, 3, 4, 5])("past an unclosed brace a run of %i backticks is text to the suppression's colour, as to its text", async (n, context) => {
     const ticks = "`".repeat(n);
     const closes = `Go [{ ${ticks}a ] b${ticks} now`;
     expect(await opensSuppressionAt(closes, 3)).toEqual({ tree: true, vscode: true });
-    expect(choiceTextOf(closes)).not.toContain("[");
+    expect(choiceTextOf(closes, context)).not.toContain("[");
     const runsOn = `Go [{ ${ticks}a -> next b${ticks} /*\n      */ c] now`;
     expect(await opensSuppressionAt(runsOn, 3)).toEqual({ tree: false, vscode: false });
-    expect(choiceTextOf(runsOn).startsWith("Go [")).toBe(true);
+    expect(choiceTextOf(runsOn, context).startsWith("Go [")).toBe(true);
   });
 
-  test.each([1, 2, 3])("a run of %i backticks closed only by a run of another length is text, so the bracket after it closes", async (n) => {
+  test.for([1, 2, 3])("a run of %i backticks closed only by a run of another length is text, so the bracket after it closes", async (n, context) => {
     const text = `Go [${"`".repeat(n)}a ${"`".repeat(n + 1)}] b now`;
     expect(await opensSuppressionAt(text, 3)).toEqual({ tree: true, vscode: true });
-    expect(choiceTextOf(text)).not.toContain("[");
+    expect(choiceTextOf(text, context)).not.toContain("[");
   });
 
-  test("an arrow inside a raw span diverts nowhere, and one after it diverts", () => {
-    expect(chosenOutputOf("Go `far -> next` now")).toBe("Go `far -> next` now\nBody.\n");
-    expect(chosenOutputOf("Go `far` now -> next")).toBe("Go `far` now Next.\n");
+  test("an arrow inside a raw span diverts nowhere, and one after it diverts", (context) => {
+    expect(chosenOutputOf("Go `far -> next` now", context)).toBe("Go `far -> next` now\nBody.\n");
+    expect(chosenOutputOf("Go `far` now -> next", context)).toBe("Go `far` now Next.\n");
   });
 
   test("a code span holding braces inside a styled span leaves the styled span read", async () => {
@@ -251,9 +238,9 @@ describe("a backtick run is raw only where a run of its own length closes it", (
     expect(await readings("A `a > b // c | d` e")).toEqual(both("A [raw: a > b // c | d] e"));
   });
 
-  test("in choice text a raw span holding a bracketed interpolation inside a suppression is raw", async () => {
+  test("in choice text a raw span holding a bracketed interpolation inside a suppression is raw", async (context) => {
     expect(await choiceReadings("Go [`far {t[1]} away`] now")).toEqual(both("Go [[raw: far {t[1]} away]] now"));
-    expect(choiceTextOf("Go [`far {t[1]} away`] now")).toBe("Go `far {t[1]} away`");
+    expect(choiceTextOf("Go [`far {t[1]} away`] now", context)).toBe("Go `far {t[1]} away`");
   });
 });
 
@@ -298,7 +285,7 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await readings("cycle | *one .. two* | b end")).toEqual(both("cycle | [bold: one .. two] | b end"));
   });
 
-  test("a one-line alternator whose last arm holds an unclosed span still ends at its `end`", () => {
+  test("a one-line alternator whose last arm holds an unclosed span still ends at its `end`", (context) => {
     const compiler = testCompiler();
     const text = `${VALUES}scene start\n  cycle | a | *b end\n  Next line.\n  done\nend\n`;
     compiler.configure({
@@ -311,7 +298,7 @@ describe("a styling mark commits to its span on its line in both grammar engines
       .flat()
       .filter((d: any) => d.severity === 1);
     expect(errors).toEqual([]);
-    expect(testStory(result.program.chunks).ContinueMaximally()).toBe("a\nNext line.\n");
+    expect(recordedScript(text, context).ContinueMaximally()).toBe("a\nNext line.\n");
   });
 
   test("punctuation just inside the marks is the span's text", async () => {

@@ -354,7 +354,7 @@ describe("dotted classes", () => {
   });
 });
 
-describe("one-line blocks and the optional `=`", () => {
+describe("one-line blocks", () => {
   test("`title { stroke; text }` has two children", () => {
     const { tree, struct } = lowered(
       `layout hud {\n  title { stroke; text }\n}\n`,
@@ -366,12 +366,6 @@ describe("one-line blocks and the optional `=`", () => {
       "text",
     ]);
     expect(struct.title).toEqual({ stroke: {}, text: {} });
-  });
-
-  test("`row = { … }` lowers as `row { … }`", () => {
-    expect(
-      lowered(`layout hud {\n  row = { text "a" }\n}\n`, "layout", "hud"),
-    ).toEqual(lowered(`layout hud {\n  row { text "a" }\n}\n`, "layout", "hud"));
   });
 
   test("`#value = {x}` is still a binding", () => {
@@ -674,21 +668,6 @@ layout e {
     expect(everything(braced)).toEqual(everything(indented));
     expect(lowered(braced, "layout", "hud").struct.row).toEqual({ text: "c", label: "e" });
   });
-
-  test("`name = value` lines inside a block keep their meaning", () => {
-    const { tree, struct } = lowered(
-      `layout hud {\n  row {\n    image = "black"\n    color = white\n  }\n}\n`,
-      "layout",
-      "hud",
-    );
-    expect(struct.row).toEqual({ image: "black", color: "white" });
-    const row = tree.children[0];
-    expect(row.children[0]).toMatchObject({
-      tag: "image",
-      content: [{ kind: "literal", text: "black" }],
-    });
-    expect(row.props.color).toEqual({ kind: "literal", value: "white" });
-  });
 });
 
 describe("indentation inside a brace block", () => {
@@ -818,7 +797,7 @@ layout after {
         .sort((a, b) => (a[1] as number) - (b[1] as number)),
     ).toEqual([
       ["Invalid syntax", 2, "-"],
-      ["Expected '=' when parsing field, got ':'", 3, ":"],
+      [expect.stringMatching(/^A line in a layout, component or screen is an element or a control block:/), 3, ":"],
       ["Invalid syntax", 4, "{"],
     ]);
   });

@@ -1,0 +1,8 @@
+{
+  "area": "start-scene-1750",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/startScene1750.test.ts",
+    "test": "a top-level declaration after a scene > writes a member function with the declarations, not in the scene above it"
+  }
+}

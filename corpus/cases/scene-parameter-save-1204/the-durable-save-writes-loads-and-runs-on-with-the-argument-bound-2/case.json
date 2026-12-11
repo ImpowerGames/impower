@@ -1,0 +1,8 @@
+{
+  "area": "scene-parameter-save-1204",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/sceneParameterSave1204.test.ts",
+    "test": "a scene entered with its argument saves across its lines > the durable save writes, loads and runs on with the argument bound"
+  }
+}

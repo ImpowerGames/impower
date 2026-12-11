@@ -131,6 +131,11 @@ test("credits each story to the test whose context made it, and writes only a st
       id: `${AREA}/${caseNameOfTest("a passing test that makes a story and sets it aside unplayed", 1)}`,
       reason: "a step of its story ran while the test that made the story was not running",
     },
+    {
+      kind: "unrecordable",
+      id: `${AREA}/${caseNameOfTest("a test that leaves a story to be played later and fails", 1)}`,
+      reason: "it is expected to fail, so its stories do not show the behaviour it checks",
+    },
     { kind: "written", id: `${AREA}/${own}` },
     {
       kind: "unrecordable",

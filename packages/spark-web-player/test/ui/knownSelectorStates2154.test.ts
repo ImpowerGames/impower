@@ -172,7 +172,7 @@ describe("known selector states (#2154, #2502)", () => {
   });
 
   it("covers every accepted name in the table", () => {
-    expect(new Set(APPLIED.map(([name]) => name))).toEqual(KNOWN_SELECTOR_STATES);
+    expect(new Set(APPLIED.flatMap(([name]) => [name, name.replaceAll("-", "_")]))).toEqual(KNOWN_SELECTOR_STATES);
   });
 
   it.each(APPLIED.filter(([name]) => name !== "theme"))(

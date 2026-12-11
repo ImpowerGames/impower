@@ -56,6 +56,46 @@ const PARTIAL = lines("store t = { a = 1, f = function() return 1 end }", "", "s
 
 const RANDOM = lines("scene start", "  Drew {math.random(1, 1000)}.", "  Drew {math.random(1, 1000)}.", "end");
 
+const INSTANCE = lines(
+  "define hero as character with",
+  '  name = "Hero"',
+  "  store hp = 7",
+  "end",
+  "",
+  "scene start",
+  "  Health {character.hero.hp}.",
+  "  & character.hero.hp = character.hero.hp - 2",
+  "  Health {character.hero.hp}.",
+  "end",
+);
+
+const DECLARED_ERROR = lines(
+  "store n = 0",
+  "store roll = math.random(1, 1000)",
+  'store broken = roll == 383 and error("declared") or 0',
+  "",
+  "scene start",
+  "  Count {n}.",
+  "end",
+);
+
+const FIELDS = lines("store t = { a = 1, b = 2 }", "", "scene start", "  Has {t.a} {tostring(t.b)}.", "  Has {t.a} {tostring(t.b)}.", "end");
+
+const TUNNEL = lines(
+  "scene start",
+  "  local a = 1",
+  "  -> inner ->",
+  "  After {a}.",
+  "  done",
+  "  branch inner",
+  "    In {a}.",
+  "    & a = a + 1",
+  "    Still {a}.",
+  "    ->->",
+  "  end",
+  "end",
+);
+
 const valueOf = (story: CorpusStory, key: string) =>
   story.perform({ op: "saveValues" }).values.find((value) => value.key === key)?.value;
 
@@ -125,6 +165,25 @@ describe("the values of a save", () => {
     expect(story.perform({ op: "placeSavedKey", form: "once" })).toEqual({ op: "placeSavedKey", key: CHOICE_KEY });
     expect(story.perform({ op: "applySaveValues", changes: [{ form: "once", value: 0 }] })).toEqual({ op: "applySaveValues", skipped: [] });
     expect(choicesOf(run(story).stop)).toEqual(["Once", "Again"]);
+  });
+
+  test("turn a form: key into the place: key its count has after an edit that moved its line", (context) => {
+    const story = memoryStory(VALUES, context);
+    pastOnce(story);
+    expect(story.perform({ op: "savedKey", key: CHOICE_KEY, as: "once" })).toEqual({ op: "savedKey", found: true });
+    story.edit(mainFile(VALUES.replace("scene start\n", "scene start\n  Opening.\n")));
+    expect(story.perform({ op: "placeSavedKey", form: "once" })).toEqual({
+      op: "placeSavedKey",
+      key: "place:0:8:inmemory:///main.sd",
+    });
+  });
+
+  test("turn a form: key into no place: key after an edit that removed its option", (context) => {
+    const story = memoryStory(VALUES, context);
+    pastOnce(story);
+    expect(story.perform({ op: "savedKey", key: CHOICE_KEY, as: "once" })).toEqual({ op: "savedKey", found: true });
+    story.edit(mainFile(VALUES.replace("    * [Once]\n      Took it once.\n", "")));
+    expect(story.perform({ op: "placeSavedKey", form: "once" })).toEqual({ op: "placeSavedKey", key: null });
   });
 
   test("skip a form: change of the wrong kind, naming it by its form", (context) => {
@@ -214,6 +273,44 @@ describe("the values of a save", () => {
     expect(story.perform({ op: "applySaveValues", changes: [{ key: "local:0:x", value: 7 }] })).toEqual({ op: "applySaveValues", skipped: [] });
     expect(story.perform({ op: "saveValues" }).frames[0]?.scopes[1]?.[0]).toEqual({ name: "x", value: 7 });
     expect(story.perform({ op: "standing" })).toMatchObject({ status: "stopped" });
+  });
+
+  test("list a define instance's stored fields under its type and name, and take a change to one", (context) => {
+    const story = memoryStory(INSTANCE, context);
+    expect(runText(story)).toBe("Health 7.");
+    const listed = story.perform({ op: "saveValues" }).values.filter((value) => value.key.startsWith("store:"));
+    expect(listed).toEqual([{ key: "store:character.hero.hp", value: 7 }]);
+    expect(story.perform({ op: "applySaveValues", changes: [{ key: "store:character.hero.hp", value: 40 }] })).toEqual({
+      op: "applySaveValues",
+      skipped: [],
+    });
+    expect(valueOf(story, "store:character.hero.hp")).toBe(40);
+    expect(runText(story)).toBe("Health 38.");
+  });
+
+  test("take nil for a store's field, which removes the field", (context) => {
+    const story = memoryStory(FIELDS, context);
+    expect(runText(story)).toBe("Has 1 2.");
+    expect(story.perform({ op: "applySaveValues", changes: [{ key: "store:t.b", value: null }] })).toEqual({
+      op: "applySaveValues",
+      skipped: [],
+    });
+    expect(story.perform({ op: "global", name: "t" })).toEqual({ op: "global", ok: true, value: { a: 1 } });
+    expect(runText(story)).toBe("Has 1 nil.");
+  });
+
+  test("list a local a tunnel shares with the scene it left as a link to that scene's frame, and write a change to it through", (context) => {
+    const story = memoryStory(TUNNEL, context);
+    expect(runText(story)).toBe("In 1.");
+    const { frames } = story.perform({ op: "saveValues" });
+    expect(frames).toHaveLength(2);
+    expect(frames[1]?.links).toEqual([{ name: "a", frame: 0, scope: 1 }]);
+    expect(story.perform({ op: "applySaveValues", changes: [{ key: "local:1:a", value: 10 }] })).toEqual({
+      op: "applySaveValues",
+      skipped: [],
+    });
+    expect(runText(story)).toBe("Still 11.");
+    expect(runText(story)).toBe("After 11.");
   });
 
   test("of a shipped save are listed without placing it", (context) => {
@@ -363,5 +460,45 @@ describe("a start with preset values", () => {
     expect(valueOf(story, "seed")).toBe(7);
     expect(valueOf(story, CHOICE_KEY)).toBe(undefined);
     expect(runText(story)).toBe("Round 9 1 c.");
+  });
+
+  test("starts an untouched story under the preset's seed with its values without running its declarations again, and resets a story that has run", (context) => {
+    const story = memoryStory(DECLARED_ERROR, context);
+    const reset = story.perform({ op: "reset", seed: 42 });
+    expect(reset.diagnostics).toHaveLength(1);
+    expect(reset.diagnostics[0]).toMatchObject({ severity: "error" });
+    expect(story.perform({ op: "standing" })).toMatchObject({ untouched: true });
+    expect(
+      story.perform({
+        op: "start",
+        target: { kind: "beginning" },
+        preset: { seed: 42, values: [{ key: "store:n", value: 9 }] },
+      }),
+    ).toEqual({ op: "start", ok: true, diagnostics: [], skipped: [] });
+    expect(valueOf(story, "seed")).toBe(42);
+    expect(runText(story)).toBe("Count 9.");
+    const restarted = story.perform({ op: "start", target: { kind: "beginning" }, preset: { seed: 42, values: [] } });
+    expect(restarted).toMatchObject({ ok: true, diagnostics: [{ severity: "error" }], skipped: [] });
+    expect(runText(story)).toBe("Count 0.");
+  });
+
+  test("applies a store's value before its field's, though the preset lists the field first", (context) => {
+    const story = memoryStory(VALUES, context);
+    pastOnce(story);
+    expect(
+      story.perform({
+        op: "start",
+        target: { kind: "beginning" },
+        preset: {
+          seed: 7,
+          values: [
+            { key: "store:t.a", value: 5 },
+            { key: "store:t", value: { entries: [{ key: "a", value: 3 }] } },
+          ],
+        },
+      }),
+    ).toEqual({ op: "start", ok: true, diagnostics: [], skipped: [] });
+    expect(valueOf(story, "store:t")).toEqual({ entries: [{ key: "a", value: 5 }] });
+    expect(runText(story)).toBe("Round 0 5 a.");
   });
 });

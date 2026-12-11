@@ -1,0 +1,12 @@
+scene start
+  local a = 1
+  -> inner ->
+  After {a}.
+  done
+  branch inner
+    In {a}.
+    & a = a + 1
+    Still {a}.
+    ->->
+  end
+end

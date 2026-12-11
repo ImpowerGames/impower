@@ -3,6 +3,7 @@ import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/S
 import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { definitionLookupResult } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { vi } from "vitest";
 import { createSynthDefinitionResolver } from "../src/synth/createSynthDefinitionResolver";
 import { SynthPreviewController, type SynthPreviewState } from "../src/synth/SynthPreviewController";
@@ -30,6 +31,24 @@ const applyEdits = (text: string, edits: ApplyDefinitionEditParams["edits"]) =>
     .reduce((out, { range, newText }) =>
       out.slice(0, offsetAt(text, range.start)) + newText + out.slice(offsetAt(text, range.end)), text);
 
+const counted = () => {
+  let count = 0;
+  const waiters: { count: number; wake: () => void }[] = [];
+  return {
+    hit: () => {
+      count += 1;
+      for (const waiter of waiters.filter((waiting) => waiting.count <= count)) {
+        waiters.splice(waiters.indexOf(waiter), 1);
+        waiter.wake();
+      }
+    },
+    reached: (target: number) => new Promise<void>((wake) => {
+      if (count >= target) wake();
+      else waiters.push({ count: target, wake });
+    }),
+  };
+};
+
 export function setup(
   initial = story + coin,
   {
@@ -41,6 +60,7 @@ export function setup(
     autoCompile = true,
     eligible = (() => true) as () => boolean,
     activation = undefined as Promise<void> | undefined,
+    waitMs = 60_000,
   } = {},
 ) {
   const compiler = new SparkdownCompiler();
@@ -61,10 +81,13 @@ export function setup(
   const start = vi.fn();
   const stop = vi.fn();
   const played: Float32Array[] = [];
+  const resumes = counted();
+  const waits = counted();
   const context = {
     state: activation ? "suspended" : "running",
     sampleRate: 48_000,
     resume: vi.fn(async () => {
+      resumes.hit();
       await activation;
       context.state = "running";
     }),
@@ -86,10 +109,10 @@ export function setup(
   const compiles = vi.fn(() => {
     program = compile();
   });
-  const type = (text: string) => {
+  const type = (text: string, contentChanges: SparkdownDocumentContentChangeEvent[] = [{ text }]) => {
     source = text;
     version += 1;
-    compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ text }] });
+    compiler.updateDocument({ textDocument: { uri, version }, contentChanges });
     if (autoCompile) program = compile();
     changed();
   };
@@ -114,10 +137,11 @@ export function setup(
       { version: versionOf, generation: () => generation?.() },
       (wake) => {
         changeWaiters.add(wake);
+        waits.hit();
         return () => changeWaiters.delete(wake);
       },
       { uri: script, version: at, generation: expected },
-      500,
+      waitMs,
     ),
     inspect: async (params) => definitionLookupResult(compiler.inspectSynth(params, [program], resolveSynth)),
     compile: async () => compiles(),
@@ -159,6 +183,8 @@ export function setup(
     retype,
     drop,
     resume: context.resume,
+    resumed: resumes.reached,
+    waited: waits.reached,
     compiles,
     text: () => source,
     state: () => states[states.length - 1] ?? null,
@@ -171,14 +197,27 @@ const attackOf = (synth: Synth) => synth.envelope.attack;
 
 export function gateRenders(render: ReturnType<typeof setup>["render"]) {
   const gates = new Map<number, (() => void)[]>();
+  const starts = new Map<number, { started: Promise<void>; start: () => void }>();
+  const startOf = (attack: number) => {
+    let entry = starts.get(attack);
+    if (!entry) {
+      let start!: () => void;
+      const started = new Promise<void>((resolve) => { start = resolve; });
+      entry = { started, start };
+      starts.set(attack, entry);
+    }
+    return entry;
+  };
   render.mockImplementation(async (synth: Synth, sampleRate: number) => {
     const attack = attackOf(synth);
+    startOf(attack).start();
     const waiting = gates.get(attack);
     if (waiting) await new Promise<void>((resolve) => { waiting.push(resolve); });
     return { samples: Float32Array.of(attack, synth.pitch.frequency), sampleRate, envelope: [0, 1], pitch: [440, 440] };
   });
   return {
     hold: (attack: number) => gates.set(attack, []),
+    started: (attack: number) => startOf(attack).started,
     release: (attack: number) => {
       const waiting = gates.get(attack) ?? [];
       gates.delete(attack);

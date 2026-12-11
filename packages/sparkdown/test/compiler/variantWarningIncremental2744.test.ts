@@ -18,8 +18,7 @@ layout phone {
 }
 
 layout radio {
-  dialogue {
-    variant = receive
+  dialogue #variant=receive {
     text
   }
 }
@@ -56,7 +55,7 @@ describe("the variant warning after an edit above the layouts (I-2744)", () => {
   it("marks the written props where a fresh compile marks them", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [file(SOURCE, 1)] } as any);
-    expect(marked(compiler, SOURCE)).toEqual(["10:#variant=receive", "16:variant = receive"]);
+    expect(marked(compiler, SOURCE)).toEqual(["10:#variant=receive", "15:#variant=receive"]);
 
     const inserted = "  Hello again.\n  And again.\n";
     const edited = SOURCE.replace("  Hello.\n", `  Hello.\n${inserted}`);
@@ -65,6 +64,6 @@ describe("the variant warning after an edit above the layouts (I-2744)", () => {
       contentChanges: [{ range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } }, text: inserted }],
     });
     expect(marked(compiler, edited)).toEqual(cold(edited));
-    expect(marked(compiler, edited)).toEqual(["12:#variant=receive", "18:variant = receive"]);
+    expect(marked(compiler, edited)).toEqual(["12:#variant=receive", "17:#variant=receive"]);
   });
 });

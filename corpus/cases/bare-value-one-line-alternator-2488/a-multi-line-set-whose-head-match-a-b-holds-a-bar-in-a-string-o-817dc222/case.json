@@ -1,0 +1,8 @@
+{
+  "area": "bare-value-one-line-alternator-2488",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/bareValueOneLineAlternator2488.test.ts",
+    "test": "a one-line match or plural whose value is a name or a number > a multi-line set whose head `match 'a | b'` holds a bar in a string or comment stays a multi-line set"
+  }
+}

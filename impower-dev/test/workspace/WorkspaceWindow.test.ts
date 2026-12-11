@@ -3792,15 +3792,23 @@ describe("The preview's top bar in a narrow pane", () => {
     }
   });
 
-  it("lays the bar out by the same rules stopped and running: the preview inset, and no gaps with a 4px inset and the mode trigger hidden under 360px", () => {
+  it("lays the bar out by the same rules stopped and running: the preview inset, side tracks no narrower than their controls, no gaps with a 4px inset under 420px, and the mode trigger hidden under 360px", () => {
     show({});
     const stopped = [bar(), ...bar().children].map((element) => element.className);
     show({ running: true });
     expect([bar(), ...bar().children].map((element) => element.className)).toEqual(stopped);
     const classes = bar().className.split(/\s+/);
     expect(classes).toEqual(
-      expect.arrayContaining(["px-2.5", "@max-[360px]:px-1", "@max-[360px]:gap-0"]),
+      expect.arrayContaining([
+        "grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]",
+        "px-2.5",
+        "@max-[420px]:px-1",
+        "@max-[420px]:gap-0",
+      ]),
     );
+    for (const group of [...bar().children].slice(1)) {
+      expect(group.className.split(/\s+/)).toContain("@max-[420px]:gap-0");
+    }
     expect(stopped.join(" ")).not.toMatch(/data-\[running\]/);
     expect(classes).not.toContain("@max-[480px]:px-1");
     expect(modeTrigger().className.split(/\s+/)).toEqual(

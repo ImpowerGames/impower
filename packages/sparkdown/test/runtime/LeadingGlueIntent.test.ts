@@ -5,7 +5,6 @@ import {
   displayRouting,
   makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory, type RuntimeStory,
 } from "./runtimeRecordingHarness";
-import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
 
 const NOT_JOINED =
@@ -236,17 +235,10 @@ describe("the offer to join", () => {
     expect(ctx.story.Continue()).toBe("A\n");
     return { story: ctx.story, warnings };
   };
-  const startedInternal = () => {
-    const ctx = internal.makeRuntimeStoryFromSource(CLICK);
-    expect(ctx.errorMessages).toEqual([]);
-    expect(ctx.story.Continue()).toBe("A\n");
-    return { story: ctx.story };
-  };
-
-  test("survives a save and a load between the click's two steps", () => {
-    const { story } = startedInternal();
+  test("survives a save and a load between the click's two steps", (context) => {
+    const { story } = started(context);
     const saved = story.state.ToJson();
-    const again = internal.makeRuntimeStoryFromSource(CLICK);
+    const again = makeRuntimeStoryFromSource(CLICK, context);
     const warnings: string[] = [];
     again.story.onError = (message) => warnings.push(message);
     again.story.state.LoadJson(saved);

@@ -38,7 +38,7 @@ const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER, S
 
 const POSITION_FIELDS = new Set(["site", "address", "at", "previous", "restsAfter", "declaration"]);
 
-const POSITION_LIST_FIELDS = new Set(["decisions"]);
+const POSITION_LIST_FIELDS = new Set(["decisions", "executed", "beatAddresses", "raised"]);
 
 export interface CaseRef {
   readonly area: string;
@@ -226,7 +226,10 @@ const checkSnapshots = (id: string, steps: readonly Step[], expected: readonly S
       take(index, record.snapshot, step.as);
     } else if (step.op === "history" && record.op === "history") {
       record.beats.forEach((beat, at) => take(index, beat.snapshot, `${step.as}-${at + 1}`));
-    } else if ((step.op === "restore" || step.op === "releaseSnapshot") && !named.has(step.snapshot)) {
+    } else if (
+      (step.op === "restore" || step.op === "releaseSnapshot" || step.op === "snapshotDigest") &&
+      !named.has(step.snapshot)
+    ) {
       throw new Error(`Step ${index + 1} of ${id} names the snapshot ${step.snapshot}, and no earlier record gave that name.`);
     }
   });
@@ -281,6 +284,42 @@ const checkSaveValues = (id: string, expected: readonly StepRecord[]): void => {
   });
 };
 
+const checkSortedSets = (id: string, expected: readonly StepRecord[]): void => {
+  const inOrder = (line: number, what: string, names: readonly string[]): void => {
+    names.forEach((name, at) => {
+      const before = names[at - 1];
+      if (before !== undefined && !(before < name)) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${line} lists the ${what} ${name} after ${before}, and a record lists them once each in UTF-16 code unit order.`);
+      }
+    });
+  };
+  expected.forEach((record, index) => {
+    const line = index + 1;
+    const sets =
+      record.op === "takeWriteSummary" || record.op === "takeChanges"
+        ? [record]
+        : record.op === "callTracked"
+          ? [record.ok ? record.reads : record.failure.kind === "raised" ? record.failure.reads : null]
+          : [];
+    for (const set of sets) {
+      if (set) {
+        inOrder(line, "global", set.globals);
+        inOrder(line, "table", set.tables);
+      }
+    }
+    if (record.op === "decisionCursors") {
+      for (const cursors of [record.conditions, record.choices]) {
+        cursors.forEach((cursor, at) => {
+          const before = cursors[at - 1];
+          if (before !== undefined && (before.site > cursor.site || (before.site === cursor.site && before.taken > cursor.taken))) {
+            throw new Error(`${id}/${EXPECTED_FILE} line ${line} lists the cursor at ${cursor.site} after the one at ${before.site}, and a record sorts cursors by site in UTF-16 code unit order and then by taken.`);
+          }
+        });
+      }
+    }
+  });
+};
+
 const checkStarts = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
   steps.forEach((step, index) => {
     const record = expected[index]!;
@@ -291,6 +330,187 @@ const checkStarts = (id: string, steps: readonly Step[], expected: readonly Step
       throw new Error(
         `${id}/${EXPECTED_FILE} line ${index + 1} ${step.preset ? "lacks" : "holds"} the diagnostics and skipped values of a start ${step.preset ? "with" : "without"} a preset.`,
       );
+    }
+  });
+};
+
+const decisionPositionsOf = (inside: unknown, found: Set<string>): void => {
+  if (inside === null || typeof inside !== "object") {
+    return;
+  }
+  for (const [key, value] of Object.entries(inside)) {
+    if (STORY_FIELDS.has(key)) {
+      continue;
+    }
+    if (key === "site" && typeof value === "string") {
+      found.add(value);
+    } else if (key === "raised" && Array.isArray(value)) {
+      value.forEach((position) => typeof position === "string" && found.add(position));
+    } else if (key === "choices" && Array.isArray(value)) {
+      for (const choice of value) {
+        for (const position of [choice?.address, choice?.site]) {
+          if (typeof position === "string") {
+            found.add(position);
+          }
+        }
+      }
+    } else {
+      decisionPositionsOf(value, found);
+    }
+  }
+};
+
+const checkVerdicts = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+  const recorded = new Set<string>();
+  steps.forEach((step, index) => {
+    if (step.op === "setDecisions" || step.op === "extendDecisions") {
+      for (const verdict of step.verdicts) {
+        for (const position of verdict.kind === "condition" ? [verdict.site] : [verdict.site, verdict.choice]) {
+          if (!recorded.has(position)) {
+            throw new Error(`Step ${index + 1} of ${id} names ${position} in a verdict, and no earlier record gave that position to a decision site, a menu's site or a choice.`);
+          }
+        }
+      }
+    }
+    if (step.op === "setProgram") {
+      recorded.clear();
+    }
+    decisionPositionsOf(expected[index], recorded);
+  });
+};
+
+const checkThreads = (id: string, steps: readonly Step[]): void => {
+  let listed = false;
+  steps.forEach((step, index) => {
+    const named =
+      step.op === "frames" ||
+      ((step.op === "variables" || step.op === "setVariable") && step.scope.kind === "frame");
+    if (named && !listed) {
+      throw new Error(`Step ${index + 1} of ${id} names a thread by its place in a threads record, and no threads step came before it.`);
+    }
+    listed ||= step.op === "threads";
+  });
+};
+
+const refsOf = (inside: unknown, found: (readonly [string, string])[]): void => {
+  if (inside === null || typeof inside !== "object") {
+    return;
+  }
+  if (Array.isArray(inside)) {
+    inside.forEach((entry) => refsOf(entry, found));
+    return;
+  }
+  const ref = inside as { kind?: unknown; table?: unknown; function?: unknown; value?: unknown };
+  if (ref.kind === "table" && typeof ref.table === "string") {
+    found.push([ref.table, "table"]);
+  } else if (ref.kind === "function" && typeof ref.function === "string") {
+    found.push([ref.function, "function"]);
+  } else if (ref.kind !== "value") {
+    Object.values(inside).forEach((value) => refsOf(value, found));
+  }
+};
+
+const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+  const named = new Map<string, string>();
+  const stems = new Set<string>();
+  const takes = new Set<string>();
+  const digests = new Set<string>();
+  const digestSteps = new Set<string>();
+  steps.forEach((step, index) => {
+    const record = expected[index]!;
+    if (step.op === "callTracked") {
+      for (const argument of step.args) {
+        const name = argument.kind === "table" ? argument.table : argument.kind === "function" ? argument.function : null;
+        if (name !== null && named.get(name) !== argument.kind) {
+          throw new Error(`Step ${index + 1} of ${id} passes the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
+        }
+      }
+    }
+    const deps =
+      record.op === "takeWriteSummary" || record.op === "takeChanges"
+        ? [record]
+        : record.op === "callTracked"
+          ? [record.ok ? record.reads : record.failure.kind === "raised" ? record.failure.reads : null]
+          : [];
+    for (const set of deps) {
+      for (const table of set?.tables ?? []) {
+        if (named.get(table) !== "table") {
+          throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} lists the table ${table}, and no earlier record gave a table that name.`);
+        }
+      }
+    }
+    if (step.op === "variables" || step.op === "callTracked") {
+      if (stems.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its tables and functions ${step.as}, and an earlier step took that name.`);
+      }
+      stems.add(step.as);
+      const found: (readonly [string, string])[] = [];
+      refsOf(record.op === "callTracked" && record.ok ? record.values : record.op === "variables" ? record.variables : [], found);
+      let count = 0;
+      for (const [name, kind] of found) {
+        const earlier = named.get(name);
+        if (earlier === kind) {
+          continue;
+        }
+        const next = `${step.as}-${count + 1}`;
+        if (earlier !== undefined || name !== next) {
+          throw new Error(
+            `${id}/${EXPECTED_FILE} line ${index + 1} names a ${kind} ${name}, which is neither ${next}, the next name step ${index + 1} gives, nor one an earlier record gave a ${kind}.`,
+          );
+        }
+        count += 1;
+        named.set(name, kind);
+      }
+    }
+    if (step.op === "takeChanges") {
+      if (takes.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its set ${step.as}, and an earlier step took that name.`);
+      }
+      takes.add(step.as);
+    } else if (step.op === "restoreChanges" && !takes.has(step.changes)) {
+      throw new Error(`Step ${index + 1} of ${id} restores the set ${step.changes}, and no earlier takeChanges step took that name.`);
+    } else if (step.op === "snapshotDigest" && record.op === "snapshotDigest") {
+      if (digestSteps.has(step.as)) {
+        throw new Error(`Step ${index + 1} of ${id} names its digest ${step.as}, and an earlier step took that name.`);
+      }
+      digestSteps.add(step.as);
+      if (record.digest !== null && !digests.has(record.digest)) {
+        if (record.digest !== step.as) {
+          throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} names a digest ${record.digest}, which is neither the name step ${index + 1} gives nor one an earlier record gave.`);
+        }
+        digests.add(record.digest);
+      }
+    }
+  });
+};
+
+const checkBreakpoints = (id: string, project: Files, steps: readonly Step[]): void => {
+  steps.forEach((step, index) => {
+    for (const position of step.op === "run" ? (step.options?.breakpoints ?? []) : []) {
+      const file = position.slice(0, position.indexOf(":"));
+      if (!project.has(file)) {
+        throw new Error(`Step ${index + 1} of ${id} sets a breakpoint at ${position}, and the project holds no ${file}.`);
+      }
+    }
+  });
+};
+
+const checkRunReports = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
+  steps.forEach((step, index) => {
+    const record = expected[index]!;
+    if (step.op !== "run" || record.op !== "run") {
+      return;
+    }
+    const options = step.options ?? {};
+    const asked: [field: "breaks" | "executed" | "beatAddresses", asked: boolean][] = [
+      ["breaks", options.breakpoints !== undefined || options.watches === "check"],
+      ["executed", options.recordExecuted === true],
+      ["beatAddresses", options.recordBeatAddresses === true],
+    ];
+    for (const [field, wanted] of asked) {
+      if (wanted !== field in record) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} ${wanted ? "lacks" : "holds"} ${field}, which a run record holds exactly when its step asks for it.`);
+      }
     }
   });
 };
@@ -444,7 +664,13 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   checkSnapshots(id, steps, expected);
   checkForms(id, steps, expected);
   checkSaveValues(id, expected);
+  checkSortedSets(id, expected);
   checkStarts(id, steps, expected);
+  checkVerdicts(id, steps, expected);
+  checkThreads(id, steps);
+  checkRefs(id, steps, expected);
+  checkBreakpoints(id, project, steps);
+  checkRunReports(id, steps, expected);
   checkPositions(id, project, expected);
   return {
     area: ref.area,
@@ -595,9 +821,10 @@ export const readUnrecorded = (corpusRoot: string): UnrecordedTest[] => {
   return linesOf(readCorpusText(file, UNRECORDED_FILE), UNRECORDED_FILE).map((line, index) => {
     const where = `${UNRECORDED_FILE} line ${index + 1}`;
     const entry = checkedUnrecorded(parseCorpusJson(line, where), where);
-    const key = JSON.stringify([entry.file, entry.test]);
+    const key = JSON.stringify([entry.file, entry.test ?? null]);
     if (seen.has(key)) {
-      throw new Error(`${where} lists ${entry.test} of ${entry.file}, and an earlier line already does.`);
+      const what = entry.test === undefined ? `the whole of ${entry.file}` : `${entry.test} of ${entry.file}`;
+      throw new Error(`${where} lists ${what}, and an earlier line already does.`);
     }
     seen.add(key);
     return entry;

@@ -1,0 +1,12 @@
+scene start
+  & local x = "outer"
+  & local set = function(v) x = v end
+  First.
+  do
+    local x = "inner"
+    & set("written")
+    Inner {x}.
+  end
+  Outer {x}.
+  fin
+end

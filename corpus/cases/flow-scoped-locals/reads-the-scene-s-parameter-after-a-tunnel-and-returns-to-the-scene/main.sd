@@ -1,0 +1,13 @@
+scene start
+  -> visit(3)
+end
+scene visit(n)
+  Body {n}.
+  -> visit.inner ->
+  Back {n}.
+  done
+  branch inner
+    Inner {tostring(n)}.
+    ->->
+  end
+end

@@ -86,4 +86,35 @@ describe("synth inspector tracks and keyboard", () => {
       await browser.close();
     }
   }, 60_000);
+
+  it("draws the sharp keys darker than the natural keys under light, dark and high-contrast theme paints", async () => {
+    const themes = {
+      dark: "--ink:#cccccc;--panel:#1f1f1f;--edge:#2b2b2b;--muted:#9d9d9d",
+      light: "--ink:#3b3b3b;--panel:#ffffff;--edge:#e5e5e5;--muted:#767676",
+      highContrast: "--ink:#ffffff;--panel:#000000;--edge:#6fc3df;--muted:#ffffff",
+      highContrastLight: "--ink:#292929;--panel:#ffffff;--edge:#0f4a85;--muted:#292929",
+    };
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 600, height: 900 } });
+      const markup = renderToString(h(SynthInspector, { state: states["ready"]!, onPlay() {}, onBack() {}, onTryNote() {} }));
+      for (const [theme, paints] of Object.entries(themes)) {
+        await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body style="margin:0">
+          <spark-web-player style="display:block;position:relative;width:600px;height:900px;${paints}">${markup}</spark-web-player>
+          </body></html>`);
+        const measured = await page.evaluate(() => {
+          const luminance = (element: Element) => {
+            const [r, g, b] = getComputedStyle(element).backgroundColor.match(/\d+(\.\d+)?/g)!.map(Number);
+            return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+          };
+          const black = document.querySelector(".synth-key-black:not([data-base])")!;
+          const white = document.querySelector(".synth-key-white:not([data-base])")!;
+          return { black: luminance(black), white: luminance(white) };
+        });
+        expect({ theme, sharpsDarker: measured.white - measured.black > 100 }).toEqual({ theme, sharpsDarker: true });
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
 });

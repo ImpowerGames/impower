@@ -549,7 +549,7 @@ end
 
   test.each([
     ["the templates reordered", [BETA, ALPHA]],
-    ["the templates reordered and one restyled inside", [BETA, "    template.dialogue.alpha #variant=a { text { opacity = 0.5 } }"]],
+    ["the templates reordered and one restyled inside", [BETA, "    template.dialogue.alpha #variant=a { text #opacity=0.5 }"]],
   ])("a saved stream's entries mount the templates they were made from after loading into %s", async (_, after) => {
     const h = await resume(reorderable(after as string[]), await savedAfterThree());
     expect(mountedTemplates(h)).toEqual(["alpha", "beta", "beta"]);
@@ -932,7 +932,7 @@ end
   const OTHER = "    template.dialogue.beta { text }";
   test.each([
     ["move", [OTHER, MIA_TEMPLATE]],
-    ["restyle in place", [MIA_TEMPLATE.replace("{ text }", "{ text { opacity = 0.5 } }"), OTHER]],
+    ["restyle in place", [MIA_TEMPLATE.replace("{ text }", "{ text #opacity=0.5 }"), OTHER]],
   ] as const)("a save on a cleared run's continued line resumes as one carried entry after the templates %s", async (_, after) => {
     const story = (templates: string[]) => `${CHARACTERS}
 layout phone {

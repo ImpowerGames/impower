@@ -1,0 +1,8 @@
+{
+  "area": "store-changed-in-place-save",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoreChangedInPlaceSave.test.ts",
+    "test": "a store table changed in place > a store table a define holds stays one table after a load"
+  }
+}

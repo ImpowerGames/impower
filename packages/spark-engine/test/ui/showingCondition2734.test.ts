@@ -13,7 +13,7 @@ end
 
 layout hud {
   frame {
-    text = HUD
+    text "HUD"
   }
 }
 
@@ -304,7 +304,7 @@ layout main {
   action #clear {
     text
     badge {
-      text = "!"
+      text "!"
     }
   }
   dialogue #clear {

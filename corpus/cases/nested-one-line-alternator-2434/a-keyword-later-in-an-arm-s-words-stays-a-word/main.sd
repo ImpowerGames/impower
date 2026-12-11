@@ -1,0 +1,6 @@
+scene start
+  for i = 1, 4 do
+    cycle | Ride the cycle | Walk the chain end
+  end
+  After.
+end

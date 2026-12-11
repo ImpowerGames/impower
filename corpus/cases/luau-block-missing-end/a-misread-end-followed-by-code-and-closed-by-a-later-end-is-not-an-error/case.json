@@ -1,0 +1,8 @@
+{
+  "area": "luau-block-missing-end",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauBlockMissingEnd.test.ts",
+    "test": "Luau block without `end` > a misread `end` followed by code and closed by a later `end` is not an error"
+  }
+}

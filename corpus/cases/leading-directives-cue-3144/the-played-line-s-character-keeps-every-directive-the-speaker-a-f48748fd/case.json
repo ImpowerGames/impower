@@ -1,0 +1,8 @@
+{
+  "area": "leading-directives-cue-3144",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/leadingDirectivesCue3144.test.ts",
+    "test": "leading directives before a speaker with a cue (#3144) > the played line's character keeps every directive, the speaker and the cue of `ADA [angry]`"
+  }
+}

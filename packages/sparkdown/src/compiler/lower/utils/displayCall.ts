@@ -43,23 +43,7 @@ export function buildDisplayCall(
     continues?: boolean;
   } = {},
 ): FunctionCall {
-  const entries: ObjectExpressionEntry[] = [];
-  if (target) {
-    entries.push(
-      new ObjectExpressionEntry(
-        "target",
-        new StringExpression([new Text(target)]),
-      ),
-    );
-  }
-  if (character) {
-    entries.push(
-      new ObjectExpressionEntry(
-        "character",
-        new StringExpression([new Text(character)]),
-      ),
-    );
-  }
+  const entries = speakerEntries(target, character);
   entries.push(
     new ObjectExpressionEntry(
       "text",
@@ -89,6 +73,30 @@ export function buildDisplayCall(
   return finishCall(entries, tags, range, ctx);
 }
 
+function speakerEntries(
+  target: string | undefined,
+  character: string | undefined,
+): ObjectExpressionEntry[] {
+  const entries: ObjectExpressionEntry[] = [];
+  if (target) {
+    entries.push(
+      new ObjectExpressionEntry(
+        "target",
+        new StringExpression([new Text(target)]),
+      ),
+    );
+  }
+  if (character) {
+    entries.push(
+      new ObjectExpressionEntry(
+        "character",
+        new StringExpression([new Text(character)]),
+      ),
+    );
+  }
+  return entries;
+}
+
 export function displayText(body: ParsedObject[]): ParsedObject[] {
   return body.flatMap((obj) =>
     obj instanceof Text ||
@@ -103,7 +111,12 @@ export function displayText(body: ParsedObject[]): ParsedObject[] {
 export function buildOrderedDisplayCall(
   words: ParsedObject[],
   ctx: LowerContext,
-  options: { open?: boolean; onward?: boolean } = {},
+  options: {
+    target?: string;
+    character?: string;
+    open?: boolean;
+    onward?: boolean;
+  } = {},
 ): FunctionCall {
   const parts: Expression[] = [];
   let run: ParsedObject[] = [];
@@ -130,6 +143,7 @@ export function buildOrderedDisplayCall(
   }
   if (run.length > 0) parts.push(new StringExpression(run));
   const entries = [
+    ...speakerEntries(options.target, options.character),
     new ObjectExpressionEntry(
       "parts",
       new ObjectExpression(

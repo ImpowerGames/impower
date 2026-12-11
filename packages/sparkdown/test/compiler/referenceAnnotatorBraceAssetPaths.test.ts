@@ -45,14 +45,10 @@ const FONT = "font.review_font";
 const BLOCKS: [string, string, string, string][] = [
   ["style", lines("style dialogue_background {", `  background_image = ${IMAGE}`, "}"), "background_image", IMAGE],
   ["style font", lines("style dialogue_background {", `  font_family = ${FONT}`, "}"), "font_family", FONT],
-  ["screen", lines("screen hud {", `  image = ${IMAGE}`, "}"), "image", IMAGE],
-  ["layout", lines("layout hud {", `  background_image = ${IMAGE}`, "}"), "background_image", IMAGE],
   ["animation keyframe", lines("animation fade {", "  keyframes {", `    from { background_image = ${IMAGE} }`, "  }", "}"), "background_image", IMAGE],
   ["theme", lines("theme dark {", `  font_family = ${FONT}`, "}"), "font_family", FONT],
-  ["component", lines("component card {", `  background_image = ${IMAGE}`, "}"), "background_image", IMAGE],
   ["style child selector", lines("style card {", `  > text { font_family = ${FONT} }`, "}"), "font_family", FONT],
   ["style state block", lines("style card {", "  @hovered {", `    background_image = ${IMAGE}`, "  }", "}"), "background_image", IMAGE],
-  ["layout element body", lines("layout hud {", "  column {", `    background_image = ${IMAGE}`, "  }", "}"), "background_image", IMAGE],
   ["morph list entry", lines("morph blink {", "  keyframes {", `    { offset = 0; eyes { state = ${IMAGE} } }`, "  }", "}"), "state", IMAGE],
 ];
 
@@ -95,8 +91,8 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
       "scene start",
       "  Hi.",
       "end",
-      "screen hud {",
-      `  image = ${IMAGE}`,
+      "style panel {",
+      `  background_image = ${IMAGE}`,
       "}",
       "style dialogue_text {",
       `  font_family = ${FONT}`,
@@ -137,7 +133,7 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
         .map((d) => (typeof d.message === "string" ? d.message : d.message.value))
         .filter((message) => message.startsWith("Cannot find"));
     };
-    expect(warnings(lines("screen hud {", "  image = image.nowhere", "}"))).toEqual([
+    expect(warnings(lines("style panel {", "  background_image = image.nowhere", "}"))).toEqual([
       "Cannot find image named `nowhere`",
     ]);
     expect(warnings(lines("define x as style with", "  background_image = image.nowhere", "end"))).toContain(

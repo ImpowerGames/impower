@@ -12,7 +12,7 @@ import { runtimeRecorderFor } from "../runtime/runtimeRecordingHarness";
 import {
   announce,
   CaseRecorder,
-  passedFinally,
+  ranToAPass,
   recordedStory,
   sharedRecorder,
   sharedTracks,
@@ -45,12 +45,13 @@ afterAll(() => {
 
 describe("which tests the recorder writes cases for", () => {
   test("writes a case only for a test whose final state is a pass and that is not expected to fail", () => {
-    expect(passedFinally({ result: { state: "pass" } })).toBe(true);
-    expect(passedFinally({ result: { state: "fail" } })).toBe(false);
-    expect(passedFinally({ result: { state: "skip" } })).toBe(false);
-    expect(passedFinally({ result: { state: "run" } })).toBe(false);
-    expect(passedFinally({})).toBe(false);
-    expect(passedFinally({ result: { state: "pass" }, fails: true })).toBe(false);
+    expect(ranToAPass({ result: { state: "pass" } })).toBe(true);
+    expect(ranToAPass({ result: { state: "fail" } })).toBe(false);
+    expect(ranToAPass({ result: { state: "skip" } })).toBe(false);
+    expect(ranToAPass({ result: { state: "run" } })).toBe(false);
+    expect(ranToAPass({})).toBe(false);
+    expect(testUnrecordableReason({ result: { state: "pass" } })).toBeNull();
+    expect(testUnrecordableReason({ result: { state: "pass" }, fails: true })).toMatch(/^it is expected to fail/);
   });
 
   test("refuses a test that is retried or repeated, whose attempts all run as the same test", () => {
@@ -487,19 +488,37 @@ describe("the story object a recorded test drives", () => {
     expect(sharedTracks("packages/sparkdown/test/runtime/Choices.test.ts", "story", false)).toBe(true);
   });
 
-  test("leaves the runtime tests unrecorded when a test file outside their folder plays them again", (context) => {
+  test("records the runtime harness's stories in a covered folder, and leaves the runtime tests unrecorded when the packed-program tests play them again", (context) => {
     const at = (path: string): typeof context =>
       ({ ...context, task: { ...context.task, file: { ...context.task.file, filepath: join(REPO_ROOT, path) } } }) as unknown as typeof context;
     expect(runtimeRecorderFor(at("packages/sparkdown/test/runtime/Choices.test.ts"))).toBe(sharedRecorder);
+    expect(runtimeRecorderFor(at("packages/sparkdown/test/compiler/gapSkip2055.test.ts"))).toBe(sharedRecorder);
     expect(runtimeRecorderFor(at("packages/sparkdown/test/program/packedRuntimeFixtures.1of2.test.ts"))).toBeNull();
+    expect(runtimeRecorderFor(at("packages/sparkdown/test/memory/Saves.test.ts"))).toBeNull();
   });
 
   test("refuses what the surface cannot do", (context) => {
     const { story } = recordedStory(GREETING, "story", context, null);
     expect(() => story.ChoosePathString("start", false)).toThrow(/empty call stack/);
     expect(() => story.EvaluateFunction("start", [], true)).toThrow(/discards the text/);
-    expect(() => story.state.LoadJson("{}")).toThrow(/loads only a save it wrote/);
     expect(() => story.ChooseChoiceIndex(0)).toThrow("choice out of range");
+  });
+
+  test("keeps a save another story wrote as a stored save, and loads it by that name", (context) => {
+    const first = recordedStory(GREETING, "story", context, null).story;
+    expect(first.Continue()).toBe("Hello.\n");
+    const saved = first.state.toJson();
+    const second = recordedStory(GREETING, "story", context, null).story;
+    second.state.LoadJson(saved);
+    second.state.LoadJson(saved);
+    expect(second.storedSaves).toEqual(new Map([["stored-1", saved]]));
+    expect(second.steps.filter((step) => step.op === "loadSave")).toEqual([
+      { op: "loadSave", save: "stored-1" },
+      { op: "loadSave", save: "stored-1" },
+    ]);
+    expect(second.Continue()).toBe("World.\n");
+    expect(() => second.state.LoadJson("{}")).toThrow(/could not be loaded/);
+    expect(second.storedSaves.get("stored-2")).toBe("{}");
   });
 });
 

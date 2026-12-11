@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  do local y = (1)end
+  return 2
+end
+scene after
+  After.
+end

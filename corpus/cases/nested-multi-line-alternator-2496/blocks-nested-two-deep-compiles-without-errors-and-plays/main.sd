@@ -1,0 +1,13 @@
+scene start
+  cycle
+  | cycle
+    | queue
+      | Deep.
+      | Deeper.
+      end
+    | Inner.
+    end
+  | Out.
+  end
+  After.
+end

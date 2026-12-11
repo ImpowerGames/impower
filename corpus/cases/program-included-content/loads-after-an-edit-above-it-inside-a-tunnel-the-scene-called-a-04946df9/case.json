@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a save taken inside a scene of a script other than main > loads after an edit above it inside a tunnel the scene called, and returns into the scene"
+  }
+}

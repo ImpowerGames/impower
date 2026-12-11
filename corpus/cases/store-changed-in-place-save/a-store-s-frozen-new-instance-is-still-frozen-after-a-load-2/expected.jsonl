@@ -1,0 +1,5 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":1,"beats":2,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":false,"at":"main.sd:8:1","previous":null,"restsAfter":"main.sd:7:1","callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Second true.\n","styledText":"Second true.\n","tags":[],"display":[{"target":"action","text":"Second true."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:9:3","previous":"main.sd:8:1","restsAfter":"main.sd:8:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"fin","last":null,"address":"main.sd:9:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

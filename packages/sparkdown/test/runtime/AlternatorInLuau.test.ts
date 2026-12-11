@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, describeRoot, errorsOf, programSession, storyRun } from "../program/programHarness";
+import { compileScript, describeRoot, errorsOf, programSession, recordedScript, storyRun } from "../program/programHarness";
 import { makeRuntimeStoryFromSource, runToEnd, type RecordingContext } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
 
@@ -396,24 +395,23 @@ describe("an alternator written as a statement in a function (I-1397)", () => {
     ).toEqual({ output: "Log ababab.\n", errors: [] });
   });
 
-  test("a scene's `&` statement runs one arm each time the line runs", () => {
-    const { program } = compileScript(
-      lines(
-        ...TRAIL,
-        "store passes = 0",
-        "scene start",
-        "  label top",
-        "  & passes = passes + 1",
-        '  & cycle | add("a") | add("b") end',
-        "  if passes < 3 then",
-        "    -> top",
-        "  end",
-        "  Log {trail}.",
-        "end",
-      ),
+  test("a scene's `&` statement runs one arm each time the line runs", (context) => {
+    const source = lines(
+      ...TRAIL,
+      "store passes = 0",
+      "scene start",
+      "  label top",
+      "  & passes = passes + 1",
+      '  & cycle | add("a") | add("b") end',
+      "  if passes < 3 then",
+      "    -> top",
+      "  end",
+      "  Log {trail}.",
+      "end",
     );
+    const { program } = compileScript(source);
     expect(errorsOf(program)).toEqual([]);
-    expect(storyRun(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text)).toEqual(["Log aba.\n"]);
+    expect(storyRun(recordedScript(source, context)).beats.map((beat) => beat.text)).toEqual(["Log aba.\n"]);
   });
 
   test("in a `do` block", (context) => {
@@ -535,22 +533,22 @@ describe("a displayed alternator keeps its behaviour", () => {
 });
 
 describe("an alternator in Luau code's count is saved and loaded (I-1284)", () => {
-  test("a value alternator continues with its second arm after a save taken after the first call", () => {
+  test("a value alternator continues with its second arm after a save taken after the first call", (context) => {
     const source = lines("function f()", '  return cycle | "a" | "b" | "c" end', "end", ...inScene("First {f()}.", "Second {f()}."));
-    const { story, root } = internal.makeRuntimeStoryFromSource(source);
+    const { story } = makeRuntimeStoryFromSource(source, context);
     expect(story.Continue()).toBe("First a.\n");
     const saved = story.state.toJson();
-    const loaded = testStory(root);
+    const loaded = makeRuntimeStoryFromSource(source, context).story;
     loaded.state.LoadJson(saved);
     expect(loaded.Continue()).toBe("Second b.\n");
   });
 
-  test("a statement alternator continues with its second arm after a save taken after the first call", () => {
+  test("a statement alternator continues with its second arm after a save taken after the first call", (context) => {
     const source = lines(...TRAIL, "function f()", "  cycle", '    | add("a")', '    | add("b")', "  end", "end", ...inScene("& f()", "One {trail}.", "& f()", "Two {trail}."));
-    const { story, root } = internal.makeRuntimeStoryFromSource(source);
+    const { story } = makeRuntimeStoryFromSource(source, context);
     expect(story.Continue()).toBe("One a.\n");
     const saved = story.state.toJson();
-    const loaded = testStory(root);
+    const loaded = makeRuntimeStoryFromSource(source, context).story;
     loaded.state.LoadJson(saved);
     expect(loaded.Continue()).toBe("Two ab.\n");
   });

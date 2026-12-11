@@ -1,0 +1,7 @@
+[
+  {"op":"createVm"},
+  {"op":"call","name":"helper","args":[]},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"}
+]

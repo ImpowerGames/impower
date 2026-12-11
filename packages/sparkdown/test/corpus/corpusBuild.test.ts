@@ -63,6 +63,30 @@ describe("an edit that changes code a declaration runs", () => {
   });
 });
 
+describe("a saved frame that resumes after a tunnel call ends its chunk", () => {
+  test("is placed from the build folder as from the compiled program", () => {
+    const corpusRoot = join(scratch, "resume");
+    const buildRoot = join(scratch, "resume-build");
+    const files = project(
+      "scene start",
+      "  local a = 1",
+      "  -> inner ->",
+      "  After {a}.",
+      "  done",
+      "  branch inner",
+      "    In {a}.",
+      "    ->->",
+      "  end",
+      "end",
+    );
+    const resume = recorded("resume", files, new Map(), [{ op: "createVm" }, { op: "run" }, { op: "saveValues" }]);
+    expect(resume.expected[2]).toMatchObject({ frames: [{ address: "main.sd:3:3" }, { links: [{ name: "a", frame: 0 }] }] });
+    writeCase(corpusRoot, resume);
+    packCorpus(corpusRoot, buildRoot);
+    replayCase(readCase(corpusRoot, resume), new BuiltProgram(join(buildRoot, "packing", "resume"), new Set(files.keys())));
+  });
+});
+
 describe("a corpus the pack step cannot read", () => {
   test("refuses it and leaves the previous build in place", () => {
     const corpusRoot = join(scratch, "unreadable");
@@ -136,6 +160,21 @@ describe("the packed-program command", () => {
       expect(position).toMatch(/^main\.sd:[1-9][0-9]*:[1-9][0-9]*$/);
     }
     expect(new Set(Object.values(positions)).size).toBeGreaterThan(1);
+  });
+
+  test("places an instruction of a file a run line loads at its line of that file", () => {
+    const files: Files = new Map([
+      [MAIN_FILE, 'run "helper"\n\nscene start\n  Value {count}.\n  done\nend\n'],
+      ["helper.luau", "count = 7\nif true then\n  count = count + 1\nend\n"],
+    ]);
+    const positions = Object.values(new CaseProgram(files).positions());
+    const helper = positions.filter((position) => position.startsWith("helper.luau:"));
+    for (const position of positions) {
+      expect(position).toMatch(/^(start|(main\.sd|helper\.luau):[1-9][0-9]*:[1-9][0-9]*)$/);
+    }
+    expect(helper).toContain("helper.luau:1:1");
+    expect(helper).toContain("helper.luau:3:3");
+    expect(helper.every((position) => Number(position.split(":")[1]) <= 5)).toBe(true);
   });
 
   test("refuses a positions file that does not hold exactly the program's addresses", () => {

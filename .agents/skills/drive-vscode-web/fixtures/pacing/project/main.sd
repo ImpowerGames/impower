@@ -60,7 +60,7 @@ layout main {
   stage {
     animation
     backdrop {
-      image = transparent
+      image "transparent"
     }
     sigil #clear {
       image

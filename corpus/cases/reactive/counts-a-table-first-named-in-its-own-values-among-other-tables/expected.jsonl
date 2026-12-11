@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"trackChanges"}
+{"op":"callTracked","ok":true,"values":[{"kind":"table","table":"purse-1"}],"reads":{"globals":["bag"],"tables":[],"otherTables":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"callTracked","ok":true,"values":[{"kind":"table","table":"purse-1"}],"reads":{"globals":["bag"],"tables":["purse-1"],"otherTables":0},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

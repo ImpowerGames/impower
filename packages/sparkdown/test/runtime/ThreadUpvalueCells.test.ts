@@ -1,15 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testStory } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-function chooseFirst(source: string): {
+function chooseFirst(context: RecordingContext, source: string): {
   beforeChoice: string;
   afterChoice: string;
   afterLoad: string;
   errors: string[];
 } {
-  const { story, errorMessages, root } =
-    makeRuntimeStoryFromSource(source);
+  const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
   const errors = errorMessages.map((m) => `[compile] ${m}`);
   story.onError = (m: string) => errors.push(`[straight] ${m}`);
   const beforeChoice = story.ContinueMaximally();
@@ -18,30 +16,31 @@ function chooseFirst(source: string): {
   story.ChooseChoiceIndex(0);
   const afterChoice = story.ContinueMaximally();
 
-  const again = testStory(root);
+  const again = makeRuntimeStoryFromSource(source, context).story;
   again.onError = (m: string) => errors.push(`[after load] ${m}`);
   again.state.LoadJson(savedJson);
+  expect(again.ContinueMaximally()).toBe("");
+  expect(again.currentChoices.map((c) => c.text)).toEqual(["Pick"]);
   again.ChooseChoiceIndex(0);
   const afterLoad = again.ContinueMaximally();
   return { beforeChoice, afterChoice, afterLoad, errors };
 }
 
-function straightAndRestored(source: string): {
+function straightAndRestored(context: RecordingContext, source: string): {
   straight: string;
   restored: string;
   errors: string[];
 } {
-  const { story, errorMessages, root } =
-    makeRuntimeStoryFromSource(source);
+  const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
   const errors = errorMessages.map((m) => `[compile] ${m}`);
   story.onError = (m: string) => errors.push(`[straight] ${m}`);
   const straight = story.ContinueMaximally();
 
-  const { story: saving } = makeRuntimeStoryFromSource(source);
+  const { story: saving } = makeRuntimeStoryFromSource(source, context);
   saving.onError = (m: string) => errors.push(`[before save] ${m}`);
   const first = saving.Continue() ?? "";
   const savedJson = saving.state.ToJson();
-  const again = testStory(root);
+  const again = makeRuntimeStoryFromSource(source, context).story;
   again.onError = (m: string) => errors.push(`[after load] ${m}`);
   again.state.LoadJson(savedJson);
   const restored = first + again.ContinueMaximally();
@@ -49,8 +48,8 @@ function straightAndRestored(source: string): {
 }
 
 describe("closures over variables a `<-` thread also binds", () => {
-  test("a closure a `<-` thread makes over its own local keeps that value after the thread ends", () => {
-    const run = straightAndRestored(`store f = nil
+  test("a closure a `<-` thread makes over its own local keeps that value after the thread ends", (context) => {
+    const run = straightAndRestored(context, `store f = nil
 scene start
   & local x = 1
   <- side
@@ -69,8 +68,8 @@ end
     expect(run.restored).toBe("First.\nResult 2.\n");
   });
 
-  test("a taken choice from a `<-` thread reads the thread's own local its closure captured", () => {
-    const run = chooseFirst(`store f = nil
+  test("a taken choice from a `<-` thread reads the thread's own local its closure captured", (context) => {
+    const run = chooseFirst(context, `store f = nil
 scene start
   & local x = 1
   <- side
@@ -95,8 +94,8 @@ end
     expect(run.afterLoad).toBe("Pick\nResult 7.\n");
   });
 
-  test("a taken choice from a `<-` thread that declared its own same-named local keeps the parent's variable in the closure", () => {
-    const run = chooseFirst(`store get = nil
+  test("a taken choice from a `<-` thread that declared its own same-named local keeps the parent's variable in the closure", (context) => {
+    const run = chooseFirst(context, `store get = nil
 scene start
   & local x = 1
   & get = function() return x end
@@ -120,8 +119,8 @@ end
     expect(run.afterLoad).toBe("Pick\nResult 1 2.\n");
   });
 
-  test("a choice from a `<-` thread started while an inner local shadows the captured name reads the captured variable", () => {
-    const run = chooseFirst(`store get = nil
+  test("a choice from a `<-` thread started while an inner local shadows the captured name reads the captured variable", (context) => {
+    const run = chooseFirst(context, `store get = nil
 scene start
   & local x = "outer"
   & get = function() return x end
@@ -132,6 +131,7 @@ scene start
   done
 end
 scene side
+  Side.
   choose
     * Pick
       Result {get()}.
@@ -141,6 +141,7 @@ scene side
 end
 `);
     expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side.\n");
     expect(run.afterChoice).toBe("Pick\nResult outer.\n");
     expect(run.afterLoad).toBe("Pick\nResult outer.\n");
   });
@@ -148,8 +149,8 @@ end
 });
 
 describe("closures over a variable an inner local of the same name shadows", () => {
-  test("the closure reads the variable it captured, not the shadowing local", () => {
-    const run = straightAndRestored(`scene start
+  test("the closure reads the variable it captured, not the shadowing local", (context) => {
+    const run = straightAndRestored(context, `scene start
   & local x = "outer"
   & local get = function() return x end
   First.
@@ -166,8 +167,8 @@ end
     expect(run.restored).toBe("First.\nRead outer.\nAfter outer.\n");
   });
 
-  test("the closure writes the variable it captured, not the shadowing local", () => {
-    const run = straightAndRestored(`scene start
+  test("the closure writes the variable it captured, not the shadowing local", (context) => {
+    const run = straightAndRestored(context, `scene start
   & local x = "outer"
   & local set = function(v) x = v end
   First.
@@ -185,8 +186,8 @@ end
     expect(run.restored).toBe("First.\nInner inner.\nOuter written.\n");
   });
 
-  test("the captured variable's cell stays open when the shadowing block ends", () => {
-    const run = straightAndRestored(`store get = nil
+  test("the captured variable's cell stays open when the shadowing block ends", (context) => {
+    const run = straightAndRestored(context, `store get = nil
 scene start
   do
     local x = "outer"
@@ -206,8 +207,8 @@ end
     expect(run.restored).toBe("First.\nResult changed.\n");
   });
 
-  test("a closure over the shadowing local gets a cell of its own", () => {
-    const run = straightAndRestored(`scene start
+  test("a closure over the shadowing local gets a cell of its own", (context) => {
+    const run = straightAndRestored(context, `scene start
   & local x = "outer"
   & local getOuter = function() return x end
   First.

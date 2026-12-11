@@ -1,0 +1,8 @@
+{
+  "area": "program-length-of-nil",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programLengthOfNil.test.ts",
+    "test": "the length operator on nil > raises Luau's runtime error in an if condition"
+  }
+}

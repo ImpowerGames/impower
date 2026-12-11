@@ -9,14 +9,14 @@ column.menu   #child-gap=16   {
       text .title "Settings"
   row{button "Back" @click=go_back;button "Apply" @click=save}
         row.empty   {   }
-   title={stroke ;text}
+   title{stroke ;text}
           dropdown   #value={difficulty}   @change={difficulty = event.value}   {
   option "Easy"
                 option "Hard"
         }
  -- a comment in a block
 stage{
-    backdrop{   image = "black"   }
+    backdrop{   image "black"   }
           portrait   {
 image
 }

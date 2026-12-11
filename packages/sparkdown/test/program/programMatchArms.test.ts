@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, storyBeats } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "./programHarness";
 
 const NO_ARM = "This line is in no arm of the `match`: an arm starts with `|`, as in `| 1 = One.`";
 
@@ -40,12 +39,11 @@ describe("a match", () => {
     expect(errorsOf(glued)).toContainEqual(noArm);
   });
 
-  it("still plays a match whose arms are `|` arms, a comment before them", () => {
-    const { program } = compileScript(
-      'store k = "b"\nscene start\n  match (k)\n  // the key\n  | a = Ay.\n  | b = Bee.\n  end\nend\n',
-    );
+  it("still plays a match whose arms are `|` arms, a comment before them", (context) => {
+    const source = 'store k = "b"\nscene start\n  match (k)\n  // the key\n  | a = Ay.\n  | b = Bee.\n  end\nend\n';
+    const { program } = compileScript(source);
     expect(errorsOf(program)).toEqual([]);
-    expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((b) => b.text)).toEqual([
+    expect(storyBeats(recordedScript(source, context)).beats.map((b) => b.text)).toEqual([
       "Bee.\n",
     ]);
   });

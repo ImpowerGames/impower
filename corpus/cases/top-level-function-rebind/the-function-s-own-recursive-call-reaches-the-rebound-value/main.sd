@@ -1,0 +1,11 @@
+function f(n)
+  if n <= 0 then
+    return 0
+  end
+  return n + f(n - 1)
+end
+scene start
+  & local old = f
+  & f = function(n) return 100 + old(n) end
+  f is {f(3)}.
+end

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { testCompiler } from "../engineUnderTest";
+import { recordedScript } from "../program/programHarness";
 
 const URI = "file:///main.sd";
 
@@ -64,69 +66,64 @@ describe("scene and branch as names inside a define", () => {
     expect(settings?.x).toBe(1);
   });
 
-  it("a define directly followed by a scene declaration still ends there", () => {
-    const program = compile(
-      [
-        "",
-        "define settings with",
-        "  t = { x = 1 }",
-        "scene start",
-        ":",
-        "  Hello.",
-        "end",
-        "",
-      ].join("\n"),
-    );
+  it("a define directly followed by a scene declaration still ends there", (context) => {
+    const source = [
+      "",
+      "define settings with",
+      "  t = { x = 1 }",
+      "scene start",
+      ":",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const program = compile(source);
     expect(program.context?.["settings"]?.["$default"]?.t).toEqual({ x: 1 });
-    expect(run(program).output).toContain("Hello.");
+    expect(run(source, context).output).toContain("Hello.");
   });
 });
 
 describe("scene and branch as names inside a function", () => {
-  it("a parameter and a local with those names stay in the function body", () => {
-    const program = compile(
-      [
-        "",
-        "function echo(scene)",
-        "  local branch = scene",
-        "  return branch",
-        "end",
-        "scene start",
-        ":",
-        '  Got {echo("ok")}.',
-        "end",
-        "",
-      ].join("\n"),
-    );
-    const { output, errors } = run(program);
+  it("a parameter and a local with those names stay in the function body", (context) => {
+    const source = [
+      "",
+      "function echo(scene)",
+      "  local branch = scene",
+      "  return branch",
+      "end",
+      "scene start",
+      ":",
+      '  Got {echo("ok")}.',
+      "end",
+      "",
+    ].join("\n");
+    const { output, errors } = run(source, context);
     expect(errors).toEqual([]);
     expect(output).toContain("Got ok.");
   });
 
-  it("assignments to a parameter named scene or branch stay in the function body", () => {
-    const program = compile(
-      [
-        "",
-        "function pick(scene, branch)",
-        '  scene = "left"',
-        "  branch += 1",
-        "  return scene .. branch",
-        "end",
-        "scene start",
-        ":",
-        '  Got {pick("x", 1)}.',
-        "end",
-        "",
-      ].join("\n"),
-    );
-    const { output, errors } = run(program);
+  it("assignments to a parameter named scene or branch stay in the function body", (context) => {
+    const source = [
+      "",
+      "function pick(scene, branch)",
+      '  scene = "left"',
+      "  branch += 1",
+      "  return scene .. branch",
+      "end",
+      "scene start",
+      ":",
+      '  Got {pick("x", 1)}.',
+      "end",
+      "",
+    ].join("\n");
+    const { output, errors } = run(source, context);
     expect(errors).toEqual([]);
     expect(output).toContain("Got left2.");
   });
 });
 
-function run(program: any) {
-  const story = testStory(program.chunks);
+function run(source: string, context: RecordingContext) {
+  const story = recordedScript(source, context);
   const errors: string[] = [];
   story.onError = (message: string) => {
     errors.push(message);

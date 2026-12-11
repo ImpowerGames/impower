@@ -1,0 +1,10 @@
+function f()
+  if true then
+  end
+  .a   
+  return 55
+end
+
+scene start
+  Value {f()}.
+end

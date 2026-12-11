@@ -134,6 +134,14 @@ describe("unknown selector state", () => {
     ["@lang", "lang", "needs its arguments in parentheses right after it"],
     ["@direction", "direction", "needs its arguments in parentheses right after it"],
     ["@screen-size", "screen-size", "needs its arguments in parentheses right after it"],
+    ["@screen_size()", "screen_size", "needs an argument between its parentheses"],
+    ["@screen-size()", "screen-size", "needs an argument between its parentheses"],
+    ["@container_size( )", "container_size", "needs an argument between its parentheses"],
+    ["@container-size()", "container-size", "needs an argument between its parentheses"],
+    ["@nth_child()", "nth_child", "needs an argument between its parentheses"],
+    ["@has()", "has", "needs an argument between its parentheses"],
+    ["@lang()", "lang", "needs an argument between its parentheses"],
+    ["@direction()", "direction", "needs an argument between its parentheses"],
     ["@hover(x)", "hover", "takes no arguments"],
     ["@hovered(x)", "hovered", "takes no arguments"],
   ])("warns that %s is written with the wrong arguments", (selector, name, problem) => {
@@ -141,6 +149,12 @@ describe("unknown selector state", () => {
       expect.stringMatching(
         new RegExp(`^2:2-${3 + name.length} 2 \`@${name}\` ${problem}, so this block never applies\\n> `),
       ),
+    ]);
+  });
+
+  test("asks for the argument between the parentheses of a required state left empty", () => {
+    expect(diagnose(style("@screen_size()")).filter((d) => d.includes("`@screen_size`"))).toEqual([
+      "2:2-14 2 `@screen_size` needs an argument between its parentheses, so this block never applies\n> e.g. `@screen_size(…)`, with the argument between the parentheses",
     ]);
   });
 

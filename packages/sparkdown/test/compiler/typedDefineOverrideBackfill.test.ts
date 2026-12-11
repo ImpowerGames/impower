@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { errorsOf, programCompiler } from "../program/programHarness";
+import { errorsOf, programCompiler, recordedScript } from "../program/programHarness";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -10,9 +10,17 @@ function compileWith(text: string, seedBuiltinsIntoStory: boolean): SparkProgram
     .program;
 }
 
-function play(program: SparkProgram): { output: string; errors: string[] } {
+interface PlayedStory {
+  onError: ((message: string, type: number) => void) | null;
+  ContinueMaximally(): string;
+}
+
+function play(
+  program: SparkProgram,
+  makeStory: () => PlayedStory = () => new ProgramStory(program.chunks!),
+): { output: string; errors: string[] } {
   expect(program.chunks, JSON.stringify(errorsOf(program))).toBeDefined();
-  const story = new ProgramStory(program.chunks!);
+  const story = makeStory();
   const errors: string[] = [];
   story.onError = (message: string) => errors.push(message);
   return { output: story.ContinueMaximally(), errors };
@@ -86,9 +94,8 @@ end
     expect(play(program)).toEqual({ output: "[1] [640]\n", errors: [] });
   });
 
-  test("the unseeded compile of a restated nested table plays the authored key", () => {
-    const program = compileWith(
-      `define ui as config with
+  test("the unseeded compile of a restated nested table plays the authored key", (context) => {
+    const source = `define ui as config with
   breakpoints = { xs = 1 }
 end
 
@@ -97,10 +104,9 @@ scene start
   fin
 
 end
-`,
-      false,
-    );
+`;
+    const program = compileWith(source, false);
     expect(errorsOf(program)).toEqual([]);
-    expect(play(program)).toEqual({ output: "[1]\n", errors: [] });
+    expect(play(program, () => recordedScript(source, context))).toEqual({ output: "[1]\n", errors: [] });
   });
 });
