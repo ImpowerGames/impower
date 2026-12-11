@@ -88,6 +88,18 @@ A snapshot is named the same way, because its id belongs to one VM. The record o
 
 A `form:` key is the VM's saved form of a count, so a case names it too: a `savedKey` step keeps the key the VM returned under its `as`, its record says whether there was one, and a later change or `placeSavedKey` step names the key by that name, which an earlier `savedKey` step whose record is `"found": true` gave. A change names a key either as `key`, the key's text, or as `form`, such a name. No two `savedKey` steps of a case take the same `as`, even when the first found no key.
 
+Tables and functions are named the same way, because their ids belong to one VM. A `variables` or `callTracked` step names, under its `as`, each table and function its record holds that no earlier record named: the first such is `<as>-1`, the next `<as>-2`, and so on, in the order the record lists them. A table or function an earlier record named keeps that name. A record writes a table as `{ "kind": "table", "table": <name> }` and a function as `{ "kind": "function", "function": <name> }`, and a `callTracked` step passes either back by the same form. No two `variables` and `callTracked` steps of a case take the same `as`. A set of tables (the `tables` of a write summary, of a tracked call's `reads` and of a changed set) lists the names earlier records gave, sorted, and counts the tables no record named in `otherTables`.
+
+A digest belongs to one VM too, and a case compares digests only with each other. The record of a `snapshotDigest` step holds `digest`: `null` for a stale snapshot, the name an earlier record gave an equal digest, or else the step's `as`. So two records hold the same name exactly when the VM gave the two snapshots equal digests. No two `snapshotDigest` steps of a case take the same `as`.
+
+A changed set is kept by the runner: a `takeChanges` step keeps the set the VM returned under its `as`, and a `restoreChanges` step hands that same set back, so tables no record named are restored as well. No two `takeChanges` steps of a case take the same `as`.
+
+A thread is named by its place in the list the latest `threads` step returned, counted from 0, because a thread's id belongs to one VM. A `frames` step and a frame scope name a thread so, and a case plays a `threads` step before either. A place past the end of that list names no thread.
+
+### Addresses in steps
+
+A step names an address as a position, which can be the position of several instructions. A breakpoint stands for the first of them: the lowest address that the positions file of the program gives that position. A verdict's `site` and `choice` stand for the address an earlier record of the case wrote as that position in a decision field, the latest one to do so: the `site` of a menu, a `decision` stop or a condition, a choice's `address`, an entry of a `decision` stop's `raised`, or the `site` of a decision cursor. A search learns its sites from what the VM returns, and a case does too, so a verdict names only a position some earlier record gave such an address. A menu site written `start` stands for `TOP_LEVEL_START`.
+
 ## Steps
 
 A step is one object. `op` is the name of the operation as the surface's specification spells it, and the other fields are the operation's arguments by name. The first step of every case is `createVm`, and no later step is.
@@ -99,7 +111,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `reseed` | `seed`, a whole number | `reseed(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, or `{ "kind": "flow", "name": ..., "args": [...] }` with `args` optional; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
-| `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history` and `tunnelAtBase` | `run(options)` |
+| `run` | `options`, optional: any of `steps`, `callbackSteps`, `callDepth`, `history`, `tunnelAtBase`, `recordExecuted`, `recordBeatAddresses`, `breakpoints` (a list of positions), `watches`, `decisions` and `stopAtBeats` | `run(options)`, with each breakpoint's address |
 | `choose` | `index` | `choose(index)` |
 | `call` | `name`, and `args`, a list of [values](#values) | `call(name, args)` |
 | `standing` | none | `standing()` |
@@ -117,6 +129,20 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `loadSaveValues` | `save`, as `loadSave` | `loadSaveValues(save)` with that save's text |
 | `savedKey` | `key`, a `place:` key, and `as`, the name the `form:` key takes | `savedKey(key)` |
 | `placeSavedKey` | `form`, the name of a `form:` key | `placeSavedKey(form)` with that key |
+| `setWatches` | `watches`, a list of `scope` (a frame's scope label, or `null` for a global) and `name` | `setWatches(watches)` |
+| `threads` | none | `threads()` |
+| `frames` | `thread`, a thread's place | `frames(thread)` with that thread's id |
+| `variables` | `scope`: `{ "kind": "globals" }` or `{ "kind": "frame", "thread": ..., "frame": ... }`, the thread by its place; and `as`, the stem of the names the tables and functions it lists take | `variables(scope)` |
+| `setVariable` | `scope`, as `variables`; `name`; and `value`, a literal | `setVariable(scope, name, value)` |
+| `setDecisions`, `extendDecisions` | `verdicts`, a list of `{ "kind": "condition", "site": ..., "value": ... }` and `{ "kind": "choice", "site": ..., "choice": ... }`, each address a position | `setDecisions(verdicts)` or `extendDecisions(verdicts)` with each verdict's addresses |
+| `decisionCursors` | none | `decisionCursors()` |
+| `snapshotDigest` | `snapshot`, a snapshot's name, and `as`, the name the digest takes | `snapshotDigest(snapshot)` |
+| `trackWrites` | `tracking`, `"on"` or `"off"` | `trackWrites(tracking)` |
+| `takeWriteSummary` | none | `takeWriteSummary()` |
+| `trackChanges` | `tracking` | `trackChanges(tracking)` |
+| `callTracked` | `name`; `args`, a list of `{ "kind": "value", "value": ... }` with a [value](#values), or a table or function by its name; and `as`, as `variables` | `callTracked(name, args)` |
+| `takeChanges` | `as`, the name the set takes | `takeChanges()` |
+| `restoreChanges` | `changes`, the name of a set an earlier `takeChanges` step took | `restoreChanges(changes)` with that set |
 
 The `args` of a `start` step are literals, as the surface's `Literal`: nil, a boolean, a number, a string, or a table written `{ "entries": [...] }`, each entry `{ "value": ... }` or `{ "key": ..., "value": ... }` with a key that is not nil, and `"partial": true` beside the entries of a table the VM marked partial, one it left an entry out of because that entry has no literal form. Their numbers are written as [values](#values) write them.
 
@@ -150,7 +176,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `reset` | `diagnostics`, a list of declaration diagnostics | |
 | `reseed` | `ok` | |
 | `start` | `ok`; for a start with a preset, on success `diagnostics`, a list of declaration diagnostics, and `skipped`, a list of skipped values | for a start with no preset, `diagnostics` and `skipped`, which are empty |
-| `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses`, which are empty for a run that asks for none of them |
+| `run` | `stop`, `standing`, `diagnostics`, `conditions`, `draws` and `ambientReads`; `breaks`, a list of breaks, when the step sets `breakpoints` or `"watches": "check"`; `executed`, a list of positions, when it sets `"recordExecuted": true`; and `beatAddresses`, a list of positions, when it sets `"recordBeatAddresses": true` | `steps`, a count of instructions, which belongs to one build of the compiler; `breaks`, `executed` and `beatAddresses` when the step does not ask for them, since they are empty then |
 | `choose` | `ok` | |
 | `call` | `ok`; on success `values`, a list of values, with `diagnostics`, `conditions`, `draws` and `ambientReads`; a `raised` failure holds those four as well | |
 | `standing` | `status`, `untouched`, `at`, `previous`, `restsAfter` and `callDepth` | |
@@ -167,6 +193,16 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `loadSaveValues` | `ok` | |
 | `savedKey` | `found`, whether the VM returned a key | the key, which the runner keeps under the step's name |
 | `placeSavedKey` | `key`, a `place:` key or `null` | |
+| `setWatches`, `setDecisions`, `extendDecisions`, `trackWrites`, `trackChanges`, `restoreChanges` | nothing beside `op` | |
+| `threads` | `threads`, a list with `current` for each thread | each thread's `id` |
+| `frames` | `frames`, a list of frames, or `null` | |
+| `variables` | `variables`, a list of variables, or `null` | |
+| `setVariable` | `ok` | |
+| `decisionCursors` | `taken`; `conditions` and `choices`, each a list of site cursors sorted by `site` in UTF-16 code units and then by `taken` | |
+| `snapshotDigest` | `digest`, a digest's name or `null` | the digest |
+| `takeWriteSummary` | a set of reads; `captures`; `visits`, each counter as the save-value key that names it, `visits:<name>` for a scene, branch or label and the `place:` key for an option or an alternator; `calls`; and `random` | each counter's number, which belongs to one build of the compiler |
+| `callTracked` | `ok`; on success `values`, a list of value references, and `reads`, a set of reads, with `diagnostics`, `conditions`, `draws` and `ambientReads`; a `raised` failure holds `reads` and those four as well | |
+| `takeChanges` | a set of reads | |
 
 A save is compared by what it loads and never by its text: a case writes a save, loads it and goes on, and the records after the load are the comparison.
 
@@ -185,6 +221,12 @@ A save is compared by what it loads and never by its text: a case writes a save,
 | save value | `key` and `value` (a literal). The surface gives a save's values as a set, so a record lists them once each, sorted by key in UTF-16 code units, and a reader refuses a record listing them otherwise |
 | saved frame | `flow` (a name or `null`), `address` (a position or `null`), `scopes` (a list of scopes, each a list of locals, each `name` and, where it has one, `value`, a literal), `scopeFlows` (a list of names) and `links` (a list of `name`, `frame` and `scope`) |
 | skipped value | `key`, or `form` for a change that named a `form:` key, and `reason` |
+| break | `{ "kind": "address", "address": <position> }` for a breakpoint, or `{ "kind": "write", "watch": <place in the watch list> }` |
+| frame | `kind` (`"tunnel"`, `"function"` or `"call"`), `name`, `scope` and `address` (a position or `null`) |
+| variable | `name` and `value`, a value reference |
+| value reference | `{ "kind": "value", "value": <value> }`, or a table or function by its [name](#running-a-case) |
+| site cursor | `site` (a position) and `taken` |
+| set of reads | `globals` (names, sorted in UTF-16 code units), `tables` (names, sorted) and `otherTables` |
 
 The `stop` of a `run` record has `kind` and the fields of that kind:
 
@@ -192,10 +234,12 @@ The `stop` of a `run` record has `kind` and the fields of that kind:
 | --- | --- |
 | `beat` | `beat` |
 | `choices` | `site`, `caption` and `choices`, the fields of a menu |
+| `chose` | the fields of a menu, and `index`, the choice the verdict took |
 | `ended` | `ending` (`"fin"`, `"out"`, `"error"` or `null`), `last` (a beat or `null`), `address` (a position or `null`) and `tunnelReturn` |
-| `stepLimit`, `depthLimit` | none |
+| `stepLimit`, `depthLimit`, `breakpoint` | none |
+| `decision` | `site` (a position), `on` (`"jump"` or `"choice"`), `value` (a boolean or `null`) and `raised` (a list of positions) |
 
-Every list in a record is in the order the operation returned it, and is compared in that order.
+Every list in a record is in the order the operation returned it, and is compared in that order, apart from the lists of the sets the surface gives in no fixed order, which a record sorts as the tables above say: save values, decision cursors and the parts of a set of reads.
 
 ## Positions
 

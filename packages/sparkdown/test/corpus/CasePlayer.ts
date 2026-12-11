@@ -2,23 +2,38 @@ import type { ProgramAddress } from "../../src/compiler/types/ProgramAddress";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { createStoryVm, type StoryVm } from "../../src/program/storyVm/StoryVm";
 import type {
+  Argument,
   Beat,
+  Break,
   CallRecord,
   Choice,
   DeclarationDiagnostic,
+  Deps,
   Diagnostic,
   Host,
   Menu,
+  RunOptions,
   SavedFrame,
   SaveValue,
+  SiteCursor,
   SkippedValue,
   SnapshotId,
   Standing,
   StartTarget,
   Stop,
+  ValueRef,
+  VariableScope,
+  Verdict,
 } from "../../src/vm";
 import type {
+  ArgumentStep,
   BeatRecord,
+  BreakRecord,
+  DepsRecord,
+  SiteCursorRecord,
+  ValueRefRecord,
+  VariableScopeStep,
+  VerdictStep,
   CallRecordFields,
   ChoiceRecord,
   DeclarationDiagnosticRecord,
@@ -38,6 +53,9 @@ import type {
   StopRecord,
 } from "./caseFormat";
 import { fromPlain, fromPlainLiteral, toPlain, toPlainLiteral } from "./plainValues";
+import { visitKeysOf } from "./programAddresses";
+
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export interface UpdateFacts {
   readonly initializersChanged: boolean;
@@ -46,6 +64,7 @@ export interface UpdateFacts {
 export interface CaseSource {
   readonly loaded: ProgramRoot;
   positionOf(address: ProgramAddress): Position;
+  firstAddressAt(position: Position): ProgramAddress | undefined;
   update(step: number, edit: string): UpdateFacts;
 }
 
@@ -67,6 +86,14 @@ export class CasePlayer {
   protected readonly _formNames = new Set<string>();
   protected readonly _snapshotStepNames = new Set<string>();
   protected readonly _forms = new Map<string, string>();
+  protected readonly _decisions = new Map<Position, ProgramAddress>();
+  protected _threads: number[] | null = null;
+  protected readonly _refStems = new Set<string>();
+  protected readonly _refNames = new Map<string, string>();
+  protected readonly _refs = new Map<string, { readonly kind: "table" | "function"; readonly id: number }>();
+  protected readonly _digestStepNames = new Set<string>();
+  protected readonly _digests = new Map<string, string>();
+  protected readonly _changes = new Map<string, Deps>();
 
   constructor(
     protected readonly _program: CaseSource,
@@ -128,8 +155,247 @@ export class CasePlayer {
         return this.savedKey(step);
       case "placeSavedKey":
         return { op: "placeSavedKey", key: this.vm.placeSavedKey(this.formNamed(step.form)) };
+      case "setWatches":
+        this.vm.setWatches(step.watches.map(({ scope, name }) => ({ scope, name })));
+        return { op: "setWatches" };
+      case "threads":
+        return this.threads();
+      case "frames":
+        return this.frames(step);
+      case "variables":
+        return this.variables(step);
+      case "setVariable":
+        return this.setVariable(step);
+      case "setDecisions":
+        this.vm.setDecisions(step.verdicts.map(this.verdict));
+        return { op: "setDecisions" };
+      case "extendDecisions":
+        this.vm.extendDecisions(step.verdicts.map(this.verdict));
+        return { op: "extendDecisions" };
+      case "decisionCursors":
+        return this.decisionCursors();
+      case "snapshotDigest":
+        return this.snapshotDigest(step);
+      case "trackWrites":
+        this.vm.trackWrites(step.tracking);
+        return { op: "trackWrites" };
+      case "takeWriteSummary":
+        return this.takeWriteSummary();
+      case "trackChanges":
+        this.vm.trackChanges(step.tracking);
+        return { op: "trackChanges" };
+      case "callTracked":
+        return this.callTracked(step);
+      case "takeChanges":
+        return this.takeChanges(step);
+      case "restoreChanges":
+        this.vm.restoreChanges(this.changesNamed(step.changes));
+        return { op: "restoreChanges" };
     }
   }
+
+  protected threads(): RecordOf<"threads"> {
+    const threads = this.vm.threads();
+    this._threads = threads.map(({ id }) => id);
+    return { op: "threads", threads: threads.map(({ current }) => ({ current })) };
+  }
+
+  protected threadAt(index: number): number {
+    if (this._threads === null) {
+      throw new Error("A step names a thread by its place in the threads an earlier threads step listed, and no threads step came before it.");
+    }
+    return this._threads[index] ?? -1;
+  }
+
+  protected frames(step: StepOf<"frames">): RecordOf<"frames"> {
+    const frames = this.vm.frames(this.threadAt(step.thread));
+    return {
+      op: "frames",
+      frames:
+        frames &&
+        frames.map(({ kind, name, scope, address }) => ({ kind, name, scope, address: this.placed(address) })),
+    };
+  }
+
+  protected scopeOf(scope: VariableScopeStep): VariableScope {
+    return scope.kind === "globals"
+      ? scope
+      : { kind: "frame", thread: this.threadAt(scope.thread), frame: scope.frame };
+  }
+
+  protected variables(step: StepOf<"variables">): RecordOf<"variables"> {
+    const name = this.refNamer(step.as);
+    const variables = this.vm.variables(this.scopeOf(step.scope));
+    return {
+      op: "variables",
+      variables: variables && variables.map((variable) => ({ name: variable.name, value: name(variable.value) })),
+    };
+  }
+
+  protected setVariable(step: StepOf<"setVariable">): RecordOf<"setVariable"> {
+    const set = this.vm.setVariable(this.scopeOf(step.scope), step.name, fromPlainLiteral(step.value));
+    return set.ok ? { op: "setVariable", ok: true } : { op: "setVariable", ok: false, failure: set.failure };
+  }
+
+  protected readonly verdict = (verdict: VerdictStep): Verdict =>
+    verdict.kind === "condition"
+      ? { kind: "condition", site: this.decisionAt(verdict.site), value: verdict.value }
+      : { kind: "choice", site: this.decisionAt(verdict.site), choice: this.decisionAt(verdict.choice) };
+
+  protected decisionAt(position: Position): ProgramAddress {
+    const address = this._decisions.get(position);
+    if (address === undefined) {
+      throw new Error(`A verdict names ${position}, and no earlier record gave that position to a decision site, a menu's site or a choice.`);
+    }
+    return address;
+  }
+
+  protected readonly decision = (address: ProgramAddress): Position => {
+    const position = this.position(address);
+    this._decisions.set(position, address);
+    return position;
+  };
+
+  protected decisionCursors(): RecordOf<"decisionCursors"> {
+    const { taken, conditions, choices } = this.vm.decisionCursors();
+    const cursors = (sites: readonly SiteCursor[]): SiteCursorRecord[] =>
+      sites
+        .map(({ site, taken: count }) => ({ site: this.decision(site), taken: count }))
+        .sort((a, b) => compareText(a.site, b.site) || a.taken - b.taken);
+    return { op: "decisionCursors", taken, conditions: cursors(conditions), choices: cursors(choices) };
+  }
+
+  protected snapshotDigest(step: StepOf<"snapshotDigest">): RecordOf<"snapshotDigest"> {
+    if (this._digestStepNames.has(step.as)) {
+      throw new Error(`Two snapshotDigest steps of the case name their digests ${step.as}.`);
+    }
+    this._digestStepNames.add(step.as);
+    const digest = this.vm.snapshotDigest(this.snapshotNamed(step.snapshot));
+    if (digest === null) {
+      return { op: "snapshotDigest", digest: null };
+    }
+    const known = this._digests.get(digest);
+    if (known !== undefined) {
+      return { op: "snapshotDigest", digest: known };
+    }
+    if ([...this._digests.values()].includes(step.as)) {
+      throw new Error(`Two digests of the case take the name ${step.as}.`);
+    }
+    this._digests.set(digest, step.as);
+    return { op: "snapshotDigest", digest: step.as };
+  }
+
+  protected takeWriteSummary(): RecordOf<"takeWriteSummary"> {
+    const summary = this.vm.takeWriteSummary();
+    const keys = visitKeysOf(this._program.loaded);
+    return {
+      op: "takeWriteSummary",
+      ...this.deps({ globals: summary.globals, tables: summary.tables }),
+      captures: summary.captures,
+      visits: summary.visits.map((count) => {
+        const key = keys.get(count);
+        if (key === undefined) {
+          throw new Error(`The VM counted a visit to counter ${count}, which no save-value key of the program names.`);
+        }
+        return key;
+      }),
+      calls: summary.calls,
+      random: summary.random,
+    };
+  }
+
+  protected callTracked(step: StepOf<"callTracked">): RecordOf<"callTracked"> {
+    const name = this.refNamer(step.as);
+    const called = this.vm.callTracked(step.name, step.args.map(this.argument));
+    if (called.ok) {
+      return {
+        op: "callTracked",
+        ok: true,
+        values: called.values.map(name),
+        reads: this.deps(called.reads),
+        ...this.callFields(called),
+      };
+    }
+    const failure = called.failure;
+    return {
+      op: "callTracked",
+      ok: false,
+      failure:
+        failure.kind === "raised"
+          ? { kind: "raised", reads: this.deps(failure.reads), ...this.callFields(failure) }
+          : failure,
+    };
+  }
+
+  protected takeChanges(step: StepOf<"takeChanges">): RecordOf<"takeChanges"> {
+    if (this._changes.has(step.as)) {
+      throw new Error(`Two takeChanges steps of the case name their sets ${step.as}.`);
+    }
+    const changes = this.vm.takeChanges();
+    this._changes.set(step.as, changes);
+    return { op: "takeChanges", ...this.deps(changes) };
+  }
+
+  protected changesNamed(name: string): Deps {
+    const changes = this._changes.get(name);
+    if (changes === undefined) {
+      throw new Error(`No earlier takeChanges step of the case named a set ${name}.`);
+    }
+    return changes;
+  }
+
+  protected deps(deps: Deps): DepsRecord {
+    const named = deps.tables.flatMap((table) => {
+      const name = this._refNames.get(`table ${table}`);
+      return name === undefined ? [] : [name];
+    });
+    return {
+      globals: [...deps.globals].sort(compareText),
+      tables: named.sort(compareText),
+      otherTables: deps.tables.length - named.length,
+    };
+  }
+
+  protected refNamer(stem: string): (ref: ValueRef) => ValueRefRecord {
+    if (this._refStems.has(stem)) {
+      throw new Error(`Two variables or callTracked steps of the case name their tables and functions ${stem}.`);
+    }
+    this._refStems.add(stem);
+    let count = 0;
+    const nameOf = (kind: "table" | "function", id: number): string => {
+      const key = `${kind} ${id}`;
+      const known = this._refNames.get(key);
+      if (known !== undefined) {
+        return known;
+      }
+      count += 1;
+      const name = `${stem}-${count}`;
+      if (this._refs.has(name)) {
+        throw new Error(`Two tables or functions of the case take the name ${name}.`);
+      }
+      this._refNames.set(key, name);
+      this._refs.set(name, { kind, id });
+      return name;
+    };
+    return (ref) =>
+      ref.kind === "value"
+        ? { kind: "value", value: toPlain(ref.value) }
+        : ref.kind === "table"
+          ? { kind: "table", table: nameOf("table", ref.table) }
+          : { kind: "function", function: nameOf("function", ref.function) };
+  }
+
+  protected readonly argument = (argument: ArgumentStep): Argument => {
+    if (argument.kind === "value") {
+      return { kind: "value", value: fromPlain(argument.value) };
+    }
+    const name = argument.kind === "table" ? argument.table : argument.function;
+    const ref = this._refs.get(name);
+    if (ref === undefined || ref.kind !== argument.kind) {
+      throw new Error(`An argument names the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
+    }
+    return ref.kind === "table" ? { kind: "table", table: ref.id } : { kind: "function", function: ref.id };
+  };
 
   saveNamed(name: string): string {
     const save = this._saves.get(name) ?? this._stored.get(name);
@@ -331,14 +597,31 @@ export class CasePlayer {
   }
 
   protected run(step: StepOf<"run">): RecordOf<"run"> {
-    const result = this.vm.run(step.options);
+    const options = step.options;
+    const { breakpoints, ...rest } = options ?? {};
+    const runOptions: RunOptions = breakpoints ? { ...rest, breakpoints: breakpoints.map(this.breakpoint) } : rest;
+    const result = this.vm.run(runOptions);
     return {
       op: "run",
       stop: this.stop(result.stop),
       standing: this.standing(result.standing),
       ...this.callFields(result),
+      ...(breakpoints !== undefined || options?.watches === "check" ? { breaks: result.breaks.map(this.break) } : {}),
+      ...(options?.recordExecuted ? { executed: result.executed.map(this.position) } : {}),
+      ...(options?.recordBeatAddresses ? { beatAddresses: result.beatAddresses.map(this.position) } : {}),
     };
   }
+
+  protected readonly breakpoint = (position: Position): ProgramAddress => {
+    const address = this._program.firstAddressAt(position);
+    if (address === undefined) {
+      throw new Error(`A breakpoint names ${position}, and no instruction of the program has that position.`);
+    }
+    return address;
+  };
+
+  protected readonly break = (hit: Break): BreakRecord =>
+    hit.kind === "address" ? { kind: "address", address: this.position(hit.address) } : hit;
 
   protected choose(step: StepOf<"choose">): RecordOf<"choose"> {
     const chosen = this.vm.choose(step.index);
@@ -428,7 +711,7 @@ export class CasePlayer {
   protected callFields(record: CallRecord): CallRecordFields {
     return {
       diagnostics: record.diagnostics.map(this.diagnostic),
-      conditions: record.conditions.map(({ site, value }) => ({ site: this.position(site), value })),
+      conditions: record.conditions.map(({ site, value }) => ({ site: this.decision(site), value })),
       draws: record.draws,
       ambientReads: record.ambientReads,
     };
@@ -447,12 +730,12 @@ export class CasePlayer {
 
   protected menu(menu: Menu): MenuRecord {
     return {
-      site: this.position(menu.site),
+      site: this.decision(menu.site),
       caption: menu.caption && beatRecordOf(menu.caption),
       choices: menu.choices.map(
         (choice: Choice): ChoiceRecord => ({
           index: choice.index,
-          address: this.position(choice.address),
+          address: this.decision(choice.address),
           text: choice.text,
           styledText: choice.styledText,
           tags: [...choice.tags],
@@ -475,9 +758,20 @@ export class CasePlayer {
           address: this.placed(stop.address),
           tunnelReturn: stop.tunnelReturn,
         };
+      case "chose":
+        return { kind: "chose", ...this.menu(stop), index: stop.index };
       case "stepLimit":
       case "depthLimit":
+      case "breakpoint":
         return { kind: stop.kind };
+      case "decision":
+        return {
+          kind: "decision",
+          site: this.decision(stop.site),
+          on: stop.on,
+          value: stop.value,
+          raised: stop.raised.map(this.decision),
+        };
       default:
         throw new Error(`The corpus format has no record for a ${stop.kind} stop.`);
     }

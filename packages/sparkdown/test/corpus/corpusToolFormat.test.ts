@@ -1,0 +1,192 @@
+import { describe, expect, test } from "vitest";
+import { parseCase } from "./caseFiles";
+import type { Files } from "./caseFormat";
+import { checkedRecord, checkedSteps } from "./caseSchema";
+import { CasePlayer } from "./CasePlayer";
+import { CaseProgram } from "./CaseProgram";
+
+const REF = { area: "debugger", name: "a-case" };
+
+const CREATED = { op: "createVm", ok: true, diagnostics: [] };
+
+const STANDING = { status: "paused", untouched: false, at: null, previous: null, restsAfter: null, callDepth: 1 };
+
+const RUN_FIELDS = { standing: STANDING, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 };
+
+const DECISION = {
+  op: "run",
+  stop: { kind: "decision", site: "main.sd:2:3", on: "jump", value: true, raised: [] },
+  ...RUN_FIELDS,
+};
+
+const NO_READS = { globals: [], tables: [], otherTables: 0 };
+
+const filesOf = (steps: object[], records: object[]): Files =>
+  new Map([
+    ["main.sd", "scene start\nend\n"],
+    ["case.json", '{ "area": "debugger", "layer": "story" }\n'],
+    ["steps.json", `${JSON.stringify(steps)}\n`],
+    ["expected.jsonl", records.map((record) => `${JSON.stringify(record)}\n`).join("")],
+  ]);
+
+describe("the schema of the debug, search, write tracking and reactive steps", () => {
+  test("accepts each of their steps and run options", () => {
+    checkedSteps(
+      [
+        { op: "createVm" },
+        { op: "setWatches", watches: [{ scope: null, name: "health" }, { scope: "outer", name: "n" }] },
+        {
+          op: "run",
+          options: {
+            breakpoints: ["main.sd:2:3"],
+            watches: "check",
+            decisions: "pause",
+            stopAtBeats: false,
+            recordExecuted: true,
+            recordBeatAddresses: true,
+          },
+        },
+        { op: "threads" },
+        { op: "frames", thread: 0 },
+        { op: "variables", scope: { kind: "globals" }, as: "globals" },
+        { op: "variables", scope: { kind: "frame", thread: 0, frame: 1 }, as: "locals" },
+        { op: "setVariable", scope: { kind: "frame", thread: 0, frame: 1 }, name: "n", value: { entries: [] } },
+        { op: "setDecisions", verdicts: [{ kind: "condition", site: "main.sd:2:3", value: false }] },
+        { op: "extendDecisions", verdicts: [{ kind: "choice", site: "start", choice: "main.sd:3:5" }] },
+        { op: "decisionCursors" },
+        { op: "snapshotDigest", snapshot: "top", as: "top" },
+        { op: "trackWrites", tracking: "on" },
+        { op: "takeWriteSummary" },
+        { op: "trackChanges", tracking: "off" },
+        { op: "callTracked", name: "f", args: [{ kind: "value", value: 1 }, { kind: "table", table: "globals-1" }], as: "f" },
+        { op: "takeChanges", as: "c" },
+        { op: "restoreChanges", changes: "c" },
+      ],
+      "steps",
+    );
+  });
+
+  test("refuses a breakpoint that is not a position, a verdict of a kind the format does not have and a tracking that is neither on nor off", () => {
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "run", options: { breakpoints: [12] } }], "steps")).toThrow(/is not the steps/);
+    expect(() =>
+      checkedSteps([{ op: "createVm" }, { op: "setDecisions", verdicts: [{ kind: "jump", site: "main.sd:2:3", value: true }] }], "steps"),
+    ).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "trackWrites", tracking: "paused" }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "frames" }], "steps")).toThrow(/is not the steps/);
+  });
+
+  test("accepts each of their records, and refuses a thread's id or a digest's value", () => {
+    for (const record of [
+      DECISION,
+      { op: "run", stop: { kind: "breakpoint" }, ...RUN_FIELDS, breaks: [{ kind: "address", address: "main.sd:2:3" }, { kind: "write", watch: 0 }] },
+      { op: "run", stop: { kind: "chose", site: "start", caption: null, choices: [], index: 0 }, ...RUN_FIELDS, executed: ["main.sd:2:3"], beatAddresses: [] },
+      { op: "setWatches" },
+      { op: "threads", threads: [{ current: true }] },
+      { op: "frames", frames: [{ kind: "function", name: "hurt", scope: "hurt", address: "main.sd:2:3" }] },
+      { op: "frames", frames: null },
+      { op: "variables", variables: [{ name: "n", value: { kind: "value", value: { $number: "nan" } } }, { name: "t", value: { kind: "table", table: "v-1" } }] },
+      { op: "setVariable", ok: false, failure: { kind: "boundElsewhere" } },
+      { op: "decisionCursors", taken: 1, conditions: [{ site: "main.sd:2:3", taken: 1 }], choices: [] },
+      { op: "snapshotDigest", digest: null },
+      { op: "takeWriteSummary", ...NO_READS, captures: 0, visits: ["visits:shop"], calls: 2, random: true },
+      { op: "callTracked", ok: true, values: [{ kind: "function", function: "f-1" }], reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 },
+      { op: "callTracked", ok: false, failure: { kind: "staleArgument", index: 0 } },
+      { op: "callTracked", ok: false, failure: { kind: "raised", reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 } },
+      { op: "takeChanges", ...NO_READS },
+    ]) {
+      checkedRecord(record, "record");
+    }
+    expect(() => checkedRecord({ op: "threads", threads: [{ id: 2, current: true }] }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "snapshotDigest", digest: "8f3a:91" }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "takeChanges", globals: [], tables: [7], otherTables: 0 }, "record")).toThrow(/is not an expected record/);
+  });
+});
+
+describe("reading a case with debug, search and reactive steps", () => {
+  test("refuses a verdict at a position no earlier record gave a decision site", () => {
+    const verdict = { op: "extendDecisions", verdicts: [{ kind: "condition", site: "main.sd:2:3", value: true }] };
+    const pause = { op: "run", options: { decisions: "pause" } };
+    expect(parseCase(REF, filesOf([{ op: "createVm" }, pause, verdict], [CREATED, DECISION, { op: "extendDecisions" }])).steps).toHaveLength(3);
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, verdict, pause], [CREATED, { op: "extendDecisions" }, DECISION]))).toThrow(
+      "Step 2 of debugger/a-case names main.sd:2:3 in a verdict, and no earlier record gave that position to a decision site, a menu's site or a choice.",
+    );
+  });
+
+  test("refuses a thread named before a threads step listed the threads", () => {
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "frames", thread: 0 }], [CREATED, { op: "frames", frames: null }]))).toThrow(
+      "Step 2 of debugger/a-case names a thread by its place in a threads record, and no threads step came before it.",
+    );
+  });
+
+  test("refuses a table no earlier record named, as an argument and in a set", () => {
+    const named = [
+      { op: "variables", scope: { kind: "globals" }, as: "g" },
+      { op: "variables", variables: [{ name: "bag", value: { kind: "table", table: "g-1" } }] },
+    ];
+    const call = (table: string) => ({ op: "callTracked", name: "same", args: [{ kind: "table", table }], as: "same" });
+    const called = { op: "callTracked", ok: true, values: [], reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 };
+    expect(parseCase(REF, filesOf([{ op: "createVm" }, named[0]!, call("g-1")], [CREATED, named[1]!, called])).steps).toHaveLength(3);
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, named[0]!, call("g-2")], [CREATED, named[1]!, called]))).toThrow(
+      "Step 3 of debugger/a-case passes the table g-2, and no earlier record gave a table that name.",
+    );
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "takeChanges", as: "c" }], [CREATED, { op: "takeChanges", globals: [], tables: ["g-1"], otherTables: 0 }])),
+    ).toThrow("debugger/a-case/expected.jsonl line 2 lists the table g-1, and no earlier record gave a table that name.");
+    expect(() =>
+      parseCase(
+        REF,
+        filesOf(
+          [{ op: "createVm" }, { op: "variables", scope: { kind: "globals" }, as: "g" }],
+          [CREATED, { op: "variables", variables: [{ name: "bag", value: { kind: "table", table: "other-1" } }] }],
+        ),
+      ),
+    ).toThrow("debugger/a-case/expected.jsonl line 2 names a table other-1, which is neither a name step 2 gives nor one an earlier record gave a table.");
+  });
+
+  test("refuses a changed set restored before a takeChanges step took it", () => {
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, { op: "restoreChanges", changes: "c" }], [CREATED, { op: "restoreChanges" }]))).toThrow(
+      "Step 2 of debugger/a-case restores the set c, and no earlier takeChanges step took that name.",
+    );
+  });
+
+  test("refuses a digest name that is neither its step's nor an earlier record's", () => {
+    const steps = [
+      { op: "createVm" },
+      { op: "capture", kind: "keyframe", as: "top" },
+      { op: "snapshotDigest", snapshot: "top", as: "first" },
+      { op: "snapshotDigest", snapshot: "top", as: "second" },
+    ];
+    const records = (second: string) => [CREATED, { op: "capture", snapshot: "top" }, { op: "snapshotDigest", digest: "first" }, { op: "snapshotDigest", digest: second }];
+    expect(parseCase(REF, filesOf(steps, records("first"))).steps).toHaveLength(4);
+    expect(parseCase(REF, filesOf(steps, records("second"))).steps).toHaveLength(4);
+    expect(() => parseCase(REF, filesOf(steps, records("third")))).toThrow(
+      "debugger/a-case/expected.jsonl line 4 names a digest third, which is neither the name step 4 gives nor one an earlier record gave.",
+    );
+  });
+
+  test("holds a run's breaks, executed list and beat addresses exactly when its step asks for them", () => {
+    const run = (options: object) => ({ op: "run", options });
+    const record = (fields: object) => ({ op: "run", stop: { kind: "stepLimit" }, ...RUN_FIELDS, ...fields });
+    expect(parseCase(REF, filesOf([{ op: "createVm" }, run({ watches: "check" })], [CREATED, record({ breaks: [] })])).steps).toHaveLength(2);
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, run({ watches: "check" })], [CREATED, record({})]))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 lacks breaks, which a run record holds exactly when its step asks for it.",
+    );
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }, run({})], [CREATED, record({ executed: [] })]))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 holds executed, which a run record holds exactly when its step asks for it.",
+    );
+  });
+
+  test("refuses a breakpoint in a file the project does not hold", () => {
+    expect(() =>
+      parseCase(REF, filesOf([{ op: "createVm" }, { op: "run", options: { breakpoints: ["other.sd:1:1"] } }], [CREATED, { op: "run", stop: { kind: "stepLimit" }, ...RUN_FIELDS, breaks: [] }])),
+    ).toThrow("Step 2 of debugger/a-case sets a breakpoint at other.sd:1:1, and the project holds no other.sd.");
+  });
+
+  test("refuses, when played, a breakpoint at a position no instruction has", () => {
+    const player = new CasePlayer(new CaseProgram(new Map([["main.sd", "scene start\n  Hi.\nend\n"]])));
+    player.play({ op: "createVm" });
+    expect(() => player.play({ op: "run", options: { breakpoints: ["main.sd:9:1"] } })).toThrow(
+      "A breakpoint names main.sd:9:1, and no instruction of the program has that position.",
+    );
+  });
+});
