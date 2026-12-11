@@ -281,35 +281,36 @@ describe("a define written in a function", () => {
     ).toEqual(got("Before 3.", "Got 3 3."));
   });
 
-  test("has methods that keep the function's local across a save and a load", () => {
+  test("has methods that keep the function's local across a save and a load", (context) => {
     const lines = withStart(outer(["return a"]), ["First {outer(7)}.", "Second {tostring(thing.get())}."]);
-    const story = new ProgramStory(rootOf(lines));
+    rootOf(lines);
+    const text = [...lines, ""].join("\n");
+    const story = recordedScript(text, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First 7.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf(lines));
-    loaded.loadSave(save);
+    const loaded = recordedScript(text, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Second 7."));
   });
 });
 
 describe("a save holding a top-level method value", () => {
-  test("loads, and a method whose define reads a scene's local passes its parameters", () => {
+  test("loads, and a method whose define reads a scene's local passes its parameters", (context) => {
     const text = readFileSync(join(FIXTURES, "nested-define-method-value.sd"), "utf-8").trimEnd();
-    const story = new ProgramStory(rootOf([text]));
+    rootOf([text]);
+    const story = recordedScript(`${text}\n`, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf([text]));
-    loaded.loadSave(save);
+    const loaded = recordedScript(`${text}\n`, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Got 7."));
   });
 });
 
 describe("a save taken after a local function reached the scene's local", () => {
-  test("loads into a fresh game, where the function and a closure still share the local", () => {
+  test("loads into a fresh game, where the function and a closure still share the local", (context) => {
     const lines = inScene([
       "local a = 1",
       "local f = function() return a end",
@@ -320,12 +321,13 @@ describe("a save taken after a local function reached the scene's local", () => 
       "First {inc()} {f()}.",
       "Second {inc()} {f()}.",
     ]);
-    const story = new ProgramStory(rootOf(lines));
+    rootOf(lines);
+    const text = [...lines, ""].join("\n");
+    const story = recordedScript(text, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First 2 2.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf(lines));
-    loaded.loadSave(save);
+    const loaded = recordedScript(text, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Second 3 3."));
   });

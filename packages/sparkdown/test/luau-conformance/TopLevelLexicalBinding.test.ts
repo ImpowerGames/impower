@@ -729,7 +729,7 @@ describe("a top-level local beside a store of its name", () => {
 });
 
 describe("a save taken after a local function wrote a local redeclared after it", () => {
-  test("loads into a fresh game, where the function and a closure still share the local", () => {
+  test("loads into a fresh game, where the function and a closure still share the local", (context) => {
     const lines = inScene([
       "local a = 1",
       "local f = function() return a end",
@@ -741,12 +741,13 @@ describe("a save taken after a local function wrote a local redeclared after it"
       "First {inc()} {f()} {a}.",
       "Second {inc()} {f()} {a}.",
     ]);
-    const story = new ProgramStory(rootOf(lines));
+    rootOf(lines);
+    const text = [...lines, ""].join("\n");
+    const story = recordedScript(text, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First 2 2 10.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf(lines));
-    loaded.loadSave(save);
+    const loaded = recordedScript(text, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Second 3 3 10."));
   });

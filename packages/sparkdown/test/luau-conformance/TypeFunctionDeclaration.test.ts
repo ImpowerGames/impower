@@ -25,7 +25,7 @@ function annotationsOf(text: string, word: string) {
   return occurrences;
 }
 
-function run(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
+function compiled(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
   const { story, program } = recordedStory(
     new Map(files.map((f): [string, string] => [f.uri.slice("inmemory:///".length), f.text])),
     "story",
@@ -41,6 +41,11 @@ function run(files: Array<{ uri: string; text: string }>, context: RecordingCont
       else if ((d as any).severity === 2) warnings.push(message);
     }
   }
+  return { story, errors, warnings };
+}
+
+function run(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
+  const { story, errors, warnings } = compiled(files, context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("harness_record", (v: unknown) => {
     recorded.push(v);
@@ -104,7 +109,7 @@ end
   });
 
   test("the compiler does not resolve its parameters after its end", (context) => {
-    const { warnings } = run([
+    const { warnings } = compiled([
       {
         uri: "inmemory:///main.sd",
         text: `external harness_record(v)

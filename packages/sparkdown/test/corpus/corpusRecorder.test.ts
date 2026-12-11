@@ -301,12 +301,34 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Matches true.\n");
   });
 
-  test("writes a constant external into the case's source as a function that checks its argument and returns the constant", () => {
+  test("a test whose external is only told what happened", (context) => {
+    const { story } = recordedStory(
+      project(
+        "external note(value, detail)",
+        "function run()",
+        '  note(1, "a")',
+        "  note(math.huge)",
+        '  note(1, "a")',
+        "end",
+        "scene start",
+        "  & run()",
+        "  Done.",
+        "end",
+      ),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("note", () => undefined);
+    expect(story.Continue()).toBe("Done.\n");
+  });
+
+  test("writes a constant external into the case's source as a function that records each call and returns the constant", () => {
     finishRecording();
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-one-constant"));
     const source = written.project.get(MAIN_FILE)!;
     expect(source).toContain(
-      "function price(...)\n  assert((...) == \"lamp\", 'price was given another value than its recording was given')\n  return 15\nend",
+      'function price(...)\n  if select("#", ...) == 1 and (select(1, ...)) == "lamp" then\n  end\n  return 15\nend',
     );
     expect(source).not.toContain("external");
     replayCase(written);
@@ -314,10 +336,32 @@ describe("recording a test's externals and what reaches the machine", () => {
 
   test("fails the replay of a case whose script gives its external another value than the recording", () => {
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-hands-back-what-the-script-gives-it"));
-    expect(written.project.get(MAIN_FILE)!).toContain("assert((...) == 5, ");
+    expect(written.project.get(MAIN_FILE)!).toContain("(select(1, ...)) == 5 then");
     replayCase(written);
     const changed = { ...written, project: new Map([[MAIN_FILE, written.project.get(MAIN_FILE)!.replace("2 + 3", "2 + 4")]]) };
     expect(() => replayCase(changed)).toThrow(CaseMismatch);
+  });
+
+  test("fails the replay of a case whose script skips, adds or reorders a call of its external, or changes an argument", () => {
+    const written = readCase(corpusRoot, caseNamed("a-test-whose-external-is-only-told-what-happened"));
+    const source = written.project.get(MAIN_FILE)!;
+    replayCase(written);
+    const calls = '  note(1, "a")\n  note(math.huge)\n  note(1, "a")\n';
+    expect(source).toContain(calls);
+    for (const changedCalls of [
+      '  note(1, "a")\n  note(math.huge)\n  do end\n',
+      '  note(1, "a")\n  note(math.huge)\n  note(1, "a"); note(1, "a")\n',
+      '  note(math.huge)\n  note(1, "a")\n  note(1, "a")\n',
+      '  note(1, "b")\n  note(math.huge)\n  note(1, "a")\n',
+      '  note(1, "a")\n  note(0)\n  note(1, "a")\n',
+      '  note(1)\n  note(math.huge)\n  note(1, "a")\n',
+    ]) {
+      const changed = { ...written, project: new Map([[MAIN_FILE, source.replace(calls, changedCalls)]]) };
+      expect(() => replayCase(changed), changedCalls).toThrow(CaseMismatch);
+    }
+    expect(source).toContain(
+      'function note(...)\n  if select("#", ...) == 2 and (select(1, ...)) == 1 and (select(2, ...)) == "a" then\n  elseif select("#", ...) == 1 and (select(1, ...)) == 1/0 then\n  end\nend',
+    );
   });
 
   test("writes a string constant with a brace so that the case reads it as written", () => {

@@ -115,7 +115,18 @@ end
     return recorded;
   }
 
-  test.each([
+  function recordedRunOf(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
+    const { story, errs } = recordedWithFiles(files, context);
+    const recorded: unknown[] = [];
+    story.BindExternalFunction("harness_record", (v: unknown) => {
+      recorded.push(v);
+      return v;
+    });
+    story.ContinueMaximally();
+    return { errs, recorded };
+  }
+
+  test.for([
     {
       shape: "two run lines in one script",
       helper: "inmemory:///helper.luau",
@@ -146,13 +157,13 @@ end
         },
       ],
     },
-  ])("runs one file from $shape, once per run line", ({ helper, files }) => {
-    const { result, errs } = compileWithFiles([
+  ])("runs one file from $shape, once per run line", ({ helper, files }, context) => {
+    const { errs, recorded } = recordedRunOf([
       ...files,
       { uri: helper, text: `harness_record(42)\n` },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
-    expect(recordedRun(result.program.chunks)).toEqual([42, 42]);
+    expect(recorded).toEqual([42, 42]);
   });
 
   test("runs where its line stands, in the start scene and each time a scene that holds it plays", () => {
@@ -195,17 +206,17 @@ end
     ]);
   });
 
-  test("runs a run line in a scene of a script other than main", () => {
-    const { result, errs } = compileWithFiles([
+  test("runs a run line in a scene of a script other than main", (context) => {
+    const { errs, recorded } = recordedRunOf([
       { uri: "inmemory:///main.sd", text: "external harness_record(v)\nscene start\n  -> s\nend\n" },
       {
         uri: "inmemory:///chapters/chapter.sd",
         text: 'scene s\n  run "../helpers"\n  done\nend\n',
       },
       { uri: "inmemory:///helpers.luau", text: "harness_record(7)\n" },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
-    expect(recordedRun(result.program.chunks)).toEqual([7]);
+    expect(recorded).toEqual([7]);
   });
 
   test("runs a run line at the top level of a script with the declarations", (context) => {

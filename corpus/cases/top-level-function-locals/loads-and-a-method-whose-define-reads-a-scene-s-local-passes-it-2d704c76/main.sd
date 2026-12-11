@@ -1,0 +1,16 @@
+define thing with
+  function get(p)
+    define child with
+      function get() return a end
+    end
+    return p
+  end
+end
+store held = nil
+scene start
+  local a = 9
+  held = thing.get
+  First.
+  Got {held(thing, 7)}.
+end
+function callHeld() return held(thing, 7) end

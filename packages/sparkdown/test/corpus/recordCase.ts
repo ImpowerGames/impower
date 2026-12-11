@@ -2,7 +2,11 @@ import { existsSync } from "node:fs";
 import { stripStyleCodes } from "../../src/display/displayStyle";
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
+import type { Scalar } from "../../src/vm";
 import type { LuauVm } from "../luau-conformance/officialLuauVm";
+import { CasePlayer } from "./CasePlayer";
+import { CaseProgram } from "./CaseProgram";
+import { firstDifference } from "./compareRecords";
 import {
   CaseExistsError,
   caseExistsMessage,
@@ -12,7 +16,16 @@ import {
   parseCase,
   writeCaseFiles,
 } from "./caseFiles";
-import { caseIdOf, type CorpusCase, type Exemption, type Files, type Layer, type RecordedFrom } from "./caseFormat";
+import {
+  caseIdOf,
+  type CorpusCase,
+  type Exemption,
+  type Files,
+  type Layer,
+  type Plain,
+  type RecordedFrom,
+  type StepRecord,
+} from "./caseFormat";
 import type { CorpusStory } from "./CorpusStory";
 import { firstMalformedString } from "./corpusText";
 import { checkAgainstLuau, plainLuauOf } from "./luauOracleCheck";
@@ -42,24 +55,168 @@ const returnsOneConstant = (results: readonly unknown[]): boolean =>
   results.every((result) => result === undefined) ||
   (isScalar(results[0]) && results.every((result) => Object.is(result, results[0])));
 
-const literalOf = (value: Parameters<typeof formatLiteral>[0]): string =>
-  typeof value === "string" ? formatLiteral(value).replaceAll("{", "\\{") : formatLiteral(value);
-
-const argumentCheckOf = (name: string, firstArguments: readonly unknown[]): string | null => {
-  const first = firstArguments[0];
-  if (firstArguments.length === 0 || !firstArguments.every((argument) => Object.is(argument, first))) {
-    return null;
+const literalOf = (value: Scalar): string => {
+  if (value === Number.POSITIVE_INFINITY) {
+    return "1/0";
   }
-  if (first !== undefined && (!isScalar(first) || Number.isNaN(first))) {
-    return null;
+  if (value === Number.NEGATIVE_INFINITY) {
+    return "-1/0";
   }
-  return `assert((...) == ${first === undefined ? "nil" : literalOf(first)}, '${name} was given another value than its recording was given')`;
+  return typeof value === "string" ? formatLiteral(value).replaceAll("{", "\\{") : formatLiteral(value);
 };
 
-const constantBodyOf = (name: string, results: readonly unknown[], firstArguments: readonly unknown[]): string =>
-  [argumentCheckOf(name, firstArguments), isScalar(results[0]) ? `return ${literalOf(results[0])}` : null]
-    .filter((line) => line !== null)
-    .join("\n  ");
+const NOT_SCALAR = Symbol("not a scalar");
+
+const argumentOf = (value: unknown): Scalar | typeof NOT_SCALAR =>
+  value === undefined ? null : isScalar(value) ? value : NOT_SCALAR;
+
+const sameCall = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((value, index) => Object.is(argumentOf(value), argumentOf(b[index])));
+
+const argumentTestOf = (value: unknown, position: number): string => {
+  const argument = `(select(${position}, ...))`;
+  const plain = argumentOf(value);
+  if (plain === NOT_SCALAR) {
+    return `${argument} ~= nil`;
+  }
+  if (typeof plain === "number" && Number.isNaN(plain)) {
+    return `${argument} ~= ${argument}`;
+  }
+  return `${argument} == ${literalOf(plain)}`;
+};
+
+const callTestOf = (call: readonly unknown[]): string =>
+  [`select("#", ...) == ${call.length}`, ...call.map((value, index) => argumentTestOf(value, index + 1))].join(" and ");
+
+const signaturesOf = (calls: readonly (readonly unknown[])[]): (readonly unknown[])[] => {
+  const signatures: (readonly unknown[])[] = [];
+  for (const call of calls) {
+    if (!signatures.some((signature) => sameCall(signature, call))) {
+      signatures.push(call);
+    }
+  }
+  return signatures;
+};
+
+const stubBodyOf = (results: readonly unknown[], calls: readonly (readonly unknown[])[]): string => {
+  const signatures = signaturesOf(calls);
+  const tests = signatures.length === 0 ? [`select("#", ...) < 0`] : signatures.map(callTestOf);
+  return [
+    ...tests.map((test, index) => `${index === 0 ? "if" : "elseif"} ${test} then`),
+    "end",
+    ...(isScalar(results[0]) ? [`return ${literalOf(results[0])}`] : []),
+  ].join("\n  ");
+};
+
+const stubTraceOf = (calls: readonly (readonly unknown[])[]): boolean[] => {
+  const signatures = signaturesOf(calls);
+  return calls.flatMap((call) => {
+    const branch = signatures.findIndex((signature) => sameCall(signature, call));
+    return [...Array<boolean>(branch).fill(false), true];
+  });
+};
+
+interface StubLine {
+  readonly line: number;
+  readonly name: string;
+}
+
+const stubLinesOf = (text: string, names: readonly string[]): StubLine[] =>
+  text
+    .split("\n")
+    .flatMap((line, index) =>
+      names.filter((name) => line === `function ${name}(...)`).map((name) => ({ line: index + 1, name })),
+    );
+
+const siteOf = (site: string): { readonly path: string; readonly line: number } | null => {
+  const match = /^(.*):(\d+):\d+$/.exec(site);
+  return match ? { path: match[1]!, line: Number(match[2]) } : null;
+};
+
+interface StubConditions {
+  readonly records: StepRecord[];
+  readonly traces: ReadonlyMap<string, readonly boolean[]>;
+}
+
+const withoutStubConditions = (records: readonly StepRecord[], stubs: ReadonlyMap<string, readonly StubLine[]>): StubConditions => {
+  const traces = new Map<string, boolean[]>();
+  const ownerOf = (site: unknown): string | null => {
+    const at = typeof site === "string" ? siteOf(site) : null;
+    const lines = at ? stubs.get(at.path) : undefined;
+    if (!at || !lines) {
+      return null;
+    }
+    return lines.filter(({ line }) => line <= at.line).at(-1)?.name ?? null;
+  };
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map(strip);
+    }
+    if (value === null || typeof value !== "object") {
+      return value;
+    }
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => {
+        if (key !== "conditions" || !Array.isArray(child)) {
+          return [key, strip(child)];
+        }
+        return [
+          key,
+          child.filter((condition: { readonly site?: unknown; readonly value?: unknown }) => {
+            const owner = ownerOf(condition.site);
+            if (owner === null) {
+              return true;
+            }
+            if (typeof condition.value === "boolean") {
+              traces.set(owner, [...(traces.get(owner) ?? []), condition.value]);
+            }
+            return false;
+          }),
+        ];
+      }),
+    );
+  };
+  return { records: records.map((record) => strip(record) as StepRecord), traces };
+};
+
+const plainOf = (record: StepRecord): Plain => record as unknown as Plain;
+
+const stubbedRecordsOf = (story: CorpusStory, stubbed: CorpusCase): { readonly records: StepRecord[] } | { readonly reason: string } => {
+  const names = [...story.externalResults.keys()];
+  const stubs = new Map<string, StubLine[]>();
+  const versions = [stubbed.project, ...stubbed.edits.values()];
+  for (const files of versions) {
+    for (const [path, text] of files) {
+      const lines = stubLinesOf(text, names);
+      const known = stubs.get(path);
+      if (known && JSON.stringify(known) !== JSON.stringify(lines)) {
+        return { reason: `an edit of its story moves the externals of ${path}, and a case reads each stub's conditions at one place` };
+      }
+      stubs.set(path, lines);
+    }
+  }
+  const player = new CasePlayer(new CaseProgram(stubbed.project, stubbed.edits), stubbed.saves);
+  const played = stubbed.steps.map((step) => player.play(step));
+  const { records, traces } = withoutStubConditions(played, stubs);
+  for (const [index, record] of records.entries()) {
+    const difference = firstDifference(plainOf(story.records[index]!), plainOf(record), stubbed.marks.tolerance);
+    if (difference) {
+      return {
+        reason: `its externals, written as functions that check their calls, change what step ${index + 1} records at field ${difference.field}`,
+      };
+    }
+  }
+  for (const name of names) {
+    const expected = stubTraceOf(story.externalCalls.get(name) ?? []);
+    const actual = traces.get(name) ?? [];
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      return {
+        reason: `the function written for its external ${name} chose other branches than its recorded calls: it recorded ${JSON.stringify(actual)} for ${JSON.stringify(expected)}`,
+      };
+    }
+  }
+  return { records: played };
+};
 
 export const storyUnrecordableReason = (story: CorpusStory): string | null => {
   if (story.playedOutsideItsTest) {
@@ -113,11 +270,11 @@ export const judgeCase = (
       [...files].map(([path, text]) => [
         path,
         withExternalBodies(text, (name) =>
-          constantBodyOf(name, story.externalResults.get(name) ?? [], story.externalArguments.get(name) ?? []),
+          stubBodyOf(story.externalResults.get(name) ?? [], story.externalCalls.get(name) ?? []),
         ),
       ]),
     );
-  const recorded: CorpusCase = {
+  const stubbed: CorpusCase = {
     area: identity.area,
     name: identity.name,
     marks: { area: identity.area, layer: identity.layer, recordedFrom: identity.recordedFrom },
@@ -127,6 +284,11 @@ export const judgeCase = (
     steps: story.steps,
     expected: story.records,
   };
+  const played = story.externalResults.size === 0 ? { records: story.records } : stubbedRecordsOf(story, stubbed);
+  if ("reason" in played) {
+    return { kind: "unrecordable", reason: played.reason };
+  }
+  const recorded: CorpusCase = { ...stubbed, expected: played.records };
   if (plainLuauOf(recorded) === null) {
     return { kind: "recordable", corpusCase: recorded, exemption: null };
   }
