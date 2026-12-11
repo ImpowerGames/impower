@@ -176,7 +176,7 @@ style ink {
 }
 `);
     expect(restyled.paper).toContain("--theme-color-slate-10");
-    expect(restyled.paper).not.toContain("neutral_99");
+    expect(restyled.paper).not.toContain("--theme-color-neutral-99");
     expect(restyled.ink).toContain("--theme-color-slate-95");
   });
 });
