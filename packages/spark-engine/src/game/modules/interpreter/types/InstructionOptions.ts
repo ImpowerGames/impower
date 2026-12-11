@@ -5,4 +5,5 @@ export interface InstructionOptions {
   variant?: string;
   spoken?: boolean;
   keepsTrailingSpace?: boolean;
+  playsDirectives?: boolean;
 }

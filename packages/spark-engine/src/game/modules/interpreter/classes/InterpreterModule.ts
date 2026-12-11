@@ -620,8 +620,16 @@ export class InterpreterModule extends Module<
       }
       if (extend) {
         const untrimmed = boxInstructions
-          ? this.parse(withoutLineEnd(boxContent), boxTarget, { ...boxOptions, keepsTrailingSpace: true })
-          : this.parse(withoutLineEnd(content), textTarget, { ...contentOptions, keepsTrailingSpace: true });
+          ? this.parse(withoutLineEnd(boxContent), boxTarget, {
+              ...boxOptions,
+              keepsTrailingSpace: true,
+              playsDirectives: false,
+            })
+          : this.parse(withoutLineEnd(content), textTarget, {
+              ...contentOptions,
+              keepsTrailingSpace: true,
+              playsDirectives: false,
+            });
         const shown = [
           ...(carries && box ? box.text : []),
           ...(untrimmed.text?.[textTarget] ?? []).map((event) => {
@@ -1264,6 +1272,10 @@ export class InterpreterModule extends Module<
       };
 
       const playDirective = (directive: CarriedDirective) => {
+        if (options?.playsDirectives === false) {
+          startNewPhrase();
+          return;
+        }
         const directiveChunk = this.directiveChunk(directive);
         const phrase = {
           target: directiveChunk.target,

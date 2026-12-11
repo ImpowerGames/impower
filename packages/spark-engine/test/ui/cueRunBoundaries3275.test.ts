@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 
@@ -143,6 +143,21 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     const [glued] = await play(`${prelude}\nscene start\n  ADA: ${line}\n  .. second.\nend\n`, 1);
     const carried = await play(`${prelude}\nscene start\n  ADA: ${line} >\n  .. second.\nend\n`, 2);
     expect(text(carried[1], "dialogue")).toBe(text(glued, "dialogue"));
+  });
+
+  test("a box carried on after a directive notices its picture as often as the glued line does", async () => {
+    const notices = async (line: string, count: number) => {
+      const harness = createHarness(`${DEFINITIONS}\n\nscene start\n  ADA: ${line}\n  .. second.\nend\n`);
+      await harness.ready;
+      expect(harness.errors).toEqual([]);
+      const notice = vi.spyOn((harness.game.module as any).assets, "notice");
+      harness.jumpToFlow("start");
+      for (let i = 0; i < count; i += 1) harness.nextBeat();
+      return notice.mock.calls.filter(([kind, names]) => kind === "image" && (names as string[]).includes("picture")).length;
+    };
+    const glued = await notices("First. [[show illustration picture]] ..", 1);
+    expect(glued).toBeGreaterThan(0);
+    expect(await notices("First. [[show illustration picture]] .. >", 2)).toBe(glued);
   });
 
   test("a raw span's spaces right after a directive stay", async () => {
