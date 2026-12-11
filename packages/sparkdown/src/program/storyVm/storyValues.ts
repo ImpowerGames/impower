@@ -107,7 +107,7 @@ const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
 export const copyFields = (table: ObjectValue, keep: (field: InkObject) => boolean): ValueMap =>
   copyMap(table, new Set([table]), keep);
 
-export const copyRuns = (runs: readonly DisplayRun[]): DisplayRun[] => runs.map((run) => ({ ...run }));
+export const copyRuns = (runs: readonly DisplayRun[]): DisplayRun[] => JSON.parse(JSON.stringify(runs)) as DisplayRun[];
 
 const copyOutOrUndefined = (
   value: InkObject | null | undefined,

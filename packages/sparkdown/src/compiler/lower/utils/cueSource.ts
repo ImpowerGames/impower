@@ -29,7 +29,7 @@ export function readCueNode(
   const parenthetical = getDescendent("DialogueCharacterParenthetical", cue);
   const position = getDescendent("DialogueCharacterPositionContent", cue);
   const variant = position ? cueVariant(ctx.read(position.from, position.to)) : undefined;
-  const parentheticalRuns = parenthetical ? trimRuns(nodeRuns(parenthetical, ctx)) : [];
+  const parentheticalRuns = parenthetical ? trimRuns(nodeRuns(parenthetical, ctx), { throughDirectives: true }) : [];
   const speakerName = speaker ? ctx.read(speaker.from, speaker.to).trim() : "";
   return {
     name: trimRuns(
@@ -37,6 +37,7 @@ export function readCueNode(
         ...directives.map((found) => nodeRuns(found, ctx).filter((run) => run.kind !== "text" || run.text.trim())),
         name ? nodeRuns(name, ctx) : [],
       ),
+      { throughDirectives: true },
     ),
     ...(speakerName ? { speaker: speakerName } : {}),
     ...(parentheticalRuns.length > 0 ? { parenthetical: parentheticalRuns } : {}),

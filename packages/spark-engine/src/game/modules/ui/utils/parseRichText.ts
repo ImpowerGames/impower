@@ -117,7 +117,7 @@ export function parseRichText(input: string): RichTextRun[] {
     }
 
     const isKnown =
-      name in FLAG_TAGS || name in VALUE_TAGS || name in ELEMENT_RUN_TAGS;
+      Object.hasOwn(FLAG_TAGS, name) || Object.hasOwn(VALUE_TAGS, name) || Object.hasOwn(ELEMENT_RUN_TAGS, name);
     if (!isKnown) {
       buffer += "<";
       i += 1;
@@ -138,7 +138,7 @@ export function parseRichText(input: string): RichTextRun[] {
 
     const value = rawValue?.trim().replace(/^"|"$/g, "") ?? "";
     const style =
-      name in VALUE_TAGS ? VALUE_TAGS[name]!(value) : (FLAG_TAGS[name] ?? {});
+      Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name]!(value) : Object.hasOwn(FLAG_TAGS, name) ? FLAG_TAGS[name]! : {};
     flush();
     open.push({ tag: name, style });
     i += raw.length;

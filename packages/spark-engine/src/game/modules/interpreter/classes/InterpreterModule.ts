@@ -87,6 +87,8 @@ type Cell =
   | { kind: "valueOpen" }
   | { kind: "valueClose" };
 
+const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
+
 const withoutCueDirectives = (cue: Cue): Cue => ({
   ...cue,
   name: withoutDirectives(cue.name),
@@ -361,7 +363,7 @@ export class InterpreterModule extends Module<
   }
 
   protected parentheticalText(line: readonly DisplayRun[]): string | undefined {
-    if (!line.every((run) => run.kind === "text" || run.kind === "tag")) return undefined;
+    if (line.some((run) => run.kind === "directive")) return undefined;
     return this.PARENTHETICAL_REGEX.exec(runsText(line))?.[4];
   }
 
@@ -404,9 +406,9 @@ export class InterpreterModule extends Module<
     } else {
       delete beat.kind;
     }
-    if (cue?.name.length || cue?.character) {
+    if (cue && (namesSpeaker(cue) || cue.character)) {
       beat.speaker = {
-        name: runsText(cue.name),
+        name: runsText(withoutDirectives(cue.name)),
         parenthetical: runsText(cue.parenthetical),
       };
       if (cue.character) beat.speaker.character = cue.character;
@@ -441,7 +443,7 @@ export class InterpreterModule extends Module<
     const box = this._state.box;
     const resolved = written ? this.resolveCue(written) : undefined;
     const ownCue = resolved && !ownsDirectives ? withoutCueDirectives(resolved) : resolved;
-    const speaks = Boolean(ownCue?.name.length || ownCue?.character);
+    const speaks = Boolean(ownCue && (namesSpeaker(ownCue) || ownCue.character));
     let boxContent = content;
     let boxCue = box?.cue;
     let lifted: { parenthetical: DisplayRun[]; rest: DisplayRun[] } | null = null;
@@ -449,7 +451,9 @@ export class InterpreterModule extends Module<
       lifted = this.liftParenthetical(content);
       if (lifted) boxContent = lifted.rest;
       boxCue = {
-        name: speaks ? ownCue!.name : box.cue.name,
+        name: speaks
+          ? ownCue!.name
+          : [...(ownCue?.name.filter((run) => run.kind === "directive") ?? []), ...box.cue.name],
         variant: speaks ? ownCue!.variant : box.cue.variant,
         character: speaks ? ownCue!.character : box.cue.character,
         parenthetical: ownCue?.parenthetical.length
@@ -726,7 +730,7 @@ export class InterpreterModule extends Module<
       this._state.routing = group == null ? routing : { ...routing, group };
     }
     const ownsDirectives =
-      read(routed, "inherit") !== true && read(routed, "repeats") !== true;
+      !inherits && read(routed, "inherit") !== true && read(routed, "repeats") !== true;
     const extending = tables.findLast((table) => read(table, "extend") === true);
     this.appendBeat(
       routing.target,
@@ -1261,7 +1265,7 @@ export class InterpreterModule extends Module<
           if (cell.kind === "directive") {
             i += 1;
             playDirective(cell.directive);
-            while (i < chars.length && this.isSpace(chars[i])) {
+            while (i < chars.length && cells[i]?.kind === "char" && !(cells[i] as { raw: boolean }).raw && this.isSpace(chars[i])) {
               i += 1;
             }
             continue;

@@ -17,7 +17,7 @@ const PRINTED_TAGS: Readonly<Record<string, (argument: string | undefined) => Pr
 
 export const isPrintedTag = (content: string): boolean => {
   const tag = readStoryTag(content);
-  return tag.known && tag.name in PRINTED_TAGS;
+  return tag.known && Object.hasOwn(PRINTED_TAGS, tag.name);
 };
 
 const styleTemplate = (
@@ -62,7 +62,7 @@ export const styleText = (
   for (const run of runs) {
     if (run.kind === "tag") {
       const tag = run.tag;
-      if (tag.name in PRINTED_TAGS) {
+      if (Object.hasOwn(PRINTED_TAGS, tag.name)) {
         if (tag.closes) {
           const open = looks.findLastIndex((entry) => entry.name === tag.name);
           if (open >= 0) looks.splice(open, 1);

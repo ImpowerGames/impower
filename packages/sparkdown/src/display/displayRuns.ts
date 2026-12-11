@@ -44,7 +44,19 @@ export function hasContent(runs: readonly DisplayRun[]): boolean {
 }
 
 export function withoutDirectives(runs: readonly DisplayRun[]): DisplayRun[] {
-  return runs.filter((run) => run.kind !== "directive");
+  const out: DisplayRun[] = [];
+  let removed = false;
+  for (const run of runs) {
+    if (run.kind === "directive") {
+      removed = true;
+      continue;
+    }
+    const last = out.at(-1);
+    const joinsSpace = removed && run.kind === "text" && last?.kind === "text" && /\s$/.test(last.text);
+    appendRun(out, joinsSpace ? { kind: "text", text: run.text.replace(/^\s+/, "") } : run);
+    removed = false;
+  }
+  return out;
 }
 
 export function sameRuns(a: readonly DisplayRun[], b: readonly DisplayRun[]): boolean {
@@ -84,13 +96,18 @@ const mapRunText = (
 
 export function trimRuns(
   runs: readonly DisplayRun[],
-  { start = true, end = true }: { start?: boolean; end?: boolean } = {},
+  {
+    start = true,
+    end = true,
+    throughDirectives = false,
+  }: { start?: boolean; end?: boolean; throughDirectives?: boolean } = {},
 ): DisplayRun[] {
   const out = [...runs];
+  const passes = (run: DisplayRun) => run.kind === "tag" || (throughDirectives && run.kind === "directive");
   if (start) {
     for (let i = 0; i < out.length; i += 1) {
       const run = out[i]!;
-      if (run.kind === "tag") continue;
+      if (passes(run)) continue;
       if (!isTextRun(run)) break;
       const text = run.text.replace(/^\s+/, "");
       out[i] = { kind: run.kind, text };
@@ -100,7 +117,7 @@ export function trimRuns(
   if (end) {
     for (let i = out.length - 1; i >= 0; i -= 1) {
       const run = out[i]!;
-      if (run.kind === "tag") continue;
+      if (passes(run)) continue;
       if (!isTextRun(run)) break;
       const text = run.text.replace(/\s+$/, "");
       out[i] = { kind: run.kind, text };
@@ -281,7 +298,7 @@ export function canonicalDirective(value: unknown): CarriedDirective | undefined
   if (!clauses) return undefined;
   let withs: CarriedWith[] | undefined;
   if (value["with"] !== undefined) {
-    if (!Array.isArray(value["with"])) return undefined;
+    if (!Array.isArray(value["with"]) || value["with"].length === 0) return undefined;
     withs = [];
     for (const entry of value["with"]) {
       const entryClauses = isRecord(entry) ? canonicalClauses(entry["clauses"]) : undefined;
