@@ -82,6 +82,13 @@ const wire = (messages: any[]): any[] =>
 
 const sent = (h: Harness): any[] => wire(h.messages);
 
+const swapShows = (h: Harness): string[] =>
+  h.messages
+    .filter((m) => m?.method === "ui/beat" && m.params?.swap === true)
+    .flatMap((m) => wire(m.params.messages))
+    .filter((m) => m?.method === "ui/presence")
+    .flatMap((m) => m.params.effects.filter((e: any) => e.presence === "show").map((e: any) => e.element as string));
+
 const lastSent = (h: Harness, id: string, field: "style" | "attributes", key: string) => {
   let value: unknown;
   for (const m of sent(h)) {
@@ -572,7 +579,7 @@ async function releaseAll(h: Harness) {
 }
 
 describe("the order of an `#add=after` entry's arrival with a renderer that reports motion (I-3171)", () => {
-  test("at a clear the leaving entries' motion ends, then the carried entries move and the entry arrives together, then the next line starts", async () => {
+  test("at a clear the swap sent at the click carries the carried entries' move and the entry's arrival, held in the player behind the leaving entries' motion, then the next line starts", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = run\n  carry = 1`,
@@ -592,15 +599,14 @@ MIA [receive]: three >
     expect(shown(h)).toBe("three");
     expect(presenceOf(h, "hide", leaving)).toHaveLength(1);
     expect(presenceOf(h, "hide", draftIds(h))).toHaveLength(1);
-    expect(h.heldPresence().filter((m: any) => m.params.effects.some((e: any) => e.presence === "show"))).toEqual([]);
+    const arriving = rootIdsOf(h, "reply");
+    expect(arriving).toHaveLength(1);
+    expect(swapShows(h)).toEqual(arriving);
+    expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(presenceSent(h, "show", rootIdsOf(h, "three"))).toEqual([]);
     expect(liveWrites(h, "three")).toEqual([]);
 
     await releaseAll(h);
-    const arriving = rootIdsOf(h, "reply");
-    expect(arriving).toHaveLength(1);
-    expect(presenceOf(h, "show", arriving)).toHaveLength(1);
-    expect(h.heldLayout().length).toBeGreaterThan(0);
-    expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toEqual([]);
     expect(liveWrites(h, "three")).toEqual([]);
 
     await settleHeld(h);
@@ -626,6 +632,7 @@ MIA [receive]: three >
     const arriving = rootIdsOf(h, "reply");
     expect(presenceOf(h, "hide", draftIds(h))).toHaveLength(1);
     expect(presenceOf(h, "show", arriving)).toEqual([]);
+    expect(swapShows(h)).toEqual([]);
     await releaseAll(h);
     expect(presenceOf(h, "show", arriving)).toHaveLength(1);
     expect(presenceOf(h, "show", rootIdsOf(h, "three"))).toEqual([]);
@@ -777,7 +784,7 @@ MIA [receive]: four >
     expect(streamWrites(h, "two").length).toBeGreaterThan(0);
   });
 
-  test("a click that settles a clear while the old page leaves sends no arrival for the joined entry", async () => {
+  test("a click while the old page leaves ends the leave in the player and keeps the line, with the joined entry in place", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = run\n  carry = 1`,
@@ -793,10 +800,11 @@ MIA [receive]: three >
     );
     await pressHeld(h);
     expect(shown(h)).toBe("three");
-    expect(mountOf(h).awaitingLeave).toBe(true);
+    expect(swapShows(h)).toEqual(rootIdsOf(h, "reply"));
     await press(h, 20);
     await flushMicrotasks(50);
-    expect(presenceSent(h, "show", rootIdsOf(h, "reply"))).toEqual([]);
+    expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    expect(shown(h)).toBe("three");
     expect(started(h)).toEqual(["two", "reply", "three"]);
   });
 

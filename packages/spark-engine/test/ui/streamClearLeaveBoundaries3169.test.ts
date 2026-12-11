@@ -119,17 +119,17 @@ const page = (h: Harness) => {
 
 describe("a clear in a stream with `stack = bottom` while its leaving entries are on screen (I-3169)", () => {
 for (const [name, input, next, text] of [
-  ["same variant", extension, "kept and more", "kept"],
-  ["new variant", extension.replace("BUNNY: ..", "BUNNY [quiet]: .."), "kept and more", "kept"],
+  ["same variant", extension, "kept and more", "kept and more"],
+  ["new variant", extension.replace("BUNNY: ..", "BUNNY [quiet]: .."), "kept and more", "kept and more"],
   ["no continuation", "  [[clear phone]] RAFFLES: another", "another", "kept"],
 ] as const) {
-  test("replays the existing bubble on remount during the leave, " + name, async () => {
+  test("a remount during the leave replays the swapped-in page's bubbles with the text each now shows, " + name, async () => {
     const h = await pending(story(before, input), next);
     (h.game.story as any).variablesState.$("alternate", true);
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     const replacement = bubbleIds(h, "alternate");
-    expect(replacement).toHaveLength(1);
+    expect(replacement).toHaveLength(page(h).length);
     expect(writes(h, replacement[0]!)).toEqual([text]);
   });
 }
@@ -161,13 +161,13 @@ test("reconnection during the leave restores the current run without waiting on 
   expect(page(h).map((entry: any) => entry.text)).toEqual(["kept and more", "later"]);
 });
 
-test("a reactive retirement started while the removal beat is realizing is finalized", async () => {
-  const h = await pending(story(before, extension));
+test("a reactive retirement started while the swap is realizing is finalized", async () => {
+  const h = await atWait(story(before, extension));
   const ui = h.game.module.ui as any;
   const endCompose = ui.endCompose.bind(ui);
   let retired: string | undefined;
   ui.endCompose = (...args: unknown[]) => {
-    if (ui._compose?.adopted && !retired) {
+    if ((args[0] as { swap?: boolean } | undefined)?.swap && !retired) {
       const bubble = page(h)[0].bubble;
       queueMicrotask(() => {
         (h.game.story as any).variablesState.$("alternate", true);
@@ -177,8 +177,8 @@ test("a reactive retirement started while the removal beat is realizing is final
     }
     return endCompose(...args);
   };
-  h.releasePresence();
-  h.releaseLayout();
+  await press(h);
+  expect(shown(h)).toBe("kept and more");
   await flushMicrotasks(60);
   expect(retired).toBeDefined();
   expect(h.heldPresence().some((m) => m.params.effects.some(
