@@ -174,4 +174,13 @@ describe("morph checks reuse their results when an edit changes nothing they rea
     expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
     expect(program.morphs).toEqual(edit.cold().morphs);
   });
+
+  test("lines added above the morphs move their diagnostics with them, as a cold compile places them", () => {
+    const edit = session();
+    const before = edit.compiler.morphWorkStats.issueCollections;
+    const program = edit.replace("morph blink {", "\n\nmorph blink {");
+    expect(edit.compiler.morphWorkStats.issueCollections).toBe(before + 1);
+    expect(diagnosticsOf(program)).not.toEqual(diagnosticsOf(edit.program));
+    expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
+  });
 });
