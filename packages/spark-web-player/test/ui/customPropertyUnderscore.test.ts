@@ -144,3 +144,55 @@ layout main {
     expect(box.style.getPropertyValue("--theme-color-sky-40")).toBe("#ff0000");
   });
 });
+
+describe("a __ name with an uppercase letter keeps its case", () => {
+  const theme = new Set<string>();
+
+  test.each(["skyBlue", "Brand", "brand_Dark", "sky_40"])(
+    "var(__theme_color_%s) reads the variable the colour publishes",
+    (name) => {
+      expect(
+        getCssEquivalent("color", `var(__theme_color_${name})`, theme),
+      ).toEqual([["color", `var(${getVarName("color", name)})`]]);
+    },
+  );
+
+  test("a colour skyBlue is read through var(__theme_color_skyBlue)", async () => {
+    const h = createDOMHarness(
+      `define skyBlue as color with
+  value = "#0000ff"
+end
+style sample { border_color = var(__theme_color_skyBlue) }
+layout main {
+  box.sample #__theme_color_skyBlue="#ff0000"
+}
+`,
+      0,
+    );
+    await h.ready;
+    expect(getVarName("color", "skyBlue")).toBe("--theme-color-skyBlue");
+    expect(styles(h.overlay)).toContain(
+      "border-color: var(--theme-color-skyBlue);",
+    );
+    const box = h.overlay.querySelector(".sample") as HTMLElement;
+    expect(box.style.getPropertyValue("--theme-color-skyBlue")).toBe("#ff0000");
+  });
+
+  test("a style key __myValue sets --myValue and var(__myValue) reads it", async () => {
+    const h = createDOMHarness(
+      `style card {
+  __myValue = red
+  border_color = var(__myValue)
+}
+layout main {
+  box.card
+}
+`,
+      0,
+    );
+    await h.ready;
+    const css = styles(h.overlay);
+    expect(css).toContain("--myValue: red;");
+    expect(css).toContain("border-color: var(--myValue);");
+  });
+});
