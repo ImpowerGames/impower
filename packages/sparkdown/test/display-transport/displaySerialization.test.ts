@@ -155,7 +155,6 @@ describe("a save made now", () => {
       { kind: "tag", tag: { name: "b", argument: "1", level: 1, look: { "text-weight": "700" } } },
       { kind: "text", text: "the" },
       { kind: "tag", tag: { name: "b", closes: true } },
-      { kind: "text", text: " " },
       {
         kind: "directive",
         directive: { kind: "image", control: "show", target: "portrait", assets: ["ada"], clauses: {} },
