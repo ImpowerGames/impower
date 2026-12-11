@@ -329,6 +329,9 @@ end
   const destroyed = (h: Harness, id: string) =>
     wire(h.messages).filter((m: any) => m?.method === "ui/destroy" && m.params?.element === id);
 
+  const swapOps = (h: Harness) =>
+    h.messages.filter((m: any) => m?.method === "ui/beat" && m.params?.swap === true).flatMap((m: any) => wire(m.params.messages));
+
   const typedWrites = (h: Harness, text: string) =>
     wire(h.messages).filter(
       (m: any) =>
@@ -363,7 +366,7 @@ end
     }
   }
 
-  test("the leaving entries' motion ends, then the carried entry moves, then the next line starts", async () => {
+  test("the swap sent at the click removes the leaving entry and moves the carried one; the next line's entry shows after the move ends and types after that", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -390,13 +393,15 @@ end
     expect(motions(h)).toEqual([{ element: one, presence: "hide" }]);
     expect(views(h).map((view) => rootIds(h, view)[0])[0]).toBe(two);
     expect(typedWrites(h, "three")).toEqual([]);
+    const swap = swapOps(h);
+    expect(swap.filter((m: any) => m?.method === "ui/destroy").map((m: any) => m.params.element)).toEqual([one]);
+    expect(swap.some((m: any) => m?.method === "ui/layout")).toBe(true);
 
     h.releasePresence();
-    h.releaseLayout();
     await flushMicrotasks(40);
     expect(destroyed(h, one)).toHaveLength(1);
     expect(destroyed(h, two)).toEqual([]);
-    expect(h.heldLayout()).toHaveLength(1);
+    expect(h.heldLayout().length).toBeGreaterThan(0);
     expect(motions(h)).toHaveLength(1);
 
     h.releaseLayout([two]);

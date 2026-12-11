@@ -189,6 +189,12 @@ export default class PresencePlayer {
     this.end(element);
   }
 
+  settleAll(): void {
+    for (const element of [...this._motions.keys()]) {
+      this.settle(element);
+    }
+  }
+
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {

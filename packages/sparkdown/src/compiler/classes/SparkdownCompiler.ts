@@ -831,6 +831,7 @@ export class SparkdownCompiler {
     ids: object[];
     filesEpoch: number;
     configKey: string;
+    hasDefineBindings: boolean;
     context: { [type: string]: { [name: string]: any } };
     diagnostics: { [uri: string]: SparkDiagnostic[] };
     revision: number;
@@ -4508,6 +4509,7 @@ export class SparkdownCompiler {
       cached.uri === uri &&
       cached.filesEpoch === this._filesEpoch &&
       cached.configKey === configKey &&
+      (cached.hasDefineBindings || program.defineBindings === undefined) &&
       cached.ids.length === ids.length &&
       cached.ids.every((id, i) => id === ids[i]);
     if (!reusable) {
@@ -4589,12 +4591,14 @@ export class SparkdownCompiler {
     this.populateAssets(state, staging);
     this.populateImplicitImageDefs(staging);
     this.populateDefinedDefaultProperties(state, staging);
+    this.populateAncestorEntries(context, program.defineBindings);
     this._contextBaseBuilds++;
     this._contextBase = {
       uri,
       ids: ids.slice(),
       filesEpoch: this._filesEpoch,
       configKey,
+      hasDefineBindings: program.defineBindings !== undefined,
       context,
       diagnostics: staging.diagnostics ?? {},
       revision: ++this._contextRevisionCounter,
@@ -5103,6 +5107,68 @@ export class SparkdownCompiler {
       }
     }
     profile("end", this._profilerId, "populateImplicitDefs", uri);
+  }
+
+  populateAncestorEntries(
+    context: { [type: string]: { [name: string]: any } },
+    bindings: SparkProgram["defineBindings"],
+  ) {
+    const parentOf = new Map<string, string>();
+    for (const [type, binding] of bindings ?? []) {
+      const parent = binding.parent;
+      if (
+        parent !== type &&
+        Object.hasOwn(context, type) &&
+        Object.hasOwn(context, parent) &&
+        !Object.hasOwn(context[type] ?? {}, "$default")
+      ) {
+        parentOf.set(type, parent);
+      }
+    }
+    if (parentOf.size === 0) return;
+    const isStruct = (value: unknown): value is Record<string, any> =>
+      value != null && typeof value === "object" && !Array.isArray(value);
+    const effective = new Map<string, any>();
+    const resolving = new Set<string>();
+    const effectiveEntry = (type: string, name: string): any => {
+      const key = `${type}/${name}`;
+      if (effective.has(key)) return effective.get(key);
+      const own = context[type]?.[name];
+      const parent = parentOf.get(type);
+      if (!isStruct(own) || parent === undefined || resolving.has(key)) {
+        return own;
+      }
+      resolving.add(key);
+      const base = effectiveEntry(parent, type);
+      resolving.delete(key);
+      const result = isStruct(base) ? this.inheritDefaults(base, own) : own;
+      effective.set(key, result);
+      return result;
+    };
+    const registrations: [string, string, any][] = [];
+    for (const type of parentOf.keys()) {
+      for (const name of Object.keys(context[type] ?? {})) {
+        if (name.startsWith("$")) continue;
+        const struct = effectiveEntry(type, name);
+        registrations.push([type, name, struct]);
+        const seen = new Set([type]);
+        for (
+          let ancestor = parentOf.get(type);
+          ancestor !== undefined && !seen.has(ancestor);
+          ancestor = parentOf.get(ancestor)
+        ) {
+          seen.add(ancestor);
+          registrations.push([ancestor, name, struct]);
+        }
+      }
+    }
+    for (const [type, name, struct] of registrations) {
+      const existing = getContextEntry(context, type, name);
+      if (existing?.$type !== undefined && existing.$type !== struct?.$type) {
+        continue;
+      }
+      setContextEntry(context, type, name, struct);
+    }
   }
 
   populateDefinedDefaultProperties(
