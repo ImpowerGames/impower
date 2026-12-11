@@ -48,6 +48,7 @@ describe("a choice option's speaker cue in the editor (I-3327)", () => {
     ["a speaker after `as`", "MASKED MAN as r@1: Pick the lock"],
     ["a name typed before its colon", "RA@1"],
     ["a speaker typed after `as` before its colon", "MASKED MAN as r@1"],
+    ["the space after `as`, before a speaker is typed", "MASKED MAN as @1"],
   ])("completion inside %s offers what the same cue on a dialogue line offers", (_label, cue) => {
     const onChoice = characterLabels(complete(scene(`* ${cue}`), { program }).labels);
     const onDialogue = characterLabels(complete(dialogue(cue), { program }).labels);
@@ -110,16 +111,23 @@ end
     label: ["* (lb@1) Pick", "* (lbl) @1"],
     "condition name": ["* if re@1 Pick", "* if not re@1 Pick", "* if (re@1) Pick", "* (lbl) if re@1 BUNNY: Pick"],
     cue: ["* BUN@1: Pick", "* MASKED MAN as r@1: Pick", "* BUNNY [send]: @1"],
-    "start text": ["* RA@1", "* MASKED MAN as r@1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1", "* if ready @1", "* if ready RA@1"],
+    "start text": ["* RA@1", "* MASKED MAN as r@1", "* MASKED MAN as @1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1", "* if ready @1", "* if ready RA@1"],
     "only text": ["* Pick [@1]", "* Pick [Wa@1]", "* [Wait@1]", "* BUNNY [send]: Pick [Wa@1]"],
     "inner text": ["* BUNNY [send]: [Wait] @1", "* BUNNY [send]: [Wait] RA@1", "* BUNNY [send]: Pick [Wait] th@1"],
   };
 
-  const BLANK_CONDITION_POSITIONS = [
+  const BLANK_CODE_POSITIONS = [
     "* if (ready @1) Pick",
     "* if (not @1) Pick",
     "* if (ready or @1) Pick",
     "* (lbl) if (ready @1) BUNNY: Pick",
+    "* Pick {ready @1}",
+    "* BUNNY [send]: Pick {ready @1}",
+    "* Pick [Wait {ready @1}]",
+    "* Pick [Wait] {ready @1}",
+    "* Pick {{ready @1}}",
+    "* Pick .. plural(ready @1) | a | b ..",
+    "* Pick <wait=ready @1>",
   ];
 
   const BLOCKS = ["if ready then", "for i = 1, 1 do", "while ready do", "do"];
@@ -150,8 +158,8 @@ end
       },
     );
 
-    test("completion at a blank place in a choice option's condition offers the logical keywords", () => {
-      for (const line of BLANK_CONDITION_POSITIONS) {
+    test("completion at a blank place in code inside a choice option offers the logical keywords", () => {
+      for (const line of BLANK_CODE_POSITIONS) {
         expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(
           expect.arrayContaining(["and", "or", "not"]),
         );
@@ -163,6 +171,15 @@ end
       expect(complete(nestedScene(block, "* BUNNY: RA@1"), { program }).labels).toEqual([]);
     });
   });
+
+  test.each(["RA @1", "Pick the @1", "MASKED MAN as @1"])(
+    "after a space at the end of an option's start, `* %s` offers the characters the same text at a dialogue line's start offers",
+    (start) => {
+      const onChoice = complete(scene(`* ${start}`), { program });
+      const onDialogue = complete(dialogue(start), { program });
+      expect(characterLabels(onChoice.labels)).toEqual(characterLabels(onDialogue.labels));
+    },
+  );
 
   test("words typed after a choice cue offer no character", () => {
     expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);

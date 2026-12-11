@@ -134,6 +134,16 @@ const FLOW_BEAT_KEYWORDS =
 const FLOW_MODULE_KEYWORDS =
   GRAMMAR_DEFINITION.variables.FLOW_MODULE_KEYWORDS || [];
 
+const CHOICE_CODE_RULES: SparkdownNodeName[] = [
+  "ChoiceCondition",
+  "ChoiceConditional",
+  "LuauInterpolatedStringExpression",
+  "LuauFunctionCallShorthand",
+  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+  "TextCommand",
+];
+
 const END_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_END_KEYWORDS || [];
 const FLOW_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_FLOW_BLOCK_KEYWORDS || [];
@@ -3100,11 +3110,24 @@ const completionsAt = (
 
   const choiceStartText = leftStack.find((n) => n.name === "ChoiceStartText");
   const choiceNode = leftStack.find((n) => n.name === "Choice");
-  if (choiceNode && !leftStack.some((n) => n.name === "ChoiceCondition")) {
-    if (choiceStartText && !getDescendent("ChoiceCue", choiceNode.node)) {
-      const cueStart = cueStartBeingWritten(choiceStartText);
-      if (cueStart.speakerEndsCue || isCursorAfterNodeText(choiceStartText)) {
-        addCueStartCompletions(choiceStartText, cueStart);
+  const inChoiceCode = leftStack.some((n) =>
+    CHOICE_CODE_RULES.some((rule) => isExplicitRuleName(n.name, rule)),
+  );
+  if (choiceNode && !inChoiceCode) {
+    const trailing = leftStack[0];
+    const beforeTrailing =
+      trailing?.name === "ExtraWhitespace" && trailing.parent?.name === "Choice_content"
+        ? trailing.prevSibling
+        : null;
+    const startText =
+      choiceStartText ??
+      (beforeTrailing?.name === "ChoiceStartText"
+        ? (beforeTrailing as GrammarSyntaxNode<SparkdownNodeName>)
+        : undefined);
+    if (startText && !getDescendent("ChoiceCue", choiceNode.node)) {
+      const cueStart = cueStartBeingWritten(startText);
+      if (cueStart.speakerEndsCue || isCursorAfterNodeText(startText)) {
+        addCueStartCompletions(startText, cueStart);
         return buildCompletions();
       }
     }

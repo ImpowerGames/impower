@@ -73,68 +73,97 @@ function optionTextNodeKinds(): string[] {
 
 type Routing = "speaker" | "narration";
 
-const KINDS: Record<string, { option: string; routing: Routing }> = {
-  AudioCommand: { option: "[Say nothing] ((play chime)) -> next", routing: "narration" },
-  ImageCommand: { option: "[Say nothing] [[show bg]] -> next", routing: "narration" },
-  TextCommand: { option: "[Say nothing] <wait=1> -> next", routing: "narration" },
-  Carry: { option: "[Say nothing] >>", routing: "narration" },
-  Divert: { option: "[Say nothing] -> next", routing: "narration" },
-  Tags: { option: "[Say nothing] # quiet", routing: "narration" },
-  SparkdownInlineComment: { option: "[Say nothing] // note", routing: "narration" },
-  SparkdownBlockComment: { option: "[Say nothing] /* note */ -> next", routing: "narration" },
-  ChoiceDivertWhitespace: { option: "[Say nothing]   -> next", routing: "narration" },
-  RequiredWhitespace: { option: "[Say nothing] -> next", routing: "narration" },
-  ExtraWhitespace: { option: "[Say nothing] ((play chime))   ", routing: "narration" },
-  Space: { option: "[Say nothing] -> next", routing: "narration" },
-  ChoiceSuppression: { option: "[Say nothing] -> next", routing: "narration" },
-  ChoiceOnlyText: { option: "[Say nothing] -> next", routing: "narration" },
-  ChoiceOnlyTextContent: { option: "[Say nothing] -> next", routing: "narration" },
-  ChoiceOnlyBold: { option: "[Say *nothing*] -> next", routing: "narration" },
-  ChoiceOnlyItalic: { option: "[Say /nothing/] -> next", routing: "narration" },
-  ChoiceOnlyStrikethrough: { option: "[Say -nothing-] -> next", routing: "narration" },
-  ChoiceOnlyUnderline: { option: "[Say _nothing_] -> next", routing: "narration" },
-  ChoiceOnlyCentered: { option: "[Say ^nothing^] -> next", routing: "narration" },
-  ChoiceOnlyEmphasisTilde: { option: "[Say ~~nothing~~] -> next", routing: "narration" },
-  ChoiceOnlyEmphasisColon: { option: "[Say ::nothing::] -> next", routing: "narration" },
-  ChoiceOnlyRaw: { option: "[Say `nothing`] -> next", routing: "narration" },
-  ChoiceOnlySpanText: { option: "[Say *nothing*] -> next", routing: "narration" },
-  ChoiceInnerText: { option: "[Say nothing] ((play chime)) -> next", routing: "narration" },
-  ChoiceInnerTextContent: { option: "[Say nothing] <wait=1> -> next", routing: "narration" },
+interface Sample {
+  option: string;
+  routing: Routing;
+}
 
-  ChoiceStartText: { option: "Pick", routing: "speaker" },
-  ChoiceStartTextContent: { option: "Pick", routing: "speaker" },
-  Word: { option: "[Say nothing] now -> next", routing: "speaker" },
-  Punctuation: { option: "[Say nothing] ... -> next", routing: "speaker" },
-  Escape: { option: "[Say nothing] \\: -> next", routing: "speaker" },
-  Glue: { option: "[Say nothing] .. -> next", routing: "speaker" },
-  Whitespace: { option: "[Say nothing] .. -> next", routing: "speaker" },
-  LiteralDirectiveOpener: { option: "[Say nothing] (( -> next", routing: "speaker" },
-  ChoiceSpanMarkText: { option: "[Say nothing] * -> next", routing: "speaker" },
-  ChoiceTextDots: { option: "Go .. *on*", routing: "speaker" },
-  SpanOpenMark: { option: "[Say nothing] *now* -> next", routing: "speaker" },
-  SpanCloseMark: { option: "[Say nothing] *now* -> next", routing: "speaker" },
-  ChoiceStartBold: { option: "*Pick*", routing: "speaker" },
-  ChoiceStartItalic: { option: "/Pick/", routing: "speaker" },
-  ChoiceStartStrikethrough: { option: "-Pick-", routing: "speaker" },
-  ChoiceStartUnderline: { option: "_Pick_", routing: "speaker" },
-  ChoiceStartCentered: { option: "^Pick^", routing: "speaker" },
-  ChoiceStartEmphasisTilde: { option: "~~Pick~~", routing: "speaker" },
-  ChoiceStartEmphasisColon: { option: "::Pick::", routing: "speaker" },
-  ChoiceStartRaw: { option: "`Pick`", routing: "speaker" },
-  ChoiceStartSpanText: { option: "*Pick*", routing: "speaker" },
-  ChoiceInnerBold: { option: "[Say nothing] *now* -> next", routing: "speaker" },
-  ChoiceInnerItalic: { option: "[Say nothing] /now/ -> next", routing: "speaker" },
-  ChoiceInnerStrikethrough: { option: "[Say nothing] -now- -> next", routing: "speaker" },
-  ChoiceInnerUnderline: { option: "[Say nothing] _now_ -> next", routing: "speaker" },
-  ChoiceInnerCentered: { option: "[Say nothing] ^now^ -> next", routing: "speaker" },
-  ChoiceInnerEmphasisTilde: { option: "[Say nothing] ~~now~~ -> next", routing: "speaker" },
-  ChoiceInnerEmphasisColon: { option: "[Say nothing] ::now:: -> next", routing: "speaker" },
-  ChoiceInnerRaw: { option: "[Say nothing] `now` -> next", routing: "speaker" },
-  ChoiceInnerSpanText: { option: "[Say nothing] *now* -> next", routing: "speaker" },
-  LuauInterpolatedStringExpression: { option: "[Say nothing] {\"\"} -> next", routing: "speaker" },
-  LuauFunctionCallShorthand: { option: "[Say nothing] {{tostring(1)}} -> next", routing: "speaker" },
-  LuauSparkdownInlineGluedSequentialAlternatorBlock: { option: "[Say nothing] .. queue | a | b .. -> next", routing: "speaker" },
-  LuauSparkdownInlineGluedConditionalAlternatorBlock: { option: "[Say nothing] .. plural(1) | one | many .. -> next", routing: "speaker" },
+const speaker = (option: string): Sample => ({ option, routing: "speaker" });
+const narration = (option: string): Sample => ({ option, routing: "narration" });
+
+const startSpan = (open: string, close = open): Sample[] => [
+  speaker(`${open}Pick${close}`),
+  narration(`${open}<wait=1>${close} [Say nothing] -> next`),
+];
+
+const innerSpan = (open: string, close = open): Sample[] => [
+  speaker(`[Say nothing] ${open}now${close} -> next`),
+  narration(`[Say nothing] ${open}<wait=1>${close} -> next`),
+];
+
+const KINDS: Record<string, Sample[]> = {
+  AudioCommand: [narration("[Say nothing] ((play chime)) -> next")],
+  ImageCommand: [narration("[Say nothing] [[show bg]] -> next")],
+  TextCommand: [narration("[Say nothing] <wait=1> -> next")],
+  Carry: [narration("[Say nothing] >>")],
+  Divert: [narration("[Say nothing] -> next")],
+  Tags: [narration("[Say nothing] # quiet")],
+  SparkdownInlineComment: [narration("[Say nothing] // note")],
+  SparkdownBlockComment: [narration("[Say nothing] /* note */ -> next")],
+  ChoiceDivertWhitespace: [narration("[Say nothing]   -> next")],
+  RequiredWhitespace: [narration("[Say nothing] -> next")],
+  ExtraWhitespace: [narration("[Say nothing] ((play chime))   ")],
+  Space: [narration("[Say nothing] -> next")],
+  ChoiceSuppression: [narration("[Say nothing] -> next")],
+  ChoiceOnlyText: [narration("[Say nothing] -> next")],
+  ChoiceOnlyTextContent: [narration("[Say nothing] -> next")],
+  ChoiceOnlyBold: [narration("[Say *nothing*] -> next")],
+  ChoiceOnlyItalic: [narration("[Say /nothing/] -> next")],
+  ChoiceOnlyStrikethrough: [narration("[Say -nothing-] -> next")],
+  ChoiceOnlyUnderline: [narration("[Say _nothing_] -> next")],
+  ChoiceOnlyCentered: [narration("[Say ^nothing^] -> next")],
+  ChoiceOnlyEmphasisTilde: [narration("[Say ~~nothing~~] -> next")],
+  ChoiceOnlyEmphasisColon: [narration("[Say ::nothing::] -> next")],
+  ChoiceOnlyRaw: [narration("[Say `nothing`] -> next")],
+  ChoiceOnlySpanText: [narration("[Say *nothing*] -> next")],
+  ChoiceInnerText: [narration("[Say nothing] ((play chime)) -> next")],
+  ChoiceInnerTextContent: [narration("[Say nothing] <wait=1> -> next")],
+  SpanOpenMark: [
+    speaker("[Say nothing] *now* -> next"),
+    narration("*<wait=1>* [Say nothing] -> next"),
+    narration("[Say nothing] *((play chime))* -> next"),
+    narration("[Say nothing] *[[show bg]]* -> next"),
+    narration("[Say nothing] */* note */* -> next"),
+    narration("` ` [Say nothing] -> next"),
+    narration("[Say nothing] ` ` -> next"),
+  ],
+  SpanCloseMark: [speaker("[Say nothing] *now* -> next"), narration("[Say nothing] *<wait=1>* -> next")],
+
+  ChoiceStartText: [speaker("Pick")],
+  ChoiceStartTextContent: [speaker("Pick")],
+  Word: [speaker("[Say nothing] now -> next")],
+  Punctuation: [speaker("[Say nothing] ... -> next")],
+  Escape: [speaker("[Say nothing] \\: -> next")],
+  Glue: [speaker("[Say nothing] .. -> next")],
+  LiteralDirectiveOpener: [speaker("[Say nothing] (( -> next")],
+  ChoiceSpanMarkText: [speaker("[Say nothing] * -> next")],
+  ChoiceTextDots: [speaker("Go .. *on*")],
+  ChoiceStartBold: startSpan("*"),
+  ChoiceStartItalic: startSpan("/"),
+  ChoiceStartStrikethrough: startSpan("-"),
+  ChoiceStartUnderline: startSpan("_"),
+  ChoiceStartCentered: startSpan("^"),
+  ChoiceStartEmphasisTilde: startSpan("~~"),
+  ChoiceStartEmphasisColon: startSpan("::"),
+  ChoiceStartRaw: [speaker("`Pick`"), narration("` ` [Say nothing] -> next")],
+  ChoiceStartSpanText: [speaker("*Pick*")],
+  ChoiceInnerBold: innerSpan("*"),
+  ChoiceInnerItalic: innerSpan("/"),
+  ChoiceInnerStrikethrough: innerSpan("-"),
+  ChoiceInnerUnderline: innerSpan("_"),
+  ChoiceInnerCentered: innerSpan("^"),
+  ChoiceInnerEmphasisTilde: innerSpan("~~"),
+  ChoiceInnerEmphasisColon: innerSpan("::"),
+  ChoiceInnerRaw: [speaker("[Say nothing] `now` -> next"), narration("[Say nothing] ` ` -> next")],
+  ChoiceInnerSpanText: [speaker("[Say nothing] *now* -> next")],
+  LuauInterpolatedStringExpression: [speaker("[Say nothing] {\"\"} -> next")],
+  LuauFunctionCallShorthand: [speaker("[Say nothing] {{tostring(1)}} -> next")],
+  LuauSparkdownInlineGluedSequentialAlternatorBlock: [speaker("[Say nothing] .. queue | a | b .. -> next")],
+  LuauSparkdownInlineGluedConditionalAlternatorBlock: [speaker("[Say nothing] .. plural(1) | one | many .. -> next")],
+};
+
+const ONLY_INSIDE: Record<string, { option: string; parent: string }> = {
+  Whitespace: { option: "[Say nothing] .. -> next", parent: "Glue" },
 };
 
 const READ_AS_ANOTHER_KIND: Record<string, { option: string; readAs: string }> = {
@@ -171,6 +200,27 @@ const kindsIn = (option: string): Set<string> => {
 
 const holds = (names: Set<string>, kind: string) => [...names].some((name) => isExplicitRuleName(name, kind));
 
+interface TreeNode {
+  name: string;
+  parent: TreeNode | null;
+}
+
+const nodesIn = (option: string): { name: string; ancestors: string[] }[] => {
+  const source = script(`${CUE}${option}`);
+  const from = source.indexOf(CUE) + CUE.length;
+  const to = from + option.length;
+  const nodes: { name: string; ancestors: string[] }[] = [];
+  parseSource(source).iterate({
+    enter: (ref: { name: string; from: number; to: number; node: TreeNode }) => {
+      if (ref.from < from || ref.to > to || ref.from >= ref.to) return;
+      const ancestors: string[] = [];
+      for (let up = ref.node.parent; up; up = up.parent) ancestors.push(up.name);
+      nodes.push({ name: ref.name, ancestors });
+    },
+  });
+  return nodes;
+};
+
 function play(source: string) {
   const compiler = testCompiler();
   compiler.configure({
@@ -206,8 +256,8 @@ function play(source: string) {
 }
 
 describe("the echo of a cued option, over every node kind an option's text can hold (I-3327)", () => {
-  test("every node kind the grammar can match in an option's text has a pinned sample, or a sample showing an option reads it as another kind", () => {
-    const classified = new Set([...Object.keys(KINDS), ...Object.keys(READ_AS_ANOTHER_KIND)]);
+  test("every node kind the grammar can match in an option's text has pinned samples, appears only inside a pinned kind, or reads as another kind in an option", () => {
+    const classified = new Set([...Object.keys(KINDS), ...Object.keys(ONLY_INSIDE), ...Object.keys(READ_AS_ANOTHER_KIND)]);
     expect(optionTextNodeKinds().filter((kind) => !classified.has(kind))).toEqual([]);
   });
 
@@ -217,21 +267,33 @@ describe("the echo of a cued option, over every node kind an option's text can h
     expect(holds(names, readAs), [...names].join(",")).toBe(true);
   });
 
-  test.each(Object.entries(KINDS))("%s: the cued echo's routing is pinned", (kind, { option, routing }) => {
-    const names = kindsIn(option);
-    expect(holds(names, kind), [...names].join(",")).toBe(true);
-    const cued = play(script(`${CUE}${option}`));
-    const plain = play(script(option));
-    expect(cued.menus).toEqual(plain.menus);
-    if (routing === "narration") {
-      expect(cued.shown).toEqual(plain.shown);
-      return;
+  test.each(Object.entries(ONLY_INSIDE))("%s appears in an option's text only inside its pinned parent kind", (kind, { option, parent }) => {
+    const nodes = nodesIn(option).filter((node) => isExplicitRuleName(node.name, kind));
+    expect(nodes.length).toBeGreaterThan(0);
+    for (const node of nodes) {
+      expect(node.ancestors.some((name) => isExplicitRuleName(name, parent)), node.ancestors.join(" < ")).toBe(true);
     }
-    const echo = cued.shown[0]![0]!;
-    const { target: _target, character: _character, ...rest } = echo;
-    expect(echo["target"]).toBe("dialogue");
-    expect(echo["character"]).toBe("BUNNY [send]");
-    expect(rest).toEqual(plain.shown[0]![0]);
-    expect(cued.shown.slice(1)).toEqual(plain.shown.slice(1));
+    expect(KINDS[parent]!.length).toBeGreaterThan(0);
   });
+
+  test.each(Object.entries(KINDS).flatMap(([kind, samples]) => samples.map((sample) => [`${kind} in \`${sample.option}\``, kind, sample] as const)))(
+    "%s: the cued echo's routing is pinned",
+    (_label, kind, { option, routing }) => {
+      const names = kindsIn(option);
+      expect(holds(names, kind), [...names].join(",")).toBe(true);
+      const cued = play(script(`${CUE}${option}`));
+      const plain = play(script(option));
+      expect(cued.menus).toEqual(plain.menus);
+      if (routing === "narration") {
+        expect(cued.shown).toEqual(plain.shown);
+        return;
+      }
+      const echo = cued.shown[0]![0]!;
+      const { target: _target, character: _character, ...rest } = echo;
+      expect(echo["target"]).toBe("dialogue");
+      expect(echo["character"]).toBe("BUNNY [send]");
+      expect(rest).toEqual(plain.shown[0]![0]);
+      expect(cued.shown.slice(1)).toEqual(plain.shown.slice(1));
+    },
+  );
 });

@@ -330,6 +330,8 @@ const ECHO_SILENT: ReadonlySet<string> = nodeNameSet([
   "Carry",
   "Divert",
   "Thread",
+  "SpanOpenMark",
+  "SpanCloseMark",
 ]);
 
 function echoWritesWords(text: ChoiceText): boolean {
