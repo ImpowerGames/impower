@@ -289,8 +289,6 @@ describe("a brace define's members end where its body does", () => {
     'define as companion --[[c]] extra\n  name = "Hero"',
     "define 123 --[[c]] 456\n  x = 1",
     'define character.hero as [[play with fire]] {\n  name = "Hero"\n}',
-    'define "hello\\\n  world"',
-    "define `hello {1\n}",
     "define with! {\n  envelope {\n    attack = 0.1\n  }\n}",
     "define with --[[c]] ! {\n  envelope {\n    attack = 0.1\n  }\n}",
   ])("`%s` ends as a brace define and leaves the next define its own", (text) => {

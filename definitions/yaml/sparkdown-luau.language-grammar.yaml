@@ -826,11 +826,10 @@ variables:
   # (`LuauDefineBody` begins at `\G`) and the body's members are read and
   # reported. The rival is the `{` read as a `LuauTable`, whose fields hold
   # no statements. The text passes over strings, long-bracket strings and
-  # block comments whole; an unfinished string runs to the line's end
-  # (`LUAU_DEFINE_UNREAD_OPEN_QUOTE`).
+  # block comments whole.
   LUAU_DEFINE_UNREAD_HEADER_TEXT: (?:{{LUAU_DEFINE_UNREAD_HEADER_START}}{{LUAU_DEFINE_UNREAD_HEADER_PART}}*)
-  LUAU_DEFINE_UNREAD_HEADER_START: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^\s{"'`]|{{LUAU_DEFINE_UNREAD_OPEN_QUOTE}})
-  LUAU_DEFINE_UNREAD_HEADER_PART: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^{\r\n"'`]|{{LUAU_DEFINE_UNREAD_OPEN_QUOTE}})
+  LUAU_DEFINE_UNREAD_HEADER_START: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^\s{"'`])
+  LUAU_DEFINE_UNREAD_HEADER_PART: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^{\r\n"'`])
   # lookaround: unread header text takes no `--`, `[[` or word `with` as a
   # plain character. The rivals are `LUAU_PLAIN_BLOCK_COMMENT` and
   # `LUAU_DEFINE_HEADER_STRING`, which take a block comment or long-bracket
@@ -839,11 +838,6 @@ variables:
   # and which `LUAU_DEFINE_NAMELESS_WITH_HEADER` leaves to the define's
   # content when its header has no name.
   LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--|{{LUAU_LONG_BRACKET_OPEN}}|{{LUAU_DEFINE_WITH_WORD}})
-  # lookaround: a string that does not close on the header line is the
-  # rest of that line; its text cannot hold its own closing quote, so a
-  # closed string is only ever `LUAU_DEFINE_HEADER_STRING`'s. The rival is
-  # that closed string, which the header text passes over whole.
-  LUAU_DEFINE_UNREAD_OPEN_QUOTE: (?:(?:"{{LUAU_DOUBLE_QUOTED_STRING_TEXT}}|'{{LUAU_SINGLE_QUOTED_STRING_TEXT}}|`{{LUAU_BACKTICK_STRING_TEXT}})\\?(?={{LUAU_LINE_END}}))
   # lookaround: the begin takes unread text that a `{`, a line comment or
   # the line's end follows (`LUAU_DEFINE_UNREAD_HEADER_END`). Either group
   # that holds it, once matched, turns the define's end to the brace form's
