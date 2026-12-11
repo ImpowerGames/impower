@@ -323,6 +323,28 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(story.Continue()).toBe("Done.\n");
   });
 
+  test("a test with not-a-number, a table and an uncalled external", (context) => {
+    const { story } = recordedStory(
+      project(
+        "external note(value, detail)",
+        "external unused(value)",
+        "function run()",
+        "  note(0/0, {})",
+        "end",
+        "scene start",
+        "  & run()",
+        "  Done.",
+        "end",
+      ),
+      "story",
+      context,
+      recording,
+    );
+    story.BindExternalFunction("note", () => undefined);
+    story.BindExternalFunction("unused", () => undefined);
+    expect(story.Continue()).toBe("Done.\n");
+  });
+
   test("writes a constant external into the case's source as a function that records each call and returns the constant", () => {
     finishRecording();
     const written = readCase(corpusRoot, caseNamed("a-test-whose-external-returns-one-constant"));
@@ -362,6 +384,22 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(source).toContain(
       'function note(...)\n  if select("#", ...) == 2 and (select(1, ...)) == 1 and (select(2, ...)) == "a" then\n  elseif select("#", ...) == 1 and (select(1, ...)) == 1/0 then\n  end\nend',
     );
+  });
+
+  test("fails the replay of a case whose script gives its external a number for not-a-number or nothing for a table, or calls an external its recording never called", () => {
+    const written = readCase(corpusRoot, caseNamed("a-test-with-not-a-number-a-table-and-an-uncalled-external"));
+    const source = written.project.get(MAIN_FILE)!;
+    replayCase(written);
+    const call = "  note(0/0, {})\n";
+    expect(source).toContain(call);
+    for (const changedCall of ["  note(1, {})\n", "  note(0/0, nil)\n", "  note(0/0)\n", "  note(0/0, {}); unused(1)\n"]) {
+      const changed = { ...written, project: new Map([[MAIN_FILE, source.replace(call, changedCall)]]) };
+      expect(() => replayCase(changed), changedCall).toThrow(CaseMismatch);
+    }
+    expect(source).toContain(
+      'function note(...)\n  if select("#", ...) == 2 and (select(1, ...)) ~= (select(1, ...)) and (select(2, ...)) ~= nil then\n  end\nend',
+    );
+    expect(source).toContain('function unused(...)\n  if select("#", ...) < 0 then\n  end\nend');
   });
 
   test("writes a string constant with a brace so that the case reads it as written", () => {
