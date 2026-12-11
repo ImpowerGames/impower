@@ -314,20 +314,9 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     ["with no clear", false],
     ["after a clear", true],
   ])("an identical text write %s, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async (_, cleared) => {
-    const { h } = await showing(NESTED, LAYOUT_LINE);
-    const outer = h.overlay.querySelector(".outer") as any;
-    const inner = h.overlay.querySelector(".inner") as any;
+    const { h, inner, writes } = await nestedShowing();
     const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
-    const instructions = JSON.parse(outer.__sdTxt);
-    const rewrite = () =>
-      beat({
-        text: [
-          [
-            ...(cleared ? [WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true })] : []),
-            WriteTextMessage.type.request({ target: "dialogue", instructions, instant: true }),
-          ],
-        ],
-      });
+    const rewrite = () => beat({ text: [writes(cleared)] });
     h.ui.onReceiveNotification(rewrite());
     await flushMicrotasks(10);
     const before = letters();
@@ -341,7 +330,71 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     expect(letters().length).toBe(before.length);
     expect(letters().every((l, i) => l === before[i]), "the letters written before").toBe(true);
   });
+
+  test("a reconcile pass's identical text write, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async () => {
+    const { h, inner, writes } = await nestedShowing();
+    h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
+    await flushMicrotasks(10);
+    const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
+    const before = letters();
+    expect(before.length).toBeGreaterThan(0);
+
+    h.ui.onReceiveNotification(BeginReconcileMessage.type.notification({ content: true } as any));
+    apply(h, UpdateElementMessage.type.request({ element: inner.__sdId, style: { color: "red" } } as any));
+    await h.ui.onReceiveRequest(writes(false)[0] as any);
+    await flushMicrotasks(10);
+
+    expect(inner.querySelector(".text").textContent).toBe("Do you understand?");
+    expect(letters().every((l, i) => l === before[i]), "the letters written before").toBe(true);
+  });
+
+  test.each([
+    ["a leaf the beat creates", "created", false],
+    ["a leaf the beat creates, after a clear", "created", true],
+    ["an element the beat renames into a leaf", "renamed", false],
+    ["an element the beat renames into a leaf, after a clear", "renamed", true],
+    ["an element whose class the beat changes into a leaf", "reclassed", false],
+    ["an element whose class the beat changes into a leaf, after a clear", "reclassed", true],
+  ])("%s directly under a target with no leaf is written by an identical text write (I-3367)", async (_, change, cleared) => {
+    const { h, outer, writes } = await nestedShowing();
+    const leaf = `${outer.__sdId}-leaf`;
+    if (change !== "created") {
+      apply(h, CreateElementMessage.type.request({ parent: outer.__sdId, element: leaf, type: "div", name: "slot", breakpoints }));
+    }
+    h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
+    await flushMicrotasks(10);
+    expect(h.overlay.querySelector(".outer > .text")).toBeNull();
+
+    h.ui.onReceiveNotification(
+      beat({
+        text: [
+          cleared ? writes(true).slice(0, 1) : [],
+          [
+            change === "reclassed"
+              ? UpdateElementMessage.type.request({ element: leaf, attributes: { class: "text" } } as any)
+              : CreateElementMessage.type.request({ parent: outer.__sdId, element: leaf, type: "div", name: "text", breakpoints }),
+          ],
+          writes(false),
+        ],
+      }),
+    );
+    await flushMicrotasks(10);
+
+    expect(h.overlay.querySelector(".outer > .text")?.textContent).toBe("Do you understand?");
+  });
 });
+
+async function nestedShowing() {
+  const { h } = await showing(NESTED, LAYOUT_LINE);
+  const outer = h.overlay.querySelector(".outer") as any;
+  const inner = h.overlay.querySelector(".inner") as any;
+  const instructions = JSON.parse(outer.__sdTxt);
+  const writes = (cleared: boolean) => [
+    ...(cleared ? [WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true })] : []),
+    WriteTextMessage.type.request({ target: "dialogue", instructions, instant: true }),
+  ];
+  return { h, outer, inner, writes };
+}
 
 const NESTED = `layout main {
   textbox {
