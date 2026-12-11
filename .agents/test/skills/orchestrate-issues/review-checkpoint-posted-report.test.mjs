@@ -63,3 +63,29 @@ const disqualified = {
 };
 for (const [what, journal] of Object.entries(disqualified)) assert.deepEqual(evidence([journal], posted).reports, [], `${what} leaves a posted report to record-report or a relaunch`);
 console.log("PASS: a launch whose exit or journal disqualifies its review counts no posted report without a completed row");
+
+const verifiedRow = (r) => (r.event === "exited" ? [r, { time: r.time, event: "reviewer-result-verified", index: 0, step: "ax" }] : [r]);
+const native = (nativeResult) => ({ ...plan("ax"), steps: { ax: { ...plan("ax").steps.ax, nativeResult } } });
+const gemini = (rows) => rows.flatMap((r) => (r.event === "launching" ? [{ ...r, agyAppDataDir: "C:/agy" }] : [r]));
+const verifiedRows = blockedJournal.rows.flatMap(verifiedRow);
+const needsVerification = {
+  "a Gemini reviewer": { ...blockedJournal, plan: native("agy-stream-json"), rows: gemini(blockedJournal.rows) },
+  "a Codex reviewer": { ...blockedJournal, plan: native("codex-jsonl") },
+  "a launch whose plan is missing": { ...blockedJournal, plan: null },
+};
+for (const [what, journal] of Object.entries(needsVerification)) {
+  assert.deepEqual(evidence([journal], posted).reports, [], `${what} without a verified native result counts no posted report`);
+  const verifiedJournal = { ...journal, rows: journal.plan?.steps.ax.nativeResult === "agy-stream-json" ? gemini(verifiedRows) : verifiedRows };
+  assert.deepEqual(evidence([verifiedJournal], posted).reports.map((r) => r.comment), [201], `${what} whose native result was verified counts its posted report`);
+}
+const dirty = variant((r) => (r.event === "blocked" ? [{ ...r, reason: "Role left uncommitted work" }] : [r]));
+assert.deepEqual(evidence([dirty], posted).reports, [], "a reviewer that left uncommitted work counts no posted report");
+console.log("PASS: a posted report counts only after the launcher verified the reviewer's native result, and never after it left uncommitted work");
+
+const round2 = { file: "ax-2.jsonl", plan: { ...plan("ax"), steps: { ax: { ...plan("ax").steps.ax, round: 2 } } }, rows: blockedJournal.rows.map((r) => (r.event === "launching" ? { ...r, round: 2 } : r)) };
+const restarted = { file: "undirected-late.jsonl", plan: plan("undirected"), rows: completedJournal.rows.map((r) => ({ ...r, time: at(Number(r.time.slice(14, 16)) + 30) })) };
+const restartedComments = [report(201, "ax", at(12)), adjudication(202, 201, at(14)), report(101, "undirected", at(33)), adjudication(102, 101, at(36))];
+const restartedEvidence = evidence([round2, restarted], restartedComments);
+assert.equal(restartedEvidence.completedRound, 2);
+assert.ok(restartedEvidence.audit.some((b) => /launched a round 1 reviewer at .* after round 2 completed; a restarted count is not a new round/.test(b)), `a round 1 launch after a round reached only through a posted report is a restarted count: ${restartedEvidence.audit.join("; ")}`);
+console.log("PASS: a round reached through a posted report counts in the round audit");

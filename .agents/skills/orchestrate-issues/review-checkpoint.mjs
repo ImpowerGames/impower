@@ -160,9 +160,10 @@ export function audit(state, decisions) {
   for (let r = MAX_REVIEW_ROUNDS + 1; r <= state.startedRound; r++) if (state.launches.some((l) => l.round === r)) violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`);
   violations.push(...uncovered.filter((u) => u.launch).map((u) => u.text));
   for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
+  const reached = [...state.completions, ...(state.postedReports ?? [])];
   const events = [
-    ...state.completions.map((c) => ({ ...c, kind: "reached" })),
-    ...state.completions.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
+    ...reached.map((c) => ({ ...c, kind: "reached" })),
+    ...reached.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
     ...state.launches.map((l) => ({ ...l, launch: true, kind: "launching" })),
   ].sort((a, b) => byTime(a, b) || tieRank(a) - tieRank(b));
   tallyRounds(events.filter((e) => e.kind !== "reached"));
@@ -203,12 +204,12 @@ export function withPostedReports(state, comments) {
   const posted = state.launches.filter((l) => l.reportStands && !state.completions.some((c) => c.file === l.file && c.index === l.index)).flatMap((l) => {
     const floor = Math.floor(Date.parse(l.reportNotBefore) / 1000) * 1000;
     return comments.filter((c) => !known.has(c.id) && Date.parse(c.created_at) >= floor && (c.body ?? "").includes(l.head) && endsWithToken(c.body, l.reportToken))
-      .map((c) => ({ round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, reviewedHead: l.head, comment: c.id, time: c.created_at }));
+      .map((c) => ({ file: l.file, round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, plannedReviewers: l.plannedReviewers, plannedCount: l.plannedCount, reviewedHead: l.head, comment: c.id, time: c.created_at }));
   });
   if (!posted.length) return state;
   const reviewed = [...state.completions.map((c) => ({ round: c.round, reviewedHead: c.reviewedHead, time: c.time })), ...posted].sort(byTime);
   const completedRound = Math.max(state.completedRound, ...posted.map((p) => p.round));
-  return { ...state, completedRound, reviewedHead: reviewed.filter((r) => r.round === completedRound).at(-1).reviewedHead, reports: [...state.reports, ...posted.map(({ time, ...r }) => r)] };
+  return { ...state, completedRound, reviewedHead: reviewed.filter((r) => r.round === completedRound).at(-1).reviewedHead, reports: [...state.reports, ...posted.map((p) => ({ round: p.round, reviewerId: p.reviewerId, attempt: p.attempt, reviewedHead: p.reviewedHead, comment: p.comment }))], postedReports: posted };
 }
 
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
