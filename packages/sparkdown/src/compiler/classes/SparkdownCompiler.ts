@@ -831,6 +831,7 @@ export class SparkdownCompiler {
     ids: object[];
     filesEpoch: number;
     configKey: string;
+    hasDefineBindings: boolean;
     context: { [type: string]: { [name: string]: any } };
     diagnostics: { [uri: string]: SparkDiagnostic[] };
     revision: number;
@@ -4508,6 +4509,7 @@ export class SparkdownCompiler {
       cached.uri === uri &&
       cached.filesEpoch === this._filesEpoch &&
       cached.configKey === configKey &&
+      (cached.hasDefineBindings || program.defineBindings === undefined) &&
       cached.ids.length === ids.length &&
       cached.ids.every((id, i) => id === ids[i]);
     if (!reusable) {
@@ -4596,6 +4598,7 @@ export class SparkdownCompiler {
       ids: ids.slice(),
       filesEpoch: this._filesEpoch,
       configKey,
+      hasDefineBindings: program.defineBindings !== undefined,
       context,
       diagnostics: staging.diagnostics ?? {},
       revision: ++this._contextRevisionCounter,

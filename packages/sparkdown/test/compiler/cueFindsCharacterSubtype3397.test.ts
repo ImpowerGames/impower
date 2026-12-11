@@ -94,6 +94,16 @@ describe("an edit that changes whether a define descends from character (#3397)"
     });
   });
 
+  test("fixing an unsupported construct elsewhere, without touching the defines, lets the next compile find the cue", () => {
+    const { before, after } = messagesAfterEdit(
+      ANCESTRY("character").replace("    Hi.\n", "    Hi.\n  * Go left\n"),
+      "  * Go left\n",
+      "",
+    );
+    expect(before.length).toBeGreaterThan(0);
+    expect(after).toEqual([]);
+  });
+
   test("renaming the subtype define's shown name is followed by the cue lookup", () => {
     expect(messagesAfterEdit(ANCESTRY("character"), `name = "HERO"`, `name = "HERA"`)).toEqual({
       before: [],
