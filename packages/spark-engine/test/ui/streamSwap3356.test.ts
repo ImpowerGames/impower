@@ -160,6 +160,8 @@ describe("a send into a `clear = run` stream sends the next page to the player b
     const swap = swaps(h);
     expect(swap).toHaveLength(1);
     expect(destroyedIn(swap[0]!).sort()).toEqual([...leaving].sort());
+    const named = h.messages.find((m) => m?.method === "ui/beat" && m.params?.swap === true)!.params.after;
+    expect(named).toEqual(expect.arrayContaining(leaving));
     const reply = rootIdsOf(h, "reply");
     expect(reply).toHaveLength(1);
     expect(
@@ -214,6 +216,56 @@ describe("a send into a `clear = run` stream sends the next page to the player b
     const live = sent(h).filter((m) => m?.method === "ui/write-text" && !m.params?.held && !m.params?.instant);
     expect(writesOf(live, "three").length).toBeGreaterThan(0);
     expect(entries(h)).toEqual(["reply", "three"]);
+  });
+
+  test("when nothing moves after a swapped leave, the next line's text is retimed to start after the leave rather than at the click", async () => {
+    const h = await startHeld(
+      source("  clear = run", "#add=after", LINES).replace("@initial { opacity = 0; translate = 0 12px }", ""),
+      "reply",
+    );
+    let clock = 10_000;
+    h.game.context.system.now = () => clock;
+    await pressHeld(h);
+    const held = writesOf(swaps(h).flat(), "three");
+    expect(held.length).toBeGreaterThan(0);
+    const clicked = held[0].params.time as number;
+    clock += 220;
+    await settleHeld(h);
+    const live = sent(h).filter((m) => m?.method === "ui/write-text" && !m.params?.held && !m.params?.instant);
+    const typing = writesOf(live, "three");
+    expect(typing.length).toBeGreaterThan(0);
+    expect(typing[0].params.time).toBeGreaterThan(clicked);
+  });
+
+  test("a click before the swap is on its way to the player sends the end of the leave after the swap", async () => {
+    const h = await startHeld(source("  clear = run", "#add=after #from=draft", LINES), "reply");
+    const endCompose = ui(h).endCompose.bind(ui(h));
+    ui(h).endCompose = (...args: unknown[]) => {
+      if ((args[0] as { swap?: boolean } | undefined)?.swap) {
+        expect(ui(h).endLeave()).toBe(true);
+        expect(h.messages.some((m) => m?.method === "ui/end-leave")).toBe(false);
+      }
+      return endCompose(...args);
+    };
+    await pressHeld(h);
+    const swapAt = h.messages.findIndex((m) => m?.method === "ui/beat" && m.params?.swap === true);
+    const cutAt = h.messages.findIndex((m) => m?.method === "ui/end-leave");
+    expect(swapAt).toBeGreaterThanOrEqual(0);
+    expect(cutAt).toBeGreaterThan(swapAt);
+    expect(h.messages.filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+  });
+
+  test("a layout that closes with its own `@hide` keeps the order where its removal follows its exit, so no swap is sent for it", async () => {
+    const h = await startHeld(
+      source("", "#add=after", "MIA [receive]: one\nSAM [send]: reply >\n[[close phone]]\nMIA: later").replace(
+        "style draft {",
+        "style phone {\n  @hide { opacity = 0 }\n}\n\nstyle draft {",
+      ),
+      "reply",
+    );
+    await pressHeld(h);
+    await settleHeld(h);
+    expect(swaps(h)).toEqual([]);
   });
 
   test("with `clear = never` a send only empties the draft's `#clear`, removes no entries and sends no swap", async () => {

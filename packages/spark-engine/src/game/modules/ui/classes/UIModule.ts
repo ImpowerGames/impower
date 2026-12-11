@@ -471,6 +471,7 @@ interface OwnedMotion {
   removes?: boolean;
   drops?: boolean;
   ahead?: boolean;
+  hides?: Element[];
   late?: boolean;
   resumes?: boolean;
   started?: Promise<unknown>;
@@ -492,6 +493,8 @@ interface LineWait {
   motions: OwnedMotion[];
   leavePlayed?: boolean;
   swapping?: boolean;
+  swapSent?: boolean;
+  cutPending?: boolean;
   afterLeave?: (() => void)[];
   settling: Promise<void>;
   settle: () => void;
@@ -534,6 +537,7 @@ interface Composition {
   time?: number;
   sweep?: boolean;
   swap?: boolean;
+  after?: string[];
   source?: ScriptLocation;
   standing?: StandingScreen;
   empty?: { text: Set<Element>; image: Set<Element> };
@@ -3251,7 +3255,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  async endCompose(options: { time?: number; sweep?: boolean; swap?: boolean } = {}) {
+  async endCompose(options: { time?: number; sweep?: boolean; swap?: boolean; after?: string[] } = {}) {
     const c = this._compose;
     if (!c || c.ending) {
       return;
@@ -3260,6 +3264,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     c.time = options.time;
     c.sweep = options.sweep;
     c.swap = options.swap;
+    c.after = options.after;
     await this.realized(c);
     if (this._compose !== c) {
       return;
@@ -3303,6 +3308,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(c.time != null ? { time: c.time } : {}),
         ...(c.sweep ? { sweep: true } : {}),
         ...(c.swap ? { swap: true } : {}),
+        ...(c.after ? { after: c.after } : {}),
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
@@ -4080,8 +4086,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       line.motions.some((m) => m.drops) &&
       line.motions.every((m) => m.phase !== "leave" || m.late || m.ahead);
     if (swaps) {
-      this.composeRemovals(line, true);
       line.swapping = true;
+      this.composeRemovals(line, true);
     }
     if (!(await play("leave"))) {
       return;
@@ -4129,6 +4135,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected composeRemovals(line: LineWait, swap: boolean): void {
+    const after = line.motions.flatMap((m) => (m.phase === "leave" && !m.late ? (m.hides ?? []) : [])).map((el) => el.id);
     const composed = this.beginCompose();
     this._lineRemovals = true;
     try {
@@ -4146,10 +4153,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (swap || this.transitionsLayout()) {
       this.startPhase(line, "move");
     }
+    if (swap) {
+      this.afterCompose(() => {
+        line.swapSent = true;
+        if (line.cutPending) {
+          line.cutPending = false;
+          void super.emit(EndLeaveMessage.type.notification({}));
+        }
+      });
+    }
     if (composed) {
       void this.endCompose({
         time: this.context.system.now() + BEAT_LEAD_MS,
-        ...(swap ? { swap } : {}),
+        ...(swap ? { swap, after } : {}),
       });
     }
   }
@@ -4159,7 +4175,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!line?.swapping || line.leavePlayed) {
       return false;
     }
-    void super.emit(EndLeaveMessage.type.notification({}));
+    if (line.swapSent) {
+      void super.emit(EndLeaveMessage.type.notification({}));
+    } else {
+      line.cutPending = true;
+    }
     return true;
   }
 
@@ -4410,9 +4430,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       phase: "leave",
       removes: true,
       ahead: true,
-      ...([...motions.values()].some((motion) => motion.retiring) ? { drops: true } : {}),
+      ...([...motions.values()].some((motion) => motion.retiring && !motion.retiring.name) ? { drops: true } : {}),
+      hides: elements,
       start: () =>
         play().then((ended) => {
+          if (done) {
+            return new Set(elements);
+          }
           for (const element of ended) {
             this._presence.set(element, motions.get(element)!);
           }

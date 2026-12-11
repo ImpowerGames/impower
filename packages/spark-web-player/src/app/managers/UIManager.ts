@@ -176,6 +176,15 @@ interface PendingBeat {
 
 type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat };
 
+type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
+
+interface DirectOp {
+  msg: IMessage;
+  settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
+}
+
+type Waiting = BeatParams & { direct?: DirectOp };
+
 const HALTS_DRAWING_AHEAD = new Set([
   "ui/beat",
   "ui/batch",
@@ -599,6 +608,8 @@ export default class UIManager extends Manager {
   protected _lag = 0;
 
   protected _hiding = new Set<Element>();
+
+  protected _hidden = new WeakSet<Element>();
 
   protected _leaveCheck?: () => void;
 
@@ -1041,7 +1052,11 @@ export default class UIManager extends Manager {
     }
     this.liftVeil();
     for (const waiting of this._waitingBeats.splice(0)) {
-      this._beatMarks.dropped(waiting);
+      if (waiting.direct) {
+        waiting.direct.settle?.reject(new Error("the beat was called off"));
+      } else {
+        this._beatMarks.dropped(waiting);
+      }
     }
     this._beatMarks.clear();
     this.discardAllPrepared();
@@ -1323,7 +1338,9 @@ export default class UIManager extends Manager {
     return found;
   }
 
-  protected _waitingBeats: BeatParams[] = [];
+  protected _waitingBeats: Waiting[] = [];
+
+  protected _runningDirect = false;
 
   protected _draining = false;
 
@@ -1366,6 +1383,10 @@ export default class UIManager extends Manager {
           this._waitingBeats.unshift(next);
           break;
         }
+        if (next.direct) {
+          this.runDirect(next.direct);
+          continue;
+        }
         this.processBeat(next);
       }
     } finally {
@@ -1381,7 +1402,7 @@ export default class UIManager extends Manager {
     const lag = this._heldAt != null ? this._lag : this.lag(now);
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
-    const leaving = params.swap && !force ? this.leaveEnded() : undefined;
+    const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
     let drawing = prepared.layers.filter((layer) => !layer.drawn);
     if (force) {
@@ -1449,25 +1470,33 @@ export default class UIManager extends Manager {
     this.scheduleCommit();
   }
 
-  protected leaveEnded(): Promise<void> | undefined {
+  protected leaveEnded(after: readonly string[]): Promise<void> | undefined {
     const overlay = this.app.overlay;
     const view = overlay?.ownerDocument.defaultView;
     const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
-    if (!overlay || !view?.requestAnimationFrame || (this._hiding.size === 0 && layout().length === 0)) {
+    const waiting = () =>
+      after.flatMap((id) => {
+        const el = this.peekElement(id);
+        return el && el.isConnected && !this._hidden.has(el) ? [el] : [];
+      });
+    if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
     }
+    const giveUp = this.documentNow() + this.drawSeconds() * 1000;
     return new Promise((resolve) => {
       const check = () => {
         if (this._leaveCheck !== check) {
           return;
         }
-        const hiding = [...this._hiding].filter((el) => el.isConnected);
-        const remaining = Math.max(
-          0,
-          ...hiding.map((el) => remainingMs(el, true)),
-          ...layout().map((el) => remainingMs(el, false)),
-        );
-        if (remaining > PREPARED_FRAME_MS) {
+        const hiding = waiting();
+        const remaining = this._leaveCut
+          ? 0
+          : Math.max(
+              0,
+              ...hiding.map((el) => (this._hiding.has(el) ? remainingMs(el, true) : Infinity)),
+              ...layout().map((el) => remainingMs(el, false)),
+            );
+        if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
           view.requestAnimationFrame(check);
           return;
         }
@@ -1481,14 +1510,39 @@ export default class UIManager extends Manager {
       view.requestAnimationFrame(check);
     });
   }
-
   protected endLeave(): void {
-    this._leaveCut = true;
     for (const el of this._hiding) {
       this._presence.settle(el);
     }
     this._layoutMotion.settle();
-    this._leaveCheck?.();
+    if (this.swapHeld()) {
+      this._leaveCut = true;
+      this._leaveCheck?.();
+    } else {
+      this._presence.settleAll();
+    }
+  }
+
+  protected swapHeld(): boolean {
+    const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    return (pending?.owner === this && pending.params.swap === true) || this._waitingBeats.some((waiting) => waiting.swap === true);
+  }
+
+  protected holdsDirect(): boolean {
+    return this._applying === 0 && !this._runningDirect && this.swapHeld();
+  }
+
+  protected runDirect(direct: DirectOp): void {
+    this._runningDirect = true;
+    try {
+      if (direct.settle) {
+        direct.settle.resolve(this.onReceiveRequest(direct.msg as RequestMessage));
+      } else {
+        this.onReceiveNotification(direct.msg as NotificationMessage);
+      }
+    } finally {
+      this._runningDirect = false;
+    }
   }
 
   protected drawSeconds(): number {
@@ -1899,7 +1953,11 @@ export default class UIManager extends Manager {
     }
     this._veil?.overdue();
     for (let next = this._waitingBeats.shift(); next; next = this._waitingBeats.shift()) {
-      this.processBeat(next, true);
+      if (next.direct) {
+        this.runDirect(next.direct);
+      } else {
+        this.processBeat(next, true);
+      }
     }
   }
 
@@ -2736,6 +2794,11 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+      return new Promise<Answer>((resolve, reject) => {
+        this._waitingBeats.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
+      });
+    }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
@@ -3055,7 +3118,10 @@ export default class UIManager extends Manager {
           );
           if (effect.presence === "hide") {
             this._hiding.add(element);
-            void presence.then(() => this._hiding.delete(element));
+            void presence.then(() => {
+              this._hiding.delete(element);
+              this._hidden.add(element);
+            });
           }
           motions.push(
             effect.presence === "hide"
@@ -3148,6 +3214,10 @@ export default class UIManager extends Manager {
     }
     if (EndLeaveMessage.type.isNotification(msg)) {
       this.endLeave();
+      return;
+    }
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+      this._waitingBeats.push({ messages: [], direct: { msg } });
       return;
     }
     if (msg.method.startsWith("ui/")) {
