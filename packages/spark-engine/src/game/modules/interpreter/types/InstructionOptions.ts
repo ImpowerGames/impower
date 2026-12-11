@@ -4,4 +4,5 @@ export interface InstructionOptions {
   character?: string;
   variant?: string;
   spoken?: boolean;
+  keepsTrailingSpace?: boolean;
 }

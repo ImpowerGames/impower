@@ -85,10 +85,6 @@ export function directiveRun(node: SyntaxNode, ctx: SourceReader): DisplayRun | 
   return reading ? { kind: "directive", directive: carryDirective(reading) } : undefined;
 }
 
-export function isDirectiveNode(node: SyntaxNode): boolean {
-  return DIRECTIVE_NODES.has(node.name);
-}
-
 const DIRECTIVE_END_MARKS: ReadonlySet<string> = new Set(["ImageEndMark", "AudioEndMark"]);
 
 const directiveEnd = (node: SyntaxNode): number => {
@@ -243,8 +239,4 @@ export function readDisplayRuns(
   ctx: SourceReader,
 ): RunPiece[] {
   return writeRunRange(collectDisplayRuns(root, from, to, ctx), from, to, ctx);
-}
-
-export function piecesText(pieces: readonly RunPiece[]): string {
-  return pieces.map((piece) => (typeof piece === "string" ? piece : piece.kind === "raw" ? piece.text : "")).join("");
 }

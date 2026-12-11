@@ -128,14 +128,20 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   });
 
   test.each([
-    ["a directive", "First. [[show illustration picture]].."],
-    ["a directive and a space", "First. [[show illustration picture]] .."],
-    ["a raw span ending in a space", "First. `raw `.."],
-    ["a raw span ending in a space, and a space", "First. `raw ` .."],
-    ["a span and a space", "First. *bold* .."],
-  ])("a box carried on after %s shows the words the glued line shows", async (_label, line) => {
-    const [glued] = await play(`scene start\n  ADA: ${line}\n  .. second.\nend\n`, 1);
-    const carried = await play(`scene start\n  ADA: ${line} >\n  .. second.\nend\n`, 2);
+    ["a directive", "", "First. [[show illustration picture]].."],
+    ["a directive and a space", "", "First. [[show illustration picture]] .."],
+    ["a directive, a tag and a space", "", "First. [[show illustration picture]]<wait=0> .."],
+    ["a directive and a tag holding a space", "", "First. [[show illustration picture]]<b> </b>.."],
+    ["a raw span ending in a space", "", "First. `raw `.."],
+    ["a raw span ending in a space, and a space", "", "First. `raw ` .."],
+    ["a span and a space", "", "First. *bold* .."],
+    ["a line break", "", "First. <br>.."],
+    ["a glued line holding only a tag", "", "First. ..\n  .. <wait=0>.."],
+    ["a glued line holding only an empty value", 'store empty = ""', "First. ..\n  .. {empty}.."],
+    ["a value ending in a directive and a space", 'store shown = "[[show illustration picture]] "', "First. {shown}.."],
+  ])("a box carried on after %s shows the words the glued line shows", async (_label, prelude, line) => {
+    const [glued] = await play(`${prelude}\nscene start\n  ADA: ${line}\n  .. second.\nend\n`, 1);
+    const carried = await play(`${prelude}\nscene start\n  ADA: ${line} >\n  .. second.\nend\n`, 2);
     expect(text(carried[1], "dialogue")).toBe(text(glued, "dialogue"));
   });
 

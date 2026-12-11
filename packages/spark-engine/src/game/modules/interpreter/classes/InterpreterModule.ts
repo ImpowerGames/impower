@@ -90,19 +90,22 @@ type Cell =
 
 const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
 
-const extendSpaces = (runs: readonly DisplayRun[]): string => {
-  let spaces = "";
-  for (let i = runs.length - 1; i >= 0; i -= 1) {
-    const run = runs[i]!;
+const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
+  const out = [...runs];
+  for (let i = out.length - 1; i >= 0; i -= 1) {
+    const run = out[i]!;
     if (run.kind === "tag") continue;
-    if (run.kind === "directive") return "";
     if (run.kind !== "text" && run.kind !== "value") break;
-    const tail = /[ \t]*$/.exec(run.text)![0];
-    spaces = tail + spaces;
-    if (tail.length < run.text.length) break;
+    const text = run.text.replace(/[\r\n]+$/, "");
+    if (text) {
+      out[i] = { kind: run.kind, text };
+      break;
+    }
+    out.splice(i, 1);
   }
-  return spaces;
+  return out;
 };
+
 
 const withoutCueDirectives = (cue: Cue): Cue => ({
   ...cue,
@@ -448,7 +451,7 @@ export class InterpreterModule extends Module<
     content: DisplayRun[],
     choices: readonly (readonly DisplayRun[])[],
     pause = false,
-    extend?: { spaces: string },
+    extend = false,
     source?: ScriptLocation,
     onward = false,
     ownsDirectives = true,
@@ -480,13 +483,14 @@ export class InterpreterModule extends Module<
     }
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? boxCue : ownCue;
+    const boxOptions: InstructionOptions = {
+      character: typedBy?.character,
+      variant: typedBy?.variant,
+      spoken: true,
+    };
     const boxInstructions =
       box && (boxContent.length > 0 || pause || lifted)
-        ? this.parse(boxContent, boxTarget, {
-            character: typedBy?.character,
-            variant: typedBy?.variant,
-            spoken: true,
-          })
+        ? this.parse(boxContent, boxTarget, boxOptions)
         : undefined;
     const carries = Boolean(
       box &&
@@ -520,9 +524,9 @@ export class InterpreterModule extends Module<
       }
     }
     if (content.length > 0 || pause) {
+      const contentOptions: InstructionOptions = { ...options, spoken: true };
       const contentInstructions =
-        boxInstructions ??
-        this.parse(content, textTarget, { ...options, spoken: true });
+        boxInstructions ?? this.parse(content, textTarget, contentOptions);
       if (pause && !contentInstructions.text) {
         contentInstructions.text = { [textTarget]: [] };
       }
@@ -615,17 +619,18 @@ export class InterpreterModule extends Module<
         this._state.buffer.push(this.cutsceneBeat(cutscene));
       }
       if (extend) {
-        const shown = (contentInstructions.text?.[textTarget] ?? []).map(
-          (event) => {
+        const untrimmed = boxInstructions
+          ? this.parse(withoutLineEnd(boxContent), boxTarget, { ...boxOptions, keepsTrailingSpace: true })
+          : this.parse(withoutLineEnd(content), textTarget, { ...contentOptions, keepsTrailingSpace: true });
+        const shown = [
+          ...(carries && box ? box.text : []),
+          ...(untrimmed.text?.[textTarget] ?? []).map((event) => {
             const copy = { ...event };
             delete copy.after;
             delete copy.over;
             return copy;
-          },
-        );
-        for (const space of extend.spaces) {
-          shown.push({ control: "show", text: space });
-        }
+          }),
+        ];
         this._state.box = { target: textTarget, text: shown };
         if (cue) this._state.box.cue = withoutCueDirectives(cue);
       } else if (contentInstructions.text) {
@@ -755,7 +760,7 @@ export class InterpreterModule extends Module<
       [...content],
       choices,
       pause,
-      extending ? { spaces: extendSpaces(tableRuns(extending)) } : undefined,
+      Boolean(extending),
       source,
       onward,
       ownsDirectives,
@@ -1569,7 +1574,7 @@ export class InterpreterModule extends Module<
       return linePhrases;
     };
 
-    const lines = splitRunLines(trimRuns(content ?? []));
+    const lines = splitRunLines(trimRuns(content ?? [], { end: !options?.keepsTrailingSpace }));
     for (let l = 0; l < lines.length; l += 1) {
       const line = trimRuns(lines[l]!, { end: false });
       resetTags();
