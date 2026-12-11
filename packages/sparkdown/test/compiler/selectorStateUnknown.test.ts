@@ -152,6 +152,12 @@ describe("unknown selector state", () => {
     ]);
   });
 
+  test("asks for the argument between the parentheses of a required state left empty", () => {
+    expect(diagnose(style("@screen_size()")).filter((d) => d.includes("`@screen_size`"))).toEqual([
+      "2:2-14 2 `@screen_size` needs an argument between its parentheses, so this block never applies\n> e.g. `@screen_size(…)`, with the argument between the parentheses",
+    ]);
+  });
+
   test("says only the alternative never matches for a state missing its arguments in @is", () => {
     expect(diagnose(style("@is(@has, @first)")).filter((d) => d.includes("`@has`"))).toEqual([
       "2:6-10 2 `@has` needs its arguments in parentheses right after it, so this alternative never matches\n> e.g. `@has(…)`, with no space before `(`",

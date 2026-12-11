@@ -1890,11 +1890,12 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       } else if (state !== "theme") {
         const takes = selectorStateArguments(state);
         const called = this.read(nodeRef.to, nodeRef.to + 1) === "(";
-        const empty = called && /^\(\s*\)/.test(this.read(nodeRef.to, nodeRef.to + 200));
+        const empty =
+          takes === "required" && called && /^\(\s*\)/.test(this.read(nodeRef.to, nodeRef.to + 200));
         const problem =
           takes === "required" && !called
             ? `needs its arguments in parentheses right after it`
-            : takes === "required" && empty
+            : empty
               ? `needs an argument between its parentheses`
               : takes === "none" && called
               ? `takes no arguments`
