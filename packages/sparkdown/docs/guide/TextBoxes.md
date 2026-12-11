@@ -404,3 +404,225 @@ The sample rebuilds a prototype drawn by hand in HTML. A few of the prototype's 
 - A bubble that wraps keeps its full width rather than shrinking to its longest line.
 - The sample's bubbles do not tilt. Tilts written with `nth-child` rules would repeat in a cycle rather than vary at random.
 - Portraits stand at fixed spots and do not spread wider in a longer exchange.
+
+## 22.13 A phone thread that stacks from the bottom
+
+The second sample, in `packages/sparkdown/docs/samples/phone-thread`, builds a phone thread like a chat app's: each message arrives at the bottom and the earlier ones move up, received messages show typing dots first, and the reader's reply types in a strip under the thread and rises into it when it is sent. Every part is one an earlier chapter documents, linked from each step below, and the sample adds no code of its own.
+
+### The layout
+
+```sparkdown
+layout phone {
+  handset {
+    contact {
+      contact_name {
+        spade "♠"
+        who "MIA"
+      }
+      header_rule
+    }
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive {
+        dots "• • •"
+        text
+      }
+      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+      continue_indicator "►"
+    }
+  }
+}
+```
+
+- The thread is a stream with a template for each side ([A stream adds an entry for each line](./Streams.md#a-stream-adds-an-entry-for-each-line)). `[receive]` lines make incoming bubbles. `[send]` lines make outgoing ones.
+- The strip under the thread is `compose`. Its `draft` takes the same `[send]` lines, so a reply types there first. The outgoing template's `#add=after` adds its bubble only when the reply ends, which is when the reader sends it ([Adding an entry when its line ends](./Streams.md#adding-an-entry-when-its-line-ends)), and `#from=draft` makes the bubble start where the draft was and rise to its place ([Starting level with another element](./Streams.md#starting-level-with-another-element)).
+- `#clear` on the draft empties it when the reply ends, and the `rule` inside it is on screen only while the draft is.
+- The continue indicator sits in the strip, so the arrow the reader clicks waits at the strip's right.
+
+### Pages and stacking
+
+```sparkdown
+stream phone {
+  advance = auto
+  pause = 0.4s
+  clear = run
+  stack = bottom
+}
+```
+
+With `advance = auto` the messages follow each other `pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `clear = run` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Clearing at each run](./Streams.md#clearing-at-each-run)). With `stack = bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
+
+### A handset sized to each page
+
+```sparkdown
+style handset {
+  width = 95%
+  max-width = 900px
+  padding = 1.3em 0 1.45em
+  font-size = min(25px, 3.6vh, 4vw)
+  background-color = #0c0a08
+  translate = 0 0
+  transition-property = translate, layout
+  transition-duration = 0.42s, 0.26s
+  transition-easing = cubic-bezier(0.3, 1.25, 0.42, 1)
+  @initial { translate = 0 120% }
+  @hide { translate = 0 120%; transition-duration = 0.28s }
+}
+```
+
+The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
+
+The handset's `font-size` is the smallest of 25px, 3.6% of the screen's height and 4% of its width, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone shrinks together on a small screen, such as a phone held upright or the VS Code Game Preview, and its tallest page still fits.
+
+### Typing dots in a bubble that already has its size
+
+```sparkdown
+style incoming {
+  align-self = flex-start
+  background-color = #b22a38
+  color = #ffffff
+  @initial { opacity = 0; translate = -26px 0 }
+  @show {
+    > dots { display = flex; animation = typing }
+    > text { opacity = 0 }
+  }
+  + incoming { margin-top = -0.2em }
+}
+
+style dots {
+  display = none
+  position = absolute
+  inset = 0
+  align-items = center
+  padding = 0 0.6em
+  color = #f2e6c9
+  letter-spacing = 0.1em
+}
+
+animation typing {
+  keyframes {
+    from { translate = "0 0" }
+    50% { translate = "0 -0.2em" }
+    to { translate = "0 0" }
+  }
+  timing {
+    duration = 0.5
+    iterations = 2
+  }
+}
+```
+
+A received bubble arrives with its message's words already laid out, so it has the size of its message from its first frame. While it arrives, its `@show` lays the dots over the bubble and hides the words, and when the arrival ends the dots go and the words show in the same place, so nothing around the bubble moves. An arrival lasts as long as the longest transition or finite animation it starts ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)): the bubble fades in over 0.2s, and the dots bounce twice for half a second each, so they show for a second. Hiding the words with `display = none`, as the first sample's thread does, would size the bubble to its dots instead.
+
+Received messages appear whole rather than typing, because their variant has a typewriter with no pause between letters ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)):
+
+```sparkdown
+define receive as typewriter with
+  letter_pause = 0
+end
+```
+
+### Grouping messages from one sender
+
+`+ incoming { margin-top = -0.2em }` in the `incoming` style selects an incoming bubble that comes straight after another one, so two or more messages from Mia in a row sit closer together than a message after Sam's reply ([Nested selectors, breakpoints & states](./StyleProps.md#nested-selectors-breakpoints--states)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
+
+### The reply strip
+
+```sparkdown
+style compose {
+  position = relative
+  min-height = 2.5em
+  margin = 0.15em 9.5% 0
+}
+
+style draft {
+  width = 100%
+  margin = 0
+  display = flex
+  flex-direction = column
+  align-items = flex-end
+  transition = opacity 0.22s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+  > text {
+    max-width = 72%
+    padding = 0.5em 0.6em 0
+    line-height = 1.22
+    color = #f2e6c9
+  }
+}
+
+style rule {
+  align-self = stretch
+  height = 4px
+  background-color = #e5bd2f
+}
+```
+
+- The draft holds room for the page's reply from the page's first message, with nothing visible, so the strip is as tall as the reply will be, even one that wraps, and the messages above do not move when the reply starts to type ([Runs are gathered](./Streams.md#runs-are-gathered)).
+- When the reply starts, the draft fades in with its rule over 220ms. The rule is inside the draft, so it fades in with it.
+- The draft is a `dialogue` element, and the built-in style centres a dialogue element at 68% of the width around it. `width = 100%` and `margin = 0` let the draft and its rule span the strip.
+- `min-height` gives the strip its height on a page with no reply, so the arrow has room there.
+
+### The send
+
+A click on a finished reply sends it. The draft empties and fades with its rule, the page's messages fade out over 220ms, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
+
+```sparkdown
+style outgoing {
+  align-self = flex-end
+  background-color = #f2e6c9
+  color = #161311
+  transition-duration = 0.2s, 0.2s, 0.38s
+}
+```
+
+The outgoing bubble has no `@initial` look, so the rise over 380ms by its `layout` transition is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
+
+### The ends of pages
+
+A page that ends on a received message keeps the strip, empty and without its rule, with the arrow in it, because the draft has nothing to show and the continue indicator shows at the wait. The thread's last reply is written with a second wait, `SAM [send]: Got it. > >`: the first click sends it, the bubble rises into a fresh page, the rule fades and the arrow waits in the empty strip, and the second click moves on to the next line, which closes the phone ([Adding an entry when its line ends](./Streams.md#adding-an-entry-when-its-line-ends)).
+
+### The story
+
+```sparkdown
+scene start
+  Sam's phone buzzes.
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  MIA [receive]: could try picking it
+  SAM [send]: You know how to pick locks?? >
+  MIA [receive]: im a man of many talents
+  MIA [receive]: i also lose my keys
+  MIA [receive]: frequently
+  SAM [send]: Anything I could do to help? Anything at all? >
+  MIA [receive]: could give you a copy
+  SAM [send]: You know what I meant. >
+  MIA [receive]: tap once: pick lock. tap twice: hide
+  SAM [send]: Got it. > >
+  Sam puts the phone away. Ten minutes pass, and it buzzes again.
+  MIA [receive]: i have a plan b
+  MIA [receive]: meet me outside
+  Sam looks up at the window.
+end
+```
+
+The phone layout opens by itself at the first `[receive]` line and closes at the next line of action ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)). The second conversation ends on Mia's message, so its last page keeps the empty strip with the arrow, and the click on it closes the phone.
+
+### How the sample differs from the prototype
+
+The sample rebuilds the phone thread of a prototype drawn by hand in HTML. These touches of the prototype are not built from these parts:
+
+- The bubbles are plain boxes, not cut shapes with tails, and Mia's do not tilt.
+- The typing dots are one line of text that bounces together, not three squares that bounce in turn, and they show for the same second before every message.
+- The typing bubble has the size of its message; the prototype's has the message's height and the dots' width.
+- A reply that wraps keeps the full width of its bubble and of its draft rather than shrinking to its longest line.
+- The sample uses the game's own fonts, has no scene behind the phone, and does not tilt the handset or cut its corners.
+- The arrow that sends a reply and the arrow at the end of a page are the same continue indicator, and it does not bob.

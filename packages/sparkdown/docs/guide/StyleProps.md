@@ -88,6 +88,7 @@ style button {
 
 - `> selector { … }` targets a direct child; `>> selector { … }` targets any
   descendant. Add a class to a selector with a dot: `> text.headline`.
+- `+ selector { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
 - `&.class { … }` targets the styled element itself when it also has that class.
 - `@screen-size(xs|sm|md|lg|xl) { … }` is a responsive breakpoint.
 - `@hovered { … }` / `@focused { … }` / `@pressed { … }` / `@checked { … }` /
@@ -102,6 +103,29 @@ style button {
 - A key that combines a selector or a state with a condition cannot hold a backslash before a space, a brace, a semicolon, a quote, `=`, `,` or `[`, or at its end; nest the blocks instead, with the condition outside: `@media print { @hovered { … } }`.
 - A rule's properties are separated by a new line or a `;`, as the entries of
   any block are (see [Blocks](./Structure.md#blocks)).
+
+#### Styling an element by the one before it
+
+`+` in a nested rule selects the element that comes straight after the styled one, inside the same parent. Write the name of the element to select after it. In a message thread, a received bubble that follows another received bubble is a second message from the same sender, so `+ incoming` tucks it closer to the one before:
+
+```sparkdown
+layout phone {
+  stream.thread {
+    template.dialogue.bubble.incoming #variant=receive { text }
+    template.dialogue.bubble.outgoing #variant=send { text }
+  }
+}
+
+style thread {
+  gap = 0.42em
+}
+
+style incoming {
+  + incoming { margin-top = -0.2em }
+}
+```
+
+The rule applies to the second bubble of each pair, so in a run of three messages from one sender the second and third sit closer and the first keeps the thread's full gap from the reply before it. `+ outgoing` would select a reply that follows a received message. The entries of a [stream](./Streams.md) keep the order the script wrote them in, whatever their `stack` and `order`, so `+` reads them as the conversation runs. The sample project in `packages/sparkdown/docs/samples/phone-thread` groups its bubbles this way ([A phone thread that stacks from the bottom](./TextBoxes.md#2213-a-phone-thread-that-stacks-from-the-bottom)).
 
 #### What is on screen
 
