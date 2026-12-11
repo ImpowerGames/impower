@@ -57,13 +57,14 @@ export const recordContextReads = <T extends Context>(
       },
     });
   };
-  const views = new Map<string, unknown>();
+  const views = new Map<string, { table: unknown; view: unknown }>();
   const viewOf = (target: Context, type: string): unknown => {
-    if (views.has(type)) return views.get(type);
-    reads.types.add(type);
     const table = Object.hasOwn(target, type) ? target[type] : undefined;
+    const known = views.get(type);
+    if (known && known.table === table) return known.view;
+    reads.types.add(type);
     const view = table && typeof table === "object" ? tableView(type, table) : (target as any)[type];
-    views.set(type, view);
+    views.set(type, { table, view });
     return view;
   };
   const view = new Proxy(context, {
