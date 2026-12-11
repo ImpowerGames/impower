@@ -43,6 +43,20 @@ function restored(source: string): {
   return { output: (first ?? "") + rest, errors, savedJson };
 }
 
+function restoredRecorded(context: RecordingContext, source: string): { output: string; errors: string[] } {
+  const { story, errorMessages } = makeRecordedStory(source, context);
+  const errors = errorMessages.map((m) => `[compile] ${m}`);
+  story.onError = (m: string) => errors.push(`[before save] ${m}`);
+  const first = story.Continue();
+  const savedJson = story.state.ToJson();
+
+  const again = makeRecordedStory(source, context).story;
+  again.onError = (m: string) => errors.push(`[after load] ${m}`);
+  again.state.LoadJson(savedJson);
+  const rest = again.ContinueMaximally();
+  return { output: first + rest, errors };
+}
+
 function cellsIn(
   savedJson: string,
 ): Map<number, { closed: boolean; occurrences: number; listed: boolean }> {
@@ -84,6 +98,15 @@ function expectSameAcrossSave(source: string, expected: string): string {
   expect(resumed.errors).toEqual([]);
   expect(resumed.output).toBe(expected);
   return resumed.savedJson;
+}
+
+function expectSameAcrossRecordedSave(context: RecordingContext, source: string, expected: string): void {
+  const run = straightRecorded(context, source);
+  expect(run.errors).toEqual([]);
+  expect(run.output).toBe(expected);
+  const resumed = restoredRecorded(context, source);
+  expect(resumed.errors).toEqual([]);
+  expect(resumed.output).toBe(expected);
 }
 
 const counter = `function make()
@@ -236,7 +259,7 @@ end
     ]);
   });
 
-  test("an upvalue open in a block stays open across a choice and closes at the block end, with and without a save at the choice", () => {
+  test("an upvalue open in a block stays open across a choice and closes at the block end, with and without a save at the choice", (context) => {
     const source = `store out = ""
 scene start
   & local x = "outer"
@@ -244,6 +267,7 @@ scene start
   do
     local x = "inner"
     f = function() return x end
+    Ready {f()}.
     choose
       * Pick
     end
@@ -254,19 +278,20 @@ scene start
   fin
 end
 `;
-    const { story, errorMessages, root } =
-      makeRuntimeStoryFromSource(source);
+    const { story, errorMessages } = makeRecordedStory(source, context);
     const errors = [...errorMessages];
     story.onError = (m: string) => errors.push(`[straight] ${m}`);
-    story.ContinueMaximally();
+    expect(story.ContinueMaximally()).toBe("Ready inner.\n");
     expect(story.currentChoices.map((c) => c.text)).toEqual(["Pick"]);
     const savedJson = story.state.ToJson();
     story.ChooseChoiceIndex(0);
     expect(story.ContinueMaximally()).toBe("Pick\nResult changed.\n");
 
-    const again = testStory(root);
+    const again = makeRecordedStory(source, context).story;
     again.onError = (m: string) => errors.push(`[after load] ${m}`);
     again.state.LoadJson(savedJson);
+    expect(again.ContinueMaximally()).toBe("");
+    expect(again.currentChoices.map((c) => c.text)).toEqual(["Pick"]);
     again.ChooseChoiceIndex(0);
     expect(again.ContinueMaximally()).toBe("Pick\nResult changed.\n");
     expect(errors).toEqual([]);
@@ -291,7 +316,7 @@ end
     expect(run.output).toBe("Result 5.\n");
   });
 
-  test("a closed upvalue of a closure held by a store keeps its value", () => {
+  test("a closed upvalue of a closure held by a store keeps its value", (context) => {
     const source = `function make()
   local n = 10
   return function()
@@ -307,10 +332,10 @@ scene start
   fin
 end
 `;
-    expectSameAcrossSave(source, "First 11.\nSecond 12.\n");
+    expectSameAcrossRecordedSave(context, source, "First 11.\nSecond 12.\n");
   });
 
-  test("a store closure a saved local shares keeps one cell after the load", () => {
+  test("a store closure a saved local shares keeps one cell after the load", (context) => {
     const source = `function make()
   local n = 10
   return function()
@@ -328,10 +353,10 @@ scene start
   fin
 end
 `;
-    expectSameAcrossSave(source, "First.\nA 11.\nB 12.\n");
+    expectSameAcrossRecordedSave(context, source, "First.\nA 11.\nB 12.\n");
   });
 
-  test("a define a store closure captured is the live define after the load", () => {
+  test("a define a store closure captured is the live define after the load", (context) => {
     const source = `define Hero with
   title = "wanderer"
 end
@@ -350,10 +375,10 @@ scene start
   fin
 end
 `;
-    expectSameAcrossSave(source, "First.\nResult wanderer true.\n");
+    expectSameAcrossRecordedSave(context, source, "First.\nResult wanderer true.\n");
   });
 
-  test("a saved closure keeps sharing its cell with a closure a define holds from init", () => {
+  test("a saved closure keeps sharing its cell with a closure a define holds from init", (context) => {
     const source = `function make()
   local n = 0
   return {
@@ -371,7 +396,7 @@ scene start
   fin
 end
 `;
-    expectSameAcrossSave(source, "First 1.\nSecond 2 2.\n");
+    expectSameAcrossRecordedSave(context, source, "First 1.\nSecond 2 2.\n");
   });
 
   test("a save written without upvalue cells still loads", () => {

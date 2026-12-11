@@ -16,7 +16,7 @@ layout inventory {
     }
     choice.0 { text }
     title { stroke; text }
-    row = { text "a" #width=5; text "b" }
+    row { text "a" #width=5; text "b" }
     column #gap=4 { text "c" }
     foldout "Level {n}" #open=true {
       text 'single {quoted}'
@@ -29,8 +29,6 @@ layout inventory {
     }
     input #value = {x} #--custom-gap=4 @input=set_x
     // a slash comment with a brace {
-    image = "black"
-    color = white
     名前 { text "unicode" }
     button "Go" @click=use(item, max(1, min(2, x))) .wide
     text #x={ {a = {b = {c = 1}}} } "after" #font=a,b
@@ -78,7 +76,5 @@ layout values {
   row { button @click={ print(`{ --[[ ` ]] 1 }`) }; text "after" }
   row { button @click={ print(`{f({x = "}`"})}`) }; text "after" }
   row { button @click={ print(`{f({x = 1 --[[ }` ]]})}`) }; text "after" }
-  text = Hello {who}
-  text = [[a{b}]]
   items { Hello {who}; { a } }
 }

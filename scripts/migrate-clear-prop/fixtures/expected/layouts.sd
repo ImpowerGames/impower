@@ -30,7 +30,7 @@ layout board {
       text "Open"
     }
     stamp {
-      text = ■
+      text "■"
     }
     label #clear {
       note.text

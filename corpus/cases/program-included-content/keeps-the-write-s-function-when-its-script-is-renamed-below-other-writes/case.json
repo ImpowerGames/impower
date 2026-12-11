@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a save of a member function written on a line that declares its table > keeps the write's function when its script is renamed, below other writes"
+  }
+}

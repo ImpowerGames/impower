@@ -24,7 +24,7 @@ layout wrapped {
       #src={icon} {
         stroke
       }
-    text = "a property"
+    text "a property"
     .after_property
     if busy then
       text

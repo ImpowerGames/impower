@@ -378,9 +378,10 @@ export class CorpusStory {
   }
 
   protected load(save: string): void {
-    const name = this._saveNames.get(save);
+    let name = this._saveNames.get(save);
     if (name === undefined) {
-      throw new Error("A recorded story loads only a save it wrote, and this one was given another.");
+      name = this.store(`stored-${this._stored.size + 1}`, save);
+      this._saveNames.set(save, name);
     }
     const record = this.play({ op: "loadSave", save: name });
     if (!record.ok) {

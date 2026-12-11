@@ -544,8 +544,24 @@ describe("the story object a recorded test drives", () => {
     const { story } = recordedStory(GREETING, "story", context, null);
     expect(() => story.ChoosePathString("start", false)).toThrow(/empty call stack/);
     expect(() => story.EvaluateFunction("start", [], true)).toThrow(/discards the text/);
-    expect(() => story.state.LoadJson("{}")).toThrow(/loads only a save it wrote/);
     expect(() => story.ChooseChoiceIndex(0)).toThrow("choice out of range");
+  });
+
+  test("keeps a save another story wrote as a stored save, and loads it by that name", (context) => {
+    const first = recordedStory(GREETING, "story", context, null).story;
+    expect(first.Continue()).toBe("Hello.\n");
+    const saved = first.state.toJson();
+    const second = recordedStory(GREETING, "story", context, null).story;
+    second.state.LoadJson(saved);
+    second.state.LoadJson(saved);
+    expect(second.storedSaves).toEqual(new Map([["stored-1", saved]]));
+    expect(second.steps.filter((step) => step.op === "loadSave")).toEqual([
+      { op: "loadSave", save: "stored-1" },
+      { op: "loadSave", save: "stored-1" },
+    ]);
+    expect(second.Continue()).toBe("World.\n");
+    expect(() => second.state.LoadJson("{}")).toThrow(/could not be loaded/);
+    expect(second.storedSaves.get("stored-2")).toBe("{}");
   });
 });
 

@@ -46,7 +46,7 @@ describe("screen · named-element tree", () => {
     const r = compileUI(`layout main {
   stage {
     backdrop {
-      image = "black"
+      image "black"
     }
     portrait {
       mask.shadow_1
@@ -123,7 +123,7 @@ describe("screen · reactive content interpolation", () => {
     const r = compileUI(`store hp = 100
 store max_hp = 100
 layout hud {
-  text = "HP: {hp} / {max_hp + 0}"
+  text "HP: {hp} / {max_hp + 0}"
 }
 scene start
 end
@@ -134,7 +134,7 @@ end
 });
 
 describe("screen · adjacency content", () => {
-  test("`tag \"content\"` produces the same context struct as `tag = \"content\"`", () => {
+  test("`tag \"content\"` puts its content in the context struct", () => {
     const r = compileUI(`layout main {
   stage {
     backdrop {

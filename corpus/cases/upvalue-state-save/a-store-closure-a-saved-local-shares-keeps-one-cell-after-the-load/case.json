@@ -1,0 +1,8 @@
+{
+  "area": "upvalue-state-save",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/UpvalueStateSave.test.ts",
+    "test": "closures across a save and load > a store closure a saved local shares keeps one cell after the load"
+  }
+}

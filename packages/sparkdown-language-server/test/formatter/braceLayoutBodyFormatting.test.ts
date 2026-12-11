@@ -24,7 +24,7 @@ layout inventory {
     end
     choice.0 { text }
     title { stroke; text }
-    row = { text "a" #width=5; text "b" }
+    row { text "a" #width=5; text "b" }
     card("Inventory") { text "body" }
   }
   stage {

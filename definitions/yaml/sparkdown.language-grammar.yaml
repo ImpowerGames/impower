@@ -164,6 +164,16 @@ variables:
   DIALOGUE_CHARACTER_DIRECTIVE: (?:\[\[{{DIALOGUE_CHARACTER_IMAGE_CHAR}}*?\]\]|[(][(]{{DIALOGUE_CHARACTER_AUDIO_CHAR}}*?[)][)])
   DIALOGUE_CHARACTER_DIRECTIVES: (?:{{DIALOGUE_CHARACTER_DIRECTIVE}}(?:{{WS}}*{{DIALOGUE_CHARACTER_DIRECTIVE}})*)
   DIALOGUE_CHARACTER_NAME_TEXT: (?:(?:\S.*?)?)
+  # lookaround: a choice cue reads a slash unless it opens a SparkdownInlineComment or a SparkdownBlockComment, as DIALOGUE_CHARACTER_NAME_CHARACTER does: the comment rules begin after the cue's characters are read, so only the slash's own bound keeps a comment out of a cue.
+  CHOICE_CUE_SLASH: (?:[/](?![/](?:$|{{WS}})|[*]))
+  CHOICE_CUE_NAME_CHARACTER: (?:\\.|{{CHOICE_CUE_SLASH}}|[^\s\[\]{}<>#:/\\])
+  CHOICE_CUE_FIRST_CHARACTER: (?:\\.|{{CHOICE_CUE_SLASH}}|[^\s\[\]{}<>#:/\\(])
+  CHOICE_CUE_FIRST_WORD: (?:{{CHOICE_CUE_FIRST_CHARACTER}}{{CHOICE_CUE_NAME_CHARACTER}}*)
+  CHOICE_CUE_NEXT_NAME_WORD: (?:{{WS}}+{{CHOICE_CUE_NAME_CHARACTER}}+)
+  CHOICE_CUE_VARIANT_CHARACTER: (?:{{CHOICE_CUE_SLASH}}|[^\[\]{}<>#:/\\\r\n])
+  CHOICE_CUE_VARIANT_SHORTHAND: (?:{{WS}}*[<>]{{WS}}*)
+  CHOICE_CUE_VARIANT: (?:{{WS}}+\[(?:{{CHOICE_CUE_VARIANT_SHORTHAND}}|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\])
+  CHOICE_CUE_HEAD: (?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)
   # lookaround: `LuauAlternatorSeparator` takes the `|` that opens an arm, so a block display line written after it (BlockDialogue, BlockWrite, BlockTitle, BlockHeading, BlockTransitional, BlockAction) begins mid-line. No order of `patterns:` reaches it at a line start, a separate rule would lose the node name every reader keys on, taking the bar would take `LuauAlternatorSeparator` from the alternator whose arm readers need it as a direct child, and neither a parent's `end:` nor a tighter variable can recover the bar line's indent. So the lookbehind captures that indent (`\1`) and the bar (`\2`), behind a one-character lookbehind and a negative lookbehind that reads back only over the blanks and one bar before the position, which keep vscode-textmate from scanning to the line start at every position (GRAMMAR.md §16.5); `\3` is the whitespace the begin consumes.
   _BLOCK_DISPLAY_START_: (?:^|(?<=[|]|{{WS}}))(?<![^\s|]{{WS}}*|[^\s|]{{WS}}*[|]{{WS}}*|[|]{{WS}}*[|]{{WS}}*)(?<=^({{WS}}*)(?:([|]){{WS}}*)?)({{WS}}*)
   # lookaround: a block keeps a line that is blank, a comment (a `//` that whitespace or the line's end follows, as SparkdownInlineComment reads one, so `//italic//` is text), or indented past `\1\3`, the indent of the line its `_BLOCK_DISPLAY_START_` opened on; BLOCK_DISPLAY_INDENT_END reads it.
@@ -909,8 +919,8 @@ variables:
   SPARKLE_ATTR_NO_VALUE: (?:(?={{WS}}*(?:$|[;}]|[,](?:[\s;}]|$))))
   SPARKLE_VALUE_END: (?![^\s;}",]|[,](?![\s;}]|$))
   SPARKLE_ENTRY_COMMA: (?:[,](?:{{WS}}|$|[;}]))
-  SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}]|{{SPARKLE_ENTRY_COMMA}}|[=]{{WS}}*[{]|$)
-  # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign and the element's end own the whitespace before a block, an assignment or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
+  SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)
+  # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
   _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
   SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
@@ -935,15 +945,16 @@ variables:
   # The parent element cannot read those parts: its end, `(?<=[}])`, closes
   # it after any `}`, and only this scope knows the brace was a closure's
   # rather than a block's. So the attribute holds the parts and ends at the
-  # head's terminators after a non-blank, or before the next open attribute,
-  # which the element then reads with its own closure rule.
-  SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},]|$|[=]{{WS}}*[{]))|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
+  # head's terminators or a stray `=` after a non-blank, or before the next
+  # open attribute, which the element then reads with its own closure rule;
+  # the element reads that `=` as its own part.
+  SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},=]|$))|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
   SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
   SPARKLE_COMMENT: (?:{{SPARKLE_LUAU_COMMENT}}|[/][/](?={{WS}}|$)[^\n]*$)
   SPARKLE_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{IDENTIFIER_END}}{{IDENTIFIER_AT_PART}}*)
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}][0-9_\p{L}-]*{{IDENTIFIER_AT_PART}}*)
-  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.]{{SPARKLE_CLASS_NAME}}|[=](?!{{WS}}*[{])|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
-  SPARKLE_CONTINUATION_START: (?:{{WS}}*(?!{{STRUCT_BLOCK_PROPERTY_HEAD}}(?!{{WS}}*[{]))[.#@"'])
+  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.]{{SPARKLE_CLASS_NAME}}|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
+  SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
   AFTER_LUAU_VALUE: (?:(?<=(?:[\w)}\]"'`]|\.\.\.|@/{{LUAU_REGEX_BODY}}/){{WS}}*)(?<!{{KEYWORD_START_BEHIND}}(?:and|or|not|local|store|const){{WS}}*))
@@ -1377,10 +1388,11 @@ repository:
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#ChoiceConditional" }
-      - { include: "#ChoiceStartText" }
-      - { include: "#ChoiceSuppression" }
       - { include: "#ChoiceDivertWhitespace" }
       - { include: "#Divert" }
+      - { include: "#ChoiceCue" }
+      - { include: "#ChoiceStartText" }
+      - { include: "#ChoiceSuppression" }
       - { include: "#ExtraWhitespace" }
     # lookaround: `ChoiceStartText` owns the label line after a
     # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
@@ -1414,6 +1426,23 @@ repository:
       5:
         patterns:
           - { include: "#ChoiceUnreadableConditionOpen" }
+
+  ChoiceCue:
+    match: \G({{WS}}*)({{CHOICE_CUE_HEAD}})([:])({{WS}}+)
+    captures:
+      1:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      2:
+        patterns:
+          - { include: "#Annotation" }
+          - { include: "#DialogueCharacter" }
+      3:
+        patterns:
+          - { include: "#ColonSeparator" }
+      4:
+        patterns:
+          - { include: "#RequiredWhitespace" }
 
   ChoiceUnreadableConditionOpen:
     tag: invalid

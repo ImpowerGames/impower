@@ -1,0 +1,17 @@
+scene start
+  label top
+  Top.
+  Second.
+  choose
+    * Alpha
+      A.
+    * Beta
+      B.
+    + Leave
+      -> out
+  end
+  -> top
+end
+scene out
+  Out.
+end

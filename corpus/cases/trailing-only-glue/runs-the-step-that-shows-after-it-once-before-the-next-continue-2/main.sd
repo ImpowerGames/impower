@@ -1,0 +1,12 @@
+scene start
+  choose
+    Pick.
+    & aside()
+    * One
+  end
+end
+store count = 0
+function aside()
+  count = count + 1
+  print("Aside.")
+end

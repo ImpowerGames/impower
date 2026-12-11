@@ -1,0 +1,12 @@
+scene start
+  -> S(2)
+end
+scene S(x)
+  -> B
+  branch B
+    local b = x * 10
+    First {x} {b}.
+    & b = b + 1
+    Second {x} {b}.
+  end
+end

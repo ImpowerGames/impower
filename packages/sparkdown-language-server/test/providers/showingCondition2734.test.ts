@@ -9,7 +9,7 @@ const MAIN = "file:///proj/main.sd";
 
 const LAYOUTS = `layout hud {
   frame {
-    text = HUD
+    text "HUD"
   }
 }
 
