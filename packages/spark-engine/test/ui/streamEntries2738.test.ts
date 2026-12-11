@@ -384,7 +384,7 @@ style bubble {
       },
     });
 
-  test("only the new entry arrives, and a cleared one stays until its @hide ends", async () => {
+  test("only the new entry arrives, and a cleared one is removed by the swap the player lands when its @hide ends", async () => {
     const h = harness(FADING);
     await h.ready;
     await show(h, line("slight problem", { layout: { phone: [{ control: "open", name: "phone" }] } }));
@@ -398,7 +398,6 @@ style bubble {
     await settle(h);
     h.reset();
     await show(h, line("maybe", { layout: { phone: [{ control: "clear", name: "phone" }] } }));
-    expect(bubbles(h)).toEqual([]);
     expect(motions(h)).toEqual(
       expect.arrayContaining([
         { element: first, presence: "hide" },
@@ -406,7 +405,12 @@ style bubble {
       ]),
     );
     expect(motions(h)).toHaveLength(2);
-    expect(destroyed(h, first!)).toEqual([]);
+    const swap = h.messages.find((m: any) => m?.method === "ui/beat" && m.params?.swap === true);
+    expect(swap?.params.after).toEqual(expect.arrayContaining([first, added[0]]));
+    const swapped = (swap?.params.messages ?? []).flatMap((m: any) => (m?.method === "ui/batch" ? m.params.messages : [m]));
+    expect(swapped.filter((m: any) => m?.method === "ui/destroy").map((m: any) => m.params.element)).toEqual(
+      expect.arrayContaining([first, added[0]]),
+    );
     await settle(h);
     expect(destroyed(h, first!)).toHaveLength(1);
     expect(destroyed(h, added[0]!)).toHaveLength(1);

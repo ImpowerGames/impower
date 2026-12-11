@@ -268,6 +268,34 @@ describe("a send into a `clear = run` stream sends the next page to the player b
     expect(swaps(h)).toEqual([]);
   });
 
+  test("settling the line while the swap's leave plays ends the leave in the player, once", async () => {
+    const h = await startHeld(source("  clear = run", "#add=after #from=draft", LINES), "reply");
+    await pressHeld(h);
+    expect(swaps(h)).toHaveLength(1);
+    ui(h).setMotion(false);
+    await flushMicrotasks(30);
+    expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    await pressHeld(h);
+    expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+  });
+
+  test("a stream that clears on the line a styled layout closes keeps the order where removals follow the exit, so the layout keeps its assets through its @hide", async () => {
+    const script = source(
+      "  clear = run",
+      "#add=after",
+      "[[open note]]\nMIA [receive]: one\nMIA [receive]: two\nSAM [send]: reply >\n[[close note]] MIA [receive]: three >",
+    ).replace(
+      "style draft {",
+      "layout note {\n  memo {\n    text \"memo\"\n  }\n}\n\nstyle note {\n  @hide { opacity = 0 }\n}\n\nstyle draft {",
+    );
+    const h = await startHeld(script, "reply");
+    await pressHeld(h);
+    expect(shown(h)).toBe("three");
+    await settleHeld(h);
+    expect(swaps(h)).toEqual([]);
+    expect(entries(h)).toEqual(["reply", "three"]);
+  });
+
   test("with `clear = never` a send only empties the draft's `#clear`, removes no entries and sends no swap", async () => {
     const h = await startHeld(source("", "#add=after #from=draft", LINES), "reply");
     await pressHeld(h);

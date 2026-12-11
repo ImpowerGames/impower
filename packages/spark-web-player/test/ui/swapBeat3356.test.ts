@@ -3,6 +3,7 @@ import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/
 import { DestroyElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { EndLeaveMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
 import { PresenceElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
+import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { PRESENCE_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import UIManager from "../../src/app/managers/UIManager";
 
@@ -193,6 +194,24 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     await until(() => exists("new"));
     expect(exists("new")).toBe(true);
     expect(fakeOf("other", "hide")!.playState).toBe("running");
+  });
+
+  test("it waits for a second @hide of an element that already hid once, as a reused draft does at the next send", async () => {
+    beat([create("draft")]);
+    await frame();
+    await leaving("draft");
+    await until(() => fakeOf("draft", "hide")!.playState === "finished");
+    beat([UpdateElementMessage.type.request({ element: "draft", attributes: { [PRESENCE_ATTRIBUTE]: null }, breakpoints: {} } as never)]);
+    await frame();
+    expect(document.getElementById("draft")?.hasAttribute(PRESENCE_ATTRIBUTE)).toBe(false);
+    await leaving("draft");
+    animate("next", "show", SHOW_MS);
+    beat([create("next")], { swap: true, after: ["draft"], time: now - ORIGIN });
+    await frame();
+    expect(exists("next")).toBe(false);
+    await until(() => exists("next"));
+    const hide = fakeOf("draft", "hide")!;
+    expect(HIDE_MS - (hide.currentTime ?? 0)).toBeLessThanOrEqual(FRAME_MS * 2);
   });
 
   test("an end-leave lands it at once, cutting the @hide short and settling the swap's own arrival", async () => {

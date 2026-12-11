@@ -611,6 +611,8 @@ export default class UIManager extends Manager {
 
   protected _hidden = new WeakSet<Element>();
 
+  protected _presenceTurn = new WeakMap<Element, Promise<void>>();
+
   protected _leaveCheck?: () => void;
 
   protected _leaveCut = false;
@@ -3126,16 +3128,21 @@ export default class UIManager extends Manager {
         const element = effect.element ? this.getElement(effect.element) : undefined;
         if (element?.isConnected) {
           played.push(effect.element);
+          this._hidden.delete(element);
+          this._hiding.delete(element);
           const presence = this._presence.play(
             element,
             effect.presence,
             effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
           );
+          this._presenceTurn.set(element, presence);
           if (effect.presence === "hide") {
             this._hiding.add(element);
             void presence.then(() => {
-              this._hiding.delete(element);
-              this._hidden.add(element);
+              if (this._presenceTurn.get(element) === presence) {
+                this._hiding.delete(element);
+                this._hidden.add(element);
+              }
             });
           }
           motions.push(

@@ -422,6 +422,7 @@ interface Retirement {
   root: Element | undefined;
   pin?: string;
   holders?: Set<"presence" | "beside">;
+  swaps?: boolean;
 }
 
 interface PictureExit {
@@ -494,6 +495,7 @@ interface LineWait {
   leavePlayed?: boolean;
   swapping?: boolean;
   swapSent?: boolean;
+  cut?: boolean;
   cutPending?: boolean;
   afterLeave?: (() => void)[];
   settling: Promise<void>;
@@ -4010,6 +4012,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const motion of line.motions) {
         motion.settle();
       }
+      this.endLeave(line);
       this.runAfterLeave(line);
     }
   }
@@ -4170,11 +4173,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  endLeave(): boolean {
-    const line = this._line;
+  endLeave(line = this._line): boolean {
     if (!line?.swapping || line.leavePlayed) {
       return false;
     }
+    if (line.cut) {
+      return true;
+    }
+    line.cut = true;
     if (line.swapSent) {
       void super.emit(EndLeaveMessage.type.notification({}));
     } else {
@@ -4429,8 +4435,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.own(line, {
       phase: "leave",
       removes: true,
-      ahead: true,
-      ...([...motions.values()].some((motion) => motion.retiring && !motion.retiring.name) ? { drops: true } : {}),
+      ...([...motions.values()].some((motion) => motion.retiring?.name) ? {} : { ahead: true }),
+      ...([...motions.values()].some((motion) => motion.retiring?.swaps) ? { drops: true } : {}),
       hides: elements,
       start: () =>
         play().then((ended) => {
@@ -4508,8 +4514,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     name?: string,
     pin?: string,
     beside: { element: Element; animations: Animation[] }[] = [],
+    swaps = false,
   ): void {
     const retiring: Retirement = {
+      ...(swaps ? { swaps } : {}),
       ...(name ? { name } : {}),
       held: this.heldNames(element),
       element,
@@ -7477,12 +7485,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected removeGroup(group: ReactiveGroup): Element[] {
+  protected removeGroup(group: ReactiveGroup, swaps = false): Element[] {
     const roots = this.collectNodes(group);
     const retiring = this.moving() && this.styled("hide", roots);
     for (const el of roots) {
       if (retiring) {
-        this.retireElement(el);
+        this.retireElement(el, undefined, undefined, [], swaps);
       } else {
         this.destroyElement(el);
       }
@@ -11796,7 +11804,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const previous = [...keeps].map((index) => mount.rendered[index]!);
         let leaving = false;
         for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-          if (!keeps.has(i) && $.removeGroup(mount.entries[i]!.group).length > 0) {
+          if (!keeps.has(i) && $.removeGroup(mount.entries[i]!.group, true).length > 0) {
             leaving = true;
           }
         }
