@@ -1,6 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"start","target":{"kind":"beginning"},"preset":{"seed":7,"values":[{"key":"store:n","value":9},{"key":"place:0:4:inmemory:///main.sd","value":1}]}},
-  {"op":"saveValues"},
-  {"op":"run"}
-]

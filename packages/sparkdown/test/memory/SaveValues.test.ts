@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
+import { recordedStory } from "../corpus/recordedStory";
 import { choicesOf, lines, mainFile, memoryStory, run, runText } from "./memoryRecordingHarness";
 
 const VALUES = lines(
@@ -69,7 +70,9 @@ const INSTANCE = lines(
   "end",
 );
 
-const FIELDS = lines("store t = { a = 1, b = 2 }", "", "scene start", "  Has {t.a} {tostring(t.b)}.", "  Has {t.a} {tostring(t.b)}.", "end");
+const DECLARED_ERROR = lines("store n = 0", 'store broken = error("declared")', "", "scene start", "  Count {n}.", "end");
+
+const FIELDS =lines("store t = { a = 1, b = 2 }", "", "scene start", "  Has {t.a} {tostring(t.b)}.", "  Has {t.a} {tostring(t.b)}.", "end");
 
 const TUNNEL = lines(
   "scene start",
@@ -452,17 +455,23 @@ describe("a start with preset values", () => {
     expect(runText(story)).toBe("Round 9 1 c.");
   });
 
-  test("starts an untouched story under the preset's seed with its values", (context) => {
-    const story = memoryStory(VALUES, context);
+  test("starts an untouched story under the preset's seed with its values without running its declarations again, and resets a story that has run", (context) => {
+    const { story } = recordedStory(mainFile(DECLARED_ERROR), "story", context);
+    const created = story.perform({ op: "createVm" });
+    expect(created.diagnostics).toHaveLength(1);
+    expect(created.diagnostics[0]).toMatchObject({ severity: "error" });
     expect(
       story.perform({
         op: "start",
         target: { kind: "beginning" },
-        preset: { seed: 7, values: [{ key: "store:n", value: 9 }, { key: CYCLE_KEY, value: 1 }] },
+        preset: { seed: 7, values: [{ key: "store:n", value: 9 }] },
       }),
     ).toEqual({ op: "start", ok: true, diagnostics: [], skipped: [] });
     expect(valueOf(story, "seed")).toBe(7);
-    expect(runText(story)).toBe("Round 9 1 b.");
+    expect(runText(story)).toBe("Count 9.");
+    const restarted = story.perform({ op: "start", target: { kind: "beginning" }, preset: { seed: 7, values: [] } });
+    expect(restarted).toMatchObject({ ok: true, diagnostics: [{ severity: "error" }], skipped: [] });
+    expect(runText(story)).toBe("Count 0.");
   });
 
   test("applies a store's value before its field's, though the preset lists the field first", (context) => {

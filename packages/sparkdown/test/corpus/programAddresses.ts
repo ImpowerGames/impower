@@ -7,10 +7,11 @@ export const addressesOf = (root: ProgramRoot): ProgramAddress[] => {
   for (const sequence of root.sequences()) {
     for (const chunk of sequence.arrays.chunks) {
       const id = chunkId(chunk);
-      const words = Math.max(codeWords(chunk), 1);
+      const words = codeWords(chunk);
       for (let offset = 0; offset < words; offset += 2) {
         addresses.push(addressOf(id, offset));
       }
+      addresses.push(addressOf(id, words));
     }
   }
   return addresses;

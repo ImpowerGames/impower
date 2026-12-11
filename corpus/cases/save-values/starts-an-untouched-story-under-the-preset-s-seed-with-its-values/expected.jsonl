@@ -1,4 +1,0 @@
-{"op":"createVm","ok":true,"diagnostics":[]}
-{"op":"start","ok":true,"diagnostics":[],"skipped":[]}
-{"op":"saveValues","values":[{"key":"place:0:4:inmemory:///main.sd","value":1},{"key":"seed","value":7},{"key":"store:n","value":9},{"key":"store:t","value":{"entries":[{"key":"a","value":1}]}},{"key":"store:t.a","value":1},{"key":"visits:start","value":1}],"frames":[{"flow":"start","address":"main.sd:5:1","scopes":[[],[]],"scopeFlows":["start"],"links":[]}]}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Round 9 1 b.\n","styledText":"Round 9 1 b.\n","tags":[],"display":[{"target":"action","text":"Round 9 1 b."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
