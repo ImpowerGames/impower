@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { readRepos } from "../../../repos.mjs";
 import { editComment } from "../../../skills/review-pr/edit-comment.mjs";
 import {
+  BLOCKING_PRIORITY,
   RequestRefused,
   buildRequest,
   checkPlacedBody,
@@ -18,8 +19,10 @@ import {
   groupRequests,
   main,
   pictureWidth,
+  priorityOf,
   readDataLine,
   readTemplate,
+  resolvePriorityField,
   tableColumns,
   tagTicket,
   validateRequest,
@@ -253,7 +256,10 @@ try {
   {
     const issues = new Map();
     const uploads = [];
+    const fieldReads = [];
+    const fieldWrites = [];
     const blockers = [];
+    const priorityFieldValue = (name) => [{ issue_field_id: 20063479, issue_field_name: "Priority", data_type: "single_select", single_select_option: { name } }];
     const hosted = (name) => `https://github.com/user-attachments/assets/${Buffer.from(name).toString("hex")}`;
     const refuse = (stderr) => {
       throw Object.assign(new Error(`Command failed: gh\n${stderr}`), { status: 1, stdout: "", stderr });
@@ -267,10 +273,15 @@ try {
         let body = readFileSync(flag("--body-file"), "utf8");
         for (const file of attached) body = body.split(`](${file})`).join(`](${hosted(file)})`);
         const number = 77;
-        issues.set(number, { number, id: 770, title: flag("--title"), body, type: { name: flag("--type") }, labels: [{ name: flag("--label") }], assignees: [{ login: flag("--assignee") }], milestone: null, state: "open", html_url: `https://github.com/acme/tickets/issues/${number}` });
+        issues.set(number, { number, id: 770, title: flag("--title"), body, type: { name: flag("--type") }, labels: [{ name: flag("--label") }], assignees: [{ login: flag("--assignee") }], milestone: null, issue_field_values: [], state: "open", html_url: `https://github.com/acme/tickets/issues/${number}` });
         return `https://github.com/acme/tickets/issues/${number}\n`;
       }
-      const target = args.find((arg) => /^(https:\/\/uploads\.github\.com\/|repos\/)/.test(arg));
+      const target = args.find((arg) => /^(https:\/\/uploads\.github\.com\/|repos\/|orgs\/)/.test(arg));
+      if (target === "orgs/acme/issue-fields") {
+        fieldReads.push({ asApp });
+        if (asApp) refuse("gh: Resource not accessible by integration (HTTP 403)");
+        return JSON.stringify([{ id: 20063479, name: "Priority", data_type: "single_select", options: [{ name: "Urgent" }, { name: "High" }, { name: "Medium" }, { name: "Low" }] }]);
+      }
       if (target.startsWith("https://uploads.github.com/")) {
         const name = new URL(target).searchParams.get("name");
         uploads.push({ name, asApp });
@@ -283,6 +294,23 @@ try {
         if (args.includes("POST")) blockers.push(Number(flag("-F").slice("issue_id=".length)));
         return args.includes("POST") ? "{}" : JSON.stringify([[...issues.values()].filter((issue) => blockers.includes(issue.id))]);
       }
+      const fieldValuesMatch = /^repos\/acme\/tickets\/issues\/(\d+)\/issue-field-values(?:\/(\d+))?$/.exec(target);
+      if (fieldValuesMatch) {
+        const issue = issues.get(Number(fieldValuesMatch[1]));
+        if (args.includes("DELETE")) {
+          fieldWrites.push({ method: "DELETE", asApp, fieldId: Number(fieldValuesMatch[2]) });
+          issue.issue_field_values = [];
+          return "";
+        }
+        if (args.includes("POST")) {
+          const payload = JSON.parse(readFileSync(flag("--input"), "utf8"));
+          const value = payload.issue_field_values[0].value;
+          fieldWrites.push({ method: "POST", asApp, fieldId: payload.issue_field_values[0].field_id, value });
+          issue.issue_field_values = priorityFieldValue(value);
+          return JSON.stringify(issue.issue_field_values);
+        }
+        return JSON.stringify([issue.issue_field_values]);
+      }
       const issueMatch = /^repos\/acme\/tickets\/issues\/(\d+)$/.exec(target);
       if (issueMatch) {
         const issue = issues.get(Number(issueMatch[1]));
@@ -293,22 +321,33 @@ try {
       return "null";
     };
     const asApp = Object.freeze({ mode: "app", token: "ghs_fixtureInstallationToken", login: "impower-ask-maintainer[bot]" });
+    const gh = ghTracker("acme/tickets", fakeGitHub, asApp);
     let result;
     try {
-      result = fileRequest(decision(), { pictures, tracker: ghTracker("acme/tickets", fakeGitHub, asApp), repos, now, timeZone, identity: asApp });
+      result = fileRequest(decision(), { pictures, tracker: gh, repos, now, timeZone, identity: asApp });
     } catch (error) {
       assert.fail(`a request with pictures could not be filed as the App: ${error.message.replace(/^Command failed: gh\n/, "")}`);
     }
     const filed = issues.get(result.number);
     assert.equal(result.pictures, 7);
+    assert.equal(result.priority, BLOCKING_PRIORITY);
+    assert.equal(priorityOf(filed.issue_field_values), BLOCKING_PRIORITY);
+    assert.deepEqual(fieldReads, [{ asApp: false }], "organization issue-field definitions are discovered once with the user's login");
+    assert.deepEqual(fieldWrites, [{ method: "POST", asApp: true, fieldId: 20063479, value: "Urgent" }], "Priority value is written on the repository issue as the App");
+    gh.setPriority(result.number, null);
+    assert.equal(priorityOf(issues.get(result.number).issue_field_values), null);
+    assert.deepEqual(fieldWrites.at(-1), { method: "DELETE", asApp: true, fieldId: 20063479 });
     assert.doesNotMatch(filed.body, /src="\.\//);
     assert.equal((filed.body.match(/<img src="https:\/\/github\.com\/user-attachments\/assets\//g) ?? []).length, 7);
     assert.ok(uploads.length && uploads.every((upload) => !upload.asApp), "every picture is uploaded with the maintainer's own login");
-    console.log("ok: filed as the App against a GitHub whose attachment host refuses App tokens, a request still gets all 7 pictures hosted and in place");
+    assert.throws(() => resolvePriorityField([], "acme"), /has no single_select Priority issue field/);
+    assert.throws(() => resolvePriorityField([{ id: 1, name: "Priority", data_type: "single_select", options: [{ name: "High" }] }], "acme"), /has no "Urgent" option/);
+    console.log("ok: filed as the App against a GitHub whose attachment host and org issue-fields endpoint refuse App tokens, a request still gets all 7 pictures hosted and Urgent Priority verified");
   }
 
-  function fakeTracker({ open = {}, failUpload = null, appendOnWrite = false, existing = {}, type = "Task", fail = {}, competitor = null, rivalTag = false, existingComments = [] } = {}) {
-    const issues = new Map(Object.entries(existing).map(([n, issue]) => [Number(n), { labels: [], assignees: [], state: "open", id: Number(n) * 10, ...issue, number: Number(n) }]));
+  function fakeTracker({ open = {}, failUpload = null, appendOnWrite = false, existing = {}, type = "Task", fail = {}, competitor = null, rivalTag = false, existingComments = [], dropPriorityWrite = false } = {}) {
+    const asFieldValues = (priority) => (priority ? [{ issue_field_id: 20063479, issue_field_name: "Priority", data_type: "single_select", single_select_option: { name: priority } }] : []);
+    const issues = new Map(Object.entries(existing).map(([n, issue]) => [Number(n), { labels: [], assignees: [], state: "open", id: Number(n) * 10, issue_field_values: asFieldValues(issue.priority ?? null), ...issue, number: Number(n) }]));
     const comments = new Map(existingComments.map((comment) => [comment.id, structuredClone(comment)]));
     const blocked = new Map();
     const calls = [];
@@ -332,12 +371,18 @@ try {
         if (!issue) throw new Error(`no issue ${n}`);
         return structuredClone(issue);
       },
+      priority: (n) => priorityOf(issues.get(n)?.issue_field_values),
+      setPriority: (n, value) => {
+        calls.push(["setPriority", n, value]);
+        if (!dropPriorityWrite) issues.get(n).issue_field_values = asFieldValues(value);
+        return priorityOf(issues.get(n).issue_field_values);
+      },
       parent: () => null,
       create: ({ title, bodyFile, labels: names, assignee }) => {
         calls.push(["create", title, names, assignee]);
         const add = (body) => {
           const number = next++;
-          issues.set(number, { number, id: number * 10, title, body, type: type === null ? null : { name: type }, labels: names.map((name) => ({ name })), assignees: [{ login: assignee }], milestone: null, state: "open", html_url: `https://github.com/acme/tickets/issues/${number}` });
+          issues.set(number, { number, id: number * 10, title, body, type: type === null ? null : { name: type }, labels: names.map((name) => ({ name })), assignees: [{ login: assignee }], milestone: null, issue_field_values: [], state: "open", html_url: `https://github.com/acme/tickets/issues/${number}` });
           return number;
         };
         const body = readFileSync(bodyFile, "utf8") + late;
@@ -426,6 +471,9 @@ try {
     assert.ok(!tracker.calls.some((call) => call[0] === "editBody"), "the body is posted once, with its pictures already in place");
     assert.equal(issue.type.name, "Task");
     assert.equal(issue.milestone, null);
+    assert.equal(result.priority, BLOCKING_PRIORITY);
+    assert.equal(priorityOf(issue.issue_field_values), BLOCKING_PRIORITY);
+    assert.deepEqual(tracker.calls.filter((call) => call[0] === "setPriority"), [["setPriority", result.number, BLOCKING_PRIORITY]]);
     assert.equal(result.pictures, 7);
     assert.doesNotMatch(issue.body, /src="\.\//);
     assert.equal((issue.body.match(/<img src="https:\/\/github\.com\/user-attachments\/assets\//g) ?? []).length, 7);
@@ -453,8 +501,10 @@ try {
     const tracker = fakeTracker();
     const result = fileRequest(task(), { pictures, tracker, repos, now, timeZone });
     assert.deepEqual(tracker.calls.find((call) => call[0] === "create")[2], [labels.task]);
+    assert.equal(result.priority, BLOCKING_PRIORITY);
+    assert.equal(priorityOf(tracker.issues.get(result.number).issue_field_values), BLOCKING_PRIORITY);
     assert.deepEqual(result.blocked, [2271, 2272]);
-    console.log("ok: filing a task labels it as a task and blocks both tickets");
+    console.log("ok: filing a task labels it as a task, sets Urgent Priority, and blocks both tickets");
   }
 
   {
@@ -474,10 +524,22 @@ try {
 
   for (const [label, type] of [["Bug", "Bug"], ["no type", null]]) {
     const tracker = fakeTracker({ type });
-    assert.throws(() => fileRequest(decision(), { pictures, tracker, repos, now, timeZone }), (error) => new RegExp(`type is ${type ?? "unset"}, not Task`).test(error.message) && /closed #9000 as not planned/.test(error.message));
+    assert.throws(() => fileRequest(decision(), { pictures, tracker, repos, now, timeZone }), (error) => new RegExp(`type is ${type ?? "unset"}, not Task`).test(error.message) && /cleared Priority on #9000/.test(error.message) && /closed #9000 as not planned/.test(error.message));
     assert.equal(tracker.issues.get(9000).state, "closed");
+    assert.equal(priorityOf(tracker.issues.get(9000).issue_field_values), null);
     assert.ok(!tracker.calls.some((call) => call[0] === "addBlockedBy"));
-    console.log(`ok: an issue read back with ${label} instead of the Task type fails the filing and is withdrawn`);
+    console.log(`ok: an issue read back with ${label} instead of the Task type fails the filing, clears Priority, and is withdrawn`);
+  }
+
+  {
+    const dropped = fakeTracker({ dropPriorityWrite: true });
+    assert.throws(() => fileRequest(decision(), { pictures, tracker: dropped, repos, now, timeZone }), (error) => /Priority is unset, not Urgent/.test(error.message) && /closed #9000 as not planned/.test(error.message));
+    assert.equal(dropped.issues.get(9000).state, "closed");
+    assert.ok(!dropped.calls.some((call) => call[0] === "addBlockedBy"));
+    const failing = fakeTracker({ fail: { setPriority: 1 } });
+    assert.throws(() => fileRequest(decision(), { pictures, tracker: failing, repos, now, timeZone }), (error) => /setPriority: network down/.test(error.message) && /closed #9000 as not planned/.test(error.message));
+    assert.equal(failing.issues.get(9000).state, "closed");
+    console.log("ok: a failed or unverified Urgent Priority assignment on filing withdraws the request before linking any ticket");
   }
 
   for (const [method, call] of [["issue", 1], ["parent", 1], ["issue", 2]]) {
@@ -500,12 +562,24 @@ try {
 
   {
     const tracker = fakeTracker({ fail: { addBlockedBy: 1 }, existing: { 2240: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2240" } } });
-    assert.throws(() => tagTicket(2240, task(), { pictures, tracker, repos }), (error) => /Tagging acme\/tickets#2240 failed/.test(error.message) && /deleted the task comment 7000/.test(error.message) && /removed the label maintainer: task/.test(error.message) && /unassigned/.test(error.message));
+    assert.throws(() => tagTicket(2240, task(), { pictures, tracker, repos }), (error) => /Tagging acme\/tickets#2240 failed/.test(error.message) && /cleared Priority/.test(error.message) && /deleted the task comment 7000/.test(error.message) && /removed the label maintainer: task/.test(error.message) && /unassigned/.test(error.message));
     const ticket = tracker.issues.get(2240);
     assert.equal(tracker.commentStore.size, 0);
     assert.deepEqual(ticket.labels, []);
     assert.deepEqual(ticket.assignees, []);
-    console.log("ok: a failed tag deletes its comment and removes the label and assignee it added");
+    assert.equal(priorityOf(ticket.issue_field_values), null);
+    const hadMedium = fakeTracker({ fail: { addBlockedBy: 1 }, existing: { 2241: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2241", priority: "Medium" } } });
+    assert.throws(() => tagTicket(2241, task(), { pictures, tracker: hadMedium, repos }), (error) => /restored Priority to Medium/.test(error.message));
+    assert.equal(priorityOf(hadMedium.issues.get(2241).issue_field_values), "Medium");
+    const alreadyUrgent = fakeTracker({ fail: { addBlockedBy: 1 }, existing: { 2242: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2242", priority: "Urgent" } } });
+    assert.throws(() => tagTicket(2242, task(), { pictures, tracker: alreadyUrgent, repos }), /Tagging acme\/tickets#2242 failed/);
+    assert.equal(priorityOf(alreadyUrgent.issues.get(2242).issue_field_values), "Urgent", "an already Urgent ticket keeps Urgent on rollback");
+    assert.ok(!alreadyUrgent.calls.some((call) => call[0] === "setPriority"));
+    const droppedTag = fakeTracker({ dropPriorityWrite: true, existing: { 2243: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2243" } } });
+    assert.throws(() => tagTicket(2243, task(), { pictures, tracker: droppedTag, repos }), (error) => /Priority is unset, not Urgent/.test(error.message) && /cleared Priority/.test(error.message));
+    assert.deepEqual(droppedTag.issues.get(2243).labels, []);
+    assert.equal(droppedTag.commentStore.size, 0);
+    console.log("ok: a failed blocking tag deletes its comment, removes the label and assignee it added, and restores the ticket's earlier Priority");
   }
 
   {
@@ -525,6 +599,8 @@ try {
     };
     const result = tagTicket(2240, task(), { pictures, tracker, repos });
     assert.deepEqual(result.blocked, [2271, 2272]);
+    assert.equal(result.priority, BLOCKING_PRIORITY);
+    assert.equal(priorityOf(tracker.issues.get(2240).issue_field_values), BLOCKING_PRIORITY);
     assert.deepEqual(tracker.blocked.get(2271), [22400]);
     assert.deepEqual(tracker.blocked.get(2272), [22400]);
     assert.ok(!tracker.calls.some((call) => call[0] === "addAssignee"), "an already assigned maintainer is not assigned twice");
@@ -613,6 +689,21 @@ try {
     assert.equal(main(["file", decisionFile, pictures, "--dry-run"], { tracker, repos, out: (line) => lines.push(line), now }), 0);
     assert.match(lines[0], /^Dry run: the request is complete/);
     assert.ok(!tracker.calls.some((call) => call[0] === "create"));
+    lines.length = 0;
+    assert.equal(main(["file", decisionFile, pictures], { tracker, repos, out: (line) => lines.push(line), now }), 0);
+    assert.match(lines[0], /; Priority Urgent; blocks #2271;/);
+    const taskFile = path.join(scratch, "task.json");
+    writeFileSync(taskFile, JSON.stringify(task()));
+    const tagTracker = fakeTracker({ existing: { 2240: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2240" }, 2241: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2241" } } });
+    lines.length = 0;
+    assert.equal(main(["tag", "2240", taskFile, pictures], { tracker: tagTracker, repos, out: (line) => lines.push(line), now }), 0);
+    assert.match(lines[0], /; Priority Urgent; blocks #2271, #2272;/);
+    const nonBlockingTaskFile = path.join(scratch, "task-nonblocking.json");
+    writeFileSync(nonBlockingTaskFile, JSON.stringify(edit(task(), (r) => delete r.tickets)));
+    lines.length = 0;
+    assert.equal(main(["tag", "2241", nonBlockingTaskFile, pictures], { tracker: tagTracker, repos, out: (line) => lines.push(line), now }), 0);
+    assert.doesNotMatch(lines[0], /Priority Urgent/);
+    assert.match(lines[0], /; blocks no other ticket;/);
     const errors = console.error;
     console.error = () => {};
     try {
@@ -625,11 +716,14 @@ try {
   }
 
   {
-    const tracker = fakeTracker({ existing: { 2240: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2240" } } });
+    const tracker = fakeTracker({ existing: { 2240: { title: "Draw the title art", body: "Body.", html_url: "https://github.com/acme/tickets/issues/2240", priority: "Low" } } });
     const tagged = edit(task(), (r) => delete r.tickets);
     const result = tagTicket(2240, tagged, { pictures, tracker, repos });
     assert.ok(!tracker.calls.some((call) => call[0] === "create"), "tag creates no issue");
+    assert.ok(!tracker.calls.some((call) => call[0] === "setPriority"), "a non-blocking tag leaves Priority unchanged");
+    assert.equal(result.priority, undefined);
     const ticket = tracker.issues.get(2240);
+    assert.equal(priorityOf(ticket.issue_field_values), "Low");
     assert.ok(ticket.labels.some((l) => l.name === labels.task));
     assert.ok(ticket.assignees.some((a) => a.login === repos.maintainer.login));
     assert.equal(tracker.commentStore.size, 1);

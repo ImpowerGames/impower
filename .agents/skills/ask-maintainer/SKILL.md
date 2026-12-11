@@ -5,7 +5,7 @@ description: File a maintainer decision or maintainer task as a GitHub issue thr
 
 # Ask the maintainer
 
-A maintainer request is an issue in the tickets repository, typed Task, labelled `maintainer: decision` or `maintainer: task`, assigned to the maintainer, with no parent, milestone or project entry. It holds up each ticket it names through a `blocked_by` dependency. GitHub is the one list the maintainer reads, on a phone or a desktop. The tool, `maintainer-request.mjs` in this folder, files it; never file or edit one by hand.
+A maintainer request is a Task issue in the tickets repository, labelled `maintainer: decision` or `maintainer: task`, assigned to the maintainer, with no parent, milestone or project entry. It blocks each ticket it names (`blocked_by`) and carries `Urgent` Priority while work waits on it. GitHub is the one list the maintainer reads, on phone or desktop. `maintainer-request.mjs` in this folder files it; never file or edit one by hand.
 
 ## When to file
 
@@ -49,9 +49,9 @@ node .agents/skills/ask-maintainer/maintainer-request.mjs identity
 
 The dry run validates the request, checks for an open request asking the same question about the same ticket, and prints the body without filing. Correct every refusal it lists and run it again.
 
-`file` uploads the pictures, creates the issue in one typed call with its label, its assignee and each hosted address where the request places it, reads the body back, checks type, label, assignee, no parent and no milestone, then blocks every named ticket on the request. It prints the request's number, address and fallback time. When anything fails after the issue exists, the tool rolls back: it removes the dependencies it added and closes the issue as not planned with the reason, so the same request can be filed again once the cause is corrected. When two sessions file the same request at once, the earliest issue stands and the later one withdraws itself and names it.
+`file` uploads the pictures, creates the issue in one typed call with its label, assignee and hosted addresses in place, sets `Urgent` Priority, reads back body and metadata (type, label, assignee, `Urgent` Priority, no parent or milestone), and blocks every named ticket on it. It prints number, address, Priority and fallback time. On failure after creation it rolls back (removes added dependencies, clears Priority and closes as not planned with the reason) so it can be refiled once fixed. On concurrent duplicate filings, the earliest stands and the later withdraws itself naming it.
 
-`tag` gives an existing ticket the `maintainer: task` label, the assignee and one comment with the task's fields, blocks each ticket the task names on it, and creates no issue; when a step fails it deletes the comment and removes what it added. It refuses a ticket that already has a task comment; when that ticket's tag was removed on purpose, delete the old comment and tag again. `list` prints the open requests in three groups (decisions, tasks, went ahead without you) with links, ages and fallback times; `--owner` keeps one owner's, `--json` prints the same data.
+`tag` adds `maintainer: task`, the assignee and one task comment to an existing ticket, sets `Urgent` Priority when `tickets` is non-empty (leaving Priority unchanged otherwise), and blocks each named ticket on it without creating an issue; on failure it deletes the comment, restores Priority and removes what it added. It refuses a ticket with an existing task comment (delete the old comment first if re-tagging intentionally). `list` prints open requests in three groups (decisions, tasks, went ahead without you) with links, ages and fallback times; `--owner` filters to one owner, `--json` prints JSON.
 
 ## Who the tool acts as
 

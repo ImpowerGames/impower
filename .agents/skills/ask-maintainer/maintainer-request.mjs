@@ -26,6 +26,8 @@ export const WAIT_REASONS = Object.freeze({
 export const WAIT_MINUTES = Object.freeze({ min: 30, max: 1440, unstated: 120 });
 const CONTENT_TYPES = Object.freeze({ ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" });
 const PICTURE_TYPES = Object.keys(CONTENT_TYPES);
+const ISSUE_FIELDS_API_VERSION = "2026-03-10";
+export const BLOCKING_PRIORITY = "Urgent";
 const DATA_MARK = "maintainer-request";
 const DATA_LINE = /^<!-- maintainer-request (\{.*\}) -->$/m;
 const NOTE_MARK = "maintainer-request-note";
@@ -526,17 +528,56 @@ export function findDuplicate(checked, openIssues, { before = Infinity } = {}) {
   return earliest;
 }
 
+export function priorityOf(values) {
+  if (!Array.isArray(values)) return null;
+  const entry = values.find((item) => item?.issue_field_name === "Priority");
+  return typeof entry?.single_select_option?.name === "string" ? entry.single_select_option.name : null;
+}
+
+export function resolvePriorityField(definitions, owner) {
+  const field = Array.isArray(definitions) ? definitions.find((entry) => entry?.name === "Priority") : null;
+  if (!field || !Number.isSafeInteger(field.id) || field.data_type !== "single_select") {
+    throw new Error(`organization ${owner} has no single_select Priority issue field`);
+  }
+  const options = new Set((field.options ?? []).map((option) => option?.name).filter((name) => typeof name === "string"));
+  if (!options.has(BLOCKING_PRIORITY)) {
+    throw new Error(`organization ${owner} Priority issue field has no "${BLOCKING_PRIORITY}" option`);
+  }
+  return { id: field.id, options };
+}
+
 export function ghTracker(repo = ticketsRepo(), runGh = (args, options = {}) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 50 * 1024 * 1024, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...options }), identity = AS_MAINTAINER) {
   const env = tokenEnv(identity);
   const run = env ? (args, options = {}) => runGh(args, { ...options, env }) : runGh;
   const json = (args) => JSON.parse(run(args) || "null");
   const dependencies = dependencyClient(repo, (args) => run(args));
+  const owner = repo.split("/")[0];
   let repositoryId = null;
+  let priorityField = null;
+  const priorityDefinition = () => {
+    priorityField ??= resolvePriorityField(JSON.parse(runGh(["api", "-H", `X-GitHub-Api-Version: ${ISSUE_FIELDS_API_VERSION}`, `orgs/${owner}/issue-fields`]) || "null"), owner);
+    return priorityField;
+  };
   return {
     repo,
     open: (label) => json(["api", "-X", "GET", `repos/${repo}/issues`, "-f", "state=open", "-f", `labels=${label}`, "-f", "per_page=100", "--paginate", "--slurp"]).flat().filter((issue) => !issue.pull_request),
     all: (label) => json(["api", "-X", "GET", `repos/${repo}/issues`, "-f", "state=all", "-f", `labels=${label}`, "-f", "per_page=100", "--paginate", "--slurp"]).flat().filter((issue) => !issue.pull_request),
-    issue: (n) => json(["api", `repos/${repo}/issues/${n}`]),
+    issue: (n) => json(["api", "-H", `X-GitHub-Api-Version: ${ISSUE_FIELDS_API_VERSION}`, `repos/${repo}/issues/${n}`]),
+    priority: (n) => priorityOf(json(["api", "-H", `X-GitHub-Api-Version: ${ISSUE_FIELDS_API_VERSION}`, `repos/${repo}/issues/${n}/issue-field-values`, "--paginate", "--slurp"]).flat()),
+    setPriority: (n, value) => {
+      const field = priorityDefinition();
+      if (value === null) {
+        run(["api", "-X", "DELETE", "-H", `X-GitHub-Api-Version: ${ISSUE_FIELDS_API_VERSION}`, `repos/${repo}/issues/${n}/issue-field-values/${field.id}`]);
+        return null;
+      }
+      if (!field.options.has(value)) throw new Error(`organization ${owner} Priority issue field has no "${value}" option`);
+      return withScratch((scratch) => {
+        const payload = path.join(scratch, "priority.json");
+        writeFileSync(payload, JSON.stringify({ issue_field_values: [{ field_id: field.id, value }] }));
+        const values = json(["api", "-X", "POST", "-H", `X-GitHub-Api-Version: ${ISSUE_FIELDS_API_VERSION}`, `repos/${repo}/issues/${n}/issue-field-values`, "--input", payload]);
+        return priorityOf(values);
+      });
+    },
     parent: (n) => {
       try {
         return json(["api", `repos/${repo}/issues/${n}/parent`])?.number ?? null;
@@ -592,7 +633,7 @@ export function ghTracker(repo = ticketsRepo(), runGh = (args, options = {}) => 
     setBodyAndLabels: (n, bodyFile, labels) => json(["api", "-X", "PATCH", `repos/${repo}/issues/${n}`, "-F", `body=@${bodyFile}`, ...labels.flatMap((name) => ["-f", `labels[]=${name}`])]),
     reopen: (n) => json(["api", "-X", "PATCH", `repos/${repo}/issues/${n}`, "-f", "state=open"]),
     poll: (n, etag) => {
-      const args = ["api", "-i", `repos/${repo}/issues/${n}`];
+      const args = ["api", "-i", "-H", `X-GitHub-Api-Version: ${ISSUE_FIELDS_API_VERSION}`, `repos/${repo}/issues/${n}`];
       if (etag) args.push("-H", `If-None-Match: ${etag}`);
       let out;
       try {
@@ -635,7 +676,12 @@ function placeInto({ built, folder, scratch, upload, post, read }) {
   return { target, problems, urls };
 }
 
-export function verifyFiled(tracker, number, { label, login }) {
+function readIssuePriority(tracker, number, issue) {
+  if (Array.isArray(issue?.issue_field_values)) return priorityOf(issue.issue_field_values);
+  return tracker.priority(number);
+}
+
+export function verifyFiled(tracker, number, { label, login, priority = BLOCKING_PRIORITY }) {
   const issue = tracker.issue(number);
   const problems = [];
   if (issue.type?.name !== "Task") problems.push(`type is ${issue.type?.name ?? "unset"}, not Task`);
@@ -644,6 +690,10 @@ export function verifyFiled(tracker, number, { label, login }) {
   if (issue.milestone) problems.push(`it has the milestone ${issue.milestone.title}`);
   const parent = tracker.parent(number);
   if (parent) problems.push(`it has the parent #${parent}`);
+  if (priority !== undefined) {
+    const actual = readIssuePriority(tracker, number, issue);
+    if (actual !== priority) problems.push(`Priority is ${actual ?? "unset"}, not ${priority}`);
+  }
   return { issue, problems };
 }
 
@@ -688,10 +738,13 @@ function unlinkSteps(tracker, attempted, blocker) {
   return attempted.map((ticket) => [`removed the dependency of #${ticket} on #${blocker.number}`, () => tracker.removeBlockedBy(ticket, blocker.id)]);
 }
 
-function withdraw(tracker, { number, id, attempted }, problems, scratch, hint = "Correct the cause and file the request again.", identity = AS_MAINTAINER) {
+function withdraw(tracker, { number, id, attempted, prioritized }, problems, scratch, hint = "Correct the cause and file the request again.", identity = AS_MAINTAINER) {
   const file = path.join(scratch, "withdraw.md");
   writeFileSync(file, toolText(`Withdrawn by the ask-maintainer tool: filing did not finish, so this request is incomplete and nothing waits on it.\n\n${bullets(problems)}`, { kind: "withdrawn", reason: "filing did not finish" }, identity));
-  const result = undo([...unlinkSteps(tracker, attempted, { number, id }), [`closed #${number} as not planned`, () => tracker.close(number, "not_planned", file)]]);
+  const steps = [...unlinkSteps(tracker, attempted, { number, id })];
+  if (prioritized) steps.push([`cleared Priority on #${number}`, () => tracker.setPriority(number, null)]);
+  steps.push([`closed #${number} as not planned`, () => tracker.close(number, "not_planned", file)]);
+  const result = undo(steps);
   return new Error(`Filing ${tracker.repo}#${number} failed:\n${bullets(problems)}\nRolled back: ${result.done.length ? result.done.join("; ") : "nothing"}.${result.failed.length ? `\n${bullets(result.failed)}` : ""}\n${hint}`);
 }
 
@@ -703,7 +756,7 @@ export function fileRequest(request, { pictures: folder, tracker, repos = readRe
   if (duplicate) throw new RequestRefused([`An open request already asks this about the same ticket: #${duplicate.number} ${duplicate.title} (${duplicate.html_url})`]);
   if (dryRun) return { dryRun: true, title: built.title, body: built.body, data: built.data };
   return withScratch((scratch) => {
-    const filed = { number: null, id: null, attempted: [] };
+    const filed = { number: null, id: null, attempted: [], prioritized: false };
     try {
       const placed = placeInto({
         built,
@@ -719,7 +772,9 @@ export function fileRequest(request, { pictures: folder, tracker, repos = readRe
         read: (target) => tracker.issue(target.number).body ?? "",
       });
       if (placed.problems.length) throw new FilingProblems(placed.problems);
-      const verified = verifyFiled(tracker, filed.number, { label, login: repos.maintainer.login });
+      filed.prioritized = true;
+      tracker.setPriority(filed.number, BLOCKING_PRIORITY);
+      const verified = verifyFiled(tracker, filed.number, { label, login: repos.maintainer.login, priority: BLOCKING_PRIORITY });
       if (verified.problems.length) throw new FilingProblems(verified.problems);
       filed.id = verified.issue.id;
       const earlier = findDuplicate(checked, tracker.open(label), { before: filed.number });
@@ -729,7 +784,7 @@ export function fileRequest(request, { pictures: folder, tracker, repos = readRe
         throw duplicate;
       }
       linkTickets(tracker, checked.tickets, { number: filed.number, id: filed.id }, filed.attempted);
-      return { number: filed.number, url: verified.issue.html_url, title: built.title, data: built.data, blocked: checked.tickets, pictures: placed.urls.length };
+      return { number: filed.number, url: verified.issue.html_url, title: built.title, data: built.data, blocked: checked.tickets, pictures: placed.urls.length, priority: BLOCKING_PRIORITY };
     } catch (error) {
       if (filed.number === null) throw error;
       throw withdraw(tracker, filed, problemsOf(error), scratch, error.hint, identity);
@@ -757,8 +812,10 @@ function tagLockedTicket(number, request, { pictures: folder, tracker, repos = r
   const wasAssigned = (ticket.assignees ?? []).some((a) => a.login === login);
   const standing = tracker.comments(number).find((comment) => isTaggedRequestComment(comment, repos));
   if (standing) throw new RequestRefused([`#${number} already has a maintainer task comment (${standing.id}); if its tag was removed on purpose, delete that comment and tag again`]);
+  const blocksWork = checked.tickets.length > 0;
+  const previousPriority = blocksWork ? readIssuePriority(tracker, number, ticket) : null;
   return withScratch((scratch) => {
-    const done = { comment: null, labelled: false, assigned: false, attempted: [] };
+    const done = { comment: null, labelled: false, assigned: false, prioritized: false, attempted: [] };
     try {
       const placed = placeInto({
         built,
@@ -781,16 +838,27 @@ function tagLockedTicket(number, request, { pictures: folder, tracker, repos = r
         done.assigned = true;
         tracker.addAssignee(number, login);
       }
+      if (blocksWork && previousPriority !== BLOCKING_PRIORITY) {
+        done.prioritized = true;
+        tracker.setPriority(number, BLOCKING_PRIORITY);
+      }
       linkTickets(tracker, checked.tickets, { number, id: ticket.id }, done.attempted);
       const after = tracker.issue(number);
       const problems = [];
       if (!(after.labels ?? []).some((l) => l.name === label)) problems.push(`label ${label} is missing`);
       if (!(after.assignees ?? []).some((a) => a.login === login)) problems.push(`${login} is not assigned`);
+      if (blocksWork) {
+        const actualPriority = readIssuePriority(tracker, number, after);
+        if (actualPriority !== BLOCKING_PRIORITY) problems.push(`Priority is ${actualPriority ?? "unset"}, not ${BLOCKING_PRIORITY}`);
+      }
       if (problems.length) throw new FilingProblems(problems);
       noteRequests(tracker.repo, [{ number, kind: "task", tagged: true, state: "waiting" }]);
-      return { number, url: after.html_url, comment: done.comment, blocked: checked.tickets, pictures: placed.urls.length };
+      return { number, url: after.html_url, comment: done.comment, blocked: checked.tickets, pictures: placed.urls.length, ...(blocksWork && { priority: BLOCKING_PRIORITY }) };
     } catch (error) {
       const steps = unlinkSteps(tracker, done.attempted, { number, id: ticket.id });
+      if (done.prioritized) {
+        steps.push([previousPriority ? `restored Priority to ${previousPriority}` : "cleared Priority", () => tracker.setPriority(number, previousPriority)]);
+      }
       if (done.assigned) steps.push([`unassigned ${login}`, () => tracker.removeAssignee(number, login)]);
       if (done.labelled) steps.push([`removed the label ${label}`, () => tracker.removeLabel(number, label)]);
       if (done.comment !== null) steps.push([`deleted the task comment ${done.comment}`, () => tracker.deleteComment(done.comment)]);
@@ -1194,6 +1262,7 @@ export function withdrawRequest(number, reason, { tracker, repos = readRepos(), 
   const label = repos.maintainer.labels.decidedWithoutYou;
   const issue = tracker.issue(number);
   if (answer.kind === "decision" && (answer.data.wentAhead || labelNames(issue).includes(label))) withScratch((scratch) => uncommit(tracker, issue, label, scratch));
+  if (readIssuePriority(tracker, number, issue) === BLOCKING_PRIORITY) tracker.setPriority(number, null);
   return withScratch((scratch) => {
     tracker.close(number, "not_planned", writeNote(scratch, toolText(`Withdrawn by the ask-maintainer tool: ${asSentence(why)} Nothing waits on this request any more.`, { kind: "withdrawn", reason: why }, identity)));
     return fetchAnswer(number, { tracker, repos });
@@ -1262,12 +1331,16 @@ const goingOf = (answer, marker) => ({
   recommended: answer.recommended ? optionLabel({ option: answer.recommended.letter, name: answer.recommended.name }) : null,
 });
 
-function ensureHistory(tracker, answer, { repos, identity, scratch }) {
+function ensureHistory(tracker, answer, { repos, identity, scratch, currentIssue = null }) {
   const who = whoOf(repos);
   const marker = answer.wentAhead;
   const going = goingOf(answer, marker);
   const ours = (comment, kind) => commentAuthor(comment, who) === "tool" && readNote(comment.body)?.kind === kind && readNote(comment.body)?.at === marker.at && (kind === "fallback" || readNote(comment.body)?.request === answer.number);
   const posted = [];
+  if (readIssuePriority(tracker, answer.number, currentIssue) === BLOCKING_PRIORITY) {
+    tracker.setPriority(answer.number, null);
+    posted.push(`cleared ${BLOCKING_PRIORITY} Priority on #${answer.number}`);
+  }
   const standingNote = tracker.comments(answer.number).find((comment) => ours(comment, "fallback"));
   const note = standingNote ? { id: standingNote.id, url: standingNote.html_url } : postNote(tracker, answer.number, toolText(fallbackComment(going), { kind: "fallback", option: marker.option, at: marker.at }, identity), scratch, "fallback");
   if (!standingNote) posted.push(`the note on #${answer.number}`);
@@ -1295,7 +1368,7 @@ export function fallbackRequest(number, owner, doing, { tracker, repos = readRep
   const label = repos.maintainer.labels.decidedWithoutYou;
   const owns = answer.kind === "decision" && filled(owner) && owner.trim() === data.owner;
   if (answer.wentAhead && owns && OPEN.includes(answer.state)) {
-    const history = withScratch((scratch) => ensureHistory(tracker, answer, { repos, identity, scratch }));
+    const history = withScratch((scratch) => ensureHistory(tracker, answer, { repos, identity, scratch, currentIssue: issue }));
     if (history.posted.length) return { number, url: answer.url, option: answer.wentAhead.option, name: answer.wentAhead.name, note: history.note, records: history.records, label, state: answer.state, completed: history.posted };
   }
   const reasons = [];
@@ -1340,7 +1413,7 @@ export function fallbackRequest(number, owner, doing, { tracker, repos = readRep
     const back = tracker.issue(number);
     const after = indexed(tracker, readAnswer(back, tracker.timeline(number), repos));
     if (after.wentAhead?.at === marker.at) {
-      const history = ensureHistory(tracker, after, { repos, identity, scratch });
+      const history = ensureHistory(tracker, after, { repos, identity, scratch, currentIssue: back });
       return { number, url: back.html_url, option: marker.option, name: marker.name, note: history.note, records: history.records, label, cleared, state: after.state };
     }
     if (failure && readDataLine(back.body)?.wentAhead?.at !== marker.at) throw failure;
@@ -1542,13 +1615,13 @@ export function main(argv, { repos = readRepos(), identity = AS_MAINTAINER, trac
       return 0;
     }
     const fallback = result.data.fallback ? `falls back at ${describeTime(new Date(result.data.fallback.at), now, Intl.DateTimeFormat().resolvedOptions().timeZone)} (${result.data.fallback.at}) to ${result.data.fallback.option}` : result.data.waits ? "waits for the maintainer, with no fallback" : "a task, with no clock";
-    out(`Filed #${result.number}: ${result.url}\n${fallback}; blocks ${result.blocked.map((n) => `#${n}`).join(", ")}; ${result.pictures} picture(s) hosted and in place.\nFiled ${filedBy(identity)}`);
+    out(`Filed #${result.number}: ${result.url}\n${fallback}; Priority ${result.priority}; blocks ${result.blocked.map((n) => `#${n}`).join(", ")}; ${result.pictures} picture(s) hosted and in place.\nFiled ${filedBy(identity)}`);
     return 0;
   }
   if (command === "tag" && args.length >= 2 && args.length <= 3 && !flags.length && /^#?[1-9]\d*$/.test(args[0])) {
     const file = path.resolve(args[1]);
     const result = tagTicket(Number(args[0].replace(/^#/, "")), readRequest(file), { pictures: path.resolve(args[2] ?? path.dirname(file)), tracker, repos, identity });
-    out(`Tagged #${result.number} as a maintainer task: ${result.url} (comment ${result.comment}, ${result.pictures} picture(s)); blocks ${result.blocked.length ? result.blocked.map((n) => `#${n}`).join(", ") : "no other ticket"}; no issue was created.\nTagged ${filedBy(identity)}`);
+    out(`Tagged #${result.number} as a maintainer task: ${result.url} (comment ${result.comment}, ${result.pictures} picture(s));${result.priority ? ` Priority ${result.priority};` : ""} blocks ${result.blocked.length ? result.blocked.map((n) => `#${n}`).join(", ") : "no other ticket"}; no issue was created.\nTagged ${filedBy(identity)}`);
     return 0;
   }
   const ownerFlags = flags.filter((flag) => flag.startsWith("--owner="));
