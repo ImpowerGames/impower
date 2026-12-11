@@ -8,31 +8,32 @@ sparkdown [0..456]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..39]
- │   │       └─ LuauDefineNameAndInheritance [7..39]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..16]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..16]
- │   │           │       └─ LuauDefineName [7..16]: "mia@party"
- │   │           ├─ LuauDefineNameAndInheritance_content [16..35]
- │   │           │   └─ LuauInheritanceOperation [16..35]
- │   │           │       ├─ LuauInheritanceOperation_c1 [16..17]
- │   │           │       │   └─ OptionalWhitespace [16..17]: " "
- │   │           │       ├─ LuauInheritanceOperation_c2 [17..19]
- │   │           │       │   └─ LuauAsKeyword [17..19]: "as"
- │   │           │       ├─ LuauInheritanceOperation_c3 [19..20]
- │   │           │       │   └─ LuauInheritanceOperation_c3 [19..20]
- │   │           │       │       └─ OptionalWhitespace [19..20]: " "
- │   │           │       ├─ LuauInheritanceOperation_c4 [20..34]
- │   │           │       │   └─ LuauDefineParentName [20..34]: "filtered_image"
- │   │           │       └─ LuauInheritanceOperation_c5 [34..35]
- │   │           │           └─ LuauInheritanceOperation_c5 [34..35]
- │   │           │               └─ OptionalWhitespace [34..35]: " "
- │   │           └─ LuauDefineNameAndInheritance_end [35..39]
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 35
- │   │               │   └─ LuauDefineNameAndInheritance_end_c1 35
- │   │               │       └─ OptionalWhitespace 35
- │   │               └─ LuauDefineNameAndInheritance_end_c2 [35..39]
- │   │                   └─ LuauWithKeyword [35..39]: "with"
+ │   │   ├─ LuauDefine_begin_c7 [7..39]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..39]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..16]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..16]
+ │   │   │       │       └─ LuauDefineName [7..16]: "mia@party"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [16..35]
+ │   │   │       │   └─ LuauInheritanceOperation [16..35]
+ │   │   │       │       ├─ LuauInheritanceOperation_c1 [16..17]
+ │   │   │       │       │   └─ OptionalWhitespace [16..17]: " "
+ │   │   │       │       ├─ LuauInheritanceOperation_c2 [17..19]
+ │   │   │       │       │   └─ LuauAsKeyword [17..19]: "as"
+ │   │   │       │       ├─ LuauInheritanceOperation_c3 [19..20]
+ │   │   │       │       │   └─ LuauInheritanceOperation_c3 [19..20]
+ │   │   │       │       │       └─ OptionalWhitespace [19..20]: " "
+ │   │   │       │       ├─ LuauInheritanceOperation_c4 [20..34]
+ │   │   │       │       │   └─ LuauDefineParentName [20..34]: "filtered_image"
+ │   │   │       │       └─ LuauInheritanceOperation_c5 [34..35]
+ │   │   │       │           └─ LuauInheritanceOperation_c5 [34..35]
+ │   │   │       │               └─ OptionalWhitespace [34..35]: " "
+ │   │   │       └─ LuauDefineNameAndInheritance_end [35..39]
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 35
+ │   │   │           │   └─ LuauDefineNameAndInheritance_end_c1 35
+ │   │   │           │       └─ OptionalWhitespace 35
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [35..39]
+ │   │   │               └─ LuauWithKeyword [35..39]: "with"
+ │   │   └─ LuauDefine_begin_c12 39
  │   ├─ LuauDefine_content [39..100]
  │   │   ├─ Newline [39..40]: "\n"
  │   │   ├─ LuauPropertyDefinition [40..65]

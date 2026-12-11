@@ -8,17 +8,18 @@ sparkdown [0..140]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..15]
- │   │       └─ LuauDefineNameAndInheritance [7..15]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..10]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..10]
- │   │           │       └─ LuauDefineName [7..10]: "box"
- │   │           └─ LuauDefineNameAndInheritance_end [10..15]
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 [10..11]
- │   │               │   └─ LuauDefineNameAndInheritance_end_c1 [10..11]
- │   │               │       └─ OptionalWhitespace [10..11]: " "
- │   │               └─ LuauDefineNameAndInheritance_end_c2 [11..15]
- │   │                   └─ LuauWithKeyword [11..15]: "with"
+ │   │   ├─ LuauDefine_begin_c7 [7..15]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..15]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..10]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..10]
+ │   │   │       │       └─ LuauDefineName [7..10]: "box"
+ │   │   │       └─ LuauDefineNameAndInheritance_end [10..15]
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 [10..11]
+ │   │   │           │   └─ LuauDefineNameAndInheritance_end_c1 [10..11]
+ │   │   │           │       └─ OptionalWhitespace [10..11]: " "
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [11..15]
+ │   │   │               └─ LuauWithKeyword [11..15]: "with"
+ │   │   └─ LuauDefine_begin_c12 15
  │   ├─ LuauDefine_content [15..136]
  │   │   ├─ Newline [15..16]: "\n"
  │   │   ├─ LuauPropertyDefinition [16..30]

@@ -65,7 +65,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineMemberContent, defineTypeNode, isBraceDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -421,7 +421,10 @@ export function lowerLuauDefine(
   const headerLine = ctx.lineNumber(nodeRef.node.from);
   const body = defineBody(nodeRef.node);
   const inBody = (node: SyntaxNode) => !!body || ctx.lineNumber(node.from) !== headerLine;
-  const content = body || !isBraceDefine(nodeRef.node) ? defineMemberContent(nodeRef.node) : null;
+  const memberContent = defineMemberContent(nodeRef.node);
+  let firstMember = body ? null : (memberContent?.firstChild ?? null);
+  while (firstMember && isBlockTrivia(firstMember)) firstMember = firstMember.nextSibling;
+  const content = firstMember?.name === "LuauTable" ? null : memberContent;
   if (body && content) reportUnseparatedMembers(content, ctx);
   const properties: DefineProperty[] = [];
   const methodNodes: { name: string; node: SyntaxNode }[] = [];
@@ -950,7 +953,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
         reportReadingErrors(reading.source.errors, child, ctx, "expression");
         const value = lowerExpression(reading.expr, reading.source, ctx);
         if (value) {
-          entries.push(new ObjectExpressionEntry(index++, asOneValue(value)));
+          entries.push(new ObjectExpressionEntry(index++, value));
           spreadsLast = true;
         }
         child = skipThrough(child, rangeOf(reading.expr.location, ctx).to);

@@ -8,33 +8,34 @@ sparkdown [0..63]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..32]
- │   │       └─ LuauDefineNameAndInheritance [7..32]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..18]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..18]
- │   │           │       ├─ LuauDefineKindPrefix [7..17]
- │   │           │       │   ├─ LuauDefineKindPrefix_c1 [7..16]
- │   │           │       │   │   └─ LuauDefineKindName [7..16]: "character"
- │   │           │       │   └─ LuauDefineKindPrefix_c2 [16..17]
- │   │           │       │       └─ LuauAccessorOperator [16..17]: "."
- │   │           │       └─ LuauDefineName [17..18]: "O"
- │   │           ├─ LuauDefineNameAndInheritance_content [18..32]
- │   │           │   └─ LuauInheritanceOperation [18..32]
- │   │           │       ├─ LuauInheritanceOperation_c1 [18..19]
- │   │           │       │   └─ OptionalWhitespace [18..19]: " "
- │   │           │       ├─ LuauInheritanceOperation_c2 [19..21]
- │   │           │       │   └─ LuauAsKeyword [19..21]: "as"
- │   │           │       ├─ LuauInheritanceOperation_c3 [21..22]
- │   │           │       │   └─ LuauInheritanceOperation_c3 [21..22]
- │   │           │       │       └─ OptionalWhitespace [21..22]: " "
- │   │           │       ├─ LuauInheritanceOperation_c4 [22..31]
- │   │           │       │   └─ LuauDefineParentName [22..31]: "companion"
- │   │           │       └─ LuauInheritanceOperation_c5 [31..32]
- │   │           │           └─ LuauInheritanceOperation_c5 [31..32]
- │   │           │               └─ OptionalWhitespace [31..32]: " "
- │   │           └─ LuauDefineNameAndInheritance_end 32
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 32
- │   │               └─ LuauDefineNameAndInheritance_end_c2 32
+ │   │   ├─ LuauDefine_begin_c7 [7..32]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..32]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..18]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..18]
+ │   │   │       │       ├─ LuauDefineKindPrefix [7..17]
+ │   │   │       │       │   ├─ LuauDefineKindPrefix_c1 [7..16]
+ │   │   │       │       │   │   └─ LuauDefineKindName [7..16]: "character"
+ │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [16..17]
+ │   │   │       │       │       └─ LuauAccessorOperator [16..17]: "."
+ │   │   │       │       └─ LuauDefineName [17..18]: "O"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [18..32]
+ │   │   │       │   └─ LuauInheritanceOperation [18..32]
+ │   │   │       │       ├─ LuauInheritanceOperation_c1 [18..19]
+ │   │   │       │       │   └─ OptionalWhitespace [18..19]: " "
+ │   │   │       │       ├─ LuauInheritanceOperation_c2 [19..21]
+ │   │   │       │       │   └─ LuauAsKeyword [19..21]: "as"
+ │   │   │       │       ├─ LuauInheritanceOperation_c3 [21..22]
+ │   │   │       │       │   └─ LuauInheritanceOperation_c3 [21..22]
+ │   │   │       │       │       └─ OptionalWhitespace [21..22]: " "
+ │   │   │       │       ├─ LuauInheritanceOperation_c4 [22..31]
+ │   │   │       │       │   └─ LuauDefineParentName [22..31]: "companion"
+ │   │   │       │       └─ LuauInheritanceOperation_c5 [31..32]
+ │   │   │       │           └─ LuauInheritanceOperation_c5 [31..32]
+ │   │   │       │               └─ OptionalWhitespace [31..32]: " "
+ │   │   │       └─ LuauDefineNameAndInheritance_end 32
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 32
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 32
+ │   │   └─ LuauDefine_begin_c12 32
  │   ├─ LuauDefine_content [32..62]
  │   │   └─ LuauDefineBody [32..62]
  │   │       ├─ LuauDefineBody_begin [32..33]

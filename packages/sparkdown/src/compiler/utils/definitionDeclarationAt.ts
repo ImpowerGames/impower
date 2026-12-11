@@ -5,7 +5,7 @@ import { AstExprConstantString, QuoteStyle } from "../typecheck/Ast";
 import { readLuauExpression } from "../typecheck/readLuauAst";
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
-import { defineMemberContent, parenKeyText, propertyKeyNode } from "./defineParts";
+import { defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "./defineParts";
 import { stringLiteralValue } from "./stringLiteralValue";
 
 export interface DefinitionDeclaration {
@@ -64,7 +64,7 @@ export function defineDeclarationAt(
       const end = document.positionAt(Math.max(node.from, node.to - 1));
       if (start.line > line || end.line < line) return false;
       const header = node.getChild("LuauDefine_begin");
-      const type = header && (findWithin(header, "LuauDefineParentName") ?? findWithin(header, "LuauDefineKindName"));
+      const type = defineTypeNode(node);
       const identifier = header && findWithin(header, "LuauDefineName");
       if (!identifier) return false;
       const defineName = document.read(identifier.from, identifier.to).trim();

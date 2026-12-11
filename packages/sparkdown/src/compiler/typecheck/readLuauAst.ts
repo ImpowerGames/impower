@@ -383,6 +383,8 @@ const OWN_CLOSERS: Readonly<Record<string, ReadonlySet<string>>> = (() => {
     LuauParenthetical: none,
     LuauPropertyIndexer: none,
     LuauTable: none,
+    LuauDefineBody: none,
+    LuauDefineBlock: none,
     LuauTableIndexDeclaration: none,
     LuauTypeofFunctionParameters: none,
     LuauSparkleHandlerClosure: none,

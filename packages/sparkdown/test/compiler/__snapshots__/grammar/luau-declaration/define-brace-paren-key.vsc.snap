@@ -33,10 +33,7 @@ text.source.sparkdown [0..97]
  │       ├─ punctuation.whitespace.optional.sd [42..44]: "  "
  │       ├─ string.unquoted.paren-key.luau [44..45]
  │       │   └─ punctuation.definition.template-expression.begin.sd [44..45]: "("
- │       ├─ string.unquoted.paren-key.luau [45..57]: "@screen_size"
- │       ├─ string.unquoted.paren-key.luau [57..58]: "("
- │       ├─ string.unquoted.paren-key.luau [58..60]: "sm"
- │       ├─ string.unquoted.paren-key.luau [60..61]: ")"
+ │       ├─ string.unquoted.paren-key.luau [45..61]: "@screen_size(sm)"
  │       ├─ string.unquoted.paren-key.luau [61..62]
  │       │   └─ punctuation.definition.template-expression.end.sd [61..62]: ")"
  │       ├─ punctuation.whitespace.optional.sd [62..63]: " "

@@ -8,24 +8,25 @@ sparkdown [0..57]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..30]
- │   │       └─ LuauDefineNameAndInheritance [7..30]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..14]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..14]
- │   │           │       └─ LuauDefineName [7..14]: "display"
- │   │           ├─ LuauDefineNameAndInheritance_content [14..25]
- │   │           │   └─ LuauInheritanceMissingAs [14..25]
- │   │           │       ├─ LuauInheritanceMissingAs_c1 [14..15]
- │   │           │       │   └─ LuauInheritanceMissingAs_c1 [14..15]
- │   │           │       │       └─ OptionalWhitespace [14..15]: " "
- │   │           │       └─ LuauInheritanceMissingAs_c2 [15..25]
- │   │           │           └─ LuauDefineParentName [15..25]: "typewriter"
- │   │           └─ LuauDefineNameAndInheritance_end [25..30]
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 [25..26]
- │   │               │   └─ LuauDefineNameAndInheritance_end_c1 [25..26]
- │   │               │       └─ OptionalWhitespace [25..26]: " "
- │   │               └─ LuauDefineNameAndInheritance_end_c2 [26..30]
- │   │                   └─ LuauWithKeyword [26..30]: "with"
+ │   │   ├─ LuauDefine_begin_c7 [7..30]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..30]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..14]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..14]
+ │   │   │       │       └─ LuauDefineName [7..14]: "display"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [14..25]
+ │   │   │       │   └─ LuauInheritanceMissingAs [14..25]
+ │   │   │       │       ├─ LuauInheritanceMissingAs_c1 [14..15]
+ │   │   │       │       │   └─ LuauInheritanceMissingAs_c1 [14..15]
+ │   │   │       │       │       └─ OptionalWhitespace [14..15]: " "
+ │   │   │       │       └─ LuauInheritanceMissingAs_c2 [15..25]
+ │   │   │       │           └─ LuauDefineParentName [15..25]: "typewriter"
+ │   │   │       └─ LuauDefineNameAndInheritance_end [25..30]
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 [25..26]
+ │   │   │           │   └─ LuauDefineNameAndInheritance_end_c1 [25..26]
+ │   │   │           │       └─ OptionalWhitespace [25..26]: " "
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [26..30]
+ │   │   │               └─ LuauWithKeyword [26..30]: "with"
+ │   │   └─ LuauDefine_begin_c12 30
  │   ├─ LuauDefine_content [30..53]
  │   │   ├─ Newline [30..31]: "\n"
  │   │   ├─ LuauPropertyDefinition [31..52]

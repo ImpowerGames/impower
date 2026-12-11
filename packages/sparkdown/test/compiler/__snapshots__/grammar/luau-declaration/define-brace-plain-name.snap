@@ -8,16 +8,17 @@ sparkdown [0..75]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..12]
- │   │       └─ LuauDefineNameAndInheritance [7..12]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..11]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..11]
- │   │           │       └─ LuauDefineName [7..11]: "Lamp"
- │   │           ├─ LuauDefineNameAndInheritance_content [11..12]
- │   │           │   └─ ExtraWhitespace [11..12]: " "
- │   │           └─ LuauDefineNameAndInheritance_end 12
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 12
- │   │               └─ LuauDefineNameAndInheritance_end_c2 12
+ │   │   ├─ LuauDefine_begin_c7 [7..12]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..12]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..11]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..11]
+ │   │   │       │       └─ LuauDefineName [7..11]: "Lamp"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [11..12]
+ │   │   │       │   └─ ExtraWhitespace [11..12]: " "
+ │   │   │       └─ LuauDefineNameAndInheritance_end 12
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 12
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 12
+ │   │   └─ LuauDefine_begin_c12 12
  │   ├─ LuauDefine_content [12..74]
  │   │   └─ LuauDefineBody [12..74]
  │   │       ├─ LuauDefineBody_begin [12..13]

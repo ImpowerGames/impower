@@ -88,7 +88,7 @@ export function validateDefineStructure(
 
   const content = findChildByName(node, "LuauDefine_content");
   if (!getDescendent("LuauDefineName", node)) {
-    let first = content?.firstChild ?? null;
+    let first = unreadHeaderToken(node) ?? content?.firstChild ?? null;
     while (first && isTrivia(first)) first = first.nextSibling;
     const token =
       first && onHeaderLine(first.from)
@@ -224,6 +224,12 @@ function structKeywordKind(node: SyntaxNode | null, ctx: LowerContext, error: De
   );
 }
 
+function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
+  const begin = findChildByName(define, "LuauDefine_begin");
+  const unread = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
+  return unread ? unread.resolveInner(unread.from, 1) : null;
+}
+
 function validateBraceDefine(
   node: SyntaxNode,
   ctx: LowerContext,
@@ -234,11 +240,7 @@ function validateBraceDefine(
   const header = defineHeader(node);
   const body = defineBody(node);
   const content = findChildByName(node, "LuauDefine_content");
-  const begin = findChildByName(node, "LuauDefine_begin");
-  const unreadHeader = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
-  const unreadTail = unreadHeader?.lastChild ?? null;
-  let first = unreadTail?.firstChild ?? null;
-  while (first && isTrivia(first)) first = first.nextSibling;
+  let first = unreadHeaderToken(node);
   if (!first) {
     first = content?.firstChild ?? null;
     while (first && first.name !== "LuauDefineBody" && isTrivia(first)) first = first.nextSibling;
@@ -255,6 +257,9 @@ function validateBraceDefine(
         ? lineTextSpan(asWord.to, bodyFrom, ctx)
         : null;
     let commented = false;
+    for (let next = header.nextSibling; next; next = next.nextSibling) {
+      if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;
+    }
     const openerFrom = opener ? opener.from : node.to;
     for (let next = first.nextSibling; next && next.from < openerFrom; next = next.nextSibling) {
       if (isTrivia(next) && !TRIVIA.has(next.name)) commented = true;

@@ -65,10 +65,8 @@ export function headerTypeNode(header: SyntaxNode | null | undefined): SyntaxNod
 }
 
 export function parenKeyText(keyNode: SyntaxNode, read: (from: number, to: number) => string): string {
-  const open = findChildByName(keyNode, "LuauDefineParenKey_begin");
-  const close = findChildByName(keyNode, "LuauDefineParenKey_end");
-  const to = close && close.to > close.from ? close.from : keyNode.to;
-  return read(open ? open.to : keyNode.from, to).trim();
+  const text = getDescendent("LuauDefineParenKeyText", keyNode);
+  return text ? read(text.from, text.to).trim() : "";
 }
 
 export function propertyKeyNode(property: SyntaxNode): SyntaxNode | null {
@@ -81,10 +79,6 @@ export function propertyKeyNode(property: SyntaxNode): SyntaxNode | null {
   }
   const paren = findChildByName(content, "LuauDefineParenKeyAssignment");
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
-}
-
-export function isBraceDefine(define: SyntaxNode): boolean {
-  return !!defineHeader(define) && !isWithDefine(define);
 }
 
 export function isWithDefine(define: SyntaxNode): boolean {

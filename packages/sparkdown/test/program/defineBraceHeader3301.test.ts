@@ -3,6 +3,8 @@ import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { defineNodeAt, definitionFieldSources } from "../../src/compiler/utils/definitionFieldSources";
 import { compileScript, MAIN_URI } from "./programHarness";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
@@ -119,6 +121,94 @@ describe("block and table fields build the same table", () => {
     expect(paren.context).toEqual(bracket.context);
     expect(paren.code).toEqual(bracket.code);
   });
+
+  it("a parenthesised key holding a Luau keyword is that text", () => {
+    const paren = timing("  (end) { a = 1 }", "  (else) = 1");
+    const bracket = timing('  ["end"] = { a = 1 }', '  ["else"] = 1');
+    expect(bracket.context).toMatchObject({ end: { a: 1 }, else: 1 });
+    expect(paren.context).toEqual(bracket.context);
+    expect(paren.code).toEqual(bracket.code);
+  });
+
+  it("a positional value that begins with `(` is a value, not a key", () => {
+    const block = timing("  values {", "    (1 + 2) * 3", "  }");
+    const table = timing("  values = { (1 + 2) * 3 }");
+    expect(block.code).toEqual(table.code);
+  });
+
+  it("a call at the end of a block spreads its values as it does at the end of a table", () => {
+    const block = timing('  values { 1, string.byte("ab", 1, 2) }');
+    const table = timing('  values = { 1, string.byte("ab", 1, 2) }');
+    expect(block.code).toEqual(table.code);
+  });
+});
+
+describe("a brace define's members end where its body does", () => {
+  it("a call statement in a brace body reads as it does in a `with` body", () => {
+    const brace = compiled("define Lamp {", '  print("hi")', "}");
+    const withForm = compiled("define Lamp with", '  print("hi")', "end");
+    expect(brace.errors).toEqual(withForm.errors);
+    expect(brace.code).toEqual(withForm.code);
+  });
+
+  it("a block left open in a `with` body leaves the define its `end`", () => {
+    const { errors } = compiled("define soft as shadow with", "  timing {", "    delay = 0", "end");
+    expect(errors.map((e) => e.message).filter((m) => m.includes("end"))).toEqual([]);
+  });
+
+  it("a brace define left open inside a block leaves the block its `end`", () => {
+    const { program } = compileScript(
+      ["scene start", "  if true then", "    define character.hero {", '      name = "Hero"', "  end", "  Hi.", "end", ""].join("\n"),
+    );
+    const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
+    expect(messages.some((m) => m.includes("missing its closing `}`"))).toBe(true);
+    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+  });
+});
+
+describe("a block's field sources", () => {
+  const sourcesOf = (source: string) => {
+    const registry = new SparkdownDocumentRegistry(["semantics"]);
+    registry.set({ textDocument: { uri: MAIN_URI, text: source, version: 1, languageId: "sparkdown" } });
+    const document = registry.get(MAIN_URI)!;
+    const sources = definitionFieldSources(document, defineNodeAt(registry.tree(MAIN_URI)!, document, 0)!);
+    return Object.fromEntries(Object.entries(sources).map(([path, { kind, value }]) => [path, { kind, value }]));
+  };
+
+  it("a block of list entries and positional values reads as the table of them does", () => {
+    const block = sourcesOf(["define Clock.c {", "  layers {", "    { x = 0, y = 1 }", "    { x = 2 }", "  }", "  values { 1, 2 }", "}", ""].join("\n"));
+    const table = sourcesOf(["define Clock.c {", "  layers = { { x = 0, y = 1 }, { x = 2 } }", "  values = { 1, 2 }", "}", ""].join("\n"));
+    expect(block).toMatchObject({ layers: { kind: "list" }, "layers.1.x": { kind: "literal", value: 2 }, "values.1": { kind: "literal", value: 2 } });
+    expect(block).toEqual(table);
+  });
+});
+
+describe("a brace define's fields annotate as a `with` define's", () => {
+  const referencesOf = (source: string) => {
+    const registry = new SparkdownDocumentRegistry(["references"]);
+    registry.set({ textDocument: { uri: MAIN_URI, text: source, version: 1, languageId: "sparkdown" } });
+    const out: { text: string; declaration?: string; kind?: string; symbolIds?: string[] }[] = [];
+    const cursor = registry.annotations(MAIN_URI).references.iter();
+    while (cursor.value) {
+      const { declaration, kind, symbolIds } = cursor.value.type;
+      out.push({ text: source.slice(cursor.from, cursor.to), declaration, kind, symbolIds });
+      cursor.next();
+    }
+    return out;
+  };
+
+  it("a block's key is the define's field, and the block's own fields are not", () => {
+    const source = ["define character.hero {", '  name = "Hero"', "  sub {", '    name = "Inner"', "  }", "  (> text) = other", "}", ""].join("\n");
+    const references = referencesOf(source);
+    expect(references.filter((r) => r.declaration === "property").map((r) => [r.text, r.symbolIds])).toEqual([
+      ["name", ["character.hero.name"]],
+      ["sub", ["character.hero.sub"]],
+    ]);
+    expect(references.filter((r) => r.declaration === "character_name").map((r) => r.symbolIds)).toEqual([
+      ["character.?.name=Hero"],
+    ]);
+    expect(references.filter((r) => r.text === "sub" && r.kind === "read")).toEqual([]);
+  });
 });
 
 describe("a define's structure errors state the form", () => {
@@ -154,6 +244,16 @@ describe("a define's structure errors state the form", () => {
   it("fields on one line need a separator", () => {
     const { errors } = compiled("define character.hero {", '  name = "Hero" color = "teal"', "}");
     expect(errors.map((e) => e.message)).toEqual(["Put `,` or `;` between fields written on the same line."]);
+  });
+
+  it.each([
+    ["a kind declared in the script", ["define Clock {", "  size = 0", "}", "define character.O as Clock {", '  name = "O"', "}"], "Clock"],
+    ["a built-in kind", ["define character.O as color {", '  name = "O"', "}"], "color"],
+  ])("%s is refused as an `as` parent of another kind", (_label, lines, parent) => {
+    const { errors } = compiled(...lines);
+    expect(errors.map((e) => e.message)).toEqual([
+      `\`${parent}\` is not a kind of \`character\`. A define's \`as\` parent is of the kind before its name: \`define character.NAME as PARENT { … }\`.`,
+    ]);
   });
 
   it("an `as` parent of another kind is refused", () => {

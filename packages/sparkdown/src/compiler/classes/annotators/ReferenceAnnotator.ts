@@ -13,7 +13,7 @@ import {
   structKeyToken,
 } from "../../utils/braceBlocks";
 import { findChildByName } from "../../utils/findChildByName";
-import { defineKindNode, defineParentNode } from "../../utils/defineParts";
+import { defineKindNode, defineParentNode, isDefineMemberContent, propertyKeyNode } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
   VARIABLE_DEFINITION_NAMES,
@@ -168,7 +168,7 @@ const PARAMETER_OWNER = nodeNameSet([
   "LuauFunctionDefinition",
   "LuauFunctionTypeDeclaration",
 ]);
-const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin"]);
+const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
 const FILTERED_NAME = /^([^:]+)((?::[^:\s]+)+)$/u;
 const TILDE_JOINED_NAME = /^[_\p{L}][0-9_\p{L}-]*(?:@[0-9_\p{L}][0-9_\p{L}-]*)*(?:~[0-9_\p{L}][0-9_\p{L}.-]*)+$/u;
 
@@ -870,10 +870,15 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     }
 
     if (nodeRef.name === "LuauPropertyDefinition") {
+      if (!isDefineMemberContent(nodeRef.node.parent)) return annotations;
+      const content = findChildByName(nodeRef.node, "LuauPropertyDefinition_content");
+      if (content && findChildByName(content, "LuauBracketKeyAssignment")) return annotations;
+      const blockKey = propertyKeyNode(nodeRef.node);
+      if (blockKey && blockKey.name !== "LuauVariableName") return annotations;
       const ownBegin = findChildByName(nodeRef.node, "LuauPropertyDefinition_begin");
       const keywordKey = ownBegin ? getDescendent("LuauDefineKeywordKey", ownBegin) : null;
-      const begin = keywordKey ? null : getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], nodeRef.node);
-      const nameNode = keywordKey ?? (begin
+      const begin = keywordKey || blockKey ? null : getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], nodeRef.node);
+      const nameNode = keywordKey ?? blockKey ?? (begin
         ? getDescendent("LuauVariableName", begin)
         : getDescendent("LuauVariableName", nodeRef.node));
       if (nameNode) {
@@ -885,6 +890,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
             kind: "write",
           }).range(nameNode.from, nameNode.to),
         );
+        if (blockKey) return annotations;
         if (this.defineType === "character" && propName === "name") {
           const stringNode = getDescendent(
             "LuauDoubleQuotedString",

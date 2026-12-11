@@ -8,21 +8,22 @@ sparkdown [0..62]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..19]
- │   │       └─ LuauDefineNameAndInheritance [7..19]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..18]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..18]
- │   │           │       ├─ LuauDefineKindPrefix [7..14]
- │   │           │       │   ├─ LuauDefineKindPrefix_c1 [7..13]
- │   │           │       │   │   └─ LuauDefineKindName [7..13]: "shadow"
- │   │           │       │   └─ LuauDefineKindPrefix_c2 [13..14]
- │   │           │       │       └─ LuauAccessorOperator [13..14]: "."
- │   │           │       └─ LuauDefineName [14..18]: "soft"
- │   │           ├─ LuauDefineNameAndInheritance_content [18..19]
- │   │           │   └─ ExtraWhitespace [18..19]: " "
- │   │           └─ LuauDefineNameAndInheritance_end 19
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 19
- │   │               └─ LuauDefineNameAndInheritance_end_c2 19
+ │   │   ├─ LuauDefine_begin_c7 [7..19]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..19]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..18]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..18]
+ │   │   │       │       ├─ LuauDefineKindPrefix [7..14]
+ │   │   │       │       │   ├─ LuauDefineKindPrefix_c1 [7..13]
+ │   │   │       │       │   │   └─ LuauDefineKindName [7..13]: "shadow"
+ │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [13..14]
+ │   │   │       │       │       └─ LuauAccessorOperator [13..14]: "."
+ │   │   │       │       └─ LuauDefineName [14..18]: "soft"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [18..19]
+ │   │   │       │   └─ ExtraWhitespace [18..19]: " "
+ │   │   │       └─ LuauDefineNameAndInheritance_end 19
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 19
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 19
+ │   │   └─ LuauDefine_begin_c12 19
  │   ├─ LuauDefine_content [19..61]
  │   │   └─ LuauDefineBody [19..61]
  │   │       ├─ LuauDefineBody_begin [19..20]

@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineHeader, defineKindNode, defineParentNode, defineTypeNode, headerTypeNode } from "../utils/defineParts";
+import { defineKindNode, defineParentNode, headerTypeNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -6014,7 +6014,10 @@ export class SparkdownCompiler {
   }
 
   validateDefineKinds(program: SparkProgram) {
-    const typesOf = new Map<string, Set<string>>();
+    const context = program.context ?? {};
+    const kinds = Object.keys(context).filter((type) => !type.startsWith("$"));
+    const typesOf = (name: string) =>
+      name.startsWith("$") ? [] : kinds.filter((type) => Object.hasOwn(context[type] ?? {}, name));
     const checks: { uri: string; kind: string; parent: string; from: number; to: number }[] = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
@@ -6023,15 +6026,6 @@ export class SparkdownCompiler {
       tree.iterate({
         enter: (node) => {
           if (!DEFINE_NODES.has(node.name)) return undefined;
-          const nameNode = defineHeader(node.node);
-          const name = nameNode ? getDescendent("LuauDefineName", nameNode) : undefined;
-          const type = defineTypeNode(node.node);
-          if (name && type) {
-            const key = doc.read(name.from, name.to).trim();
-            const types = typesOf.get(key) ?? new Set<string>();
-            types.add(doc.read(type.from, type.to).trim());
-            typesOf.set(key, types);
-          }
           const kind = defineKindNode(node.node);
           const parent = defineParentNode(node.node);
           if (kind && parent) {
@@ -6050,14 +6044,14 @@ export class SparkdownCompiler {
     const reaches = (type: string, kind: string): boolean | undefined => {
       const seen = new Set<string>();
       const queue = [type];
-      let known = false;
+      let known = Object.hasOwn(context[type] ?? {}, "$default");
       while (queue.length > 0) {
         const next = queue.shift()!;
         if (next === kind) return true;
         if (seen.has(next)) continue;
         seen.add(next);
-        const parents = typesOf.get(next);
-        if (parents) {
+        const parents = typesOf(next);
+        if (parents.length > 0) {
           known = true;
           queue.push(...parents);
         }
