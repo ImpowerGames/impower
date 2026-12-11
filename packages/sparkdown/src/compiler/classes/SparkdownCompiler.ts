@@ -8,8 +8,15 @@ import { fingerprintSource } from "../utils/fingerprintSource";
 import {
   collectEffectiveMorphs,
   collectMorphIssues,
+  findMorphNodes,
+  type LocatedMorphIssue,
   type MorphScript,
 } from "../morph/collectMorphDiagnostics";
+import {
+  contextReadsFingerprint,
+  recordContextReads,
+  type ContextReads,
+} from "../utils/contextReads";
 import { KEYFRAMES_MIXED_PROBLEM } from "../lower/lowerers/lowerStructBodyTyped";
 import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
 import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
@@ -854,10 +861,31 @@ export class SparkdownCompiler {
   >;
   protected _morphChannelCache?: {
     signature: string;
+    reads: ContextReads;
+    fingerprint: string;
     channel: MorphProgramChannel;
     warnings: LayeredSizeWarning[];
     imageSizeRequests: string[];
   };
+  protected _morphSources?: {
+    program: SparkProgram;
+    scripts: (MorphScript & { uri: string })[];
+    signature: string;
+  };
+  protected _morphIssuesCache?: {
+    scripts: string;
+    channel: MorphProgramChannel | undefined;
+    contextReads: ContextReads;
+    contextFingerprint: string;
+    declaredReads: ContextReads;
+    declaredFingerprint: string;
+    withdrawn: { uri: string; from: number; to: number }[];
+    issuesByUri: Map<string, LocatedMorphIssue[]>;
+  };
+  protected _morphWorkStats = { channelBuilds: 0, issueCollections: 0 };
+  get morphWorkStats() {
+    return this._morphWorkStats;
+  }
   protected _implicitDefCache?: Map<string, any>;
   protected _referenceCache?: ReferenceValidationCache;
   protected _referenceValidationStats = {
@@ -2193,6 +2221,7 @@ export class SparkdownCompiler {
       this.validateStores(program);
       this.validateSynthFields(program);
     }
+    this._morphSources = undefined;
     if (this._unsupported) {
       this.reportUnsupportedConstruct(this._unsupported, program, onDiagnostic);
       this._unsupported = undefined;
@@ -5398,6 +5427,16 @@ export class SparkdownCompiler {
 
   validateImageAttributes(program: SparkProgram) {
     if (!program.context) return;
+    profile("start", this._profilerId, "validateImageAttributes", program.uri);
+    try {
+      this.collectImageAttributeDiagnostics(program);
+    } finally {
+      profile("end", this._profilerId, "validateImageAttributes", program.uri);
+    }
+  }
+
+  protected collectImageAttributeDiagnostics(program: SparkProgram) {
+    if (!program.context) return;
     const assetUnder = (image: any, path: string, vocabulary?: AttributeVocabulary): any => {
       if (!vocabulary) return undefined;
       const parents = new Map(vocabulary.layers.map((layer) => [layer.key, layer.parent]));
@@ -5667,8 +5706,12 @@ export class SparkdownCompiler {
     };
   }
 
-  protected morphScripts(program: SparkProgram): (MorphScript & { uri: string })[] {
+  protected morphSources(program: SparkProgram): { scripts: (MorphScript & { uri: string })[]; signature: string } {
+    if (this._morphSources?.program === program) {
+      return this._morphSources;
+    }
     const scripts: (MorphScript & { uri: string })[] = [];
+    const parts: string[] = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (!doc || !/\bmorph\b/.test(doc.read(0, doc.length))) continue;
@@ -5680,8 +5723,19 @@ export class SparkdownCompiler {
         position: (offset) => doc.positionAt(offset),
         tree,
       });
+      parts.push(`U${scriptUri}`);
+      for (const node of findMorphNodes(tree)) {
+        const start = doc.positionAt(node.from);
+        const shape: string[] = [];
+        const cursor = node.cursor();
+        do {
+          shape.push(`${cursor.type.id}:${cursor.from - node.from}:${cursor.to - node.from}`);
+        } while (cursor.next() && cursor.from < node.to);
+        parts.push(`N${node.from}:${start.line}:${start.character}:${shape.join(",")}\u0001${doc.read(node.from, node.to)}`);
+      }
     }
-    return scripts;
+    this._morphSources = { program, scripts, signature: parts.join("\u0000") };
+    return this._morphSources;
   }
 
   populateMorphChannel(program: SparkProgram) {
@@ -5689,7 +5743,7 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "populateMorphChannel", uri);
     const effective = collectEffectiveMorphs(
-      this.morphScripts(program),
+      this.morphSources(program).scripts,
       program.context,
       (base, override) => this.inheritDefaults(base, override),
     );
@@ -5708,16 +5762,20 @@ export class SparkdownCompiler {
     if (effective.size === 0) {
       delete program.morphs;
     } else {
-      const signature = JSON.stringify([program.contextRevision, ...effective]);
+      const signature = JSON.stringify([...effective]);
       const cached = this._morphChannelCache;
       let warnings: LayeredSizeWarning[];
       let imageSizeRequests: string[];
-      if (cached && cached.signature === signature) {
+      if (
+        cached &&
+        cached.signature === signature &&
+        cached.fingerprint === contextReadsFingerprint(program.context, cached.reads)
+      ) {
         program.morphs = cached.channel;
         warnings = cached.warnings;
         imageSizeRequests = cached.imageSizeRequests;
       } else {
-        const context = program.context;
+        const { view: context, reads } = recordContextReads(program.context);
         warnings = [];
         const requested = new Set<string>();
         const channel = buildMorphChannel(context, effective, (picture, { mismatches, unsized }) => {
@@ -5725,9 +5783,21 @@ export class SparkdownCompiler {
           for (const uri of unsized) requested.add(uri);
         });
         imageSizeRequests = [...requested];
+        this._morphWorkStats.channelBuilds += 1;
         if (channel) program.morphs = channel;
         else delete program.morphs;
-        this._morphChannelCache = channel ? { signature, channel, warnings, imageSizeRequests } : undefined;
+        if (!this._previewing) {
+          this._morphChannelCache = channel
+            ? {
+                signature,
+                reads,
+                fingerprint: contextReadsFingerprint(program.context, reads),
+                channel,
+                warnings,
+                imageSizeRequests,
+              }
+            : undefined;
+        }
       }
       if (imageSizeRequests.length > 0) program.imageSizeRequests = imageSizeRequests;
       for (const warning of warnings) {
@@ -5747,20 +5817,49 @@ export class SparkdownCompiler {
     if (!program.context) return;
     const uri = program.uri;
     profile("start", this._profilerId, "validateMorphs", uri);
-    const scripts = this.morphScripts(program);
+    const sources = this.morphSources(program);
     const declared: Record<string, Record<string, any>> = {};
     for (const source of [this._config.definitions?.builtins, program.chunks?.tables?.structDefinitions]) {
       for (const [type, table] of Object.entries(source ?? {})) declared[type] = { ...declared[type], ...table };
     }
-    const withdrawn: { uri: string; from: number; to: number }[] = [];
-    const issuesByUri = collectMorphIssues(
-      scripts,
-      program.context,
-      (base, override) => this.inheritDefaults(base, override),
-      declared,
-      program.morphs,
-      withdrawn,
-    );
+    const cached = this._morphIssuesCache;
+    let withdrawn: { uri: string; from: number; to: number }[];
+    let issuesByUri: Map<string, LocatedMorphIssue[]>;
+    if (
+      cached &&
+      cached.scripts === sources.signature &&
+      cached.channel === program.morphs &&
+      cached.contextFingerprint === contextReadsFingerprint(program.context, cached.contextReads) &&
+      cached.declaredFingerprint === contextReadsFingerprint(declared, cached.declaredReads)
+    ) {
+      withdrawn = cached.withdrawn;
+      issuesByUri = cached.issuesByUri;
+    } else {
+      const context = recordContextReads(program.context);
+      const definitions = recordContextReads(declared);
+      withdrawn = [];
+      issuesByUri = collectMorphIssues(
+        sources.scripts,
+        context.view,
+        (base, override) => this.inheritDefaults(base, override),
+        definitions.view,
+        program.morphs,
+        withdrawn,
+      );
+      this._morphWorkStats.issueCollections += 1;
+      if (!this._previewing) {
+        this._morphIssuesCache = {
+          scripts: sources.signature,
+          channel: program.morphs,
+          contextReads: context.reads,
+          contextFingerprint: contextReadsFingerprint(program.context, context.reads),
+          declaredReads: definitions.reads,
+          declaredFingerprint: contextReadsFingerprint(declared, definitions.reads),
+          withdrawn,
+          issuesByUri,
+        };
+      }
+    }
     for (const { uri: scriptUri, from, to } of withdrawn) {
       const list = program.diagnostics?.[scriptUri];
       const doc = this.documents.get(scriptUri);
@@ -6519,6 +6618,8 @@ export class SparkdownCompiler {
       return cached;
     };
     const resolvedSelectors = new Map<string, any>();
+    const candidatesByTypes = new Map<string, Set<string>>();
+    const closeMatchesByTypes = new Map<string, Map<string, CloseMatchData | undefined>>();
     const resolveSelectorMemo = (
       selector: SparkSelector,
       expectedSelectorTypes: string[],
@@ -6616,16 +6717,33 @@ export class SparkdownCompiler {
         return getContextEntry(program.context, type, name) !== undefined;
       };
       const closeMatchAmong = (name: string, types: readonly string[]) => {
-        const names = new Set<string>();
         for (const type of types) {
           readType(reads, type);
-          if (program.context && Object.hasOwn(program.context, type)) {
-            for (const candidate of Object.keys(program.context[type] ?? {})) {
-              names.add(candidate);
+        }
+        const key = types.join("\u0000");
+        let byName = closeMatchesByTypes.get(key);
+        if (!byName) {
+          byName = new Map();
+          closeMatchesByTypes.set(key, byName);
+        }
+        if (byName.has(name)) {
+          return byName.get(name);
+        }
+        let names = candidatesByTypes.get(key);
+        if (!names) {
+          names = new Set<string>();
+          for (const type of types) {
+            if (program.context && Object.hasOwn(program.context, type)) {
+              for (const candidate of Object.keys(program.context[type] ?? {})) {
+                names.add(candidate);
+              }
             }
           }
+          candidatesByTypes.set(key, names);
         }
-        return closeMatchData(name, names);
+        const found = closeMatchData(name, names);
+        byName.set(name, found);
+        return found;
       };
       const missingAmong = (
         name: string,

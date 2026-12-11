@@ -13,6 +13,7 @@ export const closeMatch = (
     if (
       candidate !== name &&
       !candidate.startsWith("$") &&
+      Math.abs(candidate.length - name.length) <= bound &&
       editDistance(name, candidate) <= bound
     ) {
       matches.add(candidate);
