@@ -206,6 +206,12 @@ describe("completion in a brace define header", () => {
   test.each([
     ["a field's block", "define synth.lead {\n  envelope {\n    a@0\n  }\n}\n", "attack", "volume"],
     ["a list entry's block", "define shadow.soft {\n  layers {\n    { b@0 }\n  }\n}\n", "blur", "layers"],
+    [
+      "a later list entry's block",
+      "define shadow.soft {\n  layers {\n    { x = 0, y = 1, blur = 3 }\n    { b@0 }\n  }\n}\n",
+      "blur",
+      "layers",
+    ],
   ])("offers the fields of %s inside it", (_label, text, offered, outer) => {
     const nested = {
       context: {

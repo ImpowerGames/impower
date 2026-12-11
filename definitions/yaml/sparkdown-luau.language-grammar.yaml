@@ -698,14 +698,25 @@ variables:
   LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT: (?<={{LUAU_TYPE_END}}{{WS}}*)(?<!{{LUAU_FUNCTION_HEADER}}{{WS}}*)(?={{WS}}*(?:;|{{LUAU_COMMENT_START}}\[=*\[))
   LUAU_FUNCTION_BODY_AT_LINE_BREAK: (?<={{LUAU_TYPE_END}}){{WS}}*(?=\n)
   LUAU_FUNCTION_BODY_AT_LINE_START: ^(?!{{BEAT}}|{{WS}}*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})(?={{WS}}*[\w"'`(\[{&\-@#:;.])
-  # lookaround: LuauMethodDefinition's end stops before an `end` that is the define's, reading the line ahead and leaving it unread for the define; the end's consuming alternative, which takes the method's own `end`, would take it if tried first. `\3` is the indentation of the method's header line and `\4` its first character (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_`); `\1` is the `with` of a method on a define's header line, empty for one that begins its line. At a line start `(?<=\1)` holds only for an empty `\1` and `(?<!\1)` only for a `with`, since the text behind a line start ends in a line break. For a method that begins its line the define's `end` is one written left of its indentation. For a header-line method it is one not deeper than the header line, where the define's own `end` stands: one at the line's start, or one whose indentation is not `\3` followed by more whitespace and begins with the same character as `\3`; its own `end` is any other, so one written deeper with other whitespace (six spaces under a tab) stays its own.
-  LUAU_METHOD_DEFINE_END_AHEAD: ^(?<=\1)(?!\3)(?={{WS}}*end{{LUAU_NAME_END}})|^(?<!\1)(?!\3{{WS}})(?=\4{{WS}}*end{{LUAU_NAME_END}}|end{{LUAU_NAME_END}})
-  # lookaround: a method that begins its line also stops before a code line at its indentation (`\3`), the define's next member, read ahead so that the define reads it; the end's earlier alternatives have already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\1)` holds only for an empty `\1`, as above, so no code line ends a header-line method, whose body may begin at any indentation.
-  LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\1)(?=\3{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\s-]|[-][^-]))
+  # lookaround: LuauMethodDefinition's end stops before an `end` that is the define's, reading the line ahead and leaving it unread for the define; the end's consuming alternative, which takes the method's own `end`, would take it if tried first. `\3` is the indentation of the method's header line and `\4` its first character (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_`); `\1` is the `with` of a method on a define's header line, empty for one that begins its line. At a line start `(?<=\1)` holds only for an empty `\1` and `(?<!\1)` only for a `with`, since the text behind a line start ends in a line break; `(?<=\7)` holds only for an empty `\7`, the `{` of a brace body the method opens right after (`_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_7_`), so neither alternative ends that method, whose define has no `end` and whose body's `}` ends it. For a method that begins its line the define's `end` is one written left of its indentation. For a header-line method it is one not deeper than the header line, where the define's own `end` stands: one at the line's start, or one whose indentation is not `\3` followed by more whitespace and begins with the same character as `\3`; its own `end` is any other, so one written deeper with other whitespace (six spaces under a tab) stays its own.
+  LUAU_METHOD_DEFINE_END_AHEAD: ^(?<=\1)(?<=\7)(?!\3)(?={{WS}}*end{{LUAU_NAME_END}})|^(?<!\1)(?!\3{{WS}})(?=\4{{WS}}*end{{LUAU_NAME_END}}|end{{LUAU_NAME_END}})
+  # lookaround: a method that begins its line also stops before a code line at its indentation (`\3`), the define's next member, read ahead so that the define reads it; the end's earlier alternatives have already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\1)` holds only for an empty `\1`, and `(?<=\7)` only for an empty `\7`, as above, so no code line ends a header-line method or one that opens right after a brace body's `{`, whose body may begin at any indentation.
+  LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\1)(?<=\7)(?=\3{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\s-]|[-][^-]))
   # lookaround: block comments of levels 0 to 8 at the start of a member line, each read to the close of its own level (`LUAU_EXACT_LEVEL_BLOCK_COMMENT`, as LuauBlockComment closes it); an `end` after them (`--[[c]] end`) is excluded because it is the method's own, and LuauMethodDefinition's consuming `end` alternative, which does not read past a comment, cannot take it first.
   LUAU_MEMBER_LINE_LEADING_COMMENTS: (?:{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}+(?!end{{LUAU_NAME_END}}))
   # lookaround: a method's indentation is the whitespace its header line begins with, whatever stands between it and the method's name (block comments, a define's header), so the begin reads it behind the name, with its first character on its own; `(?:\S.*)?` and the lazy `*?` make the third group the line's whole leading whitespace and the fourth its first character in both engines, since JavaScript matches a lookbehind from its right end. The captures are the third and fourth groups of LuauMethodDefinition's begin.
   _LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_: (?<=^(({{WS}}?){{WS}}*?)(?:\S.*)?)
+  # lookaround: a method whose name follows a brace body's `{` on its line
+  # (`define X { f()`) records that `{` in LuauMethodDefinition's seventh
+  # group, read behind the name, and leaves it empty otherwise; the end's
+  # line-start alternatives (`LUAU_METHOD_DEFINE_END_AHEAD`,
+  # `LUAU_METHOD_SAME_INDENT_CODE_LINE`) hold only while it is empty. The
+  # rival is a method on a `with` header's line, whose first group holds the
+  # `with` and whose define's `end` those alternatives must leave unread;
+  # the first group cannot also hold the `{`, since that alternative ends
+  # the method before an `end` at the line's start, which in a brace body is
+  # the method's own.
+  _LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_7_: (?:(?<=([{]){{WS}}*[^\s({]+{{WS}}*)|)
   LUAU_NOT_END_OR_COMMENT_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}})
   LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}}|{{LUAU_SINGLE_COLON}}|[<])
   LUAU_SINGLE_COLON: '[:](?![:])'
@@ -769,7 +780,7 @@ variables:
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_PARENT}}|{{WS}})
   LUAU_DEFINE_MISSING_AS_HEADER: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}})
   # lookaround: a header line that reaches the word `with` before any `{`,
-  # outside its comments, is a `with` header even where the header cannot
+  # outside its comments and strings, is a `with` header even where the header cannot
   # be read up to it (`define hero as true with`,
   # `define X as Y --[[c]] with`), so the define reads its body to `end`
   # and its validation names what stopped the read. The rival is a brace
@@ -781,12 +792,16 @@ variables:
   # at a line comment, so a `with` written in a comment
   # (`define X --[[ starts with a hat ]] {`) leaves a brace header.
   LUAU_DEFINE_WITH_LINE_HEADER: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT}}?{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?={{LUAU_DEFINE_HEADER_LINE_TO_WITH}}))
-  LUAU_DEFINE_HEADER_LINE_TO_WITH: (?:{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_HEADER_LINE_CHAR}})*?{{LUAU_DEFINE_WITH_WORD}}
+  LUAU_DEFINE_HEADER_LINE_TO_WITH: (?:{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_DEFINE_HEADER_LINE_CHAR}})*?{{LUAU_DEFINE_WITH_WORD}}
+  LUAU_DEFINE_HEADER_STRING: (?:{{LUAU_DOUBLE_QUOTED_STRING_ON_LINE}}|{{LUAU_SINGLE_QUOTED_STRING_ON_LINE}}|{{LUAU_BACKTICK_STRING_ON_LINE}})
   # lookaround: a character of a define's header line before its `{`
-  # that does not start a comment; the rival is a `--`, which starts a
-  # block comment that `LUAU_DEFINE_HEADER_LINE_TO_WITH` passes over whole
-  # or a line comment that ends the header's text.
-  LUAU_DEFINE_HEADER_LINE_CHAR: (?:(?!--)[^\r\n{])
+  # that does not start a comment or a string; the rivals are a `--`,
+  # which starts a block comment that `LUAU_DEFINE_HEADER_LINE_TO_WITH`
+  # passes over whole or a line comment that ends the header's text, and a
+  # quote, which starts a string it passes over whole
+  # (`LUAU_DEFINE_HEADER_STRING`), so a `with` or `--` in a string
+  # (`define X as "play with fire" {`, `define X as "--" with`) is text.
+  LUAU_DEFINE_HEADER_LINE_CHAR: (?:(?!--)[^\r\n{"'`])
   # lookaround: `with` as a word of the header line, not the end of a
   # longer name (`notwith`, `config.with`); the rival is `LuauUnreadName`,
   # which reads such a name whole.
@@ -801,24 +816,37 @@ variables:
   # `LuauDefineBody`; the two share their first word, and only what follows
   # on the line tells them apart.
   LUAU_DEFINE_NAMELESS_WITH_HEADER: (?:as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?=(?:{{LUAU_IDENTIFIER}}|{{WS}})*?{{LUAU_DEFINE_HEADER_WITH}}))
-  # lookaround: text a define header cannot read, up to a `{` on its line,
-  # is taken by the define's begin (its thirteenth group) so that `{` still
-  # opens the body right after it (`LuauDefineBody` begins at `\G`) and the
-  # body's members are read and reported. The rival is the `{` read as a
-  # `LuauTable`, whose fields hold no statements. A `--` starts a comment,
-  # which runs past any `{`.
-  LUAU_DEFINE_UNREAD_HEADER_TEXT: (?:(?!--)[^\s{](?:(?!--)[^{\r\n])*)
-  # lookaround: the begin takes unread text that a `{` follows on the line.
-  # The rival is the same text with no `{` after it, which the define's
-  # content reads as `LuauUnreadToken` after the header. Without the
-  # lookahead the begin would also take text after a header it could not
-  # read with no body to open, and that group, once matched, turns the
-  # define's end to the brace form's
-  # (`LUAU_DEFINE_BRACE_GROUPS_10_TO_13_MATCHED`), so a define
-  # whose header stops before `with` would no longer end at its `end`; the
-  # group cannot be tightened to the header's shapes, since it holds
-  # whatever the header could not read.
-  LUAU_DEFINE_UNREAD_HEADER_TAIL: (?:{{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?=[{]))
+  # lookaround: text a define header cannot read, up to a `{` on its line
+  # or the line's end, is taken by the define's begin (its thirteenth group)
+  # so that `{` still opens the body right after it (`LuauDefineBody`
+  # begins at `\G`) and the body's members are read and reported. The
+  # rival is the `{` read as a `LuauTable`, whose fields hold no
+  # statements. A `--` starts a comment, which runs past any `{`, and the
+  # word `with` makes the line a `with` header's, whose body runs to its
+  # `end`, so the text stops before either; a string is passed over whole.
+  LUAU_DEFINE_UNREAD_HEADER_TEXT: (?:{{LUAU_DEFINE_UNREAD_HEADER_START}}{{LUAU_DEFINE_UNREAD_HEADER_PART}}*)
+  LUAU_DEFINE_UNREAD_HEADER_START: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_UNFINISHED_LINE_STRING}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^\s{"'`])
+  LUAU_DEFINE_UNREAD_HEADER_PART: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_UNFINISHED_LINE_STRING}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^{\r\n"'`])
+  # lookaround: unread header text stops before a `--` and before the word
+  # `with`. The rivals are `LuauComment`, which reads a comment past any
+  # `{` on its line, and a `with` header's body, which runs to the define's
+  # `end` and which `LUAU_DEFINE_WITH_LINE_HEADER` and
+  # `LUAU_DEFINE_NAMELESS_WITH_HEADER` leave to the define's content.
+  LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--|{{LUAU_DEFINE_WITH_WORD}})
+  # lookaround: the begin takes unread text that a `{`, a comment or the
+  # line's end follows, and never right after a `with` header's `with` and
+  # the block comments the begin takes after it. The group, once matched,
+  # turns the define's end to the brace form's
+  # (`LUAU_DEFINE_BRACE_GROUPS_10_TO_13_MATCHED`), so a header with no name
+  # it can read (`define as companion`, `define 123`) ends at the next line
+  # as a brace header does, and leaves the lines after it to the rules that
+  # read them. The rival is a `with` header's body on its own line
+  # (`define Lamp with --[[c]] data = { 1, 2 }`), which runs to the
+  # define's `end`, and text the define's content reads as
+  # `LuauUnreadToken` before a comment that runs past the line. The group
+  # cannot be tightened to the header's shapes, since it holds whatever the
+  # header could not read.
+  LUAU_DEFINE_UNREAD_HEADER_TAIL: (?:(?<!{{WS}}with{{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}){{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?=[{]|{{WS}}*(?:--|{{LUAU_LINE_END}})))
   # lookaround: whether LuauDefine's begin left all of its brace groups (the
   # tenth to thirteenth, `\10\11\12\13`) empty, as it does for a `with`
   # header, tested where the line ends: the text there is a line break or
@@ -837,8 +865,18 @@ variables:
   # backreferences of `LUAU_DEFINE_BRACE_GROUPS_10_TO_13_EMPTY` could
   # otherwise match the line's own text by giving characters back.
   LUAU_REST_OF_LINE: (?:[^\r\n]*(?![^\r\n]))
+  # lookaround: the end of a line, before its line break or the end of the
+  # file; the rival is `LuauUnreadToken`, which reads the define's header
+  # text that `LUAU_DEFINE_UNREAD_HEADER_TAIL` stops before when that text
+  # is not the line's last.
+  LUAU_LINE_END: (?![^\r\n])
   LUAU_DEFINE_HEADER_AS_PARENT_NAMED: (?:{{WS}}+as{{LUAU_NAME_END}}{{WS}}*{{LUAU_IDENTIFIER}})
-  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_WITH}})
+  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_DEFINE_PARENT_WITHOUT_AS_NAME}}{{LUAU_DEFINE_HEADER_WITH}})
+  # lookaround: the parent of a header written without its `as` is never
+  # the word `as` itself; the rival is `LUAU_DEFINE_WITH_LINE_HEADER`, which
+  # reads `define X as with` as a header whose `as` has no parent, so its
+  # begin stops before `with` and no method opens on its line.
+  LUAU_DEFINE_PARENT_WITHOUT_AS_NAME: (?:(?!as{{LUAU_NAME_END}}){{LUAU_IDENTIFIER}})
   LUAU_DEFINE_HEADER_AS_PARENT: (?:{{WS}}*as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}}{{LUAU_INHERITANCE_PARENT_GAP}})
   LUAU_INHERITANCE_PARENT_NAME: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_GAP: (?:$|{{WS}}*)
@@ -1402,7 +1440,8 @@ repository:
   # where LuauDefine's begin stopped after the header's `with`
   # (`_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`), or its `(?<=[{])` right
   # after a brace body's `{` (`LuauDefineBody`, the only rule that includes
-  # this one and opens with `{`), leaves a
+  # this one and opens with `{`; the seventh group records that `{`,
+  # `_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_7_`), leaves a
   # `name(` after code on its line (`y = 1; print(1)`) to LuauBlockBody,
   # which reads it as a call statement of the define's body: `LuauDefine`
   # tries its patterns again at every position of its body, so without it a
@@ -1430,7 +1469,7 @@ repository:
   LuauMethodDefinition:
     tag: meta
     name: meta.function.luau
-    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_}}|(?<=[{]))({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
+    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_}}|(?<=[{]))({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(]){{_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_7_}}
     beginCaptures:
       2:
         patterns:

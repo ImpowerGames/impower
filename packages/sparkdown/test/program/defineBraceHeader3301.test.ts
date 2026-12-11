@@ -222,6 +222,50 @@ describe("a brace define's members end where its body does", () => {
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
+  it("a `with` body whose header line ends in a table after a comment keeps its members", () => {
+    const { program, errors } = compiled("define Lamp with --[[c]] data = { 1, 2 }", "  lit = false", "end");
+    expect(errors).toEqual([]);
+    expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ data: [1, 2], lit: false });
+  });
+
+  it.each([
+    ['define hero as true with a = { 1 }\n  name = "Hero"\nend', "`true` cannot be an `as` parent"],
+    ["define as tone with a = { 1 }\n  pitch = 1\nend", "This define has no name"],
+    ['define hero as "--" with\n  name = "Hero"\nend', '`"--"` cannot be an `as` parent'],
+  ])("`%s` reads its body to `end` and reports its header", (text, message) => {
+    const { program, errors } = compiled(...text.split("\n"), "define character.bob {", '  name = "Bob"', "}");
+    expect(errors.map((e) => [e.line, e.message.slice(0, message.length)])).toEqual([[0, message]]);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it.each([
+    'define as companion\n  name = "Hero"',
+    'define as\n{\n  name = "Hero"\n}',
+    'define as.hero\n{\n  name = "Hero"\n}',
+    "define 123\n{\n  x = 1\n}",
+    'define character.hero as "play with fire" {\n  name = "Hero"\n}',
+  ])("`%s` ends as a brace define and leaves the next define its own", (text) => {
+    const { program, errors } = compiled(...text.split("\n"), "define character.bob {", '  name = "Bob"', "}");
+    expect(errors.length).toBeGreaterThan(0);
+    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it("`define as companion` inside a block leaves the block its `end`", () => {
+    const { program } = compileScript(["scene start", "  if true then", "    define as companion", "  end", "  Hi.", "end", ""].join("\n"));
+    const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
+    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
+  });
+
+  it.each([
+    ["at column 0", "define Lamp { toggle()\nself.lit = not self.lit\nend }"],
+    ["indented", "define Lamp { toggle()\n  self.lit = not self.lit\n  end }"],
+  ])("a method right after a brace body's `{` keeps a body line written %s", (_label, text) => {
+    const brace = compiled(...text.split("\n"));
+    const formatted = compiled("define Lamp {", "  toggle()", "    self.lit = not self.lit", "  end", "}");
+    expect(brace.errors).toEqual(formatted.errors);
+    expect(brace.code).toEqual(formatted.code);
+  });
+
   it("a `with` body that begins with a table keeps its fields", () => {
     const { program } = compileScript(["define Lamp with", "  { 1, 2 }", "  lit = false", "end", SCENE].join("\n"));
     expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ lit: false });
@@ -286,6 +330,9 @@ describe("a block's field sources", () => {
     ["a comment", "define synth.lead {\n  -- keep\n  volume = 0.5, pitch = 1\n}\n", "-- keep"],
     ["a method", "define synth.lead {\n  volume = 0.5, pitch = 1\n  play()\n    print(self.volume)\n  end\n}\n", "play()"],
     ["fields with trailing separators", "define synth.lead {\n  -- keep\n  volume = 0.5,\n  pitch = 1,\n}\n", "-- keep"],
+    ["a comment before a separator", "define synth.lead {\n  volume = 0.5 --[[keep]],\n  pitch = 1\n}\n", "--[[keep]]"],
+    ["a comment inside a block field", "define synth.lead {\n  envelope {\n    -- keep\n    attack = 0.1\n  }\n}\n", "-- keep"],
+    ["no separator on a line of its own", "define synth.lead {\n  volume = 0.5\n  ,\n  pitch = 1\n}\n", "define synth.lead {"],
   ])("resetting every field of a body keeps %s", (_label, text, kept) => {
     const registry = new SparkdownDocumentRegistry(["semantics"]);
     registry.set({ textDocument: { uri: MAIN_URI, text, version: 1, languageId: "sparkdown" } });
@@ -299,6 +346,7 @@ describe("a block's field sources", () => {
     expect(out).toContain(kept);
     expect(out).not.toContain("volume =");
     expect(out).not.toContain("pitch =");
+    expect(out).not.toContain("attack =");
     expect(out).not.toMatch(/[{,]\s*,/);
   });
 

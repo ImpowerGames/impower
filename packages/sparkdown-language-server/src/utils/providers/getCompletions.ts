@@ -780,11 +780,7 @@ const defineBlockPathAt = (
       path.unshift(key.name === "LuauDefineParenKey" ? parenKeyText(key, read) : read(key.from, key.to).trim());
       continue;
     }
-    let index = 0;
-    for (let sibling = node.prevSibling; sibling; sibling = sibling.prevSibling) {
-      if (sibling.name === "LuauDefineBlock") index += 1;
-    }
-    path.unshift(String(index));
+    path.unshift("0");
   }
   return path;
 };

@@ -465,7 +465,7 @@ function afterTrailingComments(text: string, from: number, limit: number) {
   }
 }
 
-function removeEntry(text: string, entries: Entry[], index: number, close?: number): Change[] {
+function removeEntry(text: string, entries: Entry[], index: number, close?: number, keepPreviousSeparator = false): Change[] {
   const topLevel = close === undefined;
   const entry = entries[index]!;
   const next = entries[index + 1];
@@ -500,6 +500,7 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
     }
     return [{ from: entry.from, to: entry.to, insert: keptText }, { from: separator, to: separator + 1, insert: "" }];
   }
+  if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   const previous = entries[index - 1];
   if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
@@ -591,26 +592,12 @@ function planInsert(document: SparkdownDocument, body: Body, op: Extract<FieldOp
   return insertItem(document.getText(), { entries: list.entries, open: list.open, close: list.close, list: true }, index, valueText(op.value));
 }
 
-function removeBodyEntry(text: string, entries: Entry[], index: number, close: number): Change[] {
-  const entry = entries[index]!;
-  const next = entries[index + 1];
-  const start = lineStart(text, entry.from);
-  const end = lineEnd(text, entry.to);
-  const startsLine = /^[ \t]*$/.test(text.slice(start, entry.from));
-  const separator = separatorAfter(text, entry.to, next ? next.from : close);
-  const after = separator !== undefined && separator < end ? separator + 1 : entry.to;
-  if (startsLine && /^[ \t]*$/.test(text.slice(after, end))) {
-    return [{ from: start, to: end < text.length ? end + 1 : end, insert: "" }];
-  }
-  return [{ from: entry.from, to: after + text.slice(after).match(/^[ \t]*/)![0].length, insert: "" }];
-}
-
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
     const close = body.close;
     if (close === undefined) return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
-    return body.entries.flatMap((_, index) => removeBodyEntry(text, body.entries, index, close));
+    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index, close, true));
   }
   let entries = body.entries;
   let close: number | undefined = body.close;
