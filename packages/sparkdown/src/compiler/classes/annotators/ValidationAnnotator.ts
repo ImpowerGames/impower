@@ -1890,10 +1890,13 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       } else if (state !== "theme") {
         const takes = selectorStateArguments(state);
         const called = this.read(nodeRef.to, nodeRef.to + 1) === "(";
+        const empty = called && /^\(\s*\)/.test(this.read(nodeRef.to, nodeRef.to + 200));
         const problem =
           takes === "required" && !called
             ? `needs its arguments in parentheses right after it`
-            : takes === "none" && called
+            : takes === "required" && empty
+              ? `needs an argument between its parentheses`
+              : takes === "none" && called
               ? `takes no arguments`
               : undefined;
         if (problem) {
@@ -1902,6 +1905,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
             : undefined;
           const hint = state === "show" && argument
             ? `> Write \`@showing(${argument})\` to apply while \`${argument}\` is on screen, or remove the parentheses after \`@show\``
+            : empty
+            ? `> e.g. \`@${state}(…)\`, with the argument between the parentheses`
             : called
             ? `> Remove the parentheses after \`@${state}\``
             : `> e.g. \`@${state}(…)\`, with no space before \`(\``;
