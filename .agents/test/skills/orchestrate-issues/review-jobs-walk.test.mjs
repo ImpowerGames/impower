@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
 import { readJournals } from "../../../skills/orchestrate-issues/review-checkpoint.mjs";
 import { runHandoff } from "../../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../../repos.mjs";
@@ -21,7 +20,6 @@ function jobs(name, { journal = false, probeFiles = 50 } = {}) {
   const plan = path.join(launch, "plan.json");
   const journalFile = path.join(launch, "journal.jsonl");
   fs.writeFileSync(plan, JSON.stringify({ pr: 1, journal: journalFile, first: "review", steps: { review: { role: "review", round: 1 } } }));
-  fs.writeFileSync(path.join(launch, "plan.coordinator.err.log"), "Error: refused at validation\n");
   if (journal) fs.writeFileSync(journalFile, coordinatorRow + "\n");
   const probe = path.join(reviewer, "probe");
   fs.mkdirSync(path.join(probe, ".git"), { recursive: true });
@@ -65,18 +63,6 @@ const scenario = (name, body) => {
   catch (error) { failures.push(name); console.log(`FAIL ${name}\n${error.stack}`); }
 };
 
-scenario("the dead-launch sweep never enters a reviewer workspace, and its reads do not grow with what reviewers leave there", () => {
-  const counts = [];
-  for (const probeFiles of [10, 400]) {
-    const f = jobs(`sweep-cost-${probeFiles}`, { probeFiles });
-    const { result, calls } = traced(() => run.deadLaunches(f.root, [{ ticket: 1, pr: 1 }], () => []));
-    assert.deepEqual(result.map((d) => d.plan), [f.plan], "the refused launch is still found");
-    assert.deepEqual(calls.filter((c) => inside(c.target, f.reviewer) || inside(c.target, f.toolHome)).map((c) => `${c.name} ${c.target}`), [], "nothing under the reviewer workspace or the tool home is read");
-    counts.push(calls.length);
-  }
-  assert.equal(counts[1], counts[0], `the sweep's fs calls grow with probe files: ${counts.join(" -> ")}`);
-});
-
 scenario("the checkpoint's journal reader never enters a reviewer workspace", () => {
   const f = jobs("journals-cost", { journal: true, probeFiles: 200 });
   const { result, calls } = traced(() => readJournals(f.prDir));
@@ -90,16 +76,13 @@ scenario("a fixture journal nested in a reviewer's scratch directory is not coun
   assert.deepEqual(found.map((j) => [j.file, Boolean(j.plan)]), [[f.journalFile, true]]);
 });
 
-scenario("each file in the job directory is statted at most once by either reader", () => {
+scenario("each file in the job directory is statted at most once by the journal reader", () => {
   const f = jobs("stat-once", { journal: true, probeFiles: 0 });
   fs.writeFileSync(path.join(f.round, "notes.txt"), "not a plan");
-  for (const [label, body] of [["dead-launch sweep", () => run.deadLaunches(f.root, [{ ticket: 1, pr: 1 }], () => [])], ["journal reader", () => readJournals(f.prDir)]]) {
-    const { calls } = traced(body);
-    const stats = new Map();
-    for (const c of calls.filter((c) => ["statSync", "lstatSync"].includes(c.name))) stats.set(fold(c.target), (stats.get(fold(c.target)) ?? 0) + 1);
-    const repeated = [...stats].filter(([, n]) => n > 1);
-    assert.deepEqual(repeated, [], `${label} stats a file more than once`);
-  }
+  const { calls } = traced(() => readJournals(f.prDir));
+  const stats = new Map();
+  for (const c of calls.filter((c) => ["statSync", "lstatSync"].includes(c.name))) stats.set(fold(c.target), (stats.get(fold(c.target)) ?? 0) + 1);
+  assert.deepEqual([...stats].filter(([, n]) => n > 1), [], "the journal reader stats a file more than once");
 });
 
 const removedMidWalk = (label, read) => scenario(`a directory or file removed while ${label} reads it is skipped, never fatal`, () => {
@@ -115,17 +98,7 @@ const removedMidWalk = (label, read) => scenario(`a directory or file removed wh
   });
   return result;
 });
-removedMidWalk("the dead-launch sweep", (f) => run.deadLaunches(f.root, [{ ticket: 1, pr: 1 }], () => []));
 removedMidWalk("the journal reader", (f) => assert.equal(readJournals(f.prDir).length, 1));
-
-scenario("a journal the walk saw empty and its launcher filled before the census is not a dead launch", () => {
-  const f = jobs("journal-filled", { probeFiles: 0 });
-  fs.writeFileSync(f.journalFile, "");
-  const { result } = traced(() => run.deadLaunches(f.root, [{ ticket: 1, pr: 1 }], () => []), (name, target) => {
-    if (name === "readFileSync" && fold(target) === fold(f.plan)) fs.writeFileSync(f.journalFile, coordinatorRow + "\n");
-  });
-  assert.deepEqual(result, []);
-});
 
 const launcherRefusals = async () => {
   const name = "launcher refuses a plan or journal inside a directory the review-job readers skip";

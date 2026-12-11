@@ -8,6 +8,7 @@ import { processIdentity } from "../../../../scripts/reviewer-slots.mjs";
 import { preflight } from "../../../scripts/writer-route-preflight.mjs";
 import { testShell } from "../../../skills/drive-web-editor/redgreen.mjs";
 import * as run from "../../../skills/orchestrate-issues/issue-run.mjs";
+import { watchFingerprint, watchVerdict } from "../../../skills/orchestrate-issues/watch.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/orchestrate-issues", import.meta.url));
 const script = path.join(here, "issue-run.mjs");
@@ -43,7 +44,7 @@ try {
   const ticket = (number, more = {}) => ({ number, title: `ticket ${number}`, state: "open", parent: 300, container: false, effort: "Medium", delivered: false, blockers: [], prs: [], worktrees: [], ...more });
   const snapshotOf = (tickets, issue = 300) => ({ repository: "acme/widgets", issue: { number: issue, state: "open" }, originMain: "abc", tickets });
   const available = (route, model, numbers) => ({ route, model, verdicts: numbers.map((n) => ({ ticket: n, effort: "medium", verdict: "available" })) });
-  const planOf = (f, snap, more = {}) => run.planDispatch({ record: run.readRecord(f.file), snapshot: snap, freeBytes: 100 * GB, defaults, census: () => [], env: {}, ...more });
+  const planOf = (f, snap, more = {}) => run.planDispatch({ record: run.readRecord(f.file), snapshot: snap, freeBytes: 100 * GB, defaults, env: {}, ...more });
   const entryOf = (plan, n) => plan.tickets.find((t) => t.number === n);
   const standIn = write("stand-in-writer.mjs", [
     'import fs from "node:fs";',
@@ -78,7 +79,7 @@ try {
   const takeOver = (w) => {
     const file = path.join(w.f.artifacts, "takeover.json");
     run.initRecord({ record: file, checkout: w.f.dir, repository: "acme/widgets", issue: 300, coordinator: NEXT, harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #300.", takeover: true, observations: { sessions: { [COORDINATOR]: { state: "archived" } } } }, { defaults, freeBytes: 40 * GB, totalMemory: 64 * GB });
-    return { file, change: (fn) => run.updateRecord(file, { expectRevision: run.readRecord(file).revision, coordinator: NEXT }, fn).output, plan: (n, now) => entryOf(run.planDispatch({ record: run.readRecord(file), snapshot: w.snap, preflights: w.pre, freeBytes: 100 * GB, defaults, census: () => [], ...(now && { now }) }), n) };
+    return { file, change: (fn) => run.updateRecord(file, { expectRevision: run.readRecord(file).revision, coordinator: NEXT }, fn).output, plan: (n, now) => entryOf(run.planDispatch({ record: run.readRecord(file), snapshot: w.snap, preflights: w.pre, freeBytes: 100 * GB, defaults, ...(now && { now }) }), n) };
   };
 
   scenario("claude-cli is the only Claude dispatch route; retired routes are refused with their reasons", () => {
@@ -141,7 +142,7 @@ try {
     assert.equal(again("another-title").record.title, "ORCH #300: later title", "the parent issue keeps the title it was given");
   });
 
-  scenario("every route's brief carries the recorded coordinator id, its report mechanism or fallback, the verbatim self-check and the dead-launch rule", () => {
+  scenario("every route's brief carries the recorded coordinator id, its report mechanism or fallback, the verbatim self-check and the launcher-exit rule", () => {
     for (const [harness, coordinator] of [["claude", COORDINATOR], ["codex", CODEX_THREAD]]) {
       for (const [vendor, routes] of Object.entries(defaults.routes)) {
         for (const route of routes) {
@@ -156,7 +157,7 @@ try {
           assert.ok(text.includes(`coordinator session ${coordinator}`), `${label}: the brief names the recorded coordinator`);
           assert.ok(text.includes(route.selfCheck), `${label}: the verbatim self-check`);
           assert.match(text, /If any of them differs, stop and report the mismatch as a blocker/, label);
-          assert.match(text, /read the launcher's exit and its .*\.coordinator\.err\.log at once/, `${label}: the dead-launch rule`);
+          assert.match(text, /read the launcher's exit and its .*\.coordinator\.err\.log at once/, `${label}: the launcher-exit rule`);
           if (how.mechanism) {
             if (harness === "claude") {
               assert.ok(text.includes(rec.title), `${label}: the brief gives the ListAgents title`);
@@ -375,22 +376,15 @@ try {
     assert.equal(entryOf(planOf(w.f, w.snap, { preflights: w.pre }), 375).action, "collect-report", "the resumed turn's end is read in its turn");
   });
 
-  scenario("the sweep reads every held writer and checks every open PR, whatever the ticket's action", () => {
+  scenario("the sweep reads every held writer, whatever the ticket's action", () => {
     const w = cliWriter("cli-closed", 376);
     const { owner, out } = w.launch();
     w.end(owner);
     const closed = snapshotOf([ticket(376, { state: "closed", delivered: true }), ticket(377, { prs: [{ number: 977, state: "OPEN", isDraft: true, branch: "fix/377-thing", head: "h", rounds: 2 }] })]);
-    const jobs = path.join(tmp, "cli-closed.review-jobs");
-    const dir = path.join(jobs, "pr-977", "round-3");
-    fs.mkdirSync(dir, { recursive: true });
-    const plan = path.join(dir, "plan.json");
-    fs.writeFileSync(plan, JSON.stringify({ worktree: w.f.dir, pr: 977, journal: path.join(dir, "journal.jsonl"), steps: { review: {} }, first: "review" }));
-    fs.writeFileSync(path.join(dir, "plan.coordinator.err.log"), "Error: Supply reviewedHead from the journal\n");
-    const p = planOf(w.f, closed, { preflights: w.pre, reviewJobs: jobs });
+    const p = planOf(w.f, closed, { preflights: w.pre });
     assert.equal(entryOf(p, 376).action, "release", "a held writer on a closed ticket is read and released, not left holding a place");
     assert.deepEqual(p.sweep.read, [{ ticket: 376, from: out }]);
     assert.equal(entryOf(p, 377).action, "adopt-pr");
-    assert.deepEqual(p.sweep.deadLaunches.map((d) => [d.ticket, d.pr, d.plan]), [[377, 977, plan]], "a PR whose writer the record does not hold is checked too");
   });
 
   scenario("a launch whose outcome was lost and whose writer then ended keeps that writer, so its request is answered by resume", () => {
@@ -459,30 +453,6 @@ try {
     assert.equal(entry.action, "reconcile-pending", "a closed ticket's writer is not released while its resume may run");
     assert.match(entry.reason, /resume .* has no recorded outcome; run reconcile/);
     assert.throws(() => w.f.change((r) => run.release(r, { ticket: 382, observations: {} })), /no recorded outcome.*settle it with reconcile before release/);
-  });
-
-  scenario("the dead-launch sweep recognizes a launcher plan by its content, whatever its file name", () => {
-    const f = fresh("dead-launch-named");
-    const dir = path.join(tmp, "dead-launch-named.review-jobs", "pr-983", "round-1");
-    fs.mkdirSync(dir, { recursive: true });
-    const plan = path.join(dir, "review.plan");
-    fs.writeFileSync(plan, JSON.stringify({ worktree: f.dir, pr: 983, journal: path.join(dir, "journal.jsonl"), steps: { review: {} }, first: "review" }));
-    fs.writeFileSync(path.join(dir, "review.coordinator.err.log"), "Error: the review step's prompt is missing\n");
-    fs.writeFileSync(path.join(dir, "notes.txt"), "not a plan");
-    assert.deepEqual(run.deadLaunches(path.join(tmp, "dead-launch-named.review-jobs"), [{ ticket: 383, pr: 983 }], () => []).map((d) => [d.plan, d.error]), [[plan, "Error: the review step's prompt is missing"]]);
-  });
-
-  scenario("the dead-launch sweep finds the launcher's logs in the journal's launch-state directory too", () => {
-    const f = fresh("dead-launch-state-dir");
-    const round = path.join(tmp, "dead-launch-state-dir.review-jobs", "pr-984", "round-1");
-    const state = path.join(round, "launch-a-1");
-    fs.mkdirSync(state, { recursive: true });
-    const plan = path.join(round, "review.plan");
-    fs.writeFileSync(plan, JSON.stringify({ worktree: f.dir, pr: 984, journal: path.join(state, "journal.jsonl"), steps: { review: {} }, first: "review" }));
-    fs.writeFileSync(path.join(state, "review.coordinator.out.log"), "");
-    fs.writeFileSync(path.join(state, "review.coordinator.err.log"), "Supply reviewedHead from the journal\n");
-    const dead = run.deadLaunches(path.join(tmp, "dead-launch-state-dir.review-jobs"), [{ ticket: 384, pr: 984 }], () => []);
-    assert.deepEqual(dead.map((d) => [d.plan, d.errLog, d.error]), [[plan, path.join(state, "review.coordinator.err.log"), "Supply reviewedHead from the journal"]]);
   });
 
   scenario("a start with no recorded outcome is settled before its closed ticket counts as done", () => {
@@ -601,28 +571,19 @@ try {
     assert.throws(() => run.scheduleCommand("C:/it's here/run.json"), /single quote/);
   });
 
-  scenario("the wake sweep flags a reviewer plan with no journal and no live process, with its error log", () => {
-    const f = fresh("dead-launch");
-    const jobs = path.join(tmp, "dead-launch.review-jobs");
-    const round = (n) => { const dir = path.join(jobs, "pr-951", `round-${n}`); fs.mkdirSync(dir, { recursive: true }); return dir; };
-    const planIn = (dir, name) => { const file = path.join(dir, `${name}.json`); fs.writeFileSync(file, JSON.stringify({ worktree: f.dir, pr: 951, journal: path.join(dir, `${name}.journal.jsonl`), steps: { review: {} }, first: "review" })); return file; };
-    const refusedPlan = planIn(round(5), "plan");
-    fs.writeFileSync(path.join(round(5), "plan.coordinator.err.log"), "Error: Supply completedRoundReviews from the journal as a positive integer\n");
-    const journaled = planIn(round(4), "plan");
-    fs.writeFileSync(path.join(round(4), "plan.journal.jsonl"), `${JSON.stringify({ event: "coordinator", processIdentity: { pid: 1, start: "1" } })}\n`);
-    const live = planIn(round(6), "plan");
-    fs.writeFileSync(path.join(round(6), "plan.coordinator.err.log"), "");
-    const authored = planIn(round(7), "plan");
+  scenario("a refused reviewer launch left in an open PR's review jobs adds nothing to the sweep and keeps the watch quiet", () => {
+    const f = fresh("refused-launch");
+    const jobs = `${f.dir}.review-jobs`;
+    const dir = path.join(jobs, "pr-951", "round-5", "launch-gemini-1");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "plan.json"), JSON.stringify({ worktree: f.dir, pr: 951, journal: path.join(dir, "journal.jsonl"), steps: { review: {} }, first: "review" }));
+    fs.writeFileSync(path.join(dir, "plan.coordinator.err.log"), "Error: spawnSync agy ETIMEDOUT\n");
     const session = "local_9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a";
     const snap = snapshotOf([ticket(351, { prs: [{ number: 951, state: "OPEN", isDraft: true, branch: "fix/351-thing", head: "h", rounds: 4 }] })]);
-    f.change((r) => run.adopt(r, { plan: write("dead-plan.json", planOf(f, snap)), ticket: 351, handleKind: "session", handle: session, route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: path.join(f.dir, "wt-351") }));
-    const census = () => [{ pid: 77, ppid: 1, cmd: `node .agents/scripts/agent-handoff.mjs ${live}` }];
-    const p = planOf(f, snap, { reviewJobs: jobs, census, observations: { sessions: { [session]: { state: "idle" } } } });
-    assert.deepEqual(p.sweep.deadLaunches.map((d) => d.plan), [refusedPlan], "only the launched plan with no journal and no live process is dead");
-    assert.match(p.sweep.deadLaunches[0].error, /Supply completedRoundReviews/);
-    assert.equal(p.sweep.deadLaunches[0].ticket, 351);
-    assert.ok(!p.sweep.deadLaunches.some((d) => [journaled, live, authored].includes(d.plan)));
-    assert.deepEqual(run.deadLaunches(jobs, [{ ticket: 351, pr: 951 }], () => null), [], "a failed census proves no launch dead");
+    f.change((r) => run.adopt(r, { plan: write("refused-plan.json", planOf(f, snap)), ticket: 351, handleKind: "session", handle: session, route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: path.join(f.dir, "wt-351") }));
+    const p = planOf(f, snap, { observations: { sessions: { [session]: { state: "idle" } } } });
+    assert.deepEqual(Object.keys(p.sweep).sort(), ["notRead", "read"], "the sweep lists transcripts only");
+    assert.deepEqual(watchVerdict({ plan: p, baseline: watchFingerprint(p), now: new Date() }).reasons.filter((r) => /launch/.test(r)), [], "the watch never escalates on a reviewer launch");
   });
 
   scenario("the check-in job is scheduled at 30 minutes, recorded with the command that recreates it, and expires after seven days", () => {
@@ -664,7 +625,7 @@ try {
     const carried = run.readRecord(takeoverFile);
     assert.deepEqual([carried.checkIn.job, carried.checkIn.state, carried.title], [null, "recreate on this coordinator's runner", "ORCH #1775: resumable feature orchestration"]);
     assert.equal(carried.checkIn.command, `node .agents/skills/orchestrate-issues/issue-run.mjs schedule --record '${takeoverFile}'`);
-    assert.equal(run.planDispatch({ record: carried, snapshot: snap, freeBytes: 100 * GB, defaults, census: () => [], env: {} }).checkIn.state, "recreate");
+    assert.equal(run.planDispatch({ record: carried, snapshot: snap, freeBytes: 100 * GB, defaults, env: {} }).checkIn.state, "recreate");
     const printed = run.main(["schedule", "--record", takeoverFile], { defaults });
     const scheduled = [];
     const scheduler = ({ cron, prompt, recurring }) => { if (cron.split(" ").length !== 5 || recurring !== true || !prompt.includes(takeoverFile)) throw new Error("not a working job"); scheduled.push(cron); return "cron-2"; };
@@ -766,7 +727,7 @@ try {
   });
 
   if (failed.length) throw new Error(`${failed.length} scenario${failed.length === 1 ? "" : "s"} failed: ${failed.join("; ")}`);
-  console.log("PASS: CLI-only Claude dispatch, coordinator id and mode, per-route briefs with report mechanisms, acknowledgement and delivery settlement, idle-only transcript sweep, dead reviewer launches, periodic check-in and its takeover, opening an idle writer, and tool-free skill text");
+  console.log("PASS: CLI-only Claude dispatch, coordinator id and mode, per-route briefs with report mechanisms, acknowledgement and delivery settlement, idle-only transcript sweep, a refused reviewer launch ignored, periodic check-in and its takeover, opening an idle writer, and tool-free skill text");
 } finally {
   for (const { stop } of started) fs.writeFileSync(stop, "");
   for (const { pid } of started) { try { waitFor(() => !processIdentity(pid), `stand-in ${pid} to exit`, 15000); } catch (error) { console.error(error.message); } }
