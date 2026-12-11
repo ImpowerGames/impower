@@ -215,6 +215,25 @@ Text that takes no time to type, such as a line at `<speed=0>` or under a typewr
 
 Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once.
 
+### Custom properties
+
+A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a `style` block, `__accent = red` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
+
+```sparkdown
+style card {
+  __accent = red
+  border-color = var(__accent)
+}
+
+layout main {
+  column.card #__gutter=20px {
+    text "Score" #padding="var(__gutter, 8px)"
+  }
+}
+```
+
+Each theme entry is a custom property too, named `__theme_` followed by its kind and its name: the colour `sky_40` is `__theme_color_sky_40`. `var(__theme_color_sky_40)` reads it, and `#__theme_color_sky_40="#ff0000"` on an element replaces it for that element and the elements inside it.
+
 ---
 
 ### How to read these tables

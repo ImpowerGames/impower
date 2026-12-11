@@ -63,13 +63,13 @@ describe("busy spinner", () => {
 
   test("an explicit theme variable is passed through untouched", async () => {
     expect(
-      await inlineSpinnerColor('#spinner-color="var(--theme-color-sky_60)"'),
-    ).toBe("var(--theme-color-sky_60)");
+      await inlineSpinnerColor('#spinner-color="var(--theme-color-sky-60)"'),
+    ).toBe("var(--theme-color-sky-60)");
   });
 
   test("a bare theme token resolves, like every other colour prop", async () => {
     expect(await inlineSpinnerColor("#spinner-color=sky_60")).toBe(
-      "var(--theme-color-sky_60)",
+      "var(--theme-color-sky-60)",
     );
   });
 });
