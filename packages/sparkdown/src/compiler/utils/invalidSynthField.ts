@@ -5,6 +5,21 @@ const listItems: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
 
 const optionalItemFields = new Set(["arpeggio.steps"]);
 
+const closedTables = new Set(["arpeggio"]);
+
+function unknownField(
+  table: Readonly<Record<string, unknown>>,
+  known: object,
+  field: string,
+  noun: string,
+): string | undefined {
+  const names = Object.keys(known).filter((key) => !key.startsWith("$"));
+  const unknown = Object.keys(table).find((key) => !key.startsWith("$") && !names.includes(key));
+  return unknown === undefined
+    ? undefined
+    : field + "." + unknown + " is not a field of this " + noun + "; use " + names.join(", ") + ".";
+}
+
 export function invalidSynthField(
   value: unknown,
   expected: unknown,
@@ -37,7 +52,7 @@ export function invalidSynthField(
       const error = invalidSynthField(table[key], item, choices, field ? field + "." + key : key);
       if (error) return error;
     }
-    return undefined;
+    return closedTables.has(field) ? unknownField(table, expected, field, "table") : undefined;
   }
   if (typeof expected === "number" && !Number.isFinite(value)) return field + " expects a finite number.";
   if (typeof value !== typeof expected) return field + " expects a " + typeof expected + ".";
@@ -60,10 +75,11 @@ function invalidOptionalRecord(
   field: string,
 ): string | undefined {
   if (value == null || typeof value !== "object" || Array.isArray(value)) return field + " expects a table.";
-  for (const [key, item] of Object.entries(value)) {
-    if (!(key in example)) {
-      return field + "." + key + " is not a field of this record; use " + Object.keys(example).join(", ") + ".";
-    }
+  const record = value as Record<string, unknown>;
+  const unknown = unknownField(record, example, field, "record");
+  if (unknown) return unknown;
+  for (const [key, item] of Object.entries(record)) {
+    if (key.startsWith("$")) continue;
     const error = invalidSynthField(item, example[key], choices, field + "." + key);
     if (error) return error;
   }

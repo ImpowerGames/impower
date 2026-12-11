@@ -883,6 +883,7 @@ end` }],
       ['arpeggio = { on = true, steps = { "oops" } }', "arpeggio.steps[1] expects a table."],
       ['arpeggio = { on = true, steps = { { tone = "oops" } } }', "arpeggio.steps[1].tone expects a finite number."],
       ['arpeggio = { on = true, steps = { { tones = 4 } } }', "arpeggio.steps[1].tones is not a field of this record; use tone, level, phase, shape."],
+      ["arpeggio = { on = true, tones = { 0, 4, 7 } }", "arpeggio.tones is not a field of this table; use on, rate, rate_ramp, max_octaves, max_notes, glide, direction, steps."],
       ['pitch = { frequency = "oops" }', "pitch.frequency expects a finite number."],
       ['envelope = { release = "oops" }', "envelope.release expects a finite number."],
     ].entries()) {

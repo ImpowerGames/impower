@@ -104,6 +104,22 @@ end
     expect(messages("{ { tones = 4 } }")).toContain("arpeggio.steps[1].tones is not a field of this record; use tone, level, phase, shape.");
   });
 
+  test.each(["tones = { 0, 4, 7 }", "levels = { 1, 0.5 }", "phases = { 0 }", 'shapes = { "sine" }'])(
+    "an arpeggio written with %s, which is not an arpeggio field, is reported at the define",
+    (field) => {
+      const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
+      const name = field.slice(0, field.indexOf(" "));
+      expect(problems(compile(`define chime as synth with
+  arpeggio = { on = true, ${field} }
+end
+`, schema))).toContainEqual({
+        message: `arpeggio.${name} is not a field of this table; use on, rate, rate_ramp, max_octaves, max_notes, glide, direction, steps.`,
+        severity: 1,
+        line: 4,
+      });
+    },
+  );
+
   test("a synth inheriting an invalid field is not reported again at the child", () => {
     const program = compile(`define coin as synth with
   envelope = { attack = "slow" }

@@ -78,7 +78,7 @@ end
 
 A step that sets only `level` plays at the synth's pitch, so a list of level-only steps writes a volume rhythm on one note, as the built-in `typewriter` does. `{}` in the list is one plain step, and `steps = {}` is an arpeggio with no steps, which plays the plain note. `rate`, `rate_ramp`, `direction`, `glide`, `max_notes` and `max_octaves` belong to the whole arpeggio. The number of steps is one cycle: `direction` walks the list in that order and `max_octaves` raises or lowers each further cycle by an octave. A synth that sets `arpeggio` without `steps`, for example to change only `rate`, plays its parent's steps.
 
-`arpeggio` has no `tones`, `levels`, `phases` or `shapes` lists. Write each position of those lists as one step: `tones = { 0, 4, 7 }` is `steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } }`, and `tones = { 0 }, levels = { 1, 0.5 }` is `steps = { { level = 1 }, { level = 0.5 } }`. A step field the synth does not know, such as `tones` inside a step, is reported on the define.
+`arpeggio` has no `tones`, `levels`, `phases` or `shapes` lists. Write each position of those lists as one step: `tones = { 0, 4, 7 }` is `steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } }`, and `tones = { 0 }, levels = { 1, 0.5 }` is `steps = { { level = 1 }, { level = 0.5 } }`. A field the arpeggio or one of its steps does not have, such as `tones`, is reported on the define, with the fields it does have.
 
 ### Rolling a new sound
 
