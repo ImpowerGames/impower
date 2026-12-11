@@ -1,6 +1,6 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"start","ok":true}
 {"op":"standing","status":"ready","untouched":false,"at":"main.sd:1:1","previous":null,"restsAfter":null,"callDepth":1}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Hello nil.\n","styledText":"Hello nil.\n","tags":[],"display":[{"target":"action","text":"Hello nil."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Hello "},{"kind":"value","text":"nil"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hello "},{"kind":"value","text":"nil"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"standing","status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1}
 {"op":"toSave","ok":true}
