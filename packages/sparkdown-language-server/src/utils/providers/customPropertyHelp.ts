@@ -1,0 +1,280 @@
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { type Tree } from "@lezer/common";
+import {
+  CompletionItemKind,
+  MarkupKind,
+  type CompletionItem,
+  type Hover,
+  type Position,
+  type Range,
+} from "vscode-languageserver";
+import { getCssPropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyName";
+
+const CUSTOM_PROPERTIES_GUIDE =
+  "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/StyleProps.md#custom-properties";
+
+const PREFIX = "__";
+
+const AUTHORED_NAME = /^[\p{L}\p{N}_]+$/u;
+
+const NAME_CHARS = /^[\p{L}\p{N}_]*/u;
+
+const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_]*)$/u;
+
+const KEY_BEFORE = /^\s*(_[\p{L}\p{N}_]*)$/u;
+
+const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_]*)?$/u;
+
+const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_]*)/gu;
+
+const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
+
+const VALUE_HOSTS = new Set(["LuauStyle", "LuauTheme", "LuauAnimation", "LuauSparklePropAttribute"]);
+
+const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
+
+const ENGINE_THEME_KINDS: { kind: string; contexts: string[]; value: (entry: any) => unknown }[] = [
+  { kind: "color", contexts: ["color"], value: (entry) => entry?.value },
+  { kind: "font", contexts: ["font"], value: (entry) => entry?.font_family },
+  { kind: "image", contexts: ["image", "layered_image"], value: (entry) => entry?.src },
+  { kind: "ease", contexts: ["ease"], value: () => undefined },
+  { kind: "animation", contexts: ["animation"], value: () => undefined },
+];
+
+export interface ThemeEntry {
+  kind: string;
+  name: string;
+  value?: string;
+  theme?: string;
+}
+
+export interface CustomPropertyNames {
+  theme: Map<string, ThemeEntry>;
+  project: Map<string, Set<string>>;
+}
+
+const authored = (name: string) => name.replaceAll("-", "_");
+
+const themeName = (kind: string, name: string) => `${PREFIX}theme_${authored(kind)}${name ? `_${authored(name)}` : ""}`;
+
+const isAuthorable = (name: string) => AUTHORED_NAME.test(authored(name));
+
+const addThemeStructEntries = (
+  theme: Map<string, ThemeEntry>,
+  themeStructName: string,
+  table: Record<string, unknown>,
+  path: string[],
+) => {
+  for (const [key, value] of Object.entries(table)) {
+    if (key.startsWith("$") || !isAuthorable(key)) {
+      continue;
+    }
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      addThemeStructEntries(theme, themeStructName, value as Record<string, unknown>, [...path, key]);
+      continue;
+    }
+    const [kind, ...names] = [...path, key];
+    const label = themeName(kind!, names.join("_"));
+    if (!theme.has(label)) {
+      theme.set(label, { kind: kind!, name: names.join("_"), value: String(value), theme: themeStructName });
+    }
+  }
+};
+
+const addDeclared = (project: Map<string, Set<string>>, name: string, where: string) => {
+  if (!name.startsWith(PREFIX) || name.length <= PREFIX.length || !AUTHORED_NAME.test(name)) {
+    return;
+  }
+  const places = project.get(name) ?? new Set<string>();
+  places.add(where);
+  project.set(name, places);
+};
+
+const addStyleKeys = (project: Map<string, Set<string>>, table: unknown, where: string) => {
+  if (!table || typeof table !== "object") {
+    return;
+  }
+  for (const [key, value] of Object.entries(table)) {
+    addDeclared(project, key, where);
+    addStyleKeys(project, value, where);
+  }
+};
+
+const addElementProps = (project: Map<string, Set<string>>, node: unknown, where: string) => {
+  if (!node || typeof node !== "object") {
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      addElementProps(project, child, where);
+    }
+    return;
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "props" && value && typeof value === "object") {
+      for (const name of Object.keys(value)) {
+        addDeclared(project, name, where);
+      }
+    } else {
+      addElementProps(project, value, where);
+    }
+  }
+};
+
+export const getCustomPropertyNames = (program: SparkProgram | undefined): CustomPropertyNames => {
+  const theme = new Map<string, ThemeEntry>();
+  const project = new Map<string, Set<string>>();
+  const context = program?.context as Record<string, Record<string, any>> | undefined;
+  for (const { kind, contexts, value } of ENGINE_THEME_KINDS) {
+    for (const type of contexts) {
+      for (const [name, entry] of Object.entries(context?.[type] ?? {})) {
+        const label = themeName(kind, name);
+        if (name.startsWith("$") || !isAuthorable(name) || theme.has(label)) {
+          continue;
+        }
+        const written = value(entry);
+        theme.set(label, { kind, name: authored(name), ...(typeof written === "string" && written ? { value: written } : {}) });
+      }
+    }
+  }
+  for (const [name, struct] of Object.entries(context?.["theme"] ?? {})) {
+    if (!name.startsWith("$") && struct && typeof struct === "object") {
+      addThemeStructEntries(theme, name, struct, []);
+    }
+  }
+  for (const [name, style] of Object.entries(context?.["style"] ?? {})) {
+    if (!name.startsWith("$")) {
+      addStyleKeys(project, style, `style \`${name}\``);
+    }
+  }
+  const sparkle = program?.sparkle;
+  for (const [kind, bodies] of [
+    ["layout", sparkle?.layouts],
+    ["screen", sparkle?.screens],
+    ["component", sparkle?.components],
+  ] as const) {
+    for (const [name, body] of Object.entries(bodies ?? {})) {
+      addElementProps(project, body, `${kind} \`${name}\``);
+    }
+  }
+  for (const label of theme.keys()) {
+    project.delete(label);
+  }
+  return { theme, project };
+};
+
+type Typing = { typed: string; start: number };
+
+export const customPropertyTypingAt = (
+  leftStack: { name: string }[],
+  lineBeforeCursor: string,
+  cursor: number,
+): Typing | undefined => {
+  const at = (typed: string) => ({ typed, start: cursor - typed.length });
+  const inValue = leftStack.some((node) => VALUE_CONTEXT.test(node.name));
+  const variable = VAR_BEFORE.exec(lineBeforeCursor);
+  if (variable && leftStack.some((node) => VALUE_HOSTS.has(node.name)) && !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
+    return at(variable[1] ?? "");
+  }
+  const prop = PROP_BEFORE.exec(lineBeforeCursor);
+  if (prop && leftStack.some((node) => SPARKLE_BODIES.has(node.name)) && !inValue) {
+    return at(prop[1]!);
+  }
+  const key = KEY_BEFORE.exec(lineBeforeCursor);
+  if (key && leftStack.some((node) => node.name === "LuauStyle")) {
+    return at(key[1]!);
+  }
+  return undefined;
+};
+
+const themeDocumentation = (label: string, entry: ThemeEntry) =>
+  [
+    `**theme ${entry.kind}** \`${entry.name || entry.kind}\`${entry.value != null ? `: \`${entry.value}\`` : ""}`,
+    `\`${label}\` is the theme's ${entry.kind} ${entry.name ? `\`${entry.name}\`` : "entry"}${entry.theme ? ` in theme \`${entry.theme}\`` : ""}, the CSS variable \`${getCssPropertyName(label)}\`. Read it with \`var(${label})\`; setting it on an element replaces it for that element and the elements inside it.`,
+    `[Custom properties](${CUSTOM_PROPERTIES_GUIDE})`,
+  ].join("\n\n");
+
+const projectDocumentation = (label: string, places: Set<string> | undefined) =>
+  [
+    `**custom property** \`${label}\``,
+    `\`${label}\` is the CSS variable \`${getCssPropertyName(label)}\`.${places?.size ? ` Set in ${[...places].join(", ")}.` : ""} Read it with \`var(${label})\`.`,
+    `[Custom properties](${CUSTOM_PROPERTIES_GUIDE})`,
+  ].join("\n\n");
+
+export const getCustomPropertyCompletions = (
+  program: SparkProgram | undefined,
+  typing: Typing,
+  lineAfterCursor: string,
+  range: (from: number, to: number) => Range,
+): CompletionItem[] => {
+  const { theme, project } = getCustomPropertyNames(program);
+  const rest = NAME_CHARS.exec(lineAfterCursor)![0];
+  const edit = range(typing.start, typing.start + typing.typed.length + rest.length);
+  const item = (label: string, description: string, value: string, sortText: string): CompletionItem => ({
+    label,
+    kind: CompletionItemKind.Variable,
+    labelDetails: { description },
+    documentation: { kind: MarkupKind.Markdown, value },
+    textEdit: { newText: label, range: edit },
+    filterText: label,
+    sortText,
+  });
+  const items: CompletionItem[] = [];
+  for (const [label, places] of [...project].sort(([a], [b]) => a.localeCompare(b))) {
+    if (label.startsWith(typing.typed)) {
+      items.push(item(label, "custom property", projectDocumentation(label, places), `0${label}`));
+    }
+  }
+  for (const [label, entry] of [...theme].sort(([a], [b]) => a.localeCompare(b))) {
+    if (label.startsWith(typing.typed)) {
+      items.push(item(label, `theme ${entry.kind}`, themeDocumentation(label, entry), `1${label}`));
+    }
+  }
+  return items;
+};
+
+const NAME_NODES = new Set(["StyleAttributeName", "DeclarationScalarPropertyKey"]);
+
+export const getCustomPropertyHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  program: SparkProgram | undefined,
+): Hover | null => {
+  const offset = document.offsetAt(position);
+  const stack = getStack<SparkdownNodeName>(tree, offset, 1);
+  let span: { from: number; to: number } | undefined;
+  const nameNode = stack.find((node) => NAME_NODES.has(node.name));
+  if (nameNode && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
+    span = { from: nameNode.from, to: nameNode.to };
+  } else if (stack.some((node) => VALUE_HOSTS.has(node.name))) {
+    const lineStart = document.offsetAt({ line: position.line, character: 0 });
+    const line = document.getLineText(position.line);
+    for (const match of line.matchAll(VAR_NAMES)) {
+      const from = lineStart + match.index! + match[0].length - match[1]!.length;
+      const to = from + match[1]!.length;
+      if (offset >= from && offset <= to) {
+        span = { from, to };
+      }
+    }
+  }
+  if (!span) {
+    return null;
+  }
+  const label = document.read(span.from, span.to);
+  if (label.length <= PREFIX.length) {
+    return null;
+  }
+  const { theme, project } = getCustomPropertyNames(program);
+  const entry = theme.get(label);
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: entry ? themeDocumentation(label, entry) : projectDocumentation(label, project.get(label)),
+    },
+    range: document.range(span.from, span.to),
+  };
+};
