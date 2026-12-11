@@ -99,6 +99,10 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
     expect(() => checkedRecord({ op: "threads", threads: [{ id: 2, current: true }] }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "snapshotDigest", digest: "8f3a:91" }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "takeChanges", globals: [], tables: [7], otherTables: 0 }, "record")).toThrow(/is not an expected record/);
+    checkedRecord({ op: "decisionCursors", taken: 1, conditions: [], choices: [{ site: "start", taken: 1 }] }, "record");
+    expect(() => checkedRecord({ op: "decisionCursors", taken: 1, conditions: [{ site: "start", taken: 1 }], choices: [] }, "record")).toThrow(
+      /is not an expected record/,
+    );
   });
 });
 
@@ -110,6 +114,39 @@ describe("reading a case with debug, search and reactive steps", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, verdict, pause], [CREATED, { op: "extendDecisions" }, DECISION]))).toThrow(
       "Step 2 of debugger/a-case names main.sd:2:3 in a verdict, and no earlier record gave that position to a decision site, a menu's site or a choice.",
     );
+  });
+
+  test("refuses a verdict at a position only a record before a setProgram step gave", () => {
+    const verdict = { op: "extendDecisions", verdicts: [{ kind: "condition", site: "main.sd:2:3", value: true }] };
+    const pause = { op: "run", options: { decisions: "pause" } };
+    const set = { op: "setProgram", ok: true, declarations: "carried", diagnostics: [] };
+    const files = (steps: object[], records: object[]): Files => new Map([...filesOf(steps, records), ["edits/more/main.sd", "scene start\nend\n"]]);
+    const edit = { op: "setProgram", edit: "more" };
+    expect(parseCase(REF, files([{ op: "createVm" }, edit, pause, verdict], [CREATED, set, DECISION, { op: "extendDecisions" }])).steps).toHaveLength(4);
+    expect(() => parseCase(REF, files([{ op: "createVm" }, pause, edit, verdict], [CREATED, DECISION, set, { op: "extendDecisions" }]))).toThrow(
+      "Step 4 of debugger/a-case names main.sd:2:3 in a verdict, and no earlier record gave that position to a decision site, a menu's site or a choice.",
+    );
+  });
+
+  test("refuses a set of reads or a list of cursors out of order or listing a name twice", () => {
+    const changes = (globals: string[]): [object[], object[]] => [
+      [{ op: "createVm" }, { op: "takeChanges", as: "c" }],
+      [CREATED, { op: "takeChanges", globals, tables: [], otherTables: 0 }],
+    ];
+    expect(parseCase(REF, filesOf(...changes(["bag", "gold"]))).steps).toHaveLength(2);
+    expect(() => parseCase(REF, filesOf(...changes(["gold", "bag"])))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 lists the global bag after gold, and a record lists them once each in UTF-16 code unit order.",
+    );
+    expect(() => parseCase(REF, filesOf(...changes(["gold", "gold"])))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 lists the global gold after gold, and a record lists them once each in UTF-16 code unit order.",
+    );
+    const cursors = (...sites: [string, number][]) => ({ op: "decisionCursors", taken: 2, conditions: sites.map(([site, taken]) => ({ site, taken })), choices: [] });
+    const read = (record: object) => parseCase(REF, filesOf([{ op: "createVm" }, { op: "decisionCursors" }], [CREATED, record]));
+    expect(read(cursors(["main.sd:12:3", 1], ["main.sd:12:3", 2], ["main.sd:7:3", 1])).steps).toHaveLength(2);
+    expect(() => read(cursors(["main.sd:7:3", 1], ["main.sd:12:3", 1]))).toThrow(
+      "debugger/a-case/expected.jsonl line 2 lists the cursor at main.sd:12:3 after the one at main.sd:7:3, and a record sorts cursors by site in UTF-16 code unit order and then by taken.",
+    );
+    expect(() => read(cursors(["main.sd:12:3", 2], ["main.sd:12:3", 1]))).toThrow(/lists the cursor at main.sd:12:3 after the one at main.sd:12:3/);
   });
 
   test("takes a verdict's site from the site of a decision cursor, of a condition or of a menu", () => {

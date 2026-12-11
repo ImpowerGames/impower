@@ -278,9 +278,6 @@ export class CasePlayer {
     if (known !== undefined) {
       return { op: "snapshotDigest", digest: known };
     }
-    if ([...this._digests.values()].includes(step.as)) {
-      throw new Error(`Two digests of the case take the name ${step.as}.`);
-    }
     this._digests.set(digest, step.as);
     return { op: "snapshotDigest", digest: step.as };
   }
@@ -569,6 +566,7 @@ export class CasePlayer {
     const vm = this.vm;
     const facts = this._program.update(this._played, step.edit);
     const set = vm.setProgramRoot(this._program.loaded, facts);
+    this._decisions.clear();
     return {
       op: "setProgram",
       ok: true,

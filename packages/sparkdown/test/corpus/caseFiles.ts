@@ -284,6 +284,42 @@ const checkSaveValues = (id: string, expected: readonly StepRecord[]): void => {
   });
 };
 
+const checkSortedSets = (id: string, expected: readonly StepRecord[]): void => {
+  const inOrder = (line: number, what: string, names: readonly string[]): void => {
+    names.forEach((name, at) => {
+      const before = names[at - 1];
+      if (before !== undefined && !(before < name)) {
+        throw new Error(`${id}/${EXPECTED_FILE} line ${line} lists the ${what} ${name} after ${before}, and a record lists them once each in UTF-16 code unit order.`);
+      }
+    });
+  };
+  expected.forEach((record, index) => {
+    const line = index + 1;
+    const sets =
+      record.op === "takeWriteSummary" || record.op === "takeChanges"
+        ? [record]
+        : record.op === "callTracked"
+          ? [record.ok ? record.reads : record.failure.kind === "raised" ? record.failure.reads : null]
+          : [];
+    for (const set of sets) {
+      if (set) {
+        inOrder(line, "global", set.globals);
+        inOrder(line, "table", set.tables);
+      }
+    }
+    if (record.op === "decisionCursors") {
+      for (const cursors of [record.conditions, record.choices]) {
+        cursors.forEach((cursor, at) => {
+          const before = cursors[at - 1];
+          if (before !== undefined && (before.site > cursor.site || (before.site === cursor.site && before.taken > cursor.taken))) {
+            throw new Error(`${id}/${EXPECTED_FILE} line ${line} lists the cursor at ${cursor.site} after the one at ${before.site}, and a record sorts cursors by site in UTF-16 code unit order and then by taken.`);
+          }
+        });
+      }
+    }
+  });
+};
+
 const checkStarts = (id: string, steps: readonly Step[], expected: readonly StepRecord[]): void => {
   steps.forEach((step, index) => {
     const record = expected[index]!;
@@ -335,6 +371,9 @@ const checkVerdicts = (id: string, steps: readonly Step[], expected: readonly St
           }
         }
       }
+    }
+    if (step.op === "setProgram") {
+      recorded.clear();
     }
     decisionPositionsOf(expected[index], recorded);
   });
@@ -625,6 +664,7 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   checkSnapshots(id, steps, expected);
   checkForms(id, steps, expected);
   checkSaveValues(id, expected);
+  checkSortedSets(id, expected);
   checkStarts(id, steps, expected);
   checkVerdicts(id, steps, expected);
   checkThreads(id, steps);

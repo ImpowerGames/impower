@@ -123,7 +123,16 @@
         }
       ]
     },
-    "siteCursors": {
+    "conditionCursors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["site", "taken"],
+        "additionalProperties": false,
+        "properties": { "site": { "$ref": "#/$defs/position" }, "taken": { "$ref": "#/$defs/whole" } }
+      }
+    },
+    "menuCursors": {
       "type": "array",
       "items": {
         "type": "object",
@@ -215,8 +224,8 @@
       "properties": {
         "op": true,
         "taken": { "$ref": "#/$defs/whole" },
-        "conditions": { "$ref": "#/$defs/siteCursors" },
-        "choices": { "$ref": "#/$defs/siteCursors" }
+        "conditions": { "$ref": "#/$defs/conditionCursors" },
+        "choices": { "$ref": "#/$defs/menuCursors" }
       }
     },
     "snapshotDigest": {

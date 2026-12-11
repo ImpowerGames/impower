@@ -98,7 +98,7 @@ A thread is named by its place in the list the latest `threads` step returned, c
 
 ### Addresses in steps
 
-A step names an address as a position, which can be the position of several instructions. A breakpoint stands for the first of them: the lowest address that the positions file of the program gives that position. A verdict's `site` and `choice` stand for the address an earlier record of the case wrote as that position in a decision field, the latest one to do so: the `site` of a menu, a `decision` stop or a condition, a choice's `address`, an entry of a `decision` stop's `raised`, or the `site` of a decision cursor. A search learns its sites from what the VM returns, and a case does too, so a verdict names only a position some earlier record gave such an address. A menu site written `start` stands for `TOP_LEVEL_START`.
+A step names an address as a position, which can be the position of several instructions. A breakpoint stands for the first of them: the lowest address that the positions file of the program gives that position. A verdict's `site` and `choice` stand for the address an earlier record of the case wrote as that position in a decision field, the latest one to do so: the `site` of a menu, a `decision` stop or a condition, a choice's `address`, an entry of a `decision` stop's `raised`, or the `site` of a decision cursor. A search learns its sites from what the VM returns, and a case does too, so a verdict names only a position some earlier record gave such an address. A `setProgram` step changes the addresses, so a verdict after one names only a position that a record after it gave. A menu site written `start` stands for `TOP_LEVEL_START`.
 
 ## Steps
 
@@ -239,7 +239,7 @@ The `stop` of a `run` record has `kind` and the fields of that kind:
 | `stepLimit`, `depthLimit`, `breakpoint` | none |
 | `decision` | `site` (a position), `on` (`"jump"` or `"choice"`), `value` (a boolean or `null`) and `raised` (a list of positions) |
 
-Every list in a record is in the order the operation returned it, and is compared in that order, apart from the lists of the sets the surface gives in no fixed order, which a record sorts as the tables above say: save values, decision cursors and the parts of a set of reads.
+Every list in a record is in the order the operation returned it, and is compared in that order, apart from the lists of the sets the surface gives in no fixed order, which a record sorts as the tables above say: save values, decision cursors and the parts of a set of reads. A reader refuses a record listing any of them otherwise, or listing a save value, global or table twice.
 
 ## Positions
 
