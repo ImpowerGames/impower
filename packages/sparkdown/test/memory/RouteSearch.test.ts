@@ -174,22 +174,25 @@ describe("a route search", () => {
     const story = memoryStory(ROUNDS, context);
     const rich = decisionOf(story.perform({ op: "run", options: PAUSING }).stop);
     story.perform({ op: "capture", kind: "keyframe", as: "paused" });
-    const branch = (value: boolean, as: string): void => {
+    const branch = (as: string): Position => {
       story.perform({ op: "restore", snapshot: "paused" });
-      story.perform({ op: "extendDecisions", verdicts: [{ kind: "condition", site: rich.site, value }] });
-      story.perform({ op: "run", options: PAUSING });
+      story.perform({ op: "extendDecisions", verdicts: [{ kind: "condition", site: rich.site, value: true }] });
+      const again = decisionOf(story.perform({ op: "run", options: PAUSING }).stop);
       story.perform({ op: "capture", kind: "delta", as });
+      return again.site;
     };
-    branch(true, "rich");
-    branch(true, "rich-again");
-    branch(false, "poor");
+    branch("rich");
+    const again = branch("rich-again");
+    story.perform({ op: "extendDecisions", verdicts: [{ kind: "condition", site: again, value: true }] });
+    story.perform({ op: "run", options: PAUSING });
+    story.perform({ op: "capture", kind: "delta", as: "second-round" });
     const paused = story.perform({ op: "snapshotDigest", snapshot: "paused", as: "paused" }).digest;
     const rich1 = story.perform({ op: "snapshotDigest", snapshot: "rich", as: "rich" }).digest;
     const rich2 = story.perform({ op: "snapshotDigest", snapshot: "rich-again", as: "rich-again" }).digest;
-    const poor = story.perform({ op: "snapshotDigest", snapshot: "poor", as: "poor" }).digest;
+    const second = story.perform({ op: "snapshotDigest", snapshot: "second-round", as: "second-round" }).digest;
     expect(rich2).toBe(rich1);
-    expect(new Set([paused, rich1, poor]).size).toBe(3);
-    story.perform({ op: "releaseSnapshot", snapshot: "poor" });
-    expect(story.perform({ op: "snapshotDigest", snapshot: "poor", as: "released" }).digest).toBeNull();
+    expect(new Set([paused, rich1, second]).size).toBe(3);
+    story.perform({ op: "releaseSnapshot", snapshot: "second-round" });
+    expect(story.perform({ op: "snapshotDigest", snapshot: "second-round", as: "released" }).digest).toBeNull();
   });
 });
