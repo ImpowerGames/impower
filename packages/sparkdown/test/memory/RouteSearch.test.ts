@@ -178,7 +178,7 @@ describe("a route search", () => {
       story.perform({ op: "restore", snapshot: "paused" });
       story.perform({ op: "extendDecisions", verdicts: [{ kind: "condition", site: rich.site, value }] });
       story.perform({ op: "run", options: PAUSING });
-      story.perform({ op: "capture", kind: "keyframe", as });
+      story.perform({ op: "capture", kind: "delta", as });
     };
     branch(true, "rich");
     branch(true, "rich-again");
