@@ -145,7 +145,45 @@ node scripts/bench/profile-shares.mjs <dir>/preview.cpuprofile --under resolve -
 
 ### The fixture
 
-`node scripts/bench/preview-fixture.mjs <dir>` writes the project both commands use for `--fixture` and prints its target line. It reproduces what makes a real project slow to preview: one flat scene of about 2,400 lines, a `choose ... then ... end` whose `then` clause holds the last 1,100 of them, and attribute directives (`[[hero_concerned:gloves]]`) over SVG portraits whose layers carry a condition vocabulary. Its target is the last directive of the `then` clause, and its route from the top of the scene to the target is about 31,000 story steps. The output is the same on every run, so two checkouts measure the same project.
+`node scripts/bench/preview-fixture.mjs <dir>` writes the project the `--fixture` options here use and prints its target line; VS Code's `diagnostics` measures it once `up --project <dir>` serves it. It reproduces what makes a real project slow to preview: one flat scene of about 2,400 lines, a `choose ... then ... end` whose `then` clause holds the last 1,100 of them, and attribute directives (`[[hero_concerned:gloves]]`) over SVG portraits whose layers carry a condition vocabulary. Its target is the last directive of the `then` clause, and its route from the top of the scene to the target is about 31,000 story steps. The output is the same on every run, so two checkouts measure the same project.
+
+## Diagnostics after an edit
+
+Three committed measurements say how long the diagnostics of a script take after an edit to it (I-3384): the language server's compile in Node, and the time from a key to the language server sending the file's diagnostics in the web editor and in VS Code. Report them before and after any change to how diagnostics are computed or published, taken in the same sitting, with the commit and the machine's CPU load beside them (`(Get-CimInstance Win32_Processor).LoadPercentage` on Windows).
+
+### In Node: the language server benchmark
+
+```bash
+node scripts/bench/language-server-bench.mjs --project <dir> --file Scripts/ui.sd --line 303 --word 100% --options 90%,80%,100%
+node scripts/bench/language-server-bench.mjs --project <dir> --line 6515 --word important --options urgent,pressing,vital
+node scripts/bench/language-server-bench.mjs --fixture
+```
+
+It configures `SparkdownCompiler` as the language server does (validation on, image data stripped), compiles the project once, then replaces the word on `--line` of `--file` (a path inside the project, `main.sd` by default) once per sample through `updateDocument` and compiles the main script, as the language server does after a change to any script. `--word` is widened to the whole word around it; each sample types the next of `--options` over it (the word itself is left out, and a single option alternates with the word), or, without `--options`, the next image file whose name starts as the word does. The compile starts from the edited line, where the editor's caret would be. `--fixture` writes the fixture project below and edits its target line, or the `--line` and `--word` given for another `--file`. `--samples` (default 12) are kept after `--warmup` (default 4); `--json <file>` writes the report with every sample. It needs the workspace install; `test/scripts/bench/preview-fixture.test.mjs` runs it on the fixture when that install is present.
+
+The report gives the wall clock of the compile, of encoding the program for the transport, and of both together; the process's CPU time (`process.cpuUsage()`, user and system, every thread of the process) over the same span as `together`; the compiler's profiler phases per sample; and what the chunk store and the reference validation reused in each sample. Windows counts process CPU in clock ticks of about 15.6 ms, so a single sample's CPU row moves in steps of that size; read the line `mean per edit over all N samples`, which divides the CPU of all the samples by their number, beside the wall clock's mean. CPU time well above the wall clock means other threads of the process (the collector) worked alongside; CPU time well below it means the process waited for the machine.
+
+### In the browser: `diagnostics`
+
+```bash
+node .agents/skills/drive-web-editor/driver.mjs diagnostics --project <dir-or-zip> --file Scripts/ui.sd --line 303 --word 100% --options 90%,80%
+node .agents/skills/drive-web-editor/driver.mjs diagnostics --project <dir-or-zip> --line 6515 --word important --options urgent,pressing,vital
+node .agents/skills/drive-web-editor/driver.mjs diagnostics --fixture
+node .agents/skills/drive-web-editor/driver.mjs diagnostics --fixture --file scripts/portraits.sd --line 2 --word hero_calm --options hero_happy,hero_sad
+```
+
+It needs the servers `up` starts. Like `measure`, it seeds the project into a browser profile of its own and removes it afterwards. It opens `--file` (main.sd from the Main row; any other script from the Scripts page, whose root is the project's `scripts` folder) and waits for that file's diagnostics to settle. Each sample selects the word on `--line` with no edit, waits until the language server has sent and received nothing for `--settle` ms (default 1500), and types the next option over the word with real key presses, one `textDocument/didChange` per key. The options, `--samples` (default 10), `--warmup` (default 2) and the default options are the benchmark's. `--timeout` (default 60000) bounds each sample's wait for the project compile. At the end the word is typed back, and `restoredMatches` says the line reads as it did. The run prints a line as each setup stage finishes and one per sample. Each stage is bounded on the driver's side (seeding 600 s, every other stage 300 s, every page call during sampling `--timeout`), so a page whose renderer has died, which answers nothing, ends the run with the stage it stopped at in `error`.
+
+`diagnostics` takes the times inside the language server's own worker. It wraps the worker's `postMessage` and adds a `message` listener there, and stamps each message with `performance.timeOrigin + performance.now()` on the worker's clock. The clock starts at the keydown of the last key the sample typed, read in the page as `performance.timeOrigin + event.timeStamp`. Per sample:
+
+- `firstMs`: from the key to the first `textDocument/publishDiagnostics` for the edited file that carries the edit's version or a later one. A publish that directly follows the `compiler/didCompile` of an older version is left out, because the server labels it with the newest version though it describes the older text.
+- `projectMs`: from the key to the `publishDiagnostics` for the file that directly follows the `compiler/didCompile` whose program holds the edit's version. The server sends nothing when the file's diagnostics and version equal what it last sent; `projectSent: false` then marks a sample timed at the `didCompile`.
+- `beforeProject`: whether `firstMs` came from a publish before the project compile's; `verdict` counts those samples and says so when there were none, which is what a server without a faster tier gives.
+- `deliveryMs`: from the key to the server receiving the edit's `didChange`; `keys` and `changes` count the keys and the changes they sent, and `earlierCompiles` counts compiles of the edit's own earlier keys that finished before its project compile.
+
+`summary` gives the minimum, median and maximum of each figure over the measured samples. `clock` says how the two clocks were read: `resolutionMs` is the smallest step either `performance.now()` took (0.1 ms in Chromium without cross-origin isolation), and `skewMs` how far the worker's clock fell outside the page's readings taken just before and just after it, to within `roundTripMs`. The command exits nonzero when the run stopped with `error`, a sample failed, or the line was not put back. `--json <file>` keeps every sample's keys and server events.
+
+`node .agents/skills/drive-vscode-web/driver.mjs diagnostics` takes the same figures in VS Code; see its [verification reports](../../drive-vscode-web/references/reports.md).
 
 ## Timing a running game
 

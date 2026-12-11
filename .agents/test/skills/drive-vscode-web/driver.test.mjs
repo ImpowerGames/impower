@@ -2336,6 +2336,46 @@ await check("F5 waits for all runtime producers before starting the worker copie
   assert.ok(children.every(({ child }) => child.killed));
 });
 
+await check("diagnostics attaches to the extension host's language server worker by its title and waits for it to start", async () => {
+  const { serverSession } = await import("../../../skills/drive-vscode-web/diagnostics.mjs");
+  const sent = [];
+  let polls = 0;
+  const wire = {
+    async send(method, params) {
+      sent.push([method, params]);
+      if (method === "Target.getTargets") {
+        polls++;
+        const workers = [
+          { targetId: "a", type: "worker", title: "ExtensionHostWorker", url: "blob:http://localhost/1" },
+          { targetId: "b", type: "worker", title: "ExtensionHostWorker -> sparkdown-screenplay-pdf.js", url: "blob:http://localhost/2" },
+        ];
+        if (polls > 1) workers.push({ targetId: "c", type: "worker", title: "ExtensionHostWorker -> sparkdown-language-server.js", url: "blob:http://localhost/3" });
+        return { targetInfos: [{ targetId: "p", type: "page", title: "VS Code", url: "http://localhost/" }, ...workers] };
+      }
+      if (method === "Target.attachToTarget") return { sessionId: `session-${params.targetId}` };
+      throw new Error(`unexpected ${method}`);
+    },
+  };
+  const found = await serverSession(wire, 10_000, async () => {});
+  assert.deepEqual(found, { sessionId: "session-c", title: "ExtensionHostWorker -> sparkdown-language-server.js" });
+  assert.deepEqual(sent.at(-1), ["Target.attachToTarget", { targetId: "c", flatten: true }]);
+  const none = { send: async () => ({ targetInfos: [] }) };
+  await assert.rejects(serverSession(none, 0, async () => {}), /no sparkdown-language-server worker started within 0 ms/);
+});
+
+await check("diagnostics reads a line of the focused editor by its line number, wherever Monaco has scrolled it", async () => {
+  const { lineOnPage } = await import("../../../skills/drive-vscode-web/diagnostics.mjs");
+  const el = (text, top, parentTop) => ({ textContent: text, style: { top }, parentElement: { style: { top: parentTop } } });
+  const editor = {
+    querySelectorAll: (selector) =>
+      selector.includes("line-numbers") ? [el("302", "", "38px"), el("303", "", "57px")] : [el("  width = 100%", "38px"), el("  height = 100%", "57px")],
+  };
+  const doc = { querySelector: (selector) => (selector.includes(".focused") ? editor : null) };
+  assert.equal(lineOnPage({ line: 303 }, doc), "  height = 100%");
+  assert.equal(lineOnPage({ line: 9 }, doc), null);
+  assert.equal(lineOnPage({ line: 303 }, { querySelector: () => null }), null);
+});
+
 if (failures) {
   console.log(`${failures} failing`);
   process.exit(1);

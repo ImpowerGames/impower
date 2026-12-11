@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { workspaceAliases } from "../../../scripts/bench/benchLauncher.mjs";
 import { parseArgs as parseCompilerProfileArgs } from "../../../scripts/bench/compiler-profile.mjs";
 import { totalLength, uncovered, within } from "../../../scripts/bench/phaseGaps.mjs";
+import * as languageServerBench from "../../../scripts/bench/language-server-bench.mjs";
 import * as bench from "../../../scripts/bench/preview-bench.mjs";
 import { buildLoopFixture, buildPreviewFixture, writePreviewFixture } from "../../../scripts/bench/preview-fixture.mjs";
 import { BYPASS, GAPS } from "../../../scripts/bench/profile-groups.mjs";
@@ -557,7 +558,42 @@ if (!esbuildInstalled) {
       fs.rmSync(scratch, { recursive: true, force: true });
     }
   });
+
+  await check("the language server benchmark edits a script other than main.sd on the fixture and reports its compile, phases and CPU time per edit", () => {
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-language-server-bench-test-"));
+    try {
+      const json = path.join(scratch, "report.json");
+      const run = spawnSync(process.execPath, [path.join(HERE, "language-server-bench.mjs"), "--fixture", "--file", "scripts/portraits.sd", "--line", "2", "--word", "hero_calm", "--options", "hero_happy", "--samples", "2", "--warmup", "0", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      assert.match(run.stdout, /language server compile: scripts\/portraits\.sd line 2 "  image = image\.hero_calm", replacing hero_calm/);
+      assert.match(run.stdout, /process CPU across together \(ms\)/);
+      assert.match(run.stdout, /mean per edit over all 2 samples: CPU \d+\.\d ms \(user \d+\.\d, system \d+\.\d\) against \d+\.\d ms wall clock/);
+      const report = JSON.parse(fs.readFileSync(json, "utf8"));
+      assert.equal(report.file, "scripts/portraits.sd");
+      assert.deepEqual(report.perSample.map((s) => s.option), ["hero_happy", "hero_calm"]);
+      for (const row of ["user", "system", "total"]) assert.ok(report.cpu[row] && report.cpu[row].min >= 0, `no ${row} CPU row`);
+      assert.ok(report.cpuMean.total > 0, `CPU ${report.cpuMean.total} ms per edit`);
+      assert.ok(report.wall.compile.median > 0);
+      for (const phase of ["incrementalParse", "buildContext", "validateReferences"]) assert.ok(report.phases[phase], `no ${phase} among ${Object.keys(report.phases).join(", ")}`);
+      const main = spawnSync(process.execPath, [path.join(HERE, "language-server-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0"], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      assert.equal(main.status, 0, main.stdout + main.stderr);
+      assert.match(main.stdout, new RegExp(`language server compile: main\\.sd line ${target.line} "${target.lineText.replace(/[[\]]/g, "\\$&")}", replacing hero_concerned`));
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
 }
+
+await check("language server benchmark arguments take a project or the fixture, a script path inside the project, and default to main.sd", () => {
+  const parse = (args) => languageServerBench.parseLanguageServerBenchArgs(args);
+  assert.deepEqual(parse(["--project", "rb", "--file", "Scripts\\ui.sd", "--line", "303", "--word", "100%", "--options", "90%,80%,100%"]), { file: "Scripts/ui.sd", samples: 12, warmup: 4, project: "rb", line: 303, word: "100%", options: ["90%", "80%", "100%"] });
+  assert.deepEqual(parse(["--fixture"]), { file: "main.sd", samples: 12, warmup: 4, fixture: true });
+  assert.throws(() => parse(["--project", "rb", "--line", "1"]), /--project needs --line <N> and --word <text>/);
+  assert.throws(() => parse(["--fixture", "--file", "scripts/start.sd"]), /--fixture --file needs --line <N> and --word <text>/);
+  assert.throws(() => parse(["--fixture", "--project", "rb"]), /exclusive/);
+  assert.throws(() => parse([]), /--project <dir> or --fixture/);
+  for (const bad of ["../x.sd", "/x.sd", "C:/x.sd", "a//b.sd"]) assert.throws(() => parse(["--fixture", "--file", bad, "--line", "1", "--word", "x"]), /a path inside the project/, bad);
+});
 
 await check("compiler-profile arguments parse defaults, overrides and reject unknown flags", () => {
   assert.deepEqual(parseCompilerProfileArgs([]), { scenes: 280, edits: 10, warmup: 3 });

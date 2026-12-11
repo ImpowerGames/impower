@@ -62,6 +62,7 @@
 .agents/test/skills/drive-web-editor/android.test.mjs
 .agents/test/skills/drive-web-editor/audit.test.mjs
 .agents/test/skills/drive-web-editor/chromium-resolver.test.mjs
+.agents/test/skills/drive-web-editor/diagnostic-timing.test.mjs
 .agents/test/skills/drive-web-editor/driver-messages.test.mjs
 .agents/test/skills/drive-web-editor/editor-gate.test.mjs
 .agents/test/skills/drive-web-editor/key-combo.test.mjs
