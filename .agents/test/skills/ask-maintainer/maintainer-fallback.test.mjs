@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readRepos } from "../../../repos.mjs";
 import { TOOL_MARK } from "../../../skills/ask-maintainer/authorship.mjs";
-import { RequestRefused, dataLine, fallbackCommitted, fallbackRequest, fetchAnswer, formatAnswer, listRequests, main, readDataLine, readNote, recordAnswer, reviseRequest, waitForRequests, withMarker, withdrawRequest } from "../../../skills/ask-maintainer/maintainer-request.mjs";
+import { BLOCKING_PRIORITY, RequestRefused, dataLine, fallbackCommitted, fallbackRequest, fetchAnswer, formatAnswer, listRequests, main, priorityOf, readDataLine, readNote, recordAnswer, reviseRequest, waitForRequests, withMarker, withdrawRequest } from "../../../skills/ask-maintainer/maintainer-request.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/ask-maintainer", import.meta.url));
 process.env.IMPOWER_MAINTAINER_REQUEST_INDEX = mkdtempSync(path.join(tmpdir(), "request-index-"));
@@ -27,12 +27,13 @@ const doing = "Merges #2271 with the outlined pin in the gutter button.\n";
 const claimsMaintainerDecided = /\b(?:the )?maintainer(?:'s)? (?:decided|decision|chose|choice|approved|agreed|accepted|kept)\b/i;
 const withData = (change) => decisionBody.replace(dataLine(readDataLine(decisionBody)), dataLine({ ...readDataLine(decisionBody), ...change }));
 
-function tracker({ body = decisionBody, failCommit = null, beforeCommit = () => {}, afterCommit = () => {}, failNote = false } = {}) {
+function tracker({ body = decisionBody, priority = BLOCKING_PRIORITY, failCommit = null, beforeCommit = () => {}, afterCommit = () => {}, failNote = false, failPriorityClear = false } = {}) {
+  const asFieldValues = (name) => (name ? [{ issue_field_id: 20063479, issue_field_name: "Priority", data_type: "single_select", single_select_option: { name } }] : []);
   const t = { seq: 0, next: 7000, now: new Date("2026-11-13T17:40:00Z"), calls: [], items: [] };
   const tick = () => (t.now = new Date(t.now.getTime() + 1000)).toISOString().replace(".000Z", "Z");
-  const issue = (number, over) => ({ number, html_url: issueUrl(number), state: "open", state_reason: null, created_at: filedAt, closed_at: null, closed_by: null, labels: [], ...over });
+  const issue = (number, over) => ({ number, html_url: issueUrl(number), state: "open", state_reason: null, created_at: filedAt, closed_at: null, closed_by: null, labels: [], issue_field_values: [], ...over });
   t.issues = new Map([
-    [REQUEST, issue(REQUEST, { title: "What should mark a choice the preview picked by itself? (#2271)", labels: [{ name: labels.decision }], body })],
+    [REQUEST, issue(REQUEST, { title: "What should mark a choice the preview picked by itself? (#2271)", labels: [{ name: labels.decision }], issue_field_values: asFieldValues(priority), body })],
     [TICKET, issue(TICKET, { title: "The gutter button", body: "" })],
   ]);
   const post = (number, text, login = M, at = tick()) => {
@@ -67,6 +68,13 @@ function tracker({ body = decisionBody, failCommit = null, beforeCommit = () => 
       setLabels(REQUEST, [labels.decision, labels.decidedWithoutYou]);
     },
     issue: (n) => structuredClone(of(n)),
+    priority: (n) => priorityOf(of(n)?.issue_field_values),
+    setPriority: (n, value) => {
+      t.calls.push(["setPriority", n, value]);
+      if (failPriorityClear && value === null) throw new Error("the process stopped before clearing Priority");
+      of(n).issue_field_values = asFieldValues(value);
+      return value;
+    },
     open: (name) => structuredClone([...t.issues.values()].filter((value) => value.state === "open" && value.labels.some((l) => l.name === name))),
     all: (name) => structuredClone([...t.issues.values()].filter((value) => value.labels.some((l) => l.name === name))),
     timeline: (n) => structuredClone(t.items.filter((item) => item.issue === n).sort((a, b) => a.seq - b.seq)),
@@ -139,7 +147,8 @@ try {
   {
     const t = tracker();
     const result = fallbackRequest(REQUEST, OWNER, doing, { tracker: t, repos, now });
-    assert.deepEqual(t.calls.map(([kind, n]) => `${kind} ${n}`), ["commit 9001", "comment 9001", "comment 2271"], "one edit commits the fallback; the note and record follow it");
+    assert.deepEqual(t.calls.map(([kind, n, v]) => (v === undefined ? `${kind} ${n}` : `${kind} ${n} ${v}`)), ["commit 9001", "setPriority 9001 null", "comment 9001", "comment 2271"], "one edit commits the fallback; clearing Urgent Priority, the note and the record follow it");
+    assert.equal(priorityOf(t.issue(REQUEST).issue_field_values), null, "going ahead clears Urgent Priority");
     const body = t.issue(REQUEST).body;
     assert.equal(t.issue(REQUEST).state, "open", "the request stays open");
     assert.deepEqual(labelsOf(t), [labels.decision, labels.decidedWithoutYou]);
@@ -240,7 +249,7 @@ try {
     assert.throws(() => fallbackRequest(REQUEST, OWNER, doing, { tracker: questionFirst, repos, now }), /#9001 changed while going ahead: it now reads question, with the maintainer's comment https:\/\/github\.com\/acme\/tickets\/issues\/9001#issuecomment-\d+; read it again before acting\nRolled back: took the fallback marker and the label maintainer: decided without you back out of #9001 in one edit; nothing was posted\./);
     const afterQ = fetchAnswer(REQUEST, { tracker: questionFirst, repos });
     assert.deepEqual([afterQ.state, afterQ.words.map((w) => w.body)], ["question", ["Wait. Can you show C first?"]], "the maintainer's question stays open and its words are kept");
-    assert.deepEqual([questionFirst.issue(REQUEST).body, labelsOf(questionFirst), notesOn(questionFirst, TICKET), notesOn(questionFirst, REQUEST)], [decisionBody, [labels.decision], [], []], "the rollback restores the body exactly, removes the label and posts nothing");
+    assert.deepEqual([questionFirst.issue(REQUEST).body, labelsOf(questionFirst), priorityOf(questionFirst.issue(REQUEST).issue_field_values), notesOn(questionFirst, TICKET), notesOn(questionFirst, REQUEST)], [decisionBody, [labels.decision], BLOCKING_PRIORITY, [], []], "the rollback restores the body exactly, removes the label, leaves Urgent Priority intact and posts nothing");
     questionFirst.closeAs("completed", "2026-11-13T18:00:00Z");
     assert.equal(fetchAnswer(REQUEST, { tracker: questionFirst, repos }).state, "answered", "a later close is answered in the maintainer's words, never kept");
     const questionAfter = tracker({ afterCommit: (self) => self.say("Why B?", "2026-11-13T17:40:05Z") });
@@ -316,7 +325,18 @@ try {
     keptLater.closeAs("completed", "2026-11-13T19:00:00Z");
     recordAnswer(REQUEST, { tracker: keptLater, repos });
     assert.deepEqual(notesOn(keptLater, TICKET).map((e) => e.note.kind), ["fallback-record", "record"], "record completes a crashed fallback's history before adding the second record");
-    console.log("ok: a crash between the commit and the note is finished by the owner's next fallback, or by record");
+    const crashedPriority = tracker({ failPriorityClear: true });
+    assert.throws(() => fallbackRequest(REQUEST, OWNER, doing, { tracker: crashedPriority, repos, now }), /the process stopped before clearing Priority/);
+    assert.equal(priorityOf(crashedPriority.issue(REQUEST).issue_field_values), BLOCKING_PRIORITY);
+    crashedPriority.setPriority = (n, value) => {
+      crashedPriority.calls.push(["setPriority", n, value]);
+      crashedPriority.issues.get(n).issue_field_values = value ? [{ issue_field_id: 20063479, issue_field_name: "Priority", data_type: "single_select", single_select_option: { name: value } }] : [];
+      return value;
+    };
+    const recoveredPriority = fallbackRequest(REQUEST, OWNER, doing, { tracker: crashedPriority, repos, now: at("2026-11-13T17:45:00Z") });
+    assert.deepEqual(recoveredPriority.completed, ["cleared Urgent Priority on #9001", "the note on #9001", "the record on #2271"]);
+    assert.equal(priorityOf(crashedPriority.issue(REQUEST).issue_field_values), null);
+    console.log("ok: a crash between the commit and the note or Priority clear is finished by the owner's next fallback, or by record");
   }
 
   {
