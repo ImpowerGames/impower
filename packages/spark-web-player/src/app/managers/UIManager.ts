@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
-import LayoutMotion, { namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
+import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
@@ -1899,10 +1899,16 @@ export default class UIManager extends Manager {
       return undefined;
     }
     let names: boolean | undefined;
-    const incoming = () =>
-      (names ??= ops.some((op) =>
-        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-      ));
+    const incoming = () => {
+      if (names === undefined) {
+        const written = ops.map((op) => JSON.stringify((op as { params?: unknown }).params ?? null));
+        const classes = layoutRuleClasses(overlay);
+        names = written.some(
+          (text) => namesLayoutTransition(text) || classes.some((name) => text.includes(name)),
+        );
+      }
+      return names;
+    };
     return this._layoutMotion.measure(
       overlay,
       incoming,
