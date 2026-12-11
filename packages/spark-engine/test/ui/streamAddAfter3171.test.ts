@@ -949,9 +949,9 @@ MIA [receive]: later >
   });
 
   test.each([
-    ["no `carry`", "", ["Got it."], []],
-    ["`carry = 1`", "\n  carry = 1", ["doors locked", "Got it."], ["doors locked"]],
-  ] as const)("with `clear = run` and %s the story's end joins the entry to a fresh page", async (_, carry, expected, kept) => {
+    ["no `carry`", "", ["slight problem", "doors locked", "Got it."], []],
+    ["`carry = 1`", "\n  carry = 1", ["slight problem", "doors locked", "Got it."], []],
+  ] as const)("with `clear = run` and %s the story's end joins the entry after the shown page (I-3326)", async (_, carry, expected, kept) => {
     const h = await play(
       script(
         `${AUTO}\n  clear = run${carry}`,
@@ -978,8 +978,7 @@ describe("a reply with no `>` under `clear = run` (I-3171)", () => {
   test.each([
     ["a close", "[[close phone]]\nSam puts the phone away."],
     ["the story's end", ""],
-    ["narration", "Sam sighs.\nMIA [receive]: later >"],
-  ])("with `clear = run` a reply with no `>` that joins at %s joins a fresh page", async (_, after) => {
+  ])("with `clear = run` a reply with no `>` that joins at %s joins the shown page (I-3326)", async (_, after) => {
     const h = await play(
       script(
         `${AUTO}\n  clear = run`,
@@ -991,17 +990,38 @@ ${after}
       ),
     );
     await tickUntil(h, "Got it.");
-    const old: string[] = rootIdsOf(h, "one");
-    expect(old).toHaveLength(1);
+    const mount = mountOf(h);
+    expect(rootIdsOf(h, "one")).toHaveLength(1);
     await finishThenPress(h);
     for (let i = 0; i < 10; i += 1) {
       await tick(h, 50);
     }
-    if (after.startsWith("[[close")) {
-      expect(sent(h).some((m) => m?.method === "ui/destroy" && m.params?.element === old[0])).toBe(true);
-    } else {
-      expect(h.game.module.ui.streams.entries("phone").map(textOf)).toEqual(["Got it."]);
+    expect(
+      mount.rendered.map((signature: string) =>
+        textOf(JSON.parse(signature.slice(signature.indexOf(":", signature.indexOf(":") + 1) + 1))),
+      ),
+    ).toEqual(["one", "Got it."]);
+  });
+
+  test("with `clear = run` a reply with no `>` that joins at narration joins a fresh page", async () => {
+    const h = await play(
+      script(
+        `${AUTO}\n  clear = run`,
+        `
+MIA [receive]: one
+SAM [send]: Got it.
+Sam sighs.
+MIA [receive]: later >
+`,
+      ),
+    );
+    await tickUntil(h, "Got it.");
+    expect(rootIdsOf(h, "one")).toHaveLength(1);
+    await finishThenPress(h);
+    for (let i = 0; i < 10; i += 1) {
+      await tick(h, 50);
     }
+    expect(h.game.module.ui.streams.entries("phone").map(textOf)).toEqual(["Got it."]);
   });
 });
 
@@ -1099,12 +1119,13 @@ describe("a close and the story's end join the entry at once (I-3171)", () => {
       (id) => lastSent(h, id, "style", "display") === "none" && lastSent(h, id, "attributes", "text") === null,
     );
 
-  test("with `clear = run` a close removes the old page and shows the entry complete before the layout's exit, with no motion of their own", async () => {
+  test("with `clear = run` a close keeps the page and shows the entry complete after it before the layout's exit, with no motion of their own (I-3326)", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = run\n  carry = 1`,
         `
 MIA [receive]: one
+MIA [receive]: two
 SAM [send]: Got it. >
 [[close phone]]
 Sam puts the phone away.
@@ -1114,9 +1135,12 @@ Sam puts the phone away.
       "Got it.",
     );
     const layout = ui(h)._mountedLayouts.get("phone").element.id;
-    const old = rootIdsOf(h, "one");
+    const mount = mountAt(h);
+    const old = [...rootIdsOf(h, "one"), ...rootIdsOf(h, "two")];
     await pressHeld(h);
-    expect(destroyed(h, old[0]!)).toBe(true);
+    expect(old).toHaveLength(2);
+    expect(old.some((id) => destroyed(h, id))).toBe(false);
+    expect(renderedTexts(mount)).toEqual(["one", "two", "Got it."]);
     expect(outgoing(h)).toHaveLength(1);
     expect(lastSent(h, outgoing(h)[0]!, "style", "display")).not.toBe("none");
     expect(bubblePresence(h)).toEqual([]);
@@ -1155,7 +1179,7 @@ Sam puts the phone away.
     expect(bubblePresence(h)).toEqual([]);
   });
 
-  test("with `clear = run` and `carry = 1` the story's end joins the entry at once as the latest, after the carried entry", async () => {
+  test("with `clear = run` and `carry = 1` the story's end keeps the page and joins the entry at once as the latest (I-3326)", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = run\n  carry = 1`,
@@ -1172,13 +1196,14 @@ SAM [send]: Got it. >
     const kept = rootIdsOf(h, "two");
     await pressHeld(h);
     expect(h.game.ending).not.toBeNull();
-    expect(renderedTexts(mountAt(h))).toEqual(["two", "Got it."]);
-    expect(destroyed(h, old[0]!)).toBe(true);
+    expect(renderedTexts(mountAt(h))).toEqual(["one", "two", "Got it."]);
+    expect(destroyed(h, old[0]!)).toBe(false);
+    expect(destroyed(h, kept[0]!)).toBe(false);
     expect(bubblePresence(h)).toEqual([]);
     const latest = ui(h).collectNodes(mountOf(h).entries.at(-1).group)[0].id;
     expect(lastSent(h, latest, "attributes", "data-latest")).toBe("");
     expect(lastSent(h, kept[0]!, "attributes", "data-latest")).toBe(null);
-    expect(lastSent(h, kept[0]!, "attributes", "data-carried")).toBe("");
+    expect(carried(h)).toEqual([]);
   });
 
   test("at the story's end the `#clear` draft no longer shows the reply once the reply joins the thread", async () => {
@@ -1283,7 +1308,7 @@ describe("the instant join across a save, a restore, an uncomposed close and oth
 
   test.each([
     ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["two", "Got it."], ["two"]],
+    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["one", "two", "Got it."], []],
   ] as const)("with %s a save taken at the story's end loads with the reply joined once and the draft empty", async (_, settings, expected, kept) => {
     const source = script(
       `${AUTO}${settings}`,
@@ -1682,7 +1707,7 @@ describe("the story's end across a step back, a reconnect and the preview (I-317
 
   test.each([
     ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["two", "Got it."], ["two"]],
+    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["one", "two", "Got it."], []],
   ] as const)(
     "with %s a step back from the story's end shows the reply pending again, and moving on ends with it joined once",
     async (_, settings, ended, kept) => {
@@ -1819,7 +1844,7 @@ ${word}
     await flushMicrotasks(10);
     await h.preview(line);
     await flushMicrotasks(30);
-    expect(entries(h)).toEqual(["two", "Got it."]);
+    expect(entries(h)).toEqual(["one", "two", "Got it."]);
     expect(textWrittenTo(h, draftIds(h)) ?? "").toBe("");
   });
 

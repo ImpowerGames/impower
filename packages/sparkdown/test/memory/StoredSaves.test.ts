@@ -68,6 +68,20 @@ describe("a save of each format version that shipped", () => {
     });
   }
 
+  test("that is not a save at all is refused as unreadable, by a load and by a load of its values", (context) => {
+    const story = memoryStory(SCRIPT, context);
+    const save = story.store("not-json", "This is not a save.\n");
+    expect(story.perform({ op: "loadSave", save })).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+    expect(story.perform({ op: "loadSaveValues", save })).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+  });
+
+  test("that another engine wrote is refused as unreadable, by a load and by a load of its values", (context) => {
+    const story = memoryStory(SCRIPT, context);
+    const save = story.store("other-engine", fixture("program-save-v3.json").replace('"engine": "program"', '"engine": "other"'));
+    expect(story.perform({ op: "loadSave", save })).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+    expect(story.perform({ op: "loadSaveValues", save })).toMatchObject({ ok: false, failure: { kind: "unreadable" } });
+  });
+
   test("of a newer format version than the VM reads is refused, naming the version", (context) => {
     const story = memoryStory(SCRIPT, context);
     const newer = fixture("program-save-v3.json").replace('"format": 3,', `"format": ${SAVE_FORMAT + 1},`);

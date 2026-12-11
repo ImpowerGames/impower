@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"takeWriteSummary"}
+]

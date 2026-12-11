@@ -1,0 +1,5 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"trackChanges"}
+{"op":"variables","variables":[{"name":"gold","value":{"kind":"value","value":1}},{"name":"bag","value":{"kind":"table","table":"globals-1"}},{"name":"label","value":{"kind":"value","value":"purse"}}]}
+{"op":"callTracked","ok":true,"values":[{"kind":"value","value":4}],"reads":{"globals":["bag","gold"],"tables":["globals-1"],"otherTables":0},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"callTracked","ok":true,"values":[{"kind":"table","table":"globals-1"}],"reads":{"globals":["t"],"tables":[],"otherTables":0},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

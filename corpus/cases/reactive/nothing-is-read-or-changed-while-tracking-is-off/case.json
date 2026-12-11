@@ -1,0 +1,8 @@
+{
+  "area": "reactive",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Reactive.test.ts",
+    "test": "reactive tracking > nothing is read or changed while tracking is off"
+  }
+}

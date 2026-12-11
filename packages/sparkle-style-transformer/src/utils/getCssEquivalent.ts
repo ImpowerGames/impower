@@ -17,6 +17,7 @@ import {
 } from "./cssSyntax.js";
 import { getCssPropertyName } from "./getCssPropertyName.js";
 import { getCssWideKeyword } from "./getCssWideKeyword.js";
+import { resolveCustomPropertyNames } from "./resolveCustomPropertyNames.js";
 
 const LENGTH_PROPERTY_SUFFIX = /-(width|height|top|bottom|left|right)$/;
 
@@ -73,9 +74,19 @@ export const getSparklePropertyName = (key: string): string => {
   return aliases[name] ?? name;
 };
 
+const resolveAuthoredValue = (value: unknown): unknown => {
+  if (typeof value === "string") {
+    return resolveCustomPropertyNames(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(resolveAuthoredValue);
+  }
+  return value;
+};
+
 export const getCssEquivalent = (
   key: string,
-  value: unknown,
+  authoredValue: unknown,
   theme: ThemeVariables,
   includeUnrecognized = true,
 ): [cssPropName: string, cssPropValue: string][] => {
@@ -89,6 +100,7 @@ export const getCssEquivalent = (
 
   const entries: [string, string][] = [];
 
+  const value = resolveAuthoredValue(authoredValue);
   const sparklePropName = getSparklePropertyName(key);
   const cssUtility = cssUtilities[sparklePropName];
   const text = getCssValueText(value);

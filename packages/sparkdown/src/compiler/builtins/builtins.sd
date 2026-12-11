@@ -1414,7 +1414,7 @@ style layouts {
       -- The track stays absent regardless -- that is the reference's shape,
       -- not a workaround.)
       border-color = transparent
-      border-top-color = var(--spinner-color, var(--theme-color-slate_65))
+      border-top-color = var(__spinner_color, var(__theme_color_slate_65))
       animation-name = spin
       animation-duration = 0.75s
       animation-timing-function = linear
@@ -2132,7 +2132,7 @@ style input {
     }
     @focused {
       border-color = sky_40
-      shadow = 0 0 0 0.0625rem var(--theme-color-sky_40)
+      shadow = 0 0 0 0.0625rem var(__theme_color_sky_40)
     }
     @disabled {
       opacity = 0.5
@@ -2283,7 +2283,7 @@ style textarea {
   }
   @focused {
     border-color = sky_40
-    shadow = 0 0 0 0.0625rem var(--theme-color-sky_40)
+    shadow = 0 0 0 0.0625rem var(__theme_color_sky_40)
   }
   @disabled {
     opacity = 0.5
@@ -2340,7 +2340,7 @@ style slider {
       -- `sky_40` is the progress bar's fill (`progress @fill`). A slider and a
       -- progress bar are the same picture -- a filled proportion of a track --
       -- so they should not be two different blues.
-      background-image = linear-gradient(to right, var(--theme-color-sky_40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))
+      background-image = linear-gradient(to right, var(__theme_color_sky_40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))
     }
     @thumb {
       appearance = none
@@ -2494,7 +2494,7 @@ style dropdown {
   }
   @focused {
     border-color = sky_40
-    shadow = 0 0 0 0.0625rem var(--theme-color-sky_40)
+    shadow = 0 0 0 0.0625rem var(__theme_color_sky_40)
   }
   @disabled {
     opacity = 0.5
@@ -3554,7 +3554,7 @@ style progress {
   -- No `value` at all means indeterminate: Pico sweeps a coloured segment
   -- across the track instead of showing a fill.
   @indeterminate {
-    background-image = linear-gradient(to right, var(--theme-color-sky_40) 30%, var(--theme-color-slate_30) 30%)
+    background-image = linear-gradient(to right, var(__theme_color_sky_40) 30%, var(__theme_color_slate_30) 30%)
     background-size = 150% 150%
     animation-name = progress_indeterminate
     animation-duration = 1s

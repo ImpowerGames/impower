@@ -16,7 +16,7 @@ import {
 import type { ProgramRoot } from "./ProgramRoot";
 import type { ProgramStory } from "./ProgramStory";
 import { flowScopeOwners } from "./ProgramStoryState";
-import { START_FLOW_NAME, SymbolKind } from "./ProgramSymbols";
+import { SymbolKind } from "./ProgramSymbols";
 import { countedPlaces, globalsDeclaredBy, parametersOf } from "./rootStartingValues";
 import { SurfaceStory } from "./storyVm/SurfaceStory";
 import { readableStoredFieldsOf } from "./storyVm/storyDefines";
@@ -335,25 +335,6 @@ export const applyStartPreset = (
     state.SetCount(count, visits, visits > 0 ? state.currentTurnIndex : null);
   }
   return skipped.sort((a, b) => a.at - b.at).map(({ key, reason }) => ({ key, reason }));
-};
-
-export const startStoryAt = (story: ProgramStory, setting: StartSetting): void => {
-  story.resetSeed = setting.seed;
-  const reseed = story.state.storySeed !== setting.seed;
-  if (story.stateIsPristine && reseed && story.state.previousRandom === 0) {
-    story.state.storySeed = setting.seed;
-  } else if (!story.stateIsPristine || reseed) {
-    story.ResetState();
-  }
-  applyStartPreset(story, setting);
-  if (setting.from === START_FLOW_NAME && !setting.args?.length) {
-    return;
-  }
-  story.ChoosePathString(
-    setting.from,
-    true,
-    setting.args?.map((literal) => valueOfLiteral(literal, story.context)) ?? [],
-  );
 };
 
 export const bindStartArguments = (

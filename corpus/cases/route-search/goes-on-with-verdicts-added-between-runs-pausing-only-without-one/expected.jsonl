@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"run","stop":{"kind":"decision","site":"main.sd:7:3","on":"jump","value":true,"raised":[]},"standing":{"status":"paused","untouched":false,"at":"main.sd:7:3","previous":"main.sd:7:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"extendDecisions"}
+{"op":"run","stop":{"kind":"decision","site":"main.sd:12:3","on":"jump","value":true,"raised":[]},"standing":{"status":"paused","untouched":false,"at":"main.sd:12:3","previous":"main.sd:12:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:7:3","value":false}],"draws":0,"ambientReads":0}
+{"op":"extendDecisions"}
+{"op":"run","stop":{"kind":"decision","site":"main.sd:12:3","on":"jump","value":false,"raised":[]},"standing":{"status":"paused","untouched":false,"at":"main.sd:12:3","previous":"main.sd:12:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:12:3","value":true},{"site":"main.sd:7:3","value":true}],"draws":0,"ambientReads":0}

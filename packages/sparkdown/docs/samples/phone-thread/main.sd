@@ -1,0 +1,218 @@
+define mia as character with
+  name = "MIA"
+end
+
+define sam as character with
+  name = "SAM"
+end
+
+define receive as typewriter with
+  letter_pause = 0
+end
+
+layout phone {
+  handset {
+    contact {
+      contact_name {
+        spade "♠"
+        who "MIA"
+      }
+      header_rule
+    }
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive {
+        dots "• • •"
+        text
+      }
+      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+      continue_indicator "►"
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.4s
+  clear = run
+  stack = bottom
+}
+
+style phone {
+  position = absolute
+  inset = 0
+  display = flex
+  flex-direction = column
+  justify-content = flex-end
+  align-items = center
+  padding-bottom = 7vh
+}
+
+style handset {
+  width = 95%
+  max-width = 900px
+  padding = 1.3em 0 1.45em
+  font-size = min(25px, 3.6vh, 4vw)
+  background-color = #0c0a08
+  translate = 0 0
+  transition-property = translate, layout
+  transition-duration = 0.42s, 0.26s
+  transition-easing = cubic-bezier(0.3, 1.25, 0.42, 1)
+  @initial { translate = 0 120% }
+  @hide { translate = 0 120%; transition-duration = 0.28s }
+}
+
+style contact {
+  padding = 0 7%
+}
+
+style contact_name {
+  display = flex
+  flex-direction = row
+  align-items = center
+  gap = 0.2em
+  color = #f2e6c9
+  font-size = 2.2em
+  letter-spacing = 0.02em
+  line-height = 1
+}
+
+style spade {
+  color = #e5323e
+  font-size = 1.36em
+}
+
+style header_rule {
+  height = 4px
+  margin-top = 0.45em
+  background-color = #e5bd2f
+}
+
+style thread {
+  display = flex
+  flex-direction = column
+  gap = 0.42em
+  padding = 0.52em 9.5% 0
+}
+
+style bubble {
+  position = relative
+  max-width = 72%
+  padding = 0.34em 0.6em
+  line-height = 1.22
+  transition-property = opacity, translate, layout
+  transition-duration = 0.2s, 0.2s, 0.3s
+  transition-easing = ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+style incoming {
+  align-self = flex-start
+  background-color = #b22a38
+  color = #ffffff
+  @initial { opacity = 0; translate = -26px 0 }
+  @show {
+    > dots { display = flex; animation = typing }
+    > text { opacity = 0 }
+  }
+  + incoming { margin-top = -0.2em }
+}
+
+style dots {
+  display = none
+  position = absolute
+  inset = 0
+  align-items = center
+  padding = 0 0.6em
+  color = #f2e6c9
+  letter-spacing = 0.1em
+}
+
+animation typing {
+  keyframes {
+    from { translate = "0 0" }
+    50% { translate = "0 -0.2em" }
+    to { translate = "0 0" }
+  }
+  timing {
+    duration = 0.5
+    iterations = 2
+  }
+}
+
+style outgoing {
+  align-self = flex-end
+  background-color = #f2e6c9
+  color = #161311
+  transition-duration = 0.2s, 0.2s, 0.38s
+}
+
+style compose {
+  position = relative
+  min-height = 2.5em
+  margin = 0.15em 9.5% 0
+}
+
+style draft {
+  width = 100%
+  margin = 0
+  display = flex
+  flex-direction = column
+  align-items = flex-end
+  transition = opacity 0.22s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+  > text {
+    max-width = 72%
+    padding = 0.5em 0.6em 0
+    line-height = 1.22
+    color = #f2e6c9
+  }
+}
+
+style rule {
+  align-self = stretch
+  height = 4px
+  background-color = #e5bd2f
+}
+
+style continue_indicator {
+  position = absolute
+  right = -1.65em
+  top = 0.5em
+  width = 1.5em
+  height = 1.5em
+  display = flex
+  align-items = center
+  justify-content = center
+  background-color = #e5bd2f
+  color = #000000
+  font-size = 0.7em
+}
+
+scene start
+  Sam's phone buzzes.
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  MIA [receive]: could try picking it
+  SAM [send]: You know how to pick locks?? >
+  MIA [receive]: im a man of many talents
+  MIA [receive]: i also lose my keys
+  MIA [receive]: frequently
+  SAM [send]: Anything I could do to help? Anything at all? I am standing right here. >
+  MIA [receive]: could give you a copy
+  SAM [send]: You know what I meant. >
+  MIA [receive]: tap once: pick lock. tap twice: hide
+  SAM [send]: Got it. > >
+  Sam puts the phone away. Ten minutes pass, and it buzzes again.
+  MIA [receive]: i have a plan b
+  MIA [receive]: meet me outside
+  Sam looks up at the window.
+end
