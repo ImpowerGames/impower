@@ -288,6 +288,18 @@ export function bindMorph(
   const requirements = morphRequirements(morph);
   const driven = [...requirements.groups.keys()];
   const candidates: MorphCandidate[] = [];
+  let filteredLooks: { name: string; image: unknown; selection: AttributeSelection }[] | undefined;
+  const lookCandidates = () => {
+    if (!filteredLooks) {
+      filteredLooks = [];
+      for (const [name, filtered] of Object.entries(context["filtered_image"] ?? {})) {
+        if (name.startsWith("$")) continue;
+        const resolved = resolveImageAttributes(context, filtered);
+        filteredLooks.push({ name, image: resolved.image, selection: resolved.selection });
+      }
+    }
+    return filteredLooks;
+  };
   for (const image of images) {
     const present = driven.filter((group) => image.vocabulary.groups[group]);
     if (driven.length > 0 && present.length === 0) continue;
@@ -303,11 +315,9 @@ export function bindMorph(
     const compatible =
       driven.length > 0 && missingGroups.length === 0 && missingStates.length === 0;
     const looks: { name: string; selection: AttributeSelection }[] = [{ name: image.name, selection: {} }];
-    for (const [name, filtered] of Object.entries(context["filtered_image"] ?? {})) {
-      if (name.startsWith("$") || name === image.name) continue;
-      const resolved = resolveImageAttributes(context, filtered);
-      if (resolved.image !== image.struct) continue;
-      looks.push({ name, selection: resolved.selection });
+    for (const look of lookCandidates()) {
+      if (look.name === image.name || look.image !== image.struct) continue;
+      looks.push({ name: look.name, selection: look.selection });
     }
     const variants: MorphVariantBinding[] = options.perGroup
       ? present

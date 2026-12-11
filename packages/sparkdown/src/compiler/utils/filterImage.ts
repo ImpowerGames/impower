@@ -43,7 +43,7 @@ interface RootMemo {
   derivations: Map<string, AttributeDerivation>;
 }
 
-const MAX_DERIVATIONS_PER_ROOT = 64;
+const MAX_DERIVATIONS_PER_ROOT = 1024;
 
 const memo = new WeakMap<object, RootMemo>();
 
@@ -89,7 +89,9 @@ const derivationOf = (entry: RootMemo, attributes: string[]): AttributeDerivatio
     selection: resolved.selection,
     diagnostics: [...entry.vocabulary!.diagnostics, ...resolved.diagnostics],
   };
-  if (entry.derivations.size >= MAX_DERIVATIONS_PER_ROOT) entry.derivations.clear();
+  if (entry.derivations.size >= MAX_DERIVATIONS_PER_ROOT) {
+    entry.derivations.delete(entry.derivations.keys().next().value!);
+  }
   entry.derivations.set(key, derivation);
   return derivation;
 };
