@@ -88,7 +88,7 @@ const addThemeStructEntries = (
   path: string[],
 ) => {
   for (const [key, value] of Object.entries(table)) {
-    if (key.startsWith("$")) {
+    if (key.startsWith("$") || key.startsWith(PREFIX)) {
       continue;
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {

@@ -17,6 +17,7 @@ theme dusk {
     gutter = 8px
     corner = 4px
   }
+  __tint = blue
 }
 
 layout main {
@@ -98,6 +99,11 @@ describe("custom property and theme names complete (I-3339)", () => {
     const found = labels(`style panel {\n  __|\n}\n`);
     expect(found).toContain("__theme_size_border_radius");
     expect(found).not.toContain("__theme_size_corner");
+  });
+
+  it("leaves a theme block's own custom property out of the theme names", () => {
+    const found = labels(`style panel {\n  __|\n}\n`);
+    expect(found.filter((label) => label.includes("tint"))).toEqual([]);
   });
 
   it("narrows to the typed prefix and replaces the whole name", () => {
