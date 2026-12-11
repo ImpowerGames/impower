@@ -39,6 +39,69 @@ scene start
 ${cues}end
 `;
 
+function position(text: string, offset: number) {
+  const before = text.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
+}
+
+function messagesAfterEdit(base: string, find: string, insert: string) {
+  const from = base.indexOf(find);
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: base, version: 1, languageId: "sparkdown" }],
+  } as any);
+  const before = messagesOf(compiler.compile({ textDocument: { uri: URI } }).program);
+  compiler.updateDocument({
+    textDocument: { uri: URI, version: 2 },
+    contentChanges: [
+      { range: { start: position(base, from), end: position(base, from + find.length) }, text: insert },
+    ],
+  });
+  const after = messagesOf(compiler.compile({ textDocument: { uri: URI } }).program);
+  return { before, after };
+}
+
+const ANCESTRY = (root: string) => `define widget with
+  size = 1
+end
+
+define companion as ${root} with
+  trust = 1
+end
+
+define hero as companion with
+  name = "HERO"
+end
+
+scene start
+  HERO:
+    Hi.
+end
+`;
+
+describe("an edit that changes whether a define descends from character (#3397)", () => {
+  test("reparenting its parent onto character clears the cue warning on the next compile", () => {
+    expect(messagesAfterEdit(ANCESTRY("widget"), "companion as widget", "companion as character")).toEqual({
+      before: ["Cannot find character named `HERO`"],
+      after: [],
+    });
+  });
+
+  test("reparenting its parent away from character brings the cue warning back on the next compile", () => {
+    expect(messagesAfterEdit(ANCESTRY("character"), "companion as character", "companion as widget")).toEqual({
+      before: [],
+      after: ["Cannot find character named `HERO`"],
+    });
+  });
+
+  test("renaming the subtype define's shown name is followed by the cue lookup", () => {
+    expect(messagesAfterEdit(ANCESTRY("character"), `name = "HERO"`, `name = "HERA"`)).toEqual({
+      before: [],
+      after: ["Cannot find character named `HERO`"],
+    });
+  });
+});
+
 describe("a define whose parent type descends from character (#3397)", () => {
   test("a cue finds it by name, by alias and by key, with no warning", () => {
     const program = compile(scene(`  HERO:\n    Hi.\n  STRANGER:\n    Who?\n  hero:\n    Me.\n  SARGE:\n    Fall in.\n`));
