@@ -20,16 +20,14 @@ describe("a story state holding a nil store", () => {
     expect(() => story.state.toJson()).not.toThrow();
   });
 
-  test("a nil store reloads as nil", () => {
+  test("a nil store reloads as nil", (context) => {
     const src = `store trust${START}`;
-    const { story, root } = internal.makeRuntimeStoryFromSource(src);
+    const { story } = makeRuntimeStoryFromSource(src, context);
     const saved = story.state.toJson();
 
-    const loaded = testStory(root);
+    const loaded = makeRuntimeStoryFromSource(src, context).story;
     loaded.state.LoadJson(saved);
-    const trust = loaded.state.variablesState.GetVariableWithName("trust");
-    expect(trust).not.toBeNull();
-    expect(trust).toBeInstanceOf(NullValue);
+    expect(loaded.perform({ op: "global", name: "trust" })).toEqual({ op: "global", ok: true, value: null });
     expect(() => loaded.state.toJson()).not.toThrow();
   });
 

@@ -1,0 +1,3 @@
+function api.a() return 11 end
+function api.b() return 12 end
+& store api = { decoy = function() return 2 end }; function api.f() return 7 end

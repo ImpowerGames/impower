@@ -1,22 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
-import * as internal from "./runtimeTestHarness";
 
 const compile = (context: RecordingContext, source: string) =>
   makeRuntimeStoryFromSource(`${source}scene start\nend\n`, context);
 
 const enter = (context: RecordingContext, source: string, args: unknown[] = []) => {
   const ctx = compile(context, source);
-  expect(ctx.errorMessages).toEqual([]);
-  ctx.story.ChoosePathString("entry", true, args);
-  const text = ctx.story.ContinueMaximally();
-  return { ctx, text, save: () => ctx.story.state.ToJson() as string };
-};
-
-const compileInternal = (source: string) => internal.makeRuntimeStoryFromSource(`${source}scene start\nend\n`);
-
-const enterInternal = (source: string, args: unknown[] = []) => {
-  const ctx = compileInternal(source);
   expect(ctx.errorMessages).toEqual([]);
   ctx.story.ChoosePathString("entry", true, args);
   const text = ctx.story.ContinueMaximally();
@@ -68,25 +57,33 @@ describe("entering a scene by name binds its parameters", () => {
     expect(save).not.toThrow();
   });
 
-  test("the durable save of a scene entered without its argument writes, loads and runs on", () => {
+  test("the durable save of a scene entered without its argument writes, loads and runs on", (context) => {
     const source = "scene entry(first: string)\n  Hello {first}.\n  Bye {first}.\nend\n";
-    const ctx = compileInternal(source);
+    const ctx = compile(context, source);
     expect(ctx.errorMessages).toEqual([]);
-    ctx.story.keepBeatSnapshots = true;
     ctx.story.ChoosePathString("entry");
     expect(ctx.story.Continue()).toBe("Hello nil.\n");
-    const saved = ctx.story.toSave();
-    const other = compileInternal(source);
-    other.story.keepBeatSnapshots = true;
-    other.story.loadSave(saved);
-    expect(other.story.currentText?.trim()).toBe("Hello nil.");
+    const standing = ctx.story.perform({ op: "standing" });
+    const saved = ctx.story.state.ToJson();
+    const other = compile(context, source);
+    const name = other.story.store("durable", saved);
+    expect(other.story.perform({ op: "loadSave", save: name })).toMatchObject({
+      ok: true,
+      report: { exact: true, chosen: null },
+    });
+    expect(other.story.perform({ op: "standing" })).toMatchObject({
+      status: standing.status,
+      at: standing.at,
+      restsAfter: standing.restsAfter,
+      callDepth: standing.callDepth,
+    });
     expect(other.story.Continue()).toBe("Bye nil.\n");
   });
 
-  test("the save of a scene entered without its argument loads", () => {
-    const { save } = enterInternal("scene entry(first: string)\n  Hello {first}.\nend\n");
+  test("the save of a scene entered without its argument loads", (context) => {
+    const { save } = enter(context, "scene entry(first: string)\n  Hello {first}.\nend\n");
     const saved = save();
-    const other = compileInternal("scene entry(first: string)\n  Hello {first}.\nend\n");
+    const other = compile(context, "scene entry(first: string)\n  Hello {first}.\nend\n");
     expect(() => other.story.state.LoadJson(saved)).not.toThrow();
   });
 });

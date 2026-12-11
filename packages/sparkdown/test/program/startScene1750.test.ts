@@ -28,8 +28,6 @@ const compiledRoot = (texts: Record<string, string>) => {
   return program.chunks!;
 };
 
-const programStoryOf = (texts: Record<string, string>): ProgramStory => new ProgramStory(compiledRoot(texts));
-
 const storyOf = (context: RecordingContext, texts: Record<string, string>) => {
   compiledRoot(texts);
   return recordedScript(
@@ -121,11 +119,11 @@ describe("the start of the story", () => {
     expect(beatsOf(story)).toEqual(["The opening, 1.\n"]);
   });
 
-  it("enters start from a load of a save of the state before its first step", () => {
+  it("enters start from a load of a save of the state before its first step", (context) => {
     for (const texts of [counted, branchFirst]) {
-      const save = quiet(() => programStoryOf(texts).toSave());
-      const story = programStoryOf(texts);
-      quiet(() => story.loadSave(save));
+      const save = quiet(() => storyOf(context, texts).state.toJson());
+      const story = storyOf(context, texts);
+      quiet(() => story.state.LoadJson(save));
       expect(beatsOf(story)).toEqual(
         texts === counted ? ["Visits 1, turns 0.\n"] : ["The opening, 1.\n"],
       );

@@ -362,11 +362,11 @@ describe("a function value", () => {
     expect(values.filter((value) => value instanceof SymbolValue).length).toBeGreaterThan(3);
   });
 
-  it("that a save of another program holds calls the function of its name, not the one its id names here", () => {
+  it("that a save of another program holds calls the function of its name, not the one its id names here", (context) => {
     const run = (lines: string[]) => {
       const { program } = compileScript(lines.join("\n"));
       expect(program.chunks).toBeDefined();
-      return { story: new ProgramStory(program.chunks!), root: program.chunks! };
+      return { story: recordedScript(lines.join("\n"), context), root: program.chunks! };
     };
     const saving = run([
       "store held = 0",

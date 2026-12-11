@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
 import { reviewJobFiles } from "../../scripts/review-job-root.mjs";
-import { readJournalRows, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
+import { endsWithToken, readJournalRows, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, sameWords as sameText, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
@@ -65,14 +65,9 @@ export function roundState(journals) {
     else if (!exited && !running && reserved && l.terminal && notStarted?.slotReleased !== true) blockers.push(`${where} reserved a slot but recorded neither its start nor its exit, so a reviewer may still run`);
     l.exitedAt = exited?.time ?? null;
   }
-  for (const r of accounting.rounds) {
-    if (r.unknownPlans?.length) blockers.push(`round ${r.round}'s planned reviewer count is unknown: no launcher plan here names ${r.unknownPlans.join(", ")} as its journal`);
-    else if (!r.complete) blockers.push(r.planned ? `round ${r.round} still plans ${r.pending.join(", ")}` : `round ${r.round} has ${r.completedCount} of its ${r.plannedCount} planned reviewers' completions here${r.counted > r.seen ? ` (its journals count ${r.counted}; the others' journals are elsewhere)` : ""}`);
-  }
-  const current = accounting.rounds.find((r) => r.round === accounting.completedRound);
   return {
     completedRound: accounting.completedRound, startedRound: accounting.startedRound, reviewedHead: accounting.reviewedHead,
-    plannedReviewers: current ? current.planned ?? `${current.plannedCount} unnamed` : null, recovery: accounting.recovery,
+    recovery: accounting.recovery,
     roundsSeen: accounting.rounds.map((r) => r.round), changedPlans: accounting.rounds.flatMap((r) => r.changed.map((c) => ({ round: r.round, file: c.file, planned: r.plan, declared: c.declared }))),
     reports: accounting.completions.flatMap((c) => c.comments.map((comment) => ({ round: c.round, reviewerId: c.reviewerId, attempt: c.attempt, reviewedHead: c.reviewedHead, comment }))),
     launches: accounting.launches, completions: accounting.completions,
@@ -165,9 +160,10 @@ export function audit(state, decisions) {
   for (let r = MAX_REVIEW_ROUNDS + 1; r <= state.startedRound; r++) if (state.launches.some((l) => l.round === r)) violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`);
   violations.push(...uncovered.filter((u) => u.launch).map((u) => u.text));
   for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
+  const reached = [...state.completions, ...(state.postedReports ?? [])];
   const events = [
-    ...state.completions.map((c) => ({ ...c, kind: "reached" })),
-    ...state.completions.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
+    ...reached.map((c) => ({ ...c, kind: "reached" })),
+    ...reached.map((c) => ({ ...c, exitedAt: c.time, time: c.recordedAt ?? c.time, kind: "completed" })),
     ...state.launches.map((l) => ({ ...l, launch: true, kind: "launching" })),
   ].sort((a, b) => byTime(a, b) || tieRank(a) - tieRank(b));
   tallyRounds(events.filter((e) => e.kind !== "reached"));
@@ -184,7 +180,7 @@ export function audit(state, decisions) {
     if (e.round < highest) violations.push(`${e.file} launched a round ${e.round} reviewer at ${e.time}, after round ${highest} completed; a restarted count is not a new round`);
   }
   for (const l of state.launches) {
-    const planned = state.completions.find((c) => c.round === l.round)?.plannedRoundReviewers;
+    const planned = reached.find((c) => c.round === l.round && c.plannedRoundReviewers)?.plannedRoundReviewers;
     if (planned && l.reviewerId && !planned.includes(l.reviewerId)) violations.push(`${l.file} launched reviewer ${l.reviewerId} in round ${l.round}, which planned ${planned.join(", ")}; an added reviewer needs a new round`);
   }
   violations.push(...uncovered.filter((u) => !u.launch).map((u) => u.text));
@@ -203,8 +199,22 @@ export function acceptanceApplies(decisions, head) {
 }
 
 
+export function withPostedReports(state, comments) {
+  const known = new Set(state.reports.map((r) => r.comment));
+  const posted = state.launches.filter((l) => l.reportStands && !state.completions.some((c) => c.file === l.file && c.index === l.index)).flatMap((l) => {
+    const floor = Math.floor(Date.parse(l.reportNotBefore) / 1000) * 1000;
+    return comments.filter((c) => !known.has(c.id) && Date.parse(c.created_at) >= floor && (c.body ?? "").includes(l.head) && endsWithToken(c.body, l.reportToken))
+      .map((c) => ({ file: l.file, round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, plannedRoundReviewers: l.plannedReviewers, plannedCount: l.plannedCount, reviewedHead: l.head, comment: c.id, time: c.created_at, posted: true }));
+  });
+  if (!posted.length) return state;
+  const reviewed = [...state.completions.map((c) => ({ round: c.round, reviewedHead: c.reviewedHead, time: c.time })), ...posted].sort(byTime);
+  const completedRound = Math.max(state.completedRound, ...posted.map((p) => p.round));
+  return { ...state, completedRound, reviewedHead: reviewed.filter((r) => r.round === completedRound).at(-1).reviewedHead, reports: [...state.reports, ...posted.map((p) => ({ round: p.round, reviewerId: p.reviewerId, attempt: p.attempt, reviewedHead: p.reviewedHead, comment: p.comment }))], postedReports: posted };
+}
+
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
 export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}`, mainCi = null }) {
+  state = withPostedReports(state, comments);
   const blockers = [...state.blockers];
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
   const missing = [...postedReviewRounds(comments)].filter((r) => !state.roundsSeen.includes(r)).sort((a, b) => a - b);
@@ -236,7 +246,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
   const extension = decisions.filter((d) => d.trusted && d.kind === "extend").at(-1);
   return {
     pr, head: pull.head, branch: pull.branch, completedRound: state.completedRound, startedRound: state.startedRound, limit: Math.max(FIRST_CHECKPOINT_ROUND, extension?.limit ?? 0),
-    reviewedHead: state.reviewedHead, plannedReviewers: state.plannedReviewers, range, checks, suiteGate: gate, mainFailures: fromMain.length ? { run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, checks: fromMain } : null, reports,
+    reviewedHead: state.reviewedHead, range, checks, suiteGate: gate, mainFailures: fromMain.length ? { run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, checks: fromMain } : null, reports,
     lastExit: state.launches.map((l) => l.exitedAt).filter(Boolean).sort().at(-1) ?? null, lastAdjudication: reports.map((r) => r.adjudicatedAt).filter(Boolean).sort().at(-1) ?? null,
     decisions: decisions.map(({ id, kind, round, head, comment, trusted: t, malformed }) => ({ id, kind, round, head, comment, trusted: t, ...(malformed && { malformed }) })),
     inForce: inForceOf(decisions),
@@ -343,7 +353,7 @@ export function renderDecision(d, e) {
     ...(d.authority ? ["", fenced(d.authority)] : []),
     "",
     d.due
-      ? `- Round state: round ${d.round} is complete (limit ${d.limitBefore} before this decision); its planned reviewers (${[e.plannedReviewers].flat().join(", ")}) exited, and every report has its adjudication (${d.reports.map((r) => `${r.comment} in ${r.adjudication}`).join(", ") || "none"}).`
+      ? `- Round state: round ${d.round} is complete (limit ${d.limitBefore} before this decision); every reviewer launch exited, and every report has its adjudication (${d.reports.map((r) => `${r.comment} in ${r.adjudication}`).join(", ") || "none"}).`
       : `- Round state: no checkpoint is due, so this question reaches the maintainer before the review gates hold: ${[...d.blockers, ...d.audit].map(line).join("; ")}. Reports and their adjudications: ${d.reports.map((r) => `${r.comment} ${r.adjudication ? `in ${r.adjudication}` : "not adjudicated"}`).join(", ") || "none"}.`,
     `- Independently reviewed through \`${d.reviewedHead}\`${d.due ? "" : " (the last reviewer to complete; the round's coverage is as stated above)"}.`,
     `- Head \`${d.head}\`. ${commits.length ? `Unreviewed: \`${d.range.from.slice(0, 9)}..${d.range.to.slice(0, 9)}\`, ${commits.length} commit${commits.length > 1 ? "s" : ""} (${commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${line(c.subject)}${c.via ? ` (merged in by \`${c.via.slice(0, 9)}\`)` : c.merge === "base" ? " (base merge, shown as its remerge diff)" : c.merge ? " (merge of commits no review saw, shown in full)" : ""}`).join("; ")}), diff SHA-256 \`${d.range.diffSha256}\`.` : "Nothing after the reviewed head is unreviewed."}`,

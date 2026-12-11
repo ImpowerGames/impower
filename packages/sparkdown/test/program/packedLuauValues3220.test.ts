@@ -4,7 +4,6 @@ import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import { HEADER_WORDS } from "../../src/program/ProgramChunk";
 import { Op, opOf } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
 import { loadProgram } from "../../src/program/loadProgram";
 import { packProgram } from "../../src/program/packProgram";
 import { decodePacked } from "../../src/program/packedProgramCodec";
@@ -344,23 +343,26 @@ describe("a function value is made by MakeClosure (I-3220)", () => {
 });
 
 describe("a save resumes inside a statement that makes closures (I-3220)", () => {
-  const resumed = (text: string): { exact: boolean; warnings: string[]; rest: string[] } => {
-    const root = compiled(text);
-    const first = new ProgramStory(root);
+  const resumed = (
+    text: string,
+    context: RecordingContext,
+  ): { exact: boolean | null; warnings: string[] | null; rest: string[] } => {
+    compiled(text);
+    const first = recordedScript(text, context);
     first.Continue();
-    const saved = first.toSave();
-    const second = new ProgramStory(root);
-    second.loadSave(saved);
+    const saved = first.state.toJson();
+    const second = recordedScript(text, context);
+    const loaded = second.perform({ op: "loadSave", save: second.store("stored-1", saved) });
+    const report = loaded.ok ? loaded.report : null;
     const rest: string[] = [];
     while (second.canContinue) {
-      const line = second.Continue()?.trim();
+      const line = second.Continue().trim();
       if (line) rest.push(line);
     }
-    const report = second.loadedSaveReport!;
-    return { exact: report.exact, warnings: [...report.warnings], rest };
+    return { exact: report?.exact ?? null, warnings: report ? [...report.warnings] : null, rest };
   };
 
-  it.each([
+  it.for<[string, string, string, string]>([
     [
       "two closures passed to a call that pauses",
       "  & x = apply(function() return 4 end, function() return 6 end)\n  After {x}.\n",
@@ -385,8 +387,8 @@ describe("a save resumes inside a statement that makes closures (I-3220)", () =>
       "function apply(f)\n  display(\"Applying\")\n  return f() + 1\nend\n",
       "After 433.",
     ],
-  ])("%s", (_, body, functions, after) => {
-    expect(resumed(`store x = 0\nstore t = nil\nscene start\n${body}end\n${functions}`)).toEqual({
+  ])("%s", ([_, body, functions, after], context) => {
+    expect(resumed(`store x = 0\nstore t = nil\nscene start\n${body}end\n${functions}`, context)).toEqual({
       exact: true,
       warnings: [],
       rest: [after],

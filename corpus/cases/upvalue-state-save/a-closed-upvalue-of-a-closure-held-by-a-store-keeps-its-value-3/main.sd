@@ -1,0 +1,14 @@
+function make()
+  local n = 10
+  return function()
+    n = n + 1
+    return n
+  end
+end
+store inc = make()
+
+scene start
+  First {inc()}.
+  Second {inc()}.
+  fin
+end

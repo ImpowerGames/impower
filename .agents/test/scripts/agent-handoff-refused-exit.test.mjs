@@ -89,7 +89,7 @@ const launch = (mode) => {
   assert.equal(completed.providerError, refusal, "the completion records the provider's error");
   assert.deepEqual(completed.completedRoundReviewers, { undirected: 1 });
   const accounting = reviewAccounting([{ file: journal, rows: list, plan }]);
-  assert.deepEqual(accounting.rounds[0].pending, [], "the round counts the reviewer");
+  assert.deepEqual(accounting.rounds[0].completedReviewers, { undirected: 1 }, "the round counts the reviewer");
   assert.deepEqual(roundState([{ file: journal, rows: list, plan }]).blockers, []);
   console.log("PASS: a reviewer that posted its report and wrote its completion artifact before a refused final turn is journalled completed with its exit code and provider error");
 }
@@ -202,7 +202,7 @@ const sibling = (reviewerId, completedRoundReviewers, minute) => {
 };
 const siblings = [sibling("blast", { blast: 1 }, 10), sibling("boundaries", { blast: 1, boundaries: 1 }, 20)];
 const accountingBefore = reviewAccounting([...siblings, { file: blockedJournal, rows: readJournalRows(blockedJournal), plan: blockedPlan }]);
-assert.deepEqual(accountingBefore.rounds[0].pending, ["undirected"], "before the record, the round still waits for the refused reviewer");
+assert.deepEqual(accountingBefore.rounds[0].completedReviewers, { blast: 1, boundaries: 1 }, "before the record, the refused reviewer has no completion");
 execFileSync(process.execPath, [launcher, "record-report", blockedJournal, "7369398317", readBack], { encoding: "utf8", windowsHide: true });
 const recorded = readJournalRows(blockedJournal);
 assert.deepEqual(recorded.map((row) => row.event).slice(-4), ["blocked", "completed", "report-posted", "finished"]);
@@ -211,7 +211,7 @@ assert.deepEqual({ ...completed, readBackSha256: undefined, recordedAt: undefine
 const postedRow = recorded.find((row) => row.event === "report-posted");
 assert.deepEqual({ ...postedRow, time: undefined, readBackSha256: undefined }, { time: undefined, readBackSha256: undefined, event: "report-posted", index: 0, step: "review", head: realHead, commentId: 7369398317, postedBy: "reviewer" });
 const after = [...siblings, { file: blockedJournal, rows: recorded, plan: blockedPlan }];
-assert.deepEqual(reviewAccounting(after).rounds[0].pending, [], "the round counts the refused reviewer");
+assert.deepEqual(reviewAccounting(after).rounds[0].completedReviewers, { blast: 1, boundaries: 1, undirected: 1 }, "the round counts the refused reviewer");
 assert.deepEqual(reviewAccounting(after).completions.find((entry) => entry.file === blockedJournal).comments, [7369398317]);
 assert.deepEqual(roundState(after).blockers, []);
 assert.throws(() => recordCoordinatorReport(blockedJournal, 7369398317, readBack), /does not end/, "a recorded journal is not recorded twice");

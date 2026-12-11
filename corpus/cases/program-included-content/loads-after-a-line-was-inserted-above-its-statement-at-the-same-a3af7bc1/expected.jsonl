@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"First one.\n","styledText":"First one.\n","tags":[],"display":[{"target":"action","text":"First one."}]}},"standing":{"status":"ready","untouched":false,"at":"includes/first.sd:3:1","previous":"includes/first.sd:2:1","restsAfter":"includes/first.sd:2:1","callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"First two.\n","styledText":"First two.\n","tags":[],"display":[{"target":"action","text":"First two."}]}},"standing":{"status":"ready","untouched":false,"at":"includes/first.sd:4:1","previous":"includes/first.sd:3:1","restsAfter":"includes/first.sd:3:1","callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"standing","status":"ready","untouched":false,"at":"includes/first.sd:4:1","previous":"includes/first.sd:3:1","restsAfter":"includes/first.sd:3:1","callDepth":2}
+{"op":"toSave","ok":true}

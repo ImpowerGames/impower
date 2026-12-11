@@ -6,9 +6,13 @@ import {
   makeRuntimeStoryFromFile,
   makeRuntimeStoryFromSource,
   runToEnd,
+  type CorpusStory,
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
 import { plainText } from "../../src/display/displayRuns";
+
+const visitsOf = (story: CorpusStory, flow: string) =>
+  story.perform({ op: "saveValues" }).values.find((value) => value.key === `visits:${flow}`)?.value;
 
 const beatTexts = (vm: ReturnType<typeof testVm>["vm"]): string[] => {
   const out: string[] = [];
@@ -162,31 +166,31 @@ describe("Builtins (ported from inkjs)", () => {
     }
   });
 
-  test("visit counts when choosing (VisitCountAtPathString)", () => {
-    const ctx = internal.makeRuntimeStoryFromFile("builtins", "visit-counts-when-choosing");
+  test("visit counts when choosing (VisitCountAtPathString)", (context) => {
+    const ctx = makeRuntimeStoryFromFile("builtins", "visit-counts-when-choosing", context);
     expect(ctx.errorMessages).toEqual([]);
 
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(0);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.ChoosePathString("TestKnot", true, []);
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.ChooseChoiceIndex(0);
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(0);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(0);
 
     ctx.story.Continue();
-    expect(internal.visitCountOf(ctx.story, "TestKnot")).toBe(1);
-    expect(internal.visitCountOf(ctx.story, "TestKnot2")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot")).toBe(1);
+    expect(visitsOf(ctx.story, "TestKnot2")).toBe(1);
   });
 
   test("visit count bug due to nested containers", (context) => {
