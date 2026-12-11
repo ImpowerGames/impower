@@ -90,7 +90,7 @@ describe("a function nested in a define's method", () => {
     return math()
   end
 end
-assert(thing.change(nil) == 3)`, context);
+assert(thing.change(nil) == 3)`, context, "story");
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
@@ -106,7 +106,7 @@ assert(thing.change(nil) == 3)`, context);
     return math()
   end
 end
-assert(thing.change() == 3)`, context);
+assert(thing.change() == 3)`, context, "story");
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
@@ -124,7 +124,7 @@ assert(thing.change() == 3)`, context);
 end
 local before, after = thing.get()
 assert(before == 5, tostring(before))
-assert(after == 6, tostring(after))`, context);
+assert(after == 6, tostring(after))`, context, "story");
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

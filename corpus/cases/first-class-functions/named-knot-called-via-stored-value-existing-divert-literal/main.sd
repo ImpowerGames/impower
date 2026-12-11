@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function double(x)
+return x * 2
+end
+
+function run()
+local f = -> double
+host_record(f(5))
+end
+
+function host_record(...)
+  return 10
+end

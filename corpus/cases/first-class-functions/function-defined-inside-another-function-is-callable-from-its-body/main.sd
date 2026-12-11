@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function helper()
+return 42
+end
+host_record(helper())
+end
+
+function host_record(...)
+  return 42
+end

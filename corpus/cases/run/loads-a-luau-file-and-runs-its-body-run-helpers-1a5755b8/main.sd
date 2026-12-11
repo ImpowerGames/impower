@@ -1,0 +1,10 @@
+
+
+scene start
+  run 'helpers'	
+  done
+end
+
+function harness_record(...)
+  return 42
+end

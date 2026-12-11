@@ -1,0 +1,19 @@
+
+scene start
+  & outer()
+  done
+end
+
+function outer()
+function middle()
+function inner()
+return 99
+end
+host_record(inner())
+end
+middle()
+end
+
+function host_record(...)
+  return 99
+end

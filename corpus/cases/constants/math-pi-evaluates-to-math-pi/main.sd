@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(math.pi)
+end
+
+function host_record(...)
+  return 3.141592653589793
+end

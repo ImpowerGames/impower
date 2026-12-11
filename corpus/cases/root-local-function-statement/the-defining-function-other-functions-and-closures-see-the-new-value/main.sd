@@ -1,0 +1,12 @@
+scene start
+  local function g() return 1 end
+  local f = function() return g() end
+  local function get()
+    return g()
+  end
+  local function change()
+    function g() return 3 end
+    return g()
+  end
+  Got {change()} {get()} {f()} {g()}.
+end

@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function double(n)
+return n * 2
+end
+host_record(double(7))
+end
+
+function host_record(...)
+  return 14
+end

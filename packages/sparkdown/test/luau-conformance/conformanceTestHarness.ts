@@ -1,5 +1,5 @@
 import { testCompiler, testStory } from "../engineUnderTest";
-import { MAIN_FILE, type DiagnosticRecord, type StepRecord } from "../corpus/caseFormat";
+import { MAIN_FILE, type DiagnosticRecord, type Layer, type StepRecord } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { compileMessages } from "../runtime/runtimeTestHarness";
 import { OK_MARKER_WRITTEN, PREAMBLE_LINE_COUNT, wrapConformanceSource } from "./conformanceWrapper";
@@ -34,8 +34,8 @@ const raisedBy = (records: readonly StepRecord[]): DiagnosticRecord[] =>
     ];
   });
 
-export function runConformanceSource(fixtureSource: string, context: RecordingContext): ConformanceResult {
-  const { story, program } = recordedStory(new Map([[MAIN_FILE, wrapConformanceSource(fixtureSource)]]), "luau", context);
+export function runConformanceSource(fixtureSource: string, context: RecordingContext, layer: Layer = "luau"): ConformanceResult {
+  const { story, program } = recordedStory(new Map([[MAIN_FILE, wrapConformanceSource(fixtureSource)]]), layer, context);
   const { errorMessages, warningMessages } = compileMessages(program.program);
   story.onError = () => {};
   const output = story.ContinueMaximally();

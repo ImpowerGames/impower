@@ -1,0 +1,13 @@
+function b()
+  local function inner()
+    function type(n)
+      if n == 0 then return 'replacement' end
+      return type(n - 1)
+    end
+    return type(1)
+  end
+  return inner()
+end
+scene start
+  B {b()}.
+end

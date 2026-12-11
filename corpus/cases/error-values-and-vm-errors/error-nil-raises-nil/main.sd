@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ok, err = pcall(function() error(nil) end)
+assert(not ok and err == nil)
+local ok2, err2 = pcall(error)
+assert(not ok2 and err2 == nil)
+assert(select('#', pcall(error)) == 2)
+
+end

@@ -122,7 +122,9 @@ export const judgeCase = (
   if (verdict.kind === "unrestatable") {
     return {
       kind: "unrecordable",
-      reason: `its script is plain Luau and the VM differs from Luau in a way a case cannot restate: ${verdict.reason}`,
+      reason: `its script is plain Luau and the VM differs from Luau in a way a case cannot restate: ${verdict.reason}${
+        verdict.luau.error === null ? "" : ` (Luau raises "${verdict.luau.error}")`
+      }`,
     };
   }
   if (verdict.kind !== "differs") {

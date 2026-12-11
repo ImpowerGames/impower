@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(_VERSION)
+end
+
+function host_record(...)
+  return "Luau"
+end

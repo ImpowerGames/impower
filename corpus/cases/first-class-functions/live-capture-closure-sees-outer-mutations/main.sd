@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 10
+local f = function() return n end
+n = 100
+host_record(f())
+end
+
+function host_record(...)
+  return 100
+end

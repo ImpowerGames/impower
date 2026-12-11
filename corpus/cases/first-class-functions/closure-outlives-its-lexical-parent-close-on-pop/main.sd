@@ -1,0 +1,25 @@
+
+scene start
+  & driver()
+  done
+end
+
+function driver()
+local g = make()
+g()
+g()
+host_record(g())
+end
+
+function make()
+local total = 0
+local f = function()
+total = total + 1
+return total
+end
+return f
+end
+
+function host_record(...)
+  return 3
+end

@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local n = 0
+local function step()
+  n = n + 1
+  return n < 3
+end
+while step() do end
+assert(n == 3, "n is " .. tostring(n))
+
+
+end

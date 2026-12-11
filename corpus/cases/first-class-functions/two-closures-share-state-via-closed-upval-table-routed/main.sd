@@ -1,0 +1,29 @@
+
+scene start
+  & driver()
+  done
+end
+
+function driver()
+local pair = make_totaler()
+local bump = pair.bump
+local peek = pair.peek
+bump()
+bump()
+host_record(peek())
+end
+
+function make_totaler()
+local n = 0
+local bump = function()
+n = n + 1
+end
+local peek = function()
+return n
+end
+return { bump = bump, peek = peek }
+end
+
+function host_record(...)
+  return 2
+end

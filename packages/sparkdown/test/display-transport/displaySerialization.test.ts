@@ -217,14 +217,16 @@ describe("a save written before tag codes (#2145)", () => {
     expect(load("A <B>word</B>.")).toBe(`A ${tagCode("B")}word${tagCode("/B")}.`);
   });
 
-  test("reads a known tag in a waiting choice's styled text", (context) => {
-    const source = `scene start\n  The gate.\n  choose\n    + Go <b>far</b> now\n      Gone.\n      done\n  end\nend\n`;
-    const { story: storyA } = makeRuntimeStoryFromSource(source, context);
+  test("reads a known tag in a waiting choice's styled text", () => {
+    const compiled = compile(
+      `scene start\n  The gate.\n  choose\n    + Go <b>far</b> now\n      Gone.\n      done\n  end\nend\n`,
+    );
+    const storyA = testStory(compiled);
     storyA.ContinueMaximally();
     const styled = storyA.currentChoices.map((choice) => choice.styledText);
     expect(styled[0]).toContain(tagCode("b"));
-    const { story: storyB } = makeRuntimeStoryFromSource(source, context);
-    loadStored(storyB, "legacy", JSON.stringify(legacy(JSON.parse(storyA.state.ToJson()))));
+    const storyB = testStory(compiled);
+    storyB.state.LoadJson(JSON.stringify(legacy(JSON.parse(storyA.state.ToJson() as string))));
     expect(storyB.currentChoices.map((choice) => choice.styledText)).toEqual(styled);
   });
 });
@@ -311,14 +313,16 @@ describe("a save whose tag codes hold a value after a colon (#2391)", () => {
     expect(storyB.currentStyledText).toBe(styled);
   });
 
-  test("reads a known tag's code in a waiting choice's styled text", (context) => {
-    const source = `scene start\n  The gate.\n  choose\n    + Go <speed=0.5>far now\n      Gone.\n      done\n  end\nend\n`;
-    const { story: storyA } = makeRuntimeStoryFromSource(source, context);
+  test("reads a known tag's code in a waiting choice's styled text", () => {
+    const compiled = compile(
+      `scene start\n  The gate.\n  choose\n    + Go <speed=0.5>far now\n      Gone.\n      done\n  end\nend\n`,
+    );
+    const storyA = testStory(compiled);
     storyA.ContinueMaximally();
     const styled = storyA.currentChoices.map((choice) => choice.styledText);
     expect(styled[0]).toContain(tagCode("speed=0.5"));
-    const { story: storyB } = makeRuntimeStoryFromSource(source, context);
-    loadStored(storyB, "colon-codes", JSON.stringify(colonCodes(JSON.parse(storyA.state.ToJson()))));
+    const storyB = testStory(compiled);
+    storyB.state.LoadJson(JSON.stringify(colonCodes(JSON.parse(storyA.state.ToJson() as string))));
     expect(storyB.currentChoices.map((choice) => choice.styledText)).toEqual(styled);
   });
 
