@@ -260,7 +260,7 @@ try {
       try { outcome = await runHandoff(run.file, { slotRoot: slots }); } finally { restore(); }
       const rows = fs.readFileSync(run.journal, "utf8").trim().split("\n").map((line) => JSON.parse(line));
       const at = (event) => rows.findIndex((row) => row.event === event);
-      assert.ok(at("route-probed") >= 0 && at("route-probed") < at("reserved") && at("reserved") < at("running") && at("running") < at("exited") && at("exited") < at("reviewer-conversation") && at("reviewer-conversation") < at("completed"), `probe, reservation, launch, exit, conversation and completion are journalled in order: ${rows.map((row) => row.event).join(", ")}`);
+      assert.ok(at("route-probed") >= 0 && at("route-probed") < at("reserved") && at("reserved") < at("running") && at("running") < at("exited") && at("exited") < at("reviewer-conversation") && at("reviewer-conversation") < at("reviewer-result-verified") && at("reviewer-result-verified") < at("completed"), `probe, reservation, launch, exit, conversation, verified result and completion are journalled in order: ${rows.map((row) => row.event).join(", ")}`);
       assert.equal(spawned.length, 2, "the route probe and the review each start the CLI once");
       assert.equal(rows[at("launching")].agyAppDataDir, path.resolve(ambient.ANTIGRAVITY_APP_DATA_DIR), "the launching row records the app data directory the CLI writes its transcript to");
       assert.equal(versionEnvs.length, 1, "the launcher checks the CLI's version once");
@@ -421,6 +421,7 @@ try {
       stub();
       try { await assert.rejects(runHandoff(run.file, { slotRoot: path.join(scratch, "effort-slots") }), /Gemini review stream does not verify; it needs the declared model and effort gemini-4-neon-medium in every transcript model row \(found "gemini-4-neon-low"\)/); } finally { restore(); delete process.env.FIXTURE_MODE; }
       assert.equal(fs.readFileSync(run.journal, "utf8").includes("reviewer-conversation"), false, "an unverified stream writes no report");
+      assert.equal(fs.readFileSync(run.journal, "utf8").includes("reviewer-result-verified"), false, "an unverified stream records no verified result");
       console.log("PASS: a review whose transcript ran at another effort is refused and leaves no report");
     }
 

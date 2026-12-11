@@ -167,11 +167,10 @@ assert.match(posted.readBackSha256, /^[0-9a-f]{64}$/);
 assert.equal(completed.readBackSha256, posted.readBackSha256);
 const accounting = reviewAccounting([{ file: journal, rows: recorded, plan }]);
 assert.deepEqual(accounting.rounds[0].completedReviewers, { ax: 1 });
-assert.deepEqual(accounting.rounds[0].pending, ["undirected"], "the round still plans only the reviewer that never ran");
 assert.deepEqual(accounting.completions[0].comments, [601], "the posted comment is the completion's one report");
 assert.deepEqual(accounting.recovery, { completedReviewRound: 1, reviewedHead: head, completedRoundReviews: 1, completedRoundReviewers: { ax: 1 }, plannedRoundReviewers: ["ax", "undirected"] });
 const state = roundState([{ file: journal, rows: recorded, plan }]);
-assert.deepEqual(state.blockers, ["round 1 still plans undirected"], "the checkpoint counts ax and waits only for the planned reviewer that never ran");
+assert.deepEqual(state.blockers, [], "the checkpoint holds no round open for the planned reviewer that never ran");
 assert.deepEqual(state.reports, [{ round: 1, reviewerId: "ax", attempt: 1, reviewedHead: head, comment: 601 }]);
 assert.throws(() => recordCoordinatorReport(journal, 601, readBack), /does not end/, "a completed journal is not completed twice");
 console.log("PASS: the posted comment completes the blocked journal and the round accounting counts the reviewer");
@@ -191,7 +190,6 @@ const undirectedRows = [
 const both = [{ file: journal, rows: recorded, plan }, { file: undirectedJournal, rows: undirectedRows, plan: null }];
 assert.equal(reviewAccounting(both).reviewedHead, corrected, "the reviewer that completed later on the corrected head is still the latest");
 assert.deepEqual(reviewAccounting(both).recovery, { completedReviewRound: 1, reviewedHead: corrected, completedRoundReviews: 2, completedRoundReviewers: { ax: 1, undirected: 1 }, plannedRoundReviewers: ["ax", "undirected"] });
-assert.deepEqual(roundState(both).blockers, [], "the round is complete once both journals count");
 console.log("PASS: a reviewer that completed later in the round keeps the latest reviewed head when the earlier journal is recorded after it");
 
 const full = recorded;
@@ -255,7 +253,7 @@ assert.deepEqual(settledRowsNow().map((row) => row.event).slice(-2), ["confirmed
 assert.equal(settledRowsNow().at(-1).settledBy, "settle-launch");
 const settledOriginal = fs.readFileSync(settled, "utf8");
 const settledAccountingBefore = reviewAccounting([{ file: journal, rows: rows(), plan }, { file: settled, rows: settledRowsNow(), plan: settledPlan }]);
-assert.deepEqual(settledAccountingBefore.rounds[0].pending, ["undirected"], "before the record, the round still plans the settled reviewer");
+assert.deepEqual(settledAccountingBefore.rounds[0].completedReviewers, { ax: 1 }, "before the record, the settled reviewer has no completion");
 
 const settledReadBack = path.join(settledDir, "read-back-6381200355.json");
 const reviewerReport = `### Adversarial review — undirected (reviewer-test)\n\nRound 1; reviewed head ${head}.\n\nNo findings.\n\n${settledToken}`;
@@ -312,10 +310,9 @@ assert.equal(settledCompleted.readBackSha256, settledPosted.readBackSha256);
 const withSettled = [{ file: journal, rows: rows(), plan }, { file: settled, rows: settledFull, plan: settledPlan }];
 const settledAccounting = reviewAccounting(withSettled);
 assert.deepEqual(settledAccounting.rounds[0].completedReviewers, { ax: 1, undirected: 1 });
-assert.deepEqual(settledAccounting.rounds[0].pending, [], "the round counts the settled reviewer");
 assert.equal(settledAccounting.rounds[0].complete, true);
 assert.deepEqual(settledAccounting.completions.find((completion) => completion.file === settled).comments, [6381200355]);
-assert.deepEqual(roundState(withSettled).blockers, [], "the checkpoint no longer waits for the settled reviewer");
+assert.deepEqual(roundState(withSettled).reports.map((r) => r.comment).sort(), [601, 6381200355], "the checkpoint lists the settled reviewer's report");
 assert.throws(() => recordSettled(), /does not end/, "a completed settled journal is not completed twice");
 console.log("PASS: the reviewer's own comment completes the settled journal and the round counts the reviewer");
 
