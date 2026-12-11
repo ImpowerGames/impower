@@ -125,6 +125,7 @@ export function collectDisplayRuns(
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);
       const content = ctx.read(node.from + 1, node.to - 1);
+      // value-level: an unknown tag's isolated written content, whose escapes are read as text
       const tag = compileTag(content) ?? { name: content.replace(/\\(.?)/gsu, "$1") };
       codes.push({ at: node.from, run: { kind: "tag", tag }, closes: false, depth });
       return;
