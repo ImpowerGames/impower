@@ -533,22 +533,22 @@ describe("a displayed alternator keeps its behaviour", () => {
 });
 
 describe("an alternator in Luau code's count is saved and loaded (I-1284)", () => {
-  test("a value alternator continues with its second arm after a save taken after the first call", () => {
+  test("a value alternator continues with its second arm after a save taken after the first call", (context) => {
     const source = lines("function f()", '  return cycle | "a" | "b" | "c" end', "end", ...inScene("First {f()}.", "Second {f()}."));
-    const { story, root } = internal.makeRuntimeStoryFromSource(source);
+    const { story } = makeRuntimeStoryFromSource(source, context);
     expect(story.Continue()).toBe("First a.\n");
     const saved = story.state.toJson();
-    const loaded = testStory(root);
+    const loaded = makeRuntimeStoryFromSource(source, context).story;
     loaded.state.LoadJson(saved);
     expect(loaded.Continue()).toBe("Second b.\n");
   });
 
-  test("a statement alternator continues with its second arm after a save taken after the first call", () => {
+  test("a statement alternator continues with its second arm after a save taken after the first call", (context) => {
     const source = lines(...TRAIL, "function f()", "  cycle", '    | add("a")', '    | add("b")', "  end", "end", ...inScene("& f()", "One {trail}.", "& f()", "Two {trail}."));
-    const { story, root } = internal.makeRuntimeStoryFromSource(source);
+    const { story } = makeRuntimeStoryFromSource(source, context);
     expect(story.Continue()).toBe("One a.\n");
     const saved = story.state.toJson();
-    const loaded = testStory(root);
+    const loaded = makeRuntimeStoryFromSource(source, context).story;
     loaded.state.LoadJson(saved);
     expect(loaded.Continue()).toBe("Two ab.\n");
   });

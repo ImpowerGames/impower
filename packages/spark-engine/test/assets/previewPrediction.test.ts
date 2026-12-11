@@ -498,7 +498,7 @@ describe("preview prediction and gate", () => {
 
 layout hud
   text
-    text = "HP {hp}"
+    text "HP {hp}"
 
 scene A
   [[show backdrop room]]

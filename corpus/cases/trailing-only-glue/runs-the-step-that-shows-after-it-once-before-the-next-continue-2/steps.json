@@ -1,0 +1,9 @@
+[
+  {"op":"createVm"},
+  {"op":"loadSave","save":"stored-1"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"global","name":"count"},
+  {"op":"run"},
+  {"op":"global","name":"count"}
+]

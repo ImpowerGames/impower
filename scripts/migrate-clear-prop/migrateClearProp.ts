@@ -3,7 +3,6 @@ import type ts from "typescript";
 import { sparkleElementParts, sparklePartNodes } from "../../packages/sparkdown/src/compiler/lower/utils/sparkleBlockEntries";
 import { readStructBodyEntries, type StructEntry } from "../../packages/sparkdown/src/compiler/lower/utils/structBodyEntries";
 import { createSparkdownParser } from "../../packages/sparkdown/src/compiler/utils/createSparkdownParser";
-import { findChildByName } from "../../packages/sparkdown/src/compiler/utils/findChildByName";
 
 export interface ClearPropResult {
   text: string;
@@ -104,12 +103,7 @@ interface Edit {
   insert: string;
 }
 
-function clearEdit(element: SyntaxNode, text: string): Edit {
-  const content = findChildByName(element, "LuauSparkleElement_content");
-  const assign = content ? findChildByName(content, "LuauSparkleElementAssign") : null;
-  if (assign && text.slice(assign.from, assign.to).includes("=")) {
-    return { from: assign.from, to: assign.to, insert: " #clear " };
-  }
+function clearEdit(element: SyntaxNode): Edit {
   const { head, beginTo } = sparkleElementParts(element);
   const written = childNodes(head?.firstChild).filter((part) => !TRIVIA_PARTS.has(part.name));
   const at = written.at(-1)?.to ?? beginTo;
@@ -148,7 +142,7 @@ export function clearEdits(text: string, names: ReadonlySet<string> = emptiedNam
   const edits = new Map<number, Edit>();
   eachElement(text, ["LuauLayout", "LuauScreen", "LuauComponent"], (entry, key) => {
     if (names.has(key) && !hasClearProp(entry, text)) {
-      const edit = clearEdit(entry.shape, text);
+      const edit = clearEdit(entry.shape);
       edits.set(edit.from, edit);
     }
   });

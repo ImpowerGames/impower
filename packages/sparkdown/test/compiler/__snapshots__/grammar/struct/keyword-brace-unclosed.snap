@@ -1,4 +1,4 @@
-sparkdown [0..265]
+sparkdown [0..268]
  ├─ LuauStyle [0..93]
  │   ├─ LuauStyle_begin [0..6]
  │   │   ├─ LuauStyle_begin_c1 0
@@ -404,7 +404,7 @@ sparkdown [0..265]
  │       └─ LuauMorph_end_c3 241
  ├─ Newline [241..242]: "\n"
  ├─ Newline [242..243]: "\n"
- └─ LuauScreen [243..265]
+ └─ LuauScreen [243..268]
      ├─ LuauScreen_begin [243..250]
      │   ├─ LuauScreen_begin_c1 243
      │   │   └─ OptionalWhitespace 243
@@ -413,7 +413,7 @@ sparkdown [0..265]
      │   └─ LuauScreen_begin_c3 [249..250]
      │       └─ LuauScreen_begin_c3 [249..250]
      │           └─ OptionalWhitespace [249..250]: " "
-     └─ LuauScreen_content [250..265]
+     └─ LuauScreen_content [250..268]
          ├─ LuauScreenNameHeader [250..255]
          │   ├─ LuauScreenNameHeader_begin [250..254]
          │   │   └─ LuauScreenNameHeader_begin_c1 [250..254]
@@ -421,32 +421,29 @@ sparkdown [0..265]
          │   └─ LuauScreenNameHeader_end [254..255]
          │       └─ LuauScreenNameHeader_end_c1 [254..255]
          │           └─ Whitespace [254..255]: " "
-         └─ LuauSparkleBraceBody [255..265]
+         └─ LuauSparkleBraceBody [255..268]
              ├─ LuauSparkleBraceBody_begin [255..256]
              │   └─ LuauSparkleBraceBody_begin_c1 [255..256]
              │       └─ LuauStructBlockOpen [255..256]: "{"
-             └─ LuauSparkleBraceBody_content [256..265]
+             └─ LuauSparkleBraceBody_content [256..268]
                  ├─ Newline [256..257]: "\n"
                  ├─ Whitespace [257..259]: "  "
-                 ├─ LuauStructBlockProperty [259..264]
-                 │   ├─ LuauStructBlockProperty_c1 [259..260]
-                 │   │   └─ StylingDeclarationScalarPropertyName [259..260]
-                 │   │       └─ StylingDeclarationScalarPropertyName_c1 [259..260]
-                 │   │           └─ DeclarationScalarPropertyKey [259..260]: "x"
-                 │   ├─ LuauStructBlockProperty_c2 [260..263]
-                 │   │   └─ AssignEqualOperator [260..263]
-                 │   │       ├─ AssignEqualOperator_c1 [260..261]
-                 │   │       │   └─ AssignEqualOperator_c1 [260..261]
-                 │   │       │       └─ OptionalSeparator [260..261]: " "
-                 │   │       ├─ AssignEqualOperator_c2 [261..262]
-                 │   │       │   └─ EqualOperator [261..262]: "="
-                 │   │       └─ AssignEqualOperator_c3 [262..263]
-                 │   │           └─ AssignEqualOperator_c3 [262..263]
-                 │   │               └─ OptionalSeparator [262..263]: " "
-                 │   ├─ LuauStructBlockProperty_c3 [263..264]
-                 │   │   └─ NumericFieldValue [263..264]
-                 │   │       ├─ NumericFieldValue_c1 [263..264]
-                 │   │       │   └─ NumberLiteral [263..264]: "1"
-                 │   │       └─ NumericFieldValue_c2 264
-                 │   └─ LuauStructBlockProperty_c4 264
-                 └─ Newline [264..265]: "\n"
+                 ├─ LuauSparkleElement [259..267]
+                 │   ├─ LuauSparkleElement_begin [259..263]
+                 │   │   └─ LuauSparkleElement_begin_c1 [259..263]
+                 │   │       └─ BuiltinComponentName [259..263]: "text"
+                 │   ├─ LuauSparkleElement_content [263..267]
+                 │   │   └─ LuauSparkleElementParts [263..267]
+                 │   │       └─ LuauSparkleElementParts_c1 [263..267]
+                 │   │           ├─ RequiredWhitespace [263..264]: " "
+                 │   │           └─ LuauElementContentStringPlain [264..267]
+                 │   │               ├─ LuauElementContentStringPlain_c1 [264..265]
+                 │   │               │   └─ PunctuationStringOpen [264..265]: "\""
+                 │   │               ├─ LuauElementContentStringPlain_c2 [265..266]
+                 │   │               │   └─ PlainStringContent [265..266]
+                 │   │               │       └─ PlainStringContent_c1 [265..266]
+                 │   │               │           └─ StringCharacter [265..266]: "1"
+                 │   │               └─ LuauElementContentStringPlain_c3 [266..267]
+                 │   │                   └─ PunctuationStringClose [266..267]: "\""
+                 │   └─ LuauSparkleElement_end 267
+                 └─ Newline [267..268]: "\n"

@@ -1,0 +1,12 @@
+scene start
+  & local x = "outer"
+  & local getOuter = function() return x end
+  First.
+  do
+    local x = "inner"
+    local getInner = function() return x end
+    x = "inner2"
+    Both {getOuter()} {getInner()}.
+  end
+  fin
+end

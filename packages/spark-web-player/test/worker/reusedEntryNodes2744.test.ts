@@ -10,7 +10,7 @@ layout phone {
     stream {
       template.dialogue.bubble #opacity=1 {
         text
-        continue_indicator { text = ▼ }
+        continue_indicator { text "▼" }
       }
     }
   }

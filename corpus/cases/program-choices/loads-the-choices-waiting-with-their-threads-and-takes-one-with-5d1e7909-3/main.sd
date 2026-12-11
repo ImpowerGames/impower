@@ -1,0 +1,19 @@
+scene start
+  local here = "hub local"
+  <- side
+  Hub.
+  choose
+    * Hub choice
+      Took the hub with {here}.
+  end
+  Hub after.
+end
+scene side
+  local there = "side local"
+  choose
+    * Side choice
+      Took the side with {there}.
+  end
+  Side after.
+  done
+end

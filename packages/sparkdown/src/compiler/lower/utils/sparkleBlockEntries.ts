@@ -4,7 +4,6 @@ import { nodeNameSet } from "../../utils/nodeNameSet";
 
 const ENTRY_NAMES = nodeNameSet([
   "LuauSparkleElement",
-  "LuauStructBlockProperty",
   "LuauSparkleBlockIf",
   "LuauSparkleBlockFor",
   "LuauSparkleBlockMatch",

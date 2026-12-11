@@ -1,0 +1,3 @@
+store removed = 1
+store maker = function() return function() return 2 end end
+function api.f() return function() return 7 end end

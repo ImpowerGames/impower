@@ -30,7 +30,7 @@ layout board {
       text "Open"
     }
     stamp {
-      text = ■
+      text "■"
     }
     label {
       note.text
@@ -41,7 +41,7 @@ layout board {
     frame #gap=4 {
       mask {}
     }
-    tile = {
+    tile {
       text
     }
     joined

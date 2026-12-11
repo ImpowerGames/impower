@@ -52,19 +52,6 @@ const NO_KIND =
   "This `template` takes no line: it carries no kind of line and holds no element named after one. Name the kind on it, as in `template.dialogue`, or put an element such as `dialogue { text }` inside it.";
 
 describe("a stream or a cast keeps only its template elements (#3206)", () => {
-  test("a built-in element written as a property directly inside a stream is dropped with the template form to write", () => {
-    expect(
-      warnings(`layout phone {
-  stream {
-    text = "stray"
-  }
-}
-`).filter((w) => w.includes("makes none")),
-    ).toEqual([
-      "3: A stream makes its entries only from `template` elements, so `text` makes none. Put it inside one: `template { text = … }`.",
-    ]);
-  });
-
   test("the stream's templates are its template children, and a non-template child is dropped with a warning naming the template form", () => {
     const source = `layout phone {
   stream {

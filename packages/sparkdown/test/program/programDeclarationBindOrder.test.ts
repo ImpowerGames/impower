@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { ProgramStory } from "../../src/program/ProgramStory";
 import {
   MAIN_URI,
   compileScript,
+  describeRoot,
   errorsOf,
   programSession,
   recordedScript,
@@ -73,28 +73,26 @@ describe("a multiple declaration binds after its values", () => {
   });
 
   it("keeps the order when an edit adds a name to the list", (context) => {
-    const beats = (root: ProgramRoot) =>
-      storyBeats(new ProgramStory(root)).beats.map((b) => b.text);
     const before = `${READ_X}store x = 1\n\nscene start\n  Value {x}.\nend\n`;
     const after = `${READ_X}store x, y = 1, readX()\n\nscene start\n  Value {y} then {x}.\nend\n`;
     const session = programSession(before);
-    expect(beats(session.root)).toEqual(["Value 1.\n"]);
     session.edit("store x = 1", "store x, y = 1, readX()");
-    const edited = beats(session.edit("Value {x}.", "Value {y} then {x}."));
+    const edited = session.edit("Value {x}.", "Value {y} then {x}.");
     expect(errorsOf(session.program)).toEqual([]);
-    expect(edited).toEqual(play(after, context));
-    expect(edited).toEqual(["Value nil then 1.\n"]);
+    expect(session.text).toBe(after);
+    expect(describeRoot(edited)).toEqual(describeRoot(compileScript(after).program.chunks!));
+    expect(play(after, context)).toEqual(["Value nil then 1.\n"]);
   });
 
-  it("loads a save taken before an edit adds a name to the list", () => {
+  it("loads a save taken before an edit adds a name to the list", (context) => {
     const before = `${READ_X}store x = 1\n\nscene start\n  Value {x}.\n\n  More {x}.\nend\n`;
     const after = `${READ_X}store x, y = 1, readX()\n\nscene start\n  Value {x}.\n\n  More {x} {y}.\nend\n`;
-    const old = new ProgramStory(compileScript(before).program.chunks!);
+    const old = recordedScript(before, context);
     expect(old.Continue()).toBe("Value 1.\n");
     const save = old.state.toJson();
     const { program } = compileScript(after);
     expect(errorsOf(program)).toEqual([]);
-    const story = new ProgramStory(program.chunks!);
+    const story = recordedScript(after, context);
     story.state.LoadJson(save);
     expect(story.Continue()).toBe("More 1 nil.\n");
   });

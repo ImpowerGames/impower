@@ -113,7 +113,11 @@ try {
   const corrections3 = journal(3, "corrections", ["corrections", "undirected"], { head: c.round2, pending: ["undirected"], completed: { corrections: 1 } });
   adjudicate(corrections3.report);
   e = evidence();
-  assert.ok(e.blockers.some((b) => /round 3 still plans undirected/.test(b)), e.blockers.join("; "));
+  assert.equal(e.due, true, `a planned reviewer with no completion holds no checkpoint: ${e.blockers.join("; ")}`);
+  const running3 = journal(3, "undirected", ["corrections", "undirected"], { head: c.round2, exited: false, finished: false });
+  e = evidence();
+  assert.ok(e.blockers.some((b) => /launcher has not finished/.test(b)) && e.blockers.some((b) => /has no exited row/.test(b)), e.blockers.join("; "));
+  assert.equal(e.due, false);
   assert.throws(() => rc.decide(structuredClone(record()), { ticket: 42, kind: "maintainer", assessment: assess({ question: "Should round 3 stop here?" }), evidence: e }), /A checkpoint decision of kind maintainer waits on the maintainer only through a filed request: file a maintainer decision request with .*, naming #42 in its tickets and "orchestrate-issues #40" as its owner, then pass its number with --maintainer-request/, "a decision of kind maintainer refuses without a request number");
   assert.throws(() => rc.decide(structuredClone(record()), { ticket: 42, kind: "maintainer", assessment: assess({ question: "Should round 3 stop here?" }), evidence: e, maintainerRequest: asked({ tickets: [43] }) }), /Maintainer request #9042 does not hold up #42/);
   assert.throws(() => rc.decide(structuredClone(record()), { ticket: 42, kind: "maintainer", assessment: assess({ question: "Should round 3 stop here?" }), evidence: e, maintainerRequest: asked({ owner: "orchestrate-issues #977" }) }), /owned by "orchestrate-issues #977", not by this run/);
@@ -123,12 +127,8 @@ try {
   const early = rc.decide(earlyRecord, { ticket: 42, kind: "maintainer", assessment: assess({ question: "Should round 3 stop here?" }), evidence: e, maintainerRequest: asked() });
   assert.deepEqual(earlyRecord.tickets[42].checkpoints.at(-1).maintainerRequest, { number: 9042, url: "https://github.com/acme/widgets/issues/9042", title: "Should round 3 stop here? (#42)", kind: "decision" }, "the decision stores the request number beside the question");
   assert.match(early.body, /- Question for the maintainer: Should round 3 stop here\? Filed as maintainer request #9042 \(https:\/\/github\.com\/acme\/widgets\/issues\/9042\); this ticket waits for its answer; independent tickets continue\./, "the published decision names the request");
-  assert.match(early.body, /no checkpoint is due, so this question reaches the maintainer before the review gates hold: round 3 still plans undirected/);
+  assert.match(early.body, /no checkpoint is due, so this question reaches the maintainer before the review gates hold: .*the launcher has not finished/);
   assert.doesNotMatch(early.body, /round 3 is complete/);
-  const running3 = journal(3, "undirected", ["corrections", "undirected"], { head: c.round2, exited: false, finished: false });
-  e = evidence();
-  assert.ok(e.blockers.some((b) => /launcher has not finished/.test(b)) && e.blockers.some((b) => /has no exited row/.test(b)), e.blockers.join("; "));
-  assert.equal(e.due, false);
   fs.rmSync(running3.dir, { recursive: true });
   const undirected3 = journal(3, "undirected", ["corrections", "undirected"], { head: c.round2, pending: [], completed: { corrections: 1, undirected: 1 } });
   pull.head = c.round3;
@@ -554,9 +554,7 @@ try {
   const countJournal = (file, reviews, comment) => ({ file, plan: { steps: { a: { role: "review", round: 3, reviewers: 2 } } }, rows: [
     { time: at(), event: "launching", index: 0, step: "a", role: "review", round: 3 }, { time: at(), event: "running", index: 0 }, { time: at(), event: "exited", index: 0 },
     { time: at(), event: "completed", index: 0, completedRound: 3, reviewedHead: c.round2, commentIds: [comment], completedRoundReviews: reviews }, { time: at(), event: "finished" }] });
-  assert.ok(rc.roundState([countJournal("j", 1, 1)]).blockers.some((b) => /round 3 has 1 of its 2 planned reviewers/.test(b)));
-  const carried = rc.roundState([countJournal("j2", 2, 2)]);
-  assert.ok(carried.blockers.some((b) => /round 3 has 1 of its 2 planned reviewers' completions here \(its journals count 2; the others' journals are elsewhere\)/.test(b)), carried.blockers.join("; "));
+  assert.deepEqual(rc.roundState([countJournal("j", 1, 1)]).blockers, [], "a round with fewer completions than its declared count holds no checkpoint");
   const bothHere = rc.roundState([countJournal("j1", 1, 1), countJournal("j2", 2, 2)]);
   assert.deepEqual([bothHere.blockers, bothHere.reports.map((r) => r.comment)], [[], [1, 2]]);
   const declaring = (file, reviewers, reviews, comment) => ({ file, plan: { steps: { a: { role: "review", round: 3, reviewers } } }, rows: [
@@ -578,9 +576,8 @@ try {
   assert.deepEqual(found.map((j) => [path.basename(j.file), Boolean(j.plan)]).sort(), [["retry.log", false], ["review-log.jsonl", true]]);
   const altState = rc.roundState(found);
   assert.ok(altState.blockers.some((b) => /retry\.log: the launcher has not finished/.test(b)), altState.blockers.join("; "));
-  assert.ok(altState.blockers.some((b) => /round 3's planned reviewer count is unknown: no launcher plan here names .*retry\.log/.test(b)), altState.blockers.join("; "));
   fs.rmSync(live);
-  assert.ok(rc.roundState(rc.readJournals(path.join(tmp, "alt-jobs", "pr-7"))).blockers.some((b) => /round 3 has 1 of its 2 planned reviewers' completions here/.test(b)), "a plan under another name still holds its round to its declared count");
+  assert.deepEqual(rc.roundState(rc.readJournals(path.join(tmp, "alt-jobs", "pr-7"))).blockers, [], "once its launcher has finished, a launch without a plan holds nothing");
 
   const served = (drained) => rc.roundState([{ file: "js", plan: null, rows: [
     { time: at(), event: "launching", index: 0, step: "a", role: "review", round: 3, reviewerId: "a", plannedReviewers: ["a"] }, { time: at(), event: "running", index: 0, head: c.round2 }, { time: at(), event: "execution-service", index: 0 },
@@ -612,13 +609,9 @@ try {
     { time: at(), event: "launching", index: 0, step: reviewerId, role: "review", round: 3, reviewerId, attempt, plannedReviewers: planned }, { time: at(), event: "running", index: 0, head: c.round2 }, { time: at(), event: "exited", index: 0 },
     { time: at(), event: "completed", index: 0, reviewerId, attempt, completedRound: 3, reviewedHead: c.round2, commentIds: [8000 + attempt], plannedRoundReviewers: planned, pendingReviewers: pending, completedRoundReviews: 1 }, { time: at(), event: "finished" }] });
   const shrunk = rc.roundState([reviewerRows("j1", "a", 1, ["a", "b"], ["b"]), reviewerRows("j2", "a", 2, ["a"], [])]);
-  assert.ok(shrunk.blockers.some((b) => /round 3 still plans b/.test(b)), shrunk.blockers.join("; "));
-  assert.deepEqual(shrunk.plannedReviewers, ["a", "b"]);
   assert.ok(rc.audit(shrunk, []).some((v) => /declares round 3's planned reviewers as a, but the round was planned with a, b/.test(v)));
   const failedFirst = { file: "j0", plan: null, rows: [{ time: at(), event: "launching", index: 0, step: "a", role: "review", round: 3, reviewerId: "a", attempt: 1, plannedReviewers: ["a", "b"] }, { time: at(), event: "running", index: 0, head: c.round2 }, { time: at(), event: "exited", index: 0 }, { time: at(), event: "blocked", reason: "no report" }] };
   const recovered = rc.roundState([failedFirst, reviewerRows("j3", "a", 2, ["a"], [])]);
-  assert.deepEqual(recovered.plannedReviewers, ["a", "b"]);
-  assert.ok(recovered.blockers.some((b) => /round 3 still plans b/.test(b)), recovered.blockers.join("; "));
   assert.ok(rc.audit(recovered, []).some((v) => /declares round 3's planned reviewers as a, but the round was planned with a, b/.test(v)));
 
   const withdrawn = { startedRound: 4, launches: [{ file: "j4", round: 4, time: "2026-10-12T12:00:00.000Z", reviewerId: "u" }], completions: [], plans: [], changedPlans: [] };
@@ -697,10 +690,6 @@ try {
   const missingUnprefixedRounds = rc.gatherEvidence({ record: next, ticket: 42, pr: 500, client: unprefixedRoundClient, git: repo }).blockers.filter((b) => b.includes("but no journal here records"));
   assert.deepEqual(missingUnprefixedRounds.map((b) => b.match(/state of rounds? ([\d, ]+), but/)?.[1]), ["1, 6, 7, 8"], "checkpoint requires missing journals for unprefixed round-state comments");
   fs.renameSync(aside, path.join(jobDir, "round-1"));
-  const oneAside = path.join(tmp, "corrections-3-elsewhere");
-  fs.renameSync(corrections3.dir, oneAside);
-  assert.ok(rc.gatherEvidence({ record: next, ticket: 42, pr: 500, client, git: repo }).blockers.some((b) => /round 3 still plans corrections/.test(b)), "an earlier round with a missing reviewer journal is incomplete");
-  fs.renameSync(oneAside, corrections3.dir);
 
   const fresh = { ...structuredClone(next), coordinator: { ...next.coordinator, session: "local_fresh" }, previousCoordinators: [] };
   delete fresh.tickets[42].checkpoints;
@@ -737,7 +726,7 @@ try {
   assert.deepEqual(pendingB.recovery, { completedReviewRound: 3, reviewedHead: lastRow.reviewedHead, completedRoundReviews: lastRow.completedRoundReviews, completedRoundReviewers: lastRow.completedRoundReviewers, plannedRoundReviewers: lastRow.plannedRoundReviewers }, "the reader derives the recovery fields the launcher journals");
   assert.doesNotThrow(() => validateReviewRecovery({ ...pendingB.recovery, finalCorrections: false }));
   assert.equal(plannedReviewerPending(3, 3, pendingB.recovery.completedRoundReviews, ["a", "b"]), true, "the launcher still plans b");
-  assert.ok(rc.roundState([firstA, retryA]).blockers.some((b) => /round 3 still plans b/.test(b)), "and so does the checkpoint");
+  assert.deepEqual(rc.roundState([firstA, retryA]).blockers, [], "the checkpoint holds nothing for the reviewer the launcher still plans");
   assert.doesNotThrow(() => checkReviewerPlace({ round: 3, reviewerId: "b", attempt: 1, reviewers: ["a", "b"] }, 3, pendingB.recovery.completedRoundReviewers, pendingB.recovery.plannedRoundReviewers));
   assert.throws(() => checkReviewerPlace({ round: 3, reviewerId: "a", attempt: 2, reviewers: ["a", "b"] }, 3, pendingB.recovery.completedRoundReviewers, pendingB.recovery.plannedRoundReviewers), /higher attempt/, "a retry of a needs attempt 3, as the reader's completed attempt 2 says");
   assert.throws(() => checkReviewerPlace({ round: 3, reviewerId: "c", attempt: 1, reviewers: ["a", "b", "c"] }, 3, pendingB.recovery.completedRoundReviewers, pendingB.recovery.plannedRoundReviewers), /cannot change/, "the launcher refuses an added reviewer");

@@ -613,19 +613,21 @@ describe("a label of the scene a branch of the scene enters", () => {
 });
 
 describe("a save", () => {
-  const roundTrip = (lines: string[]) => {
-    const story = new ProgramStory(rootOf(lines));
+  const roundTrip = (context: RecordingContext, lines: string[]) => {
+    rootOf(lines);
+    const source = [...lines, ""].join("\n");
+    const story = recordedScript(source, context);
     story.onError = () => {};
-    const first = quiet(() => story.Continue())?.trim();
-    const save = quiet(() => story.toSave());
-    const loaded = new ProgramStory(rootOf(lines));
-    quiet(() => loaded.loadSave(save));
+    const first = quiet(() => story.Continue()).trim();
+    const save = quiet(() => story.state.toJson());
+    const loaded = recordedScript(source, context);
+    quiet(() => loaded.state.LoadJson(save));
     return { first, rest: shown(loaded) };
   };
 
-  test("written inside a scene round-trips its locals", () => {
+  test("written inside a scene round-trips its locals", (context) => {
     expect(
-      roundTrip([
+      roundTrip(context, [
         "scene start",
         "  local a = 3",
         "  local f = function() return a end",
@@ -637,9 +639,9 @@ describe("a save", () => {
     ).toEqual({ first: "First 3.", rest: got("Second 4 4.") });
   });
 
-  test("written inside a branch round-trips the scene's and the branch's locals", () => {
+  test("written inside a branch round-trips the scene's and the branch's locals", (context) => {
     expect(
-      roundTrip([
+      roundTrip(context, [
         "scene start",
         "  -> S(2)",
         "end",
@@ -656,9 +658,9 @@ describe("a save", () => {
     ).toEqual({ first: "First 2 20.", rest: got("Second 2 21.") });
   });
 
-  test("written inside a tunnel into the scene's own branch keeps the scene's local shared", () => {
+  test("written inside a tunnel into the scene's own branch keeps the scene's local shared", (context) => {
     expect(
-      roundTrip([
+      roundTrip(context, [
         "scene start",
         "  local a = 1",
         "  -> B ->",
@@ -675,9 +677,9 @@ describe("a save", () => {
     ).toEqual({ first: "First 1.", rest: got("Second 2.", "After 2.") });
   });
 
-  test("written after a divert from a branch to a label of its scene keeps the scene's values", () => {
+  test("written after a divert from a branch to a label of its scene keeps the scene's values", (context) => {
     expect(
-      roundTrip([
+      roundTrip(context, [
         "scene start",
         "  -> S(3)",
         "end",

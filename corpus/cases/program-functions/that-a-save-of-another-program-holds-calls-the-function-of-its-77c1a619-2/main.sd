@@ -1,0 +1,21 @@
+store held = 0
+scene start
+  Loaded.
+  done
+end
+
+function first()
+  return 1
+end
+
+function extra()
+  return 3
+end
+
+function second()
+  return 2
+end
+
+function callHeld()
+  return held()
+end
