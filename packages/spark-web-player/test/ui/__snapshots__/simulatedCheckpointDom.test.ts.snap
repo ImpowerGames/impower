@@ -324,7 +324,7 @@ exports[`a checkpoint saved during a simulated route > displays the layout, port
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
-  --theme-animation-chat_dot_pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -2323,8 +2323,8 @@ spark-web-player #game .chat_window {
   width: 100%;
   max-width: 480px;
   margin: 0px auto;
-  background-color: var(--theme-color-slate_10);
-  color: var(--theme-color-slate_95);
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
   font-size: 1rem;
   line-height: 1.4;
 }
@@ -2381,7 +2381,7 @@ spark-web-player #game .chat_message {
       display: none;
     }
     >.chat_row>.chat_body>.chat_bubble {
-      background-color: var(--theme-color-sky_40);
+      background-color: var(--theme-color-sky-40);
       color: var(--theme-color-white);
     }
   }
@@ -2419,8 +2419,8 @@ spark-web-player #game .chat_bubble {
   position: relative;
   padding: 8px 12px;
   border-radius: 16px;
-  background-color: var(--theme-color-slate_30);
-  color: var(--theme-color-slate_95);
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
   overflow-wrap: anywhere;
 }
 spark-web-player #game .chat_typing {
@@ -2483,11 +2483,11 @@ spark-web-player #game .chat_reply {
   border-radius: 16px;
   border: 1px solid sky_70;
   background-color: transparent;
-  color: var(--theme-color-sky_80);
+  color: var(--theme-color-sky-80);
   text-align: left;
   cursor: pointer;
   &:hover {
-    background-color: var(--theme-color-sky_40);
+    background-color: var(--theme-color-sky-40);
     color: var(--theme-color-white);
   }
 }
