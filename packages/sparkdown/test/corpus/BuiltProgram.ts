@@ -7,11 +7,12 @@ import { BASE_PROGRAM, binaryFile, factsFile, positionsFile, updateProgram } fro
 import { SOURCE_POSITION, TOP_LEVEL_POSITION, type Position } from "./caseFormat";
 import type { CaseSource, UpdateFacts } from "./CasePlayer";
 import { parseCorpusJson, readCorpusText } from "./corpusText";
-import { addressesOf } from "./programAddresses";
+import { addressesOf, firstAddresses } from "./programAddresses";
 
 export class BuiltProgram implements CaseSource {
   protected _loaded: ProgramRoot;
   protected _positions: Readonly<Record<string, Position>>;
+  protected _first: Map<Position, ProgramAddress> | null = null;
 
   constructor(
     protected readonly _folder: string,
@@ -29,6 +30,7 @@ export class BuiltProgram implements CaseSource {
     const name = updateProgram(step);
     this._loaded = loadProgramUpdate(this._loaded, this.bytesOf(binaryFile(name)));
     this._positions = this.positionsOf(name);
+    this._first = null;
     return this.factsOf(name);
   }
 
@@ -41,6 +43,14 @@ export class BuiltProgram implements CaseSource {
       throw new Error(`Address ${address} has no position in the build folder ${this._folder}.`);
     }
     return this._positions[key]!;
+  }
+
+  firstAddressAt(position: Position): ProgramAddress | undefined {
+    this._first ??= firstAddresses(
+      Object.keys(this._positions).map(Number),
+      (address) => this._positions[String(address)]!,
+    );
+    return this._first.get(position);
   }
 
   protected bytesOf(file: string): Uint8Array {

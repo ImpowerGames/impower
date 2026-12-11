@@ -8,6 +8,7 @@ import type {
   SaveReadFailure,
   SaveWriteFailure,
   SetGlobalFailure,
+  SetVariableFailure,
   SkippedValue,
   SnapshotKind,
   SnapshotPlacement,
@@ -84,7 +85,33 @@ export interface RunStepOptions {
   readonly callDepth?: number;
   readonly history?: "record" | "skip";
   readonly tunnelAtBase?: "error" | "end";
+  readonly recordExecuted?: boolean;
+  readonly recordBeatAddresses?: boolean;
+  readonly breakpoints?: readonly Position[];
+  readonly watches?: "ignore" | "check";
+  readonly decisions?: "take" | "pause";
+  readonly stopAtBeats?: boolean;
 }
+
+export interface WatchStep {
+  readonly scope: string | null;
+  readonly name: string;
+}
+
+export type VariableScopeStep =
+  | { readonly kind: "globals" }
+  | { readonly kind: "frame"; readonly thread: number; readonly frame: number };
+
+export type VerdictStep =
+  | { readonly kind: "condition"; readonly site: Position; readonly value: boolean }
+  | { readonly kind: "choice"; readonly site: Position; readonly choice: Position };
+
+export type ArgumentStep =
+  | { readonly kind: "value"; readonly value: Plain }
+  | { readonly kind: "table"; readonly table: string }
+  | { readonly kind: "function"; readonly function: string };
+
+export type Tracking = "on" | "off";
 
 export type SaveValueChange =
   | { readonly key: string; readonly value: PlainLiteral }
@@ -118,7 +145,22 @@ export type Step =
   | { readonly op: "applySaveValues"; readonly changes: readonly SaveValueChange[] }
   | { readonly op: "loadSaveValues"; readonly save: string }
   | { readonly op: "savedKey"; readonly key: string; readonly as: string }
-  | { readonly op: "placeSavedKey"; readonly form: string };
+  | { readonly op: "placeSavedKey"; readonly form: string }
+  | { readonly op: "setWatches"; readonly watches: readonly WatchStep[] }
+  | { readonly op: "threads" }
+  | { readonly op: "frames"; readonly thread: number }
+  | { readonly op: "variables"; readonly scope: VariableScopeStep; readonly as: string }
+  | { readonly op: "setVariable"; readonly scope: VariableScopeStep; readonly name: string; readonly value: PlainLiteral }
+  | { readonly op: "setDecisions"; readonly verdicts: readonly VerdictStep[] }
+  | { readonly op: "extendDecisions"; readonly verdicts: readonly VerdictStep[] }
+  | { readonly op: "decisionCursors" }
+  | { readonly op: "snapshotDigest"; readonly snapshot: string; readonly as: string }
+  | { readonly op: "trackWrites"; readonly tracking: Tracking }
+  | { readonly op: "takeWriteSummary" }
+  | { readonly op: "trackChanges"; readonly tracking: Tracking }
+  | { readonly op: "callTracked"; readonly name: string; readonly args: readonly ArgumentStep[]; readonly as: string }
+  | { readonly op: "takeChanges"; readonly as: string }
+  | { readonly op: "restoreChanges"; readonly changes: string };
 
 export type StepOp = Step["op"];
 
@@ -159,8 +201,55 @@ export type StopRecord =
       readonly address: Position | null;
       readonly tunnelReturn: boolean;
     }
+  | ({ readonly kind: "chose" } & MenuTakenRecord)
   | { readonly kind: "stepLimit" }
-  | { readonly kind: "depthLimit" };
+  | { readonly kind: "depthLimit" }
+  | { readonly kind: "breakpoint" }
+  | {
+      readonly kind: "decision";
+      readonly site: Position;
+      readonly on: "jump" | "choice";
+      readonly value: boolean | null;
+      readonly raised: readonly Position[];
+    };
+
+export type BreakRecord =
+  | { readonly kind: "address"; readonly address: Position }
+  | { readonly kind: "write"; readonly watch: number };
+
+export interface RunReportFields {
+  readonly breaks?: readonly BreakRecord[];
+  readonly executed?: readonly Position[];
+  readonly beatAddresses?: readonly Position[];
+}
+
+export type ValueRefRecord =
+  | { readonly kind: "value"; readonly value: Plain }
+  | { readonly kind: "table"; readonly table: string }
+  | { readonly kind: "function"; readonly function: string };
+
+export interface FrameRecord {
+  readonly kind: "tunnel" | "function" | "call";
+  readonly name: string;
+  readonly scope: string;
+  readonly address: Position | null;
+}
+
+export interface VariableRecord {
+  readonly name: string;
+  readonly value: ValueRefRecord;
+}
+
+export interface SiteCursorRecord {
+  readonly site: Position;
+  readonly taken: number;
+}
+
+export interface DepsRecord {
+  readonly globals: readonly string[];
+  readonly tables: readonly string[];
+  readonly otherTables: number;
+}
 
 export interface StandingRecord {
   readonly status: Standing["status"];
@@ -270,7 +359,8 @@ export type StepRecord =
       readonly op: "run";
       readonly stop: StopRecord;
       readonly standing: StandingRecord;
-    } & CallRecordFields)
+    } & CallRecordFields &
+      RunReportFields)
   | { readonly op: "choose"; readonly ok: true }
   | Declined<"choose", ChooseFailure>
   | ({ readonly op: "call"; readonly ok: true; readonly values: readonly Plain[] } & CallRecordFields)
@@ -305,7 +395,46 @@ export type StepRecord =
   | { readonly op: "loadSaveValues"; readonly ok: true }
   | Declined<"loadSaveValues", SaveReadFailure>
   | { readonly op: "savedKey"; readonly found: boolean }
-  | { readonly op: "placeSavedKey"; readonly key: string | null };
+  | { readonly op: "placeSavedKey"; readonly key: string | null }
+  | { readonly op: "setWatches" }
+  | { readonly op: "threads"; readonly threads: readonly { readonly current: boolean }[] }
+  | { readonly op: "frames"; readonly frames: readonly FrameRecord[] | null }
+  | { readonly op: "variables"; readonly variables: readonly VariableRecord[] | null }
+  | { readonly op: "setVariable"; readonly ok: true }
+  | Declined<"setVariable", SetVariableFailure>
+  | { readonly op: "setDecisions" }
+  | { readonly op: "extendDecisions" }
+  | {
+      readonly op: "decisionCursors";
+      readonly taken: number;
+      readonly conditions: readonly SiteCursorRecord[];
+      readonly choices: readonly SiteCursorRecord[];
+    }
+  | { readonly op: "snapshotDigest"; readonly digest: string | null }
+  | { readonly op: "trackWrites" }
+  | ({
+      readonly op: "takeWriteSummary";
+      readonly captures: number;
+      readonly visits: readonly string[];
+      readonly calls: number;
+      readonly random: boolean;
+    } & DepsRecord)
+  | { readonly op: "trackChanges" }
+  | ({
+      readonly op: "callTracked";
+      readonly ok: true;
+      readonly values: readonly ValueRefRecord[];
+      readonly reads: DepsRecord;
+    } & CallRecordFields)
+  | Declined<"callTracked", TrackedCallFailureRecord>
+  | ({ readonly op: "takeChanges" } & DepsRecord)
+  | { readonly op: "restoreChanges" };
+
+export type TrackedCallFailureRecord =
+  | { readonly kind: "unknownFunction" }
+  | { readonly kind: "paused" }
+  | ({ readonly kind: "raised"; readonly reads: DepsRecord } & CallRecordFields)
+  | { readonly kind: "staleArgument"; readonly index: number };
 
 export type RecordOf<Op extends StepOp> = Extract<StepRecord, { op: Op }>;
 
