@@ -1,18 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): { errors: string[]; recorded: unknown[] } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd",
-        text: source, version: 1, languageId: "sparkdown" },
-    ],
-  });
-  const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
+function compileAndCapture(source: string, context: RecordingContext): { errors: string[]; recorded: unknown[] } {
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) return { errors: ["NO_COMPILED"], recorded: [] };
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => { recorded.push(v); return v; });
   story.onError = (m: string) => errors.push(m);
@@ -21,7 +13,7 @@ function compileAndCapture(source: string): { errors: string[]; recorded: unknow
 }
 
 describe("stdlib constants", () => {
-  test("math.pi evaluates to Math.PI", () => {
+  test("math.pi evaluates to Math.PI", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -31,12 +23,12 @@ end
 function run()
 host_record(math.pi)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([Math.PI]);
   });
 
-  test("math.huge evaluates to true Infinity", () => {
+  test("math.huge evaluates to true Infinity", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -46,12 +38,12 @@ end
 function run()
 host_record(math.huge)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([Infinity]);
   });
 
-  test("_VERSION evaluates to 'Luau'", () => {
+  test("_VERSION evaluates to 'Luau'", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -61,7 +53,7 @@ end
 function run()
 host_record(_VERSION)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["Luau"]);
   });

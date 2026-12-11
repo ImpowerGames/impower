@@ -1,7 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { compileScript, errorsOf, programCompiler, programSession, storyBeats } from "../program/programHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import {
+  compileScript,
+  errorsOf,
+  programCompiler,
+  programSession,
+  recordedScript,
+  storyBeats,
+} from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 import { programListing } from "../programListing";
 
 const LOCAL_PLACEMENT =
@@ -18,10 +27,12 @@ const quiet = <T>(run: () => T): T => {
   }
 };
 
-const shown = (root: ProgramRoot) => {
-  const { beats, errors } = storyBeats(new ProgramStory(root));
+const played = (story: PlayedStory) => {
+  const { beats, errors } = storyBeats(story);
   return { texts: beats.map((b) => b.text.trim()), errors };
 };
+
+const shown = (root: ProgramRoot) => played(new ProgramStory(root));
 
 const rootOf = (lines: string[]) =>
   quiet(() => {
@@ -32,53 +43,66 @@ const rootOf = (lines: string[]) =>
 
 const run = (lines: string[]) => quiet(() => shown(rootOf(lines)));
 
+const storyOf = (lines: string[], context: RecordingContext) => {
+  rootOf(lines);
+  return recordedScript([...lines, ""].join("\n"), context);
+};
+
+const play = (lines: string[], context: RecordingContext) => quiet(() => played(storyOf(lines, context)));
+
 const got = (...texts: string[]) => ({ texts, errors: [] });
 
 const inScene = (lines: string[]) => ["scene start", ...lines.map((line) => `  ${line}`), "end"];
 
 describe("a function written at the top level", () => {
-  test("reads the global, not a scene's local of the name", () => {
+  test("reads the global, not a scene's local of the name", (context) => {
     expect(
-      run(["function g()", "  return a", "end", "scene start", "  local a = 5", "  Got {tostring(g())}.", "end"]),
+      play(["function g()", "  return a", "end", "scene start", "  local a = 5", "  Got {tostring(g())}.", "end"], context),
     ).toEqual(got("Got nil."));
   });
 
-  test("reads the global, not the variable of a loop that is running", () => {
+  test("reads the global, not the variable of a loop that is running", (context) => {
     expect(
-      run(["function g()", "  return i", "end", ...inScene(["for i = 1, 1 do", "  Got {tostring(g())}.", "end"])]),
+      play(["function g()", "  return i", "end", ...inScene(["for i = 1, 1 do", "  Got {tostring(g())}.", "end"])], context),
     ).toEqual(got("Got nil."));
   });
 
-  test("reads the global, not the local of an if that is running", () => {
+  test("reads the global, not the local of an if that is running", (context) => {
     expect(
-      run([
-        "function g()",
-        "  return a",
-        "end",
-        ...inScene(["if true then", "  local a = 5", "  Got {tostring(g())}.", "end"]),
-      ]),
+      play(
+        [
+          "function g()",
+          "  return a",
+          "end",
+          ...inScene(["if true then", "  local a = 5", "  Got {tostring(g())}.", "end"]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got nil."));
   });
 
-  test("reads the builtin, not a scene's local of a stdlib name", () => {
+  test("reads the builtin, not a scene's local of a stdlib name", (context) => {
     expect(
-      run([
-        "function g()",
-        "  return type(print)",
-        "end",
-        "scene start",
-        "  local print = 3",
-        "  Got {g()}.",
-        "end",
-      ]),
+      play(
+        [
+          "function g()",
+          "  return type(print)",
+          "end",
+          "scene start",
+          "  local print = 3",
+          "  Got {g()}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got function."));
   });
 });
 
 describe("a local function written in a scene", () => {
-  test("keeps the local it is written after when a later local of the name is declared", () => {
+  test("keeps the local it is written after when a later local of the name is declared", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local a = 1",
           "local c = function() return a end",
@@ -89,13 +113,14 @@ describe("a local function written in a scene", () => {
           "local a = 2",
           "After {g()} {c()} {a}.",
         ]),
+        context,
       ),
     ).toEqual(got("Before 1 1.", "After 1 1 2."));
   });
 
-  test("writes the local it is written after, in the cell a closure over it shares", () => {
+  test("writes the local it is written after, in the cell a closure over it shares", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local a = 1",
           "local c = function() return a end",
@@ -106,53 +131,57 @@ describe("a local function written in a scene", () => {
           "& set(5)",
           "Got {c()} {a}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 5 2."));
   });
 
-  test("reads a local declared on its line after a comment", () => {
+  test("reads a local declared on its line after a comment", (context) => {
     expect(
-      run(inScene(["local a = 1 --[[c]] local function g() return a end", "Got {tostring(g())}."])),
+      play(inScene(["local a = 1 --[[c]] local function g() return a end", "Got {tostring(g())}."]), context),
     ).toEqual(got("Got 1."));
   });
 
-  test("reads the global for a local declared below it", () => {
+  test("reads the global for a local declared below it", (context) => {
     expect(
-      run(inScene(["local function g()", "  return a", "end", "local a = 1", "Got {tostring(g())}."])),
+      play(inScene(["local function g()", "  return a", "end", "local a = 1", "Got {tostring(g())}."]), context),
     ).toEqual(got("Got nil."));
   });
 
-  test("reads its scene's local, not another scene's local of the name", () => {
+  test("reads its scene's local, not another scene's local of the name", (context) => {
     expect(
-      run([
-        "scene start",
-        "  local a = 1",
-        "  local function g()",
-        "    return a",
-        "  end",
-        "  -> T(g)",
-        "end",
-        "scene T(h)",
-        "  local a = 5",
-        "  Got {h()} {a}.",
-        "end",
-      ]),
+      play(
+        [
+          "scene start",
+          "  local a = 1",
+          "  local function g()",
+          "    return a",
+          "  end",
+          "  -> T(g)",
+          "end",
+          "scene T(h)",
+          "  local a = 5",
+          "  Got {h()} {a}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got 1 5."));
   });
 
-  test("reads the scene's local, not the local of an if that shadows it", () => {
+  test("reads the scene's local, not the local of an if that shadows it", (context) => {
     expect(
-      run(inScene(["local a = 1", "local function g()", "  return a", "end", "if true then", "  local a = 5", "  Got {g()} {a}.", "end"])),
+      play(inScene(["local a = 1", "local function g()", "  return a", "end", "if true then", "  local a = 5", "  Got {g()} {a}.", "end"]), context),
     ).toEqual(got("Got 1 5."));
   });
 
-  test("reads the builtin for a stdlib-named local declared below it", () => {
+  test("reads the builtin for a stdlib-named local declared below it", (context) => {
     expect(
-      run(inScene(["local function g()", "  return type(print)", "end", "local print = 5", "Got {g()}."])),
+      play(inScene(["local function g()", "  return type(print)", "end", "local print = 5", "Got {g()}."]), context),
     ).toEqual(got("Got function."));
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     [
       "scene",
       ["scene start", "  -> S(5)", "end", "scene S(x)", "  local function g()", "    return x", "  end", "  local x = 7", "  Got {g()} {x}.", "end"],
@@ -161,25 +190,24 @@ describe("a local function written in a scene", () => {
       "branch",
       ["scene start", "  -> B(5)", "  branch B(x)", "    local function g()", "      return x", "    end", "    local x = 7", "    Got {g()} {x}.", "  end", "end"],
     ],
-  ])("written in a %s, keeps its parameter when a later local of the name is declared", (_, lines) => {
-    expect(run(lines)).toEqual(got("Got 5 7."));
+  ])("written in a %s, keeps its parameter when a later local of the name is declared", ([_, lines], context) => {
+    expect(play(lines, context)).toEqual(got("Got 5 7."));
   });
 
-  test("keeps the scene's local where a choice's body declares the name", () => {
-    const story = new ProgramStory(
-      rootOf(
-        inScene([
-          "local x = 1",
-          "local function g()",
-          "  return x",
-          "end",
-          "choose",
-          "  + Go",
-          "    local x = 3",
-          "    Got {g()} {x}.",
-          "end",
-        ]),
-      ),
+  test("keeps the scene's local where a choice's body declares the name", (context) => {
+    const story = storyOf(
+      inScene([
+        "local x = 1",
+        "local function g()",
+        "  return x",
+        "end",
+        "choose",
+        "  + Go",
+        "    local x = 3",
+        "    Got {g()} {x}.",
+        "end",
+      ]),
+      context,
     );
     quiet(() => storyBeats(story));
     story.ChooseChoiceIndex(0);
@@ -187,34 +215,33 @@ describe("a local function written in a scene", () => {
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Go", "Got 1 3."));
   });
 
-  test("keeps its scene's local where a scene of another script declares the name", () => {
-    const { program } = quiet(() =>
-      programCompiler({
-        "inmemory:///main.sd": ["scene start", "  local x = 1", "  local function g()", "    return x", "  end", "  -> S(g)", "end", ""].join("\n"),
-        "inmemory:///other.sd": ["scene S(g)", "  local x = 5", "  Got {g()} {x}.", "end", ""].join("\n"),
-      }).compile(),
-    );
+  test("keeps its scene's local where a scene of another script declares the name", (context) => {
+    const files = {
+      "inmemory:///main.sd": ["scene start", "  local x = 1", "  local function g()", "    return x", "  end", "  -> S(g)", "end", ""].join("\n"),
+      "inmemory:///other.sd": ["scene S(g)", "  local x = 5", "  Got {g()} {x}.", "end", ""].join("\n"),
+    };
+    const { program } = quiet(() => programCompiler(files).compile());
     expect(errorsOf(program)).toEqual([]);
-    expect(quiet(() => shown(program.chunks!))).toEqual(got("Got 1 5."));
+    expect(quiet(() => played(recordedScript(files, context)))).toEqual(got("Got 1 5."));
   });
 
-  test("reads the scene's parameter", () => {
+  test("reads the scene's parameter", (context) => {
     expect(
-      run(["scene start", "  -> S(5)", "end", "scene S(x)", "  local function g()", "    return x", "  end", "  Got {tostring(g())}.", "end"]),
+      play(["scene start", "  -> S(5)", "end", "scene S(x)", "  local function g()", "    return x", "  end", "  Got {tostring(g())}.", "end"], context),
     ).toEqual(got("Got 5."));
   });
 
-  test("reads the scene's local declared above it, not the store of its name", () => {
+  test("reads the scene's local declared above it, not the store of its name", (context) => {
     expect(
-      run(["store a = 1", ...inScene(["local a = 5", "local function g()", "  return a", "end", "Got {g()}."])]),
+      play(["store a = 1", ...inScene(["local a = 5", "local function g()", "  return a", "end", "Got {g()}."])], context),
     ).toEqual(got("Got 5."));
   });
 });
 
 describe("a define's method written in a scene's local function", () => {
-  test("reads the scene's local the function is written after", () => {
+  test("reads the scene's local the function is written after", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local x = 3",
           "local function install()",
@@ -228,61 +255,71 @@ describe("a define's method written in a scene's local function", () => {
           "& install()",
           "Got {tostring(thing.get())} {x}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3 4."));
   });
 });
 
 describe("a define's method written at the top level", () => {
-  test("reads the global, not a scene's local of the name", () => {
+  test("reads the global, not a scene's local of the name", (context) => {
     expect(
-      run([
-        "define thing with",
-        "  function get()",
-        "    return a",
-        "  end",
-        "end",
-        ...inScene(["local a = 1", "Got {tostring(thing.get())}."]),
-      ]),
+      play(
+        [
+          "define thing with",
+          "  function get()",
+          "    return a",
+          "  end",
+          "end",
+          ...inScene(["local a = 1", "Got {tostring(thing.get())}."]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got nil."));
   });
 });
 
 describe("a closure written in the root frame", () => {
-  test("reads the store where another scene declared a local of the name before it was built", () => {
+  test("reads the store where another scene declared a local of the name before it was built", (context) => {
     expect(
-      run([
-        "store a = 1",
-        "scene start",
-        "  local a = 5",
-        "  -> T",
-        "end",
-        "scene T",
-        "  local f = function() return a end",
-        "  Got {f()} {a}.",
-        "end",
-      ]),
+      play(
+        [
+          "store a = 1",
+          "scene start",
+          "  local a = 5",
+          "  -> T",
+          "end",
+          "scene T",
+          "  local f = function() return a end",
+          "  Got {f()} {a}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got 1 1."));
   });
 
-  test("reads the global, not a local another scene left in the scope", () => {
+  test("reads the global, not a local another scene left in the scope", (context) => {
     expect(
-      run([
-        "scene start",
-        "  local a = 5",
-        "  -> T",
-        "end",
-        "scene T",
-        "  local f = function() return a end",
-        "  Got {tostring(f())}.",
-        "end",
-      ]),
+      play(
+        [
+          "scene start",
+          "  local a = 5",
+          "  -> T",
+          "end",
+          "scene T",
+          "  local f = function() return a end",
+          "  Got {tostring(f())}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got nil."));
   });
 
-  test("reads a local of the choose block's preamble from a choice's body", () => {
-    const story = new ProgramStory(
-      rootOf([
+  test("reads a local of the choose block's preamble from a choice's body", (context) => {
+    const story = storyOf(
+      [
         "scene start",
         "  choose",
         "    local x = 3",
@@ -291,7 +328,8 @@ describe("a closure written in the root frame", () => {
         "      Got {tostring(f())} {x}.",
         "  end",
         "end",
-      ]),
+      ],
+      context,
     );
     quiet(() => storyBeats(story));
     story.ChooseChoiceIndex(0);
@@ -299,40 +337,43 @@ describe("a closure written in the root frame", () => {
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Go", "Got 3 3."));
   });
 
-  test("reads a local declared on its `&` line after a `;`", () => {
+  test("reads a local declared on its `&` line after a `;`", (context) => {
     expect(
-      run(inScene(["& local a = 1; local g = function() return a end", "Got {tostring(g())}."])),
+      play(inScene(["& local a = 1; local g = function() return a end", "Got {tostring(g())}."]), context),
     ).toEqual(got("Got 1."));
   });
 
-  test("writes a local declared on its `&` line", () => {
-    expect(run(inScene(["& local a = 1; local g = function() a = 5 end", "& g()", "Got {a}."]))).toEqual(
+  test("writes a local declared on its `&` line", (context) => {
+    expect(play(inScene(["& local a = 1; local g = function() a = 5 end", "& g()", "Got {a}."]), context)).toEqual(
       got("Got 5."),
     );
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["a store", "store a = 0"],
     ["a const", "const a = 0"],
     ["a top-level function", "function a() return 0 end"],
     ["nothing", "store other = 0"],
-  ])("keeps the scene's local over %s of its name across the scene's next run", (_, decl) => {
+  ])("keeps the scene's local over %s of its name across the scene's next run", ([_, decl], context) => {
     expect(
-      run([
-        decl,
-        "store fs = {}",
-        "scene start",
-        "  -> S(1)",
-        "end",
-        "scene S(v)",
-        "  local a = v",
-        "  & fs[v] = function() return a end",
-        "  if v == 1 then",
-        "    -> S(2)",
-        "  end",
-        "  Got {fs[1]()} {fs[2]()} {a}.",
-        "end",
-      ]),
+      play(
+        [
+          decl,
+          "store fs = {}",
+          "scene start",
+          "  -> S(1)",
+          "end",
+          "scene S(v)",
+          "  local a = v",
+          "  & fs[v] = function() return a end",
+          "  if v == 1 then",
+          "    -> S(2)",
+          "  end",
+          "  Got {fs[1]()} {fs[2]()} {a}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got 1 2 2."));
   });
 
@@ -368,76 +409,82 @@ describe("a closure written in the root frame", () => {
     expect(quiet(() => story.Continue())?.trim()).toBe("Got 1 2.");
   });
 
-  test("keeps a scene's stdlib-named local across the scene's next run", () => {
+  test("keeps a scene's stdlib-named local across the scene's next run", (context) => {
     expect(
-      run([
-        "store fs = {}",
-        "scene start",
-        "  -> S(1)",
-        "end",
-        "scene S(v)",
-        "  local print = v",
-        "  & fs[v] = function() return print end",
-        "  if v == 1 then",
-        "    -> S(2)",
-        "  end",
-        "  Got {fs[1]()} {fs[2]()}.",
-        "end",
-      ]),
+      play(
+        [
+          "store fs = {}",
+          "scene start",
+          "  -> S(1)",
+          "end",
+          "scene S(v)",
+          "  local print = v",
+          "  & fs[v] = function() return print end",
+          "  if v == 1 then",
+          "    -> S(2)",
+          "  end",
+          "  Got {fs[1]()} {fs[2]()}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got 1 2."));
   });
 
-  test.each([
+  test.for<[string, string[], string[], string[]]>([
     ["a numeric loop's variable over a redeclared local of the scene", ["local a = 1", "for a = 2, 2 do"], ["local a = 3"], []],
     ["a generic loop's variable over a redeclared local of the scene", ["local a = 1", "for _, a in {2} do"], ["local a = 3"], []],
     ["a numeric loop's variable where only a scene below declares the name", ["for a = 2, 2 do"], [], ["scene T", "  local a = 9", "end"]],
-  ])("reads %s", (_, header, after, below) => {
+  ])("reads %s", ([_, header, after, below], context) => {
     expect(
-      run([...inScene([...header, "  local f = function() return a end", "  Got {f()}.", "end", ...after]), ...below]),
+      play([...inScene([...header, "  local f = function() return a end", "  Got {f()}.", "end", ...after]), ...below], context),
     ).toEqual(got("Got 2."));
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["numeric", "for print = 2, 2 do"],
     ["generic", "for _, print in {2} do"],
-  ])("reads a %s loop's stdlib-named variable", (_, header) => {
+  ])("reads a %s loop's stdlib-named variable", ([_, header], context) => {
     expect(
-      run(inScene([header, "  local f = function() return print end", "  Got {tostring(f())}.", "end"])),
+      play(inScene([header, "  local f = function() return print end", "  Got {tostring(f())}.", "end"]), context),
     ).toEqual(got("Got 2."));
   });
 
-  test("reads a stdlib-named local an if block declares above it", () => {
+  test("reads a stdlib-named local an if block declares above it", (context) => {
     expect(
-      run(inScene(["if true then", "  local print = 2", "  local f = function() return print end", "  Got {tostring(f())}.", "end"])),
+      play(inScene(["if true then", "  local print = 2", "  local f = function() return print end", "  Got {tostring(f())}.", "end"]), context),
     ).toEqual(got("Got 2."));
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     ["an elseif", ["if false then", "  local print = 2", "elseif true then", "  local f = function() return type(print) end", "  Got {f()}.", "end"]],
     ["an else", ["if false then", "  local print = 2", "else", "  local f = function() return type(print) end", "  Got {f()}.", "end"]],
     ["the first arm", ["if true then", "  local f = function() return type(print) end", "  Got {f()}.", "else", "  local print = 2", "end"]],
-  ])("reads the builtin for a stdlib name another arm declares, in %s", (_, lines) => {
-    expect(run(inScene(lines))).toEqual(got("Got function."));
+  ])("reads the builtin for a stdlib name another arm declares, in %s", ([_, lines], context) => {
+    expect(play(inScene(lines), context)).toEqual(got("Got function."));
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["numeric", "for a = 2, 2 do"],
     ["generic", "for _, a in {2} do"],
-  ])("reads an `&` line's %s loop's variable, and the scene's local after the loop", (_, header) => {
+  ])("reads an `&` line's %s loop's variable, and the scene's local after the loop", ([_, header], context) => {
     expect(
-      run([
-        "store fs = {}",
-        ...inScene([
-          "local a = 1",
-          `& ${header} fs[1] = function() return a end end; fs[2] = function() return a end`,
-          "local a = 3",
-          "Got {fs[1]()} {fs[2]()}.",
-        ]),
-      ]),
+      play(
+        [
+          "store fs = {}",
+          ...inScene([
+            "local a = 1",
+            `& ${header} fs[1] = function() return a end end; fs[2] = function() return a end`,
+            "local a = 3",
+            "Got {fs[1]()} {fs[2]()}.",
+          ]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got 2 1."));
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     ["an `if`", ["if true then", "  local a = 2", "  & f = function() return a end", "end"]],
     ["an `elseif`", ["if false then", "elseif true then", "  local a = 2", "  & f = function() return a end", "end"]],
     ["an `else`", ["if false then", "else", "  local a = 2", "  & f = function() return a end", "end"]],
@@ -448,72 +495,81 @@ describe("a closure written in the root frame", () => {
     ["a `repeat` loop", ["repeat", "  local a = 2", "  & f = function() return a end", "until true"]],
     ["an `&` line's `for` loop", ["& for a = 2, 2 do f = function() return a end end"]],
     ["an `&` line's `while` loop", ["& while true do local a = 2 f = function() return a end break end"]],
-  ])("written inside %s, reads the block's local by name", (_, block) => {
+  ])("written inside %s, reads the block's local by name", ([_, block], context) => {
     expect(
-      run(["store f = nil", ...inScene(["local a = 1", ...block, "local a = 3", "Got {f()}."])]),
+      play(["store f = nil", ...inScene(["local a = 1", ...block, "local a = 3", "Got {f()}."])], context),
     ).toEqual(got("Got 2."));
   });
 
-  test("written after a block's end on the same line, reads the global", () => {
+  test("written after a block's end on the same line, reads the global", (context) => {
     expect(
-      run([
-        "store f = nil",
-        "scene start",
-        "  local a = 9",
-        "  -> S",
-        "end",
-        "scene S",
-        "  & if true then end f = function() return a end",
-        "  Got {tostring(f())}.",
-        "end",
-      ]),
+      play(
+        [
+          "store f = nil",
+          "scene start",
+          "  local a = 9",
+          "  -> S",
+          "end",
+          "scene S",
+          "  & if true then end f = function() return a end",
+          "  Got {tostring(f())}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got nil."));
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     ["a numeric loop variable's type annotation", ["for i: typeof(a) = 2, 2 do", "  & f = function() return a end", "end"]],
     ["a generic loop variable's type annotation", ["for _, i: typeof(a) in {2} do", "  & f = function() return a end", "end"]],
     ["a local of the `if` arm before the `else`", ["if false then", "  local a = 2", "else", "  & f = function() return a end", "end"]],
     ["a local of the `if` arm before the `elseif`", ["if false then", "  local a = 2", "elseif true then", "  & f = function() return a end", "end"]],
     ["a local of an `&` line's `if` arm before the `else`", ["& if false then local a = 2 else f = function() return a end end"]],
-  ])("reads the global past %s (Luau: Got nil., I-1468)", (_, body) => {
+  ])("reads the global past %s (Luau: Got nil., I-1468)", ([_, body], context) => {
     expect(
-      run([
-        "store f = nil",
-        "scene start",
-        "  local a = 9",
-        "  -> S",
-        "end",
-        "scene S",
-        ...body.map((line) => `  ${line}`),
-        "  Got {tostring(f())}.",
-        "end",
-      ]),
+      play(
+        [
+          "store f = nil",
+          "scene start",
+          "  local a = 9",
+          "  -> S",
+          "end",
+          "scene S",
+          ...body.map((line) => `  ${line}`),
+          "  Got {tostring(f())}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got nil."));
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     ["a narrative `while` loop's condition", ["while a == 9 do", "  & f = function() return a end", "  break", "end"]],
     ["an `&` line's `while` loop's condition", ["& while a == 9 do f = function() return a end break end"]],
-  ])("reads the global in %s", (_, body) => {
+  ])("reads the global in %s", ([_, body], context) => {
     expect(
-      run([
-        "store f = nil",
-        "scene start",
-        "  local a = 9",
-        "  -> S",
-        "end",
-        "scene S",
-        ...body.map((line) => `  ${line}`),
-        "  Got {tostring(f)}.",
-        "end",
-      ]),
+      play(
+        [
+          "store f = nil",
+          "scene start",
+          "  local a = 9",
+          "  -> S",
+          "end",
+          "scene S",
+          ...body.map((line) => `  ${line}`),
+          "  Got {tostring(f)}.",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got nil."));
   });
 
-  test("reads the global past a local of another choice of a `choose` in an `if` (Luau: Got nil., I-1468)", () => {
-    const story = new ProgramStory(
-      rootOf([
+  test("reads the global past a local of another choice of a `choose` in an `if` (Luau: Got nil., I-1468)", (context) => {
+    const story = storyOf(
+      [
         "store f = nil",
         "scene start",
         "  local a = 9",
@@ -530,7 +586,8 @@ describe("a closure written in the root frame", () => {
         "  end",
         "  Got {tostring(f())}.",
         "end",
-      ]),
+      ],
+      context,
     );
     quiet(() => storyBeats(story));
     story.ChooseChoiceIndex(1);
@@ -538,9 +595,9 @@ describe("a closure written in the root frame", () => {
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Two", "Got nil."));
   });
 
-  test("reads a local of the choice body it is written in, though another scene declares the name", () => {
-    const story = new ProgramStory(
-      rootOf([
+  test("reads a local of the choice body it is written in, though another scene declares the name", (context) => {
+    const story = storyOf(
+      [
         "scene Other",
         "  local x = 9",
         "end",
@@ -552,7 +609,8 @@ describe("a closure written in the root frame", () => {
         "      Got {tostring(f())}.",
         "  end",
         "end",
-      ]),
+      ],
+      context,
     );
     quiet(() => storyBeats(story));
     story.ChooseChoiceIndex(0);
@@ -560,9 +618,9 @@ describe("a closure written in the root frame", () => {
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Go", "Got 3."));
   });
 
-  test("reads a local of the choice body it is written in", () => {
-    const story = new ProgramStory(
-      rootOf([
+  test("reads a local of the choice body it is written in", (context) => {
+    const story = storyOf(
+      [
         "scene start",
         "  choose",
         "    + Go",
@@ -571,7 +629,8 @@ describe("a closure written in the root frame", () => {
         "      Got {tostring(f())}.",
         "  end",
         "end",
-      ]),
+      ],
+      context,
     );
     quiet(() => storyBeats(story));
     story.ChooseChoiceIndex(0);
@@ -579,79 +638,85 @@ describe("a closure written in the root frame", () => {
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Go", "Got 3."));
   });
 
-  test("reads the parameter of the scene it is written in", () => {
+  test("reads the parameter of the scene it is written in", (context) => {
     expect(
-      run(["scene start", "  -> S(5)", "end", "scene S(x)", "  local f = function() return x end", "  Got {tostring(f())}.", "end"]),
+      play(["scene start", "  -> S(5)", "end", "scene S(x)", "  local f = function() return x end", "  Got {tostring(f())}.", "end"], context),
     ).toEqual(got("Got 5."));
   });
 
-  test("reads the parameter of the branch it is written in", () => {
+  test("reads the parameter of the branch it is written in", (context) => {
     expect(
-      run([
-        "scene start",
-        "  -> B(7)",
-        "  branch B(y)",
-        "    local f = function() return y end",
-        "    Got {tostring(f())}.",
-        "  end",
-        "end",
-      ]),
+      play(
+        [
+          "scene start",
+          "  -> B(7)",
+          "  branch B(y)",
+          "    local f = function() return y end",
+          "    Got {tostring(f())}.",
+          "  end",
+          "end",
+        ],
+        context,
+      ),
     ).toEqual(got("Got 7."));
   });
 
-  test("reads a stdlib-named local declared above it", () => {
+  test("reads a stdlib-named local declared above it", (context) => {
     expect(
-      run(inScene(["local print = 5", "local f = function() return print end", "Got {f()}."])),
+      play(inScene(["local print = 5", "local f = function() return print end", "Got {f()}."]), context),
     ).toEqual(got("Got 5."));
   });
 
-  test("reads the builtin for a stdlib-named local declared below it", () => {
+  test("reads the builtin for a stdlib-named local declared below it", (context) => {
     expect(
-      run(inScene(["local f = function() return type(print) end", "local print = 5", "Got {f()}."])),
+      play(inScene(["local f = function() return type(print) end", "local print = 5", "Got {f()}."]), context),
     ).toEqual(got("Got function."));
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["a store", "store a = 1"],
     ["a const", "const a = 1"],
-  ])("reads a scene's local that shadows %s of its name", (_, decl) => {
+  ])("reads a scene's local that shadows %s of its name", ([_, decl], context) => {
     expect(
-      run([decl, "scene start", "  local a = 2", "  local f = function()", "    return a", "  end", "  Got {tostring(f())}.", "end"]),
+      play([decl, "scene start", "  local a = 2", "  local f = function()", "    return a", "  end", "  Got {tostring(f())}.", "end"], context),
     ).toEqual(got("Got 2."));
   });
 
-  test("written before the scene's local, reads the store", () => {
+  test("written before the scene's local, reads the store", (context) => {
     expect(
-      run(["store a = 1", "scene start", "  local f = function()", "    return a", "  end", "  local a = 2", "  Got {tostring(f())}.", "end"]),
+      play(["store a = 1", "scene start", "  local f = function()", "    return a", "  end", "  local a = 2", "  Got {tostring(f())}.", "end"], context),
     ).toEqual(got("Got 1."));
   });
 
-  test("reads a scene's local that shadows a top-level function of its name", () => {
+  test("reads a scene's local that shadows a top-level function of its name", (context) => {
     expect(
-      run(["function a()", "  return 1", "end", ...inScene(["local a = 2", "local f = function()", "  return a", "end", "Got {tostring(f())}."])]),
+      play(["function a()", "  return 1", "end", ...inScene(["local a = 2", "local f = function()", "  return a", "end", "Got {tostring(f())}."])], context),
     ).toEqual(got("Got 2."));
   });
 
-  test("written before that local, reads the function", () => {
+  test("written before that local, reads the function", (context) => {
     expect(
-      run(["function a()", "  return 1", "end", ...inScene(["local f = function()", "  return a()", "end", "local a = 2", "Got {tostring(f())}."])]),
+      play(["function a()", "  return 1", "end", ...inScene(["local f = function()", "  return a()", "end", "local a = 2", "Got {tostring(f())}."])], context),
     ).toEqual(got("Got 1."));
   });
 
-  test("of a local function, reads what the function reads", () => {
+  test("of a local function, reads what the function reads", (context) => {
     expect(
-      run([
-        "function a()",
-        "  return 1",
-        "end",
-        ...inScene([
-          "local a = 2",
-          "local function g()",
-          "  return function() return a end",
+      play(
+        [
+          "function a()",
+          "  return 1",
           "end",
-          "Got {tostring(g()())}.",
-        ]),
-      ]),
+          ...inScene([
+            "local a = 2",
+            "local function g()",
+            "  return function() return a end",
+            "end",
+            "Got {tostring(g()())}.",
+          ]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got 2."));
   });
 });

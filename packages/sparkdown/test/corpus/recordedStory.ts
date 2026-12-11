@@ -215,10 +215,10 @@ export const sharedRecorder = new CaseRecorder(CORPUS_ROOT);
 
 shareRecording({
   settle: async (write) => {
-    if (write && sharedRecorder.tracks("luau")) {
+    if (sharedRecorder.tracks("luau")) {
       sharedRecorder.useOracle({
         vm: await loadOfficialLuauVm(),
-        ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] || null,
+        ticket: (write && process.env["SPARKDOWN_CORPUS_LUAU_TICKET"]) || null,
       });
     }
     return sharedRecorder.settleYielding(write);
@@ -226,17 +226,8 @@ shareRecording({
   announce,
 });
 
-export const sharedTracks = (path: string, layer: Layer, recording: boolean = recordingRequested): boolean => {
-  if (!isCovered(path)) {
-    return recording;
-  }
-  if (layer !== "story") {
-    throw new Error(
-      `${path} is in a covered folder, whose shared recording holds story-layer stories; a test there that records a ${layer}-layer story passes its own CaseRecorder.`,
-    );
-  }
-  return true;
-};
+export const sharedTracks = (path: string, recording: boolean = recordingRequested): boolean =>
+  isCovered(path) || recording;
 
 export const recordedStory = (
   sources: Files,
@@ -244,7 +235,7 @@ export const recordedStory = (
   context: RecordingContext,
   recorder: CaseRecorder | null = sharedRecorder,
 ): RecordedStory => {
-  const tracking = recorder === sharedRecorder && !sharedTracks(repoPathOf(context.task.file), layer) ? null : recorder;
+  const tracking = recorder === sharedRecorder && !sharedTracks(repoPathOf(context.task.file)) ? null : recorder;
   const externals = (files: Files): Files =>
     new Map([...files].map(([path, text]) => [path, withTestExternals(text)]));
   const edits = new Map<string, Files>();

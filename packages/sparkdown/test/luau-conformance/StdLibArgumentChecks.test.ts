@@ -14,15 +14,15 @@ const missing: [call: string, fn: string, args: string, message: string][] = [
 ];
 
 describe("a state-aware builtin given too few arguments", () => {
-  test.each(missing)("%s raises Luau's error", (call, _fn, _args, message) => {
-    const result = runConformanceSource(`local v = ${call}`);
+  test.for(missing)("%s raises Luau's error", ([call, _fn, _args, message], context) => {
+    const result = runConformanceSource(`local v = ${call}`, context);
     expect(result.returnedOK).toBe(false);
     expect(result.errorMessages.join("\n")).toContain(message);
   });
 
-  test.each(missing)(
+  test.for(missing)(
     "%s raises it through pcall",
-    (call, fn, args, message) => {
+    ([call, fn, args, message], context) => {
       const pcallArgs = args ? `${fn}, ${args}` : fn;
       const result = runConformanceSource(`
 local ok, e = pcall(${pcallArgs})
@@ -31,13 +31,13 @@ assert(e == "${message}", e)
 local ok2, e2 = pcall(function() return ${call} end)
 assert(not ok2, "the wrapped call succeeded")
 assert(string.find(e2, "${message}", 1, true), e2)
-`);
+`, context);
       expect(result.errorMessages).toEqual([]);
       expect(result.returnedOK).toBe(true);
     },
   );
 
-  test("a builtin called through a value raises it too", () => {
+  test("a builtin called through a value raises it too", (context) => {
     const result = runConformanceSource(`
 local rep = string.rep
 local ok, e = pcall(function() return rep() end)
@@ -48,19 +48,19 @@ local ok2, e2 = pcall(function() return len() end)
 assert(not ok2, "len() succeeded")
 assert(string.find(e2, "missing argument #1 to 'len'", 1, true), e2)
 local v = rep()
-`);
+`, context);
     expect(result.returnedOK).toBe(false);
     expect(result.errorMessages.join("\n")).toContain(
       "missing argument #1 to 'rep'",
     );
   });
 
-  test("assert keeps Luau's message, which names no function", () => {
+  test("assert keeps Luau's message, which names no function", (context) => {
     const result = runConformanceSource(`
 local ok, e = pcall(function() assert() end)
 assert(not ok)
 assert(e:sub(e:find(": ") + 2, #e) == "missing argument #1", e)
-`);
+`, context);
     expect(result.errorMessages).toEqual([]);
     expect(result.returnedOK).toBe(true);
   });
@@ -82,13 +82,13 @@ const invalid: [line: string, message: string][] = [
 ];
 
 describe("a method's numeric argument", () => {
-  test.each(invalid)("%s raises Luau's invalid argument", (line, message) => {
-    const result = runConformanceSource(line);
+  test.for(invalid)("%s raises Luau's invalid argument", ([line, message], context) => {
+    const result = runConformanceSource(line, context);
     expect(result.returnedOK).toBe(false);
     expect(result.errorMessages.join("\n")).toContain(message);
   });
 
-  test("a trailing nil is absent and a numeric string is a number", () => {
+  test("a trailing nil is absent and a numeric string is a number", (context) => {
     const result = runConformanceSource(`
 local t = {1, 2, 3}
 assert(t:concat(",", nil) == "1,2,3", t:concat(",", nil))
@@ -97,7 +97,7 @@ assert(t:concat(",", 2, 3) == "2,3")
 assert(("ab"):rep("2") == "abab")
 local appended = t:insert("x")
 assert(#appended == 4 and appended[4] == "x")
-`);
+`, context);
     expect(result.errorMessages).toEqual([]);
     expect(result.returnedOK).toBe(true);
   });

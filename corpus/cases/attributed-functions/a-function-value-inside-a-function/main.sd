@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function g()
+  local f = @native function() return 7 end
+  return f()
+end
+assert(g() == 7)
+
+
+end

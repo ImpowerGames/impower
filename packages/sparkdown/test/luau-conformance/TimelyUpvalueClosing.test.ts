@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("timely upvalue closing across loop iterations", () => {
-  test("numeric for: each closure keeps its iteration's loop var", () => {
+  test("numeric for: each closure keeps its iteration's loop var", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -55,12 +36,12 @@ local sum = 0
 for i, f in pairs(res) do sum = sum + f() end
 host_record(sum)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("generic for: each closure keeps its iteration's control var", () => {
+  test("generic for: each closure keeps its iteration's control var", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -77,12 +58,12 @@ local sum = 0
 for i, f in pairs(res) do sum = sum + f() end
 host_record(sum)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("while body local: fresh cell per iteration", () => {
+  test("while body local: fresh cell per iteration", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -102,12 +83,12 @@ local sum = 0
 for i, f in pairs(res) do sum = sum + f() end
 host_record(sum)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("repeat body local: fresh cell per iteration", () => {
+  test("repeat body local: fresh cell per iteration", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -127,12 +108,12 @@ local sum = 0
 for i, f in pairs(res) do sum = sum + f() end
 host_record(sum)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("break inside an if-arm unwinds the arm's scope", () => {
+  test("break inside an if-arm unwinds the arm's scope", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -153,12 +134,12 @@ for i, f in pairs(res) do sum = sum + f() end
 host_record(sum)
 host_record(#res)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15, 5]);
   });
 
-  test("do-block local closes when the block exits", () => {
+  test("do-block local closes when the block exits", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -171,12 +152,12 @@ local f = nil
 do local a = 1 f = function() return a end end
 host_record(f())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1]);
   });
 
-  test("intra-iteration mutation stays visible (cell shared until redeclare)", () => {
+  test("intra-iteration mutation stays visible (cell shared until redeclare)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -195,12 +176,12 @@ local sum = 0
 for i, f in pairs(res) do sum = sum + f() end
 host_record(sum)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([60]);
   });
 
-  test("reassigning counter upvalues still shares one cell", () => {
+  test("reassigning counter upvalues still shares one cell", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -215,7 +196,7 @@ bump()
 bump()
 host_record(n)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([2]);
   });

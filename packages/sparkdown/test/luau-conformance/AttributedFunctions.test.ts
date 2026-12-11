@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "./conformanceTestHarness";
 
 describe("an attributed function runs", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a named function", "@native function f() return 7 end\nassert(f() == 7)\n"],
     [
       "a local function with a typed parameter",
@@ -41,8 +41,8 @@ describe("an attributed function runs", () => {
       "a variadic local function",
       "@native local function f(...) return ... end\nassert(f(7) == 7)\n",
     ],
-  ])("%s", (_name, source) => {
-    const r = runConformanceSource(source);
+  ])("%s", ([_name, source], context) => {
+    const r = runConformanceSource(source, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

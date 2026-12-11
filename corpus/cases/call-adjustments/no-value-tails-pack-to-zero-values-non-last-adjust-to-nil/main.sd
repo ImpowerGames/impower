@@ -1,0 +1,22 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local pack = table.pack
+function unl (t, i)
+  i = i or 1
+  if (i <= table.getn(t)) then
+    return t[i], unl(t, i+1)
+  end
+end
+local r = pack(unl({1, 2, 3}))
+host_record(r.n)
+host_record(r[3])
+end
+
+function host_record(...)
+  return 3
+end

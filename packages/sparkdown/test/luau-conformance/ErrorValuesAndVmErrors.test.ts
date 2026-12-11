@@ -1,94 +1,101 @@
 import { describe, expect, test } from "vitest";
-import { runConformanceSource } from "./conformanceTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource, runConformanceSourceInternally } from "./conformanceTestHarness";
 
-const passes = (source: string, name = "repro.luau") => {
-  const r = runConformanceSource(source, undefined, name);
+const passesInternally = (source: string, name = "repro.luau") => {
+  const r = runConformanceSourceInternally(source, name);
+  expect(r.errorMessages.join("\n")).toBe("");
+  expect(r.returnedOK).toBe(true);
+};
+
+const passes = (source: string, context: RecordingContext) => {
+  const r = runConformanceSource(source, context);
   expect(r.errorMessages.join("\n")).toBe("");
   expect(r.returnedOK).toBe(true);
 };
 
 describe("error with a non-string value", () => {
-  test("pcall returns the table error raised", () => {
+  test("pcall returns the table error raised", (context) => {
     passes(`local t = {1}
 local ok, err = pcall(function() error(t) end)
-assert(not ok and err == t)`);
+assert(not ok and err == t)`, context);
   });
 
-  test("pcall(error, t) returns the table", () => {
+  test("pcall(error, t) returns the table", (context) => {
     passes(`local t = {1}
 local ok, err = pcall(error, t)
-assert(not ok and err == t)`);
+assert(not ok and err == t)`, context);
   });
 
-  test("error through a local alias returns the table", () => {
+  test("error through a local alias returns the table", (context) => {
     passes(`local t = {1}
 local e = error
 local ok, err = pcall(function() e(t) end)
-assert(not ok and err == t)`);
+assert(not ok and err == t)`, context);
   });
 
-  test("error(nil) raises nil", () => {
+  test("error(nil) raises nil", (context) => {
     passes(`local ok, err = pcall(function() error(nil) end)
 assert(not ok and err == nil)
 local ok2, err2 = pcall(error)
 assert(not ok2 and err2 == nil)
-assert(select('#', pcall(error)) == 2)`);
+assert(select('#', pcall(error)) == 2)`, context);
   });
 
-  test("error() with no argument raises nil", () => {
+  test("error() with no argument raises nil", (context) => {
     passes(`local ok, err = pcall(function() error() end)
-assert(not ok and err == nil)`);
+assert(not ok and err == nil)`, context);
   });
 
-  test("a boolean is raised unchanged", () => {
+  test("a boolean is raised unchanged", (context) => {
     passes(`local ok, err = pcall(function() error(false) end)
-assert(not ok and err == false)`);
+assert(not ok and err == false)`, context);
   });
 
-  test("a function value is raised unchanged", () => {
+  test("a function value is raised unchanged", (context) => {
     passes(`local f = function() end
 local ok, err = pcall(function() error(f) end)
-assert(not ok and err == f)`);
+assert(not ok and err == f)`, context);
   });
 
   test("a string and a number message still get the position prefix", () => {
-    passes(`local ok, err = pcall(function() error("oops") end)
+    passesInternally(`local ok, err = pcall(function() error("oops") end)
 assert(err == "repro.luau:1: oops", err)
 local ok2, err2 = pcall(function() error(42) end)
 assert(err2 == "repro.luau:3: 42", err2)`);
   });
 
-  test("xpcall's handler receives the value", () => {
+  test("xpcall's handler receives the value", (context) => {
     passes(`local t = {1}
 local ok, err = xpcall(function() error(t) end, function(e) return e == t end)
 assert(not ok and err == true)
 local ok2, err2 = xpcall(function() error(t) end, function(e) return e end)
-assert(not ok2 and err2 == t)`);
+assert(not ok2 and err2 == t)`, context);
   });
 
-  test("xpcall returns the value when its handler fails", () => {
+  test("xpcall returns the value when its handler fails", (context) => {
     passes(`local t = {1}
 local ok, err = xpcall(function() error(t) end, function(e) error("handler") end)
-assert(not ok and err == t)`);
+assert(not ok and err == t)`, context);
   });
 
-  test("a metamethod that is error raises the table it receives", () => {
+  test("a metamethod that is error raises the table it receives", (context) => {
     passes(`local t = {}
 setmetatable(t, { __len = error })
 local ok, err = pcall(function() return #t end)
-assert(not ok and err == t)`);
+assert(not ok and err == t)`, context);
   });
 
-  test("a nested pcall rethrowing the value keeps it", () => {
+  test("a nested pcall rethrowing the value keeps it", (context) => {
     passes(`local t = {1}
 local ok, err = pcall(function()
   local ok2, err2 = pcall(error, t)
   error(err2)
 end)
-assert(not ok and err == t)`);
+assert(not ok and err == t)`, context);
   });
 
-  test("a value raised in a builtin's callback reaches pcall unchanged", () => {
+  test("a value raised in a builtin's callback reaches pcall unchanged", (context) => {
     passes(`local t = {}
 local ok, err = pcall(table.sort, {2, 1}, function() error(t) end)
 assert(not ok and rawequal(err, t))
@@ -101,18 +108,18 @@ assert(not ok3 and err3 == nil)
 local ok4, err4 = xpcall(function()
   table.sort({2, 1}, function() error(t) end)
 end, function(e) return rawequal(e, t) end)
-assert(not ok4 and err4 == true)`);
+assert(not ok4 and err4 == true)`, context);
   });
 
-  test("a value raised by __tostring under string.format reaches pcall", () => {
+  test("a value raised by __tostring under string.format reaches pcall", (context) => {
     passes(`local t = {}
 local v = setmetatable({}, { __tostring = function() error(t) end })
 local ok, err = pcall(string.format, "%s", v)
-assert(not ok and rawequal(err, t))`);
+assert(not ok and rawequal(err, t))`, context);
   });
 
   test("an uncaught table error still ends the story with an error", () => {
-    const r = runConformanceSource(`error({})`, undefined, "repro.luau");
+    const r = runConformanceSourceInternally(`error({})`, "repro.luau");
     expect(r.errorMessages.length).toBe(1);
     expect(r.errorMessages[0]).toMatch(/^RUNTIME ERROR/);
     expect(r.returnedOK).toBe(false);
@@ -121,7 +128,7 @@ assert(not ok and rawequal(err, t))`);
 
 describe("a VM-raised error trapped by pcall", () => {
   const trapped = (body: string, expected: string) =>
-    passes(`local ok, err = pcall(function()
+    passesInternally(`local ok, err = pcall(function()
 ${body}
 end)
 assert(not ok)
@@ -260,7 +267,7 @@ t.x.y = 1`, "repro.luau:3: attempt to index nil with 'y'");
   });
 
   test("an error in a metamethod body takes that body's line", () => {
-    passes(`local t = setmetatable({}, { __index = function(t, k)
+    passesInternally(`local t = setmetatable({}, { __index = function(t, k)
   local x = nil
   return x.y
 end })
@@ -270,18 +277,18 @@ assert(err == "repro.luau:3: attempt to index nil with 'y'", err)`);
   });
 
   test("an uncaught VM error ends the story with the positioned message", () => {
-    const r = runConformanceSource(`local f\nf()`, undefined, "repro.luau");
+    const r = runConformanceSourceInternally(`local f\nf()`, "repro.luau");
     expect(r.errorMessages).toEqual([
       expect.stringMatching(/repro\.luau:2: attempt to call a nil value$/),
     ]);
   });
 
-  test("a stdlib argument error has no position", () => {
+  test("a stdlib argument error has no position", (context) => {
     passes(`local ok, err = pcall(function() return math.abs() end)
 assert(not ok)
 assert(err == "missing argument #1 to 'abs'", err)
 local ok2, err2 = pcall(function() return math.floor("x") end)
 assert(not ok2)
-assert(err2 == "invalid argument #1 to 'floor' (number expected, got string)", err2)`);
+assert(err2 == "invalid argument #1 to 'floor' (number expected, got string)", err2)`, context);
   });
 });

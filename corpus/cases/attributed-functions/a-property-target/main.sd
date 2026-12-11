@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {}
+@native function t.f() return 7 end
+assert(t.f() == 7)
+
+
+end

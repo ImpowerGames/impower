@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 
@@ -9,7 +9,7 @@ const inFunction = (body: string) =>
     .map((line) => (line ? `  ${line}` : line))
     .join("\n")}\nend\n`;
 
-test.each([
+test.for<[string, string, string]>([
   ["member access", "local t = { a = 5 }\nlocal y = t\n  .a\nreturn y", "5"],
   [
     "member access after a comment",
@@ -192,13 +192,13 @@ test.each([
     "local t = { n = 1 }\nfunction t.bump(self) self.n = self.n + 1 end\n(t)\n  :bump()\nreturn t.n",
     "2",
   ],
-])("%s runs", (_name, body, value) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("%s runs", ([_name, body, value], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
 });
 
-test.each([
+test.for<[string, string, string]>([
   [
     "after a blank line",
     "local t = { a = 5 }\nlocal y = t\n\nreturn y.a",
@@ -215,13 +215,13 @@ test.each([
     "local i = 1\n::continue::\nreturn i",
     "1",
   ],
-])("a line %s keeps its statements apart", (_name, body, value) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a line %s keeps its statements apart", ([_name, body, value], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
 });
 
-test.each([
+test.for<[string, string]>([
   ["after `end`", "if true then\nend\n  .a\nreturn 1"],
   ["at the start of a body", "  .a\nreturn 1"],
   ["after a bare local", "local x\n  .a\nreturn 1"],
@@ -237,17 +237,17 @@ test.each([
     "after a cast to a table type",
     "local t = { a = 4 }\nlocal y = t :: { x: number }\n  .a\nreturn 1",
   ],
-])("a continuation line %s is reported", (_name, body) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a continuation line %s is reported", ([_name, body], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
     expect.stringContaining("`.a` continues the line before it"),
   ]);
 });
 
-test("a type cast line after `end` reports its qualified type continuation", () => {
+test("a type cast line after `end` reports its qualified type continuation", (context) => {
   const source = inFunction("if true then\nend\n  :: number\n  .a\nreturn 1");
   const ctx = makeRuntimeStoryFromSource(
-    source,
+    source, context,
   );
   expect(ctx.errorMessages).toEqual([
     "`:: number\n    .a` continues the line before it, which does not end in a value it can continue. Join it to the value it continues.",
@@ -262,36 +262,36 @@ test("a type cast line after `end` reports its qualified type continuation", () 
   ]);
 });
 
-test("a continuation after a cast to a table type is reported with advice to parenthesize the cast", () => {
+test("a continuation after a cast to a table type is reported with advice to parenthesize the cast", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    inFunction("local t = { a = 4 }\nlocal y = t :: { x: number }\n  .a\nreturn 1"),
+    inFunction("local t = { a = 4 }\nlocal y = t :: { x: number }\n  .a\nreturn 1"), context,
   );
   expect(ctx.errorMessages).toEqual([
     expect.stringContaining("put the cast in parentheses"),
   ]);
 });
 
-test.each([
+test.for<[string, string]>([
   ["annotation", "local x: types.ui\n  .Button = 3\nreturn x"],
   ["alias", "type A = types.ui\n  .Button\nreturn 1"],
   ["cast", "local y = 1 :: types.ui\n  .Button\nreturn y"],
   ["type split over two lines", "local x: types\n  .ui\n  .Button = 3\nreturn x"],
-])("a continued %s with a second module prefix is reported", (_name, body) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a continued %s with a second module prefix is reported", ([_name, body], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
     expect.stringContaining("takes at most one module prefix"),
   ]);
 });
 
-test("a line starting with a dot after a statement in a scene is prose", () => {
+test("a line starting with a dot after a statement in a scene is prose", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    "scene start\n  local y = 1\n  .hello there\nend\n",
+    "scene start\n  local y = 1\n  .hello there\nend\n", context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(".hello there\n");
 });
 
-test.each([
+test.for<[string, string, string]>([
   ["subtraction line", "local a = 10\nlocal b = 3\nlocal total = a\n  - b\nreturn total", "7"],
   ["unspaced subtraction line", "local a = 10\nlocal total = a\n  -3\nreturn total", "7"],
   ["subtraction line in a reassignment", "local a = 10\na = a\n  - 3\nreturn a", "7"],
@@ -307,17 +307,17 @@ test.each([
   ["negative first call argument", "local b = 3\nreturn math.abs(\n  -b)", "3"],
   ["negative value after a bare return", "local b = 3\nreturn\n  -b", "-3"],
   ["negative first condition line", "local b = 3\nif\n  -b < 0 then\n  return 1\nend\nreturn 2", "1"],
-])("a minus %s runs", (_name, body, value) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a minus %s runs", ([_name, body, value], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
 });
 
-test.each([
+test.for<[string, string]>([
   ["after `end`", "local b = 3\nif true then\nend\n  - b\nreturn 1"],
   ["at the start of a body", "  - 3\nreturn 1"],
-])("a minus line %s is reported", (_name, body) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a minus line %s is reported", ([_name, body], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
     expect.stringContaining("continues the line before it"),
   ]);
@@ -328,7 +328,7 @@ test("a divert line in a .luau file is Luau's to report", () => {
   expect(first?.message).toBe("Expected identifier when parsing expression, got '->'");
 });
 
-test.each([
+test.for<[string, string, string]>([
   ["indexer line", "local t = { 5 }\nlocal y = t\n  [1]\nreturn y", "5"],
   ["indexer line after a member line", "local t = { a = { 5 } }\nlocal y = t\n  .a\n  [1]\nreturn y", "5"],
   ["indexer line in a reassignment", "local t = { 5 }\nlocal y = 0\ny = t\n  [1]\nreturn y", "5"],
@@ -338,25 +338,25 @@ test.each([
   ["indexer line in an if condition", "local t = { 5 }\nif t\n  [1] == 5 then\n  return 1\nend\nreturn 2", "1"],
   ["table key line", "local t = { 1,\n  [2] = 7 }\nreturn t[2]", "7"],
   ["table key line after a key", "local t = { [1] = 6,\n  [2] = 7 }\nreturn t[1] + t[2]", "13"],
-])("a leading-bracket %s runs", (_name, body, value) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a leading-bracket %s runs", ([_name, body, value], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
 });
 
-test.each([
+test.for<[string, string]>([
   ["after `end`", "local t = { 5 }\nif true then\nend\n  [1]\nreturn 1"],
   ["after a bare return", "if true then\n  return\n    [1]\nend\nreturn 1"],
-])("a leading-bracket line %s is reported", (_name, body) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a leading-bracket line %s is reported", ([_name, body], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([
     expect.stringContaining("`[1]` continues the line before it"),
   ]);
 });
 
-test("a line starting with a minus after a statement in a scene is prose", () => {
+test("a line starting with a minus after a statement in a scene is prose", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    "scene start\n  local y = 1\n  - hello there\nend\n",
+    "scene start\n  local y = 1\n  - hello there\nend\n", context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("- hello there\n");

@@ -471,21 +471,17 @@ describe("the story object a recorded test drives", () => {
     expect(raised[0]![1]).toBe(1);
   });
 
-  test("keeps the shared recording of a covered folder to story-layer stories", (context) => {
-    const covered = {
-      ...context,
-      task: { ...context.task, file: { ...context.task.file, filepath: join(REPO_ROOT, "packages/sparkdown/test/runtime/Covered.test.ts") } },
-    } as unknown as typeof context;
-    expect(() => recordedStory(GREETING, "luau", covered)).toThrow(
-      "packages/sparkdown/test/runtime/Covered.test.ts is in a covered folder, whose shared recording holds story-layer stories; a test there that records a luau-layer story passes its own CaseRecorder.",
-    );
+  test("records every story made outside the covered folders in a recording run, and none outside one", () => {
+    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", true)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/luau-conformance/typecheck/TypeInfer.test.ts", true)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", false)).toBe(false);
+    expect(sharedTracks("packages/sparkdown/test/luau-conformance/typecheck/TypeInfer.test.ts", false)).toBe(false);
   });
 
-  test("records every story made outside the covered folders in a recording run, and none outside one", () => {
-    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", "story", true)).toBe(true);
-    expect(sharedTracks("packages/sparkdown/test/luau-conformance/Strings.test.ts", "luau", true)).toBe(true);
-    expect(sharedTracks("packages/sparkdown/test/memory/Saves.test.ts", "story", false)).toBe(false);
-    expect(sharedTracks("packages/sparkdown/test/runtime/Choices.test.ts", "story", false)).toBe(true);
+  test("records every story made in a covered folder, of either layer, in every run", () => {
+    expect(sharedTracks("packages/sparkdown/test/runtime/Choices.test.ts", false)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/luau-conformance/Strings.test.ts", false)).toBe(true);
+    expect(sharedTracks("packages/sparkdown/test/display-transport/glueJoin.test.ts", false)).toBe(true);
   });
 
   test("records the runtime harness's stories in a covered folder, and leaves the runtime tests unrecorded when the packed-program tests play them again", (context) => {

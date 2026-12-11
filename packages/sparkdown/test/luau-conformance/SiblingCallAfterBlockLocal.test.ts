@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
 
-function run(source: string): { text: string; errors: string[] } {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(source: string, context: RecordingContext): { text: string; errors: string[] } {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   const text = ctx.story.ContinueMaximally();
@@ -21,7 +22,7 @@ const story = (body: string[]) =>
   ].join("\n");
 
 describe("a call by name after the block of a local of the name", () => {
-  test.each([
+  test.for<[string, string[]]>([
     ["after a do block's local", ["do local foo = 1 end", "return foo(1, 2)"]],
     [
       "after a do block's local function",
@@ -36,11 +37,11 @@ describe("a call by name after the block of a local of the name", () => {
     ["after a nested block's local", ["do do local foo = 1 end end", "do return foo(1, 2) end"]],
     ["before the block", ["local r = foo(1, 2)", "do local foo = 1 end", "return r"]],
     ["after a block of another name", ["do local bar = 1 end", "return foo(1, 2)"]],
-  ])("in the declaring function, %s, calls the function", (_, body) => {
-    expect(run(story(body))).toEqual({ text: "Got 2.\n", errors: [] });
+  ])("in the declaring function, %s, calls the function", ([_, body], context) => {
+    expect(run(story(body), context)).toEqual({ text: "Got 2.\n", errors: [] });
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     [
       "after a do block's local",
       ["local function g()", "  do local foo = 1 end", "  return foo(1, 2)", "end", "return g()"],
@@ -78,11 +79,11 @@ describe("a call by name after the block of a local of the name", () => {
       "after a block, read as a value",
       ["local function g()", "  do local foo = 1 end", "  local h = foo", "  return h(1, 2)", "end", "return g()"],
     ],
-  ])("in a function nested in it, %s, calls the function", (_, body) => {
-    expect(run(story(body))).toEqual({ text: "Got 2.\n", errors: [] });
+  ])("in a function nested in it, %s, calls the function", ([_, body], context) => {
+    expect(run(story(body), context)).toEqual({ text: "Got 2.\n", errors: [] });
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     [
       "in the declaring function",
       ["do", "  local function foo(u) return u * 100 end", "  return foo(1, 2)", "end"],
@@ -107,11 +108,11 @@ describe("a call by name after the block of a local of the name", () => {
         "return g()",
       ],
     ],
-  ])("inside the block, after the local, %s, calls the local", (_, body) => {
-    expect(run(story(body))).toEqual({ text: "Got 100.\n", errors: [] });
+  ])("inside the block, after the local, %s, calls the local", ([_, body], context) => {
+    expect(run(story(body), context)).toEqual({ text: "Got 100.\n", errors: [] });
   });
 
-  test.each([
+  test.for<[string, string[], string]>([
     [
       "after the block, in a function nested in it, calls what it assigns",
       [
@@ -140,7 +141,7 @@ describe("a call by name after the block of a local of the name", () => {
       ],
       "Got 2.\n",
     ],
-  ])("an assignment to the name %s", (_, body, text) => {
-    expect(run(story(body))).toEqual({ text, errors: [] });
+  ])("an assignment to the name %s", ([_, body, text], context) => {
+    expect(run(story(body), context)).toEqual({ text, errors: [] });
   });
 });

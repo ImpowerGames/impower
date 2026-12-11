@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+x = 42
+assert(x == 42, "got " .. tostring(x))
+
+end

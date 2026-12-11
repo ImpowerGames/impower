@@ -96,10 +96,10 @@ describe("unfinished string literals", () => {
 });
 
 describe("code points above U+10FFFF", () => {
-  test('"\\u{110000}" and "\\u{7FFFFFFF}" are malformed escapes', () => {
+  test('"\\u{110000}" and "\\u{7FFFFFFF}" are malformed escapes', (context) => {
     const r = runConformanceSource(
       'assert(utf8.codepoint("\\u{110000}") == 0xFFFD, "expected U+FFFD")\n' +
-        'assert(utf8.codepoint("\\u{7FFFFFFF}") == 0xFFFD, "expected U+FFFD")\n',
+        'assert(utf8.codepoint("\\u{7FFFFFFF}") == 0xFFFD, "expected U+FFFD")\n', context,
     );
     expect(r.errorMessages).toEqual([
       "String literal contains malformed escape sequence",
@@ -107,8 +107,8 @@ describe("code points above U+10FFFF", () => {
     ]);
   });
 
-  test('"\\u{10FFFF}" stays U+10FFFF', () => {
-    const r = runConformanceSource('assert(utf8.codepoint("\\u{10FFFF}") == 0x10FFFF, "in range stays")\n');
+  test('"\\u{10FFFF}" stays U+10FFFF', (context) => {
+    const r = runConformanceSource('assert(utf8.codepoint("\\u{10FFFF}") == 0x10FFFF, "in range stays")\n', context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

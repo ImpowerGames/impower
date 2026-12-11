@@ -1,0 +1,14 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(99)
+end
+
+function host_record(...)
+  return 99
+end

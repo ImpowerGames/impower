@@ -1,0 +1,8 @@
+{
+  "area": "bare-call-auto-global",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/BareCallAutoGlobal.test.ts",
+    "test": "Luau auto-global bare-call dispatch > Y = function...; Y(F) — closure stored in auto-global"
+  }
+}

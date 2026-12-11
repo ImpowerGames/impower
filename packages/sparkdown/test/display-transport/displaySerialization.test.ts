@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource, type CorpusStory } from "../runtime/runtimeRecordingHarness";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
 import {
   SCAN_CLOSE,
@@ -39,6 +40,14 @@ function compile(source: string): ProgramRoot {
 
 function field(obj: ObjectValue, key: string): unknown {
   return (obj.value?.get(key) as { value?: unknown } | undefined)?.value;
+}
+
+function loadStored(story: CorpusStory, name: string, save: string): string[] {
+  const record = story.perform({ op: "loadSave", save: story.store(name, save) });
+  if (!record.ok) {
+    throw new Error(`The save could not be loaded: ${record.failure.message}`);
+  }
+  return record.diagnostics.map((diagnostic) => diagnostic.message);
 }
 
 describe("display() output-stream serialization", () => {
@@ -208,16 +217,14 @@ describe("a save written before tag codes (#2145)", () => {
     expect(load("A <B>word</B>.")).toBe(`A ${tagCode("B")}word${tagCode("/B")}.`);
   });
 
-  test("reads a known tag in a waiting choice's styled text", () => {
-    const compiled = compile(
-      `scene start\n  The gate.\n  choose\n    + Go <b>far</b> now\n      Gone.\n      done\n  end\nend\n`,
-    );
-    const storyA = testStory(compiled);
+  test("reads a known tag in a waiting choice's styled text", (context) => {
+    const source = `scene start\n  The gate.\n  choose\n    + Go <b>far</b> now\n      Gone.\n      done\n  end\nend\n`;
+    const { story: storyA } = makeRuntimeStoryFromSource(source, context);
     storyA.ContinueMaximally();
     const styled = storyA.currentChoices.map((choice) => choice.styledText);
     expect(styled[0]).toContain(tagCode("b"));
-    const storyB = testStory(compiled);
-    storyB.state.LoadJson(JSON.stringify(legacy(JSON.parse(storyA.state.ToJson() as string))));
+    const { story: storyB } = makeRuntimeStoryFromSource(source, context);
+    loadStored(storyB, "legacy", JSON.stringify(legacy(JSON.parse(storyA.state.ToJson()))));
     expect(storyB.currentChoices.map((choice) => choice.styledText)).toEqual(styled);
   });
 });
@@ -304,16 +311,14 @@ describe("a save whose tag codes hold a value after a colon (#2391)", () => {
     expect(storyB.currentStyledText).toBe(styled);
   });
 
-  test("reads a known tag's code in a waiting choice's styled text", () => {
-    const compiled = compile(
-      `scene start\n  The gate.\n  choose\n    + Go <speed=0.5>far now\n      Gone.\n      done\n  end\nend\n`,
-    );
-    const storyA = testStory(compiled);
+  test("reads a known tag's code in a waiting choice's styled text", (context) => {
+    const source = `scene start\n  The gate.\n  choose\n    + Go <speed=0.5>far now\n      Gone.\n      done\n  end\nend\n`;
+    const { story: storyA } = makeRuntimeStoryFromSource(source, context);
     storyA.ContinueMaximally();
     const styled = storyA.currentChoices.map((choice) => choice.styledText);
     expect(styled[0]).toContain(tagCode("speed=0.5"));
-    const storyB = testStory(compiled);
-    storyB.state.LoadJson(JSON.stringify(colonCodes(JSON.parse(storyA.state.ToJson() as string))));
+    const { story: storyB } = makeRuntimeStoryFromSource(source, context);
+    loadStored(storyB, "colon-codes", JSON.stringify(colonCodes(JSON.parse(storyA.state.ToJson()))));
     expect(storyB.currentChoices.map((choice) => choice.styledText)).toEqual(styled);
   });
 
@@ -432,13 +437,13 @@ describe("a save made before style codes, by the runtime of that time", () => {
     expect(styled.split(SCAN_OPEN).length).toBe(styled.split(SCAN_CLOSE).length);
   });
 
-  test.each(Object.entries(PRE_CHANGE_CHOICE_SAVES))(
+  test.for<[string, PreChangeChoiceSave]>(Object.entries(PRE_CHANGE_CHOICE_SAVES))(
     "a save made before choice style codes with %s on screen offers the same choices and continues as it did",
-    (_name, { source, text, choices, chosen, remaining, save }) => {
-      const story = testStory(compile(source));
+    ([_name, { source, text, choices, chosen, remaining, save }], context) => {
+      const { story } = makeRuntimeStoryFromSource(source, context);
       const errors: string[] = [];
       story.onError = (m) => errors.push(m);
-      story.loadSave(save);
+      errors.push(...loadStored(story, "pre-2144", save));
       while (story.canContinue) story.Continue();
       expect(story.currentText).toBe(text);
       expect(story.currentChoices.map((choice) => choice.text)).toEqual(choices);
@@ -456,17 +461,14 @@ describe("a save made before style codes, by the runtime of that time", () => {
     },
   );
 
-  test("a save made now with a styled choice on screen keeps the choice's styling", () => {
-    const compiled = compile(
-      `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`,
-    );
-    const story = testStory(compiled);
-    story.keepBeatSnapshots = true;
+  test("a save made now with a styled choice on screen keeps the choice's styling", (context) => {
+    const source = `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`;
+    const { story } = makeRuntimeStoryFromSource(source, context);
     story.ContinueMaximally();
     const styled = story.currentChoices.map((choice) => choice.styledText);
     expect(styled[0]).not.toBe(story.currentChoices[0]!.text);
-    const loaded = testStory(compiled);
-    loaded.loadSave(story.toSave());
+    const { story: loaded } = makeRuntimeStoryFromSource(source, context);
+    loadStored(loaded, "menu", story.state.ToJson());
     while (loaded.canContinue) loaded.Continue();
     expect(loaded.currentChoices.map((choice) => choice.styledText)).toEqual(styled);
     expect(loaded.currentChoices.map((choice) => choice.text)).toEqual(["<b=1>Go</b> <b=2>now</b>"]);

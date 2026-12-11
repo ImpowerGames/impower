@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, programSession, storyBeats } from "../program/programHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { compileScript, errorsOf, programSession, recordedScript, storyBeats } from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 import { programListing } from "../programListing";
 
 const quiet = <T>(run: () => T): T => {
@@ -16,10 +18,12 @@ const quiet = <T>(run: () => T): T => {
   }
 };
 
-const shown = (root: ProgramRoot) => {
-  const { beats, errors } = storyBeats(new ProgramStory(root));
+const played = (story: PlayedStory) => {
+  const { beats, errors } = storyBeats(story);
   return { texts: beats.map((b) => b.text.trim()), errors };
 };
+
+const shown = (root: ProgramRoot) => played(new ProgramStory(root));
 
 const rootOf = (lines: string[]) =>
   quiet(() => {
@@ -30,12 +34,18 @@ const rootOf = (lines: string[]) =>
 
 const run = (lines: string[]) => quiet(() => shown(rootOf(lines)));
 
+const play = (lines: string[], context: RecordingContext) =>
+  quiet(() => {
+    rootOf(lines);
+    return played(recordedScript([...lines, ""].join("\n"), context));
+  });
+
 const got = (...texts: string[]) => ({ texts, errors: [] });
 
 const inScene = (...body: string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
 describe("a scene's local of a stdlib name", () => {
-  test.each([
+  test.for<[string, string[], string]>([
     [
       "a function name",
       inScene(
@@ -55,13 +65,13 @@ describe("a scene's local of a stdlib name", () => {
       inScene("local tostring = function(v) return 'custom' end", "Got {tostring(7)}."),
       "Got custom.",
     ],
-  ])("hides the library from a direct call written after it (%s)", (_, lines, expected) => {
-    expect(run(lines)).toEqual(got(expected));
+  ])("hides the library from a direct call written after it (%s)", ([_, lines, expected], context) => {
+    expect(play(lines, context)).toEqual(got(expected));
   });
 
-  test("hides the library from a direct call in a local function written after it", () => {
+  test("hides the library from a direct call in a local function written after it", (context) => {
     expect(
-      run(
+      play(
         inScene(
           "local type = function(v) return 'custom' end",
           "local math = { abs = function(v) return 77 end }",
@@ -70,56 +80,60 @@ describe("a scene's local of a stdlib name", () => {
           "end",
           "Got {g()}.",
         ),
+        context,
       ),
     ).toEqual(got("Got custom 77."));
   });
 
-  test("leaves the builtin to a call written before it", () => {
+  test("leaves the builtin to a call written before it", (context) => {
     expect(
-      run(
+      play(
         inScene(
           "Before {type(7)} {math.abs(-3)}.",
           "local type = function(v) return 'custom' end",
           "local math = { abs = function(v) return 77 end }",
           "After {type(7)} {math.abs(-3)}.",
         ),
+        context,
       ),
     ).toEqual(got("Before number 3.", "After custom 77."));
   });
 
-  test("hides the library from a direct call in a closure written after it", () => {
+  test("hides the library from a direct call in a closure written after it", (context) => {
     expect(
-      run(
+      play(
         inScene(
           "local type = function(v) return 'custom' end",
           "local math = { abs = function(v) return 77 end }",
           "local c = function() return type(7) .. ' ' .. math.abs(-3) end",
           "Got {c()}.",
         ),
+        context,
       ),
     ).toEqual(got("Got custom 77."));
   });
 
-  test("hides the library from the call shorthand written after it", () => {
+  test("hides the library from the call shorthand written after it", (context) => {
     expect(
-      run(inScene("local type = function() return 'custom' end", "Got {{type}}.")),
+      play(inScene("local type = function() return 'custom' end", "Got {{type}}."), context),
     ).toEqual(got("Got custom."));
   });
 
-  test("hides a library member named like a builtin method from a dot call", () => {
+  test("hides a library member named like a builtin method from a dot call", (context) => {
     expect(
-      run(
+      play(
         inScene(
           "local string = { upper = function(s) return 'mine' end }",
           "Got {string.upper('a')}.",
         ),
+        context,
       ),
     ).toEqual(got("Got mine."));
   });
 
-  test("leaves the builtin to a direct call inside a block of the scene", () => {
+  test("leaves the builtin to a direct call inside a block of the scene", (context) => {
     expect(
-      run(
+      play(
         inScene(
           "if true then",
           "  local type = function(v) return 'custom' end",
@@ -127,38 +141,45 @@ describe("a scene's local of a stdlib name", () => {
           "  Got {f(7)} {type(7)}.",
           "end",
         ),
+        context,
       ),
     ).toEqual(got("Got custom number."));
   });
 
-  test("leaves the builtin to a top-level function", () => {
+  test("leaves the builtin to a top-level function", (context) => {
     expect(
-      run([
-        "function g()",
-        "  return type(7) .. ' ' .. math.abs(-3)",
-        "end",
-        ...inScene(
-          "local type = function(v) return 'custom' end",
-          "local math = { abs = function(v) return 77 end }",
-          "Got {g()}.",
-        ),
-      ]),
+      play(
+        [
+          "function g()",
+          "  return type(7) .. ' ' .. math.abs(-3)",
+          "end",
+          ...inScene(
+            "local type = function(v) return 'custom' end",
+            "local math = { abs = function(v) return 77 end }",
+            "Got {g()}.",
+          ),
+        ],
+        context,
+      ),
     ).toEqual(got("Got number 3."));
   });
 });
 
 describe("a function's local of a stdlib name", () => {
-  test("hides the library from a direct call in its scope", () => {
+  test("hides the library from a direct call in its scope", (context) => {
     expect(
-      run([
-        "function g()",
-        "  local before = type(7)",
-        "  local type = function(v) return 'custom' end",
-        "  local math = { abs = function(v) return 77 end }",
-        "  return before .. ' ' .. type(7) .. ' ' .. math.abs(-3)",
-        "end",
-        ...inScene("Got {g()}."),
-      ]),
+      play(
+        [
+          "function g()",
+          "  local before = type(7)",
+          "  local type = function(v) return 'custom' end",
+          "  local math = { abs = function(v) return 77 end }",
+          "  return before .. ' ' .. type(7) .. ' ' .. math.abs(-3)",
+          "end",
+          ...inScene("Got {g()}."),
+        ],
+        context,
+      ),
     ).toEqual(got("Got number custom 77."));
   });
 });
@@ -174,9 +195,9 @@ describe("a function's local of a stdlib name out of scope at the call", () => {
     ...inScene("Got {outer()}."),
   ];
 
-  test("leaves the outer local to a call written before it", () => {
+  test("leaves the outer local to a call written before it", (context) => {
     expect(
-      run(
+      play(
         outer(
           "local function g()",
           "  local f = math.abs",
@@ -186,13 +207,14 @@ describe("a function's local of a stdlib name out of scope at the call", () => {
           "  return result",
           "end",
         ),
+        context,
       ),
     ).toEqual(got("Got 77 77 custom."));
   });
 
-  test("leaves the outer local to a call after the block that declared it", () => {
+  test("leaves the outer local to a call after the block that declared it", (context) => {
     expect(
-      run(
+      play(
         outer(
           "local function g()",
           "  do",
@@ -202,13 +224,14 @@ describe("a function's local of a stdlib name out of scope at the call", () => {
           "  return tostring(math.abs(-3)) .. ' ' .. type(7)",
           "end",
         ),
+        context,
       ),
     ).toEqual(got("Got 77 custom."));
   });
 
-  test("leaves the outer local to a closure written before it", () => {
+  test("leaves the outer local to a closure written before it", (context) => {
     expect(
-      run(
+      play(
         outer(
           "local function g()",
           "  local c = function() return tostring(math.abs(-3)) .. ' ' .. type(7) end",
@@ -217,21 +240,25 @@ describe("a function's local of a stdlib name out of scope at the call", () => {
           "  return c()",
           "end",
         ),
+        context,
       ),
     ).toEqual(got("Got 77 custom."));
   });
 
-  test("leaves the builtin to a call written before it with no outer local", () => {
+  test("leaves the builtin to a call written before it with no outer local", (context) => {
     expect(
-      run([
-        "function g()",
-        "  local before = tostring(math.abs(-3)) .. ' ' .. type(7)",
-        "  local math = {}",
-        "  local type = 1",
-        "  return before",
-        "end",
-        ...inScene("Got {g()}."),
-      ]),
+      play(
+        [
+          "function g()",
+          "  local before = tostring(math.abs(-3)) .. ' ' .. type(7)",
+          "  local math = {}",
+          "  local type = 1",
+          "  return before",
+          "end",
+          ...inScene("Got {g()}."),
+        ],
+        context,
+      ),
     ).toEqual(got("Got 3 number."));
   });
 });

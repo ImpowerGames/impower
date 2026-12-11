@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = { 1, 2, 3 }
+table.insert(t, 99)
+host_record(table.concat(t, ","))
+end
+
+function host_record(...)
+  return "1,2,3,99"
+end

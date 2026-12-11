@@ -1,14 +1,21 @@
 import { describe, expect, test } from "vitest";
-import { runConformanceSource } from "./conformanceTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { runConformanceSource, runConformanceSourceInternally } from "./conformanceTestHarness";
 
-const passes = (source: string, name = "repro.luau") => {
-  const r = runConformanceSource(source, undefined, name);
+const passesInternally = (source: string, name = "repro.luau") => {
+  const r = runConformanceSourceInternally(source, name);
+  expect(r.errorMessages.join("\n")).toBe("");
+  expect(r.returnedOK).toBe(true);
+};
+
+const passes = (source: string, context: RecordingContext) => {
+  const r = runConformanceSource(source, context);
   expect(r.errorMessages.join("\n")).toBe("");
   expect(r.returnedOK).toBe(true);
 };
 
 const trapped = (body: string, expected: string) =>
-  passes(`local ok, err = pcall(function()
+  passesInternally(`local ok, err = pcall(function()
 ${body}
 end)
 assert(not ok)
@@ -62,7 +69,7 @@ return t:someMethod(1, 2, 3)`, "repro.luau:3: attempt to call missing method 'so
   });
 
   test("a chained receiver is evaluated once and named by its own type", () => {
-    passes(`local calls = 0
+    passesInternally(`local calls = 0
 local o = { get = function(self) calls += 1 return {} end }
 local ok, err = pcall(function() return o:get():foo() end)
 assert(not ok)
@@ -71,8 +78,8 @@ assert(calls == 1, calls)`);
   });
 
   test("an uncaught one ends the story with the message", () => {
-    const r = runConformanceSource(`local t = {}
-t:foo()`, undefined, "repro.luau");
+    const r = runConformanceSourceInternally(`local t = {}
+t:foo()`, "repro.luau");
     expect(r.returnedOK).toBe(false);
     expect(r.errorMessages.join("\n")).toContain(
       "attempt to call missing method 'foo' of table",
@@ -115,20 +122,20 @@ getmetatable(ud).__index = function() error("nope") end
 return ud:foo()`, "repro.luau:3: nope");
   });
 
-  test("a __namecall handler still takes the call", () => {
+  test("a __namecall handler still takes the call", (context) => {
     passes(`local ud = newproxy(true)
 getmetatable(ud).__namecall = function(self, a) return 42 + a end
-assert(ud:foo(1) == 43)`);
+assert(ud:foo(1) == 43)`, context);
   });
 });
 
 describe("a colon call of a method that exists", () => {
-  test("still dispatches to it", () => {
+  test("still dispatches to it", (context) => {
     passes(`local t = { n = 1 }
 function t:add(k) self.n += k return self end
 assert(t:add(2):add(3).n == 6)
 local s = setmetatable({}, { __index = { hi = function(self, x) return x end } })
 assert(s:hi(7) == 7)
-assert(("abc"):upper() == "ABC")`);
+assert(("abc"):upper() == "ABC")`, context);
   });
 });
