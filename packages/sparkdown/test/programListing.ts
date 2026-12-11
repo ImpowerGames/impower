@@ -89,8 +89,11 @@ export function functionSpans(program: {
     .sort((a, b) => a.lines[0] - b.lines[0] || a.lines[1] - b.lines[1]);
 }
 
+const isStringPush = (line: string, text: string) =>
+  line === `Str ${JSON.stringify(text)}` || line === `Str ${JSON.stringify(text)} runs`;
+
 export const pushesString = (listing: readonly string[], text: string) =>
-  listing.includes(`Str ${JSON.stringify(text)}`);
+  listing.some((line) => isStringPush(line, text));
 
 export const stringCount = (listing: readonly string[], text: string) =>
-  listing.filter((line) => line === `Str ${JSON.stringify(text)}`).length;
+  listing.filter((line) => isStringPush(line, text)).length;

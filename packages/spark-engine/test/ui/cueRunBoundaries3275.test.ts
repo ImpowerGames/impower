@@ -1,0 +1,110 @@
+import { describe, expect, test } from "vitest";
+import type { Instructions } from "../../src/game/core/types/Instructions";
+import { createHarness } from "./harness/uiTestHarness";
+
+const DEFINITIONS = `define ada as character with
+  name = "ADA"
+end
+
+define ada_smith as character with
+  name = "ADA SMITH"
+end
+
+define picture as image with
+  src = "https://example.com/picture.png"
+end
+
+store mood = "softly"
+
+layout main {
+  illustration { image }
+  character_name #clear { text }
+  character_parenthetical #clear { text }
+  dialogue #clear { text }
+  action #clear { text }
+}`;
+
+const text = (beat: Instructions | undefined, target: string) =>
+  (beat?.text?.[target] ?? []).map((event) => event.text ?? "").join("");
+
+const images = (beat: Instructions | undefined) =>
+  (beat?.image?.["illustration"] ?? []).flatMap((event) => event.assets ?? []);
+
+async function play(body: string, count: number, definitions = DEFINITIONS) {
+  const harness = createHarness(`${definitions}\n\n${body}`);
+  await harness.ready;
+  expect(harness.errors).toEqual([]);
+  harness.jumpToFlow("start");
+  return Array.from({ length: count }, () => harness.nextBeat());
+}
+
+describe("a cue's directive runs at its boundaries (I-3275)", () => {
+  test("a line that inherits a cue across a divert does not play the cue's directives again", async () => {
+    const beats = await play(
+      `scene start\n  [[show illustration picture]] ADA: First. ..\n  -> cont\nend\n\nscene cont\n  .. again > Second. >\nend\n`,
+      2,
+    );
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["First. again", "Second."]);
+    expect(beats.map(images)).toEqual([["picture"], []]);
+  });
+
+  test("a directive inside a name leaves one space between its words on every beat and the name resolves", async () => {
+    const beats = await play(`scene start\n  ADA [[show illustration picture]] SMITH: First. > Second. >\nend\n`, 2);
+    expect(beats.map((beat) => text(beat, "character_name"))).toEqual(["ADA SMITH", "ADA SMITH"]);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA SMITH", parenthetical: "", character: "ada_smith" },
+      { name: "ADA SMITH", parenthetical: "", character: "ada_smith" },
+    ]);
+    expect(beats.map(images)).toEqual([["picture"], []]);
+  });
+
+  test("a directive after a name leaves no space at the name's end", async () => {
+    const beats = await play(`scene start\n  ADA [[show illustration picture]]: First. > Second. >\nend\n`, 2);
+    expect(beats.map((beat) => text(beat, "character_name"))).toEqual(["ADA", "ADA"]);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA", parenthetical: "", character: "ada" },
+      { name: "ADA", parenthetical: "", character: "ada" },
+    ]);
+  });
+
+  test("a cue of directives alone names no speaker", async () => {
+    const beats = await play(`scene start\n  [[show illustration picture]]: First. > Second. >\nend\n`, 2);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([undefined, undefined]);
+    expect(beats.map(images)).toEqual([["picture"], []]);
+  });
+
+  test("a cue of directives alone that carries on a box keeps the box's speaker and plays its own directive", async () => {
+    const beats = await play(`scene start\n  ADA: First. .. >\n  [[show illustration picture]]: .. again. >\nend\n`, 2);
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["First.", "First. again."]);
+    expect(beats.map((beat) => beat?.speaker)).toEqual([
+      { name: "ADA", parenthetical: "", character: "ada" },
+      { name: "ADA", parenthetical: "", character: "ada" },
+    ]);
+    expect(beats.map(images)).toEqual([[], ["picture"]]);
+  });
+
+  test("a parenthetical line written with a value is a parenthetical", async () => {
+    const [beat] = await play(`scene start\n  ADA:\n    ({mood})\n    Hello.\nend\n`, 1);
+    expect(text(beat, "dialogue")).toBe("(softly)Hello.");
+    expect(beat?.text?.["dialogue"]?.[0]?.style?.["text-align"]).toBe("center");
+  });
+
+  test("a raw span's spaces right after a directive stay", async () => {
+    const [beat] = await play("scene start\n  [[show illustration picture]]`   x` y\nend\n", 1);
+    expect(text(beat, "action")).toBe("   x y");
+    expect(images(beat)).toEqual(["picture"]);
+  });
+
+  test("a directive inside a typed name plays where it is typed, on the first beat only", async () => {
+    const typed = `${DEFINITIONS}\n\ndefine character_name as typewriter with\n  letter_pause = 0.1\nend\n`;
+    const beats = await play(`scene start\n  ADA [[show illustration picture]] SMITH: First. > Second. >\nend\n`, 2, typed);
+    const letters = (beat: Instructions | undefined) =>
+      (beat?.text?.["character_name"] ?? []).map((event) => [event.text, event.after ?? 0]);
+    expect(letters(beats[0])).toEqual(letters(beats[1]));
+    const smith = letters(beats[0]).find(([letter]) => letter === "S")!;
+    expect(beats[0]?.image?.["illustration"]).toEqual([
+      { control: "show", assets: ["picture"], after: smith[1], afterIsBeatOffset: true },
+    ]);
+    expect(beats[1]?.image?.["illustration"]).toBeUndefined();
+  });
+});
