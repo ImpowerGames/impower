@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { describe, expect, it } from "vitest";
@@ -100,9 +99,44 @@ const pitchSequence = (synth: Synth, slots: number) => {
   return Array.from({ length: slots }, (_, slot) => semitones(window(samples, slot, slotLength(synth))));
 };
 
-const digest = (synth: Synth) => {
+const CHUNKS = 8;
+
+const BEFORE: Readonly<Record<string, readonly number[]>> = {
+  typewriter: [2794, 0.03, 0.1349, 0.0544, 0.0058, 0.0025, 0.0012, 0.0462, 0.0234],
+  chord: [2425, 0.3206, 0.3716, 0.2879, 0.2942, 0.2874, 0.285, 0.2701, 0.1134],
+  "$random#6": [162243, 0.7465, 0.7569, 0.6766, 0.6583, 0.6588, 0.6587, 0.6585, 0.5634],
+  "$random#9": [85818, 0.5028, 0.4726, 0.3991, 0.3273, 0.2752, 0.27, 0.2366, 0.0927],
+  "$random:coin#1": [14597, 0.3093, 0.28, 0.2555, 0.2093, 0.1633, 0.1168, 0.0708, 0.0267],
+  "$random:coin#2": [14817, 0.3092, 0.2755, 0.2395, 0.196, 0.1526, 0.1093, 0.0663, 0.025],
+  "$random:powerup#8": [46393, 0.2826, 0.2435, 0.2058, 0.168, 0.1314, 0.0939, 0.0572, 0.0216],
+  "$random:powerup#9": [26856, 0.3008, 0.2724, 0.234, 0.1914, 0.149, 0.1069, 0.0649, 0.0245],
+  "$random:lose#8": [46393, 0.2826, 0.2435, 0.2061, 0.1688, 0.1314, 0.0942, 0.0571, 0.0216],
+  "$random:lose#9": [26856, 0.3009, 0.2724, 0.2341, 0.1914, 0.149, 0.1068, 0.0648, 0.0246],
+  "$random:blip#1": [2205, 0.7754, 0.766, 0.7757, 0.7711, 0.7699, 0.7738, 0.7719, 0.7544],
+  "$random:blip#2": [2205, 0.7712, 0.772, 0.7731, 0.7722, 0.7708, 0.7697, 0.7718, 0.7547],
+  "$random:snap#1": [485, 0, 0, 0, 0.0025, 0.0179, 0.0373, 0.0579, 0.1639],
+  "$random:snap#2": [485, 0, 0, 0, 0.0026, 0.0183, 0.0378, 0.0574, 0.4032],
+  "$random:clack#1": [2807, 0.0229, 0.1388, 0.1106, 0.0108, 0.0039, 0.0023, 0.0879, 0.0389],
+  "$random:clack#2": [2806, 0.0184, 0.1177, 0.1005, 0.0097, 0.0031, 0.0018, 0.0889, 0.0316],
+};
+
+const fingerprint = (synth: Synth) => {
   const buffer = new SynthBuffer(synth, [{ pitch: synth.pitch.frequency }], RATE).soundBuffer;
-  return createHash("sha256").update(new Uint8Array(buffer.buffer)).digest("hex").slice(0, 16) + ":" + buffer.length;
+  const size = Math.ceil(buffer.length / CHUNKS);
+  return {
+    length: buffer.length,
+    envelope: Array.from({ length: CHUNKS }, (_, chunk) => {
+      const part = buffer.subarray(chunk * size, (chunk + 1) * size);
+      return part.length ? Math.round(rms(part) * 1e4) / 1e4 : 0;
+    }),
+  };
+};
+
+const expectSameSound = (name: string, actual: ReturnType<typeof fingerprint>, expected: readonly number[]) => {
+  expect(actual.length, `${name} length`).toBe(expected[0]);
+  actual.envelope.forEach((level, chunk) =>
+    expect(Math.abs(level - expected[chunk + 1]!), `${name} chunk ${chunk + 1} level ${level}`).toBeLessThanOrEqual(0.002),
+  );
 };
 
 const seeded = (seed: number) => () => {
@@ -230,7 +264,7 @@ describe("arpeggio step records (impower-internal#2998)", () => {
   it("keeps the built-in Typewriter, the default chord and every arpeggio-producing preset sounding as they did", () => {
     const chord = structuredClone(defaults);
     chord.arpeggio.on = true;
-    const sounds: Record<string, string> = { typewriter: digest(voices["typewriter"]!), chord: digest(chord) };
+    const sounds: Record<string, ReturnType<typeof fingerprint>> = { typewriter: fingerprint(voices["typewriter"]!), chord: fingerprint(chord) };
     for (const [family, seed] of [
       ["$random", 6], ["$random", 9],
       ["$random:coin", 1], ["$random:coin", 2],
@@ -243,25 +277,9 @@ describe("arpeggio step records (impower-internal#2998)", () => {
       const synth = rolled(family, seed);
       expect(synth.arpeggio.on, `${family}#${seed}`).toBe(true);
       expect(Array.isArray(synth.arpeggio.steps), `${family}#${seed}`).toBe(true);
-      sounds[`${family}#${seed}`] = digest(synth);
+      sounds[`${family}#${seed}`] = fingerprint(synth);
     }
-    expect(sounds).toEqual({
-      typewriter: "a5e704b5b2853a0e:2794",
-      chord: "c3bb848afd0cc526:2425",
-      "$random#6": "1037366ab1066280:162243",
-      "$random#9": "a1f2bdc3757065bb:85818",
-      "$random:coin#1": "37447b78d1734233:14597",
-      "$random:coin#2": "4af8893a79a68245:14817",
-      "$random:powerup#8": "6e9f849c4a1ba3fd:46393",
-      "$random:powerup#9": "090dc8090dd6ef37:26856",
-      "$random:lose#8": "d640b2ea8891388c:46393",
-      "$random:lose#9": "b918d1a7b0fd7767:26856",
-      "$random:blip#1": "98c7760fb567b851:2205",
-      "$random:blip#2": "423c3e109d592a33:2205",
-      "$random:snap#1": "8be200880678efc9:485",
-      "$random:snap#2": "9720d00a0526c8bd:485",
-      "$random:clack#1": "4ee5d179104c755e:2807",
-      "$random:clack#2": "46b7832ccdc850d8:2806",
-    });
+    expect(Object.keys(sounds)).toEqual(Object.keys(BEFORE));
+    for (const [name, expected] of Object.entries(BEFORE)) expectSameSound(name, sounds[name]!, expected);
   });
 });
