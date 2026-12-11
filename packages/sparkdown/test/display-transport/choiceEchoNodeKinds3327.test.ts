@@ -293,9 +293,10 @@ describe("the echo of a cued option, over every node kind an option's text can h
         return;
       }
       const echo = cued.shown[0]![0]!;
-      const { target: _target, character: _character, ...rest } = echo;
+      const { target: _target, character: _character, routes_if_shown: routesIfShown, ...rest } = echo;
       expect(echo["target"]).toBe("dialogue");
       expect(echo["character"]).toBe("BUNNY [send]");
+      expect(routesIfShown).toBe(true);
       expect(rest).toEqual(plain.shown[0]![0]);
       expect(cued.shown.slice(1)).toEqual(plain.shown.slice(1));
     },

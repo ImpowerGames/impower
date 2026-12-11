@@ -175,6 +175,23 @@ describe("the preview stage's game card", () => {
     expect(card()!.contains(badge)).toBe(true);
   });
 
+  it("fills the card with the inspector's panel surface while a definition is inspected, and with the frame fill again after", async () => {
+    await mount();
+    await act(async () => {
+      workspace.previewInspectingDefinition.value = true;
+    });
+    try {
+      expect(card()!.classList).toContain("bg-panel");
+      expect(card()!.classList).not.toContain("bg-preview-frame-fill");
+    } finally {
+      await act(async () => {
+        workspace.previewInspectingDefinition.value = false;
+      });
+    }
+    expect(card()!.classList).toContain("bg-preview-frame-fill");
+    expect(card()!.classList).not.toContain("bg-panel");
+  });
+
   it("drops the inset and the rounding in fullscreen", async () => {
     await mount();
     const pane = host!.firstElementChild as HTMLElement;
