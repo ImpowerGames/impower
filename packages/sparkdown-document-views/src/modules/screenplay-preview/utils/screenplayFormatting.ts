@@ -780,6 +780,8 @@ export const decorate = (
           });
         }
         return false;
+      } else if (name === "ChoiceCue") {
+        return false;
       } else if (name === "BlockDialogue" || name === "InlineDialogue") {
         inDialogue = true;
         dialoguePosition = 0;

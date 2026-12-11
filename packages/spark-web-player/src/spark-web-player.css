@@ -361,6 +361,9 @@ spark-web-player .synth-base-action:disabled {
 }
 
 spark-web-player .synth-keys {
+  --synth-key-natural: #f4f4f4;
+  --synth-key-natural-label: #5c5c5c;
+  --synth-key-sharp: #1c1c1c;
   flex-direction: row;
   height: 3rem;
   margin-top: 0.25rem;
@@ -380,8 +383,8 @@ spark-web-player .synth-key-white {
   padding-bottom: 0.125rem;
   border: 1px solid var(--edge, GrayText);
   border-inline-start-width: 0;
-  background: var(--panel, Canvas);
-  color: var(--muted, GrayText);
+  background: var(--synth-key-natural);
+  color: var(--synth-key-natural-label);
   font-size: 0.65rem;
 }
 
@@ -404,8 +407,10 @@ spark-web-player .synth-key-black {
   width: 4.8%;
   height: 58%;
   border-end-start-radius: 2px;
+  border: 1px solid var(--edge, GrayText);
+  border-block-start-width: 0;
   border-end-end-radius: 2px;
-  background: var(--ink, CanvasText);
+  background: var(--synth-key-sharp);
 }
 
 spark-web-player .synth-key[data-base]::after {
@@ -421,12 +426,12 @@ spark-web-player .synth-key-white[data-base]::after {
   inset: auto 25% 1rem;
 }
 
-spark-web-player .synth-key:hover {
-  background: var(--control-hover, ButtonFace);
+spark-web-player .synth-key-white:hover {
+  background: color-mix(in srgb, var(--synth-key-natural) 80%, var(--accent, Highlight));
 }
 
 spark-web-player .synth-key-black:hover {
-  background: color-mix(in srgb, var(--ink, CanvasText) 80%, var(--accent, Highlight));
+  background: color-mix(in srgb, var(--synth-key-sharp) 80%, var(--accent, Highlight));
 }
 
 spark-web-player .synth-key[data-held],
@@ -976,6 +981,12 @@ spark-web-player .synth-inspector-fields :is(button, input, select):focus-visibl
 
   spark-web-player .synth-inspector-header .synth-inspector-tab[aria-selected="true"] {
     border-color: Highlight;
+  }
+
+  spark-web-player .synth-keys {
+    --synth-key-natural: Canvas;
+    --synth-key-natural-label: CanvasText;
+    --synth-key-sharp: CanvasText;
   }
 }
 

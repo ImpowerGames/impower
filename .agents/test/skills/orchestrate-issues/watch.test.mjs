@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { runWatch, watchFingerprint, watchVerdict } from "../../../skills/orchestrate-issues/watch.mjs";
 
 const now = new Date("2026-11-29T01:00:00Z");
-const quiet = { tickets: [{ number: 1, action: "done", reason: "merged" }, { number: 2, action: "observe", reason: "process 5 is running" }, { number: 3, action: "wait-dependency", reason: "waiting for #2 (open)" }], sweep: { read: [], deadLaunches: [] }, filed: [], checkIn: { state: "scheduled" } };
+const quiet = { tickets: [{ number: 1, action: "done", reason: "merged" }, { number: 2, action: "observe", reason: "process 5 is running" }, { number: 3, action: "wait-dependency", reason: "waiting for #2 (open)" }], sweep: { read: [], notRead: [] }, filed: [], checkIn: { state: "scheduled" } };
 const withAction = (n, action, reason = "r") => ({ ...quiet, tickets: quiet.tickets.map((t) => (t.number === n ? { ...t, action, reason } : t)) });
 
 {
@@ -12,9 +12,9 @@ const withAction = (n, action, reason = "r") => ({ ...quiet, tickets: quiet.tick
   assert.equal(ended.escalate, true);
   assert.match(ended.reasons[0], /#2 now plans collect-report \(was observe\): the writer ended its turn/);
   assert.equal(watchVerdict({ plan: { ...quiet, main: { action: "hold-merges" } }, baseline, now }).escalate, true, "a red main always wakes the coordinator");
-  assert.equal(watchVerdict({ plan: { ...quiet, sweep: { read: [], deadLaunches: [{ pr: 9 }] } }, baseline, now }).escalate, true, "a dead reviewer launch wakes the coordinator");
+  assert.equal(watchVerdict({ plan: { ...quiet, sweep: { ...quiet.sweep, deadLaunches: [{ pr: 9 }] } }, baseline, now }).escalate, false, "a reviewer launch in the plan never wakes the coordinator");
   assert.equal(watchVerdict({ plan: { ...quiet, checkIn: { state: "expired" } }, baseline, now }).escalate, true);
-  console.log("ok: a quiet plan stays quiet; a changed action, a red main, a dead launch and a lapsed check-in escalate");
+  console.log("ok: a quiet plan stays quiet, whatever reviewer launches it carries; a changed action, a red main and a lapsed check-in escalate");
 }
 
 {

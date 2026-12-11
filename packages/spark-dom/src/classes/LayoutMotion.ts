@@ -157,6 +157,81 @@ const startSize = (from: LayoutBox, to: LayoutBox, axis: "width" | "height") =>
 export const namesLayoutTransition = (text: string): boolean =>
   LAYOUT_TRANSITION.test(text);
 
+export const layoutRuleSelectors = (text: string): string[] => {
+  const selectors = new Set<string>();
+  const open: string[] = [];
+  let buffer = "";
+  const declare = () => {
+    const owner = open.find((head) => !head.startsWith("@"));
+    if (owner && LAYOUT_TRANSITION.test(buffer)) {
+      selectors.add(owner);
+    }
+    buffer = "";
+  };
+  for (const ch of text.replace(/\/\*[\s\S]*?\*\//g, "")) {
+    if (ch === "{") {
+      open.push(buffer.trim());
+      buffer = "";
+    } else if (ch === "}") {
+      declare();
+      open.pop();
+    } else if (ch === ";") {
+      declare();
+    } else {
+      buffer += ch;
+    }
+  }
+  return [...selectors];
+};
+
+const SELECTOR_CLASS = /\.(-?[_a-zA-Z][\w-]*)/g;
+
+interface LayoutRules {
+  text: string;
+  selectors: string[];
+  classes: string[];
+}
+
+const layoutRulesBySheet = new WeakMap<Element, LayoutRules>();
+
+const layoutRulesOf = (sheet: Element): LayoutRules | undefined => {
+  const text = sheet.textContent ?? "";
+  if (!namesLayoutTransition(text)) {
+    return undefined;
+  }
+  let known = layoutRulesBySheet.get(sheet);
+  if (!known || known.text !== text) {
+    const selectors = layoutRuleSelectors(text);
+    const classes = new Set<string>();
+    for (const selector of selectors) {
+      for (const match of selector.matchAll(SELECTOR_CLASS)) {
+        classes.add(match[1]!);
+      }
+    }
+    known = { text, selectors, classes: [...classes] };
+    layoutRulesBySheet.set(sheet, known);
+  }
+  return known;
+};
+
+const matchesAny = (root: Element, selector: string): boolean => {
+  try {
+    return root.querySelector(selector) != null;
+  } catch {
+    return true;
+  }
+};
+
+export const layoutRuleClasses = (root: Element): string[] => {
+  const classes = new Set<string>();
+  for (const sheet of Array.from(root.querySelectorAll("style"))) {
+    for (const name of layoutRulesOf(sheet)?.classes ?? []) {
+      classes.add(name);
+    }
+  }
+  return [...classes];
+};
+
 export const splitCssList = (value: string | undefined): string[] => {
   const items: string[] = [];
   let depth = 0;
@@ -729,7 +804,8 @@ export default class LayoutMotion {
 
   protected styled(root: HTMLElement): boolean {
     for (const sheet of Array.from(root.querySelectorAll("style"))) {
-      if (namesLayoutTransition(sheet.textContent ?? "")) {
+      const rules = layoutRulesOf(sheet);
+      if (rules && (rules.selectors.length === 0 || rules.selectors.some((selector) => matchesAny(root, selector)))) {
         return true;
       }
     }

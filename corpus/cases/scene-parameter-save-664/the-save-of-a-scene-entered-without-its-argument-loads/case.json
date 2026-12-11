@@ -1,0 +1,8 @@
+{
+  "area": "scene-parameter-save-664",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/sceneParameterSave664.test.ts",
+    "test": "entering a scene by name binds its parameters > the save of a scene entered without its argument loads"
+  }
+}

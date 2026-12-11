@@ -11,6 +11,7 @@ import {
 } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../../src/program/ProgramRoot";
 import { ProgramStory } from "../../src/program/ProgramStory";
+import type { CorpusStory } from "../corpus/CorpusStory";
 import { SymbolKind, isAnonymousSymbol } from "../../src/program/ProgramSymbols";
 import {
   BLOCK_CHOICE,
@@ -112,6 +113,9 @@ const session = (text: string) => {
     },
     get emitted() {
       return c.compiler.chunkStore!.emittedLastBuild;
+    },
+    get text() {
+      return current;
     },
   };
 };
@@ -983,8 +987,8 @@ describe("the counts of choices", () => {
       "",
     ].join("\n");
 
-  const takeAndSave = (root: ProgramRoot, take: string): string => {
-    const story = new ProgramStory(root);
+  const takeAndSave = (context: RecordingContext, text: string, take: string): string => {
+    const story = recordedScript(text, context);
     while (story.canContinue) story.Continue();
     const index = story.currentChoices.findIndex((c) => c.text === take);
     expect(index, take).toBeGreaterThanOrEqual(0);
@@ -996,22 +1000,22 @@ describe("the counts of choices", () => {
     return story.state.toJson();
   };
 
-  const menuAfter = (root: ProgramRoot, saved: string): string[] => {
-    const story = new ProgramStory(root);
+  const menuAfter = (context: RecordingContext, text: string, saved: string): string[] => {
+    const story = recordedScript(text, context);
     story.state.LoadJson(saved);
     while (story.canContinue) story.Continue();
     return story.currentChoices.map((c) => c.text);
   };
 
-  it("leaves no chunk and no count symbol of a block changed when a second block is inserted above it, and a once-only choice taken stays hidden", () => {
+  it("leaves no chunk and no count symbol of a block changed when a second block is inserted above it, and a once-only choice taken stays hidden", (context) => {
     const text = looping(["    * Once", "      Took once."]);
     const s = session(text);
     const root = s.first.chunks!;
     const [chunk] = chooseChunks(root);
     const symbols = choicesOf(chunk!).map((c) => c.symbol);
     const chunks = rootChunks(root);
-    const saved = takeAndSave(root, "Once");
-    expect(menuAfter(root, saved)).toEqual(["Leave"]);
+    const saved = takeAndSave(context, text, "Once");
+    expect(menuAfter(context, text, saved)).toEqual(["Leave"]);
     const edited = s.edit(
       "  label top\n",
       "  choose\n    * Before\n      Took before.\n  end\n  label top\n",
@@ -1022,14 +1026,14 @@ describe("the counts of choices", () => {
     expect(choicesOf(chunk!).map((c) => c.symbol)).toEqual(symbols);
     const kept = new Set(rootChunks(edited));
     expect(chunks.filter((c) => !kept.has(c))).toEqual([]);
-    expect(menuAfter(edited, saved)).toEqual(["Leave"]);
+    expect(menuAfter(context, s.text, saved)).toEqual(["Leave"]);
   });
 
-  it("offers a choice written above a once-only choice taken, and keeps the taken one hidden", () => {
+  it("offers a choice written above a once-only choice taken, and keeps the taken one hidden", (context) => {
     const s = session(looping(["    * Once", "      Took once."]));
-    const saved = takeAndSave(s.first.chunks!, "Once");
-    const edited = s.edit("    * Once\n", "    * New\n      Took new.\n    * Once\n");
-    expect(menuAfter(edited, saved)).toEqual(["New", "Leave"]);
+    const saved = takeAndSave(context, s.text, "Once");
+    s.edit("    * Once\n", "    * New\n      Took new.\n    * Once\n");
+    expect(menuAfter(context, s.text, saved)).toEqual(["New", "Leave"]);
   });
 
   for (const [where, choices, edit] of [
@@ -1037,23 +1041,24 @@ describe("the counts of choices", () => {
     ["the last", ["    * Alpha", "      A.", "    * Beta", "      B."], "Beta"],
     ["the only", ["    * Alpha", "      A."], "Alpha"],
   ] as const) {
-    it(`keeps the count of ${where} choice when its text is edited`, () => {
+    it(`keeps the count of ${where} choice when its text is edited`, (context) => {
       const s = session(looping([...choices]));
-      const saved = takeAndSave(s.first.chunks!, edit);
-      const edited = s.edit(`* ${edit}`, `* ${edit} edited`);
-      expect(menuAfter(edited, saved)).not.toContain(`${edit} edited`);
-      expect(menuAfter(edited, saved)).toContain("Leave");
+      const saved = takeAndSave(context, s.text, edit);
+      s.edit(`* ${edit}`, `* ${edit} edited`);
+      const menu = menuAfter(context, s.text, saved);
+      expect(menu).not.toContain(`${edit} edited`);
+      expect(menu).toContain("Leave");
     });
   }
 
-  it("keeps each choice's count when two choices swap places", () => {
+  it("keeps each choice's count when two choices swap places", (context) => {
     const s = session(looping(["    * Alpha", "      A.", "    * Beta", "      B."]));
-    const saved = takeAndSave(s.first.chunks!, "Alpha");
-    const edited = s.edit(
+    const saved = takeAndSave(context, s.text, "Alpha");
+    s.edit(
       "    * Alpha\n      A.\n    * Beta\n      B.\n",
       "    * Beta\n      B.\n    * Alpha\n      A.\n",
     );
-    expect(menuAfter(edited, saved)).toEqual(["Beta", "Leave"]);
+    expect(menuAfter(context, s.text, saved)).toEqual(["Beta", "Leave"]);
   });
 
   it("keeps each body's sequence id and arrays when a choice is added or removed above it", () => {
@@ -1084,12 +1089,12 @@ describe("the counts of choices", () => {
     }
   });
 
-  it("pins the limit of three identical once-only choices: deleting the first leaves the taken one offered again", () => {
+  it("pins the limit of three identical once-only choices: deleting the first leaves the taken one offered again", (context) => {
     const s = session(
       looping(["    * Same", "      One.", "    * Same", "      Two.", "    * Same", "      Three."]),
     );
-    const root = s.first.chunks!;
-    const story = new ProgramStory(root);
+    const text = s.text;
+    const story = recordedScript(text, context);
     while (story.canContinue) story.Continue();
     expect(story.currentChoices.map((c) => c.text)).toEqual(["Same", "Same", "Same", "Leave"]);
     story.ChooseChoiceIndex(1);
@@ -1101,9 +1106,9 @@ describe("the counts of choices", () => {
     }
     expect(shown).toContain("Two.");
     const saved = story.state.toJson();
-    expect(menuAfter(root, saved)).toEqual(["Same", "Same", "Leave"]);
-    const edited = s.edit("    * Same\n      One.\n", "");
-    const after = new ProgramStory(edited);
+    expect(menuAfter(context, text, saved)).toEqual(["Same", "Same", "Leave"]);
+    s.edit("    * Same\n      One.\n", "");
+    const after = recordedScript(s.text, context);
     after.state.LoadJson(saved);
     while (after.canContinue) after.Continue();
     expect(after.currentChoices.map((c) => c.text)).toEqual(["Same", "Leave"]);
@@ -1173,7 +1178,7 @@ describe("a menu restored from the beat before it", () => {
 });
 
 describe("a state saved at a waiting menu", () => {
-  it("loads the choices waiting with their threads, and takes one with the thread's locals", () => {
+  it("loads the choices waiting with their threads, and takes one with the thread's locals", (context) => {
     const text = [
       "scene start",
       "  local here = \"hub local\"",
@@ -1198,18 +1203,20 @@ describe("a state saved at a waiting menu", () => {
     ].join("\n");
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    const root = program.chunks!;
     for (const pick of [0, 1]) {
-      const story = new ProgramStory(root);
+      const story = recordedScript(text, context);
       while (story.canContinue) story.Continue();
       const saved = story.state.toJson();
-      const loaded = new ProgramStory(root);
+      const loaded = recordedScript(text, context);
       loaded.state.LoadJson(saved);
-      const menu = (s: ProgramStory) =>
-        s.currentChoices.map((c) => [c.text, c.tags, c.sourcePath]);
+      const reached: string[] = [];
+      while (loaded.canContinue) reached.push(loaded.Continue());
+      expect(reached.filter(Boolean)).toEqual([]);
+      const menu = (s: CorpusStory) =>
+        s.currentChoices.map((c) => [c.text, c.tags, c.address]);
       expect(menu(loaded)).toEqual(menu(story));
       expect(menu(loaded).map(([t]) => t)).toEqual(["Side choice", "Hub choice"]);
-      const after = (s: ProgramStory) => {
+      const after = (s: CorpusStory) => {
         s.ChooseChoiceIndex(pick);
         const shown: string[] = [];
         while (s.canContinue) shown.push(s.Continue()!.trim());

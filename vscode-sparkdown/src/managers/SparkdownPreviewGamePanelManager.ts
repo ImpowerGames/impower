@@ -93,6 +93,7 @@ import { getWorkspaceFileWatchers } from "../utils/getWorkspaceFileWatchers";
 import { getWorkspaceFiles } from "../utils/getWorkspaceFiles";
 import { SparkdownDebugManager } from "./SparkdownDebugManager";
 import { SparkdownPreviewSavesManager } from "./SparkdownPreviewSavesManager";
+import { setEditorSelections } from "../utils/authorSelection";
 import { SparkdownRoutePinsManager } from "./SparkdownRoutePinsManager";
 import { SparkdownStartingValuesManager } from "./SparkdownStartingValuesManager";
 
@@ -529,7 +530,7 @@ export class SparkdownPreviewGamePanelManager {
           });
           if (selection) {
             const range = getClientRange(selection);
-            editor.selection = new vscode.Selection(range.start, range.end);
+            setEditorSelections(editor, [new vscode.Selection(range.start, range.end)]);
             editor.revealRange(
               range,
               vscode.TextEditorRevealType.InCenterIfOutsideViewport,
@@ -590,7 +591,7 @@ export class SparkdownPreviewGamePanelManager {
                 false,
               );
             }
-            editor.selection = new vscode.Selection(range.start, range.end);
+            setEditorSelections(editor, [new vscode.Selection(range.start, range.end)]);
             editor.revealRange(
               range,
               vscode.TextEditorRevealType.InCenterIfOutsideViewport,
@@ -640,7 +641,7 @@ export class SparkdownPreviewGamePanelManager {
             );
             const editor = await vscode.window.showTextDocument(doc);
             const range = getClientRange(location.range);
-            editor.selection = new vscode.Selection(range.start, range.end);
+            setEditorSelections(editor, [new vscode.Selection(range.start, range.end)]);
             editor.revealRange(
               range,
               vscode.TextEditorRevealType.InCenterIfOutsideViewport,

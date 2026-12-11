@@ -72,6 +72,9 @@ const SELECTOR_STATE_ALIASES: ReadonlyMap<string, string> = table({
   busy: '[aria-busy="true"]',
   latest: "[data-latest]",
   carried: "[data-carried]",
+  typing: "[data-typing]",
+  speaker_repeated: "[data-speaker-repeated]",
+  "speaker-repeated": "[data-speaker-repeated]",
   ...Object.fromEntries(PRESENCE_STATES.map((presence) => [presence, presenceSelector(presence)])),
 });
 

@@ -905,6 +905,24 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         if (this.defineType === "character" && propName === "aliases") {
           annotations.push(...this.characterAliasReferences(nodeRef.node));
         }
+        if (this.defineType === "character" && propName === "avatar") {
+          const stringNode = getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], nodeRef.node);
+          const contentNode = stringNode
+            ? getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], stringNode)
+            : null;
+          const value = contentNode ? processLuauEscapes(this.read(contentNode.from, contentNode.to)) : "";
+          if (contentNode && value) {
+            const types = ["filtered_image", "layered_image", "image"];
+            annotations.push(
+              SparkdownAnnotation.mark<Reference>({
+                selectors: [{ types, name: value, displayType: "image" }],
+                symbolIds: types.map((type) => `${type}.${value}`),
+                kind: "read",
+                linkable: true,
+              }).range(contentNode.from, contentNode.to),
+            );
+          }
+        }
       }
       return annotations;
     }

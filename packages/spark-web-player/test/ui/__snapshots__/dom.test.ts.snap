@@ -324,6 +324,7 @@ exports[`dom render > dialogue line renders per-glyph text spans 1`] = `
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -377,6 +378,11 @@ exports[`dom render > dialogue line renders per-glyph text spans 1`] = `
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -2307,6 +2313,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -3055,6 +3237,7 @@ exports[`dom render > image show renders background span + img 1`] = `
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -3108,6 +3291,11 @@ exports[`dom render > image show renders background span + img 1`] = `
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -5038,6 +5226,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -5752,6 +6116,7 @@ exports[`dom render > inline-styled dialogue (bold) sets font-weight on the styl
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -5805,6 +6170,11 @@ exports[`dom render > inline-styled dialogue (bold) sets font-weight on the styl
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -7735,6 +8105,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -8567,6 +9113,7 @@ exports[`dom render > screen tree renders into overlay 1`] = `
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -8620,6 +9167,11 @@ exports[`dom render > screen tree renders into overlay 1`] = `
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -10550,6 +11102,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -11245,6 +11973,7 @@ exports[`dom render · choices + real click > a real DOM click on a choice clear
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -11298,6 +12027,11 @@ exports[`dom render · choices + real click > a real DOM click on a choice clear
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -13228,6 +13962,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -13963,6 +14873,7 @@ exports[`dom render · choices + real click > choices render into overlay 1`] = 
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -14016,6 +14927,11 @@ exports[`dom render · choices + real click > choices render into overlay 1`] = 
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -15946,6 +16862,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -16572,6 +17664,7 @@ exports[`dom render · image lifecycle > asset-bearing hide destroys its transie
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -16625,6 +17718,11 @@ exports[`dom render · image lifecycle > asset-bearing hide destroys its transie
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -18555,6 +19653,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -19512,6 +20786,7 @@ exports[`dom render · image lifecycle > crossfade: show BG then BG2 leaves only
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -19565,6 +20840,11 @@ exports[`dom render · image lifecycle > crossfade: show BG then BG2 leaves only
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -21495,6 +22775,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -22452,6 +23908,7 @@ exports[`dom render · image lifecycle > image animate keeps the shown layer 1`]
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -22505,6 +23962,11 @@ exports[`dom render · image lifecycle > image animate keeps the shown layer 1`]
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -24435,6 +25897,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -25392,6 +27030,7 @@ exports[`dom render · image lifecycle > image hide clears the backdrop layer 1`
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -25445,6 +27084,11 @@ exports[`dom render · image lifecycle > image hide clears the backdrop layer 1`
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -27375,6 +29019,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {
@@ -28332,6 +30152,7 @@ exports[`dom render · image lifecycle > layered images stack background-image o
   --theme-animation-progress-indeterminate: 0s cubic-bezier(0,0,1,1) 0s infinite normal none running progress_indeterminate;
   --theme-animation-ping: 0s ease 0s 1 normal both running ping;
   --theme-animation-bounce: 0s ease 0s infinite normal none running bounce;
+  --theme-animation-chat-dot-pulse: 0s ease-in-out 0s infinite normal none running chat_dot_pulse;
   --theme-animation-wave: 750ms ease-in-out 0s 1 normal both running wave;
   --theme-animation-wavy: 750ms ease-in-out 0s infinite normal none running wavy;
   --theme-animation-shaky: 300ms ease-in-out 0s infinite normal none running shaky;
@@ -28385,6 +30206,11 @@ exports[`dom render · image lifecycle > layered images stack background-image o
   0% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
   50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1); }
   100% { transform: translateY(-50%); animation-timing-function: cubic-bezier(0.8,0,1,1); }
+}
+@keyframes chat_dot_pulse {
+  0% { opacity: 0.4; transform: none; }
+  50% { opacity: 1; transform: translateY(-3px); }
+  100% { opacity: 0.4; transform: none; }
 }
 @keyframes wave {
   0% { transform: translateY(0); }
@@ -30315,6 +32141,182 @@ spark-web-player #game .exchange_line {
   &[data-variant=right] {
     align-self: flex-end;
     text-align: right;
+  }
+}
+spark-web-player #game .chat_window {
+  position: absolute;
+  inset: 0px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0px auto;
+  background-color: var(--theme-color-slate-10);
+  color: var(--theme-color-slate-95);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+spark-web-player #game .chat_thread {
+  flex: 1;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  max-width: 80%;
+  opacity: 1;
+  transition-property: opacity, translate, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+    translate: 0px 12px;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+  &[data-typing] {
+    >.chat_row>.chat_body>.chat_bubble>.chat_typing {
+      display: flex;
+    }
+    >.chat_row>.chat_body>.chat_bubble>.chat_text {
+      visibility: hidden;
+    }
+  }
+  &[data-speaker-repeated] {
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+  }
+  &[data-variant=send] {
+    align-items: flex-end;
+    align-self: flex-end;
+    >.chat_row>.chat_avatar {
+      display: none;
+    }
+    >.chat_row>.chat_body {
+      align-items: flex-end;
+    }
+    >.chat_row>.chat_body>.chat_name {
+      display: none;
+    }
+    >.chat_row>.chat_body>.chat_bubble {
+      background-color: var(--theme-color-sky-40);
+      color: var(--theme-color-white);
+    }
+  }
+}
+spark-web-player #game .chat_body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0px;
+}
+spark-web-player #game .chat_name {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+spark-web-player #game .chat_row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+spark-web-player #game .chat_avatar {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  >.image * {
+    background-size: cover;
+  }
+}
+spark-web-player #game .chat_bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background-color: var(--theme-color-slate-30);
+  color: var(--theme-color-slate-95);
+  overflow-wrap: anywhere;
+}
+spark-web-player #game .chat_typing {
+  display: none;
+  position: absolute;
+  inset: 0px;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: inherit;
+}
+spark-web-player #game .chat_dot {
+  width: 0px;
+  height: 0px;
+  border: 3px solid;
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: 1s infinite chat_dot_pulse;
+  &:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  &:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+spark-web-player #game .chat_note {
+  align-self: center;
+  max-width: 80%;
+  padding: 4px 0px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.7;
+  transition-property: opacity, layout;
+  transition-duration: 0.38s;
+  &:is([data-presence="initial"],[data-presence="initial"] *) {
+    opacity: 0;
+  }
+  &:is([data-presence="hide"],[data-presence="hide"] *) {
+    opacity: 0;
+    transition-duration: 0.22s;
+  }
+}
+spark-web-player #game .chat_replies {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid slate_30;
+  pointer-events: auto;
+}
+spark-web-player #game .chat_reply {
+  width: auto;
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid sky_70;
+  background-color: transparent;
+  color: var(--theme-color-sky-80);
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background-color: var(--theme-color-sky-40);
+    color: var(--theme-color-white);
   }
 }
 spark-web-player #game .continue_indicator {

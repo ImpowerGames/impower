@@ -580,14 +580,15 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           }
         }
 
-        if (name === "DialogueCharacterName") {
+        const choiceCue = stack.includes("ChoiceCue");
+        if (name === "DialogueCharacterName" && !choiceCue) {
           characterSource = [];
           character = readLine(nodeRef.node, characterSource);
         }
-        if (name === "DialogueCharacterParenthetical") {
+        if (name === "DialogueCharacterParenthetical" && !choiceCue) {
           character = join(character, readLine(nodeRef.node, characterSource));
         }
-        if (name === "DialogueCharacterPositionContent") {
+        if (name === "DialogueCharacterPositionContent" && !choiceCue) {
           const variant = cueVariant(read(from, to));
           if (variant === "left") {
             position = "l";
@@ -669,7 +670,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           headingContinues = false;
         }
 
-        if (name === "DialogueCharacter") {
+        if (name === "DialogueCharacter" && !stack.includes("ChoiceCue")) {
           tokens.push({
             tag: "dialogue_character",
             ...flatReading(character),
