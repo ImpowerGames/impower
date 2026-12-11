@@ -175,6 +175,25 @@ describe("morph checks reuse their results when an edit changes nothing they rea
     expect(program.morphs).toEqual(edit.cold().morphs);
   });
 
+  test("a preview of a morph edit leaves the morph results of the compiled text in place", () => {
+    const edit = session();
+    const find = "unless = mouth.shut";
+    const from = TEXT.indexOf(find);
+    const range = { start: positionOf(TEXT, from), end: positionOf(TEXT, from + find.length) };
+    quiet(() =>
+      edit.compiler.previewCompile({
+        root: { uri: MAIN },
+        textDocument: { uri: MAIN, version: 1 },
+        contentChanges: [{ range, text: "unless = mouth.gone" }],
+      } as never),
+    );
+    const afterPreview = { ...edit.compiler.morphWorkStats };
+    const program = compile(edit.compiler);
+    expect(edit.compiler.morphWorkStats).toEqual(afterPreview);
+    expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
+    expect(program.morphs).toEqual(edit.cold().morphs);
+  });
+
   test("lines added above the morphs move their diagnostics with them, as a cold compile places them", () => {
     const edit = session();
     const before = edit.compiler.morphWorkStats.issueCollections;
