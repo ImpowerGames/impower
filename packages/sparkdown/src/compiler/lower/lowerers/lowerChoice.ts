@@ -314,28 +314,33 @@ function chosenTextAsDisplayCall(
   return { inner: out, startEcho, repeatsStartContent: !tagged };
 }
 
-const ECHO_WORDS: ReadonlySet<string> = nodeNameSet([
-  "Word",
-  "Punctuation",
-  "Escape",
-  "ChoiceSpanMarkText",
+const ECHO_BLANK: ReadonlySet<string> = nodeNameSet([
+  "Space",
+  "Whitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "ExtraWhitespace",
+  "Newline",
 ]);
 
 const ECHO_SILENT: ReadonlySet<string> = nodeNameSet([
   "AudioCommand",
   "ImageCommand",
   "TextCommand",
+  "Carry",
+  "Divert",
+  "Thread",
 ]);
 
 function echoWritesWords(text: ChoiceText): boolean {
   const writes = (node: SyntaxNode, from: number, to: number): boolean => {
-    if (node.to <= from || node.from >= to) return false;
+    if (node.from === node.to || node.to <= from || node.from >= to) return false;
     if (ECHO_SILENT.has(node.name)) return false;
     const marker = choiceTextMarkerKind(node);
     if (marker === "tag" || marker === "comment") return false;
     if (marker === "expr" || isInlineGluedAlternator(node)) return true;
-    if (ECHO_WORDS.has(node.name)) return true;
-    for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (!node.firstChild) return !ECHO_BLANK.has(node.name);
+    for (let child: SyntaxNode | null = node.firstChild; child; child = child.nextSibling) {
       if (writes(child, from, to)) return true;
     }
     return false;

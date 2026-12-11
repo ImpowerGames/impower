@@ -108,7 +108,17 @@ end
   test.each(["if ready then", "for i = 1, 1 do", "while ready do", "do"])(
     "inside `%s`, completion in a choice option offers what it offers at the scene's top level",
     (block) => {
-      for (const line of ["* RA@1", "* MASKED MAN as r@1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1"]) {
+      for (const line of [
+        "* RA@1",
+        "* MASKED MAN as r@1",
+        "* BUNNY: RA@1",
+        "* BUNNY: Pick RA@1",
+        "* BUNNY [send]: @1",
+        "* @1",
+        "* [Wait@1]",
+        "* BUNNY [send]: [Wait] @1",
+        "* BUNNY [send]: [Wait] RA@1",
+      ]) {
         const nested = complete(nestedScene(block, line), { program });
         const top = complete(scene(line), { program });
         expect(nested.labels, line).toEqual(top.labels);

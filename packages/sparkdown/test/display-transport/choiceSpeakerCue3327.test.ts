@@ -303,6 +303,28 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
     expect(shown[0]!.tables[0]).not.toHaveProperty("character");
   });
 
+  test("an echo whose only shown text is glue or a literal directive opener is still the speaker's line", () => {
+    for (const option of [
+      "* BUNNY [send]: ..",
+      "* BUNNY [send]: [Wait] ..",
+      "* BUNNY [send]: ((",
+      "* BUNNY [send]: [Wait] ((",
+      "* BUNNY [send]: [Wait] [[",
+    ]) {
+      const { shown } = play(chooseScript([option]));
+      const echo = shown[0]!.tables[0]!;
+      expect(echo["target"], option).toBe("dialogue");
+      expect(echo["character"], option).toBe("BUNNY [send]");
+    }
+  });
+
+  test("an echo whose only other text is a carry echoes as the same option without a cue", () => {
+    const cued = play(chooseScript(["* BUNNY [send]: [Say nothing] >>"]));
+    const plain = play(chooseScript(["* [Say nothing] >>"]));
+    expect(cued.menus).toEqual(plain.menus);
+    expect(cued.shown).toEqual(plain.shown);
+  });
+
   test("a colon inside a suppression bracket reads no cue", () => {
     const { menus, shown } = play(chooseScript(["* Ask about [Chapter 1: The Key] the key"]));
     expect(menus).toEqual([["Ask about Chapter 1: The Key"]]);
