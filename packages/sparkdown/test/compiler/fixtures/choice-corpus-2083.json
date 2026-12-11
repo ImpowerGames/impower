@@ -555,6 +555,7 @@
    "rt": [],
    "diags": [
     "1@4:21-4:24 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string, expected expression inside `{}`\"}",
+    "1@4:23-4:24 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '}'\"}",
     "2@4:17-4:19 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
    ],
    "scopes": "02148070"
@@ -4837,6 +4838,7 @@
    "rt": [],
    "diags": [
     "1@4:7-4:9 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@4:9-5:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}",
     "2@4:4-4:11 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
     "2@4:4-4:11 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}"
    ],
@@ -13931,7 +13933,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:14 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@3:12-3:14 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@3:14-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
    "scopes": "d52aa7bd"
   },
@@ -14629,7 +14632,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:11-3:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
+    "1@3:11-3:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
+    "1@3:15-4:0 {\"kind\":\"plaintext\",\"value\":\"Expected identifier when parsing expression, got <eof>\"}"
    ],
    "scopes": "479e9298"
   },

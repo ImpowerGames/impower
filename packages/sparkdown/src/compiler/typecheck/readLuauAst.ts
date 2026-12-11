@@ -4449,7 +4449,10 @@ export function readLuauStatementCandidate(
 export function readLuauExpression(nodes: SyntaxNode | readonly SyntaxNode[], documentText: string): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
-  for (const node of Array.isArray(nodes) ? nodes : [nodes as SyntaxNode]) tokenizer.read(node);
+  const list: readonly SyntaxNode[] = Array.isArray(nodes) ? nodes : [nodes as SyntaxNode];
+  for (const node of list) tokenizer.read(node);
+  const last = list[list.length - 1];
+  if (tokenizer.tokens.length === 0 && last) tokenizer.synthetic("eof", "", last.to);
   return parseLoneTokens(tokenizer, documentText, index);
 }
 
