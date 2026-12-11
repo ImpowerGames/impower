@@ -1089,15 +1089,14 @@ describe("a save of a closure a shared line's initializer function made", () => 
     expect(story.currentChoices.map((choice) => choice.text)).toEqual(["Go"]);
     return story.toSave();
   };
-  const recordedSaveAtMenu = (context: RecordingContext) => {
-    const story = recordedProject(context, { [MAIN]: menu, [A]: line(2, 7) });
-    expect(playToMenu(story)).toEqual(["Go"]);
-    return story.state.toJson();
-  };
-  const load = (context: RecordingContext, save: string, text: string) => {
-    expect(reported(programOf(text))).toEqual([]);
-    const loaded = recordedProject(context, { [MAIN]: menu, [A]: text });
-    const { report } = loadStored(loaded, save);
+  const load = (save: string, text: string) => {
+    const program = programOf(text);
+    expect(reported(program)).toEqual([]);
+    const loaded = new ProgramStory(program.chunks!);
+    loaded.keepBeatSnapshots = true;
+    loaded.onError = () => {};
+    loaded.loadSave(save);
+    const report = loaded.loadedSaveReport!;
     const run = quiet(() => storyRun(loaded, [0]));
     expect(run.errors).toEqual([]);
     return { exact: report.exact, warnings: report.warnings, beats: run.beats.map((beat) => beat.text) };
@@ -1108,16 +1107,16 @@ describe("a save of a closure a shared line's initializer function made", () => 
     expect(g.st.levels[0]).toMatchObject({ decl: A });
   });
 
-  it("keeps the global's function's closure when the member function is edited", (context) => {
-    expect(load(context, recordedSaveAtMenu(context), line(2, 8))).toEqual({
+  it("keeps the global's function's closure when the member function is edited", () => {
+    expect(load(saveAtMenu(), line(2, 8))).toEqual({
       exact: true,
       warnings: [],
       beats: ["Go\n", "Result 2.\n"],
     });
   });
 
-  it("follows the global's edited function, never the member function, when the global's is edited", (context) => {
-    const loaded = load(context, recordedSaveAtMenu(context), line(3, 7));
+  it("follows the global's edited function, never the member function, when the global's is edited", () => {
+    const loaded = load(saveAtMenu(), line(3, 7));
     expect(loaded.beats[1]).not.toBe("Result 7.\n");
     if (loaded.warnings.length === 0) {
       expect(loaded.beats).toEqual(["Go\n", "Result 3.\n"]);
