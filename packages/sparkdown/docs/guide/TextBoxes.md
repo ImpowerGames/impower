@@ -2,7 +2,7 @@
 
 This chapter puts the parts of a game's text UI together: a box that appears, changes with the kind of line and leaves; an exchange between two speakers; a message thread; and portraits that follow who is speaking. Each part has its own reference text in an earlier chapter, linked from each section here. This chapter adds the worked examples and shows how the parts combine.
 
-The finished project is the sample in `packages/sparkdown/docs/samples/text-boxes`. Every example below comes from it, and its story plays each behaviour in turn: a heading, a box that changes between dialogue and action, an exchange, a phone thread and two characters in a cast. Open it in the web editor to try each line.
+The finished project is the sample in `packages/sparkdown/docs/samples/text-boxes`. Every example in 22.1 to 22.12 comes from it, and its story plays each behaviour in turn: a heading, a box that changes between dialogue and action, an exchange, a phone thread and two characters in a cast. Open it in the web editor to try each line. Section 22.13 builds a second sample, `packages/sparkdown/docs/samples/phone-thread`, a phone thread that stacks from the bottom, and its examples come from that project.
 
 ## 22.1 When an element is on screen
 
@@ -443,6 +443,7 @@ layout phone {
 - The strip under the thread is `compose`. Its `draft` takes the same `[send]` lines, so a reply types there first. The outgoing template's `#add=after` adds its bubble only when the reply ends, which is when the reader sends it ([Adding an entry when its line ends](./Streams.md#adding-an-entry-when-its-line-ends)), and `#from=draft` makes the bubble start where the draft was and rise to its place ([Starting level with another element](./Streams.md#starting-level-with-another-element)).
 - `#clear` on the draft empties it when the reply ends, and the `rule` inside it is on screen only while the draft is.
 - The continue indicator sits in the strip, so the arrow the reader clicks waits at the strip's right.
+- The header, `contact` with its `contact_name`, `spade` and `header_rule`, is plain styling; its styles are in the sample. Every other style the sample uses is shown below.
 
 ### Pages and stacking
 
@@ -460,6 +461,16 @@ With `advance = auto` the messages follow each other `pause` apart, and the thre
 ### A handset sized to each page
 
 ```sparkdown
+style phone {
+  position = absolute
+  inset = 0
+  display = flex
+  flex-direction = column
+  justify-content = flex-end
+  align-items = center
+  padding-bottom = 7vh
+}
+
 style handset {
   width = 95%
   max-width = 900px
@@ -475,9 +486,30 @@ style handset {
 }
 ```
 
-The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
+The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 7% of the screen's height above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
 
 The handset's `font-size` is the smallest of 25px, 3.6% of the screen's height and 4% of its width, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone shrinks together on a small screen, such as a phone held upright or the VS Code Game Preview, and its tallest page still fits.
+
+### The bubbles
+
+Both templates carry the `bubble` class, so one style gives every message its shape and its motion, and the `incoming` and `outgoing` styles below add each side's look:
+
+```sparkdown
+style bubble {
+  position = relative
+  max-width = 72%
+  padding = 0.34em 0.6em
+  line-height = 1.22
+  transition-property = opacity, translate, layout
+  transition-duration = 0.2s, 0.2s, 0.3s
+  transition-easing = ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+```
+
+- `position = relative` makes the bubble the box the typing dots are laid over.
+- The transition names `opacity` and `translate`, which the received bubbles' `@initial` look changes, and `layout`, which moves the bubbles already shown up the thread by 0.3s as each new one lands ([Animating place and size with `layout`](./StyleProps.md#animating-place-and-size-with-layout)).
+- `@hide` fades every bubble out over 220ms when a send clears the page.
 
 ### Typing dots in a bubble that already has its size
 
@@ -529,7 +561,18 @@ end
 
 ### Grouping messages from one sender
 
-`+ incoming { margin-top = -0.2em }` in the `incoming` style selects an incoming bubble that comes straight after another one, so two or more messages from Mia in a row sit closer together than a message after Sam's reply ([Nested selectors, breakpoints & states](./StyleProps.md#nested-selectors-breakpoints--states)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
+The thread lays its bubbles out in a column with a gap between them:
+
+```sparkdown
+style thread {
+  display = flex
+  flex-direction = column
+  gap = 0.42em
+  padding = 0.52em 9.5% 0
+}
+```
+
+`+ incoming { margin-top = -0.2em }` in the `incoming` style selects an incoming bubble that comes straight after another one and takes 0.2em off that gap, so two or more messages from Mia in a row sit 0.22em apart while a message after Sam's reply keeps the full 0.42em ([Styling an element by the one before it](./StyleProps.md#styling-an-element-by-the-one-before-it)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
 
 ### The reply strip
 
@@ -562,12 +605,27 @@ style rule {
   height = 4px
   background-color = #e5bd2f
 }
+
+style continue_indicator {
+  position = absolute
+  right = -1.65em
+  top = 0.5em
+  width = 1.5em
+  height = 1.5em
+  display = flex
+  align-items = center
+  justify-content = center
+  background-color = #e5bd2f
+  color = #000000
+  font-size = 0.7em
+}
 ```
 
 - The draft holds room for the page's reply from the page's first message, with nothing visible, so the strip is as tall as the reply will be, even one that wraps, and the messages above do not move when the reply starts to type ([Runs are gathered](./Streams.md#runs-are-gathered)).
 - When the reply starts, the draft fades in with its rule over 220ms. The rule is inside the draft, so it fades in with it.
 - The draft is a `dialogue` element, and the built-in style centres a dialogue element at 68% of the width around it. `width = 100%` and `margin = 0` let the draft and its rule span the strip.
 - `min-height` gives the strip its height on a page with no reply, so the arrow has room there.
+- The continue indicator is placed against the strip, `position = relative` on `compose`, just past its right edge, so the arrow waits beside the reply. It shows only while the story waits for a click.
 
 ### The send
 
@@ -582,7 +640,7 @@ style outgoing {
 }
 ```
 
-The outgoing bubble has no `@initial` look, so the rise over 380ms by its `layout` transition is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
+The outgoing style's `transition-duration` list replaces the bubble's, in the same order as `transition-property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
 
 ### The ends of pages
 

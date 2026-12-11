@@ -107,13 +107,29 @@ describe("the phone thread sample and its guide section (#3172)", () => {
 
   test("every example in the section compiles with no diagnostics", () => {
     const blocks = sparkdownBlocks(SECTION);
-    expect(blocks).toHaveLength(8);
+    expect(blocks).toHaveLength(10);
     const layout = blocks.find((block) => block.startsWith("layout phone {"))!;
     for (const block of blocks) {
       const own = block.startsWith("stream phone {") ? `${layout}\n${block}` : block;
       const script = `${CHARACTERS}\n${withStory(own)}`;
       expect(diagnosticsOf(compile(script)), block).toEqual([]);
     }
+  });
+
+  test("the section's examples together give every style of the sample except the header's", () => {
+    const blocks = sparkdownBlocks(SECTION);
+    const section = compile(`${CHARACTERS}\n${blocks.join("\n")}`);
+    expect(diagnosticsOf(section)).toEqual([]);
+    const sample = compile(SAMPLE);
+    const header = new Set(["contact", "contact_name", "spade", "header_rule"]);
+    const sampleStyles = Object.keys(sample.context?.["style"] ?? {}).filter((name) => !header.has(name) && SAMPLE.includes(`style ${name} {`));
+    expect(sampleStyles).toEqual(expect.arrayContaining(["phone", "handset", "thread", "bubble", "incoming", "dots", "outgoing", "compose", "draft", "rule", "continue_indicator"]));
+    for (const name of sampleStyles) {
+      expect(section.context?.["style"]?.[name], name).toEqual(sample.context?.["style"]?.[name]);
+    }
+    expect(section.context?.["animation"]?.["typing"]).toEqual(sample.context?.["animation"]?.["typing"]);
+    expect(section.context?.["stream"]?.["phone"]).toEqual(sample.context?.["stream"]?.["phone"]);
+    expect(SECTION).toContain("The header, `contact` with its `contact_name`, `spade` and `header_rule`, is plain styling");
   });
 
   test("every line of the section's examples is the sample's own text", () => {
