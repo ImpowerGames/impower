@@ -778,7 +778,8 @@ variables:
   LUAU_PAREN_KEY_LEVEL_4: \({{LUAU_PAREN_KEY_CHAR}}*\)
   LUAU_PAREN_KEY_CHAR: '[^()\r\n]'
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
-  LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_PARENT}}|{{WS}})
+  LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})
+  LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
   LUAU_DEFINE_MISSING_AS_HEADER: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}})
   # lookaround: a header line that reaches the word `with` before any `{`,
   # outside its comments and strings, is a `with` header even where the header cannot
@@ -793,7 +794,7 @@ variables:
   # comment, so a `with` written in a comment or a string
   # (`define X --[[ starts with a hat ]] {`, `define X as [[a with b]] {`)
   # leaves a brace header.
-  LUAU_DEFINE_WITH_LINE_HEADER: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT}}?{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?={{LUAU_DEFINE_HEADER_LINE_TO_WITH}}))
+  LUAU_DEFINE_WITH_LINE_HEADER: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?={{LUAU_DEFINE_HEADER_LINE_TO_WITH}}))
   LUAU_DEFINE_HEADER_LINE_TO_WITH: (?:{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_DEFINE_HEADER_LINE_CHAR}})*?{{LUAU_DEFINE_WITH_WORD}}
   LUAU_DEFINE_HEADER_STRING: (?:{{LUAU_STRING_ON_LINE}}|{{LUAU_PLAIN_LONG_BRACKET}})
   LUAU_LONG_BRACKET_OPEN: \[=*\[
@@ -880,7 +881,6 @@ variables:
   # reads `define X as with` as a header whose `as` has no parent, so its
   # begin stops before `with` and no method opens on its line.
   LUAU_DEFINE_PARENT_WITHOUT_AS_NAME: (?:(?!as{{LUAU_NAME_END}}){{LUAU_IDENTIFIER}})
-  LUAU_DEFINE_HEADER_AS_PARENT: (?:{{WS}}*as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}}{{LUAU_INHERITANCE_PARENT_GAP}})
   LUAU_INHERITANCE_PARENT_NAME: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_GAP: (?:$|{{WS}}*)
   LUAU_DEFINE_HEADER_WITH: (?:{{WS}}*with{{LUAU_NAME_END}})

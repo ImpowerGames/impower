@@ -61,6 +61,9 @@ describe("a define header's strings are read without backtracking", () => {
     `define ${'"a" '.repeat(12)}with`,
     `define character.hero as ${'"a" '.repeat(12)}"unclosed with`,
     `define ${'"'.repeat(30)} with`,
+    `define character.hero ${"as b ".repeat(22)}{`,
+    `define character.hero ${"as   ".repeat(22)}{`,
+    `define character.hero ${"as b ".repeat(22)}"x`,
   ])("%j", (line) => {
     const matched = vm.runInNewContext(
       'new RegExp(begin, "muy").exec(line)?.[0]',
