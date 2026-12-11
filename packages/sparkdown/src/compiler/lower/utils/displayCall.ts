@@ -60,18 +60,7 @@ export function buildDisplayCall(
     continues?: boolean;
   } = {},
 ): FunctionCall {
-  const entries: ObjectExpressionEntry[] = [];
-  if (target) {
-    entries.push(
-      new ObjectExpressionEntry(
-        "target",
-        new StringExpression([new Text(target)]),
-      ),
-    );
-  }
-  if (cue) {
-    entries.push(new ObjectExpressionEntry("cue", cueExpression(cue)));
-  }
+  const entries = speakerEntries(target, cue);
   entries.push(
     new ObjectExpressionEntry(
       "text",
@@ -101,6 +90,25 @@ export function buildDisplayCall(
   return finishCall(entries, tags, range, ctx);
 }
 
+function speakerEntries(
+  target: string | undefined,
+  cue: DisplayCue | undefined,
+): ObjectExpressionEntry[] {
+  const entries: ObjectExpressionEntry[] = [];
+  if (target) {
+    entries.push(
+      new ObjectExpressionEntry(
+        "target",
+        new StringExpression([new Text(target)]),
+      ),
+    );
+  }
+  if (cue) {
+    entries.push(new ObjectExpressionEntry("cue", cueExpression(cue)));
+  }
+  return entries;
+}
+
 const AUTHORED_ALTERNATORS = new WeakSet<ParsedObject>();
 
 export function authoredAlternator<T extends ParsedObject>(objects: T[]): T[] {
@@ -124,7 +132,12 @@ export function displayText(body: ParsedObject[]): ParsedObject[] {
 export function buildOrderedDisplayCall(
   words: ParsedObject[],
   ctx: LowerContext,
-  options: { open?: boolean; onward?: boolean } = {},
+  options: {
+    target?: string;
+    cue?: DisplayCue;
+    open?: boolean;
+    onward?: boolean;
+  } = {},
 ): FunctionCall {
   const parts: Expression[] = [];
   let run: ParsedObject[] = [];
@@ -151,6 +164,7 @@ export function buildOrderedDisplayCall(
   }
   if (run.length > 0) parts.push(new RunsExpression(run));
   const entries = [
+    ...speakerEntries(options.target, options.cue),
     new ObjectExpressionEntry(
       "parts",
       new ObjectExpression(

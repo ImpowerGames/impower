@@ -32,6 +32,7 @@ import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
+import { getCustomPropertyHover } from "./customPropertyHelp";
 import { getStyleImageHover } from "./styleImageHelp";
 import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
@@ -480,6 +481,10 @@ export const getHover = async (
     const layoutControlHover = getLayoutControlHover(document, tree, position);
     if (layoutControlHover) {
       return layoutControlHover;
+    }
+    const customPropertyHover = getCustomPropertyHover(document, tree, position, program);
+    if (customPropertyHover) {
+      return customPropertyHover;
     }
     const clearPropHover = getClearPropHover(document, tree, position);
     if (clearPropHover) {

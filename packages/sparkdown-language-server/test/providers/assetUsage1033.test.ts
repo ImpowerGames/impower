@@ -250,8 +250,8 @@ describe("asset usage for the whole project in one request (#1033)", () => {
     const FONT = `${ROOT}Assets/Fonts/review_font.ttf`;
     const BRACE = {
       [MAIN]: lines(
-        "screen hud {",
-        "  image = image.ui_box",
+        "style panel {",
+        "  background_image = image.ui_box",
         "}",
         "style dialogue_text {",
         "  font_family = font.review_font",
@@ -266,7 +266,7 @@ describe("asset usage for the whole project in one request (#1033)", () => {
     test("counts the use with its line and role, so the page reads it as used and Delete asks", () => {
       const { workspace, program } = braceSetup();
       const usage = provider.getAssetUsage(workspace, program, MAIN)!;
-      expect(summary(usage.uses[UI_BOX])).toEqual([["main.sd", 1, "other", "image = image.ui_box"]]);
+      expect(summary(usage.uses[UI_BOX])).toEqual([["main.sd", 1, "other", "background_image = image.ui_box"]]);
       expect(summary(usage.uses[FONT])).toEqual([["main.sd", 4, "font", "font_family = font.review_font"]]);
       expect(usage.uses[UNUSED]).toEqual([]);
     });
@@ -274,7 +274,7 @@ describe("asset usage for the whole project in one request (#1033)", () => {
     test("find references on the file lists the brace-body line", () => {
       const { workspace, program } = braceSetup();
       for (const [uri, line, character] of [
-        [UI_BOX, 1, 16],
+        [UI_BOX, 1, 27],
         [FONT, 4, 21],
       ] as const) {
         const symbol = getFileSymbol(workspace, uri)!;
@@ -293,7 +293,7 @@ describe("asset usage for the whole project in one request (#1033)", () => {
     test("renaming the file rewrites the name in the brace body", () => {
       const { workspace, program } = braceSetup();
       expect(getFileRenameEdits(workspace, program, UI_BOX, "panel_box").changes?.[MAIN]).toEqual([
-        { range: { start: { line: 1, character: 16 }, end: { line: 1, character: 22 } }, newText: "panel_box" },
+        { range: { start: { line: 1, character: 27 }, end: { line: 1, character: 33 } }, newText: "panel_box" },
       ]);
       expect(getFileRenameEdits(workspace, program, FONT, "body_font").changes?.[MAIN]).toEqual([
         { range: { start: { line: 4, character: 21 }, end: { line: 4, character: 32 } }, newText: "body_font" },

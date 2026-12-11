@@ -128,33 +128,6 @@ ${SCENE}`),
     ]);
   });
 
-  it("warns on a variant written as a property line in the element's block", () => {
-    expect(
-      warningsIn(`layout phone {
-  dialogue {
-    variant = receive
-    text
-  }
-}
-
-layout radio {
-  dialogue #variant=receive { text }
-}
-${SCENE}`),
-    ).toEqual([
-      {
-        marked: "variant = receive",
-        message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
-      },
-      {
-        marked: "#variant=receive",
-        message:
-          "`receive` dialogue lines could open `phone` or `radio`. Limit only one layout's elements to a variant.",
-      },
-    ]);
-  });
-
   it("does not count an element given to a component with no slot, which is never shown", () => {
     expect(
       warningsIn(`component frame {

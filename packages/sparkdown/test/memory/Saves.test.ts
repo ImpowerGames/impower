@@ -130,6 +130,18 @@ describe("a save loaded into an edited program", () => {
     expect(playOn(story).beats).toEqual(["Three 2 20.", "Four 2 20."]);
   });
 
+  test("written just after a choice that an edit removed, stands at the menu's beat and reports the choice unplaced", (context) => {
+    const story = memoryStory(OPTIONS, context);
+    expect(runText(story)).toBe("Round 0 a.");
+    run(story);
+    story.perform({ op: "choose", index: 1 });
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "after-choice" })).toEqual({ op: "toSave", ok: true });
+    story.edit(mainFile(OPTIONS.replace("    + [Again]\n      Took it again.\n", "")));
+    const loaded = story.perform({ op: "loadSave", save: "after-choice" });
+    expect(loaded).toMatchObject({ ok: true, report: { chosen: "unplaced" }, chose: null });
+    expect(choicesOf(run(story).stop)).toEqual(["Once", "Leave"]);
+  });
+
   test("is refused, naming the flow, when no beat it holds can be placed", (context) => {
     const story = memoryStory(OTHER, context, { saveHistory: 3 });
     expect([runText(story), runText(story), runText(story)]).toEqual(["L1.", "L2.", "L3."]);

@@ -8,6 +8,181 @@
   "items": { "$ref": "#/$defs/laterStep" },
   "$defs": {
     "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "position": { "type": "string", "pattern": "^([A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?/)*[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?:[1-9][0-9]*:[1-9][0-9]*$" },
+    "decisionPosition": { "anyOf": [{ "const": "start" }, { "$ref": "#/$defs/position" }] },
+    "whole": { "type": "integer", "minimum": 0 },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "globals" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "thread", "frame"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "frame" },
+            "thread": { "$ref": "#/$defs/whole" },
+            "frame": { "$ref": "#/$defs/whole" }
+          }
+        }
+      ]
+    },
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["kind", "site", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "const": "condition" },
+              "site": { "$ref": "#/$defs/position" },
+              "value": { "type": "boolean" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind", "site", "choice"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": { "const": "choice" },
+              "site": { "$ref": "#/$defs/decisionPosition" },
+              "choice": { "$ref": "#/$defs/position" }
+            }
+          }
+        ]
+      }
+    },
+    "setWatches": {
+      "type": "object",
+      "required": ["op", "watches"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setWatches" },
+        "watches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["scope", "name"],
+            "additionalProperties": false,
+            "properties": { "scope": { "type": ["string", "null"] }, "name": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "frames": {
+      "type": "object",
+      "required": ["op", "thread"],
+      "additionalProperties": false,
+      "properties": { "op": { "const": "frames" }, "thread": { "$ref": "#/$defs/whole" } }
+    },
+    "variables": {
+      "type": "object",
+      "required": ["op", "scope", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "variables" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "setVariable": {
+      "type": "object",
+      "required": ["op", "scope", "name", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "setVariable" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "name": { "type": "string" },
+        "value": { "$ref": "value.schema.json#/$defs/literal" }
+      }
+    },
+    "decisions": {
+      "type": "object",
+      "required": ["op", "verdicts"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "enum": ["setDecisions", "extendDecisions"] },
+        "verdicts": { "$ref": "#/$defs/verdicts" }
+      }
+    },
+    "snapshotDigest": {
+      "type": "object",
+      "required": ["op", "snapshot", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "snapshotDigest" },
+        "snapshot": { "$ref": "#/$defs/name" },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "tracking": {
+      "type": "object",
+      "required": ["op", "tracking"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "enum": ["trackWrites", "trackChanges"] },
+        "tracking": { "enum": ["on", "off"] }
+      }
+    },
+    "callTracked": {
+      "type": "object",
+      "required": ["op", "name", "args", "as"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "callTracked" },
+        "name": { "type": "string" },
+        "args": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["kind", "value"],
+                "additionalProperties": false,
+                "properties": { "kind": { "const": "value" }, "value": { "$ref": "value.schema.json#/$defs/plain" } }
+              },
+              {
+                "type": "object",
+                "required": ["kind", "table"],
+                "additionalProperties": false,
+                "properties": { "kind": { "const": "table" }, "table": { "$ref": "#/$defs/name" } }
+              },
+              {
+                "type": "object",
+                "required": ["kind", "function"],
+                "additionalProperties": false,
+                "properties": { "kind": { "const": "function" }, "function": { "$ref": "#/$defs/name" } }
+              }
+            ]
+          }
+        },
+        "as": { "$ref": "#/$defs/name" }
+      }
+    },
+    "takeChanges": {
+      "type": "object",
+      "required": ["op", "as"],
+      "additionalProperties": false,
+      "properties": { "op": { "const": "takeChanges" }, "as": { "$ref": "#/$defs/name" } }
+    },
+    "restoreChanges": {
+      "type": "object",
+      "required": ["op", "changes"],
+      "additionalProperties": false,
+      "properties": { "op": { "const": "restoreChanges" }, "changes": { "$ref": "#/$defs/name" } }
+    },
+    "bare": {
+      "type": "object",
+      "required": ["op"],
+      "additionalProperties": false,
+      "properties": { "op": { "enum": ["threads", "decisionCursors", "takeWriteSummary"] } }
+    },
     "createVm": {
       "type": "object",
       "required": ["op"],
@@ -104,7 +279,13 @@
             "callbackSteps": { "type": "integer" },
             "callDepth": { "type": "integer" },
             "history": { "enum": ["record", "skip"] },
-            "tunnelAtBase": { "enum": ["error", "end"] }
+            "tunnelAtBase": { "enum": ["error", "end"] },
+            "recordExecuted": { "type": "boolean" },
+            "recordBeatAddresses": { "type": "boolean" },
+            "breakpoints": { "type": "array", "items": { "$ref": "#/$defs/position" } },
+            "watches": { "enum": ["ignore", "check"] },
+            "decisions": { "enum": ["take", "pause"] },
+            "stopAtBeats": { "type": "boolean" }
           }
         }
       }
@@ -299,7 +480,22 @@
             "applySaveValues",
             "loadSaveValues",
             "savedKey",
-            "placeSavedKey"
+            "placeSavedKey",
+            "setWatches",
+            "threads",
+            "frames",
+            "variables",
+            "setVariable",
+            "setDecisions",
+            "extendDecisions",
+            "decisionCursors",
+            "snapshotDigest",
+            "trackWrites",
+            "takeWriteSummary",
+            "trackChanges",
+            "callTracked",
+            "takeChanges",
+            "restoreChanges"
           ]
         }
       },
@@ -324,7 +520,18 @@
         { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },
         { "if": { "properties": { "op": { "const": "loadSaveValues" } } }, "then": { "$ref": "#/$defs/loadSaveValues" } },
         { "if": { "properties": { "op": { "const": "savedKey" } } }, "then": { "$ref": "#/$defs/savedKey" } },
-        { "if": { "properties": { "op": { "const": "placeSavedKey" } } }, "then": { "$ref": "#/$defs/placeSavedKey" } }
+        { "if": { "properties": { "op": { "const": "placeSavedKey" } } }, "then": { "$ref": "#/$defs/placeSavedKey" } },
+        { "if": { "properties": { "op": { "const": "setWatches" } } }, "then": { "$ref": "#/$defs/setWatches" } },
+        { "if": { "properties": { "op": { "enum": ["threads", "decisionCursors", "takeWriteSummary"] } } }, "then": { "$ref": "#/$defs/bare" } },
+        { "if": { "properties": { "op": { "const": "frames" } } }, "then": { "$ref": "#/$defs/frames" } },
+        { "if": { "properties": { "op": { "const": "variables" } } }, "then": { "$ref": "#/$defs/variables" } },
+        { "if": { "properties": { "op": { "const": "setVariable" } } }, "then": { "$ref": "#/$defs/setVariable" } },
+        { "if": { "properties": { "op": { "enum": ["setDecisions", "extendDecisions"] } } }, "then": { "$ref": "#/$defs/decisions" } },
+        { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
+        { "if": { "properties": { "op": { "enum": ["trackWrites", "trackChanges"] } } }, "then": { "$ref": "#/$defs/tracking" } },
+        { "if": { "properties": { "op": { "const": "callTracked" } } }, "then": { "$ref": "#/$defs/callTracked" } },
+        { "if": { "properties": { "op": { "const": "takeChanges" } } }, "then": { "$ref": "#/$defs/takeChanges" } },
+        { "if": { "properties": { "op": { "const": "restoreChanges" } } }, "then": { "$ref": "#/$defs/restoreChanges" } }
       ]
     }
   }

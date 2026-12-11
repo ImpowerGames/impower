@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"reset","seed":42},
+  {"op":"standing"},
+  {"op":"start","target":{"kind":"beginning"},"preset":{"seed":42,"values":[{"key":"store:n","value":9}]}},
+  {"op":"saveValues"},
+  {"op":"run"},
+  {"op":"start","target":{"kind":"beginning"},"preset":{"seed":42,"values":[]}},
+  {"op":"run"}
+]

@@ -1,3 +1,5 @@
+import { hyphenateName } from "./hyphenateName.js";
+
 export const COLOR_SCHEME_ATTRIBUTE = "data-color-scheme";
 
 export const SHOWING_ATTRIBUTE = "data-showing";
@@ -181,7 +183,7 @@ const STANDARD_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
   ...VALUE_PSEUDO_CLASSES,
 ]);
 
-export const WRITTEN_SELECTOR_STATES: ReadonlySet<string> = new Set([
+const LISTED_STATES: ReadonlySet<string> = new Set([
   COLOR_SCHEME_STATE,
   ...GAME_WIDE_STATES.keys(),
   ...SELECTOR_STATE_ALIASES.keys(),
@@ -191,8 +193,22 @@ export const WRITTEN_SELECTOR_STATES: ReadonlySet<string> = new Set([
   ...STANDARD_PSEUDO_CLASSES,
 ]);
 
-export const isAtRuleState = (name: string): boolean =>
-  name === COLOR_SCHEME_STATE || AT_RULE_STATES.has(name) || SIZE_STATES.has(name);
+const listedState = (name: string): string => {
+  if (LISTED_STATES.has(name)) {
+    return name;
+  }
+  const hyphenated = hyphenateName(name);
+  return LISTED_STATES.has(hyphenated) ? hyphenated : name;
+};
+
+export const WRITTEN_SELECTOR_STATES: ReadonlySet<string> = new Set(
+  [...LISTED_STATES].flatMap((name) => [name, name.replaceAll("-", "_")]),
+);
+
+export const isAtRuleState = (name: string): boolean => {
+  const listed = listedState(name);
+  return listed === COLOR_SCHEME_STATE || AT_RULE_STATES.has(listed) || SIZE_STATES.has(listed);
+};
 
 export interface SparkleSelectorOptions {
   breakpoints: Record<string, number>;
@@ -213,7 +229,8 @@ const OPTIONAL_ARGUMENT_PSEUDO_CLASSES: ReadonlySet<string> = new Set(["host"]);
 
 export type SelectorStateArguments = "required" | "optional" | "none";
 
-export const selectorStateArguments = (name: string): SelectorStateArguments | undefined => {
+export const selectorStateArguments = (written: string): SelectorStateArguments | undefined => {
+  const name = listedState(written);
   if (
     name === COLOR_SCHEME_STATE ||
     GAME_WIDE_STATES.has(name) ||
@@ -489,7 +506,7 @@ class SparkleSelectorWriter {
           }
           const from = this.i;
           const where = `inside an \`${written.atRule}\` prelude`;
-          const shorthand = !AT_RULE_STATES.has(name);
+          const shorthand = !AT_RULE_STATES.has(listedState(name));
           const prelude = this.within(where, () => this.prelude(written.atRule!, shorthand));
           const text = written.text + prelude.text;
           this.preludes.push({ from, to: this.i, where });
@@ -609,7 +626,8 @@ class SparkleSelectorWriter {
 
   private attribute(): string {
     const [, name = "", operator = "", value = ""] = this.match(ATTRIBUTE)!;
-    const attribute = name ? (this.options.attributeName?.(name) ?? name) : "";
+    const hyphenated = hyphenateName(name);
+    const attribute = hyphenated ? (this.options.attributeName?.(hyphenated) ?? hyphenated) : "";
     const quoted = value.startsWith('"') || value.startsWith("'");
     const written = quoted ? value : LEADING_DIGIT.test(value) ? JSON.stringify(value) : escapeAts(value);
     return `[${attribute}${operator}${written}]`;
@@ -620,7 +638,8 @@ class SparkleSelectorWriter {
     return Object.prototype.hasOwnProperty.call(breakpoints, value) ? `${breakpoints[value]}px` : value;
   }
 
-  private state(name: string): { text: string; atRule?: string } {
+  private state(written: string): { text: string; atRule?: string } {
+    const name = listedState(written);
     const called = this.src[this.i] === "(";
     if (name === COLOR_SCHEME_STATE && called) {
       const { text, close } = this.argument(() => this.value());
@@ -642,16 +661,16 @@ class SparkleSelectorWriter {
       this.presenceStates.push({ presence: name as Presence, item: this.item });
     }
     if (alias) {
-      return { text: called ? alias + this.within(`inside \`@${name}(…)\``, () => this.raw()) : alias };
+      return { text: called ? alias + this.within(`inside \`@${written}(…)\``, () => this.raw()) : alias };
     }
     const pseudo = ARGUMENT_STATE_ALIASES.get(name) ?? (STANDARD_PSEUDO_CLASSES.has(name) ? name : undefined);
     if (pseudo && called) {
-      return { text: `:${pseudo}${this.within(`inside \`@${name}(…)\``, () => this.pseudoArgument(pseudo))}` };
+      return { text: `:${pseudo}${this.within(`inside \`@${written}(…)\``, () => this.pseudoArgument(pseudo))}` };
     }
     if (pseudo && STANDARD_PSEUDO_CLASSES.has(name)) {
       return { text: `:${pseudo}` };
     }
-    return { text: called ? `@${name}${this.within(`inside \`@${name}(…)\``, () => this.raw())}` : `@${name}` };
+    return { text: called ? `@${name}${this.within(`inside \`@${written}(…)\``, () => this.raw())}` : `@${name}` };
   }
 
   private pseudoArgument(pseudo: string): string {

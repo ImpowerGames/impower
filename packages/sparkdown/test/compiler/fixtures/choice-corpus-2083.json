@@ -1841,19 +1841,20 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + \\_u_ *a*\": <>\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "_u_ <b=1>a</b>\": <>"
+    "<>"
    ],
    "runs": [
     {
-     "out": "_u_ <b=1>a</b>\": <>\nBody.\n",
+     "out": "<>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "2@4:17-4:19 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}"
+    "2@4:17-4:19 {\"kind\":\"markdown\",\"value\":\"Unknown tag `<>`; the player removes it from the text and does nothing else\"}",
+    "2@4:6-4:15 {\"value\":\"Cannot find character named `\\\\_u_ *a*\\\"`\",\"kind\":\"markdown\"}"
    ],
-   "scopes": "54656d17"
+   "scopes": "ca0c87cd"
   },
   {
    "id": "plain-choice-111",
@@ -7622,19 +7623,15 @@
   {
    "id": "plain-choice-465",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + .. ( )\\]:  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
-   "choices": [
-    ".. ( )]:"
-   ],
-   "runs": [
-    {
-     "out": ".. ( )]:\nBody.\n",
-     "errs": []
-    }
-   ],
+   "first": "Body.\n|BEAT|",
+   "choices": [],
+   "runs": [],
    "rt": [],
-   "diags": [],
-   "scopes": "6d214bcb"
+   "diags": [
+    "2@4:4-4:17 {\"kind\":\"markdown\",\"value\":\"Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->\"}",
+    "2@4:6-4:14 {\"value\":\"Cannot find character named `.. ( )\\\\]`\",\"kind\":\"markdown\"}"
+   ],
+   "scopes": "acc7766e"
   },
   {
    "id": "plain-choice-466",

@@ -1,3 +1,4 @@
+import { hyphenateName } from "../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
@@ -84,15 +85,20 @@ const RESERVED_ATTRIBUTES = new Set([
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>
-  RESERVED_ATTRIBUTES.has(prop.toLowerCase());
+  RESERVED_ATTRIBUTES.has(hyphenateName(prop).toLowerCase());
 
-export const isAttributeProp = (prop: string): boolean =>
-  !isReservedAttribute(prop) &&
-  (ATTRIBUTE_PROPS.has(prop) ||
-    isAliasedAttributeProp(prop) ||
-    prop.startsWith("aria-") ||
-    prop.startsWith("data-"));
+export const isAttributeProp = (written: string): boolean => {
+  const prop = hyphenateName(written);
+  return (
+    !isReservedAttribute(prop) &&
+    (ATTRIBUTE_PROPS.has(prop) ||
+      isAliasedAttributeProp(prop) ||
+      prop.startsWith("aria-") ||
+      prop.startsWith("data-"))
+  );
+};
 
-export const toDataAttributeName = (prop: string): string =>
-  ARIA_ATTRIBUTE_ALIASES.get(prop) ??
-  (DATA_ATTRIBUTE_PROPS.has(prop) ? `data-${prop}` : prop);
+export const toDataAttributeName = (written: string): string => {
+  const prop = hyphenateName(written);
+  return ARIA_ATTRIBUTE_ALIASES.get(prop) ?? (DATA_ATTRIBUTE_PROPS.has(prop) ? `data-${prop}` : prop);
+};

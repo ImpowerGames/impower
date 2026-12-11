@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"trackChanges","tracking":"on"},
+  {"op":"callTracked","name":"purse","args":[],"as":"purse"},
+  {"op":"callTracked","name":"purse","args":[],"as":"again"}
+]

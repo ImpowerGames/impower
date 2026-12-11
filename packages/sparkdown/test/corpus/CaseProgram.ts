@@ -9,7 +9,7 @@ import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
 import { initializersKept } from "../../src/program/initializersKept";
 import type { CaseSource, UpdateFacts } from "./CasePlayer";
-import { addressesOf } from "./programAddresses";
+import { addressesOf, firstAddresses } from "./programAddresses";
 
 const PROJECT_URI = "inmemory:///";
 
@@ -62,6 +62,7 @@ export class CaseProgram implements CaseSource {
   protected _compiled: ProgramRoot;
   protected _loaded: ProgramRoot;
   protected _packed: Uint8Array;
+  protected _firstAddresses: { readonly root: ProgramRoot; readonly first: Map<Position, ProgramAddress> } | null = null;
 
   constructor(
     project: Files,
@@ -161,6 +162,16 @@ export class CaseProgram implements CaseSource {
       return `${file}:${Math.min(Math.max(line, 1), lines)}:1`;
     }
     return `${file}:${line}:${location.startColumn + 1}`;
+  }
+
+  firstAddressAt(position: Position): ProgramAddress | undefined {
+    const kept = this._firstAddresses;
+    const first =
+      kept?.root === this._loaded
+        ? kept.first
+        : firstAddresses(addressesOf(this._loaded), (address) => this.positionOf(address));
+    this._firstAddresses = { root: this._loaded, first };
+    return first.get(position);
   }
 
   positions(): Record<string, Position> {

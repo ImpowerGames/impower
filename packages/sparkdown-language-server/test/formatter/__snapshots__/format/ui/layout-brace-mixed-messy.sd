@@ -1,7 +1,7 @@
 layout hud {
        stage {
  backdrop {
-        image = "black"
+        image "black"
   }
          portrait {
    mask.shadow_1

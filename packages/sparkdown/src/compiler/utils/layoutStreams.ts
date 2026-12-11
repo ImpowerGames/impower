@@ -21,7 +21,6 @@ export type TemplateLabel = "variant" | "speaker";
 export interface DroppedEntry {
   tag: string;
   head: string;
-  scalar?: true;
 }
 
 const DROPPED_ENTRIES = Symbol("droppedEntries");

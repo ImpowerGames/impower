@@ -245,7 +245,7 @@ describe("an @ name inside a CSS function value is read whole (#2109)", () => {
   });
 });
 
-describe("an @ name gets output distinct from the same name with _ or - (#2109)", () => {
+describe("an @ name gets output distinct from the same name with _ or - (#2109), and a theme variable maps _ to -", () => {
   const theme = new Set<string>();
   const writers: [string, (name: string) => string][] = [
     ["getVarName", (name) => getVarName("image", name)],
@@ -257,14 +257,21 @@ describe("an @ name gets output distinct from the same name with _ or - (#2109)"
     ["getCSSSelector", (name) => getCSSSelector(name, {})],
     ["@keyframes", (name) => getAnimationContent({ [name]: { keyframes: [{ opacity: 1 }] } as never }, theme)],
   ];
-  it.each(writers)("%s", (_, write) => {
-    const outputs = ["mia@night", "mia_night", "mia-night"].map(write);
-    expect(new Set(outputs).size).toBe(3);
+  const themeVariableWriters = new Set(["getVarName", "getThemeVar", "getCssTokenValue", "theme variable declaration"]);
+  it.each(writers)("%s", (writer, write) => {
+    const [at, underscore, hyphen] = ["mia@night", "mia_night", "mia-night"].map(write);
+    expect(at).not.toBe(underscore);
+    expect(at).not.toBe(hyphen);
+    if (themeVariableWriters.has(writer)) {
+      expect(underscore).toBe(hyphen);
+    } else {
+      expect(underscore).not.toBe(hyphen);
+    }
   });
 
   it("writes a name without an @ as before", () => {
-    expect(getVarName("image", "mia_night")).toBe("--theme-image-mia_night");
-    expect(getCssTokenValue({ $type: "image", $name: "mia_night" })).toBe("var(--theme-image-mia_night)");
+    expect(getVarName("image", "mia_night")).toBe("--theme-image-mia-night");
+    expect(getCssTokenValue({ $type: "image", $name: "mia_night" })).toBe("var(--theme-image-mia-night)");
     expect(getThemeVar(new Set(["--theme-color-red"]), "color", "red")).toBe("var(--theme-color-red)");
     expect(getAnimationContent({ fade: { keyframes: [{ opacity: 1 }] } as never }, theme)).toContain("@keyframes fade {");
   });

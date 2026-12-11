@@ -1,0 +1,8 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"variables","variables":[{"name":"gold","value":{"kind":"value","value":0}},{"name":"bag","value":{"kind":"table","table":"globals-1"}}]}
+{"op":"trackWrites"}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"First.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"First."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"takeWriteSummary","globals":[],"tables":[],"otherTables":0,"captures":0,"visits":["visits:start"],"calls":0,"random":false}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Shop "},{"kind":"value","text":"1"},{"kind":"text","text":" "},{"kind":"value","text":"2"},{"kind":"text","text":" "},{"kind":"value","text":"5"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Shop "},{"kind":"value","text":"1"},{"kind":"text","text":" "},{"kind":"value","text":"2"},{"kind":"text","text":" "},{"kind":"value","text":"5"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:13:3","previous":"main.sd:12:1","restsAfter":"main.sd:12:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":1,"ambientReads":0}
+{"op":"takeWriteSummary","globals":["gold"],"tables":["globals-1"],"otherTables":0,"captures":0,"visits":["visits:shop"],"calls":1,"random":true}
+{"op":"takeWriteSummary","globals":[],"tables":[],"otherTables":0,"captures":0,"visits":[],"calls":0,"random":false}

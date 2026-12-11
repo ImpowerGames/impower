@@ -63,6 +63,30 @@ describe("an edit that changes code a declaration runs", () => {
   });
 });
 
+describe("a saved frame that resumes after a tunnel call ends its chunk", () => {
+  test("is placed from the build folder as from the compiled program", () => {
+    const corpusRoot = join(scratch, "resume");
+    const buildRoot = join(scratch, "resume-build");
+    const files = project(
+      "scene start",
+      "  local a = 1",
+      "  -> inner ->",
+      "  After {a}.",
+      "  done",
+      "  branch inner",
+      "    In {a}.",
+      "    ->->",
+      "  end",
+      "end",
+    );
+    const resume = recorded("resume", files, new Map(), [{ op: "createVm" }, { op: "run" }, { op: "saveValues" }]);
+    expect(resume.expected[2]).toMatchObject({ frames: [{ address: "main.sd:3:3" }, { links: [{ name: "a", frame: 0 }] }] });
+    writeCase(corpusRoot, resume);
+    packCorpus(corpusRoot, buildRoot);
+    replayCase(readCase(corpusRoot, resume), new BuiltProgram(join(buildRoot, "packing", "resume"), new Set(files.keys())));
+  });
+});
+
 describe("a corpus the pack step cannot read", () => {
   test("refuses it and leaves the previous build in place", () => {
     const corpusRoot = join(scratch, "unreadable");

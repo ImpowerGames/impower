@@ -25,4 +25,4 @@ theme open { color = red
 morph --[=[ note ]=] blink {}
 
 screen tail {
-  x = 1
+  text "1"
