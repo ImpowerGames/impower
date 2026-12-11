@@ -105,6 +105,28 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     ).toBe(strong);
   });
 
+  test("a picked option's speaker cue shows the echo as that speaker's line", async () => {
+    const harness = createHarness(
+      `${DEFINITIONS}\n\nscene start\n  choose\n    * ADA: Pick the *lock*\n  end\n  done\nend\n`,
+    );
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    harness.jumpToFlow("start");
+    expect(harness.nextBeat()?.choices).toHaveLength(1);
+    harness.game.story.ChooseChoiceIndex(0);
+    await new Promise((resolve) => setImmediate(resolve));
+    const echo = harness.nextBeat();
+    expect(echo?.speaker).toEqual({ name: "ADA", parenthetical: "", character: "ada" });
+    expect(text(echo, "character_name")).toBe("ADA");
+    expect(text(echo, "dialogue")).toBe("Pick the lock");
+    expect(
+      (echo?.text?.["dialogue"] ?? [])
+        .filter((event) => event.style?.["text-weight"] === "700")
+        .map((event) => event.text ?? "")
+        .join(""),
+    ).toBe("lock");
+  });
+
   test("a raw span's spaces right after a directive stay", async () => {
     const [beat] = await play("scene start\n  [[show illustration picture]]`   x` y\nend\n", 1);
     expect(text(beat, "action")).toBe("   x y");
