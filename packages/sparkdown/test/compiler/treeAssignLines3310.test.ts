@@ -104,6 +104,29 @@ describe("a tree body reads no `name = value` or `name = { … }` line (I-3310)"
     }
   });
 
+  test("an `=` after a closure attribute that ends on a later line reports the same error, and the block stays the element's", () => {
+    const blocks = [
+      `button @click={\n    go()\n  } = {\n    text "x"\n  }`,
+      `input #value={\n    x\n  } = {\n    text "x"\n  }`,
+    ];
+    for (const element of blocks) {
+      const { program, errors } = compile(`store x = ""\nfunction go() end\nlayout hud {\n  ${element}\n}\n`);
+      expect(errors, element).toEqual([{ line: 5, endLine: 5, text: "=", message: TREE_LINE_FORM }]);
+      const tree = strip(program.sparkle?.layouts?.["hud"]) as any;
+      expect(tree.children, element).toHaveLength(1);
+      expect(tree.children[0].children.map((child: any) => child.tag), element).toEqual(["text"]);
+    }
+    const trailing = compile(`function go() end\nlayout hud {\n  button @click={\n    go()\n  } =\n  text "after"\n}\n`);
+    expect(trailing.errors).toEqual([{ line: 4, endLine: 4, text: "=", message: TREE_LINE_FORM }]);
+  });
+
+  test("a line with a name and `=` and no value reports the same error and leaves the block whole", () => {
+    const withLine = compile(`layout hud {\n  row {\n    a =\n    text "after"\n  }\n}\n`);
+    const without = compile(`layout hud {\n  row {\n    text "after"\n  }\n}\n`);
+    expect(withLine.errors).toEqual([{ line: 2, endLine: 2, text: "a =", message: TREE_LINE_FORM }]);
+    expect(strip(withLine.program.sparkle?.layouts?.["hud"])).toEqual(strip(without.program.sparkle?.layouts?.["hud"]));
+  });
+
   test("a value with commas or with a brace inside a string stays in its one line", () => {
     const values = [
       '"Inter", sans-serif',

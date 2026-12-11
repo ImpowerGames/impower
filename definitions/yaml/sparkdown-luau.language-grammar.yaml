@@ -2062,7 +2062,7 @@ repository:
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
       - { include: "#LuauSparkleElementBlock" }
-    end: (?<=[}])(?!{{WS}}*[{])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
+    end: (?<=[}])(?!{{WS}}*[={])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
 
   LuauSparkleElementContinuation:
     begin: ^(?={{SPARKLE_CONTINUATION_START}})({{WS}}*)
@@ -2079,7 +2079,7 @@ repository:
       - { include: "#LuauSparklePropParenAttribute" }
       - { include: "#LuauSparkleElementAssign" }
       - { include: "#LuauSparkleElementBlock" }
-    end: (?<=[}])(?!{{WS}}*[{])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
+    end: (?<=[}])(?!{{WS}}*[={])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
 
   LuauSparkleElementParts:
     match: ((?:{{SPARKLE_HEAD_TOKEN}})+)
@@ -2576,7 +2576,6 @@ repository:
       - { include: "#LuauSparkleBlockAssignText" }
       - { include: "#LuauSparkleBlockAssignMark" }
       - { include: "#LuauStructBlockSeparator" }
-      - { include: "#LuauStructBlockEntryComma" }
       - { include: "#Whitespace" }
       - { include: "#Newline" }
     end: ([}])|(?={{SPARKLE_BLOCK_BAIL}})

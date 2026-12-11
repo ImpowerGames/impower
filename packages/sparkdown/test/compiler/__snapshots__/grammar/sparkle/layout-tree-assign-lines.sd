@@ -22,6 +22,12 @@ layout hud {
   note = `x } y`
   label = [[a } b]]
   stage = { text 'a } b' }
+  button @click={
+    go()
+  } = {
+    text "x"
+  }
+  a =
   column #value = {x} #child_gap=16 @click={ go() } {
     text "Score"
   }
