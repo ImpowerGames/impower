@@ -12,8 +12,9 @@ const withAction = (n, action, reason = "r") => ({ ...quiet, tickets: quiet.tick
   assert.equal(ended.escalate, true);
   assert.match(ended.reasons[0], /#2 now plans collect-report \(was observe\): the writer ended its turn/);
   assert.equal(watchVerdict({ plan: { ...quiet, main: { action: "hold-merges" } }, baseline, now }).escalate, true, "a red main always wakes the coordinator");
+  assert.equal(watchVerdict({ plan: { ...quiet, sweep: { ...quiet.sweep, deadLaunches: [{ pr: 9 }] } }, baseline, now }).escalate, false, "a reviewer launch in the plan never wakes the coordinator");
   assert.equal(watchVerdict({ plan: { ...quiet, checkIn: { state: "expired" } }, baseline, now }).escalate, true);
-  console.log("ok: a quiet plan stays quiet; a changed action, a red main and a lapsed check-in escalate");
+  console.log("ok: a quiet plan stays quiet, whatever reviewer launches it carries; a changed action, a red main and a lapsed check-in escalate");
 }
 
 {

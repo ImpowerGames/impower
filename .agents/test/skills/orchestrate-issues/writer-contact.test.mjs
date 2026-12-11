@@ -581,9 +581,11 @@ try {
     const session = "local_9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a";
     const snap = snapshotOf([ticket(351, { prs: [{ number: 951, state: "OPEN", isDraft: true, branch: "fix/351-thing", head: "h", rounds: 4 }] })]);
     f.change((r) => run.adopt(r, { plan: write("refused-plan.json", planOf(f, snap)), ticket: 351, handleKind: "session", handle: session, route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree: path.join(f.dir, "wt-351") }));
+    f.change((r) => run.recordCheckIn(r, { none: "watch", file: f.file, defaults, env: {} }));
     const p = planOf(f, snap, { observations: { sessions: { [session]: { state: "idle" } } } });
     assert.deepEqual(Object.keys(p.sweep).sort(), ["notRead", "read"], "the sweep lists transcripts only");
-    assert.deepEqual(watchVerdict({ plan: p, baseline: watchFingerprint(p), now: new Date() }).reasons.filter((r) => /launch/.test(r)), [], "the watch never escalates on a reviewer launch");
+    const verdict = watchVerdict({ plan: p, baseline: watchFingerprint(p), now: new Date() });
+    assert.equal(verdict.escalate, false, `the watch stays quiet beside a refused reviewer launch: ${verdict.reasons.join("; ")}`);
   });
 
   scenario("the check-in job is scheduled at 30 minutes, recorded with the command that recreates it, and expires after seven days", () => {

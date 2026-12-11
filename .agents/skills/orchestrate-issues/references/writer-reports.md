@@ -15,7 +15,7 @@ Run it at every periodic check-in, on the first wake after the coordinator itsel
 7. Dispatch the dependency-eligible tickets the plan admits, and act on its `checkIn` entry; after the coordinator's own restart or resume it reports `rearm`, and the coordinator re-arms the job as its next step names.
 8. Record the outcome with `checked-in --outcome "<what was done>"`, or `--outcome "no change"` when nothing needed action.
 
-The checkpoint's journal reader and the launcher's plan lookup share the review-job scan boundary. They skip `reviewer-*` workspaces, `codex-home-*` and `gh-config-*` tool homes, Git checkouts (directories containing `.git`), `node_modules` and package caches (`npm-cache`, `.npm`, `_cacache`). Entries that disappear during directory listing or file stat are treated as absent, so a reviewer can remove its probe checkout while the coordinator plans.
+The checkpoint's journal reader and the launcher's plan lookup share the review-job scan boundary. They skip `reviewer-*` workspaces, `codex-home-*` and `gh-config-*` tool homes, Git checkouts (directories containing `.git`), `node_modules` and package caches (`npm-cache`, `.npm`, `_cacache`). Entries that disappear during directory listing or file stat are treated as absent, so a reviewer can remove its probe checkout while the checkpoint or the launcher reads the job directory.
 
 Keep plans and journals in a separate launch-state directory, such as `pr-<P>/round-<R>/launch-<reviewer-id>-<attempt>`, under the review-job root. The launcher refuses state inside the excluded directories because the checkpoint and the merge gate cannot discover it there. Keep reviewer checkouts and their temporary probes inside the reviewer's workspace; their size then adds no scan work.
 
