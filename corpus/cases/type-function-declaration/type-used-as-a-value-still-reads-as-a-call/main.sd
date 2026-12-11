@@ -1,0 +1,10 @@
+
+
+scene start
+  & harness_record(type(1))
+  done
+end
+
+function harness_record(...)
+  return "number"
+end

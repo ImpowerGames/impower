@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local c = true
+host_record(if if c then false else (true)then "A" else "B")
+host_record(if if c then false else "x"then "A" else "B")
+host_record(if if c then false else {}then "A" else "B")
+end
+
+function host_record(...)
+  return "B"
+end

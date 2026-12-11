@@ -1,0 +1,13 @@
+store x = 0
+function set(v)
+  x = v
+end
+function f()
+  x = if true
+    then 1
+return 6
+  return x
+end
+scene start
+  Value {f()}.
+end

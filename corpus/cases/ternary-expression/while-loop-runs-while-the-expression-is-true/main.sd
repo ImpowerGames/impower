@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 0
+while if n < 3 then true else false do
+  n += 1
+end
+host_record(n)
+end
+
+function host_record(...)
+  return 3
+end

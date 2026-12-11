@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local x
+host_record(x == nil)
+end
+
+function host_record(...)
+  return true
+end

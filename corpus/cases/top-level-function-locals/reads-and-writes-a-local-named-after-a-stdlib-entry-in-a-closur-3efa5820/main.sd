@@ -1,0 +1,8 @@
+scene start
+  local count = 0
+  local function g()
+    local inc = function() count = count + 1 return count end
+    return inc()
+  end
+  Got {g()} {count}.
+end

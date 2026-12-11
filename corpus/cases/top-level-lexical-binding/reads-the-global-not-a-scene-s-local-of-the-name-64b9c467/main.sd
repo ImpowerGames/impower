@@ -1,0 +1,9 @@
+define thing with
+  function get()
+    return a
+  end
+end
+scene start
+  local a = 1
+  Got {tostring(thing.get())}.
+end

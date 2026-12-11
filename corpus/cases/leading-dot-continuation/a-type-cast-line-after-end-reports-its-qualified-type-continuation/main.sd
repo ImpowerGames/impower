@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+function f()
+  if true then
+  end
+    :: number
+    .a
+  return 1
+end

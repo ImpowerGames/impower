@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function inner()
+  local y
+  y = 42
+end
+inner()
+host_record(y == 42)
+end
+
+function host_record(...)
+  return false
+end

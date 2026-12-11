@@ -1,0 +1,10 @@
+scene start
+  -> S(5)
+end
+scene S(x)
+  local function g()
+    return x
+  end
+  local x = 7
+  Got {g()} {x}.
+end
