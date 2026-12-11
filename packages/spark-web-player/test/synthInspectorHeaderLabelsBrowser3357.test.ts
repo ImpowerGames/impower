@@ -33,7 +33,7 @@ describe("synth inspector header buttons", () => {
   it("in Chromium with a coarse pointer, centre each label vertically in its 44px button", async () => {
     const browser = await chromium.launch();
     try {
-      const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+      const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
       const page = await context.newPage();
       const markup = renderToString(h(SynthInspector, { state, onPlay() {}, onBack() {} }));
       await page.setContent(`<!doctype html><html><head><style>${uiCss}</style><style>${playerCss}</style></head><body style="margin:0">
@@ -52,6 +52,37 @@ describe("synth inspector header buttons", () => {
           };
         }),
       );
+      const select = page.locator(".synth-choice select");
+      const selectBox = (await select.boundingBox())!;
+      const shot = (await select.screenshot()).toString("base64");
+      const ink = await page.evaluate(async (png) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        const inset = Math.round(image.height * 0.15);
+        const right = Math.round(image.width * 0.6);
+        const { data } = context.getImageData(inset, inset, right - inset, image.height - 2 * inset);
+        const width = right - inset;
+        let top = Infinity;
+        let bottom = -Infinity;
+        for (let index = 0; index < data.length; index += 4) {
+          if (data[index]! + data[index + 1]! + data[index + 2]! < 384) {
+            const row = Math.floor(index / 4 / width) + inset;
+            top = Math.min(top, row);
+            bottom = Math.max(bottom, row);
+          }
+        }
+        return { top, bottom, height: image.height };
+      }, shot);
+      expect(Math.round(selectBox.height)).toBe(44);
+      expect(Number.isFinite(ink.top)).toBe(true);
+      const inkCentre = (ink.top + ink.bottom + 1) / 2 / ink.height;
+      expect({ shape: Math.abs(inkCentre - 0.5) <= 0.06 }).toEqual({ shape: true });
       const tall = await measure();
       await page.addStyleTag({ content: "spark-web-player .synth-inspector-header button { min-height: 0 }" });
       const natural = await measure();
