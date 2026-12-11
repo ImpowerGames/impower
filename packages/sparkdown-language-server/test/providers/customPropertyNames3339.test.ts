@@ -73,6 +73,20 @@ describe("custom property and theme names complete (I-3339)", () => {
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
 
+  it.each([
+    ["after the brace of a one-line rule", `style panel {\n  @hovered { __| }\n}\n`],
+    ["after a semicolon", `style panel {\n  opacity = 1; __|\n}\n`],
+  ])("at the start of a style key %s", (_, source) => {
+    expect(labels(source)).toEqual(expect.arrayContaining(EXPECTED));
+  });
+
+  it("matches a name typed with hyphens and replaces it with the underscore spelling", () => {
+    const source = `style panel {\n  background_color = var(__theme-color-sky-4|)\n}\n`;
+    const item = completeAt(source, program).find((candidate) => candidate.label === "__theme_color_sky_40");
+    expect(item).toBeDefined();
+    expect(accept(source, item!).text).toBe(`style panel {\n  background_color = var(__theme_color_sky_40)\n}\n`);
+  });
+
   it("keeps a theme entry's underscores as the author wrote them", () => {
     expect(labels(`style panel {\n  __|\n}\n`)).toContain("__theme_ease_in_out_sine");
   });
@@ -120,6 +134,18 @@ describe("custom property and theme names hover (I-3339)", () => {
     expect(value).toContain("size");
     expect(value).toContain("`gutter`");
     expect(value).toContain("8px");
+  });
+
+  it("reads a name written with hyphens inside var( as the runtime does", async () => {
+    const text = `style panel {\n  border_color = var(__theme-color-sky-40)\n}\n`;
+    const value = await hoverAt(text, "__theme-color-sky-40", 12);
+    expect(value).toContain("`sky_40`");
+    expect(value).toContain("rgb(3,105,161)");
+  });
+
+  it("gives no hover for a name var( cannot read", async () => {
+    const text = `style panel {\n  border_color = var(__theme.color.sky_40)\n}\n`;
+    expect(await hoverAt(text, "__theme.color", 3)).not.toContain("`__theme`");
   });
 
   it("names a project custom property read inside an inline prop value", async () => {

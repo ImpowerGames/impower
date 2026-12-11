@@ -22,15 +22,15 @@ const PREFIX = "__";
 
 const AUTHORED_NAME = /^[\p{L}\p{N}_]+$/u;
 
-const NAME_CHARS = /^[\p{L}\p{N}_]*/u;
+const NAME_CHARS = /^[\p{L}\p{N}_-]*/u;
 
-const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_]*)$/u;
+const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_-]*)$/u;
 
-const KEY_BEFORE = /^\s*(_[\p{L}\p{N}_]*)$/u;
+const KEY_BEFORE = /(?:^|[{;])\s*(_[\p{L}\p{N}_-]*)$/u;
 
-const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_]*)?$/u;
+const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_-]*)?$/u;
 
-const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_]*)/gu;
+const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_-]*)(?=\s*(?:[,)]|$))/gu;
 
 const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
@@ -46,14 +46,14 @@ const ENGINE_THEME_KINDS: { kind: string; contexts: string[]; value: (entry: any
   { kind: "animation", contexts: ["animation"], value: () => undefined },
 ];
 
-export interface ThemeEntry {
+interface ThemeEntry {
   kind: string;
   name: string;
   value?: string;
   theme?: string;
 }
 
-export interface CustomPropertyNames {
+interface CustomPropertyNames {
   theme: Map<string, ThemeEntry>;
   project: Map<string, Set<string>>;
 }
@@ -88,7 +88,8 @@ const addThemeStructEntries = (
   }
 };
 
-const addDeclared = (project: Map<string, Set<string>>, name: string, where: string) => {
+const addDeclared = (project: Map<string, Set<string>>, written: string, where: string) => {
+  const name = authored(written);
   if (!name.startsWith(PREFIX) || name.length <= PREFIX.length || !AUTHORED_NAME.test(name)) {
     return;
   }
@@ -128,7 +129,7 @@ const addElementProps = (project: Map<string, Set<string>>, node: unknown, where
   }
 };
 
-export const getCustomPropertyNames = (program: SparkProgram | undefined): CustomPropertyNames => {
+const getCustomPropertyNames = (program: SparkProgram | undefined): CustomPropertyNames => {
   const theme = new Map<string, ThemeEntry>();
   const project = new Map<string, Set<string>>();
   const context = program?.context as Record<string, Record<string, any>> | undefined;
@@ -227,13 +228,14 @@ export const getCustomPropertyCompletions = (
     sortText,
   });
   const items: CompletionItem[] = [];
+  const typed = authored(typing.typed);
   for (const [label, places] of [...project].sort(([a], [b]) => a.localeCompare(b))) {
-    if (label.startsWith(typing.typed)) {
+    if (label.startsWith(typed)) {
       items.push(item(label, "custom property", projectDocumentation(label, places), `0${label}`));
     }
   }
   for (const [label, entry] of [...theme].sort(([a], [b]) => a.localeCompare(b))) {
-    if (label.startsWith(typing.typed)) {
+    if (label.startsWith(typed)) {
       items.push(item(label, `theme ${entry.kind}`, themeDocumentation(label, entry), `1${label}`));
     }
   }
@@ -268,7 +270,7 @@ export const getCustomPropertyHover = (
   if (!span) {
     return null;
   }
-  const label = document.read(span.from, span.to);
+  const label = authored(document.read(span.from, span.to));
   if (label.length <= PREFIX.length) {
     return null;
   }
