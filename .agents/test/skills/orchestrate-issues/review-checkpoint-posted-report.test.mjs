@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import * as rc from "../../../skills/orchestrate-issues/review-checkpoint.mjs";
+
+const head = "a".repeat(40);
+const later = "b".repeat(40);
+const token = (id) => `handoff-report-${id}`;
+const at = (n) => `2026-12-08T10:${String(n).padStart(2, "0")}:00.000Z`;
+const plan = (reviewerId) => ({ journal: `${reviewerId}.jsonl`, steps: { [reviewerId]: { role: "review", round: 1, reviewers: ["ax", "undirected"], reviewerId } } });
+const launch = (reviewerId, start, reviewedHead = head) => [
+  { time: at(start), event: "coordinator", pid: 1 },
+  { time: at(start), event: "launching", index: 0, step: reviewerId, role: "review", round: 1, reviewerId, attempt: 1, plannedReviewers: ["ax", "undirected"], reportToken: token(reviewerId), reportNotBefore: at(start) },
+  { time: at(start + 1), event: "running", index: 0, head: reviewedHead },
+  { time: at(start + 3), event: "exited", index: 0, code: 0, signal: null },
+];
+const completedJournal = { file: "undirected.jsonl", plan: plan("undirected"), rows: [...launch("undirected", 0),
+  { time: at(4), event: "completed", index: 0, reviewerId: "undirected", attempt: 1, head, commentIds: [101], completedRound: 1, reviewedHead: head, plannedRoundReviewers: ["ax", "undirected"], pendingReviewers: ["ax"], completedRoundReviewers: { undirected: 1 }, completedRoundReviews: 1 },
+  { time: at(5), event: "finished" }] };
+const blockedJournal = { file: "ax.jsonl", plan: plan("ax"), rows: [...launch("ax", 10),
+  { time: at(14), event: "blocked", reason: "git rev-parse HEAD failed: .git/packed-refs: Permission denied" }] };
+
+const report = (id, reviewerId, time, { reviewedHead = head, ending = token(reviewerId) } = {}) => ({ id, created_at: time, updated_at: time, body: `### Adversarial review - ${reviewerId}\n\nReviewed head ${reviewedHead}.\n\n${ending}` });
+const adjudication = (id, of, time) => ({ id, created_at: time, updated_at: time, body: `### Adjudication of review ${of}\n\nNo findings.` });
+const evidence = (journals, comments) => rc.checkpointEvidence({ pr: 500, state: rc.roundState(journals), pull: { state: "OPEN", head, branch: "fix/42-thing", checks: [] }, comments, git: { range: () => ({ ancestor: true, commits: [] }) }, trusted: [], firstRound: 1, ci: false });
+
+const state = rc.roundState([completedJournal, blockedJournal]);
+assert.deepEqual(state.blockers, [], "a reviewer whose journal has no completed row holds no round open");
+assert.deepEqual(state.reports.map((r) => r.comment), [101], "the journals alone know only the completed reviewer's report");
+
+const thread = [report(101, "undirected", at(3)), adjudication(102, 101, at(6)), report(201, "ax", at(12))];
+const unadjudicated = evidence([completedJournal, blockedJournal], thread);
+assert.deepEqual(unadjudicated.reports.map((r) => [r.comment, r.reviewerId]), [[101, "undirected"], [201, "ax"]], "the report the blocked reviewer posted on the thread counts");
+assert.deepEqual(unadjudicated.blockers, ["report 201 (round 1, ax) has no adjudication comment naming it"], "the posted report needs its adjudication like any other");
+const adjudicated = evidence([completedJournal, blockedJournal], [...thread, adjudication(202, 201, at(20))]);
+assert.deepEqual(adjudicated.blockers, [], adjudicated.blockers.join("; "));
+assert.deepEqual([adjudicated.completedRound, adjudicated.reviewedHead], [1, head]);
+console.log("PASS: a reviewer that posted its report and exited without a completed row is judged by its posted report and adjudication");
+
+const alone = evidence([blockedJournal], [report(201, "ax", at(12)), adjudication(202, 201, at(20))]);
+assert.deepEqual([alone.completedRound, alone.reviewedHead, alone.blockers], [1, head, []], "a round whose only reviewer has no completed row is reviewed through its posted report");
+const none = evidence([blockedJournal], []);
+assert.equal(none.completedRound, 0);
+assert.ok(none.blockers.some((b) => /no review round is complete here/.test(b)), "with no posted report the PR still has no review");
+console.log("PASS: a round reviewed only through a posted report reaches the merge gate's review floor");
+
+const strangers = [
+  report(301, "ax", at(9)),
+  report(302, "ax", at(12), { ending: token("undirected") }),
+  report(303, "ax", at(12), { reviewedHead: later }),
+];
+assert.deepEqual(evidence([blockedJournal], strangers).reports, [], "a comment from before the launch, with another launch's token or naming another head is not this reviewer's report");
+console.log("PASS: only a comment carrying the launch's report token and reviewed head, posted after the launch, counts as its report");
