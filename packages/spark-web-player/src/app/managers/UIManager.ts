@@ -3,7 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
 import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
-import LayoutMotion, { namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
+import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
@@ -1898,14 +1898,21 @@ export default class UIManager extends Manager {
       this._layoutMotion.settle();
       return undefined;
     }
+    let written: string[] | undefined;
+    const writtenOps = () => (written ??= ops.map((op) => JSON.stringify((op as { params?: unknown }).params ?? null)));
     let names: boolean | undefined;
-    const incoming = () =>
-      (names ??= ops.some((op) =>
-        namesLayoutTransition(JSON.stringify((op as { params?: unknown }).params ?? null)),
-      ));
+    const incoming = () => (names ??= writtenOps().some((text) => namesLayoutTransition(text)));
+    let styles: boolean | undefined;
+    const styling = () => {
+      if (styles === undefined) {
+        const classes = layoutRuleClasses(overlay);
+        styles = incoming() || writtenOps().some((text) => classes.some((name) => text.includes(name)));
+      }
+      return styles;
+    };
     return this._layoutMotion.measure(
       overlay,
-      incoming,
+      styling,
       (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null,
       this.layoutChangesOf(params, ops, incoming),
     );

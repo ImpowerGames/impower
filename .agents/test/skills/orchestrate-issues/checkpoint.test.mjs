@@ -75,7 +75,7 @@ try {
     const worktree = path.join(tmp, `src-wt-${number}`), branch = `feat/${number}-${slug}`;
     git(src, "worktree", "add", "-q", "-b", branch, worktree, "main");
     const found = { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === number ? { ...t, worktrees: [{ path: worktree, branch, head: "x" }] } : t)) };
-    const planFile = write(`plan-${number}-${Date.now()}.json`, run.planDispatch({ record: run.readRecord(file), snapshot: found, preflights: [], freeBytes: 100 * GB, defaults, host: SRC, census: () => [] }));
+    const planFile = write(`plan-${number}-${Date.now()}.json`, run.planDispatch({ record: run.readRecord(file), snapshot: found, preflights: [], freeBytes: 100 * GB, defaults, host: SRC }));
     mutate(file, coordinator, (r) => run.adopt(r, { plan: planFile, ticket: number, handleKind: "session", handle: `local_w${number}`, route: "claude-desktop", model: "claude-opus-5-5", effort: "medium", worktree, branch, host: SRC }));
     return worktree;
   };
@@ -860,7 +860,7 @@ try {
   assert.equal(cp.fetchState(dst, "origin", "acme/widgets", 750).checkpoint.run.runId, runId750, "the retry is the same takeover, not a second one");
 
   const snap800b = { ...snap800, tickets: [ticket(802, { parent: 800 }), ticket(803, { parent: 800 })] };
-  const cliPlan = () => write(`plan-800-${rev(rec800)}.json`, run.planDispatch({ record: run.readRecord(rec800), snapshot: snap800b, preflights: [available("claude-cli", [802, 803])], freeBytes: 100 * GB, defaults, census: () => [] }));
+  const cliPlan = () => write(`plan-800-${rev(rec800)}.json`, run.planDispatch({ record: run.readRecord(rec800), snapshot: snap800b, preflights: [available("claude-cli", [802, 803])], freeBytes: 100 * GB, defaults }));
   const cli = (...args) => run.main([args[0], "--record", rec800, "--coordinator", "local_cli", "--expect-revision", String(rev(rec800)), ...args.slice(1)], { defaults, github, runners });
   let seenAtOpen = null;
   const runners = { open: () => { seenAtOpen = cp.fetchState(dst, "origin", "acme/widgets", 800).checkpoint.tickets[802].owner.opened.steps.at(-1); return { requested: true, pid: 1 }; } };
@@ -905,7 +905,7 @@ try {
   assert.equal(cp.fetchState(dst, "origin", "acme/widgets", 800).checkpoint.operations.at(-1).pr, 882, "the newer intent stays on the state branch");
 
   cp.prepareHandoff(rec800, { coordinator: "local_cli", expectRevision: rev(rec800), step: "stop", github });
-  const stopped = Object.fromEntries(run.planDispatch({ record: run.readRecord(rec800), snapshot: { ...snap800, tickets: [...snap800b.tickets, ticket(806, { parent: 800 })] }, preflights: [available("claude-cli", [806])], freeBytes: 100 * GB, defaults, census: () => [] }).tickets.map((t) => [t.number, t.action]));
+  const stopped = Object.fromEntries(run.planDispatch({ record: run.readRecord(rec800), snapshot: { ...snap800, tickets: [...snap800b.tickets, ticket(806, { parent: 800 })] }, preflights: [available("claude-cli", [806])], freeBytes: 100 * GB, defaults }).tickets.map((t) => [t.number, t.action]));
   assert.equal(stopped[806], "wait-handoff", "new work waits for the next coordinator");
   assert.throws(() => run.openWriter(rec800, { coordinator: "local_cli", expectRevision: rev(rec800), ticket: 803, executable: process.execPath, runner: () => ({ requested: true, pid: 1 }) }), /planned handoff stopped new work/);
   assert.throws(() => run.deliver(structuredClone(run.readRecord(rec800)), { ticket: 802, retry: true }), /planned handoff stopped new starts/);

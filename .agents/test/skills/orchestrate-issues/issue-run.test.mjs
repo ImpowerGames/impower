@@ -41,7 +41,7 @@ function writerAccountingChecks() {
   const owner = (id, extra = {}) => ({ route: "codex-app", model: "gpt-6.2-sol", effort: "medium", handle: { kind: "session", id, host: os.hostname() }, since: record.coordinator.since, ...extra });
   const held = (writer) => ({ owner: writer, pending: null, history: [], results: [] });
   const observations = { sessions: { [ids.shared]: { state: "running" }, [ids.other]: { state: "running" } } };
-  const plan = (tickets, more = {}) => run.planDispatch({ record: { ...record, tickets }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, tickets: [ticket(101), ticket(102), ticket(103)] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [101, 102, 103].map((number) => ({ ticket: number, effort: "medium", verdict: "available" })) }], freeBytes: 100 * GB, defaults, census: () => [], observations, ...more });
+  const plan = (tickets, more = {}) => run.planDispatch({ record: { ...record, tickets }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, tickets: [ticket(101), ticket(102), ticket(103)] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [101, 102, 103].map((number) => ({ ticket: number, effort: "medium", verdict: "available" })) }], freeBytes: 100 * GB, defaults, observations, ...more });
   {
     const assigned = { ...record, ticketWriters: { 101: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" } } };
     const opus = { route: "claude-cli", model: record.writer.model, verdicts: [101, 102, 103].map((number) => ({ ticket: number, effort: "medium", verdict: "available" })) };
@@ -58,7 +58,7 @@ function writerAccountingChecks() {
   {
     const redSha = "9842ba8b7".padEnd(40, "0");
     const red = { verdict: "red", head: redSha, run: 41810405236, conclusion: "failure", url: "https://github.com/acme/widgets/actions/runs/41810405236", failedJobs: ["packages (impower-dev)", "test-suite"] };
-    const withMain = (mainCi, operations = []) => run.planDispatch({ record: { ...record, tickets: {}, operations }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi, tickets: [ticket(101)] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, census: () => [], observations });
+    const withMain = (mainCi, operations = []) => run.planDispatch({ record: { ...record, tickets: {}, operations }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi, tickets: [ticket(101)] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, observations });
     const ownMerge = { id: "op-1", kind: "merge", ticket: 102, pr: 2411, state: "confirmed", mergeCommit: redSha, evidence: `PR #2411 reads back merged as ${redSha}` };
     const owned = withMain(red, [ownMerge]);
     assert.deepEqual([owned.main?.action, owned.main?.owned, owned.main?.run, owned.main?.failedJobs], ["repair-main", true, 41810405236, ["packages (impower-dev)", "test-suite"]], "a red main on the run's own merge is the run's action");
@@ -67,7 +67,7 @@ function writerAccountingChecks() {
     assert.match(owned.remaining[0], /no open PR in this run passes every failing job yet$/);
     const suiteCheck = (number, name, state, event = "pull_request") => ({ name, workflow: "Test Suite", state, event, runHead: `h${number}`, runPath: ".github/workflows/test-suite.yml", runPrs: event === "pull_request" ? [number] : [] });
     const repairPr = (number, impowerDev, event = "pull_request") => ({ number, state: "OPEN", isDraft: false, branch: `fix/101-repair-${number}`, head: `h${number}`, checks: [suiteCheck(number, "packages (impower-dev)", impowerDev, event), suiteCheck(number, "test-suite", "SUCCESS", event)] });
-    const withRepair = run.planDispatch({ record: { ...record, tickets: {}, operations: [ownMerge] }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi: red, tickets: [{ ...ticket(101), prs: [repairPr(2417, "SUCCESS"), repairPr(2418, "SKIPPED")] }] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, census: () => [], observations });
+    const withRepair = run.planDispatch({ record: { ...record, tickets: {}, operations: [ownMerge] }, snapshot: { repository: record.repository, issue: { number: 100, state: "open" }, mainCi: red, tickets: [{ ...ticket(101), prs: [repairPr(2417, "SUCCESS"), repairPr(2418, "SKIPPED")] }] }, preflights: [{ route: "claude-cli", model: record.writer.model, verdicts: [{ ticket: 101, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults, observations });
     assert.deepEqual(withRepair.main.fix, [{ ticket: 101, pr: 2417, head: "h2417" }], "the plan names the open PR whose checks pass every failing job, and not one that skipped a job");
     assert.match(withRepair.remaining[0], /to confirm with the gate: #2417 for #101$/);
     assert.deepEqual(run.repairCandidates({ tickets: [{ number: 101, prs: [repairPr(2419, "SUCCESS", "workflow_dispatch"), { ...repairPr(2420, "SUCCESS"), checks: [{ name: "packages (impower-dev)", state: "SUCCESS" }, { name: "test-suite", state: "SUCCESS" }] }] }] }, ["packages (impower-dev)", "test-suite"]), [], "a dispatched run or same-name statuses, which the merge gate does not count, nominate no repair");
@@ -330,7 +330,7 @@ const timer = setInterval(() => { if (fs.existsSync(${JSON.stringify(stop)}) || 
     const file = path.join(tmp, "continuation-run.json");
     const current = run.initRecord({ record: file, checkout, repository: "acme/widgets", issue: 110, coordinator: ids.parent, harness: "codex", coordinatorModel: "gpt-6.2-sol", coordinatorEffort: "medium", coordinatorMode: "bypassPermissions", slug: "writer-continuation", invocation: "Use orchestrate-issues for #110." }, { defaults, freeBytes: 100 * GB, totalMemory: 16 * GB }).record;
     const snapshot = { repository: current.repository, issue: { number: 110, state: "open" }, tickets: [{ ...ticket(111), parent: 110, prs: [{ number: 500, state: "OPEN", isDraft: true, branch: "fix/111-existing", head: "fixture-head", rounds: 1 }] }] };
-    const savedPlan = write("continuation-plan.json", run.planDispatch({ record: current, snapshot, preflights: [{ route: "codex-app", model: current.writer.model, verdicts: [{ ticket: 111, effort: "medium", verdict: "available" }] }], defaults, freeBytes: 100 * GB, census: () => [] }));
+    const savedPlan = write("continuation-plan.json", run.planDispatch({ record: current, snapshot, preflights: [{ route: "codex-app", model: current.writer.model, verdicts: [{ ticket: 111, effort: "medium", verdict: "available" }] }], defaults, freeBytes: 100 * GB }));
     const update = run.updateRecord(file, { coordinator: ids.parent, expectRevision: current.revision }, (r) => run.claim(r, { plan: savedPlan, ticket: 111, operation: "continue", worktree: path.join(tmp, "continuation-tree"), branch: "fix/111-existing", artifactParent: tmp, evidence: "the previous writer's session was observed archived" }));
     const pendingStart = update.record.tickets[111].pending;
     assert.equal(pendingStart.operation, "dispatch");
@@ -540,7 +540,7 @@ try {
   const available = (route, model, numbers, extra = {}) => ({ route, model, verdicts: numbers.map((n) => ({ ticket: n, effort: n === 103 ? "high" : "medium", verdict: "available", ...extra })) });
   const all = [101, 103, 108, 109];
   const settled105 = (rec) => ({ ...rec, tickets: { 105: { owner: null, pending: null, history: [{ released: "fixture: the ready PR's writer ended" }], results: [] }, ...rec.tickets } });
-  const plan = (r, more = {}) => run.planDispatch({ record: settled105(run.readRecord(record)), snapshot, preflights: [available("claude-cli", "claude-opus-5-5", all)], freeBytes: 100 * GB, defaults, census: () => [], ...more, ...r });
+  const plan = (r, more = {}) => run.planDispatch({ record: settled105(run.readRecord(record)), snapshot, preflights: [available("claude-cli", "claude-opus-5-5", all)], freeBytes: 100 * GB, defaults, ...more, ...r });
   const actions = (p) => Object.fromEntries(p.tickets.map((t) => [t.number, t.action]));
   const p1 = plan();
   {
@@ -649,7 +649,7 @@ try {
     const after = structuredClone(before);
     run.asked(after, { plan: planFile, ticket: 107, maintainerRequest: facts() });
     assert.deepEqual(after.tickets[107].waits.map((w) => [w.key, w.action, w.request.number]), [[JSON.parse(fs.readFileSync(planFile, "utf8")).tickets.find((t) => t.number === 107).maintainerRequest.key, "decision-needed", 9201]], "asked records the request against the entry's key");
-    const named = run.planDispatch({ record: settled105(after), snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 107 ? { ...t, effort: "Huge", blockers: [{ number: 9201, state: "open", delivered: false, request: true }] } : t)) }, preflights: [available("claude-cli", "claude-opus-5-5", all)], freeBytes: 100 * GB, defaults, census: () => [] }).tickets.find((t) => t.number === 107);
+    const named = run.planDispatch({ record: settled105(after), snapshot: { ...snapshot, tickets: snapshot.tickets.map((t) => (t.number === 107 ? { ...t, effort: "Huge", blockers: [{ number: 9201, state: "open", delivered: false, request: true }] } : t)) }, preflights: [available("claude-cli", "claude-opus-5-5", all)], freeBytes: 100 * GB, defaults }).tickets.find((t) => t.number === 107);
     assert.deepEqual(named.maintainerRequest, { filed: { number: 9201, state: "open" }, key: JSON.parse(fs.readFileSync(planFile, "utf8")).tickets.find((t) => t.number === 107).maintainerRequest.key }, "the next plan names the recorded request");
     const namedPlan = write("asked-plan-2.json", { ...JSON.parse(fs.readFileSync(planFile, "utf8")), tickets: [named] });
     assert.throws(() => run.asked(structuredClone(after), { plan: namedPlan, ticket: 107, maintainerRequest: facts({ number: 9202 }) }), /The plan does not ask for a maintainer request for #107: it already waits on #9201/);
@@ -750,7 +750,7 @@ try {
   rev = mutate(rev, (r) => run.result(r, { ticket: 101, report: write("report.json", { model: "claude-opus-5-5", effort: "medium", permissionMode: "bypassPermissions", pr: 601, reviewedHead: "f1", rounds: { "gpt-6.2-sol": 1 }, findings: "None", verification: "check", ci: { "hook-tests": "pass" }, filed: "None", next: "await review" }) }));
 
   fs.writeFileSync(stop101, "");
-  waitFor(() => !processIdentity(owner101.handle.pid) || processIdentity(owner101.handle.pid).start !== owner101.handle.start, "the stand-in writer to exit");
+  waitFor(() => processIdentity(owner101.handle.pid)?.start !== owner101.handle.start, "the stand-in writer to exit");
   assert.equal(actions(plan({ preflights: cliPreflights }))[101], "release");
   rev = mutate(rev, (r) => run.release(r, { ticket: 101, observations: {}, evidence: "stand-in finished" }));
   assert.equal(actions(plan({ preflights: cliPreflights }))[101], "dispatch");
@@ -1027,7 +1027,7 @@ try {
     assert.deepEqual([snap.issue.number, snap.issue.type, snap.issue.criteria.map((c) => c.text)], [200, "Task", ["Widgets work."]], "the snapshot carries the parent's type and criteria");
     const taskRecord = path.join(artifacts, "run-200.json");
     assert.equal(run.initRecord({ record: taskRecord, checkout, repository: "acme/widgets", issue: 200, coordinator: "local_a", harness: "claude", coordinatorModel: "claude-opus-5-5", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", slug: "coordinator-contact", invocation: "Use orchestrate-issues for #200.", concurrency: 4 }, { defaults, freeBytes: 40 * GB, totalMemory: 64 * GB }).action, "init");
-    const taskPlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-5", [211, 212])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const taskPlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-5", [211, 212])], freeBytes: 100 * GB, defaults });
     const roundCases = [
       [2111, ["Review round state: PR ImpowerGames/impower#2111, round 2 of the default cap of 3."], 2],
       [2111, ["Review round state: PR ImpowerGames/impower#2111, round 3, the last of the default cap of 3."], 3],
@@ -1052,7 +1052,7 @@ try {
         pulls: (ticket) => client.pulls(ticket).map((pr) => pr.number === 401 ? { ...pr, number } : pr),
         comments: (pr) => pr === number ? bodies.map((body) => ({ body })) : client.comments(pr),
       });
-      const roundPlan = run.planDispatch({ record: roundRecord, snapshot: roundSnapshot, preflights: [], freeBytes: 100 * GB, defaults, census: () => [] });
+      const roundPlan = run.planDispatch({ record: roundRecord, snapshot: roundSnapshot, preflights: [], freeBytes: 100 * GB, defaults });
       const entry = roundPlan.tickets.find((t) => t.number === 201);
       assert.equal(entry.action, "adopt-pr");
       return { bodies, actual: [roundSnapshot.tickets.find((t) => t.number === 201).prs[0].rounds, entry.rounds, entry.reason.includes(`continues the PR from round ${rounds}`)], expected: [rounds, rounds, true] };
@@ -1079,7 +1079,7 @@ try {
     assert.match(taskPlan.tickets.find((t) => t.number === 213).reason, /#212's PR delivers it \(a Bug under slice #212\)/);
     assert.deepEqual([actions(taskPlan)[220], actions(taskPlan)[225], actions(taskPlan)[223], actions(taskPlan)[224], actions(taskPlan)[226], actions(taskPlan)[227], actions(taskPlan)[228]], ["container", "container", "blocked-route", "decision-needed", "decision-needed", "adopt-pr", "delivered-by"], "umbrellas are containers, a ticket with only a dead PR is its own work, two closers need the maintainer, a merged deliverer with the ticket open is a decision, and a slice whose own PR claims its Bug keeps it");
     assert.deepEqual(taskPlan.tickets.find((t) => t.number === 227).delivers, [228]);
-    const conflicted = run.planDispatch({ record: { ...run.readRecord(taskRecord), tickets: { 224: { owner: null, pending: { operation: "dispatch", launchId: "L1", route: "claude-cli", host: os.hostname(), since: new Date().toISOString() }, history: [], results: [] } } }, snapshot: snap, preflights: [], freeBytes: 100 * GB, defaults, census: () => [] });
+    const conflicted = run.planDispatch({ record: { ...run.readRecord(taskRecord), tickets: { 224: { owner: null, pending: { operation: "dispatch", launchId: "L1", route: "claude-cli", host: os.hostname(), since: new Date().toISOString() }, history: [], results: [] } } }, snapshot: snap, preflights: [], freeBytes: 100 * GB, defaults });
     assert.deepEqual([actions(conflicted)[224], conflicted.concurrency.active], ["decision-needed", 4], "a pending start on a conflicted ticket is counted until settled");
     assert.match(conflicted.tickets.find((t) => t.number === 224).reason, /keeps a place until it is settled/);
     assert.match(taskPlan.tickets.find((t) => t.number === 224).reason, /#201 and #202 both claim it \(by an open or merged PR or a body closing reference\)/);
@@ -1088,13 +1088,13 @@ try {
     assert.deepEqual([212, 201, 202].map((n) => taskPlan.tickets.find((t) => t.number === n).delivers), [[213, 214], [215, 221], [217, 222, 226]]);
     assert.equal(taskPlan.concurrency.active, 3, "#227's draft PR reserves a place beside #201's PR and #202's worktree");
     assert.equal(taskPlan.tickets.find((t) => t.number === 211).delivers, undefined);
-    const held = run.planDispatch({ record: { ...run.readRecord(taskRecord), tickets: { 213: { owner: { route: "claude-desktop", handle: { kind: "session", id: "local_stray" }, since: new Date().toISOString() }, pending: null, history: [], results: [] } } }, snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-5", [212])], freeBytes: 100 * GB, defaults, census: () => [], observations: { sessions: { local_stray: { state: "running" } } } });
+    const held = run.planDispatch({ record: { ...run.readRecord(taskRecord), tickets: { 213: { owner: { route: "claude-desktop", handle: { kind: "session", id: "local_stray" }, since: new Date().toISOString() }, pending: null, history: [], results: [] } } }, snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-5", [212])], freeBytes: 100 * GB, defaults, observations: { sessions: { local_stray: { state: "running" } } } });
     assert.deepEqual([actions(held)[213], actions(held)[212], held.concurrency.active], ["decision-needed", "wait-dependency", 4], "a held writer on a delivered ticket is counted and holds its slice");
     assert.match(held.tickets.find((t) => t.number === 212).reason, /#213, which its PR delivers, holds a writer or work of its own; settle that before #212 is dispatched/);
     const treeSnap = { ...snap, tickets: snap.tickets.map((t) => (t.number === 213 ? { ...t, worktrees: [{ path: path.join(tmp, "wt-213-stray"), branch: "fix/213-work", head: "x" }] } : t)) };
-    const tree = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: treeSnap, preflights: [available("claude-cli", "claude-opus-5-5", [212])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const tree = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: treeSnap, preflights: [available("claude-cli", "claude-opus-5-5", [212])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([actions(tree)[213], actions(tree)[212], tree.concurrency.active], ["adopt-worktree", "wait-dependency", 4], "a worktree on a delivered ticket reserves a place and holds its slice");
-    const slicePlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-5", [212])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const slicePlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: snap, preflights: [available("claude-cli", "claude-opus-5-5", [212])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([actions(slicePlan)[211], actions(slicePlan)[212]], ["blocked-route", "dispatch"]);
     const taskPlanFile = write("plan-200.json", slicePlan);
     run.updateRecord(taskRecord, { expectRevision: 1, coordinator: "local_a" }, (r) => run.claim(r, { plan: taskPlanFile, ticket: 212, worktree: path.join(tmp, "wt-212"), branch: "fix/212-thing", artifactParent: artifacts }));
@@ -1116,7 +1116,7 @@ try {
     assert.deepEqual([m[322].deliveredBy, m[323].claimInvalid?.ticket, m[323].deliveredBy], [{ ticket: 321, via: "sub-issue", pr: null, merged: false }, 322, undefined], "a delivered ticket's claim delivers nothing");
     assert.deepEqual([m[333].container, m[334].deliveredBy, m[335].container, m[336].deliveredBy], [true, { ticket: 331, via: "body", pr: null, merged: false }, false, { ticket: 335, via: "sub-issue", pr: null, merged: false }], "a URL claim counts for the tickets repository and names nothing for another");
     assert.deepEqual(run.readIssueScope({ issue: 200, tickets: "acme/widgets" }, mini).slices, run.snapshotScope(miniSnap).slices, "the scope read agrees");
-    const miniPlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: miniSnap, preflights: [available("claude-cli", "claude-opus-5-5", [303])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const miniPlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: miniSnap, preflights: [available("claude-cli", "claude-opus-5-5", [303])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([301, 302, 303, 313, 323, 334].map((n) => actions(miniPlan)[n]), ["wait-dependency", "delivered-by", "dispatch", "decision-needed", "decision-needed", "delivered-by"]);
     assert.match(miniPlan.tickets.find((t) => t.number === 301).reason, /#302, which its PR delivers, waits for #303 \(open\)/);
     assert.deepEqual(miniPlan.tickets.find((t) => t.number === 301).waitingFor, [303]);
@@ -1135,16 +1135,16 @@ try {
     const k = Object.fromEntries(t2Snap.tickets.map((t) => [t.number, t]));
     assert.deepEqual([k[402].container, k[402].claimedContainer, k[403].deliveredBy, k[404].deliveredBy], [true, { ticket: 401, via: "body" }, undefined, undefined], "a claimed task delivers nothing and a commented-out claim names nothing");
     assert.deepEqual([k[407].deliveredBy, k[407].delivered, k[406].blockers[0].delivered], [{ ticket: 405, via: "pr", pr: 501, merged: false }, false, false], "only the deliverer's merge delivers the Bug and admits its dependents");
-    const t2Plan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: t2Snap, preflights: [available("claude-cli", "claude-opus-5-5", [403, 404, 406])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const t2Plan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: t2Snap, preflights: [available("claude-cli", "claude-opus-5-5", [403, 404, 406])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([402, 403, 404, 406, 407].map((n) => actions(t2Plan)[n]), ["decision-needed", "dispatch", "dispatch", "wait-dependency", "decision-needed"]);
     assert.match(t2Plan.tickets.find((t) => t.number === 402).reason, /#401's body claims it, but it has sub-issues of its own/);
     assert.equal(t2Plan.tickets.find((t) => t.number === 401).delivers, undefined, "no writer is handed a container's closing reference");
     const treeT2 = { ...t2Snap, tickets: t2Snap.tickets.map((t) => (t.number === 402 ? { ...t, worktrees: [{ path: path.join(tmp, "wt-402"), branch: "feat/402-work", head: "x" }] } : t)) };
-    const treeT2Plan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: treeT2, preflights: [available("claude-cli", "claude-opus-5-5", [403, 404, 406])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const treeT2Plan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: treeT2, preflights: [available("claude-cli", "claude-opus-5-5", [403, 404, 406])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([actions(treeT2Plan)[402], actions(treeT2Plan)[403], treeT2Plan.concurrency.active - t2Plan.concurrency.active], ["decision-needed", "wait-dependency", 1], "the claimed container's worktree reserves a place and holds #403");
     assert.match(treeT2Plan.tickets.find((t) => t.number === 402).reason, /existing work on it .*wt-402.* may still have a writer/);
     const closedSnap = { ...miniSnap, tickets: miniSnap.tickets.map((t) => (t.number === 302 ? { ...t, state: "closed", delivered: false } : t)) };
-    const closedPlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: closedSnap, preflights: [available("claude-cli", "claude-opus-5-5", [301, 303])], freeBytes: 100 * GB, defaults, census: () => [] });
+    const closedPlan = run.planDispatch({ record: run.readRecord(taskRecord), snapshot: closedSnap, preflights: [available("claude-cli", "claude-opus-5-5", [301, 303])], freeBytes: 100 * GB, defaults });
     assert.deepEqual([actions(closedPlan)[301], actions(closedPlan)[302]], ["wait-dependency", "decision-needed"], "a closed issue alone is not delivery");
   }
 
@@ -1315,7 +1315,7 @@ try {
       const split8Snap = run.takeSnapshot({ repository: "acme/widgets", issue: 6, tickets: INTERNAL }, { ...split8, fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: () => ({ state: "open", title: "Widgets", type: { name: "Task" }, body: "" }), subIssues: (n) => (n === 6 ? [{ number: 7, state: "open", title: "slice", type: { name: "Task" } }, { number: 8, state: "open", title: "bug the slice closes", type: { name: "Bug" } }] : []), blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }) });
       const eight = split8Snap.tickets.find((t) => t.number === 8);
       assert.deepEqual([eight.prs, eight.deliveredBy], [[], { ticket: 7, via: "pr", pr: 701, merged: false }], "the sibling's PR is absent from the Bug's own list and still delivers it");
-      const split8Plan = run.planDispatch({ record: run.readRecord(file), snapshot: split8Snap, preflights: [available("claude-cli", "claude-opus-5-5", [8])], freeBytes: 100 * GB, defaults, census: () => [] });
+      const split8Plan = run.planDispatch({ record: run.readRecord(file), snapshot: split8Snap, preflights: [available("claude-cli", "claude-opus-5-5", [8])], freeBytes: 100 * GB, defaults });
       assert.deepEqual([actions(split8Plan)[8], split8Plan.tickets.find((t) => t.number === 7).delivers], ["delivered-by", [8]], "the Bug is delivered by #7 whatever the record holds for #7");
       const { client: split9 } = ghCalls({ repository: "acme/widgets", ticketsRepository: INTERNAL }, replies(() => []));
       const bodyClient = { ...split9, fetchMain: () => "m1", worktrees: () => [], onMain: () => false, issue: () => ({ state: "open", title: "Widgets", type: { name: "Task" }, body: "" }), subIssues: (n) => ({ 6: [{ number: 7, state: "open", title: "slice", type: { name: "Task" }, body: `Closes ${INTERNAL}#9.` }, { number: 10, state: "open", title: "umbrella", type: { name: "Task" } }], 10: [{ number: 9, state: "open", title: "bug the slice's body claims", type: { name: "Bug" } }] })[n] ?? [], blockedBy: () => [], fields: () => ({ effort: "Medium", priority: null }) };
@@ -1333,7 +1333,7 @@ try {
       const staleSnap = run.takeSnapshot({ repository: "acme/widgets", issue: 6, tickets: INTERNAL }, staleClient);
       const of = (n) => staleSnap.tickets.find((t) => t.number === n);
       assert.deepEqual([of(1322).prs, of(900).deliveredBy?.ticket, of(900).deliveredBy?.pr, of(7).prs.map((p) => p.number)], [[], 1322, null, [1400]], "a PR that closes another internal ticket is not the one its old branch names; a draft with no references is found by its branch");
-      const stalePlan = run.planDispatch({ record: run.readRecord(file), snapshot: staleSnap, preflights: [available("claude-cli", "claude-opus-5-5", [1322, 900, 7])], freeBytes: 100 * GB, defaults, census: () => [] });
+      const stalePlan = run.planDispatch({ record: run.readRecord(file), snapshot: staleSnap, preflights: [available("claude-cli", "claude-opus-5-5", [1322, 900, 7])], freeBytes: 100 * GB, defaults });
       assert.equal(actions(stalePlan)[900], "delivered-by", "the slice's Bug is delivered by the slice");
       assert.deepEqual(run.readIssueScope({ issue: 6, tickets: INTERNAL, split: true }, staleClient).slices, run.snapshotScope(staleSnap).slices, "the gate's scope read applies the same rule");
       const { client: staleGh } = ghCalls({ repository: "acme/widgets", ticketsRepository: INTERNAL }, replies(() => [{ ...stale, author: { login: "shared" } }]));
@@ -1354,7 +1354,7 @@ try {
       const oldSnap = run.takeSnapshot({ repository: "acme/widgets", issue: 6, tickets: INTERNAL }, oldClient);
       const of = (n) => oldSnap.tickets.find((t) => t.number === n);
       assert.deepEqual([of(1389).prs, of(8).prs.map((p) => p.number)], [[], [1401]], "the snapshot gives the old draft to no ticket and the fresh draft to its branch's");
-      const oldPlan = run.planDispatch({ record: run.readRecord(file), snapshot: oldSnap, preflights: [available("claude-cli", "claude-opus-5-5", [1389, 8])], freeBytes: 100 * GB, defaults, census: () => [] });
+      const oldPlan = run.planDispatch({ record: run.readRecord(file), snapshot: oldSnap, preflights: [available("claude-cli", "claude-opus-5-5", [1389, 8])], freeBytes: 100 * GB, defaults });
       assert.notEqual(actions(oldPlan)[1389], "adopt-pr", "plan does not adopt the old draft for the ticket its branch number collides with");
       assert.equal(actions(oldPlan)[8], "adopt-pr", "and still adopts the fresh draft");
     }

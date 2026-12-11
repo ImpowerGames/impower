@@ -2035,6 +2035,23 @@ const completionsAt = (
     }
   }
 
+  if (program?.context && quotedAttribute && attributeProperty &&
+      attributeDefine?.type === "character" &&
+      getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "avatar" &&
+      getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], attributeProperty)?.from === quotedAttribute.from) {
+    const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
+    const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
+    if (open && documentCursorOffset >= open.to && (!close || documentCursorOffset <= close.from)) {
+      const typing = { inline: false, typed: read(open.to, documentCursorOffset), start: open.to };
+      for (const item of getStylePictureNameCompletions(program, typing, (from, to) => document.range(from, to), documentCursorOffset)) {
+        if (item.label !== "none") {
+          completions.set(String(item.label), item);
+        }
+      }
+      return buildCompletions();
+    }
+  }
+
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);

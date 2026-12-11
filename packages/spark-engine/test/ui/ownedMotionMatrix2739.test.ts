@@ -40,6 +40,13 @@ style action {
   transition = layout 0.5s
 }
 
+style panel {
+  opacity = 1
+  @initial { opacity = 0 }
+  @show { transition-duration = 500ms }
+  @hide { opacity = 0 }
+}
+
 layout main {
   portrait #clear {
     image

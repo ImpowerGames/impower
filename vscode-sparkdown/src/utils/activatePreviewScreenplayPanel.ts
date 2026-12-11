@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { SparkdownPreviewScreenplayPanelManager } from "../managers/SparkdownPreviewScreenplayPanelManager";
 import { SparkdownPreviewScreenplayPanelSerializer } from "../managers/SparkdownPreviewScreenplayPanelSerializer";
 import { getActiveSparkdownDocument } from "./getActiveSparkdownDocument";
+import { isAuthorSelectionChange } from "./authorSelection";
 import { getEditor } from "./getEditor";
 import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
 
@@ -63,8 +64,8 @@ export const activatePreviewScreenplayPanel = (
             SparkdownPreviewScreenplayPanelManager.instance.notifySelectedEditor(
               document,
               range,
-              change.kind === vscode.TextEditorSelectionChangeKind.Mouse ||
-                change.kind === vscode.TextEditorSelectionChangeKind.Keyboard,
+              isAuthorSelectionChange(change),
+
             );
           }
         }

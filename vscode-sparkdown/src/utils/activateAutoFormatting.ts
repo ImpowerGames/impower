@@ -22,6 +22,7 @@ import {
 } from "vscode";
 import { getStack } from "../../../packages/textmate-grammar-tree/src/tree/utils/getStack";
 import { SparkdownDocumentManager } from "../managers/SparkdownDocumentManager";
+import { setEditorSelections } from "./authorSelection";
 import { closesByLanguage, type ClosingSettings } from "./closesByLanguage";
 
 enum EmphasisType {
@@ -266,12 +267,12 @@ const closeByLanguage = async (
     );
   }
   const insertedLengths = closers.map((closer) => insert.length + closer.length);
-  editor.selections = offsets.map((offset) => {
+  setEditorSelections(editor, offsets.map((offset) => {
     const position = editor.document.positionAt(
       offset + shiftBefore(offset, insertedLengths) + insert.length,
     );
     return new Selection(position, position);
-  });
+  }));
   return true;
 };
 
@@ -532,7 +533,7 @@ const styleByWrapping = (startPattern: string, endPattern = startPattern) => {
   }
 
   return workspace.applyEdit(batchEdit).then(() => {
-    editor.selections = newSelections;
+    setEditorSelections(editor, newSelections);
   });
 };
 
