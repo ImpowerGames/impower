@@ -180,7 +180,7 @@ export function audit(state, decisions) {
     if (e.round < highest) violations.push(`${e.file} launched a round ${e.round} reviewer at ${e.time}, after round ${highest} completed; a restarted count is not a new round`);
   }
   for (const l of state.launches) {
-    const planned = state.completions.find((c) => c.round === l.round)?.plannedRoundReviewers;
+    const planned = reached.find((c) => c.round === l.round && c.plannedRoundReviewers)?.plannedRoundReviewers;
     if (planned && l.reviewerId && !planned.includes(l.reviewerId)) violations.push(`${l.file} launched reviewer ${l.reviewerId} in round ${l.round}, which planned ${planned.join(", ")}; an added reviewer needs a new round`);
   }
   violations.push(...uncovered.filter((u) => !u.launch).map((u) => u.text));
@@ -204,7 +204,7 @@ export function withPostedReports(state, comments) {
   const posted = state.launches.filter((l) => l.reportStands && !state.completions.some((c) => c.file === l.file && c.index === l.index)).flatMap((l) => {
     const floor = Math.floor(Date.parse(l.reportNotBefore) / 1000) * 1000;
     return comments.filter((c) => !known.has(c.id) && Date.parse(c.created_at) >= floor && (c.body ?? "").includes(l.head) && endsWithToken(c.body, l.reportToken))
-      .map((c) => ({ file: l.file, round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, plannedReviewers: l.plannedReviewers, plannedCount: l.plannedCount, reviewedHead: l.head, comment: c.id, time: c.created_at }));
+      .map((c) => ({ file: l.file, round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, plannedRoundReviewers: l.plannedReviewers, plannedCount: l.plannedCount, reviewedHead: l.head, comment: c.id, time: c.created_at, posted: true }));
   });
   if (!posted.length) return state;
   const reviewed = [...state.completions.map((c) => ({ round: c.round, reviewedHead: c.reviewedHead, time: c.time })), ...posted].sort(byTime);

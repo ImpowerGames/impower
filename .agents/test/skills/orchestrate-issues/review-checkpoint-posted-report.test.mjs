@@ -89,3 +89,17 @@ const restartedEvidence = evidence([round2, restarted], restartedComments);
 assert.equal(restartedEvidence.completedRound, 2);
 assert.ok(restartedEvidence.audit.some((b) => /launched a round 1 reviewer at .* after round 2 completed; a restarted count is not a new round/.test(b)), `a round 1 launch after a round reached only through a posted report is a restarted count: ${restartedEvidence.audit.join("; ")}`);
 console.log("PASS: a round reached through a posted report counts in the round audit");
+
+const countPlan = (name) => ({ journal: `${name}.jsonl`, steps: { [name]: { role: "review", round: 1, reviewers: 1 } } });
+const countLaunch = (name, start, reviewedHead) => launch(name, start, reviewedHead).map((r) => (r.event === "launching" ? { ...r, step: name, reviewerId: undefined, attempt: undefined, plannedReviewers: undefined, reportToken: token(name) } : r));
+const countFirst = { file: "count-a.jsonl", plan: countPlan("count-a"), rows: [...countLaunch("count-a", 10, head), { time: at(14), event: "blocked", reason: "git rev-parse HEAD failed" }] };
+const countAgain = { file: "count-b.jsonl", plan: countPlan("count-b"), rows: countLaunch("count-b", 20, later) };
+const countEvidence = evidence([countFirst, countAgain], [report(201, "count-a", at(12)), adjudication(202, 201, at(14))]);
+assert.deepEqual(countEvidence.reports.map((r) => r.comment), [201], "the count-form reviewer's posted report counts");
+assert.ok(countEvidence.audit.some((v) => v.includes(`launched a round 1 reviewer on ${later}`) && v.includes(`after round 1 completed on ${head}`)), `a count-form round completed through a posted report closes it to a launch on another head: ${countEvidence.audit.join("; ")}`);
+console.log("PASS: a count-form round completed through a posted report is complete for the round audit");
+
+const added = { file: "extra.jsonl", plan: { journal: "extra.jsonl", steps: { extra: { role: "review", round: 1, reviewers: ["ax", "undirected"], reviewerId: "extra" } } }, rows: launch("extra", 20).map((r) => (r.event === "launching" ? { ...r, step: "extra", reviewerId: "extra" } : r)) };
+const addedEvidence = evidence([blockedJournal, added], posted);
+assert.ok(addedEvidence.audit.some((v) => v.includes("launched reviewer extra in round 1, which planned ax, undirected; an added reviewer needs a new round")), `a reviewer added to a round reached through a posted report is refused: ${addedEvidence.audit.join("; ")}`);
+console.log("PASS: a reviewer added to a round reached only through a posted report is refused by the round audit");

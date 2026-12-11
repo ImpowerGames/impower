@@ -246,15 +246,16 @@ export function tallyRounds(events) {
   const planOf = (e) => (declares(e) ? declares(e).join(", ") : e.plannedCount === null ? null : `${e.plannedCount} unnamed`);
   const rounds = new Map();
   for (const e of events) {
-    const r = rounds.get(e.round) ?? { round: e.round, planned: declares(e) ?? null, plannedCount: e.plannedCount, plan: planOf(e), completedReviewers: {}, counted: 0, seen: 0, complete: false, changed: [] };
+    const r = rounds.get(e.round) ?? { round: e.round, planned: declares(e) ?? null, plannedCount: e.plannedCount, plan: planOf(e), completedReviewers: {}, counted: 0, posted: 0, seen: 0, complete: false, changed: [] };
     rounds.set(e.round, r);
     if (r.plan === null && planOf(e) !== null) { r.plan = planOf(e); r.plannedCount = e.plannedCount; }
     else if (planOf(e) !== null && planOf(e) !== r.plan) r.changed.push({ file: e.file, declared: planOf(e) });
     if (e.launch) continue;
     if (e.reviewerId) r.completedReviewers[e.reviewerId] = Math.max(Object.hasOwn(r.completedReviewers, e.reviewerId) ? r.completedReviewers[e.reviewerId] : 0, e.attempt);
-    r.counted = Math.max(r.counted, e.completedRoundReviews ?? 0);
+    if (e.posted) r.posted++;
+    else r.counted = Math.max(r.counted, e.completedRoundReviews ?? 0);
     r.seen++;
-    r.complete = r.planned ? r.planned.every((id) => Object.hasOwn(r.completedReviewers, id)) : r.plannedCount !== null && Math.min(r.counted, r.seen) >= r.plannedCount;
+    r.complete = r.planned ? r.planned.every((id) => Object.hasOwn(r.completedReviewers, id)) : r.plannedCount !== null && Math.min(r.counted + r.posted, r.seen) >= r.plannedCount;
     e.complete = r.complete;
   }
   return rounds;
