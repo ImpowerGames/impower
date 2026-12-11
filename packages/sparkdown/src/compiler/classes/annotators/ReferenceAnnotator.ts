@@ -655,7 +655,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauSparklePropAttribute" && prop?.property !== "image") {
       this.pushPropAssetPath(annotations, nodeRef.node);
     }
-    const value = prop?.property === "image" ? prop.value : readImageElementContent(nodeRef.node, read);
+    const declaresFiltered = prop?.property === "image";
+    const value = declaresFiltered ? prop.value : readImageElementContent(nodeRef.node, read);
     if (value && value.text && value.text !== "none") {
       const { base } = pictureNameParts(value.text);
       const shown = (from: number, to: number, types: string[], name: string) =>
@@ -667,7 +668,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
             linkable: true,
           }).range(from, to),
         );
-      if (value.text.includes(":")) {
+      if (declaresFiltered && value.text.includes(":")) {
         shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
       }
       const raw = this.read(value.from, value.to);

@@ -38,6 +38,8 @@ const reads = (source: string, value: string) => {
   return found;
 };
 
+const pictureReads = (source: string, value: string) => reads(source, value).filter((read) => read.selectors || read.asset);
+
 const implicits = (source: string) => {
   const found: string[] = [];
   for (const c = annotated(source).implicits.iter(); c.value; c.next()) {
@@ -92,19 +94,38 @@ describe("an image element's content names a picture (#3360)", () => {
     expect(reads(source, "'ui_box'")).toEqual([picture("ui_box")]);
   });
 
-  test("content with options records the picture with its options and the picture it is drawn from", () => {
-    const source = lines("component card {", '  image "ui_box:sad"', "}", "scene start", "end");
-    expect(reads(source, '"ui_box:sad"')).toEqual([picture("ui_box"), picture("ui_box:sad")]);
+  test("a classed image element's content records the same reference", () => {
+    const source = lines("component card {", '  image.framed "ui_box"', "}", "scene start", "end");
+    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
   });
 
-  test("content with options declares no filtered picture implicitly", () => {
+  describe("content with options", () => {
     const source = lines("component card {", '  image "ui_box:sad"', "}", "scene start", "end");
-    expect(implicits(source)).toEqual([]);
+
+    test("records the picture it is drawn from at the picture's name", () => {
+      expect(reads(source, '"ui_box:sad"')).toEqual([picture("ui_box")]);
+    });
+
+    test("declares no filtered picture implicitly", () => {
+      expect(implicits(source)).toEqual([]);
+    });
+
+    test("is not warned about when its picture exists", () => {
+      expect(missing(source, [UI_BOX])).toEqual([]);
+    });
+
+    test("is warned about once, at the picture's name, when its picture is missing", () => {
+      expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 1, text: "ui_box" }]);
+    });
   });
 
-  test("the content of an element of another kind names no picture", () => {
-    const source = lines("component card {", '  text "ui_box"', "}", "scene start", "end");
-    expect(reads(source, '"ui_box"')).toEqual([]);
+  test.each([
+    ["an element of another kind", lines("component card {", '  text "ui_box"', "}", "scene start", "end"), '"ui_box"'],
+    ["empty content", lines("component card {", '  image ""', "}", "scene start", "end"), '""'],
+    ["bound content", lines("component card {", '  image "{ui_box}"', "}", "scene start", "end"), '"{ui_box}"'],
+  ])("%s names no picture", (_kind, source, value) => {
+    expect(pictureReads(source, value)).toEqual([]);
+    expect(missing(source)).toEqual([]);
   });
 
   test.each(HOSTS)("in a %s body a missing picture is warned about at its name", (_host, source) => {
@@ -135,5 +156,20 @@ describe("a head prop's asset path names a picture (#3360)", () => {
 
   test("declares no filtered picture implicitly", () => {
     expect(implicits(source)).toEqual([]);
+  });
+
+  test("the hyphenated prop name records the same reference", () => {
+    const hyphen = lines("component card {", "  panel #background-image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
+    expect(reads(hyphen, "image.ui_box")).toEqual(reads(source, "image.ui_box"));
+  });
+
+  test.each([
+    ["a quoted path", '"image.ui_box"'],
+    ["a bare name", "ui_box"],
+    ["a path to a non-image asset", "audio.ui_box"],
+  ])("%s names no image asset", (_kind, value) => {
+    const other = lines("component card {", `  panel #background_image=${value} {`, "    slot", "  }", "}", "scene start", "end");
+    expect(pictureReads(other, value)).toEqual([]);
+    expect(missing(other)).toEqual([]);
   });
 });
