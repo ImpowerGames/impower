@@ -2339,6 +2339,20 @@ export default class UIManager extends Manager {
         }
       }
     };
+    const join = (kind: WriteKind, els: HTMLElement[]) => {
+      const [into, ...rest] = waiting.filter(
+        (w) => w.kind === kind && w.els.some((el) => els.includes(el)),
+      );
+      for (const w of rest) {
+        waiting.splice(waiting.indexOf(w), 1);
+        into!.clears.push(...w.clears);
+        for (const el of w.els) {
+          into!.els.push(el);
+          into!.at.set(el, w.at.get(el)!);
+        }
+      }
+      return into;
+    };
     let passOpen = this._passBegun;
     let passInBeat = false;
     const passTouched = new Set<HTMLElement>();
@@ -2383,8 +2397,8 @@ export default class UIManager extends Manager {
             bump(parent);
             leafMade(params.name, undefined, parent);
           } else {
-            for (const node of this.touchesOf(msg, cursor)) {
-              bump(node);
+            for (const [node, reshapes] of this.createTouches(params, cursor)) {
+              bump(node, reshapes);
             }
             if (existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
               remove(existing);
@@ -2461,34 +2475,19 @@ export default class UIManager extends Manager {
           });
         }
       }
-      if (els && p.instructions.length === 0) {
-        const [into, ...rest] = waiting.filter(
-          (w) => w.kind === kind && w.els.some((el) => els.includes(el)),
-        );
-        if (into) {
-          for (const w of rest) {
-            waiting.splice(waiting.indexOf(w), 1);
-            into.clears.push(...w.clears);
-            for (const el of w.els) {
-              into.els.push(el);
-              into.at.set(el, w.at.get(el)!);
-            }
+      const w = els ? join(kind, els) : undefined;
+      if (w && els && p.instructions.length === 0) {
+        w.clears.push(op);
+        for (const el of els) {
+          if (!w.at.has(el)) {
+            w.els.push(el);
+            w.at.set(el, { rev: rev(el), held: { ...state(el) } });
           }
-          into.clears.push(op);
-          for (const el of els) {
-            if (!into.at.has(el)) {
-              into.els.push(el);
-              into.at.set(el, { rev: rev(el), held: { ...state(el) } });
-            }
-          }
-          plan.set(op, "skip");
-          continue;
         }
+        plan.set(op, "skip");
+        continue;
       }
-      for (const w of [...waiting]) {
-        if (w.kind !== kind || !els || !w.els.some((el) => els.includes(el))) {
-          continue;
-        }
+      if (w && els) {
         const same = sameElements(w.els, els);
         waiting.splice(waiting.indexOf(w), 1);
         const shows =
@@ -2608,6 +2607,42 @@ export default class UIManager extends Manager {
       .filter((el): el is HTMLElement => el != null && el !== this.app.overlay);
   }
 
+  protected createTouches(
+    params: any,
+    cursor: Map<Element, Element | null>,
+  ): [Element | null | undefined, boolean][] {
+    const parent = this.getElement(params.parent);
+    const existing = params.element ? this.getElement(params.element) : undefined;
+    if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
+      return [
+        [existing?.parentElement, true],
+        [parent, true],
+      ];
+    }
+    const touched: [Element | null | undefined, boolean][] = [];
+    if (
+      (existing as any).__sdCreate !==
+      createSignature(this._themeKey, params)
+    ) {
+      touched.push([params.content ? existing : existing.parentElement, true]);
+    } else if ((existing as any).__sdUpdatedContent && params.content) {
+      touched.push([existing, true]);
+    } else if (updatedOnly(existing, params.attributes).length > 0) {
+      touched.push([existing.parentElement, false]);
+    }
+    if (parent && existing.parentElement !== parent) {
+      touched.push([existing.parentElement, true], [parent, true]);
+    } else if (parent) {
+      const moves = params.before
+        ? existing.nextElementSibling !== this.getElement(params.before)
+        : existing.previousElementSibling !== (cursor.get(parent) ?? null);
+      if (moves) {
+        touched.push([parent, true]);
+      }
+    }
+    return touched;
+  }
+
   protected touchesOf(
     m: IMessage,
     cursor: Map<Element, Element | null> = this._placeCursor,
@@ -2615,33 +2650,7 @@ export default class UIManager extends Manager {
     const msg = m as RequestMessage;
     const params = msg.params as any;
     if (CreateElementMessage.type.isRequest(msg)) {
-      const parent = this.getElement(params.parent);
-      const existing = params.element ? this.getElement(params.element) : undefined;
-      if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
-        return [existing?.parentElement, parent];
-      }
-      const touched: (Element | null | undefined)[] = [];
-      if (
-        (existing as any).__sdCreate !==
-        createSignature(this._themeKey, params)
-      ) {
-        touched.push(params.content ? existing : existing.parentElement);
-      } else if ((existing as any).__sdUpdatedContent && params.content) {
-        touched.push(existing);
-      } else if (updatedOnly(existing, params.attributes).length > 0) {
-        touched.push(existing.parentElement);
-      }
-      if (parent && existing.parentElement !== parent) {
-        touched.push(existing.parentElement, parent);
-      } else if (parent) {
-        const moves = params.before
-          ? existing.nextElementSibling !== this.getElement(params.before)
-          : existing.previousElementSibling !== (cursor.get(parent) ?? null);
-        if (moves) {
-          touched.push(parent);
-        }
-      }
-      return touched;
+      return this.createTouches(params, cursor).map(([node]) => node);
     }
     if (UpdateElementMessage.type.isRequest(msg)) {
       const element = this.getElement(params.element);

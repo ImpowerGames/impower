@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
-import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
+import { AudioClock } from "../../src/app/AudioClock";
+import UIManager from "../../src/app/managers/UIManager";
+import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarness";
 
-const src = `layout main {
+const script = (dialogue: string) => `layout main {
   textbox {
-    dialogue.outer {
-      line {
-        dialogue.inner { text }
-      }
-    }
+    ${dialogue}
   }
 }
 
@@ -16,9 +16,23 @@ scene start
   HERO: Do you understand?
 end
 `;
-const line = src.split("\n").findIndex((l) => l.includes("HERO:"));
 
-test("identical rerender leaves nested dialogue letters untouched", async () => {
+const records = async (target: Element, act: () => Promise<void>) => {
+  const seen: MutationRecord[] = [];
+  const mo = new (target.ownerDocument.defaultView as any).MutationObserver(
+    (r: MutationRecord[]) => seen.push(...r),
+  );
+  mo.observe(target, { childList: true, subtree: true, characterData: true });
+  await act();
+  await flushMicrotasks(10);
+  seen.push(...mo.takeRecords());
+  mo.disconnect();
+  return seen.length;
+};
+
+const rerenderTwice = async (dialogue: string) => {
+  const src = script(dialogue);
+  const line = src.split("\n").findIndex((l) => l.includes("HERO:"));
   const h = createDOMHarness(src, line, { compose: true });
   await h.ready;
   await h.rerender(src, line);
@@ -26,15 +40,80 @@ test("identical rerender leaves nested dialogue letters untouched", async () => 
   const target = h.overlay.querySelector(".inner > .text")!;
   expect(target).not.toBeNull();
   expect(target.textContent).toBe("Do you understand?");
-  const records: MutationRecord[] = [];
-  const mo = new (target.ownerDocument.defaultView as any).MutationObserver(
-    (r: MutationRecord[]) => records.push(...r),
-  );
-  mo.observe(target, { childList: true, subtree: true, characterData: true });
-  await h.rerender(src, line);
-  await flushMicrotasks(10);
-  records.push(...mo.takeRecords());
-  mo.disconnect();
+  const count = await records(target, () => h.rerender(src, line));
   expect(target.textContent).toBe("Do you understand?");
-  expect(records.length).toBe(0);
+  return count;
+};
+
+test("identical rerender leaves nested dialogue letters untouched", async () => {
+  const count = await rerenderTwice(`dialogue.outer {
+      line {
+        dialogue.inner { text }
+      }
+    }`);
+  expect(count).toBe(0);
+});
+
+test("identical rerender leaves letters untouched three dialogue targets deep", async () => {
+  const count = await rerenderTwice(`dialogue.outer {
+      dialogue.mid {
+        dialogue.inner { text }
+      }
+    }`);
+  expect(count).toBe(0);
+});
+
+const twoTargets = () => {
+  const { overlay, restore } = installJSDOM();
+  overlay.innerHTML = `<div id="a" class="dialogue a"><div class="text"></div></div><div id="b" class="dialogue b"><div class="text"></div></div>`;
+  const ui = new UIManager({
+    previewing: true,
+    overlay,
+    audioClock: new AudioClock(0, () => 0),
+    emit: () => {},
+  } as any);
+  const beat = async (messages: unknown[]) => {
+    ui.onReceiveNotification(BeatMessage.type.notification({ messages } as any));
+    await flushMicrotasks(10);
+  };
+  const write = (target: string, instructions: unknown[]) =>
+    WriteTextMessage.type.request({ target, instructions, instant: true } as any);
+  return {
+    a: overlay.querySelector("#a .text")!,
+    b: overlay.querySelector("#b .text")!,
+    beat,
+    write,
+    restore,
+  };
+};
+
+const hi = [{ text: "Hi", after: 0, over: 0 }];
+
+test("separate clears of two targets are undone by one identical write to both", async () => {
+  const { a, b, beat, write, restore } = twoTargets();
+  try {
+    await beat([write("dialogue", hi)]);
+    expect([a.textContent, b.textContent]).toEqual(["Hi", "Hi"]);
+    const inA = await records(a, async () => {
+      const inB = await records(b, () =>
+        beat([write("dialogue a", []), write("dialogue b", []), write("dialogue", hi)]),
+      );
+      expect(inB).toBe(0);
+    });
+    expect(inA).toBe(0);
+    expect([a.textContent, b.textContent]).toEqual(["Hi", "Hi"]);
+  } finally {
+    restore();
+  }
+});
+
+test("a write to fewer targets than were cleared leaves the rest cleared", async () => {
+  const { a, b, beat, write, restore } = twoTargets();
+  try {
+    await beat([write("dialogue", hi)]);
+    await beat([write("dialogue a", []), write("dialogue", []), write("dialogue a", hi)]);
+    expect([a.textContent, b.textContent]).toEqual(["Hi", ""]);
+  } finally {
+    restore();
+  }
 });
