@@ -9,6 +9,9 @@
       html[data-backdrop="game"] {
         background-color: #000;
       }
+      html[data-backdrop="game"]:has(#game-view[inert]) {
+        background-color: var(--panel);
+      }
     </style>
     <script id="theme-pre-paint">
       (() => {

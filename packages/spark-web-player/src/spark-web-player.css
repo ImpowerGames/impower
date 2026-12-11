@@ -1306,6 +1306,14 @@ spark-web-player #game-view {
   inset: 0;
 }
 
+spark-web-player #viewport:has(#game-view[inert]) {
+  background-color: var(--panel, Canvas);
+}
+
+spark-web-player :is(#game-background, #game-view)[inert] {
+  visibility: hidden;
+}
+
 spark-web-player #game-background:empty,
 spark-web-player #game-view:empty {
   pointer-events: none;
