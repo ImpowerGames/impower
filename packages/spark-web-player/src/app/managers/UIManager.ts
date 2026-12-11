@@ -2263,19 +2263,27 @@ export default class UIManager extends Manager {
       making.set(m.key, m);
       return m;
     };
-    const bump = (n: Element | null | undefined) => {
+    const reshaped = new Set<Element>();
+    const bump = (n: Element | null | undefined, reshapes = true) => {
+      if (n && reshapes) {
+        reshaped.add(n);
+      }
       for (; n && n !== overlay; n = n.parentElement) {
         revs.set(n, rev(n) + 1);
       }
     };
     const bumpMade = (m: Made | undefined, anchor?: Element | null) => {
       let last: Made | undefined;
+      if (m) {
+        reshaped.add(m.key);
+      }
       for (let n = m; n; n = n.parent) {
         revs.set(n.key, rev(n.key) + 1);
         last = n;
       }
       bump(last ? last.anchor : anchor);
     };
+    const leafless = (el: HTMLElement) => !state(el).leaves && !reshaped.has(el);
     const leafMade = (name: string, m: Made | undefined, el: Element | null | undefined) => {
       if (!/(^|\s)(text|stroke)(\s|$)/.test(name ?? "")) {
         return;
@@ -2382,8 +2390,8 @@ export default class UIManager extends Manager {
             if (existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
               remove(existing);
               make(params.element, undefined, parent);
-              leafMade(params.name, undefined, parent);
             }
+            leafMade(params.name, undefined, parent);
           }
           if (parent) {
             cursor.set(parent, existing && !gone.has(existing) ? existing : null);
@@ -2415,8 +2423,12 @@ export default class UIManager extends Manager {
           continue;
         }
         const el = this.getElement(params.element);
+        const reshapes =
+          !UpdateElementMessage.type.isRequest(msg) ||
+          params.content != undefined ||
+          (params.attributes != null && "class" in params.attributes);
         for (const node of this.touchesOf(msg, cursor)) {
-          bump(node);
+          bump(node, reshapes);
         }
         if (DestroyElementMessage.type.isRequest(msg)) {
           remove(el);
@@ -2474,6 +2486,9 @@ export default class UIManager extends Manager {
           els.every((el) => {
             const at = w.at.get(el)!;
             const h = at.held;
+            if (kind === WriteTextMessage.type && leafless(el)) {
+              return h.txt === sig && JSON.stringify(h.all) === sig;
+            }
             return (
               rev(el) === at.rev &&
               (kind === WriteTextMessage.type
@@ -2531,7 +2546,7 @@ export default class UIManager extends Manager {
         const shown = els.every((el) => state(el).txt === sig);
         decision = !shown
           ? "write"
-          : els.every((el) => state(el).txtRev === rev(el))
+          : els.every((el) => leafless(el) || state(el).txtRev === rev(el))
             ? "same"
             : els.every((el) => JSON.stringify(state(el).all) === sig)
               ? "rebuild"
@@ -3414,7 +3429,8 @@ export default class UIManager extends Manager {
         a.__sdTxt === sig &&
         kept(el) &&
         (!stale.includes(el) ||
-          (JSON.stringify(a.__sdAll) === sig && a.__sdAllRev === (a.__sdRev ?? 0)))
+          (JSON.stringify(a.__sdAll) === sig &&
+            (leavesOf(el).length === 0 || a.__sdAllRev === (a.__sdRev ?? 0))))
       );
     };
     const holding =

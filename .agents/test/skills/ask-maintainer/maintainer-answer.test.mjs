@@ -7,6 +7,7 @@ import { readRepos } from "../../../repos.mjs";
 import { findRun, findTypedWords, transcriptMessages } from "../../../skills/ask-maintainer/chat-transcript.mjs";
 import { TOOL_MARK, commentAuthor } from "../../../skills/ask-maintainer/authorship.mjs";
 import {
+  BLOCKING_PRIORITY,
   RequestRefused,
   answerFromChat,
   answerText,
@@ -14,6 +15,7 @@ import {
   fetchAnswer,
   ghTracker,
   main,
+  priorityOf,
   readAnswer,
   quote,
   readNote,
@@ -52,6 +54,7 @@ const issue = (over = {}) => ({
   closed_at: null,
   closed_by: null,
   labels: [{ name: labels.decision }],
+  issue_field_values: [{ issue_field_id: 20063479, issue_field_name: "Priority", data_type: "single_select", single_select_option: { name: BLOCKING_PRIORITY } }],
   body: decisionBody,
   ...over,
 });
@@ -100,6 +103,12 @@ function fakeTracker({ issues = [], comments = [], polls = null } = {}) {
     issue: (n) => {
       t.calls.push(["issue", n]);
       return structuredClone(issueOf(n));
+    },
+    priority: (n) => priorityOf(issueOf(n).issue_field_values),
+    setPriority: (n, value) => {
+      t.calls.push(["setPriority", n, value]);
+      issueOf(n).issue_field_values = value ? [{ issue_field_id: 20063479, issue_field_name: "Priority", data_type: "single_select", single_select_option: { name: value } }] : [];
+      return value;
     },
     comments: (n) => {
       t.calls.push(["comments", n]);
@@ -403,10 +412,12 @@ try {
     const tracker = fakeTracker({ issues: [issue()] });
     const withdrawn = withdrawRequest(REQUEST, "The route strip was dropped from the design", { tracker, repos });
     assert.deepEqual([withdrawn.state, withdrawn.reason], ["withdrawn", "The route strip was dropped from the design"]);
+    assert.deepEqual(tracker.calls.find((c) => c[0] === "setPriority"), ["setPriority", REQUEST, null], "withdraw clears Urgent Priority");
+    assert.equal(priorityOf(tracker.issues.get(REQUEST).issue_field_values), null);
     assert.deepEqual(tracker.calls.find((c) => c[0] === "close"), ["close", REQUEST, "not_planned"]);
     assert.throws(() => withdrawRequest(REQUEST, "again", { tracker, repos }), /already closed \(withdrawn\)/);
     assert.throws(() => recordAnswer(REQUEST, { tracker, repos }), /withdrawn/);
-    console.log("ok: withdraw closes a request as not planned with the reason, and nothing is recorded for it");
+    console.log("ok: withdraw clears Urgent Priority and closes a request as not planned with the reason, and nothing is recorded for it");
   }
 
   {
