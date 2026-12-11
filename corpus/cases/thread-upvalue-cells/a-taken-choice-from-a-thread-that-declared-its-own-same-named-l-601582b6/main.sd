@@ -1,0 +1,17 @@
+store get = nil
+scene start
+  & local x = 1
+  & get = function() return x end
+  <- side
+  Main {get()}.
+  done
+end
+scene side
+  & local x = 2
+  choose
+    * Pick
+      Result {get()} {x}.
+      fin
+  end
+  done
+end

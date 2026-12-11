@@ -1,0 +1,12 @@
+scene start
+  A .. >
+  .. B
+end
+
+scene elsewhere
+  .. C
+end
+
+function aside()
+  print("Aside.")
+end

@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":1,"beats":2,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":false,"at":"main.sd:7:1","previous":null,"restsAfter":"main.sd:6:1","callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Second 10.\n","styledText":"Second 10.\n","tags":[],"display":[{"target":"action","text":"Second 10."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:1","restsAfter":"main.sd:7:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

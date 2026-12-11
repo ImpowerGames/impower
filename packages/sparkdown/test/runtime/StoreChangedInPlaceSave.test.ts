@@ -1,7 +1,25 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
 import { VariablesState } from "../../src/runtime/VariablesState";
-import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import * as internal from "./runtimeTestHarness";
+
+function recordedSaveAfterFirstLine(source: string, context: RecordingContext): {
+  first: string;
+  rest: string;
+  errors: string[];
+} {
+  const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+  const errors = [...errorMessages];
+  story.onError = (m: string) => errors.push(`[before save] ${m}`);
+  const first = story.Continue() ?? "";
+  const json = story.state.ToJson();
+  const again = makeRuntimeStoryFromSource(source, context).story;
+  again.onError = (m: string) => errors.push(`[after load] ${m}`);
+  again.state.LoadJson(json);
+  const rest = again.ContinueMaximally();
+  return { first, rest, errors };
+}
 
 function saveAfterFirstLine(source: string): {
   first: string;
@@ -13,7 +31,7 @@ function saveAfterFirstLine(source: string): {
   VariablesState.dontSaveDefaultValues = true;
   try {
     const { story, root, errorMessages } =
-      makeRuntimeStoryFromSource(source);
+      internal.makeRuntimeStoryFromSource(source);
     const errors = [...errorMessages];
     story.onError = (m: string) => errors.push(`[before save] ${m}`);
     const first = story.Continue() ?? "";
@@ -65,8 +83,8 @@ end
     expect(Object.keys(run.globals)).toContain("t");
   });
 
-  test("a define a store table holds is the live define after a load", () => {
-    const run = saveAfterFirstLine(`define Bird with
+  test("a define a store table holds is the live define after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`define Bird with
   name = "Bird"
 end
 store state = { bird = Bird }
@@ -75,13 +93,13 @@ scene start
   Second {state.bird.name} {rawequal(state.bird, Bird)}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond Bird true.\n");
   });
 
-  test("a store table a define holds stays one table after a load", () => {
-    const run = saveAfterFirstLine(`store t = { n = 1 }
+  test("a store table a define holds stays one table after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`store t = { n = 1 }
 define Holder with
   alias = t
 end
@@ -91,13 +109,13 @@ scene start
   Second {Holder.alias.n} {rawequal(Holder.alias, t)}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond 2 true.\n");
   });
 
-  test("a counter in a frozen store table keeps counting after a load", () => {
-    const run = saveAfterFirstLine(`function make()
+  test("a counter in a frozen store table keeps counting after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`function make()
   local n = 0
   return function()
     n = n + 1
@@ -110,20 +128,20 @@ scene start
   Second {t.inc()}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First 1.\nSecond 2.\n");
   });
 
-  test("a table inside a frozen store table keeps its changes after a load", () => {
-    const run = saveAfterFirstLine(`store t = table.freeze({ inner = { n = 0 } })
+  test("a table inside a frozen store table keeps its changes after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`store t = table.freeze({ inner = { n = 0 } })
 scene start
   & t.inner.n = 4
   First.
   Second {t.inner.n}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond 4.\n");
   });
@@ -132,7 +150,7 @@ end
     const previous = VariablesState.dontSaveDefaultValues;
     VariablesState.dontSaveDefaultValues = true;
     try {
-      const { story, errorMessages } = makeRuntimeStoryFromSource(`store t = { n = 1 }
+      const { story, errorMessages } = internal.makeRuntimeStoryFromSource(`store t = { n = 1 }
 scene start
   First.
   & t.n = 2
@@ -154,15 +172,15 @@ end
     }
   });
 
-  test("a saved local holding a constant's nested table is that table after a load", () => {
-    const run = saveAfterFirstLine(`const C = { sub = { n = 1 } }
+  test("a saved local holding a constant's nested table is that table after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`const C = { sub = { n = 1 } }
 scene start
   & local alias = C.sub
   First.
   Second {alias.n} {rawequal(alias, C.sub)}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond 1 true.\n");
   });
@@ -177,7 +195,7 @@ scene start
 end
 `;
     const { story, root, errorMessages } =
-      makeRuntimeStoryFromSource(source);
+      internal.makeRuntimeStoryFromSource(source);
     const errors = [...errorMessages];
     expect(story.Continue()).toBe("First.\n");
     const saved = JSON.parse(story.state.ToJson());
@@ -201,8 +219,8 @@ end
     expect(errors).toEqual([]);
   });
 
-  test("a store's frozen new instance is still frozen after a load", () => {
-    const run = saveAfterFirstLine(`define Box with
+  test("a store's frozen new instance is still frozen after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`define Box with
   store n = 1
 end
 store box = new Box()
@@ -212,12 +230,12 @@ scene start
   Second {table.isfrozen(box)}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond true.\n");
   });
 
-  test("a store table a define holds stays one table in a program whose stores were reordered", () => {
+  test("a store table a define holds stays one table in a program whose stores were reordered", (context) => {
     const scene = `define Holder with
   alias = b
 end
@@ -231,33 +249,35 @@ end
 `;
     const before = makeRuntimeStoryFromSource(
       `store a = nil\nstore b = { n = 1 }\n${scene}`,
+      context,
     );
     const after = makeRuntimeStoryFromSource(
       `store b = { n = 1 }\nstore a = nil\n${scene}`,
+      context,
     );
     const errors = [...before.errorMessages, ...after.errorMessages];
     expect(before.story.Continue()).toBe("First.\n");
     const json = before.story.state.ToJson();
-    const loaded = testStory(after.root);
+    const loaded = after.story;
     loaded.onError = (m: string) => errors.push(m);
     loaded.state.LoadJson(json);
     expect(loaded.ContinueMaximally()).toBe("Second 2 true.\n");
     expect(errors).toEqual([]);
   });
 
-  test("a key that looks like a metatable edge stays its own table after a load", () => {
-    const run = saveAfterFirstLine(`store t = setmetatable({ ["#mt"] = { n = 1 }, ["@mt"] = { n = 3 } }, { n = 2 })
+  test("a key that looks like a metatable edge stays its own table after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`store t = setmetatable({ ["#mt"] = { n = 1 }, ["@mt"] = { n = 3 } }, { n = 2 })
 scene start
   First.
   Second {t["#mt"].n} {t["@mt"].n} {getmetatable(t).n} {rawequal(t["#mt"], getmetatable(t))}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond 1 3 2 false.\n");
   });
 
-  test("a store that holds a constant's table keeps the edited program's constant", () => {
+  test("a store that holds a constant's table keeps the edited program's constant", (context) => {
     const scene = `scene start
   First.
   Second {C.n} {rawequal(alias, C)}.
@@ -266,14 +286,16 @@ end
 `;
     const before = makeRuntimeStoryFromSource(
       `const C = { n = 1 }\nstore alias = C\n${scene}`,
+      context,
     );
     const after = makeRuntimeStoryFromSource(
       `const C = { n = 2 }\nstore alias = C\n${scene}`,
+      context,
     );
     const errors = [...before.errorMessages, ...after.errorMessages];
     expect(before.story.Continue()).toBe("First.\n");
     const json = before.story.state.ToJson();
-    const loaded = testStory(after.root);
+    const loaded = after.story;
     loaded.onError = (m: string) => errors.push(m);
     loaded.state.LoadJson(json);
     expect(loaded.ContinueMaximally()).toBe("Second 2 true.\n");
@@ -293,7 +315,7 @@ scene start
 end
 `;
     const { story, root, errorMessages } =
-      makeRuntimeStoryFromSource(source);
+      internal.makeRuntimeStoryFromSource(source);
     const errors = [...errorMessages];
     expect(story.Continue()).toBe("First.\n");
     const saved = story.state.ToJson();
@@ -308,8 +330,8 @@ end
     expect(errors).toEqual([]);
   });
 
-  test("a store's new instance a saved closure shares stays one table after a load", () => {
-    const run = saveAfterFirstLine(`define Box with
+  test("a store's new instance a saved closure shares stays one table after a load", (context) => {
+    const run = recordedSaveAfterFirstLine(`define Box with
   n = 1
 end
 store box = new Box()
@@ -321,7 +343,7 @@ scene start
   Second {get()}.
   fin
 end
-`);
+`, context);
     expect(run.errors).toEqual([]);
     expect(run.first + run.rest).toBe("First.\nSecond 2.\n");
   });
