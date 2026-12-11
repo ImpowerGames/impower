@@ -127,6 +127,18 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     ).toBe("lock");
   });
 
+  test.each([
+    ["a directive", "First. [[show illustration picture]].."],
+    ["a directive and a space", "First. [[show illustration picture]] .."],
+    ["a raw span ending in a space", "First. `raw `.."],
+    ["a raw span ending in a space, and a space", "First. `raw ` .."],
+    ["a span and a space", "First. *bold* .."],
+  ])("a box carried on after %s shows the words the glued line shows", async (_label, line) => {
+    const [glued] = await play(`scene start\n  ADA: ${line}\n  .. second.\nend\n`, 1);
+    const carried = await play(`scene start\n  ADA: ${line} >\n  .. second.\nend\n`, 2);
+    expect(text(carried[1], "dialogue")).toBe(text(glued, "dialogue"));
+  });
+
   test("a raw span's spaces right after a directive stay", async () => {
     const [beat] = await play("scene start\n  [[show illustration picture]]`   x` y\nend\n", 1);
     expect(text(beat, "action")).toBe("   x y");

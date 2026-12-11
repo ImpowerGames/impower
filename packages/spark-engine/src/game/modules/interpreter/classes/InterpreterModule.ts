@@ -90,6 +90,20 @@ type Cell =
 
 const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
 
+const extendSpaces = (runs: readonly DisplayRun[]): string => {
+  let spaces = "";
+  for (let i = runs.length - 1; i >= 0; i -= 1) {
+    const run = runs[i]!;
+    if (run.kind === "tag") continue;
+    if (run.kind === "directive") return "";
+    if (run.kind !== "text" && run.kind !== "value") break;
+    const tail = /[ \t]*$/.exec(run.text)![0];
+    spaces = tail + spaces;
+    if (tail.length < run.text.length) break;
+  }
+  return spaces;
+};
+
 const withoutCueDirectives = (cue: Cue): Cue => ({
   ...cue,
   name: withoutDirectives(cue.name),
@@ -741,9 +755,7 @@ export class InterpreterModule extends Module<
       [...content],
       choices,
       pause,
-      extending
-        ? { spaces: /[ \t]*$/.exec(runsText(tableRuns(extending)))?.[0] ?? "" }
-        : undefined,
+      extending ? { spaces: extendSpaces(tableRuns(extending)) } : undefined,
       source,
       onward,
       ownsDirectives,
