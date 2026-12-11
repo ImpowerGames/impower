@@ -57,6 +57,24 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
     expect((item!.documentation as { value: string }).value).toBe(AVATAR_ELEMENT_DESCRIPTION);
   });
 
+  it("offers the project's pictures inside a character's quoted `avatar`", () => {
+    const pictures = compileProject(
+      'define RAFFLES as character with\n  avatar = ""\nend\n',
+      [
+        { name: "raffles_face", ext: "png", type: "image" },
+        { name: "bunny_face", ext: "png", type: "image" },
+      ],
+    );
+    for (const source of [
+      'define RAFFLES as character with\n  avatar = "r@0"\nend\n',
+      "define RAFFLES as character with\n  avatar = '@0'\nend\n",
+    ]) {
+      const labels = complete(source, { program: pictures }).labels;
+      expect(labels, source).toEqual(expect.arrayContaining(["raffles_face", "bunny_face"]));
+      expect(labels, source).not.toContain("none");
+    }
+  });
+
   it("describes `avatar` on hover inside a layout", async () => {
     expect(await hoverAt(SOURCE, "avatar {")).toEqual({ value: AVATAR_ELEMENT_DESCRIPTION, marked: "avatar" });
   });

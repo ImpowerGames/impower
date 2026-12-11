@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
+import { streamSettings } from "../../../spark-engine/src/game/core/classes/presenters/streamRuns";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
 const IMAGES = "inmemory:///assets/Images";
@@ -42,8 +43,8 @@ end
 const textsAt = (h: DOMHarness, selector: string) =>
   [...h.overlay.querySelectorAll<HTMLElement>(selector)].map((el) => el.textContent ?? "");
 
-async function play(beats: number): Promise<{ h: DOMHarness }> {
-  const h = createDOMHarness(STORY, 0, {
+async function play(beats: number, story = STORY): Promise<{ h: DOMHarness }> {
+  const h = createDOMHarness(story, 0, {
     reactive: true,
     autoOpenAll: false,
     files: [imageFile("raffles_face"), imageFile("bunny_face")] as never,
@@ -97,6 +98,28 @@ describe("the built-in chat layout (I-3293)", () => {
       expect.stringContaining("bunny_face"),
       expect.stringContaining("raffles_face"),
     ]);
+  });
+
+  test("an avatar written as a picture's bare name shows that picture", async () => {
+    const story = STORY.replace('avatar = "bunny_face"', "avatar = bunny_face").replace(
+      'avatar = "raffles_face"',
+      "avatar = 'raffles_face'",
+    );
+    const { h } = await play(6, story);
+    const messages = entries(h).filter((entry) => entry.classList.contains("chat_message"));
+    expect(messages.map(avatarOf), h.overlay.innerHTML).toEqual([
+      expect.stringContaining("raffles_face"),
+      expect.stringContaining("raffles_face"),
+      expect.stringContaining("bunny_face"),
+      expect.stringContaining("raffles_face"),
+    ]);
+  });
+
+  test("a story's `stream chat` block keeps the thread advancing by itself and stacking from the bottom", async () => {
+    const { h } = await play(3, `stream chat {\n  pause = 0.2s\n}\n\n${STORY}`);
+    const thread = h.overlay.querySelector<HTMLElement>(".chat_thread");
+    expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
+    expect(streamSettings(h.game, "chat")).toMatchObject({ advance: "auto", stack: "bottom", pause: 0.2 });
   });
 
   test("a message is @speaker_repeated only when the entry before it has the same speaker", async () => {

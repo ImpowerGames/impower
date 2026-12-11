@@ -137,9 +137,9 @@ ${STORY}`;
     },
   );
 
-  const AVATAR_STORY = (avatar: string) => `define RAFFLES as character with
+  const AVATAR_STORY = (avatar: string, quote = '"') => `define RAFFLES as character with
   name = "Raffles"
-  avatar = "${avatar}"
+  avatar = ${quote}${avatar}${quote}
 end
 
 scene start
@@ -156,8 +156,8 @@ end
     src: `/assets/${name}.svg`,
   });
 
-  test("an `avatar` that names no picture gets the missing-image warning at its name", () => {
-    const text = AVATAR_STORY("raffles_fcae");
+  test.each(['"', "'"])("an `avatar` that names no picture gets the missing-image warning at its name (quote %s)", (quote) => {
+    const text = AVATAR_STORY("raffles_fcae", quote);
     const { program } = compileScript(text);
     const lines = text.split("\n");
     const found = Object.values(program.diagnostics ?? {})
