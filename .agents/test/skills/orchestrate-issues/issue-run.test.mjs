@@ -750,7 +750,7 @@ try {
   rev = mutate(rev, (r) => run.result(r, { ticket: 101, report: write("report.json", { model: "claude-opus-5-5", effort: "medium", permissionMode: "bypassPermissions", pr: 601, reviewedHead: "f1", rounds: { "gpt-6.2-sol": 1 }, findings: "None", verification: "check", ci: { "hook-tests": "pass" }, filed: "None", next: "await review" }) }));
 
   fs.writeFileSync(stop101, "");
-  waitFor(() => !processIdentity(owner101.handle.pid) || processIdentity(owner101.handle.pid).start !== owner101.handle.start, "the stand-in writer to exit");
+  waitFor(() => processIdentity(owner101.handle.pid)?.start !== owner101.handle.start, "the stand-in writer to exit");
   assert.equal(actions(plan({ preflights: cliPreflights }))[101], "release");
   rev = mutate(rev, (r) => run.release(r, { ticket: 101, observations: {}, evidence: "stand-in finished" }));
   assert.equal(actions(plan({ preflights: cliPreflights }))[101], "dispatch");
