@@ -130,8 +130,8 @@ describe("an element that gains its content (#2733)", () => {
     expect(motions(h)).toEqual([{ element: dialogue, presence: "show" }]);
   });
 
-  test("is asked to play its arrival whenever any style holds an @initial", async () => {
-    const h = harness(lines(`style portrait {
+  test("is asked to play its arrival when a style of its layout holds an @initial", async () => {
+    const h = harness(lines(`style action {
   @initial { opacity = 0 }
 }`));
     await h.ready;
@@ -140,6 +140,18 @@ describe("an element that gains its content (#2733)", () => {
     await play(h, dialogueLine);
     expect(presenceOf(h, dialogue!)).toBe("initial");
     expect(motions(h)).toEqual([{ element: dialogue, presence: "show" }]);
+  });
+
+  test("plays no arrival when only a style no element of its layout is named for holds an @initial", async () => {
+    const h = harness(lines(`style portrait {
+  @initial { opacity = 0 }
+}`));
+    await h.ready;
+    const [dialogue] = h.game.module.ui.findIds("dialogue");
+    h.reset();
+    await play(h, dialogueLine);
+    expect(presenceOf(h, dialogue!)).toBeUndefined();
+    expect(motions(h)).toEqual([]);
   });
 
   test("plays no arrival when no style has an @initial or @show", async () => {
@@ -177,8 +189,22 @@ describe("an element that loses its content (#2733)", () => {
     });
   });
 
-  test("is asked to play its departure whenever any style holds an @hide", async () => {
+  test("is removed at once when only a style no element of its layout is named for holds an @hide", async () => {
     const h = harness(lines(`style portrait {
+  @hide { opacity = 0 }
+}`));
+    await h.ready;
+    const [dialogue] = h.game.module.ui.findIds("dialogue");
+    await play(h, dialogueLine);
+    await settle(h);
+    h.reset();
+    await play(h, actionLine);
+    expect(displayOf(h, dialogue!)).toBe("none");
+    expect(motions(h).filter((m: any) => m.presence === "hide")).toEqual([]);
+  });
+
+  test("is asked to play its departure when a style of its layout holds an @hide", async () => {
+    const h = harness(lines(`style action {
   @hide { opacity = 0 }
 }`));
     await h.ready;

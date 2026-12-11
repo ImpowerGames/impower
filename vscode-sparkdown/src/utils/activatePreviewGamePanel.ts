@@ -8,6 +8,7 @@ import { getActiveSparkdownDocument } from "./getActiveSparkdownDocument";
 import { getEditor } from "./getEditor";
 import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
 import { REPLAY_BEAT_COMMAND } from "./previewBeatPlayback";
+import { isAuthorSelectionChange } from "./authorSelection";
 import { setPreviewStartingMode } from "./previewStartingMode";
 
 const initializeEditCommand = Symbol();
@@ -123,8 +124,8 @@ export const activatePreviewGamePanel = async (
             SparkdownPreviewGamePanelManager.instance.notifySelectedEditor(
               document,
               range,
-              change.kind === vscode.TextEditorSelectionChangeKind.Mouse ||
-                change.kind === vscode.TextEditorSelectionChangeKind.Keyboard,
+              isAuthorSelectionChange(change),
+
               editor,
             );
           }

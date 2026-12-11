@@ -1993,6 +1993,8 @@ function rootTableFor(
   return null;
 }
 
+const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
+
 function isPlainTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return v instanceof ObjectValue && luauTypeOf(v) === "table";
 }
@@ -3810,6 +3812,15 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         children.push(table);
         waiting.set(parentName, children);
       }
+    }
+    const replaced = typeTable.value!.get(name);
+    if (
+      !WHOLE_BLOCK_TYPES.has(typeName) &&
+      replaced instanceof ObjectValue &&
+      replaced !== table &&
+      isDefineTable(replaced)
+    ) {
+      fillMissingEntries(table, replaced, written, new Set([table]));
     }
     copyStructuralStoreDefaults(table, written);
 

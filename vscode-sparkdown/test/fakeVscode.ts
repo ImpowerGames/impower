@@ -31,6 +31,9 @@ export class Range {
     readonly start: Position,
     readonly end: Position,
   ) {}
+  isEqual(other: Range) {
+    return this.start.isEqual(other.start) && this.end.isEqual(other.end);
+  }
 }
 
 export class Selection extends Range {
