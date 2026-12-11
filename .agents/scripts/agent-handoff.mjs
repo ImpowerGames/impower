@@ -272,6 +272,10 @@ export function reviewAccounting(journals) {
         const declared = plan?.steps && Object.hasOwn(plan.steps, row.step) ? plan.steps[row.step]?.reviewers : undefined;
         const launch = { file, index: row.index, time: row.time, round: row.round, reviewerId: row.reviewerId ?? null, attempt: row.attempt ?? 1, plannedReviewers: row.plannedReviewers ?? null, reportToken: typeof row.reportToken === "string" ? row.reportToken : null, reportNotBefore: row.reportNotBefore ?? row.time, plannedCount: !plan ? null : Array.isArray(declared) ? declared.length : Number.isSafeInteger(declared) ? declared : 1, evidence: launchEvidence(rows, row.index), terminal: TERMINAL_ROWS.has(last) };
         launch.head = launch.evidence.running?.head ?? null;
+        const after = rows.slice(rows.indexOf(row) + 1), next = after.findIndex((r) => r.event === "launching");
+        const changed = (next < 0 ? after : after.slice(0, next)).some((r) => (r.event === "review-state-checked" && (r.headUnchanged !== true || r.changedPaths || r.installChanges?.length)) || (r.event === "blocked" && /Review changed/.test(r.reason ?? "")));
+        const exited = launch.evidence.exited;
+        launch.reportStands = Boolean(launch.reportToken && launch.head && exited?.code === 0 && !exited.signal && !exited.stopped && !row.agyAppDataDir && !changed);
         launchOf.set(row.index, launch);
         launches.push(launch);
       }

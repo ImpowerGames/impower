@@ -49,3 +49,17 @@ const strangers = [
 ];
 assert.deepEqual(evidence([blockedJournal], strangers).reports, [], "a comment from before the launch, with another launch's token or naming another head is not this reviewer's report");
 console.log("PASS: only a comment carrying the launch's report token and reviewed head, posted after the launch, counts as its report");
+
+const variant = (edit) => ({ ...blockedJournal, rows: blockedJournal.rows.map((r) => ({ ...r })).flatMap(edit) });
+const posted = [report(201, "ax", at(12)), adjudication(202, 201, at(20))];
+const disqualified = {
+  "a nonzero exit": variant((r) => (r.event === "exited" ? [{ ...r, code: 1 }] : [r])),
+  "an exit by signal": variant((r) => (r.event === "exited" ? [{ ...r, signal: "SIGTERM" }] : [r])),
+  "a reviewer its launcher stopped": variant((r) => (r.event === "exited" ? [{ ...r, stopped: true }] : [r])),
+  "no exit on record": variant((r) => (r.event === "exited" ? [] : [r])),
+  "a Gemini reviewer": variant((r) => (r.event === "launching" ? [{ ...r, agyAppDataDir: "C:/agy" }] : [r])),
+  "a reviewer that changed the reviewed worktree": variant((r) => (r.event === "blocked" ? [{ ...r, reason: "Review changed the frozen head or worktree (1 changed paths; restore them before trusting any evidence)" }] : [r])),
+  "a changed head at the exit check": variant((r) => (r.event === "exited" ? [r, { time: r.time, event: "review-state-checked", index: 0, headUnchanged: false, changedPaths: 0, installChanges: [] }] : [r])),
+};
+for (const [what, journal] of Object.entries(disqualified)) assert.deepEqual(evidence([journal], posted).reports, [], `${what} leaves a posted report to record-report or a relaunch`);
+console.log("PASS: a launch whose exit or journal disqualifies its review counts no posted report without a completed row");

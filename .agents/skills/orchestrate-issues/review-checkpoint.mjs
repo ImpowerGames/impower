@@ -200,7 +200,7 @@ export function acceptanceApplies(decisions, head) {
 
 export function withPostedReports(state, comments) {
   const known = new Set(state.reports.map((r) => r.comment));
-  const posted = state.launches.filter((l) => l.reportToken && l.head && !state.completions.some((c) => c.file === l.file && c.index === l.index)).flatMap((l) => {
+  const posted = state.launches.filter((l) => l.reportStands && !state.completions.some((c) => c.file === l.file && c.index === l.index)).flatMap((l) => {
     const floor = Math.floor(Date.parse(l.reportNotBefore) / 1000) * 1000;
     return comments.filter((c) => !known.has(c.id) && Date.parse(c.created_at) >= floor && (c.body ?? "").includes(l.head) && endsWithToken(c.body, l.reportToken))
       .map((c) => ({ round: l.round, reviewerId: l.reviewerId, attempt: l.attempt, reviewedHead: l.head, comment: c.id, time: c.created_at }));
