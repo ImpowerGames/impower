@@ -41,6 +41,7 @@ export function buildDisplayCall(
     group?: string;
     open?: boolean;
     continues?: boolean;
+    routesIfShown?: boolean;
   } = {},
 ): FunctionCall {
   const entries = speakerEntries(target, character);
@@ -62,6 +63,7 @@ export function buildDisplayCall(
   ] as const) {
     if (options[flag]) entries.push(flagEntry(flag));
   }
+  if (options.routesIfShown) entries.push(flagEntry("routes_if_shown"));
   if (options.group != null) {
     entries.push(
       new ObjectExpressionEntry(
@@ -116,6 +118,7 @@ export function buildOrderedDisplayCall(
     character?: string;
     open?: boolean;
     onward?: boolean;
+    routesIfShown?: boolean;
   } = {},
 ): FunctionCall {
   const parts: Expression[] = [];
@@ -153,6 +156,7 @@ export function buildOrderedDisplayCall(
   ];
   if (options.open) entries.push(flagEntry("open"));
   if (options.onward) entries.push(flagEntry("onward"));
+  if (options.routesIfShown) entries.push(flagEntry("routes_if_shown"));
   return finishCall(entries, [], null, ctx);
 }
 

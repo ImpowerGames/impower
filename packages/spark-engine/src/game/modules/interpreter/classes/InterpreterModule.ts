@@ -699,9 +699,14 @@ export class InterpreterModule extends Module<
     if (read(tables[0], "continues") !== true) {
       delete this._state.box;
     }
+    const showsText = (table: Value): boolean => {
+      const text = read(table, "text");
+      return typeof text === "string" && /\S/.test(this.plainText(text));
+    };
     const routed = tables.find((table) => {
       const target = read(table, "target");
-      return typeof target === "string" && target;
+      if (typeof target !== "string" || !target) return false;
+      return read(table, "routes_if_shown") !== true || showsText(table);
     });
     const groupOf = (table: Value | undefined): string | undefined => {
       const group = read(table, "group");
