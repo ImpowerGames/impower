@@ -1,0 +1,6 @@
+scene start
+  local a = 1 +
+  The first story line must not be an operand.
+  local b = 2
+  After {b}.
+end

@@ -1,0 +1,11 @@
+scene start
+  local destination = -> start.C
+  -> B
+  branch B
+    -> destination
+  end
+  branch C
+    Arrived.
+    done
+  end
+end

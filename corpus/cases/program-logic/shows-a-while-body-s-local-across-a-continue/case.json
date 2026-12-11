@@ -1,0 +1,8 @@
+{
+  "area": "program-logic",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programLogic.test.ts",
+    "test": "the engine > shows a while body's local across a continue"
+  }
+}

@@ -1,0 +1,5 @@
+store x = 0
+scene start
+  & x =
+  Story follows.
+end

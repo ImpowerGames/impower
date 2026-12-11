@@ -1,0 +1,8 @@
+{
+  "area": "column-zero-then-arm-1522",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/columnZeroThenArm1522.test.ts",
+    "test": "an if expression's then-arm value at column 0 after a `then` that ends its line (#1522) > is the value a story brace shows when the condition is false"
+  }
+}

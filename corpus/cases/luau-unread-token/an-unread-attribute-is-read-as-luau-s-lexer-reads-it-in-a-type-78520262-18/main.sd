@@ -1,0 +1,6 @@
+function f()
+  local x: @[native] = 1
+end
+
+scene start
+end

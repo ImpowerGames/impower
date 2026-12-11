@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { errorsOf, programCompiler, scriptFiles, storyRun } from "./programHarness";
+import { errorsOf, programCompiler, recordedScript, scriptFiles, storyRun, type RecordingContext } from "./programHarness";
 
 const ROOT = "file://proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -44,18 +43,20 @@ const compile = (
     ).compile(MAIN),
   ).program;
 
-const beatsOf = (main: string, picks: number[] = []) => {
+const beatsOf = (context: RecordingContext, main: string, picks: number[] = []) => {
   const program = compile(main);
   expect(errorsOf(program)).toEqual([]);
-  const run = quiet(() => storyRun(new ProgramStory(program.chunks!), picks));
+  const story = recordedScript({ "inmemory:///main.sd": main, "inmemory:///helper.luau": 'trail = trail .. "H"' }, context);
+  const run = quiet(() => storyRun(story, picks));
   expect(run.errors).toEqual([]);
   return run.beats.map((beat) => beat.text);
 };
 
 describe("a run line inside a block body of a scene", () => {
-  it("runs the file where it stands in an if body and in a choice body", () => {
+  it("runs the file where it stands in an if body and in a choice body", (context) => {
     expect(
       beatsOf(
+        context,
         lines(
           'store trail = ""',
           "",
@@ -76,9 +77,10 @@ describe("a run line inside a block body of a scene", () => {
     ).toEqual(["After if H.\n", "Pick\n", "In choice HH.\n"]);
   });
 
-  it("runs the file in the taken branch of an if, elseif and else, and not in a skipped one", () => {
+  it("runs the file in the taken branch of an if, elseif and else, and not in a skipped one", (context) => {
     const branches = (taken: "elseif" | "else") =>
       beatsOf(
+        context,
         lines(
           'store trail = ""',
           "",
@@ -99,9 +101,10 @@ describe("a run line inside a block body of a scene", () => {
     expect(branches("else")).toEqual(["Trail H.\n"]);
   });
 
-  it("runs the file as often as a loop body runs", () => {
+  it("runs the file as often as a loop body runs", (context) => {
     expect(
       beatsOf(
+        context,
         lines(
           'store trail = ""',
           "",
@@ -116,9 +119,10 @@ describe("a run line inside a block body of a scene", () => {
     ).toEqual(["Trail HHH.\n"]);
   });
 
-  it("runs the file in a choose block's then clause", () => {
+  it("runs the file in a choose block's then clause", (context) => {
     expect(
       beatsOf(
+        context,
         lines(
           'store trail = ""',
           "",

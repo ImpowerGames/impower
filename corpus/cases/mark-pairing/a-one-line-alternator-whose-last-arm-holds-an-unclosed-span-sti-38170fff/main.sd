@@ -1,0 +1,6 @@
+store x = "plain"
+scene start
+  cycle | a | *b end
+  Next line.
+  done
+end

@@ -1,0 +1,7 @@
+store n = 2
+store mood = "happy"
+store player = { mood = "happy" }
+
+scene start
+  Wait .. plural *forms* | are hard .. to learn.
+end

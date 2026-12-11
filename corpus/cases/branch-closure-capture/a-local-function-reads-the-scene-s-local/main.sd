@@ -1,0 +1,14 @@
+scene start
+  -> main
+end
+scene main
+  local foo = 5
+  -> b
+  branch b
+    local function g()
+      return foo
+    end
+    Got {g()}.
+    done
+  end
+end

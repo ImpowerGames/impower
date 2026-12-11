@@ -1,0 +1,24 @@
+define counter with
+  count = 0
+  function bump(by)
+    self.count = self.count + by
+    return self.count
+  end
+end
+
+store r = 0
+scene start
+  r = run(3)
+  The result is {r}.
+  done
+end
+
+function run(n)
+  local total = 0
+  local add = function(x) total = total + x end
+  for i = 1, n do
+    add(i)
+  end
+  counter:bump(total)
+  return string.format("%d/%d", total, counter.count)
+end

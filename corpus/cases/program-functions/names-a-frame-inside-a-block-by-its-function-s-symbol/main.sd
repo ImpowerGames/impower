@@ -1,0 +1,23 @@
+store trace = ""
+store name = ""
+store looped = ""
+scene start
+  name = outer()
+  looped = loop()
+  {trace}
+  Named {name} {looped}.
+  done
+end
+
+function outer()
+  if true then
+    trace = debug.traceback("here")
+    return debug.info(1, "n")
+  end
+end
+
+function loop()
+  for i = 1, 1 do
+    return debug.info(1, "n")
+  end
+end

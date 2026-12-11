@@ -1,0 +1,10 @@
+scene start
+end
+scene pair(a, b)
+  Pair {a} {b}.
+  done
+end
+scene rest(a, ...)
+  Rest {a} {select("#", ...)}.
+  done
+end

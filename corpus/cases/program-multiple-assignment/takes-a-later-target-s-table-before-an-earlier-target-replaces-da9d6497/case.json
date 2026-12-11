@@ -1,0 +1,8 @@
+{
+  "area": "program-multiple-assignment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programMultipleAssignment.test.ts",
+    "test": "a multiple assignment with a target that is not a name (#1299) > takes a later target's table before an earlier target replaces it (`t, o:get().x = 2, 1`)"
+  }
+}

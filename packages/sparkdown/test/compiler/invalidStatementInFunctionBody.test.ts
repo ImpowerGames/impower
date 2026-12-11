@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { testCompiler } from "../engineUnderTest";
+import { recordedScript } from "../program/programHarness";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { officialErrorList, officialSyntaxErrors } from "./officialSyntax";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
@@ -100,9 +102,8 @@ const luauWarningsOf = (source: string): Found[] =>
 
 const inBody = (line: string) => `function greet()\n  ${line}\nend\n`;
 
-function playedLines(source: string): string[] {
-  const program = compile(source);
-  const story = testStory(program.chunks);
+function playedLines(source: string, context: RecordingContext): string[] {
+  const story = recordedScript(withStart(source), context);
   const lines: string[] = [];
   while (story.canContinue) {
     const text = story.Continue();
@@ -204,12 +205,12 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     ]);
   });
 
-  it("keeps an `end` in a string or a comment inside the line, so the function ends at its own", () => {
+  it("keeps an `end` in a string or a comment inside the line, so the function ends at its own", (context) => {
     for (const line of ['He said "the end" today.', "Hello there -- the end"]) {
       const luau = `function greet()\n  ${line}\nend\n`;
       const source = `${luau}scene start\n  After it.\nend\n`;
       expect(errorsOf(source), line).toEqual(luauErrors(luau));
-      expect(playedLines(source), line).toEqual(["After it.\n"]);
+      expect(playedLines(source, context), line).toEqual(["After it.\n"]);
     }
   });
 
@@ -266,7 +267,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     expect(errorsOf(source)).toEqual(luauErrors(source));
   });
 
-  it("calls a name or a call with the strings and tables on the lines after it", () => {
+  it("calls a name or a call with the strings and tables on the lines after it", (context) => {
     const source = [
       'store got = ""',
       "",
@@ -301,23 +302,23 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     ].join("\n");
     expect(officialSyntaxErrors(source.slice(source.indexOf("function note"), source.indexOf("scene start")))).toEqual([]);
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual(["a2bcd\n"]);
+    expect(playedLines(source, context)).toEqual(["a2bcd\n"]);
   });
 
-  it.each([
+  it.for<[string, string, string]>([
     ["a declaration", "  local x = size\n    { 1, 2 }\n  return x", "2"],
     ["a declaration of a string's call", '  local x = id\n    "a"\n  return x', "a"],
     ["a reassignment", "  local x = 0\n  x = size\n    { 1, 2, 3 }\n  return x", "3"],
     ["a return", '  return id\n    "b"', "b"],
     ["a value after a line-ending `=`", "  local x =\n    size\n    { 1 }\n  return x", "1"],
     ["a table field", "  local t = { f = size }\n  local x = t.f\n    { 1, 2, 3, 4 }\n  return x", "4"],
-  ])("calls the value of %s with a string or table on the next line", (_, body, played) => {
+  ])("calls the value of %s with a string or table on the next line", ([, body, played], context) => {
     const source = `function size(t)\n  return #t\nend\n\nfunction id(s)\n  return s\nend\n\nfunction f()\n${body}\nend\n\nscene start\n  {f()}\nend\n`;
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual([`${played}\n`]);
+    expect(playedLines(source, context)).toEqual([`${played}\n`]);
   });
 
-  it.each([
+  it.for<[string, string, string]>([
     [
       "the else arm of an if expression",
       "function note(s)\n  return s\nend\n\nfunction f()\n  local x = if true then note else note\n    \"called\"\n  return type(x)\nend\n",
@@ -329,14 +330,14 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
       "2",
     ],
     ["a negative value after a line-ending `=`", "function f()\n  local x =\n    -2\n  return x\nend\n", "-2"],
-  ])("gives %s its value on the next line, as Luau does", (_, functions, played) => {
+  ])("gives %s its value on the next line, as Luau does", ([, functions, played], context) => {
     expect(officialSyntaxErrors(functions)).toEqual([]);
     const source = `${functions}\nscene start\n  {f()}\nend\n`;
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual([`${played}\n`]);
+    expect(playedLines(source, context)).toEqual([`${played}\n`]);
   });
 
-  it("reports a line that begins with a character no Luau statement begins with and closes the function at its own `end`", () => {
+  it("reports a line that begins with a character no Luau statement begins with and closes the function at its own `end`", (context) => {
     for (const line of ["!Hello", "?Who", "$5 a day", "&Hello", "\\Hello", "~Hello"]) {
       const luau = `function f()\n  ${line}\nend\n`;
       const source = `${luau}scene start\n  After it.\nend\n`;
@@ -350,11 +351,11 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
           }))
           .sort(byPosition),
       );
-      expect(playedLines(source), line).toEqual(["After it.\n"]);
+      expect(playedLines(source, context), line).toEqual(["After it.\n"]);
     }
   });
 
-  it("calls the result of a call with the argument on the next line", () => {
+  it("calls the result of a call with the argument on the next line", (context) => {
     const source = [
       "function maker(a)",
       "  return function(b)",
@@ -374,10 +375,10 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
       "",
     ].join("\n");
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual(["AB\n"]);
+    expect(playedLines(source, context)).toEqual(["AB\n"]);
   });
 
-  it("calls the result with each argument on the lines after a callee", () => {
+  it("calls the result with each argument on the lines after a callee", (context) => {
     const source = [
       "function maker(a)",
       "  return function(b)",
@@ -401,7 +402,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
       "",
     ].join("\n");
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual(["ABCD\n"]);
+    expect(playedLines(source, context)).toEqual(["ABCD\n"]);
   });
 
   it("reports a line after a long string that holds `--`", () => {
@@ -412,7 +413,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     }
   });
 
-  it("ends a line that is not a statement before a block comment that runs on", () => {
+  it("ends a line that is not a statement before a block comment that runs on", (context) => {
     const source = "function f()\n  Hello there. --[[\nend\n]]\n  Hello\nend\nscene start\n  After it.\nend\n";
     const errors = errorsOf(source);
     expect(errors).toContainEqual(luauFirstError(source));
@@ -420,7 +421,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
       [{ line: 1, character: 8 }, "Incomplete statement: expected assignment or a function call"],
       [{ line: 1, character: 13 }, "Expected identifier after '.' on the same line"],
     ]);
-    expect(playedLines(source)).toEqual(["After it.\n"]);
+    expect(playedLines(source, context)).toEqual(["After it.\n"]);
   });
 
   it("gives a define property's value its argument on the next line, as on one line", () => {
@@ -431,25 +432,25 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     );
   });
 
-  it("reports a line that is not a statement once when a long string runs on from it", () => {
+  it("reports a line that is not a statement once when a long string runs on from it", (context) => {
     const source = "function f()\n  Hello there [[\nend\n]]\nend\nscene start\n  After it.\nend\n";
     expect(errorsOf(source).map((d) => [d.start!.line, d.start!.character, d.message])).toEqual([
       [1, 2, "Incomplete statement: expected assignment or a function call"],
     ]);
-    expect(playedLines(source)).toEqual(["After it.\n"]);
+    expect(playedLines(source, context)).toEqual(["After it.\n"]);
   });
 
-  it.each([
+  it.for<[string, string]>([
     ["after a semicolon", '  note\n    "a"; note("b")'],
     ["with nothing between", '  note\n    "a" note("b")'],
     ["after a declaration's value", '  local x = note\n    "a"; note("b")'],
-  ])("runs the statement on the line of a next-line argument %s", (_, body) => {
+  ])("runs the statement on the line of a next-line argument %s", ([, body], context) => {
     const source = `store got = ""\n\nfunction note(s)\n  got = got .. s\n  return s\nend\n\nfunction f()\n${body}\n  return got\nend\n\nscene start\n  {f()}\nend\n`;
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual(["ab\n"]);
+    expect(playedLines(source, context)).toEqual(["ab\n"]);
   });
 
-  it("closes a block at an `end` that follows a token with no space", () => {
+  it("closes a block at an `end` that follows a token with no space", (context) => {
     const source = [
       "function f()",
       "  Hello there;end",
@@ -469,16 +470,16 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
       [3, 8],
       [5, 2],
     ]);
-    expect(playedLines(source)).toEqual(["After it.\n"]);
+    expect(playedLines(source, context)).toEqual(["After it.\n"]);
   });
 
-  it("ends a line that is not a statement before a quoted string that runs on", () => {
+  it("ends a line that is not a statement before a quoted string that runs on", (context) => {
     const source =
       'function note()\n  Hello there "first\\\nend inside"\nend\nscene start\n  The story resumes here.\nend\n';
     expect(errorsOf(source).map((d) => [d.start!.line, d.start!.character, d.message])).toEqual([
       [1, 2, "Incomplete statement: expected assignment or a function call"],
     ]);
-    expect(playedLines(source)).toEqual(["The story resumes here.\n"]);
+    expect(playedLines(source, context)).toEqual(["The story resumes here.\n"]);
   });
 
   it.each(["local x", "local x: typeof({ k = 1 })"])(
@@ -489,12 +490,12 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     },
   );
 
-  it("reports the lines of a type function's body that are not statements", () => {
+  it("reports the lines of a type function's body that are not statements", (context) => {
     const source =
       'type function example(t)\n  Hello\n  1 + 2\n  "This is not a statement"\n  return t\nend\nscene start\n  After the function.\nend\n';
     expect(errorsOf(source)).toContainEqual(luauFirstError(source.slice(0, source.indexOf("scene start"))));
     expect(errorsOf(source).map((d) => d.start!.line)).toEqual([1, 2, 2, 2, 3]);
-    expect(playedLines(source)).toEqual(["After the function.\n"]);
+    expect(playedLines(source, context)).toEqual(["After the function.\n"]);
   });
 
   it("reports nothing for a type function body of Luau statements", () => {
@@ -516,7 +517,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     expect(errorsOf(source)).toEqual(luauErrors(source));
   });
 
-  it("reports a `.` that no name follows once when the next line is a comma list", () => {
+  it("reports a `.` that no name follows once when the next line is a comma list", (context) => {
     const source = "function g()\n  U.S.\n  Hi, Bob\nend\nscene start\n  After it.\nend\n";
     expect(errorsOf(source)).toEqual([
       expect.objectContaining({
@@ -525,7 +526,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
       }),
       expect.objectContaining({ message: "Expected '=' when parsing assignment, got 'end'", start: { line: 3, character: 0 } }),
     ]);
-    expect(playedLines(source)).toEqual(["After it.\n"]);
+    expect(playedLines(source, context)).toEqual(["After it.\n"]);
   });
 
   it("reports nothing for a call or assignment Luau reads in a define body before its `end`", () => {
@@ -618,7 +619,7 @@ end
 });
 
 describe("an `=` that ends its line in Luau code (#1158)", () => {
-  it("gives a declaration the values on the next line", () => {
+  it("gives a declaration the values on the next line", (context) => {
     const source = [
       "store sizes = { breadth = 2, components = 3 }",
       "",
@@ -636,7 +637,7 @@ describe("an `=` that ends its line in Luau code (#1158)", () => {
       "",
     ].join("\n");
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual(["5\n"]);
+    expect(playedLines(source, context)).toEqual(["5\n"]);
   });
 
   it.each(["a and b", "a or b", "not a", "a, not b"])(
@@ -647,7 +648,7 @@ describe("an `=` that ends its line in Luau code (#1158)", () => {
     },
   );
 
-  it("gives a reassignment the values on the next line", () => {
+  it("gives a reassignment the values on the next line", (context) => {
     const source = [
       "function f()",
       "  local a, b = 1, 2",
@@ -665,10 +666,10 @@ describe("an `=` that ends its line in Luau code (#1158)", () => {
       "",
     ].join("\n");
     expect(errorsOf(source)).toEqual([]);
-    expect(playedLines(source)).toEqual(["21\n"]);
+    expect(playedLines(source, context)).toEqual(["21\n"]);
   });
 
-  it("leaves a narrative reassignment at its line, so the story line after it plays", () => {
+  it("leaves a narrative reassignment at its line, so the story line after it plays", (context) => {
     const source = [
       "store x = 0",
       "",
@@ -682,7 +683,7 @@ describe("an `=` that ends its line in Luau code (#1158)", () => {
     expect(errorsOf(source).map((d) => [d.start!.line, d.message])).toEqual([
       [3, "Expected identifier when parsing expression, got <eof>"],
     ]);
-    expect(playedLines(source)).toEqual(["Hello there.\n"]);
+    expect(playedLines(source, context)).toEqual(["Hello there.\n"]);
   });
 
   it("reports a line the statement before it takes at that statement's report, then Luau's cascade", () => {

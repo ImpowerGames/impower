@@ -1,0 +1,5 @@
+function f() return 7 end
+scene start
+  & _G.f, x = function() return 2 end, 1
+  f is {f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "flow-scoped-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/flowScopedLocals.test.ts",
+    "test": "a branch the scene diverts to before any line of its own > reads the scene's parameter, a local of the scene's scope"
+  }
+}

@@ -16,6 +16,7 @@ import {
   compileScript,
   programCompiler,
   programSession,
+  recordedScript,
   storyBeats,
 } from "./programHarness";
 
@@ -379,8 +380,9 @@ describe("two scripts with a statement on the same line", () => {
     expect(root.sceneAt(root.addressAt(CHAPTER, 7)!)).toBe("C");
   });
 
-  it("runs the same beats from either script's flows", () => {
-    expect(storyBeats(new ProgramStory(root), "A").beats.map((b) => b.text)).toEqual([
+  it("runs the same beats from either script's flows", (context) => {
+    const story = recordedScript({ "inmemory:///main.sd": texts[MAIN]!, "inmemory:///chapter.sd": texts[CHAPTER]! }, context);
+    expect(storyBeats(story, "A").beats.map((b) => b.text)).toEqual([
       "Raffles waits.\n",
       "Bunny arrives.\n",
     ]);

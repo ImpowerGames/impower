@@ -432,7 +432,7 @@ export default function PreviewTopBar(_props: PreviewTopBarProps) {
       role="group"
       aria-label="Playback controls"
       data-running={running ? "" : undefined}
-      class="relative z-[1] grid h-[var(--preview-top-bar-height)] shrink-0 grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center gap-2 px-2.5 @max-[360px]:gap-0 @max-[360px]:px-1"
+      class="relative z-[1] grid h-[var(--preview-top-bar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-2.5 @max-[420px]:gap-0 @max-[420px]:px-1"
     >
       <div class="flex min-w-0 max-w-full items-center gap-1 justify-self-start @max-[480px]:gap-0">
         <ModeMenu mode={mode} />
@@ -467,7 +467,7 @@ export default function PreviewTopBar(_props: PreviewTopBarProps) {
           />
         )}
       </div>
-      <div class="flex items-center justify-center gap-1 @max-[360px]:gap-0">
+      <div class="flex items-center justify-center gap-1 @max-[420px]:gap-0">
         <SkipButton direction={-1} reason={skipRefusal(game, session, -1)} />
         <Button
           variant="primary"
@@ -487,7 +487,7 @@ export default function PreviewTopBar(_props: PreviewTopBarProps) {
         </Button>
         <SkipButton direction={1} reason={skipRefusal(game, session, 1)} />
       </div>
-      <div class="flex items-center gap-1 justify-self-end @max-[360px]:gap-0">
+      <div class="flex items-center gap-1 justify-self-end @max-[420px]:gap-0">
         {!live && playsGame(mode) && !session.stopped ? <AudioMenu /> : null}
         {playsGame(mode) ? <SavesMenuButton /> : null}
         <SettingsMenu mode={mode} allowSynth={!live && playsGame(mode) && !session.stopped} />

@@ -6,7 +6,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import { checkLuau, describeDiagnostic } from "../luau-conformance/typecheckTestHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
 
@@ -544,8 +544,8 @@ describe("valid Luau forms the grammar reads with their usual scopes (#1924)", (
         expect(compile(source)).toEqual(form.control ? compile(form.control) : []);
       });
       if (form.output !== undefined) {
-        test("shows its value", () => {
-          const ctx = makeRuntimeStoryFromSource(source);
+        test("shows its value", (context) => {
+          const ctx = makeRuntimeStoryFromSource(source, context);
           expect(ctx.errorMessages).toEqual([]);
           expect(ctx.story.ContinueMaximally()).toBe(form.output);
         });
@@ -569,8 +569,8 @@ const LEXICAL_LINES = [
   "@[deprecated{reason = [====[a]=====]b]====]}]\n  function f() return 7 end",
   "@[deprecated{reason = [========[a]=========]b]========]}] function f() return 7 end",
 ];
-test.each(LEXICAL_LINES)("an attribute line's arguments and comments leave it with its function (#1924): %j", (lines) => {
-  const ctx = makeRuntimeStoryFromSource(`${lines}\nscene start\n  The answer is {f()}.\nend\n`);
+test.for(LEXICAL_LINES)("an attribute line's arguments and comments leave it with its function (#1924): %j", (lines, context) => {
+  const ctx = makeRuntimeStoryFromSource(`${lines}\nscene start\n  The answer is {f()}.\nend\n`, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("The answer is 7.\n");
 });
@@ -582,29 +582,29 @@ test.each([...LEXICAL_LINES, "@[deprecated{reason = `] function`}] function f() 
   },
 );
 
-test.each([
+test.for<[string]>([
   ["@native function a() return 1 end @native function b() return 2 end\nscene start\n  Values {a()} {b()}.\nend\n"],
   ["@native --[[c]] function a() return 1 end\n@native --[[c]] @checked function b() return 2 end\nscene start\n  Values {a()} {b()}.\nend\n"],
   ["@native -- a note that ends with end\nfunction a() return 1 end\n@native function b() return 2 end\nscene start\n  Values {a()} {b()}.\nend\n"],
   ['@native function a() local s = "--" return 1 end\n@native function b() return 2 end\nscene start\n  Values {a()} {b()}.\nend\n'],
   ["@native --[[ -- note ]] function a() return 1 end\n@native function b() return 2 end\nscene start\n  Values {a()} {b()}.\nend\n"],
   ['store a = @native function() local s = "--" return 1 end\n@native function b() return 2 end\nscene start\n  Values {a()} {b()}.\nend\n'],
-])("attributed functions in a row are each their own statement (#1924): %j", (source) => {
+])("attributed functions in a row are each their own statement (#1924): %j", ([source], context) => {
   expect(holders(source, [["return 2 end", "LuauFunctionAttributes"]])).toEqual([["return 2 end", "LuauFunctionAttributes"]]);
-  const ctx = makeRuntimeStoryFromSource(source);
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Values 1 2.\n");
 });
 
-test.each([
+test.for<[string, string]>([
   ["@native\n---@param x number\nfunction f(x) return x end\nscene start\n  Value {f(3)}.\nend\n", "Value 3.\n"],
   ["function m()\n  local f = @native\n    ---@param x number\n    function(x) return x end\n  return f(4)\nend\nscene start\n  Value {m()}.\nend\n", "Value 4.\n"],
   ["@native --- doc ending with end\nfunction f(x) return x end\nscene start\n  Value {f(5)}.\nend\n", "Value 5.\n"],
-])("a documentation comment between attributes and their function (#1924): %j", async (source, output) => {
+])("a documentation comment between attributes and their function (#1924): %j", async ([source, output], context) => {
   const doc: [string, string][] = [["---", "comment.luau"]];
   if (source.includes("@param")) doc.push(["@param", "storage.type.class.luadoc.luau"]);
   expect(await scopesOf(source, doc)).toEqual(doc);
-  const ctx = makeRuntimeStoryFromSource(source);
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(output);
 });
@@ -630,13 +630,13 @@ test("an attribute line with no function reports Luau's error (#1924)", () => {
   expect(compile('@[deprecated{reason = "] function"}]\nscene start\n  Hello.\nend\n')).toContain(missing);
 });
 
-test.each([
+test.for<[string]>([
   ["@[deprecated{reason = [====[a]=====]b]====]}] function first() return 7 end\nscene start\n  The answer is {first()}.\nend\n"],
   ["@[deprecated{reason = [=======[a]=====]b]=======]}] function first() return 7 end\nscene start\n  The answer is {first()}.\nend\n"],
   ["@[deprecated{reason = [========[a]=========]b]========]}] function first() return 7 end\nscene start\n  The answer is {first()}.\nend\n"],
   ["@[deprecated{reason = [=[a]]=]}] function first() return 7 end\nscene start\n  The answer is {first()}.\nend\n"],
-])("a long string holding a close of another level keeps its function (#1924): %j", (source) => {
-  const ctx = makeRuntimeStoryFromSource(source);
+])("a long string holding a close of another level keeps its function (#1924): %j", ([source], context) => {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("The answer is 7.\n");
 });

@@ -1,0 +1,4 @@
+scene start
+  & if true then local v = cycle match("x") | x = "a" end|else end
+  Done.
+end

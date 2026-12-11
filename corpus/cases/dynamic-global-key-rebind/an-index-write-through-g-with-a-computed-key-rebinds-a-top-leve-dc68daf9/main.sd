@@ -1,0 +1,6 @@
+function f() return 7 end
+scene start
+  & local function key() return 'f' end
+  & _G[key()] = function() return 2 end
+  f is {f()}.
+end

@@ -1,0 +1,6 @@
+scene start
+  local a = 0 local f = function()
+    return 2
+  end
+  Value {f()}.
+end

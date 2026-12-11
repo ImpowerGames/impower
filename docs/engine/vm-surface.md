@@ -1105,7 +1105,6 @@ None is on the surface, as I-3011 settles.
 | `storyDraws` | `draws` of a run and a call. |
 | `executionWatch.listener` | `Host.progress`. |
 | `programSnapshotDigest` | `snapshotDigest`. |
-| `startStoryAt` | `start` with a preset, and for the first scene without arguments, which a start must not begin a turn for, `reseed` with the preset's seed, or `reset` with it when `reseed` declines, followed by `applySaveValues` with its values, a store's value before the values under it. |
 | `applyStartValues` | The preset of `start`. |
 | `applySaveValueChanges` | `applySaveValues`. |
 | `buildDefinesContext` | `defines`, merged by the engine. |

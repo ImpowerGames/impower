@@ -1,0 +1,24 @@
+store trace = ""
+store names = ""
+scene start
+  trace = outer()
+  names = frames()
+  {trace}
+  Names {names}.
+  done
+end
+
+function outer()
+  return inner()
+end
+
+function inner()
+  return debug.traceback("here")
+end
+
+function frames()
+  local closure = function()
+    return debug.info(1, "n") .. "/" .. debug.info(2, "s") .. "/" .. debug.info(3, "s")
+  end
+  return closure()
+end

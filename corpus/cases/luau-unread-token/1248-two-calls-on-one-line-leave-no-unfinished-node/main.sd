@@ -1,0 +1,7 @@
+function greet(x) end
+function f()
+  print(1) print(2)
+end
+
+scene start
+end

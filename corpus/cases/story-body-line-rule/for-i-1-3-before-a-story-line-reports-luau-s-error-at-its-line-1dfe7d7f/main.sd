@@ -1,0 +1,4 @@
+scene start
+  for i = 1, 3
+  The hero waits.
+end

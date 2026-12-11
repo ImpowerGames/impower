@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "the choose chunk > re-emits only the edited statement for an edit inside the body of a choice an if gates, and keeps the choose chunk"
+  }
+}

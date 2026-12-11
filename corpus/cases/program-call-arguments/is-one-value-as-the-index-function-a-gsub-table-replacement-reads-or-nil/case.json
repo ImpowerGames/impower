@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "what a metamethod or a builtin's callback returns > is one value as the `__index` function a `gsub` table replacement reads, or nil"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "story-body-line-rule",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/storyBodyLineRule.test.ts",
+    "test": "an if expression's `else` or `then` ending its line does not take the next line (#1658) > a reassignment's `then` in the start scene"
+  }
+}

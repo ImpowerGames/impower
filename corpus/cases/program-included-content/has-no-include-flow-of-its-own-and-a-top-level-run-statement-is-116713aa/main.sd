@@ -1,0 +1,7 @@
+store counter = 0
+run start
+
+scene start
+  Main {counter}.
+  -> S
+end

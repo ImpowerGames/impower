@@ -1,0 +1,8 @@
+{
+  "area": "luau-unread-form-highlighting",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauUnreadFormHighlighting.test.ts",
+    "test": "valid Luau forms the grammar reads with their usual scopes (#1924) > #921 a top-level line that begins with a list, its function after a comment on a later line > shows its value"
+  }
+}

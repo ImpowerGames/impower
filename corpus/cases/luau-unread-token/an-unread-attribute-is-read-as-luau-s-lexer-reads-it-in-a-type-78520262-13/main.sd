@@ -1,0 +1,6 @@
+function f()
+  local s = `{function(@) end}`
+end
+
+scene start
+end

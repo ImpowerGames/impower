@@ -1,0 +1,8 @@
+{
+  "area": "luau-block-missing-end",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauBlockMissingEnd.test.ts",
+    "test": "Luau block without `end` > a function that takes a branch's `end` inside a scene leaves the scene without one"
+  }
+}

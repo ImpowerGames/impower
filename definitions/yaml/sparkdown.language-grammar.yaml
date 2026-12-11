@@ -65,8 +65,8 @@ variables:
   # referenced-from: packages/sparkdown-language-server/src/utils/providers/getCompletions.ts
   FLOW_MODULE_KEYWORDS: ["include", "run"]
 
-  SELECTOR_FUNCTION_NAMES: ["has", "not", "is", "where", "host", "host-context"]
-  NTH_SELECTOR_FUNCTION_NAMES: ["nth-child", "nth-last-child"]
+  SELECTOR_FUNCTION_NAMES: ["has", "not", "is", "where", "host", "host-context", "host_context"]
+  NTH_SELECTOR_FUNCTION_NAMES: ["nth-child", "nth_child", "nth-last-child", "nth_last_child"]
   SELECTOR_AT_RULE_NAMES: ["container", "layer", "media", "starting-style", "starting_style"]
   SELECTOR_WORD_CHAR: '\p{L}\p{N}_-'
   SELECTOR_WORD_PART_START: '[@][\p{L}\p{N}_]'

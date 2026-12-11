@@ -1,0 +1,27 @@
+scene start
+  -> main.beta
+end
+scene main
+  if true then
+    label alpha
+    const X = 1
+    store z = 4
+    label beta
+    Counts {alpha} {beta}.
+  end
+  label gamma
+  const Y = 2
+  label delta
+  local y = 3
+  label epsilon
+  & n = n + 1
+  Then {gamma} {delta} {epsilon}.
+  if n < 2 then
+    -> epsilon
+  end
+  if n < 3 then
+    -> delta
+  end
+  done
+end
+store n = 0

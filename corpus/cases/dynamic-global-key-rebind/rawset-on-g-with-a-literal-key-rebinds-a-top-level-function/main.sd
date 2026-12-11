@@ -1,0 +1,5 @@
+function f() return 7 end
+scene start
+  & rawset(_G, 'f', function() return 2 end)
+  f is {f()}.
+end

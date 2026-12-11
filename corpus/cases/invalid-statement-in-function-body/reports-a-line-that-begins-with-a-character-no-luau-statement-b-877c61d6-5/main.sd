@@ -1,0 +1,6 @@
+function f()
+  \Hello
+end
+scene start
+  After it.
+end

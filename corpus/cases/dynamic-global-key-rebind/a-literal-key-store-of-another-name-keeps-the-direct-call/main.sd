@@ -1,0 +1,6 @@
+function f() return 7 end
+scene start
+  & _G.g = function() return 2 end
+  & _G['h'] = 3
+  f is {f()}.
+end

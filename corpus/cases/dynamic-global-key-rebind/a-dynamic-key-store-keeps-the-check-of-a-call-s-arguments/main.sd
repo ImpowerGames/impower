@@ -1,0 +1,6 @@
+function f(a) return a end
+scene start
+  & local k = 'z'
+  & _G[k] = 1
+  f is {f(1, 2)}.
+end

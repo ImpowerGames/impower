@@ -1,0 +1,8 @@
+{
+  "area": "start-scene-1750",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/startScene1750.test.ts",
+    "test": "a const function at the top level of a Luau file a top-level run loads > reads the file's locals"
+  }
+}
