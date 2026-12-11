@@ -158,6 +158,30 @@ end
     expect(context.character.ok).toMatchObject({ name: "OK", trust: 1 });
   });
 
+  test("a direct character keeps its place when a subtype define shares its name", () => {
+    const program = compile(`define companion as character with
+  trust = 1
+end
+
+define hero as character with
+  name = "DIRECT"
+end
+
+define hero as companion with
+  name = "SUB"
+end
+
+scene start
+  DIRECT:
+    Me.
+end
+`);
+    const context = program.context as any;
+    expect(context.character.hero).toMatchObject({ $type: "character", name: "DIRECT" });
+    expect(context.companion.hero).toMatchObject({ $type: "companion", name: "SUB", trust: 1 });
+    expect(messagesOf(program)).toEqual([]);
+  });
+
   test("a define whose type does not descend from character is still not a character", () => {
     const program = compile(`define widget with
   size = 1
