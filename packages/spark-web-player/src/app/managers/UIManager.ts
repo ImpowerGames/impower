@@ -2347,8 +2347,10 @@ export default class UIManager extends Manager {
         waiting.splice(waiting.indexOf(w), 1);
         into!.clears.push(...w.clears);
         for (const el of w.els) {
-          into!.els.push(el);
-          into!.at.set(el, w.at.get(el)!);
+          if (!into!.at.has(el)) {
+            into!.els.push(el);
+            into!.at.set(el, w.at.get(el)!);
+          }
         }
       }
       return into;
