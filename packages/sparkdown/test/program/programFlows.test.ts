@@ -21,8 +21,10 @@ import {
   describeRoot,
   MAIN_URI,
   programCompiler,
+  recordedScript,
   rootChunks,
   storyBeats,
+  type RecordingContext,
 } from "./programHarness";
 
 const injectDraws = () => {
@@ -45,12 +47,12 @@ const silence = <T>(run: () => T): T => {
   }
 };
 
-const programBeats = (text: string, from?: string) =>
+const programBeats = (text: string, context: RecordingContext | null, from?: string) =>
   silence(() => {
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
     injectDraws();
-    const actual = storyBeats(new ProgramStory(program.chunks!), from);
+    const actual = storyBeats(context ? recordedScript(text, context) : new ProgramStory(program.chunks!), from);
     return { actual, root: program.chunks! };
   });
 
@@ -126,7 +128,7 @@ const session = (text: string) => {
 };
 
 describe("flows on the program engine", () => {
-  it("runs a divert into the middle of a scene from another scene, counting the scene it enters", () => {
+  it("runs a divert into the middle of a scene from another scene, counting the scene it enters", (context) => {
     const { actual, root } = programBeats(
       [
         "scene start",
@@ -141,6 +143,7 @@ describe("flows on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["In A 1.", "B's middle 1 1 1."]);
     expect(opsOf(root)).toContain("JumpSym");
@@ -148,7 +151,7 @@ describe("flows on the program engine", () => {
     expect(opsOf(root)).toContain("GetCount");
   });
 
-  it("runs a divert to the target a variable holds", () => {
+  it("runs a divert to the target a variable holds", (context) => {
     const { actual, root } = programBeats(
       [
         "store target = -> there",
@@ -162,13 +165,14 @@ describe("flows on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Here.", "There 1."]);
     expect(opsOf(root)).toContain("JumpVar");
     expect(opsOf(root)).toContain("Sym");
   });
 
-  it("runs a tunnel that returns, and one that returns onward to a named target", () => {
+  it("runs a tunnel that returns, and one that returns onward to a named target", (context) => {
     const { actual, root } = programBeats(
       [
         "scene start",
@@ -193,32 +197,39 @@ describe("flows on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Start.", "In back.", "Returned 1.", "In A.", "In B 1 1."]);
     expect(opsOf(root)).toContain("TunnelReturn");
     expect(chunksWith(root, Op.Call).length).toBeGreaterThan(0);
   });
 
-  it("runs a thread that forks inside a scene, and resumes the scene when the thread is done", () => {
-    const { actual, root } = programBeats(
-      [
-        "scene start",
-        "  Before.",
-        "  <- side",
-        "  After {side}.",
-        "  <- side",
-        "  Again {side}.",
-        "  done",
-        "end",
-        "scene side",
-        "  In side.",
-        "  done",
-        "end",
-        "",
-      ].join("\n"),
-    );
+  const forkingScene = [
+    "scene start",
+    "  Before.",
+    "  <- side",
+    "  After {side}.",
+    "  <- side",
+    "  Again {side}.",
+    "  done",
+    "end",
+    "scene side",
+    "  In side.",
+    "  done",
+    "end",
+    "",
+  ].join("\n");
+
+  it("runs a thread that forks inside a scene, and resumes the scene when the thread is done", (context) => {
+    const { actual, root } = programBeats(forkingScene, context);
     expect(texts(actual)).toEqual(["Before.", "In side.", "After 1.", "In side.", "Again 2."]);
     expect(opsOf(root)).toContain("Thread");
+  });
+
+  it("resumes a scene from a save taken inside a thread it forked", () => {
+    const { program } = compileScript(forkingScene);
+    expect(program.chunks).toBeDefined();
+    const root = program.chunks!;
     const story = new ProgramStory(root);
     expect(story.Continue()).toBe("Before.\n");
     expect(story.Continue()).toBe("In side.\n");
@@ -228,7 +239,7 @@ describe("flows on the program engine", () => {
     expect(texts(storyBeats(loaded))).toEqual(["After 1.", "In side.", "Again 2."]);
   });
 
-  it("returns the first line of two with a thread between them before the assignment after it", () => {
+  it("returns the first line of two with a thread between them before the assignment after it", (context) => {
     const text = [
       "store x = 0",
       "scene start",
@@ -246,7 +257,7 @@ describe("flows on the program engine", () => {
     silence(() => {
       const { program } = compileScript(text);
       expect(program.chunks).toBeDefined();
-      const engine = new ProgramStory(program.chunks!);
+      const engine = recordedScript(text, context);
       expect(engine.Continue()).toBe("First line.\n");
       expect(engine.variablesState.$("x")).toBe(0);
       expect(engine.Continue()).toBe("Second line 1.\n");
@@ -265,7 +276,7 @@ describe("flows on the program engine", () => {
     });
     lines.push("  Tagged .. queue|red # red|blue # blue .. sequence.");
     lines.push("  if i < 5 then", "    -> again", "  end", "  done", "end", "store i = 0", "");
-    const { actual, root } = programBeats(lines.join("\n"));
+    const { actual, root } = programBeats(lines.join("\n"), null);
     expect(actual.errors).toEqual([]);
     const shown = texts(actual);
     const forms = (k: number) => ({
@@ -367,7 +378,7 @@ describe("flows on the program engine", () => {
 
   describe("counts", () => {
     for (const label of ["alpha", "beta"]) {
-      it(`count the scene's labels when the bottom line reads {start.${label}}`, () => {
+      it(`count the scene's labels when the bottom line reads {start.${label}}`, (context) => {
         const { actual } = programBeats(
           [
             "scene start",
@@ -387,12 +398,13 @@ describe("flows on the program engine", () => {
             "store n = 0",
             "",
           ].join("\n"),
+          context,
         );
           expect(texts(actual)).toEqual([`Counted ${label === "alpha" ? 3 : 4}.`]);
       });
     }
 
-    it("count a flow entered by a jump into its middle", () => {
+    it("count a flow entered by a jump into its middle", (context) => {
       const { actual } = programBeats(
         [
           "scene start",
@@ -406,11 +418,12 @@ describe("flows on the program engine", () => {
           "end",
           "",
         ].join("\n"),
+        context,
       );
       expect(texts(actual)).toEqual(["Inside 1, middle 1."]);
     });
 
-    it("do not count a flow again for a jump from inside it to its own first statement", () => {
+    it("do not count a flow again for a jump from inside it to its own first statement", (context) => {
       const { actual } = programBeats(
         [
           "scene start",
@@ -424,11 +437,12 @@ describe("flows on the program engine", () => {
           "store k = 0",
           "",
         ].join("\n"),
+        context,
       );
       expect(texts(actual)).toEqual(["Pass 1: 1.", "Pass 2: 1.", "Pass 3: 1."]);
     });
 
-    it("count a label passed once by falling through and once by a jump", () => {
+    it("count a label passed once by falling through and once by a jump", (context) => {
       const { actual } = programBeats(
         [
           "scene start",
@@ -443,11 +457,12 @@ describe("flows on the program engine", () => {
           "store again = false",
           "",
         ].join("\n"),
+        context,
       );
       expect(texts(actual)).toEqual(["Here 1.", "Here 2."]);
     });
 
-    it("count a branch and its scene, a scene that diverts to its branch, and turns since, read through the language", () => {
+    it("count a branch and its scene, a scene that diverts to its branch, and turns since, read through the language", (context) => {
       const { actual, root } = programBeats(
         [
           "store spot = -> hall.lobby",
@@ -468,6 +483,7 @@ describe("flows on the program engine", () => {
           "end",
           "",
         ].join("\n"),
+        context,
       );
       expect(texts(actual)).toEqual([
         "In the lobby.",
@@ -618,7 +634,7 @@ describe("flows on the program engine", () => {
     expect(texts(storyBeats(new ProgramStory(back.chunks!)))).toEqual(["Before.", "Other."]);
   });
 
-  it("keeps the locals of the blocks a jump stays in", () => {
+  it("keeps the locals of the blocks a jump stays in", (context) => {
     const { actual } = programBeats(
       [
         "scene start",
@@ -632,11 +648,12 @@ describe("flows on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Value 7."]);
   });
 
-  it("counts an onward return to the caller's own flow from the caller", () => {
+  it("counts an onward return to the caller's own flow from the caller", (context) => {
     const { actual } = programBeats(
       [
         "scene start",
@@ -650,6 +667,7 @@ describe("flows on the program engine", () => {
         "end",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Visits 1."]);
   });
@@ -685,7 +703,7 @@ describe("flows on the program engine", () => {
     expect(loaded.state.TurnsSince(top)).toBe(story.state.TurnsSince(top));
   });
 
-  it("counts the labels written right before the label a jump lands on", () => {
+  it("counts the labels written right before the label a jump lands on", (context) => {
     const { actual } = programBeats(
       [
         "scene start",
@@ -707,11 +725,12 @@ describe("flows on the program engine", () => {
         "store n = 0",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual(["Counts 1 1.", "Then 1 1 1 1.", "Then 1 1 2 2."]);
   });
 
-  it("counts the label above across declarations that run no code", () => {
+  it("counts the label above across declarations that run no code", (context) => {
     const { actual } = programBeats(
       [
         "scene start",
@@ -743,6 +762,7 @@ describe("flows on the program engine", () => {
         "store n = 0",
         "",
       ].join("\n"),
+      context,
     );
     expect(texts(actual)).toEqual([
       "Counts 1 1.",
@@ -816,7 +836,7 @@ describe("flows on the program engine", () => {
     expect(texts(storyBeats(new ProgramStory(next.chunks!)))).toEqual(["Pass 1!", "Pass 2!"]);
   });
 
-  it("keeps a target written in a loop's header as the author's through a rename", () => {
+  it("keeps a target written in a loop's header as the author's through a rename", (context) => {
     const text = [
       "scene start",
       "  -> A",
@@ -836,7 +856,7 @@ describe("flows on the program engine", () => {
       "end",
       "",
     ].join("\n");
-    const { actual } = programBeats(text);
+    const { actual } = programBeats(text, context);
     expect(texts(actual)).toEqual(["Entered.", "Left 2."]);
     const s = session(text);
     const renamed = s.edit("-> A\nend\nscene A", "-> B\nend\nscene B");
@@ -1247,7 +1267,7 @@ describe("the flow screenplay", () => {
       ["FLOW_2", 29, "1 time, top 1.", "The end, after 3 passes."],
       ["ENDING", 1, "The end, after 0 passes.", "The end, after 0 passes."],
     ] as const) {
-      const { actual } = programBeats(text, scene);
+      const { actual } = programBeats(text, null, scene);
       expect(actual.errors).toEqual([]);
       const shown = texts(actual);
       expect([shown.length, shown[0], shown.at(-1)], scene).toEqual([count, first, last]);

@@ -1,0 +1,7 @@
+scene start
+  local math = { abs = function() return 5 end }
+  if true then
+    local f = function() return math.abs(-1) end
+    Got {f()}.
+  end
+end

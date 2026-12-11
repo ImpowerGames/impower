@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const URI = "inmemory:///main.sd";
 
@@ -116,9 +116,10 @@ describe("const declaration validity", () => {
     expect(r.errors).toBeGreaterThan(0);
   });
 
-  it("a shadowing local is read inside its function, and the const outside it", () => {
+  it("a shadowing local is read inside its function, and the const outside it", (context) => {
     const ctx = makeRuntimeStoryFromSource(
       "const SHOW = 5\nfunction f(n)\n  local SHOW = n\n  return SHOW\nend\n\nscene start\n  Value {f(2)} {SHOW}.\nend\n",
+      context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 2 5.\n");

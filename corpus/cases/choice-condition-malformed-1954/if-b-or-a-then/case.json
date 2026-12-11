@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-malformed-1954",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionMalformed1954.test.ts",
+    "test": "choice lines starting with if keep their readings (I-1954) > * if b or a Then"
+  }
+}

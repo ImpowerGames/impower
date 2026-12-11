@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "a function a host evaluates (`EvaluateFunction`) > leaves a scene the argument it binds no parameter for"
+  }
+}

@@ -1,0 +1,8 @@
+function holder()
+  store a, b = 1, 2
+  store c = a + b
+  return 0
+end
+scene start
+  Value {c}.
+end

@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local hp = 7
+  return hp
+end
+
+scene after
+  After.
+end

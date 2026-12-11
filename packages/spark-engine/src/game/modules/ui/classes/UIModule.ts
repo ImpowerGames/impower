@@ -45,12 +45,15 @@ import {
   isAttributeProp,
   isReservedAttribute,
   PRESENCE_ATTRIBUTE,
+  STREAM_FROM_ATTRIBUTE,
+  STREAM_ORIGIN_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
   toDataAttributeName,
   WIDGET_CONTROL_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/constants/dataAttributeProps";
+import { hyphenateName } from "../../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import type {
   Binding,
   BodyNode,
@@ -71,6 +74,7 @@ import {
   addsAfter,
   chooseCastTemplate,
   findTemplate,
+  fromWord,
   isCast,
   isStream,
   isTemplated,
@@ -6161,9 +6165,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       const attrVal = this.propToAttr(resolved, boolean);
-      attributes[toDataAttributeName(prop)] = attrVal;
+      const attribute = toDataAttributeName(prop);
+      attributes[attribute] = attrVal;
       if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop, propValue, boolean, last: attrVal, deps });
+        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
       }
     }
     const el = this.createElement(
@@ -6264,9 +6269,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
       const attrVal = this.propToAttr(resolved, boolean);
-      attributes[toDataAttributeName(prop)] = attrVal;
+      const attribute = toDataAttributeName(prop);
+      attributes[attribute] = attrVal;
       if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop, propValue, boolean, last: attrVal, deps });
+        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
       }
     }
     const el = this.createElement(
@@ -6324,10 +6330,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         };
         continue;
       }
-      attributes[prop] = attrVal;
+      const attribute = toDataAttributeName(prop);
+      attributes[attribute] = attrVal;
       if (this.isReactiveProp(propValue)) {
         reactive.push({
-          prop,
+          prop: attribute,
           propValue,
           boolean: BOOLEAN_ATTRIBUTES.has(prop),
           last: attrVal,
@@ -6390,10 +6397,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.resolveShown(propValue, scope.env),
       );
       const attrVal = this.propToAttr(resolved, boolean);
-      attributes[prop] = attrVal;
+      const attribute = hyphenateName(prop);
+      attributes[attribute] = attrVal;
       if (prop === "value") hasValue = true;
       if (this.isReactiveProp(propValue)) {
-        reactive.push({ prop, propValue, boolean, last: attrVal, deps });
+        reactive.push({ prop: attribute, propValue, boolean, last: attrVal, deps });
       }
     }
     if (!hasValue && node.content) {
@@ -8033,13 +8041,72 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const element = leaving?.element ?? entry.element;
     this._leavingRoots.add(element);
-    this.streams.joinBeforeClose(name, instant);
+    const travel = this.streams.joinBeforeClose(name, instant);
     const styled =
       layoutArrivesByStyle(this.context as AnimationContext, "exit", clauses) && !instant && this.moving();
     const exit = routed
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
+    const traveling = travel ? this.composingLine() : undefined;
+    if (travel && traveling) {
+      this._mountedLayouts.delete(name);
+      let retiring: Retirement | undefined;
+      let exited: Promise<unknown> | undefined;
+      const closeNow = () => {
+        if (retiring) {
+          this._presence.delete(element);
+          this.retire(retiring);
+          return;
+        }
+        if (exited) {
+          return;
+        }
+        exited = Promise.resolve();
+        this.flushUIBatch();
+        this.destroyElement(element);
+        this._game.module.assets?.releaseLayout(name);
+        if (frame && !leaving) {
+          this.releaseIdleScreen(entry.screen!);
+        }
+      };
+      const exit = (): Promise<unknown> => {
+        if (exited) {
+          return exited;
+        }
+        if (!styled && effects.length === 0) {
+          closeNow();
+          return exited!;
+        }
+        const retired: Retirement = {
+          name,
+          held: this.heldNames(element),
+          element,
+          epoch: this._game.connection.epoch,
+          root: this._root,
+          pin: this._game.module.assets?.retireLayout(name),
+          ...(styled && effects.length ? { holders: new Set<"presence" | "beside">(["presence", "beside"]) } : {}),
+        };
+        retiring = retired;
+        element.remove();
+        this._retiring.add(retired);
+        exited = Promise.all([
+          styled
+            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => this.retire(retired, "presence"))
+            : undefined,
+          effects.length ? this.animateElements(effects).then(() => this.retire(retired, "beside")) : undefined,
+        ]);
+        return exited;
+      };
+      this.own(traveling, {
+        phase: "leave",
+        removes: true,
+        start: () => travel.then(exit),
+        finish: closeNow,
+        settle: closeNow,
+      });
+      return;
+    }
     if (styled) {
       this._mountedLayouts.delete(name);
       this.retireElement(
@@ -11447,6 +11514,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const line = $.composingLine();
           const carried = this.carryOver(mount, entries, signatures, line);
           if (line && carried.waits) {
+            const origins =
+              arriving && !instant && $.moving()
+                ? this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)))
+                : new Set<Element>();
             this.enterAfterLeave(line, mount, (settled) => {
               const shownNow = settled ? { instant: true } : (this._presented ?? presented);
               const growing = mount.growing?.reused ? mount.growing.index : undefined;
@@ -11455,6 +11526,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 this.continueInPlace(mount, growing, shownNow, fresh);
               }
               this.render(mount, shownNow, rewriteFrom, arriving && !settled, fresh);
+              this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
             });
             return;
           }
@@ -11489,9 +11561,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (mount.bottom) {
             this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
           }
+          const travels =
+            !instant && arriving && $.moving() && (entries[i]!.id === joined || i >= current) && this.travel(mount, view, entries[i]!);
           if (joins(i)) {
             this.write(mount, i, entries[i]!, { complete: true });
-            this.arriveView(view, "move");
+            this.arriveView(view, travels ? "leave" : "move");
             continue;
           }
           this.showReserved(view);
@@ -11509,7 +11583,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             atOnce ? { complete: true } : { complete: false, time },
           );
           if (!atOnce && arriving && $.moving() && $.styled("show")) {
-            this.arriveView(view);
+            this.arriveView(view, travels ? "leave" : "arrive");
           }
         }
         if (instant) {
@@ -11549,8 +11623,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             fresh && (!reveal || (reveal.time === time && reveal.lag === presented?.lag)),
           );
+          const travels =
+            arriving && i >= shown && $.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
           if (i >= shown && joins(i)) {
-            this.arriveView(view, "move");
+            this.arriveView(view, travels ? "leave" : "move");
           } else if (
             !atOnce &&
             arriving &&
@@ -11558,7 +11634,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.moving() &&
             $.styled("show")
           ) {
-            this.arriveView(view);
+            this.arriveView(view, travels ? "leave" : "arrive");
           }
         }
         const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
@@ -11736,7 +11812,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      protected arriveView(view: StreamEntryView, phase: "move" | "arrive" = "arrive"): void {
+      protected arriveView(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
         const roots = $.collectNodes(view.group);
         for (const root of roots) {
           $.updateElement(root, { attributes: $.presenceMark(root, true) });
@@ -11768,6 +11844,65 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }
           },
         });
+      }
+
+      protected travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {
+        const own = new Set($.collectNodes(view.group));
+        const origin = this.originOf(mount, entry, own);
+        if (!origin) {
+          return false;
+        }
+        for (const el of own) {
+          $.updateElement(el, { style: { visibility: null }, attributes: { [STREAM_FROM_ATTRIBUTE]: origin.id } });
+        }
+        this.unmarkAfterCompose(own, STREAM_FROM_ATTRIBUTE);
+        return true;
+      }
+
+      protected holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): Set<Element> {
+        const origins = new Set(
+          entries.flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry, new Set())])).filter(
+            (origin): origin is Element => origin !== undefined,
+          ),
+        );
+        for (const origin of origins) {
+          $.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
+        }
+        return origins;
+      }
+
+      protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
+        $.afterCompose(() => {
+          for (const el of elements) {
+            if ($.attached(el)) {
+              $.updateElement(el, { attributes: { [attribute]: null } });
+            }
+          }
+        });
+      }
+
+      protected originOf(mount: MountedStream, entry: StreamEntry, own: ReadonlySet<Element>): Element | undefined {
+        const word = fromWord(this.resolvedTemplate(mount.node, entry, mount.at));
+        const root = $._mountedLayouts.get(mount.at.layout)?.element;
+        if (!word || !root) {
+          return undefined;
+        }
+        const find = (el: Element): Element | undefined => {
+          for (const child of el.children) {
+            if (own.has(child)) {
+              continue;
+            }
+            if (child.name.split(" ").includes(word)) {
+              return child;
+            }
+            const found = find(child);
+            if (found) {
+              return found;
+            }
+          }
+          return undefined;
+        };
+        return find(root);
       }
 
       protected joinPending(stream: StreamState, at: StreamAt): boolean {
@@ -11815,14 +11950,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.finishLeaves(this.outsideStreams());
       }
 
-      joinBeforeClose(layout: string, instant: boolean): void {
+      joinBeforeClose(layout: string, instant: boolean): Promise<unknown> | undefined {
         const joined = [...this._closing].filter(([key]) => streamAt(key).layout === layout);
         for (const [key] of joined) {
           this._closing.delete(key);
         }
         const root = $._mountedLayouts.get(layout)?.element;
         if (instant || joined.length === 0 || !root || $.context?.system?.simulating) {
-          return;
+          return undefined;
         }
         const outside = this.outsideStreams();
         const within = (el: Element) => $.isWithin(el, root) && outside(el);
@@ -11830,9 +11965,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const target of Object.keys($._state.text ?? {})) {
           $.text.empty(target, within);
         }
+        let travels = false;
         for (const [key, stream] of joined) {
           this.joinNow(key, stream);
+          travels = this.travelJoined(key, stream) || travels;
         }
+        if (!travels) {
+          return undefined;
+        }
+        $.flushUIBatch();
+        return $.emitSettled(LayoutMotionMessage.type.request({}));
+      }
+
+      protected travelJoined(key: string, stream: StreamState): boolean {
+        const entry = stream.joined;
+        if (!entry || !$._compose || !$.composingLine() || !$.moving()) {
+          return false;
+        }
+        let travels = false;
+        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
+          const index = mount.rendered.findIndex((signature) => Number(signature.split(":", 2)[1]) === entry.id);
+          const view = index < 0 ? undefined : mount.entries[index];
+          travels = (view !== undefined && this.travel(mount, view, entry)) || travels;
+        }
+        return travels;
       }
 
       protected joinNow(key: string, stream: StreamState): void {

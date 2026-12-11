@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
 const URI = "inmemory:///main.sd";
 
@@ -52,8 +53,8 @@ function expectIncrementalEqualsCold(text: string): void {
   expect(compileErrors(compiler)).toEqual(coldErrors(edited));
 }
 
-function output(text: string): string {
-  return makeRuntimeStoryFromSource(text).story.ContinueMaximally();
+function output(text: string, context: RecordingContext): string {
+  return makeRuntimeStoryFromSource(text, context).story.ContinueMaximally();
 }
 
 function headError(text: string, head: string, keywords = "cycle"): string {
@@ -101,10 +102,10 @@ const FORMS: [string, string, string, string, string][] = [
 ];
 
 describe("a sequential alternator's head is an error (I-1446)", () => {
-  test.each(FORMS)("%s", (_, text, head, keywords, headless) => {
+  test.for(FORMS)("%s", ([_, text, head, keywords, headless], context) => {
     expect(coldErrors(headless)).toEqual([]);
     expect(coldErrors(text)).toEqual([headError(text, head, keywords)]);
-    expect(output(text)).toBe(output(headless));
+    expect(output(text, context)).toBe(output(headless, context));
     expectIncrementalEqualsCold(text);
   });
 

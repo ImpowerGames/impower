@@ -1,0 +1,7 @@
+store n = 2
+store mood = "happy"
+store player = { mood = "happy" }
+
+scene start
+  Whole .. plural 1.|one=apple|other=apples .. here.
+end

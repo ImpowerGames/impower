@@ -1,0 +1,7 @@
+function f(c, t)
+  if c then @ end
+  return 1
+end
+scene start
+  Value {f(true, {})}.
+end

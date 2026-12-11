@@ -10,7 +10,10 @@ import {
   type Position,
   type Range,
 } from "vscode-languageserver";
+import { STYLE_TRANSFORMERS } from "../../../../sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS";
 import { ADD_PROP_DOCUMENTATION, type AddPropPlace } from "./addPropHelp";
+import { FROM_PROP_DOCUMENTATION } from "./fromPropHelp";
+import { SELECTABLE_PROPS } from "./selectorAttributeHelp";
 import { STYLE_IMAGE_DOCUMENTATION } from "./styleImageHelp";
 
 const PROPS_GUIDE =
@@ -36,6 +39,7 @@ const VARIANTS_GUIDE =
 const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; streamTemplate?: true }[] = [
   { name: "clear", documentation: CLEAR_PROP_DOCUMENTATION },
   { name: "add", documentation: ADD_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
+  { name: "from", documentation: FROM_PROP_DOCUMENTATION, anyBody: true, streamTemplate: true },
   {
     name: "variant",
     documentation: [
@@ -52,6 +56,16 @@ const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; strea
   },
   { name: "image", documentation: STYLE_IMAGE_DOCUMENTATION, anyBody: true },
 ];
+
+const LAYOUT_PROP_NAMES = new Set(LAYOUT_PROPS.map((prop) => prop.name));
+
+const ELEMENT_PROPS: readonly string[] = [
+  ...new Set(
+    [...Object.keys(STYLE_TRANSFORMERS), ...SELECTABLE_PROPS]
+      .filter((name) => !name.startsWith("-"))
+      .map((name) => name.replaceAll("-", "_")),
+  ),
+].filter((name) => !LAYOUT_PROP_NAMES.has(name));
 
 export const getLayoutPropCompletions = (
   leftStack: { name: string }[],
@@ -71,7 +85,8 @@ export const getLayoutPropCompletions = (
     return [];
   }
   const rest = NAME_AFTER_CURSOR.exec(lineAfterCursor)![0];
-  return LAYOUT_PROPS.filter(
+  const replaced = range(cursor - typed.length, cursor + rest.length);
+  const layoutProps: CompletionItem[] = LAYOUT_PROPS.filter(
     (prop) =>
       (prop.anyBody || inLayout) &&
       (!prop.streamTemplate || place === "stream-template") &&
@@ -81,8 +96,15 @@ export const getLayoutPropCompletions = (
     kind: CompletionItemKind.Property,
     labelDetails: { description: "prop" },
     documentation: { kind: MarkupKind.Markdown, value: prop.documentation },
-    textEdit: { newText: prop.name, range: range(cursor - typed.length, cursor + rest.length) },
+    textEdit: { newText: prop.name, range: replaced },
   }));
+  const elementProps: CompletionItem[] = ELEMENT_PROPS.filter((name) => name.startsWith(typed)).map((name) => ({
+    label: name,
+    kind: CompletionItemKind.Property,
+    labelDetails: { description: "prop" },
+    textEdit: { newText: name, range: replaced },
+  }));
+  return [...layoutProps, ...elementProps];
 };
 
 export const getClearPropHover = (

@@ -1,0 +1,8 @@
+function f() return 7 end
+function swap(f)
+  f = function() return 2 end
+end
+scene start
+  & swap(1)
+  f is {f()}.
+end

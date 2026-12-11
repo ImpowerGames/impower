@@ -1,10 +1,11 @@
+import { hyphenateName } from "../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 
 export { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE };
 
 export const DATA_ATTRIBUTE_PROPS: ReadonlySet<string> = new Set(["tooltip", "variant", "speaker"]);
 
-export const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear", "add"]);
+export const ENGINE_PROPS: ReadonlySet<string> = new Set(["clear", "add", "from"]);
 
 export const ARIA_ATTRIBUTE_ALIASES: ReadonlyMap<string, string> = new Map([
   ["busy", "aria-busy"],
@@ -51,6 +52,10 @@ export const STREAM_STACK_ATTRIBUTE = "data-stream-stack";
 
 export const STREAM_RESERVED_ATTRIBUTE = "data-stream-reserved";
 
+export const STREAM_FROM_ATTRIBUTE = "data-stream-from";
+
+export const STREAM_ORIGIN_ATTRIBUTE = "data-stream-origin";
+
 export const HELD_ROOM_ATTRIBUTE = "data-held-room";
 
 export const DISPLAY_TARGETS: readonly string[] = [
@@ -74,19 +79,26 @@ const RESERVED_ATTRIBUTES = new Set([
   STYLE_IMAGE_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STREAM_RESERVED_ATTRIBUTE,
+  STREAM_FROM_ATTRIBUTE,
+  STREAM_ORIGIN_ATTRIBUTE,
   HELD_ROOM_ATTRIBUTE,
 ]);
 
 export const isReservedAttribute = (prop: string): boolean =>
-  RESERVED_ATTRIBUTES.has(prop.toLowerCase());
+  RESERVED_ATTRIBUTES.has(hyphenateName(prop).toLowerCase());
 
-export const isAttributeProp = (prop: string): boolean =>
-  !isReservedAttribute(prop) &&
-  (ATTRIBUTE_PROPS.has(prop) ||
-    isAliasedAttributeProp(prop) ||
-    prop.startsWith("aria-") ||
-    prop.startsWith("data-"));
+export const isAttributeProp = (written: string): boolean => {
+  const prop = hyphenateName(written);
+  return (
+    !isReservedAttribute(prop) &&
+    (ATTRIBUTE_PROPS.has(prop) ||
+      isAliasedAttributeProp(prop) ||
+      prop.startsWith("aria-") ||
+      prop.startsWith("data-"))
+  );
+};
 
-export const toDataAttributeName = (prop: string): string =>
-  ARIA_ATTRIBUTE_ALIASES.get(prop) ??
-  (DATA_ATTRIBUTE_PROPS.has(prop) ? `data-${prop}` : prop);
+export const toDataAttributeName = (written: string): string => {
+  const prop = hyphenateName(written);
+  return ARIA_ATTRIBUTE_ALIASES.get(prop) ?? (DATA_ATTRIBUTE_PROPS.has(prop) ? `data-${prop}` : prop);
+};

@@ -5,8 +5,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, storyBeats } from "../program/programHarness";
+import { recordedScript, storyBeats } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { checkerTextUnits } from "./luauCheckerText";
 import { officialSyntaxErrors } from "./officialSyntax";
@@ -87,12 +86,12 @@ describe("an if expression's then-arm value at column 0 after a `then` that ends
     expect(result.errors).toEqual([]);
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["true", "Hello a there.\n"],
     ["false", "Hello b there.\n"],
-  ])("is the value a story brace shows when the condition is %s", (value, text) => {
-    const { program } = compileScript(`store c = ${value}\nscene start\n  Hello {if c then\n"a"\nelse "b"} there.\nend\n`);
-    expect(storyBeats(new ProgramStory(program.chunks!)).beats.map((beat) => beat.text)).toEqual([text]);
+  ])("is the value a story brace shows when the condition is %s", ([value, text], context) => {
+    const source = `store c = ${value}\nscene start\n  Hello {if c then\n"a"\nelse "b"} there.\nend\n`;
+    expect(storyBeats(recordedScript(source, context)).beats.map((beat) => beat.text)).toEqual([text]);
   });
 
   test.each([

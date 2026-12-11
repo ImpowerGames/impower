@@ -1,0 +1,6 @@
+scene start
+  :
+    // preload the next scene
+    load forest
+  done
+end

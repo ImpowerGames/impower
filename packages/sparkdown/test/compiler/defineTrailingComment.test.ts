@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf } from "../program/programHarness";
+import { compileScript, errorsOf, recordedScript } from "../program/programHarness";
 
 const script = `define thing with
   count = 5 -- note
@@ -15,7 +14,7 @@ end
 `;
 
 describe("a define property with a trailing comment", () => {
-  test("keeps its typed value in the context and at runtime", () => {
+  test("keeps its typed value in the context and at runtime", (context) => {
     const { program } = compileScript(script);
     expect(errorsOf(program)).toEqual([]);
     expect(program.context?.["thing"]?.["$default"]).toMatchObject({
@@ -24,7 +23,7 @@ describe("a define property with a trailing comment", () => {
       label: "x",
       key: 2,
     });
-    const story = new ProgramStory(program.chunks!);
+    const story = recordedScript(script, context);
     const errors: string[] = [];
     story.onError = (message: string) => errors.push(message);
     expect(story.ContinueMaximally().trim()).toBe("number 6 boolean false x 2");

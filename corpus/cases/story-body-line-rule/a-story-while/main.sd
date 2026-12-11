@@ -1,0 +1,6 @@
+scene start
+  local a = 0 while a < 2 do
+    a = a + 1
+  end
+  Value {a}.
+end

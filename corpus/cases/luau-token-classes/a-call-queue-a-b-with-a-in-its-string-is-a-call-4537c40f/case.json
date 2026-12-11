@@ -1,0 +1,8 @@
+{
+  "area": "luau-token-classes",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauTokenClasses.test.ts",
+    "test": "a structural word is a name outside its shape (#984) > a call queue {\"a|b\"} with a `|` in its string is a call"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "flow-scoped-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/flowScopedLocals.test.ts",
+    "test": "a tunnel and a thread > a divert after a thread to a label of the same flow keeps the scene's scope"
+  }
+}

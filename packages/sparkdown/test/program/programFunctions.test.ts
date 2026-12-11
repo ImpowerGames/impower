@@ -19,14 +19,16 @@ import {
   errorsOf,
   MAIN_URI,
   programCompiler,
+  recordedScript,
   storyBeats,
+  type RecordingContext,
 } from "./programHarness";
 
-const programBeats = (text: string) => {
+const programBeats = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
   expect(program.chunks).toBeDefined();
   return {
-    actual: storyBeats(new ProgramStory(program.chunks!)),
+    actual: storyBeats(recordedScript(text, context)),
   };
 };
 
@@ -110,7 +112,7 @@ const functionOf = (root: ProgramRoot, entry: number) => {
 };
 
 describe("functions on the program engine", () => {
-  it("runs a script that calls a function, a closure, a builtin and a define's method", () => {
+  it("runs a script that calls a function, a closure, a builtin and a define's method", (context) => {
     const { actual } = programBeats(
       [
         "define counter with",
@@ -138,11 +140,12 @@ describe("functions on the program engine", () => {
         "  return string.format(\"%d/%d\", total, counter.count)",
         "end",
       ].join("\n"),
+      context,
     );
     expect(texts(actual.beats)).toEqual(["The result is 6/6.\n"]);
   });
 
-  it("returns several values, spreads them into a variadic function and packs its extras", () => {
+  it("returns several values, spreads them into a variadic function and packs its extras", (context) => {
     const { actual } = programBeats(
       [
         "store s = \"\"",
@@ -166,6 +169,7 @@ describe("functions on the program engine", () => {
         "  return a .. \",\" .. b .. \",\" .. count(pair()) .. \",\" .. count(a, pair()) .. \",\" .. packed.n",
         "end",
       ].join("\n"),
+      context,
     );
     expect(texts(actual.beats)).toEqual(["Got 1,2,2,3,2.\n"]);
   });
@@ -331,8 +335,8 @@ describe("a function value", () => {
     "end",
   ].join("\n");
 
-  it("is a symbol value wherever a function value is held", () => {
-    const { actual } = programBeats(text);
+  it("is a symbol value wherever a function value is held", (context) => {
+    const { actual } = programBeats(text, context);
     expect(texts(actual.beats)).toEqual(["Values 4 4 3,2,1 hi! false:no 5.\n"]);
 
     const { program } = compileScript(text);
@@ -490,8 +494,8 @@ describe("the write barrier", () => {
     "it",
   ];
 
-  it("marks each table these builtins change in place, and the closed cell a closure writes, once the statement that changes it runs", () => {
-    const { actual } = programBeats(text);
+  it("marks each table these builtins change in place, and the closed cell a closure writes, once the statement that changes it runs", (context) => {
+    const { actual } = programBeats(text, context);
     expect(texts(actual.beats)).toEqual(["One.\n", "Two 3 1 3.\n"]);
 
     const { program } = compileScript(text);
@@ -579,7 +583,7 @@ describe("the write barrier", () => {
     expect([...second.cells]).toEqual([cell()]);
   });
 
-  it("marks the table display joins the parts of, and the one whose unjoined `continues` it drops", () => {
+  it("marks the table display joins the parts of, and the one whose unjoined `continues` it drops", (context) => {
     const text = [
       "store shown = { parts = { \"Hello \", { tag = \"wave\" }, \"there\" } }",
       "store unjoined = { text = \"Again\", continues = true }",
@@ -591,7 +595,7 @@ describe("the write barrier", () => {
       "  done",
       "end",
     ].join("\n");
-    const { actual } = programBeats(text);
+    const { actual } = programBeats(text, context);
     expect(texts(actual.beats)).toEqual([
       "One.\n",
       "Hello there\n",
@@ -714,8 +718,8 @@ describe("upvalues", () => {
     CallStack.prototype.SetTemporaryVariable = setTemporaryVariable;
   });
 
-  it("are shared by sibling closures, and each pass of a loop closes its own", () => {
-    expect(shown()).toEqual(["Shared 2, looped 123.\n"]);
+  it("are shared by sibling closures, and each pass of a loop closes its own", (context) => {
+    expect(texts(storyBeats(recordedScript(text, context)).beats)).toEqual(["Shared 2, looped 123.\n"]);
   });
 
   it("fails when sibling closures do not share their cell", () => {
@@ -751,7 +755,7 @@ describe("upvalues", () => {
 });
 
 describe("a stack trace", () => {
-  it("names each frame by its function's symbol", () => {
+  it("names each frame by its function's symbol", (context) => {
     const { actual } = programBeats(
       [
         "store trace = \"\"",
@@ -779,6 +783,7 @@ describe("a stack trace", () => {
         "  return closure()",
         "end",
       ].join("\n"),
+      context,
     );
     const shown = texts(actual.beats).join("");
     expect(shown).toContain("<SOMEWHERE IN start>");
@@ -787,7 +792,7 @@ describe("a stack trace", () => {
     expect(shown).toContain("Names <anonymous>/frames/start.");
   });
 
-  it("names a frame inside a block by its function's symbol", () => {
+  it("names a frame inside a block by its function's symbol", (context) => {
     const text = [
       "store trace = \"\"",
       "store name = \"\"",
@@ -815,7 +820,7 @@ describe("a stack trace", () => {
     ].join("\n");
     const { program } = compileScript(text);
     expect(program.chunks).toBeDefined();
-    expect(texts(storyBeats(new ProgramStory(program.chunks!)).beats)).toEqual([
+    expect(texts(storyBeats(recordedScript(text, context)).beats)).toEqual([
       "here\nstack traceback:\n=== THREAD 1/1 (current) ===\n[TUNNEL] <SOMEWHERE IN start>\n[FUNCTION] <SOMEWHERE IN outer>\n\n",
       "Named outer loop.\n",
     ]);
@@ -1174,8 +1179,8 @@ describe("a function value as a table key", () => {
     "",
   ].join("\n");
 
-  it("is a key of its own, apart from the text tostring gives it", () => {
-    const { actual } = programBeats(script);
+  it("is a key of its own, apart from the text tostring gives it", (context) => {
+    const { actual } = programBeats(script, context);
     expect(texts(actual.beats)).toEqual(["Keys 42 and 99.\n"]);
   });
 

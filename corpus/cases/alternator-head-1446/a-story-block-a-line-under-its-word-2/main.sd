@@ -1,0 +1,6 @@
+scene start
+  cycle
+  | A
+  | B
+  end
+end

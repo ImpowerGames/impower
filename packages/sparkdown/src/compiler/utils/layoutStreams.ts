@@ -136,6 +136,13 @@ export const addsAfter = (template: ElementNode | undefined): boolean => {
   return prop?.kind === "literal" && prop.value === ADD_AFTER;
 };
 
+export const fromWord = (template: ElementNode | undefined): string | undefined => {
+  const prop = template && Object.hasOwn(template.props ?? {}, "from") ? template.props["from"] : undefined;
+  return prop?.kind === "literal" && typeof prop.value === "string" && /^[\w-]+$/.test(prop.value)
+    ? prop.value
+    : undefined;
+};
+
 const limits = (template: ElementNode, key: TemplateLabel): boolean =>
   Object.hasOwn(template.props ?? {}, key);
 

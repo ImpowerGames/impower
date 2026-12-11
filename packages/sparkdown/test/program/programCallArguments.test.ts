@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, storyBeats } from "./programHarness";
+import { compileScript, recordedScript, storyBeats, type RecordingContext } from "./programHarness";
 
 const FUNCTIONS = [
   "function f0(a0)",
@@ -83,22 +82,22 @@ const topLevel = (body: string[], result = T3): string => {
   ].join("\n");
 };
 
-function shown(text: string) {
+function shown(text: string, context: RecordingContext) {
   const lines = ({ beats, errors }: ReturnType<typeof storyBeats>) => [
     beats.map((beat) => beat.text.trim()).join(" "),
     ...errors,
   ];
   const { program } = compileScript(text);
   expect(program.chunks).toBeDefined();
-  return lines(storyBeats(new ProgramStory(program.chunks!)));
+  return lines(storyBeats(recordedScript(text, context)));
 }
 
-const expectShows = (text: string, line: string) => {
-  expect(shown(text)).toEqual([line]);
+const expectShows = (text: string, line: string, context: RecordingContext) => {
+  expect(shown(text, context)).toEqual([line]);
 };
 
 describe("a call to a function the compile found (#1215)", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["drops an argument past the parameters", inRun(["local t = { 1, f0(2, 3) }"]), "Got 1,4,nil."],
     ["passes nil for a parameter past the arguments", inRun(["local t = { 1, f2(5) }"]), "Got 1,5/nil,nil."],
     ["passes nil for each parameter when it has no arguments", inRun(["local t = { 1, f2() }"]), "Got 1,nil/nil,nil."],
@@ -121,13 +120,13 @@ describe("a call to a function the compile found (#1215)", () => {
     ["passes a variadic function nil and no extras for a last argument that returns none", inRun([], "v1(g0())"), "Got nil:0."],
     ["passes a variadic function no extras when it has no arguments after a value that returns two", inRun(["local a, b = g2(), v0()"], "tostring(a) .. \",\" .. tostring(b)"), "Got 1,0."],
     ["passes a function's arguments with no extras to a variadic call after a value that returns two", inRun([], "f2(g2(), v0())"), "Got 1/0."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("a call through a function value", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["in a local drops an argument past the parameters", inRun(["local g = f0", "local t = { 1, g(2, 3) }"]), "Got 1,4,nil."],
     ["in a local passes nil for a parameter past the arguments", inRun(["local g = f2", "local t = { 1, g(5) }"]), "Got 1,5/nil,nil."],
     ["in a table field drops an argument past the parameters", inRun(["local o = { g = f0 }", "local t = { 1, o.g(2, 3) }"]), "Got 1,4,nil."],
@@ -143,13 +142,13 @@ describe("a call through a function value", () => {
     ["that pcall calls drops an argument past the parameters", inRun(["local ok, v, w = pcall(f0, 2, 3)", "local t = { 1, ok, v, w }"]), "Got 1,true,4."],
     ["that pcall calls with no parameters drops the argument", inRun(["local ok, v, w = pcall(nine, 2)", "local t = { 1, ok, v, w }"]), "Got 1,true,9."],
     ["that a length metamethod names drops the operand past its parameters", inRun(["local c = setmetatable({}, { __len = nine })", "local t = { 1, #c }"]), "Got 1,9,nil."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("a call through a closure, a method or a table's `__call` handler", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["in a global drops an argument past the parameters", inRun(["g = function(a) return 4 end", "local t = { 1, g(2, 3) }"]), "Got 1,4,nil."],
     ["in a global passes nil for a parameter past the arguments", inRun(["g = function(a, b) return tostring(a) .. \"/\" .. tostring(b) end", "local t = { 1, g(5) }"]), "Got 1,5/nil,nil."],
     ["in a top-level local drops an argument past the parameters", topLevel(["local g = function(a) return 4 end", "local t = { 1, g(2, 3) }"]), "Got 1,4,nil."],
@@ -158,8 +157,8 @@ describe("a call through a closure, a method or a table's `__call` handler", () 
     ["as a `__call` handler drops an argument past the parameters", inRun(["local c = setmetatable({}, { __call = function(self, a) return 4 end })", "local t = { 1, c(2, 3) }"]), "Got 1,4,nil."],
     ["as a `__call` handler that names a function passes nil for a parameter past the arguments", inRun(["local c = setmetatable({}, { __call = h2 })", "local t = { 1, c() }"]), "Got 1,table/nil,nil."],
     ["as a `__call` handler that names a function drops an argument past the parameters", inRun(["local c = setmetatable({}, { __call = h2 })", "local t = { 1, c(5, 6) }"]), "Got 1,table/5,nil."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
@@ -171,7 +170,7 @@ describe("a method call that a `__namecall` handler takes", () => {
     );
   const PAIR = "function(self, a, b) return tostring(a) .. \"/\" .. tostring(b) end";
   const COUNT = "function(self, ...) return select(\"#\", ...) end";
-  it.each([
+  it.for<[string, string, string]>([
     ["spreads a last argument that returns two", namecall(PAIR, "g2()"), "Got 1/2."],
     ["gives the first value of an earlier argument that returns two", namecall(PAIR, "g2(), 9"), "Got 1/9."],
     ["gives nil for an earlier argument that returns none", namecall(PAIR, "g0(), 9"), "Got nil/9."],
@@ -179,13 +178,13 @@ describe("a method call that a `__namecall` handler takes", () => {
     ["that is variadic counts both values of a last argument that returns two", namecall(COUNT, "g2()"), "Got 2."],
     ["that is variadic counts none for a last argument that returns none", namecall(COUNT, "g0()"), "Got 0."],
     ["that is variadic counts nil for an earlier argument that returns none", namecall(COUNT, "g0(), 9"), "Got 2."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("a local that a block declares with the name of a variadic function of the same function", () => {
-  it("is what the calls in its block call, the function before it", () => {
+  it("is what the calls in its block call, the function before it", (context) => {
     expectShows(
       [
         "function run()",
@@ -212,6 +211,7 @@ describe("a local that a block declares with the name of a variadic function of 
         "",
       ].join("\n"),
       "Got 13,5,8.",
+      context,
     );
   });
 
@@ -227,7 +227,7 @@ describe("a local that a block declares with the name of a variadic function of 
       "end",
       "",
     ].join("\n");
-  it.each([
+  it.for<[string, string, string]>([
     [
       "is what a generic `for` loop's body calls when a loop variable has the name",
       withFoo([
@@ -262,35 +262,35 @@ describe("a local that a block declares with the name of a variadic function of 
       ]),
       "Got 1.",
     ],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("a variadic closure called by name (#1217)", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["counts its arguments", topLevel(["local pick = function(...) return select(\"#\", ...) end", "local n = pick(1, 2)"], "n"), "Got 2."],
     ["counts them in a line that shows its call", topLevel(["local pick = function(...) return select(\"#\", ...) end"], "pick(1, 2)"), "Got 2."],
     ["returns its value in a line that shows its call", topLevel(["local pick = function(...) return 7 end"], "pick(1, 2)"), "Got 7."],
     ["counts its arguments as a global", topLevel(["pick = function(...) return select(\"#\", ...) end", "local n = pick(1, 2)"], "n"), "Got 2."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("a builtin iterator held in a variable (#1216)", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["called with no arguments as an operand", topLevel(["store it = string.gmatch(\"a b\", \"%a+\")", "store got = \"q\"", "got = got .. it()"], "got"), "Got qa."],
     ["called with no arguments in a table", topLevel(["store it = string.gmatch(\"a b\", \"%a+\")", "store t = {}", "t = { \"q\", it() }"], "t[1] .. \" \" .. t[2]"), "Got q a."],
     ["called with two arguments", topLevel(["store it = string.gmatch(\"a b\", \"%a+\")", "store got = \"q\"", "got = got .. it(nil, nil)"], "got"), "Got qa."],
     ["in a local, called with no arguments in a table", inRun(["local it = string.gmatch(\"a b\", \"%a+\")", "local t = { \"q\", it() }"], "t[1] .. \" \" .. t[2]"), "Got q a."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("a builtin called through a value", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["in a local drops an argument past its parameters", inRun(["local f = tostring", "local t = { 1, f(2, 3) }"]), "Got 1,2,nil."],
     ["in a top-level local drops an argument past its parameters", topLevel(["local f = tostring", "local t = { 1, f(2, 3) }"]), "Got 1,2,nil."],
     ["in a table field drops an argument past its parameters", inRun(["local o = { f = tostring }", "local t = { 1, o.f(2, 3) }"]), "Got 1,2,nil."],
@@ -300,12 +300,12 @@ describe("a builtin called through a value", () => {
     ["that takes any number of arguments, in a top-level local", topLevel(["local s = select", "local n = s(\"#\", 1, 2)"], "n"), "Got 2."],
     ["that takes any number of arguments, in a top-level local, counts none for a last argument that returns none", topLevel(["local s = select", "local n = s(\"#\", g0())"], "n"), "Got 0."],
     ["that takes any number of arguments, in a table field, counts none for a last argument that returns none", inRun(["local o = { s = select }", "local n = o.s(\"#\", g0())"], "tostring(n)"), "Got 0."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 
-  const raisedBy = (text: string) => shown(text);
-  it.each([
+  const raisedBy = (text: string, context: RecordingContext) => shown(text, context);
+  it.for<[string, string[], string[], string]>([
     [
       "of numbers raises a missing argument",
       ["local f = math.abs", "local t = { 1, f() }"],
@@ -324,9 +324,9 @@ describe("a builtin called through a value", () => {
       ["local o = nil", "local t = { 1, string.format(\"%s\", g0()) }"],
       "missing argument #2",
     ],
-  ])("%s, as its direct call does", (_name, through, direct, error) => {
-    const raised = raisedBy(inRun(through));
-    expect(raised).toEqual(raisedBy(inRun(direct)));
+  ])("%s, as its direct call does", ([_name, through, direct, error], context) => {
+    const raised = raisedBy(inRun(through), context);
+    expect(raised).toEqual(raisedBy(inRun(direct), context));
     expect(raised.slice(1)).toEqual([expect.stringContaining(error)]);
   });
 });
@@ -339,7 +339,7 @@ describe("a call, an index or a method chained on a call", () => {
     "function o:me() return self end",
     "function o:bump() hit = hit + 1 end",
   ];
-  it.each([
+  it.for<[string, string, string]>([
     ["calls what a field call returns", inRun(O, "o.get()(5)"), "Got 5."],
     ["calls what a method call returns", inRun(O, "o:make()(2)"), "Got 6."],
     ["calls what a method call with arguments returns", inRun(["local o = {}", "function o:adder(a) return function(b) return a + b end end"], "o:adder(1)(2)"), "Got 3."],
@@ -361,8 +361,8 @@ describe("a call, an index or a method chained on a call", () => {
     ["stores and compounds through what a call returns in a function body", inRun(["local t = { a = { x = 1 }, s = \"a\", y = 5, 10 }", "local gets = 0", "local keys = 0", "local o = { get = function() gets = gets + 1 return t end }", "function o:me() return t end", "local function key() keys = keys + 1 return \"x\" end", "o.get().a.x += 2", "o:me().a.x *= 10", "o.get().a[key()] -= 1", "o:me().s ..= \"b\"", "o.get().y = 7", "(t)[key()] = 4", "o:me()[1] += 5"], "t.a.x .. \"/\" .. t.s .. \"/\" .. t.y .. \"/\" .. t.x .. \"/\" .. t[1] .. \"/\" .. gets .. \"/\" .. keys"), "Got 29/ab/7/4/15/3/2."],
     ["calls through the links after a call in a function body", inRun(["local n = 0", "local o = {}", "function o:bump() n = n + 1 return self end", "function o:me() return self end", "local box = { o = o }", "o:me():bump()", "o:bump():bump():bump()", ";(o):bump()", "box.o:me():bump()"], "n"), "Got 6."],
     ["stores and calls through what a call returns in an explicit statement at the top level", topLevel(["store t = { a = { x = 1 }, n = 0, y = 5, k = 10, s = \"a\" }", "function mko()", "  local o = {}", "  function o.get() return t end", "  function o:me() return t end", "  function o:bump() t.n = t.n + 1 return self end", "  return o", "end", "local o = mko()", "& o.get().a.x += 2", "& o:me().a.x *= 10", "& o:bump():bump()", "& (t).y //= 2", "& o:me()[\"k\"] += 5", "& o.get().s = \"b\""], "t.a.x .. \"/\" .. t.n .. \"/\" .. t.y .. \"/\" .. t.k .. \"/\" .. t.s"), "Got 30/2/2/15/b."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 
   const POINT = [
@@ -375,12 +375,12 @@ describe("a call, an index or a method chained on a call", () => {
     "  end",
     "end",
   ];
-  it.each([
+  it.for<[string, string, string]>([
     ["indexes the instance `new` builds", [...POINT, "scene start", "  Got {new Point(1, 2).s}.", "end", ""].join("\n"), "Got 1/2."],
     ["calls a method of the instance `new` builds", [...POINT, "scene start", "  Got {new Point(3, 4):get()}.", "end", ""].join("\n"), "Got 3/4."],
     ["indexes the instance `new` builds from a call that returns two", [...FUNCTIONS, ...POINT, "scene start", "  Got {new Point(g2()).s}.", "end", ""].join("\n"), "Got 1/2."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
@@ -390,7 +390,7 @@ describe("a call whose one value is taken", () => {
     "local function mk() return t, 9 end",
     "local function mf() return function(a, b) return tostring(a) .. \"/\" .. tostring(b) end, 9 end",
   ];
-  it.each([
+  it.for<[string, string, string]>([
     ["is indexed by its first value", inRun(MK, "mk().x"), "Got 7."],
     ["is indexed by bracket on its first value", inRun(MK, "mk()[1]"), "Got 7."],
     ["calls its first value", inRun(MK, "mf()(g2())"), "Got 1/2."],
@@ -409,13 +409,13 @@ describe("a call whose one value is taken", () => {
     ["is nil through an `and` in an if expression's arm and a backtick string", inRun(["local function f() return if true then g0() and 7 else 0 end"], "select(\"#\", f()) .. `[{g0() and 7}]`"), "Got 1[nil]."],
     ["is one value as a table's keyed field, even the last", inRun(["local t = { [1] = g2() }", "local u = { 5, [9] = g2() }"], "tostring(t[1]) .. tostring(t[2]) .. \"/\" .. tostring(u[9]) .. tostring(u[10])"), "Got 1nil/1nil."],
     ["is one value as a table's computed key", inRun(["local k = {}", "local function keys() return k, 9 end", "local t = { [keys()] = 7 }"], "tostring(t[k])"), "Got 7."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
 describe("what a metamethod or a builtin's callback returns", () => {
-  it.each([
+  it.for<[string, string, string]>([
     ["is one value as an `__index` function's", inRun(["local t = setmetatable({}, { __index = function(t, k) return k, 9 end })"], "select(\"#\", t.x) .. \"/\" .. t.x .. \"/\" .. select(\"#\", t[\"y\"])"), "Got 1/x/1."],
     ["is nil for an `__index` function that returns none", inRun(["local t = setmetatable({}, { __index = function() end })"], "tostring(t.x) .. \"/\" .. select(\"#\", t.x)"), "Got nil/1."],
     ["is one value as an `__index` function's reached through an `__index` table", inRun(["local inner = setmetatable({}, { __index = function() return 7, 8 end })", "local t = setmetatable({}, { __index = inner })"], "select(\"#\", t.z) .. \"/\" .. t.z"), "Got 1/7."],
@@ -430,8 +430,8 @@ describe("what a metamethod or a builtin's callback returns", () => {
     ["is one value as the `__index` function a `gsub` table replacement reads, or nil", inRun(["local upper = setmetatable({}, { __index = function(t, k) return k:upper(), 9 end })", "local none = setmetatable({}, { __index = function() end })"], "(string.gsub(\"ab\", \"%a\", upper)) .. \"/\" .. (string.gsub(\"ab\", \"%a\", none))"), "Got AB/ab."],
     ["is an `xpcall` handler's first value, or nil when it returns none", inRun([], "select(\"#\", xpcall(function() error(\"boom\") end, function() return 1, 2 end)) .. \"/\" .. tostring(select(2, xpcall(function() error(\"boom\") end, function() end)))"), "Got 2/nil."],
     ["is every value an `xpcall`'s function returns", inRun(["local ok, a, b = xpcall(function() return 1, 2 end, tostring)"], "tostring(ok) .. tostring(a) .. tostring(b)"), "Got true12."],
-  ])("%s", (_name, text, line) => {
-    expectShows(text, line);
+  ])("%s", ([_name, text, line], context) => {
+    expectShows(text, line, context);
   });
 });
 
@@ -460,7 +460,7 @@ describe("a function a host evaluates (`EvaluateFunction`)", () => {
     "end",
     "",
   ].join("\n");
-  it.each([
+  it.for<[string, string, unknown[], unknown]>([
     ["drops an argument past the parameters", "first", [5, 6], 5],
     ["passes nil for a parameter past the arguments", "pair", [7], "7/nil"],
     ["packs a variadic function's arguments for its `...`", "count", [1, 2], 2],
@@ -468,9 +468,9 @@ describe("a function a host evaluates (`EvaluateFunction`)", () => {
     ["gives a variadic function's fixed parameter the first argument", "head", [1, 2, 3], "1:2"],
     ["returns nothing from a function with no parameters that returns nothing", "noop", [9], null],
     ["leaves a scene the argument it binds no parameter for", "quiet", [4], 4],
-  ])("%s", (_name, name, args, result) => {
+  ])("%s", ([_name, name, args, result], context) => {
     const { program } = compileScript(HOST);
     expect(program.chunks).toBeDefined();
-    expect(new ProgramStory(program.chunks!).EvaluateFunction(name, args)).toEqual(result);
+    expect(recordedScript(HOST, context).EvaluateFunction(name, args)).toEqual(result);
   });
 });

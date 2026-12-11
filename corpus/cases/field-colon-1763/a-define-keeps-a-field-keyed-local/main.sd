@@ -1,0 +1,10 @@
+define box with
+  local : 3
+end
+
+-> start
+scene start
+  S {box["local"]}
+  fin
+
+end

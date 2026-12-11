@@ -12,6 +12,7 @@ import { effectChain, moveEffect, REORDERABLE_EFFECTS, switchModulator } from ".
 import { synthParameterPlot } from "./synthParameterPlot";
 import { HeldPlayButton } from "./HeldPlayButton";
 import { repeatInterval } from "./syllableCadence";
+import { rollChange, SYNTH_FAMILIES } from "./rollSynth";
 import { SynthTracks } from "./SynthTracks";
 import { FULL_WINDOW, type TrackWindow } from "./trackView";
 import { TryNote } from "./TryNote";
@@ -194,6 +195,13 @@ const GROUPS: GroupSpec[] = [
       { key: "q", label: "Q" },
     ],
   },
+];
+
+type Tab = "edit" | "randomize";
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: "edit", label: "Edit" },
+  { key: "randomize", label: "Randomize" },
 ];
 
 const schema = schema_synth() as Record<string, unknown>;
@@ -441,6 +449,7 @@ export function SynthInspector({
   const held = useRef<HeldSynth>({ declaration: state.target, generation: 0, window: FULL_WINDOW });
   const followed = useRef<{ line?: number; property?: string }>();
   const [pointsOpen, setPointsOpen] = useState(true);
+  const [tab, setTab] = useState<Tab>("edit");
   const [, setWindow] = useState<TrackWindow>(FULL_WINDOW);
   const { target, draft } = state;
   const fresh = draft?.stale ? undefined : draft?.audio ?? state.audio;
@@ -509,8 +518,33 @@ export function SynthInspector({
     <section class="synth-inspector" aria-label={`Synth inspector for ${target.name}`}>
       <header class="synth-inspector-header">
         <strong>{target.name}</strong>
-        <span class="synth-inspector-tab" aria-current="true">Edit</span>
-        <button type="button" disabled>Randomize</button>
+        <div class="synth-inspector-tabs" role="tablist" aria-label="Synth inspector views">
+          {TABS.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`synth-tab-${key}`}
+              class="synth-inspector-tab"
+              aria-selected={tab === key}
+              aria-controls={`synth-panel-${key}`}
+              tabIndex={tab === key ? 0 : -1}
+              onClick={() => setTab(key)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+                event.preventDefault();
+                const index = TABS.findIndex((entry) => entry.key === key);
+                const next = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1
+                  : (index + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
+                setTab(TABS[next]!.key);
+                const tablist = event.currentTarget.parentElement;
+                tablist?.querySelector<HTMLButtonElement>(`#synth-tab-${TABS[next]!.key}`)?.focus();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <HeldPlayButton
           disabled={playDisabled}
           interval={() => repeatInterval(shown, cadence)}
@@ -530,7 +564,45 @@ export function SynthInspector({
         stale={!fresh}
         status={status}
       />
-      <div class="synth-inspector-fields" ref={fieldsRef} data-stale={pending ? "" : undefined}>
+      {tab === "randomize" ? (
+        <div
+          class="synth-inspector-fields synth-randomize"
+          id="synth-panel-randomize"
+          role="tabpanel"
+          aria-labelledby="synth-tab-randomize"
+          data-stale={pending ? "" : undefined}
+        >
+          <p id="synth-randomize-help" class="synth-randomize-help">
+            Each press writes a new variation of that family into the script. Undo returns to the previous sound.
+          </p>
+          <div class="synth-families" role="group" aria-label="Roll a preset family" aria-describedby="synth-randomize-help">
+            {SYNTH_FAMILIES.map((family) => (
+              <button
+                key={family.key}
+                type="button"
+                class="synth-family"
+                data-synth-family={family.key}
+                aria-disabled={editable ? undefined : "true"}
+                onClick={() => {
+                  if (!editable) return;
+                  void edit.commit((view) => rollChange(family, view));
+                }}
+              >
+                {family.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      <div
+        class="synth-inspector-fields"
+        ref={fieldsRef}
+        id="synth-panel-edit"
+        role="tabpanel"
+        aria-labelledby="synth-tab-edit"
+        hidden={tab !== "edit"}
+        data-stale={pending ? "" : undefined}
+      >
         {base && shown ? <>
           {ordered.map(({ key, title, fields: specs }) => {
             const general = key === "general";

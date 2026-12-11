@@ -1,0 +1,12 @@
+function f()
+  local match = function(n) return n end
+  match(1)
+
+  -- a note
+  return 7
+end
+
+scene start
+  Value {f()}.
+  After.
+end

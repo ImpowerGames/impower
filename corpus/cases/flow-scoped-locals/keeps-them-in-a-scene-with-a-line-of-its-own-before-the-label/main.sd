@@ -1,0 +1,18 @@
+scene start
+  -> interrogation("nine")
+end
+scene interrogation(hour)
+  local tries = 0
+  Opening line.
+  label hub
+  INSPECTOR:
+    Where were you at {hour}? ({tries})
+  if tries < 2 then
+    -> pressing
+  end
+  done
+  branch pressing
+    tries += 1
+    -> hub
+  end
+end

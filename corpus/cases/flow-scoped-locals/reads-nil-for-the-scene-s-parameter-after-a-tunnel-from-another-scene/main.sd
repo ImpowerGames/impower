@@ -1,0 +1,15 @@
+scene start
+  -> S(4)
+end
+scene S(x)
+  -> T ->
+  done
+  branch B
+    In B {tostring(x)}.
+    ->->
+  end
+end
+scene T
+  -> S.B ->
+  ->->
+end

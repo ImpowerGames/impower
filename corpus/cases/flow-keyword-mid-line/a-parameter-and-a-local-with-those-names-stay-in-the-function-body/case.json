@@ -1,0 +1,8 @@
+{
+  "area": "flow-keyword-mid-line",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/flowKeywordMidLine.test.ts",
+    "test": "scene and branch as names inside a function > a parameter and a local with those names stay in the function body"
+  }
+}

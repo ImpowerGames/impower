@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local cycle = "q"
+  local s = tostring(cycle) .. "|"
+  return s
+end

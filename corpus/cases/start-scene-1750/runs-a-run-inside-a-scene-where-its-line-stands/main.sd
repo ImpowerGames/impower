@@ -1,0 +1,8 @@
+store n = 0
+scene start
+  Before {n}.
+  run step
+  After {n}.
+  run step
+  Last {n}.
+end

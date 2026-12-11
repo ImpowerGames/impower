@@ -1,0 +1,8 @@
+{
+  "area": "packed-luau-values-3220",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/packedLuauValues3220.test.ts",
+    "test": "a function value is made by MakeClosure (I-3220) > emits MakeClosure for functions and define methods, with and without captures, and builds no closure table"
+  }
+}

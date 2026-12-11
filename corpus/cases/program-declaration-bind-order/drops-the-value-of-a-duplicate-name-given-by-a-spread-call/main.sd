@@ -1,0 +1,9 @@
+function pair()
+  return 3, 4
+end
+store a = 1
+store b, a = pair()
+
+scene start
+  Value {a} {b}.
+end

@@ -1,0 +1,12 @@
+function f()
+  repeat
+    Hello there.
+  until true
+end
+
+scene start
+  & f()
+  After the call.
+  Closing line.
+  done
+end

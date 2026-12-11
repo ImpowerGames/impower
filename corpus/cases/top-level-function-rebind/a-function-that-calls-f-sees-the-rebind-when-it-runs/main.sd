@@ -1,0 +1,6 @@
+function f() return 7 end
+function g() return f() end
+scene start
+  & f = function() return 4 end
+  g is {g()}.
+end

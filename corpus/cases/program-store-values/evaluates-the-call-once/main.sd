@@ -1,0 +1,11 @@
+store calls = 0
+function counted()
+  calls = calls + 1
+  return calls, calls * 10
+end
+
+store a, b = counted()
+
+scene start
+  Value {a} and {b} after {calls} call.
+end

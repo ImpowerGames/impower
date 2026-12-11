@@ -1,0 +1,15 @@
+scene start
+  -> S(4)
+end
+scene S(x)
+  local a = 1
+  -> B
+  label L
+  At L {x} {a} {tostring(b)}.
+  done
+  branch B
+    local b = 2
+    & a = a + 1
+    -> L
+  end
+end

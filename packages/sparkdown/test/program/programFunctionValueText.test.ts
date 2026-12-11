@@ -3,22 +3,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, storyBeats } from "./programHarness";
+import { compileScript, recordedScript, storyBeats, type RecordingContext } from "./programHarness";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-const texts = (script: string) => {
+const texts = (context: RecordingContext, script: string) => {
   const { program } = compileScript(script);
   expect(program.chunks).toBeDefined();
-  return storyBeats(new ProgramStory(program.chunks!)).beats.map((b) =>
+  return storyBeats(recordedScript(script, context)).beats.map((b) =>
     b.text.trimEnd(),
   );
 };
 
 describe("a function value written into a line", () => {
-  it("prints as function: <name>, as tostring does", () => {
+  it("prints as function: <name>, as tostring does", (context) => {
     expect(
-      texts(
+      texts(context,
         [
           "function f()",
           "  return 1",
@@ -34,9 +34,9 @@ describe("a function value written into a line", () => {
     ).toEqual(["Value function: f and function: f, function: f."]);
   });
 
-  it("keeps its table key distinct from the string tostring gives", () => {
+  it("keeps its table key distinct from the string tostring gives", (context) => {
     expect(
-      texts(
+      texts(context,
         [
           "function f()",
           "  return 1",
@@ -52,9 +52,9 @@ describe("a function value written into a line", () => {
     ).toEqual(["Keys 42 and 99."]);
   });
 
-  it("prints a function that captures a local the same way", () => {
+  it("prints a function that captures a local the same way", (context) => {
     expect(
-      texts(
+      texts(context,
         [
           "scene start",
           "  local n = 1",
@@ -70,9 +70,9 @@ describe("a function value written into a line", () => {
     ).toEqual(["Value function: h, function: h."]);
   });
 
-  it("prints the first of several returned values as a function", () => {
+  it("prints the first of several returned values as a function", (context) => {
     expect(
-      texts(
+      texts(context,
         [
           "function f()",
           "  return 1",
@@ -91,9 +91,9 @@ describe("a function value written into a line", () => {
     ).toEqual(["Value function: f."]);
   });
 
-  it("prints a closure and a builtin as tostring does", () => {
+  it("prints a closure and a builtin as tostring does", (context) => {
     expect(
-      texts(
+      texts(context,
         [
           "function make(n)",
           "  return function() return n end",
@@ -114,8 +114,8 @@ describe("a function value written into a line", () => {
     ]);
   });
 
-  it("prints a function value in a choice's text", () => {
-    const { program } = compileScript(
+  it("prints a function value in a choice's text", (context) => {
+    const story = recordedScript(
       [
         "function f()",
         "  return 1",
@@ -135,8 +135,8 @@ describe("a function value written into a line", () => {
         "  done",
         "end",
       ].join("\n"),
+      context,
     );
-    const story = new ProgramStory(program.chunks!);
     story.ContinueMaximally();
     expect(story.currentChoices.map((c) => c.text)).toEqual([
       "Use function: f",

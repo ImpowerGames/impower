@@ -1,0 +1,8 @@
+{
+  "area": "program-flow-parameters",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFlowParameters.test.ts",
+    "test": "an onward return to a variable target > passes its arguments to the flow the variable holds"
+  }
+}

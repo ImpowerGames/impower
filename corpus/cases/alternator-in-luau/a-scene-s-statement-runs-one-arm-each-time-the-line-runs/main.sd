@@ -1,0 +1,14 @@
+store trail = ""
+function add(s)
+  trail = trail .. s
+end
+store passes = 0
+scene start
+  label top
+  & passes = passes + 1
+  & cycle | add("a") | add("b") end
+  if passes < 3 then
+    -> top
+  end
+  Log {trail}.
+end

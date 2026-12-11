@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ProgramStory } from "../../src/program/ProgramStory";
-import { compileScript, errorsOf, storyRun } from "./programHarness";
+import { compileScript, errorsOf, recordedScript, storyRun, type RecordingContext } from "./programHarness";
 
-const run = (text: string) => {
+const run = (text: string, context: RecordingContext) => {
   const { program } = compileScript(text);
-  const result = program.chunks ? storyRun(new ProgramStory(program.chunks), []) : null;
+  const result = program.chunks ? storyRun(recordedScript(text, context), []) : null;
   return { errors: errorsOf(program), result };
 };
 
@@ -14,7 +13,7 @@ const noArm = (name: string, line: number): [number, string] => [
 ];
 
 describe("an alternator keyword with no arms (#1617)", () => {
-  it.each([
+  it.for([
     ["shuffle done", "scene start\n  shuffle done\nend\n", "shuffle", 1],
     ["shuffle, done with a comma for an arm separator", "scene start\n  shuffle, done\nend\n", "shuffle", 1],
     ["shuffle on its own line", "scene start\n  shuffle\n  done\nend\n", "shuffle", 1],
@@ -24,24 +23,24 @@ describe("an alternator keyword with no arms (#1617)", () => {
     ["cycle x", "scene start\n  cycle x\nend\n", "cycle", 1],
     ["queue done", "scene start\n  queue done\nend\n", "queue", 1],
     ["shuffle queue x", "scene start\n  shuffle queue x\nend\n", "shuffle queue", 1],
-  ] as const)("reports the missing arm and does not throw out of Continue: %s", (_name, text, keyword, line) => {
+  ] as const)("reports the missing arm and does not throw out of Continue: %s", ([_name, text, keyword, line], context) => {
     let outcome: ReturnType<typeof run> | undefined;
     expect(() => {
-      outcome = run(text);
+      outcome = run(text, context);
     }).not.toThrow();
     expect(outcome!.errors).toContainEqual(noArm(keyword, line));
   });
 
-  it("reads an inline {shuffle} as a name and does not throw out of Continue", () => {
+  it("reads an inline {shuffle} as a name and does not throw out of Continue", (context) => {
     let outcome: ReturnType<typeof run> | undefined;
     expect(() => {
-      outcome = run("scene start\n  Pick {shuffle}.\n  done\nend\n");
+      outcome = run("scene start\n  Pick {shuffle}.\n  done\nend\n", context);
     }).not.toThrow();
     expect(outcome!.errors).toEqual([]);
   });
 
-  it("leaves an alternator with arms unchanged", () => {
-    const { errors, result } = run("scene start\n  shuffle queue | Lucky. | Plain. end\nend\n");
+  it("leaves an alternator with arms unchanged", (context) => {
+    const { errors, result } = run("scene start\n  shuffle queue | Lucky. | Plain. end\nend\n", context);
     expect(errors).toEqual([]);
     expect(result!.errors).toEqual([]);
     expect(result!.beats.length).toBe(1);

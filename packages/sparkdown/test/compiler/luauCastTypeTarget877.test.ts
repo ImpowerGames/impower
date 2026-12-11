@@ -11,7 +11,7 @@ import { ensureSyntaxTree, matchBrackets } from "@codemirror/language";
 import { VSCodeLanguageSupport } from "../../../codemirror-vscode-language/src/classes/VSCodeLanguageSupport";
 import grammar from "../../language/sparkdown.language-grammar.json";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 let official: Awaited<ReturnType<typeof loadOfficialLuau>>;
 beforeAll(async () => { official = await loadOfficialLuau(); });
@@ -34,8 +34,8 @@ function expectLuauReading(body: string): void {
 }
 
 describe("casts read their targets as types (#877)", () => {
-  test.each(["", "  "].flatMap((indent) => ["", " --[[c]]", " --[====[long\ncomment]====]", " -- line"].map((comment) => [indent, comment])))
-    ("recovers an unfinished extra qualifier before %s return with %s", async (indent, comment) => {
+  test.for(["", "  "].flatMap((indent) => ["", " --[[c]]", " --[====[long\ncomment]====]", " -- line"].map((comment): [string, string] => [indent, comment])))
+    ("recovers an unfinished extra qualifier before %s return with %s", async ([indent, comment], context) => {
       const declaration = `function f()\n  local a = 55 :: types.Number.${comment}\n${indent}return 55\nend\n`;
       const source = `${declaration}\nscene start\n  Value {f()}.\nend\n`;
       expect(official(declaration).errors).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe("casts read their targets as types (#877)", () => {
       const qualifierEnd = source.indexOf(`\n${indent}return`);
       const endLines = source.slice(0, qualifierEnd).split("\n");
       expect(diagnostics?.[0]?.range).toEqual({ start: { line: 1, character: 30 }, end: { line: endLines.length - 1, character: endLines.at(-1)!.length } });
-      const runtime = makeRuntimeStoryFromSource(source);
+      const runtime = makeRuntimeStoryFromSource(source, context);
       expect(runtime.errorMessages[0]).toEqual(expect.stringContaining("takes at most one module prefix"));
       expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
     });
@@ -84,8 +84,8 @@ describe("casts read their targets as types (#877)", () => {
       expect(source.slice(dot.from, dot.to)).toBe(".");
       expect(treeScopeStackAt(tree, source.lastIndexOf("."))).toContain("meta.template.expression.accessor.sd");
     });
-  test.each(["types.ui.Button", "types --[[c]] .ui.Button", "types.ui --[[c]] .Button", "types.ui. --[[c]] Button", "types.ui. --[====[long\ncomment]====] Button"])
-    ("reports only the extra qualifier in %s", (target) => {
+  test.for(["types.ui.Button", "types --[[c]] .ui.Button", "types.ui --[[c]] .Button", "types.ui. --[[c]] Button", "types.ui. --[====[long\ncomment]====] Button"])
+    ("reports only the extra qualifier in %s", (target, context) => {
       const source = `local a: ${target} = 55`;
       expect(official(source).errors).toBeGreaterThan(0);
       const diagnostics = checkLuau(source).syntaxDiagnostics;
@@ -95,7 +95,7 @@ describe("casts read their targets as types (#877)", () => {
       const end = start + extra.length;
       const position = (offset: number) => { const lines = source.slice(0, offset).split("\n"); return { line: lines.length - 1, column: lines.at(-1)!.length }; };
       expect(diagnostics[0]).toMatchObject({ ...position(start), endLine: position(end).line, endColumn: position(end).column });
-      const runtime = makeRuntimeStoryFromSource(`function f()\n  local a = 55 :: ${target}\n  return 55\nend\n\nscene start\n  Value {f()}.\nend\n`);
+      const runtime = makeRuntimeStoryFromSource(`function f()\n  local a = 55 :: ${target}\n  return 55\nend\n\nscene start\n  Value {f()}.\nend\n`, context);
       expect(runtime.errorMessages).toEqual([expect.stringContaining("takes at most one module prefix")]);
       expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
     });
@@ -108,17 +108,17 @@ describe("casts read their targets as types (#877)", () => {
     });
   test.each(["type Callback<A, R> = (A) -> (boolean, R)", "type PathFunction<P> = (P?) -> string", "type Box<T = number> = {value: T}"])
     ("preserves alias parameter ownership in %s", expectLuauReading);
-  test.each([["function f(a: types. --[[c]] ) return 55 end", "Expected identifier", "Expected identifier"], ["function f(a: types.Number. --[[c]] ) return 55 end", "Expected ')'", "takes at most one module prefix"]])
-    ("recovers a missing qualified name before its parent closer in %s", (source, readerMessage, compilerMessage) => {
+  test.for<[string, string, string]>([["function f(a: types. --[[c]] ) return 55 end", "Expected identifier", "Expected identifier"], ["function f(a: types.Number. --[[c]] ) return 55 end", "Expected ')'", "takes at most one module prefix"]])
+    ("recovers a missing qualified name before its parent closer in %s", ([source, readerMessage, compilerMessage], context) => {
       expect(official(source).errors).toBeGreaterThan(0);
       const units = readLuauUnits(parseSource(source), source);
       expect(units.prelude.errors.map((error) => error.message)).toEqual([expect.stringContaining(readerMessage)]);
       expect(stripAnsi(dumpTree(source))).not.toContain("ERROR_INCOMPLETE");
-      const runtime = makeRuntimeStoryFromSource(`${source}\n\nscene start\n  Value {f(0)}.\nend\n`);
+      const runtime = makeRuntimeStoryFromSource(`${source}\n\nscene start\n  Value {f(0)}.\nend\n`, context);
       expect(runtime.errorMessages).toEqual([expect.stringContaining(compilerMessage)]);
       expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
     });
-  test.each(["  .a   ", "  :: number\n  .a   "])("reports meaningful continuation range for %s", (continuation) => {
+  test.for(["  .a   ", "  :: number\n  .a   "])("reports meaningful continuation range for %s", (continuation, context) => {
     const source = `function f()\n  if true then\n  end\n${continuation}\n  return 55\nend\n\nscene start\n  Value {f()}.\nend\n`;
     const uri = "inmemory:///main.sd";
     const compiler = new SparkdownCompiler();
@@ -127,7 +127,7 @@ describe("casts read their targets as types (#877)", () => {
     const to = source.indexOf(continuation) + continuation.trimEnd().length;
     const lines = source.slice(0, to).split("\n");
     expect(diagnostics?.map((diagnostic) => diagnostic.range)).toEqual([{ start: { line: 3, character: 2 }, end: { line: lines.length - 1, character: lines.at(-1)!.length } }]);
-    const runtime = makeRuntimeStoryFromSource(source);
+    const runtime = makeRuntimeStoryFromSource(source, context);
     expect(runtime.errorMessages).toEqual([`\`${continuation.trim()}\` continues the line before it, which does not end in a value it can continue. Join it to the value it continues.`]);
     expect(runtime.story.ContinueMaximally()).toBe("Value 55.\n");
   });

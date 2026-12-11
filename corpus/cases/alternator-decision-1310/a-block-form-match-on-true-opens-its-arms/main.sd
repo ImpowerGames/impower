@@ -1,0 +1,11 @@
+function f()
+  match true
+    | other = print(1)
+  end
+  return 3
+end
+
+scene start
+  Value {f()}.
+  After.
+end

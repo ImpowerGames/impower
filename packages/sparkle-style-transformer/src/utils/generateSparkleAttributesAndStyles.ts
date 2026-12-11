@@ -12,6 +12,7 @@ import {
   getCssPattern,
   getCssSize,
 } from "./transformers.js";
+import { hyphenateName } from "./hyphenateName.js";
 
 export const setVariableAndValue = (
   name: string,
@@ -77,9 +78,11 @@ export const getSparklePropName = (
   propName: string,
   attributePrefix: string,
 ) => {
-  const unprefixedPropName = propName.startsWith(attributePrefix)
-    ? propName.slice(attributePrefix.length)
-    : propName;
+  const unprefixedPropName = hyphenateName(
+    propName.startsWith(attributePrefix)
+      ? propName.slice(attributePrefix.length)
+      : propName,
+  );
   const normalizedName: string =
     STYLE_ALIASES[unprefixedPropName as keyof typeof STYLE_ALIASES] ??
     CSS_ALIASES[unprefixedPropName as keyof typeof CSS_ALIASES] ??
@@ -128,7 +131,7 @@ export const getSparkleAttribute = (
   if (normalizedName in styleTransformers) {
     return attributePrefix + normalizedName;
   }
-  return propName;
+  return hyphenateName(propName);
 };
 
 export const generateSparkleAttributesAndStyles = (

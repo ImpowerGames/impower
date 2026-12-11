@@ -1,0 +1,13 @@
+function note(s)
+  return s
+end
+
+function f()
+  local x = if true then note else note
+    "called"
+  return type(x)
+end
+
+scene start
+  {f()}
+end

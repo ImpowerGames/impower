@@ -4,7 +4,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import { officialErrorList } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { diagnoseFilesDetailed } from "../luau-conformance/diagnosticTestHarness";
 
 const URI = "inmemory:///main.sd";
@@ -147,8 +147,8 @@ describe("every syntax error Luau reports inside a function is reported (I-1322)
       test(`${JSON.stringify(form)} stays valid`, () => expectOfficial(form, { reported: false }));
     }
 
-    test("the control without the colon still plays", () => {
-      const ctx = makeRuntimeStoryFromSource("function f(flag)\n  if flag\n  then return 1 end\nend\nscene start\n  Before {f(true)}.\nend\n");
+    test("the control without the colon still plays", (context) => {
+      const ctx = makeRuntimeStoryFromSource("function f(flag)\n  if flag\n  then return 1 end\nend\nscene start\n  Before {f(true)}.\nend\n", context);
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.ContinueMaximally()).toBe("Before 1.\n");
     });

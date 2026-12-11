@@ -833,6 +833,7 @@ const sectionsOf = (text: string, level: string): Map<string, string> => {
 const FAILURES: Record<string, readonly string[]> = {
   createVm: ["malformed", "unknownFunction"],
   setProgram: ["malformed", "unknownFunction", "wrongBase"],
+  reseed: ["drawn", "touched"],
   start: ["unknownAddress", "unknownFlow"],
   choose: ["noMenu", "noSuchChoice"],
   call: ["paused", "raised", "unknownFunction"],
@@ -1059,7 +1060,6 @@ const INVENTORY: Record<string, readonly string[]> = {
     "storyDraws",
     "executionWatch.listener",
     "programSnapshotDigest",
-    "startStoryAt",
     "applyStartValues",
     "applySaveValueChanges",
     "buildDefinesContext",

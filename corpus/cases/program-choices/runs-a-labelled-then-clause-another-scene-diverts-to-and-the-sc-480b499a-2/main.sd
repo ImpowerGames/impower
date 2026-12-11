@@ -1,0 +1,16 @@
+scene start
+  choose
+    * Stay
+      Stayed.
+    * Away
+      -> away
+  then (rejoin)
+    Rejoined {rejoin}.
+  end
+  More of the scene.
+  done
+end
+scene away
+  Away.
+  -> start.rejoin
+end

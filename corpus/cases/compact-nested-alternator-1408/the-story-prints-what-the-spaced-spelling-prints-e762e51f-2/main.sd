@@ -1,0 +1,5 @@
+store s = cycle match("x") | x = "a" end | "b" end
+
+scene start
+  Value {s}.
+end
