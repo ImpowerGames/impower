@@ -167,10 +167,10 @@ const COMMENTED_COMMAND_LINES = [
 ] as const;
 
 const ESCAPED_COMMAND_LINES = [
-  ["choice start text, closed by its escaped `>`", "+ Go <b: *x*\\> now", "Go <b: *x*> now", "<b: *x*\\>"],
-  ["a suppression, closed by its escaped `>`", "+ Go [<b: *x*\\>] now", "Go <b: *x*>", "<b: *x*\\>"],
+  ["choice start text, closed by its escaped `>`", "+ Go <b: *x*\\> now", "Go <b: *x*\\> now", "<b: *x*\\>"],
+  ["a suppression, closed by its escaped `>`", "+ Go [<b: *x*\\>] now", "Go <b: *x*\\>", "<b: *x*\\>"],
   ["inner text, closed by its escaped `>`", "+ Go [there] <b: *x*\\> now", "Go there", "<b: *x*\\>"],
-  ["choice start text, closed by a later `>`", "+ Go <b: \\> *x*> now", "Go <b: > *x*> now", "<b: \\> *x*>"],
+  ["choice start text, closed by a later `>`", "+ Go <b: \\> *x*> now", "Go <b: \\> *x*> now", "<b: \\> *x*>"],
 ] as const;
 
 const ESCAPED_OPENER_LINES = [
