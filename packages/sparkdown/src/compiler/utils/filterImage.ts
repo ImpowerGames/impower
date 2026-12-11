@@ -43,7 +43,7 @@ interface RootMemo {
   derivations: Map<string, AttributeDerivation>;
 }
 
-const MAX_DERIVATIONS_PER_ROOT = 1024;
+const MAX_DERIVATIONS_PER_ROOT = 64;
 
 const memo = new WeakMap<object, RootMemo>();
 
