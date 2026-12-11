@@ -876,9 +876,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           annotations.push(...this.characterAliasReferences(nodeRef.node));
         }
         if (this.defineType === "character" && propName === "avatar") {
-          const stringNode = getDescendent("LuauDoubleQuotedString", nodeRef.node);
+          const stringNode = getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], nodeRef.node);
           const contentNode = stringNode
-            ? getDescendent("LuauDoubleQuotedString_content", stringNode)
+            ? getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], stringNode)
             : null;
           const value = contentNode ? processLuauEscapes(this.read(contentNode.from, contentNode.to)) : "";
           if (contentNode && value) {

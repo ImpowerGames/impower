@@ -12133,7 +12133,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const character = entry.speaker
           ? (getContextEntry($.context, "character", entry.speaker) as { avatar?: unknown } | undefined)
           : undefined;
-        const avatar = typeof character?.avatar === "string" ? character.avatar : "";
+        const named = character?.avatar;
+        const avatar =
+          typeof named === "string"
+            ? named
+            : named != null && typeof named === "object" && "$name" in named && typeof named.$name === "string"
+              ? named.$name
+              : "";
         const elements = roots.flatMap((root) =>
           root.isMatch(AVATAR_ELEMENT)
             ? [root, ...$.searchForAll(root, AVATAR_ELEMENT)]
