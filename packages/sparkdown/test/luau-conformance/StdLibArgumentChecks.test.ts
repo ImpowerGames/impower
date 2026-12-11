@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { runConformanceSource } from "./conformanceTestHarness";
+import { runConformanceSource, runConformanceSourceInternally } from "./conformanceTestHarness";
 
 const missing: [call: string, fn: string, args: string, message: string][] = [
   ["string.rep()", "string.rep", "", "missing argument #1 to 'rep'"],
@@ -55,12 +55,12 @@ local v = rep()
     );
   });
 
-  test("assert keeps Luau's message, which names no function", (context) => {
-    const result = runConformanceSource(`
+  test("assert keeps Luau's message, which names no function", () => {
+    const result = runConformanceSourceInternally(`
 local ok, e = pcall(function() assert() end)
 assert(not ok)
 assert(e:sub(e:find(": ") + 2, #e) == "missing argument #1", e)
-`, context);
+`);
     expect(result.errorMessages).toEqual([]);
     expect(result.returnedOK).toBe(true);
   });
@@ -70,6 +70,9 @@ const invalid: [line: string, message: string][] = [
   [`local s = ("abc"):rep("x")`, "invalid argument #1 to 'rep' (number expected, got string)"],
   [`local s = ("abc"):rep(true)`, "invalid argument #1 to 'rep' (number expected, got boolean)"],
   [`local s = ("abc"):rep(nil)`, "invalid argument #1 to 'rep' (number expected, got nil)"],
+];
+
+const invalidSparkdownMethods: [line: string, message: string][] = [
   [`local s = ("abc"):at("x")`, "invalid argument #1 to 'at' (number expected, got string)"],
   [`local s = ("abc"):padstart("x")`, "invalid argument #1 to 'padstart' (number expected, got string)"],
   [`local s = ("abc"):padstart(true)`, "invalid argument #1 to 'padstart' (number expected, got boolean)"],
@@ -88,6 +91,12 @@ describe("a method's numeric argument", () => {
     expect(result.errorMessages.join("\n")).toContain(message);
   });
 
+  test.for(invalidSparkdownMethods)("%s raises Luau's invalid argument", ([line, message], context) => {
+    const result = runConformanceSource(line, context, "story");
+    expect(result.returnedOK).toBe(false);
+    expect(result.errorMessages.join("\n")).toContain(message);
+  });
+
   test("a trailing nil is absent and a numeric string is a number", (context) => {
     const result = runConformanceSource(`
 local t = {1, 2, 3}
@@ -97,7 +106,7 @@ assert(t:concat(",", 2, 3) == "2,3")
 assert(("ab"):rep("2") == "abab")
 local appended = t:insert("x")
 assert(#appended == 4 and appended[4] == "x")
-`, context);
+`, context, "story");
     expect(result.errorMessages).toEqual([]);
     expect(result.returnedOK).toBe(true);
   });

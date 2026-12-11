@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {}
+function a:m () return self end
+local r = a:m()
+assert(r == a)
+
+end

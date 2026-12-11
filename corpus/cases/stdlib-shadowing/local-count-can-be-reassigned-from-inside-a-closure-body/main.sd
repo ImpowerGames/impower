@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local count = 0
+local function inc() count = count + 1 end
+inc()
+inc()
+inc()
+host_record(count)
+end
+
+function host_record(...)
+  return 3
+end

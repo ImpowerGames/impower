@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = { 1, 2, 3, 4, 5 }
+local found = table.foreach(t, function(k, v)
+if v == 3 then return v end
+end)
+host_record(found)
+end
+
+function host_record(...)
+  return 3
+end

@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(os.date("!%I:%M %p", 1779287445))
+end
+
+function host_record(...)
+  return "02:30 PM"
+end

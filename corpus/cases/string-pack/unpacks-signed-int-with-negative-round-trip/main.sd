@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local s = string.pack("i4", -42)
+local v = string.unpack("i4", s)
+host_record(v)
+end
+
+function host_record(...)
+  return -42
+end

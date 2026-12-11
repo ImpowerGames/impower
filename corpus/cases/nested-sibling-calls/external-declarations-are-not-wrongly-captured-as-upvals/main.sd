@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function inner()
+  host_record(99)
+end
+inner()
+end
+
+function host_record(...)
+  return 99
+end

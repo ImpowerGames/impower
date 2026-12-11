@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function multi()
+return 1, 2, 3, 4
+end
+
+function run()
+local t = {multi()}
+host_record(table.concat(t, ","))
+end
+
+function host_record(...)
+  return "1,2,3,4"
+end

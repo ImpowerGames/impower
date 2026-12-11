@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local empty = {}
+local strkeys = { name = "x", title = "y" }
+host_record(table.maxn(empty))
+host_record(table.maxn(strkeys))
+end
+
+function host_record(...)
+  return 0
+end

@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function inner(s)
+  return tostring(s)
+end
+host_record(inner(42))
+end
+
+function host_record(...)
+  return "42"
+end

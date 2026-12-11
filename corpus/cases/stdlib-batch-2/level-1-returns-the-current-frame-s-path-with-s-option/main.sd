@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local src = debug.info(1, "s")
+host_record(type(src))
+end
+
+function host_record(...)
+  return "string"
+end

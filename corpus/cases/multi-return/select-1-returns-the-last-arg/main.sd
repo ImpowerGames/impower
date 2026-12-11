@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(select(-1, "x", "y", "z"))
+end
+
+function host_record(...)
+  return "z"
+end

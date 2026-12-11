@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = {}
+for i, v in ipairs(t) do
+host_record("never")
+end
+host_record("ok")
+end
+
+function host_record(...)
+  return "ok"
+end

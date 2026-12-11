@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+pcall(function() assert(false, "should be swallowed") end)
+end
+
+function host_record(...)
+  
+end

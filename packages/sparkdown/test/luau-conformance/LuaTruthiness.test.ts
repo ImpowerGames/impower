@@ -124,7 +124,7 @@ describe("Lua truthiness in the stdlib", () => {
       `local t = {"b", "d"}
 assert(t:find("c") == nil)
 assert(not t:find("c"))
-assert(t:find("d") == 2)`, context,
+assert(t:find("d") == 2)`, context, "story",
     );
     expect(
       r.errorMessages.filter((e) => !e.startsWith("RUNTIME")),

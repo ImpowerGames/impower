@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local x = 1
+local f = function() return x end
+assert(type(f) == 'function', "got " .. type(f))
+
+end

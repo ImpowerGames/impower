@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.packsize("BHI4d"))
+end
+
+function host_record(...)
+  return 15
+end

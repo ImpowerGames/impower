@@ -1,0 +1,19 @@
+
+scene start
+  & run()
+  done
+end
+
+function multi()
+return 100, 200, 300
+end
+
+function run()
+-- multi() is in arg position 2 of 3 → truncates to 100.
+-- "tail" is in last position → unchanged.
+host_record(select("#", "a", multi(), "tail"))
+end
+
+function host_record(...)
+  return 3
+end

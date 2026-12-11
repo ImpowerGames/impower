@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = debug.traceback()
+host_record(string.contains(t, "stack traceback"))
+end
+
+function host_record(...)
+  return true
+end

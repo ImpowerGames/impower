@@ -1,0 +1,15 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local chars = string.split("xyz", "")
+host_record(table.concat(chars, "|"))
+end
+
+function host_record(...)
+  return "x|y|z"
+end

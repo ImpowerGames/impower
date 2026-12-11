@@ -1,0 +1,6 @@
+function none()
+end
+scene start
+  math = { abs = function(a, b) return tostring(a) .. "/" .. tostring(b) end }
+  Got {math.abs(none(), 2)}.
+end

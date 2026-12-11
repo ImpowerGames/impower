@@ -1,0 +1,14 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(os.time({ year = 2026, month = 1, day = 15 }))
+end
+
+function host_record(...)
+  return 1768478400
+end

@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local v = debug.info(999, "s")
+host_record(v == nil)
+end
+
+function host_record(...)
+  return true
+end

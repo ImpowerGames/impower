@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(utf8.codepoint("\xC3\xA9"))
+end
+
+function host_record(...)
+  return 233
+end

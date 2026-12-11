@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function pair()
+return 100, 200
+end
+
+function run()
+local x = pair()
+host_record(x)
+end
+
+function host_record(...)
+  return 100
+end

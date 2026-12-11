@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(math.noise(0, 0, 0))
+host_record(math.noise(1, 0, 0))
+host_record(math.noise(0, 1, 0))
+host_record(math.noise(1, 1, 1))
+end
+
+function host_record(...)
+  return 0
+end

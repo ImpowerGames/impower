@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+pcall(function() assert(false, "boom") end)
+host_record("after pcall")
+end
+
+function host_record(...)
+  return "after pcall"
+end

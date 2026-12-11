@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+for p, c in utf8.codes("") do
+host_record(p)
+end
+host_record("done")
+end
+
+function host_record(...)
+  return "done"
+end

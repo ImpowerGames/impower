@@ -1,0 +1,13 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(utf8.codepoint("A"))
+end
+
+function host_record(...)
+  return 65
+end

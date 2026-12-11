@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t: { types.Button } = { 5 }
+  return t[1]
+end

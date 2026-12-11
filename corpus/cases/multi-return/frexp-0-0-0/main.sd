@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local m, e = math.frexp(0)
+host_record(m)
+host_record(e)
+end
+
+function host_record(...)
+  return 0
+end

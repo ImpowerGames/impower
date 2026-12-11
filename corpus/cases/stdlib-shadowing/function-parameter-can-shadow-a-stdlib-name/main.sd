@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function f(print)
+  host_record(print)
+end
+f(42)
+end
+
+function host_record(...)
+  return 42
+end

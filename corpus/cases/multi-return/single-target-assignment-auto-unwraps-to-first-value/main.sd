@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local x = math.modf(3.7)
+host_record(x)
+end
+
+function host_record(...)
+  return 3
+end
