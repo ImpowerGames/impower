@@ -816,8 +816,8 @@ variables:
   # `LuauDefineBody`; the two share their first word, and only what follows
   # on the line tells them apart.
   LUAU_DEFINE_NAMELESS_WITH_HEADER: (?:as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?=(?:{{LUAU_IDENTIFIER}}|{{WS}})*?{{LUAU_DEFINE_HEADER_WITH}}))
-  # lookaround: text a define header cannot read, up to a `{` on its line
-  # or the line's end, is taken by the define's begin (its thirteenth group)
+  # lookaround: text a define header cannot read, up to a `{` on its line,
+  # a line comment or the line's end, is taken by the define's begin (its thirteenth group)
   # so that `{` still opens the body right after it (`LuauDefineBody`
   # begins at `\G`) and the body's members are read and reported. The
   # rival is the `{` read as a `LuauTable`, whose fields hold no
@@ -833,9 +833,10 @@ variables:
   # `end` and which `LUAU_DEFINE_WITH_LINE_HEADER` and
   # `LUAU_DEFINE_NAMELESS_WITH_HEADER` leave to the define's content.
   LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--|{{LUAU_DEFINE_WITH_WORD}})
-  # lookaround: the begin takes unread text that a `{`, a comment or the
-  # line's end follows, and never right after a `with` header's `with` and
-  # the block comments the begin takes after it. The group, once matched,
+  # lookaround: the begin takes unread text that a `{`, a line comment or
+  # the line's end follows (`LUAU_DEFINE_UNREAD_HEADER_END`, block comments
+  # allowed before that end), and never right after a `with` header's
+  # `with` and the block comments the begin takes after it. The group, once matched,
   # turns the define's end to the brace form's
   # (`LUAU_DEFINE_BRACE_GROUPS_10_TO_13_MATCHED`), so a header with no name
   # it can read (`define as companion`, `define 123`) ends at the next line
@@ -843,10 +844,13 @@ variables:
   # read them. The rival is a `with` header's body on its own line
   # (`define Lamp with --[[c]] data = { 1, 2 }`), which runs to the
   # define's `end`, and text the define's content reads as
-  # `LuauUnreadToken` before a comment that runs past the line. The group
+  # `LuauUnreadToken` before a block comment that more of the header
+  # follows (`define X as --[[c]] hero with`), which the define's
+  # validation names. The group
   # cannot be tightened to the header's shapes, since it holds whatever the
   # header could not read.
-  LUAU_DEFINE_UNREAD_HEADER_TAIL: (?:(?<!{{WS}}with{{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}){{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?=[{]|{{WS}}*(?:--|{{LUAU_LINE_END}})))
+  LUAU_DEFINE_UNREAD_HEADER_TAIL: (?:(?<!{{WS}}with{{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}?){{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?={{LUAU_DEFINE_UNREAD_HEADER_END}}))
+  LUAU_DEFINE_UNREAD_HEADER_END: (?:[{]|{{WS}}*(?:{{LUAU_LINE_COMMENT_START}}|{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{LUAU_LINE_END}}))
   # lookaround: whether LuauDefine's begin left all of its brace groups (the
   # tenth to thirteenth, `\10\11\12\13`) empty, as it does for a `with`
   # header, tested where the line ends: the text there is a line break or

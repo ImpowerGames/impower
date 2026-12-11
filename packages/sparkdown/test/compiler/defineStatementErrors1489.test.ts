@@ -160,13 +160,13 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
   });
 
   const HEADER_RUNS_ON: [text: string, error: string][] = [
-    ["define 2hero.\n  t.f(1 +)\nend\n", "1:9-1:10 Expected identifier when parsing expression, got ')'"],
-    ["define 2hero.\n  1 + 2; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
+    ["define 2hero with there.\n  t.f(1 +)\nend\n", "1:9-1:10 Expected identifier when parsing expression, got ')'"],
+    ["define 2hero with there.\n  1 + 2; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
     ["define X with t.a = 1 +\n  1 + 2; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
   ];
   HEADER_RUNS_ON.push(
     ["define X with there.\n  y = 1; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
-    ["define 2hero.\n  y = 1; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
+    ["define 2hero with there.\n  y = 1; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
   );
   for (const [text, error] of HEADER_RUNS_ON) {
     test(`a body line after a header that runs on reports once: ${JSON.stringify(text)}`, () => {
@@ -179,7 +179,7 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
 
   const BODY_AFTER_HEADER: [text: string, body: string][] = [
     ["define X with there.\n  t.f(1 2 3)\n  t.f(1 +)\nend\n", "  t.f(1 2 3)\n  t.f(1 +)\n"],
-    ["define 2hero.\n  t.f(1 2 3)\nend\n", "  t.f(1 2 3)\n"],
+    ["define 2hero with there.\n  t.f(1 2 3)\nend\n", "  t.f(1 2 3)\n"],
     ["define X with\n  function()\n    t.a = f(x., 1)\n  end\nend\n", "  function()\n    t.a = f(x., 1)\n  end\n"],
     ["define X with\n  function()\n    x.\n  end\nend\n", "  function()\n    x.\n  end\n"],
   ];
