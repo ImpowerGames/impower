@@ -1,0 +1,8 @@
+{
+  "area": "debugger",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Debugger.test.ts",
+    "test": "a debugged run > shows the threads, frames and variables of each scope at a stop"
+  }
+}
