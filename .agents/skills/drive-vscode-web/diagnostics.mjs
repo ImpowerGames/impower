@@ -176,10 +176,10 @@ export async function diagnostics(args, deps = liveDeps) {
     wire?.close();
     report.consoleErrors = pageConsole.filter((l) => /^\[(error|pageerror)\]/.test(l)).map((l) => l.split("\n")[0]).slice(-10);
   }
-  const printed = finishReport(report, options);
+  const printed = finishReport(report);
   if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
   deps.log(JSON.stringify(printed, null, 2));
   return { report, exitCode: runFailed(report) ? 1 : 0 };
 }
 
-export const DIAGNOSTICS_FIRST_BUDGET_MS = 300_000;
+const DIAGNOSTICS_FIRST_BUDGET_MS = 300_000;

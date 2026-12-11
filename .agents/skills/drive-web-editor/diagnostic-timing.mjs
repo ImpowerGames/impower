@@ -31,7 +31,7 @@ export function defaultOptions(projectDir, lineText, word) {
   return [...new Set(stems)].filter((s) => s.startsWith(prefix) && s !== around.token).sort();
 }
 
-export const DIAGNOSTICS_DEFAULTS = { file: "main.sd", samples: 10, warmup: 2, timeout: 60_000, settle: 1500, firstTimeout: 300_000 };
+export const DIAGNOSTICS_DEFAULTS = { file: "main.sd", samples: 10, warmup: 2, timeout: 60_000, settle: 1500 };
 
 export function diagnosticsUsage(editor) {
   return [
@@ -156,7 +156,7 @@ export function installServerHook() {
   const clock = () => performance.timeOrigin + performance.now();
   const record = (direction, message, t) => {
     const method = message && typeof message === "object" ? message.method : undefined;
-    scope.__diagnosticTimingLast = t;
+    scope.__diagnosticTimingLast = Math.max(scope.__diagnosticTimingLast ?? -Infinity, t);
     if (direction === "out" && method === "textDocument/publishDiagnostics") {
       log.push({ t, method, uri: message.params?.uri, version: message.params?.version ?? null, count: message.params?.diagnostics?.length ?? 0 });
     } else if (direction === "out" && method === "compiler/didCompile") {
@@ -424,7 +424,7 @@ export async function runDiagnosticSamples(options, adapter, report) {
   }
 }
 
-export function finishReport(report, options) {
+export function finishReport(report) {
   const measured = report.samples.filter((s) => !s.warmup);
   report.summary = summarizeDiagnostics(measured);
   report.summary.warmupFailures = report.samples.filter((s) => s.warmup && s.failure).length;

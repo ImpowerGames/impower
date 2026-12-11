@@ -43,7 +43,7 @@ async function openScript(page, file, timeout) {
   };
   await rowFor(`Open script Main`).waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
   for (const [i, folder] of parts.slice(0, -1).entries()) {
-    if (i === 0 && !(await rowFor(`Open folder ${folder}`).isVisible().catch(() => false))) continue;
+    if (i === 0 && folder.toLowerCase() === "scripts" && !(await rowFor(`Open folder ${folder}`).isVisible().catch(() => false))) continue;
     await press(`Open folder ${folder}`);
   }
   await press(`Open script ${parts.at(-1)}`);
@@ -167,7 +167,7 @@ export async function diagnostics(args, deps) {
     report.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
     fs.rmSync(scratch, { recursive: true, force: true });
   }
-  const printed = finishReport(report, options);
+  const printed = finishReport(report);
   if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
   deps.log(JSON.stringify(printed, null, 2));
   if (runFailed(report)) process.exitCode = 1;

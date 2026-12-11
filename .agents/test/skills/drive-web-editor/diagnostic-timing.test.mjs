@@ -143,6 +143,9 @@ await check("the server hook records what the language server sends and receives
     { t: 1040, method: "textDocument/publishDiagnostics", uri: URI, version: 7, count: 2 },
   ]);
   assert.equal(vm.runInContext(`(${projectCompiledInServer})()`, context), true);
+  assert.equal(vm.runInContext("__diagnosticTimingLast", context), 1040);
+  listeners.find(([type]) => type === "message")[1]({ timeStamp: 20, data: { jsonrpc: "2.0", method: "textDocument/hover" } });
+  assert.equal(vm.runInContext("__diagnosticTimingLast", context), 1040, "a message received before the last one sent does not move the last activity back");
 });
 
 await check("the sample loop types each option over the word, restores it, and stops at a line that no longer has the measured shape", async () => {
