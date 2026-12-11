@@ -171,11 +171,23 @@ describe("a brace define's members end where its body does", () => {
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
-  it("a define with no name ends at its body's `}`, before the next define", () => {
-    const { program } = compileScript(["define {", '  name = "Hero"', "}", "define character.bob {", '  name = "Bob"', "}", SCENE].join("\n"));
+  it.each([["define {"], ["define as {"]])("`%s … }` has no name and ends at its body's `}`, before the next define", (header) => {
+    const { program } = compileScript([header, '  name = "Hero"', "}", "define character.bob {", '  name = "Bob"', "}", SCENE].join("\n"));
     const errors = diagnosticsOf(program).filter((d) => d.severity === 1);
     expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, "This define has no name"]]);
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
+  });
+
+  it("`define as PARENT with … end` has no name and reads its body to `end`", () => {
+    const { program } = compileScript(["define as tone with", "  pitch = 1", "end", SCENE].join("\n"));
+    const errors = diagnosticsOf(program).filter((d) => d.severity === 1);
+    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, "This define has no name"]]);
+  });
+
+  it("`define as { … }` left open inside a block leaves the block its `end`", () => {
+    const { program } = compileScript(["scene start", "  if true then", "    define as {", "      x = 1", "  end", "  Hi.", "end", ""].join("\n"));
+    const messages = diagnosticsOf(program).filter((d) => d.severity === 1).map((d) => d.message);
+    expect(messages.filter((m) => m.includes("missing its closing `end`"))).toEqual([]);
   });
 
   it("a brace define left open inside a block leaves the block its `end`", () => {
