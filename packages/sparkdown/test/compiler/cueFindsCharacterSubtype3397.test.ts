@@ -125,6 +125,39 @@ describe("a define whose parent type descends from character (#3397)", () => {
     expect(cueCharacter(context, names, "SARGE")).toBe("sergeant");
   });
 
+  test("two defines that name each other as parent compile, stay out of character, and leave a valid subtype found", () => {
+    const program = compile(`define companion as character with
+  trust = 1
+end
+
+define cycle_a as cycle_b with
+  name = "CYCLE"
+end
+
+define cycle_b as cycle_a with
+  trust = 2
+end
+
+define ok as companion with
+  name = "OK"
+end
+
+scene start
+  cycle_a:
+    Round and round.
+  OK:
+    Fine.
+end
+`);
+    expect(messagesOf(program)).toEqual(["Cannot find character named `cycle_a`"]);
+    const context = program.context as any;
+    expect(Object.hasOwn(context.character, "cycle_a")).toBe(false);
+    expect(Object.hasOwn(context.character, "cycle_b")).toBe(false);
+    expect(context.cycle_a.cycle_b).toMatchObject({ trust: 2 });
+    expect(context.cycle_b.cycle_a).toMatchObject({ name: "CYCLE" });
+    expect(context.character.ok).toMatchObject({ name: "OK", trust: 1 });
+  });
+
   test("a define whose type does not descend from character is still not a character", () => {
     const program = compile(`define widget with
   size = 1
