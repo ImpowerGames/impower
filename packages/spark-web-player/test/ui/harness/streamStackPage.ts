@@ -257,6 +257,27 @@ async function hurry(text: string, step = 200) {
   return finish();
 }
 
+async function clickStaged() {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  const before = entriesOf().filter((el) => getComputedStyle(el).visibility === "visible");
+  const last = before[before.length - 1];
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  for (let i = 0; i < 10; i += 1) {
+    coordinator()?.onUpdate({ deltaMS: 0 });
+    await flush();
+    await frame();
+  }
+  const added = entriesOf().filter((el) => !before.includes(el));
+  return {
+    leaving: before.map((el) => el.getAttribute("data-presence")),
+    lastIsLast: last?.matches(":last-child") ?? false,
+    added: added.map(textOf),
+    addedShown: added.filter((el) => getComputedStyle(el).visibility === "visible").map(textOf),
+  };
+}
+
 async function evaluate(fn: string) {
   game.story.EvaluateFunction(fn, []);
   game.module.ui.refreshLayouts();
@@ -646,6 +667,7 @@ function originHeld(selector: string) {
 }
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  clickStaged,
   originHeld,
   readsAfterFire,
   measureReads,

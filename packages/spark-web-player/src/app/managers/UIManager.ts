@@ -189,22 +189,31 @@ interface StagedSwap {
   owner: UIManager;
   params: BeatParams;
   ops: Set<IMessage>;
-  roots: Map<HTMLElement, Map<string, [string, string]>>;
-  hidden: Map<HTMLElement, Map<string, string>>;
+  roots: Set<HTMLElement>;
 }
 
-const STAGED_STYLE: Record<string, string> = {
-  position: "absolute",
-  top: "0",
-  left: "0",
-  right: "auto",
-  bottom: "auto",
-  visibility: "hidden",
-  "pointer-events": "none",
-  "max-height": "0",
-  "overflow-x": "hidden",
-  "overflow-y": "hidden",
-};
+const STAGED_ATTRIBUTE = "data-sd-staged";
+
+const STAGED_PROPERTIES = new Set([
+  "position",
+  "top",
+  "left",
+  "right",
+  "bottom",
+  "visibility",
+  "pointer-events",
+  "max-height",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "animation-play-state",
+]);
+
+const STAGED_SHEET = `[${STAGED_ATTRIBUTE}]{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;visibility:hidden!important;pointer-events:none!important;max-height:0!important;overflow:hidden!important}[${STAGED_ATTRIBUTE}],[${STAGED_ATTRIBUTE}] *{animation-play-state:paused!important}`;
+
+const STRUCTURAL_AT_END = /:(last-child|only-child|nth-last-child|last-of-type|only-of-type|nth-last-of-type|empty|has)\b/;
+
+const STRUCTURAL_BEFORE = /[+~]|:(first-child|nth-child|first-of-type|nth-of-type)\b/;
 
 const HALTS_DRAWING_AHEAD = new Set([
   "ui/beat",
@@ -306,16 +315,6 @@ function beatOps(params: BeatParams): IMessage[] {
           ?.messages ?? [])
       : [message],
   );
-}
-
-function restoreStyle(el: HTMLElement, saved: Map<string, [string, string]>): void {
-  for (const [property, [value, priority]] of saved) {
-    if (value) {
-      el.style.setProperty(property, value, priority);
-    } else {
-      el.style.removeProperty(property);
-    }
-  }
 }
 
 function remainingMs(el: Element, subtree: boolean): number {
@@ -1509,9 +1508,10 @@ export default class UIManager extends Manager {
     if (!split) {
       return;
     }
+    this.stagedSheet();
     const stagedOps = ops.filter((op) => split.staged.has(op));
     const plan = this.planBeat(stagedOps);
-    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Map(), hidden: new Map() };
+    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set() };
     const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
     this.stagedSwap = staged;
     this._fresh = fresh;
@@ -1532,23 +1532,27 @@ export default class UIManager extends Manager {
       this._applying -= 1;
       this._fresh = undefined;
     }
-    for (const el of fresh.initial) {
-      const animated = el as Element & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] };
-      for (const animation of animated.getAnimations?.({ subtree: true }) ?? []) {
-        if ("transitionProperty" in animation) {
-          animation.finish();
-        }
+    const initial = [...fresh.initial].filter((el) => el.isConnected);
+    if (initial.length > 0) {
+      const settle = this._presence.enterInitial(initial);
+      for (const el of initial) {
+        el.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       }
+      settle();
     }
   }
 
-  protected changePresence(element: HTMLElement, presence: string | null): (() => void) | undefined {
-    if (presence === "initial" && this._fresh?.made.has(element)) {
-      this._fresh.initial.add(element);
-      this._presence.enterInitial(element);
-      return undefined;
+  protected deferredPresence(element: HTMLElement, attributes: Record<string, string | null> | null | undefined): boolean {
+    const fresh = this._fresh;
+    if (!fresh?.made.has(element) || !attributes || !(PRESENCE_ATTRIBUTE in attributes)) {
+      return false;
     }
-    return this._presence.change(element, presence);
+    if (attributes[PRESENCE_ATTRIBUTE] === "initial") {
+      fresh.initial.add(element);
+      return true;
+    }
+    fresh.initial.delete(element);
+    return false;
   }
 
   protected reshapes(ops: IMessage[]): boolean {
@@ -1559,6 +1563,7 @@ export default class UIManager extends Manager {
         DestroyElementMessage.type.isRequest(msg) ||
         MoveElementMessage.type.isRequest(msg) ||
         (UpdateElementMessage.type.isRequest(msg) && msg.params.content != undefined) ||
+        ((WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) && !msg.params.elements) ||
         BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
         SweepReconcileMessage.type.isNotification(op as NotificationMessage)
       );
@@ -1596,6 +1601,9 @@ export default class UIManager extends Manager {
           return undefined;
         }
         const existing = p.element ? peek(p.element) : undefined;
+        if (existing && existing.tagName.toLowerCase() !== String(p.type).toLowerCase()) {
+          rewritten.add(existing);
+        }
         if (!p.element) {
           const parent = peek(p.parent);
           if (parent) {
@@ -1614,10 +1622,16 @@ export default class UIManager extends Manager {
         if (parent) {
           placed.add(parent);
         }
-      } else if (BeginReconcileMessage.type.isNotification(op as NotificationMessage)) {
+      } else if (
+        BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
+        SweepReconcileMessage.type.isNotification(op as NotificationMessage)
+      ) {
         return undefined;
       }
     }
+    const gone = (node: Element | null | undefined) => !!node && [...doomed].some((d) => d === node || d.contains(node));
+    let before = false;
+    const parents = new Set<Element>();
     const freeze = (id: unknown) => {
       if (typeof id === "string" && made.has(id)) {
         frozen.add(made.get(id)!);
@@ -1636,7 +1650,20 @@ export default class UIManager extends Manager {
             continue;
           }
           const parent = made.has(p.parent) || late.has(p.parent) ? undefined : peek(p.parent);
-          if (parent && !placed.has(parent) && ![...rewritten].some((el) => el === parent || el.contains(parent))) {
+          if (parent && !placed.has(parent) && !gone(parent) && ![...rewritten].some((el) => el === parent || el.contains(parent))) {
+            const cursor = this._placeCursor.get(parent);
+            const anchor = p.before ? peek(p.before) : undefined;
+            const next = p.before
+              ? anchor && !gone(anchor)
+                ? anchor
+                : null
+              : cursor
+                ? cursor.isConnected && !gone(cursor)
+                  ? cursor.nextElementSibling
+                  : null
+                : parent.firstElementChild;
+            before ||= next != null;
+            parents.add(parent);
             made.set(id, id);
             roots.set(op, new Set(doomed));
             staged.add(op);
@@ -1645,6 +1672,7 @@ export default class UIManager extends Manager {
           late.add(id);
         }
         freeze(id);
+        freeze(p.parent);
         continue;
       }
       if (UpdateElementMessage.type.isRequest(msg)) {
@@ -1683,7 +1711,7 @@ export default class UIManager extends Manager {
         freeze(effect.element);
       }
     }
-    return roots.size > 0 ? { staged, roots } : undefined;
+    return roots.size > 0 && !this.structuralRisk(parents, before) ? { staged, roots } : undefined;
   }
 
   protected placeStaged(create: RequestMessage, doomed: Set<Element>, staged: StagedSwap): void {
@@ -1693,7 +1721,7 @@ export default class UIManager extends Manager {
     if (!el || !parent) {
       return;
     }
-    staged.roots.set(el, new Map());
+    staged.roots.add(el);
     const gone = (node: Element | null | undefined) => !!node && [...doomed].some((d) => d === node || d.contains(node));
     const after = p.before ? this.peekElement(p.before) : el.previousElementSibling;
     if (p.before ? gone(after) : after != null && gone(after)) {
@@ -1702,20 +1730,9 @@ export default class UIManager extends Manager {
   }
 
   protected hideStaged(staged: StagedSwap): void {
-    for (const [el, saved] of staged.roots) {
-      let hidden = staged.hidden.get(el);
-      if (!hidden) {
-        hidden = new Map();
-        staged.hidden.set(el, hidden);
-      }
-      for (const [property, value] of Object.entries(STAGED_STYLE)) {
-        const current = el.style.getPropertyValue(property);
-        const priority = el.style.getPropertyPriority(property);
-        if (current !== hidden.get(property) || priority !== "important") {
-          saved.set(property, [current, priority]);
-          el.style.setProperty(property, value, "important");
-          hidden.set(property, el.style.getPropertyValue(property));
-        }
+    for (const el of staged.roots) {
+      if (!el.hasAttribute(STAGED_ATTRIBUTE)) {
+        el.setAttribute(STAGED_ATTRIBUTE, "");
       }
     }
   }
@@ -1726,8 +1743,79 @@ export default class UIManager extends Manager {
       return;
     }
     this.stagedSwap = undefined;
-    for (const [el, saved] of staged.roots) {
-      restoreStyle(el, saved);
+    for (const el of staged.roots) {
+      el.removeAttribute(STAGED_ATTRIBUTE);
+    }
+    for (const el of staged.roots) {
+      const animated = el as HTMLElement & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] };
+      for (const animation of animated.getAnimations?.({ subtree: true }) ?? []) {
+        const property = (animation as CSSTransition).transitionProperty;
+        if (typeof property === "string" && STAGED_PROPERTIES.has(property)) {
+          animation.finish();
+        }
+      }
+    }
+  }
+
+  protected stagedSheet(): void {
+    const doc = this.app.overlay?.ownerDocument;
+    if (!doc || doc.getElementById(STAGED_ATTRIBUTE)) {
+      return;
+    }
+    const sheet = doc.createElement("style");
+    sheet.id = STAGED_ATTRIBUTE;
+    sheet.textContent = STAGED_SHEET;
+    (doc.head ?? doc.documentElement).appendChild(sheet);
+  }
+
+  protected structuralRisk(parents: ReadonlySet<Element>, before: boolean): boolean {
+    const overlay = this.app.overlay;
+    const doc = overlay?.ownerDocument;
+    if (!overlay || !doc) {
+      return true;
+    }
+    const touched = new Set<Element>();
+    for (const parent of parents) {
+      for (const child of Array.from(parent.children)) {
+        touched.add(child);
+      }
+      for (let node: Element | null = parent; node; node = node === overlay ? null : node.parentElement) {
+        touched.add(node);
+      }
+    }
+    const risky = (selector: string) => {
+      if (!STRUCTURAL_AT_END.test(selector) && !(before && STRUCTURAL_BEFORE.test(selector))) {
+        return false;
+      }
+      try {
+        return [...touched].some((el) => el.matches(selector));
+      } catch {
+        return true;
+      }
+    };
+    const visit = (rules: CSSRuleList, parent?: string): boolean => {
+      for (const rule of Array.from(rules)) {
+        const own = (rule as CSSStyleRule).selectorText;
+        const selector =
+          typeof own === "string" && parent
+            ? own.includes("&")
+              ? own.split("&").join(`:is(${parent})`)
+              : `:is(${parent}) :is(${own})`
+            : own;
+        if (typeof selector === "string" && risky(selector)) {
+          return true;
+        }
+        const nested = (rule as CSSGroupingRule).cssRules;
+        if (nested && visit(nested, typeof selector === "string" ? selector : parent)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    try {
+      return Array.from(doc.styleSheets).some((sheet) => (sheet.ownerNode as Element | null)?.id !== STAGED_ATTRIBUTE && visit(sheet.cssRules));
+    } catch {
+      return true;
     }
   }
 
@@ -2032,12 +2120,13 @@ export default class UIManager extends Manager {
     rehearsal._placeCursor = new Map(
       [...this._placeCursor].flatMap(([parent, last]): [Element, Element][] => (twin(parent) && twin(last) ? [[twin(parent)!, twin(last)!]] : [])),
     );
-    if (this.stagedSwap?.params === params) {
-      for (const [el, saved] of this.stagedSwap.roots) {
-        const staged = twin(el);
-        if (staged) {
-          restoreStyle(staged as HTMLElement, saved);
-        }
+    const stagedSwap = this.stagedSwap;
+    for (const el of stagedSwap?.roots ?? []) {
+      const staged = twin(el);
+      if (staged && stagedSwap!.params === params) {
+        staged.removeAttribute(STAGED_ATTRIBUTE);
+      } else if (staged) {
+        staged.remove();
       }
     }
     rehearsal._drawAhead = {
@@ -3398,9 +3487,10 @@ export default class UIManager extends Manager {
       this._staleIds.delete(params.element);
       const element = this.getElement(params.element);
       if (element) {
+        const deferred = this.deferredPresence(element, params.attributes);
         const settled =
-          params.attributes && PRESENCE_ATTRIBUTE in params.attributes
-            ? this.changePresence(
+          params.attributes && PRESENCE_ATTRIBUTE in params.attributes && !deferred
+            ? this._presence.change(
                 element,
                 params.attributes[PRESENCE_ATTRIBUTE] ?? null,
               )
@@ -3417,7 +3507,12 @@ export default class UIManager extends Manager {
             for (const name of Object.keys(params.attributes)) {
               updated.add(name);
             }
-            applyAttributes(element, params.attributes);
+            applyAttributes(
+              element,
+              deferred
+                ? Object.fromEntries(Object.entries(params.attributes).filter(([name]) => name !== PRESENCE_ATTRIBUTE))
+                : params.attributes,
+            );
             if (Object.hasOwn(params.attributes, STREAM_ORIGIN_ATTRIBUTE) && params.attributes[STREAM_ORIGIN_ATTRIBUTE] == null) {
               this._originBoxes.delete(element);
             }

@@ -66,8 +66,8 @@ const bubbles = (h: H): string[] =>
     .filter((el) => visible(h, el))
     .map((el) => el.textContent ?? "");
 
-async function atSend() {
-  const h = createDOMHarness(SOURCE, 0, { compose: true, autoOpenAll: false });
+async function atSend(source = SOURCE, before: string[] = ["one", "two"]) {
+  const h = createDOMHarness(source, 0, { compose: true, autoOpenAll: false });
   await h.ready;
   h.game.module.ui.sweepReconcile();
   await flushMicrotasks(30);
@@ -96,7 +96,7 @@ async function atSend() {
   }
   await tick(h);
   expect(shown(h)).toBe("reply");
-  expect(bubbles(h)).toEqual(["one", "two"]);
+  expect(bubbles(h)).toEqual(before);
   const leaving = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble"));
   const order: string[] = [];
   const observer = new win.MutationObserver((records: MutationRecord[]) => {
@@ -126,11 +126,8 @@ async function atSend() {
 
 test("a send writes the next page hidden before the leaving bubbles start their @hide, then reveals it in place when the @hide ends", async () => {
   const { h, leaving, order, watch, finishHides } = await atSend();
-  const declaration = (h.overlay.ownerDocument.defaultView as any).CSSStyleDeclaration.prototype;
-  const setProperty = declaration.setProperty;
-  declaration.setProperty = function (this: CSSStyleDeclaration, property: string, value: string | null, priority?: string) {
-    return setProperty.call(this, property, value === "0" ? "0px" : value, priority);
-  };
+  const view = h.overlay.ownerDocument.defaultView!;
+  const inline = new Map<HTMLElement, string | null>();
   watch();
   h.game.clickedToContinue();
   await tick(h);
@@ -142,16 +139,32 @@ test("a send writes the next page hidden before the leaving bubbles start their 
   expect(bubbles(h)).toEqual(["one", "two"]);
   expect(order.indexOf("made reply")).toBeGreaterThanOrEqual(0);
   expect(order.indexOf("made reply")).toBeLessThan(order.indexOf("hide"));
+  for (const el of staged) {
+    inline.set(el, el.getAttribute("style"));
+    for (const node of [el, ...Array.from(el.querySelectorAll("*"))]) {
+      expect(view.getComputedStyle(node).animationPlayState).toBe("paused");
+    }
+  }
   finishHides();
   await tick(h);
   expect(leaving.some((el) => el.isConnected)).toBe(false);
   expect(bubbles(h)).toEqual(["reply", "three"]);
   for (const el of staged) {
-    for (const property of ["position", "max-height", "overflow-x", "overflow-y", "pointer-events"]) {
-      expect(el.style.getPropertyValue(property)).toBe("");
-    }
-    expect(el.style.getPropertyPriority("visibility")).toBe("");
+    expect(el.getAttribute("style")).toBe(inline.get(el));
+    expect(view.getComputedStyle(el).animationPlayState).not.toBe("paused");
   }
+});
+
+test("with `carry = 1` the carried bubble stays in place through the leave and the written page lands after it", async () => {
+  const { h, leaving, finishHides } = await atSend(SOURCE.replace("  clear = run", "  clear = run\n  carry = 1"));
+  h.game.clickedToContinue();
+  await tick(h);
+  expect(shown(h)).toBe("three");
+  expect(bubbles(h)).toEqual(["one", "two"]);
+  finishHides();
+  await tick(h);
+  expect(bubbles(h)).toEqual(["two", "reply", "three"]);
+  expect(leaving.find((el) => el.textContent === "two")?.isConnected).toBe(true);
 });
 
 test("a click during the leave reveals the staged page at once, before the @hide ends", async () => {
