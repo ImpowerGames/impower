@@ -91,6 +91,7 @@ interface ResultEntry {
   readonly outcomes: readonly Outcome[];
   readonly reads: readonly RecordedRead[];
   readonly facts: readonly (readonly [string, unknown])[];
+  readonly marks?: number;
   verifiedAt: number;
 }
 
@@ -125,6 +126,8 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 
 const STRICT = typeof process !== "undefined" && !!process.env?.["VITEST"];
 
+const MARKS_WORTH_A_JUMP = 16;
+
 export const deepFreeze = <T>(value: T): T => {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.freeze(value);
@@ -143,6 +146,50 @@ const hasOwnKey = (record: object | undefined) => {
     if (Object.hasOwn(record, key)) return true;
   }
   return false;
+};
+
+const readKeys = new WeakMap<RecordedRead, string>();
+const tableIds = new WeakMap<Table<any, any>, number>();
+let nextTableId = 0;
+
+const readKeyOf = (read: RecordedRead): string => {
+  let key = readKeys.get(read);
+  if (key === undefined) {
+    if (read.op === READ_GET) {
+      let id = tableIds.get(read.table!);
+      if (id === undefined) {
+        id = nextTableId;
+        nextTableId += 1;
+        tableIds.set(read.table!, id);
+      }
+      key = `${read.op}\u0000${id}\u0000${tableKeyId(read.key)}`;
+    } else {
+      key = `${read.op}\u0000${read.type ?? ""}\u0000${read.name ?? ""}`;
+    }
+    readKeys.set(read, key);
+  }
+  return key;
+};
+
+class DistinctReads {
+  protected readonly byKey = new Map<string, RecordedRead>();
+
+  add(reads: readonly RecordedRead[]): void {
+    for (const read of reads) {
+      const key = readKeyOf(read);
+      if (!this.byKey.has(key)) this.byKey.set(key, read);
+    }
+  }
+
+  list(): RecordedRead[] {
+    return [...this.byKey.values()];
+  }
+}
+
+const distinct = (reads: readonly RecordedRead[]): RecordedRead[] => {
+  const found = new DistinctReads();
+  found.add(reads);
+  return found.list();
 };
 
 const isValidator = (step: CheckStep): step is StatementValidator<any, any> => "check" in step && "items" in step;
@@ -340,14 +387,15 @@ class Session {
       throw new Error(`Table ${table.name} reads its own key ${id}`);
     }
     this.computing.add(cycle);
-    const reads: RecordedRead[] = [];
+    const recorded: RecordedRead[] = [];
     let value: Value;
     try {
-      value = table.compute(key, this.recorder(reads));
+      value = table.compute(key, this.recorder(recorded));
     } finally {
       this.computing.delete(cycle);
     }
     work.evaluated += 1;
+    const reads = distinct(recorded);
     if (entry && (entry.value === value || table.equal?.(entry.value as Value, value))) {
       value = entry.value as Value;
     } else if (this.runner.strict) {
@@ -515,11 +563,12 @@ export class ProjectValidationRunner {
     itemFrom: number,
     length: number,
   ): ResultEntry {
-    const reads: RecordedRead[] = [];
+    const recorded: RecordedRead[] = [];
     const facts: [string, unknown][] = [];
-    const outcomes = validator.check(item, session.recorder(reads), (key: string, fact: unknown) => {
+    const outcomes = validator.check(item, session.recorder(recorded), (key: string, fact: unknown) => {
       facts.push([key, fact]);
     });
+    const reads = distinct(recorded);
     for (const outcome of outcomes) {
       if (outcome.kind === "suppress" && !validator.suppresses?.includes(outcome.code)) {
         throw new Error(`Validator ${validator.name} returned a suppress outcome for ${outcome.code}, which it does not name in suppresses`);
@@ -633,7 +682,7 @@ export class ProjectValidationRunner {
     next: Map<unknown, ResultEntry>,
     place: (outcomes: readonly Outcome[], offset: number) => void,
   ): void {
-    const cur = set.iter();
+    let cur = set.iter();
     const itemEntry = (statementFrom: number): ResultEntry => {
       const mark = cur.value!;
       const length = cur.to - cur.from;
@@ -665,26 +714,29 @@ export class ProjectValidationRunner {
         work.reused += 1;
         next.set(key, kept);
         place(kept.outcomes, node.from);
+        if ((kept.marks ?? 0) >= MARKS_WORTH_A_JUMP) cur = set.iter(node.to);
         while (cur.value && cur.from < node.to) cur.next();
         continue;
       }
       const outcomes: Outcome[] = [];
-      const reads: RecordedRead[] = [];
+      const reads = new DistinctReads();
       const facts: (readonly [string, unknown])[] = [];
       let evaluated = false;
+      let marks = 0;
       while (cur.value && cur.from < node.to) {
         const relative = cur.from - node.from;
         const kept = items.get(cur.value);
         const entry = itemEntry(node.from);
         evaluated ||= entry !== kept;
+        marks += 1;
         outcomes.push(...shift(entry.outcomes, relative));
-        reads.push(...entry.reads);
+        reads.add(entry.reads);
         facts.push(...entry.facts);
         cur.next();
       }
       if (evaluated) evaluatedIn(work, uri);
       else work.reused += 1;
-      const entry: ResultEntry = { length, outcomes, reads, facts, verifiedAt: -1 };
+      const entry: ResultEntry = { length, outcomes, reads: reads.list(), facts, marks, verifiedAt: -1 };
       session.markVerified(entry);
       next.set(key, entry);
       place(outcomes, node.from);
@@ -746,7 +798,7 @@ export class ProjectValidationRunner {
         }
       } while (cursor.next() && cursor.from < statement.to);
       for (const target of rebuilt) {
-        const entry: ResultEntry = { length, outcomes: target.outcomes, reads: target.reads, facts: target.facts, verifiedAt: -1 };
+        const entry: ResultEntry = { length, outcomes: target.outcomes, reads: distinct(target.reads), facts: target.facts, verifiedAt: -1 };
         session.markVerified(entry);
         target.state.next.set(key, entry);
         target.state.place(target.outcomes, node.from);
