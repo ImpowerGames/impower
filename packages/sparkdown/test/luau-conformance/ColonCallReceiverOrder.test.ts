@@ -45,6 +45,28 @@ local got = t:m("1", r())
 assert(got == "y123", "got " .. tostring(got))`,
   ],
   [
+    "a local receiver with no other arguments",
+    `local t = { tag = 3, m = function(self) return self.tag end }
+local got = t:m()
+assert(got == 3, "got " .. tostring(got))`,
+  ],
+  [
+    "a local receiver passes nothing for a last call that returns no values",
+    `local t = { m = function(self, ...) return select("#", ...) end }
+local function r() t = { m = t.m } end
+local got = t:m(1, r())
+assert(got == 1, "got " .. tostring(got))`,
+  ],
+  [
+    "a local receiver spreads a last vararg",
+    `local function f(...)
+  local t = { tag = "x", m = function(self, a, b) return self.tag .. a .. b end }
+  return t:m(...)
+end
+local got = f("1", "2")
+assert(got == "x12", "got " .. tostring(got))`,
+  ],
+  [
     "a global receiver is read before the arguments",
     `t = { tag = 1, m = function(self, _) return self.tag end }
 local function r() t = { tag = 2, m = function(self, _) return 99 end } return 0 end
