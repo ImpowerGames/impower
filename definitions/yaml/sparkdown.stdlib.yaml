@@ -90,7 +90,7 @@ functions:
   string.lower: { arity: 1, params: [ string ] }
   string.reverse: { arity: 1, params: [ string ] }
   string.rep: { arity: variadic, minArgs: 2, params: [ string, number ] }
-  string.sub: { arity: variadic, minArgs: 1, params: [ string ] }
+  string.sub: { arity: variadic, minArgs: 2, params: [ string, number ] }
   string.find: { arity: variadic, minArgs: 2, params: [ string, string ] }
   string.match: { arity: variadic, minArgs: 2, params: [ string, string ] }
   string.gsub: { arity: variadic, minArgs: 3, params: [ string, string, "string/function/table" ] }
@@ -151,7 +151,7 @@ functions:
   props: { arity: 1 }
   os.clock: { arity: 0 }
   os.time: { arity: variadic }
-  os.difftime: { arity: 2, pure: true, params: [ number, number ] }
+  os.difftime: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
   os.date: { arity: variadic }
   utf8.char: { arity: variadic }
   utf8.codepoint: { arity: variadic, minArgs: 1, params: [ string ] }

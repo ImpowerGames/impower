@@ -5,6 +5,7 @@ const missing: [call: string, fn: string, args: string, message: string][] = [
   ["string.rep()", "string.rep", "", "missing argument #1 to 'rep' (string expected)"],
   ["string.rep('x')", "string.rep", "'x'", "missing argument #2 to 'rep' (number expected)"],
   ["string.sub()", "string.sub", "", "missing argument #1 to 'sub' (string expected)"],
+  ["string.sub('x')", "string.sub", "'x'", "missing argument #2 to 'sub' (number expected)"],
   ["string.upper()", "string.upper", "", "missing argument #1 to 'upper' (string expected)"],
   ["string.format()", "string.format", "", "missing argument #1 to 'format' (string expected)"],
   ["string.format('%d')", "string.format", "'%d'", "missing argument #2"],
@@ -71,6 +72,15 @@ local v = rep()
     expect(result.errorMessages.join("\n")).toContain(
       "missing argument #1 to 'rep' (string expected)",
     );
+  });
+
+  test("os.difftime without its second argument subtracts zero", (context) => {
+    const result = runConformanceSource(`
+assert(os.difftime(5) == 5, tostring(os.difftime(5)))
+assert(os.difftime(5, 2) == 3, tostring(os.difftime(5, 2)))
+`, context);
+    expect(result.errorMessages).toEqual([]);
+    expect(result.returnedOK).toBe(true);
   });
 
   test("assert keeps Luau's message, which names no function", () => {

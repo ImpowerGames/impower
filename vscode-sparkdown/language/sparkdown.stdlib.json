@@ -563,9 +563,10 @@
     },
     "string.sub": {
       "arity": "variadic",
-      "minArgs": 1,
+      "minArgs": 2,
       "params": [
-        "string"
+        "string",
+        "number"
       ]
     },
     "string.find": {
@@ -934,10 +935,10 @@
       "arity": "variadic"
     },
     "os.difftime": {
-      "arity": 2,
+      "arity": "variadic",
+      "minArgs": 1,
       "pure": true,
       "params": [
-        "number",
         "number"
       ]
     },

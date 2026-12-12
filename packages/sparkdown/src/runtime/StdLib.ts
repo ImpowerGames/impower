@@ -4027,7 +4027,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DATE_SECONDS) return null;
     return seconds;
   },
-  "os.difftime": (_, [t2, t1]) => t2 - t1,
+  "os.difftime": (_, args: number[]) => args[0]! - (args[1] ?? 0),
 
   "os.date": (story, args) => {
     let fmt =
