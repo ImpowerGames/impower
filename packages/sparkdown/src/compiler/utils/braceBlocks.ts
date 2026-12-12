@@ -286,8 +286,9 @@ export function defineFieldTableHolds(table: SyntaxNode, offset: number): boolea
   return offset >= (begin ? begin.to : table.from + 1) && offset <= closeFrom;
 }
 
-const isDefineEntrySeparator = (node: SyntaxNode): boolean => {
+const isDefineEntrySeparator = (node: SyntaxNode, fieldTables: boolean): boolean => {
   if (node.name === "PunctuationBraceOpen") {
+    if (!fieldTables) return false;
     let table = node.parent;
     while (table && table.name !== "LuauTable" && table.name.startsWith("LuauTable_begin")) table = table.parent;
     return !!table && isDefineFieldTable(table);
@@ -296,7 +297,7 @@ const isDefineEntrySeparator = (node: SyntaxNode): boolean => {
   const parent = node.parent;
   if (!parent) return false;
   if (DEFINE_ENTRY_PARENT_NAMES.has(parent.name)) return true;
-  return parent.name === "LuauTable_content" && !!parent.parent && isDefineFieldTable(parent.parent);
+  return fieldTables && parent.name === "LuauTable_content" && !!parent.parent && isDefineFieldTable(parent.parent);
 };
 
 const UNCLOSED_QUOTE_TOKEN_NAMES = nodeNameSet([
@@ -312,6 +313,7 @@ export function braceEntryAt(
   offset: number,
   lineFrom: number,
   read: (from: number, to: number) => string,
+  fieldTables = false,
 ): string {
   const separators: number[] = [];
   let openQuote = -1;
@@ -320,7 +322,7 @@ export function braceEntryAt(
     to: offset,
     enter: (node) => {
       if (node.to > offset && node.from >= offset) return false;
-      const separator = ENTRY_SEPARATOR_NAMES.has(node.name) || isDefineEntrySeparator(node.node);
+      const separator = ENTRY_SEPARATOR_NAMES.has(node.name) || isDefineEntrySeparator(node.node, fieldTables);
       if (separator && node.to <= offset) {
         separators.push(node.to);
       } else if (node.name === "LuauSparkleElement_begin" && node.from < offset) {

@@ -100,6 +100,11 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center"\n}\n');
   });
 
+  it("an open quote stays open-ended when the quotes after it pair among themselves", () => {
+    const source = 'define style.card {\n  text_align = "c|, opacity = "1"\n}\n';
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center", opacity = "1"\n}\n');
+  });
+
   it("completing a word inside a longer quoted value keeps the rest of the string", () => {
     const source = 'define style.card {\n  text_align = "c|enter "\n}\n';
     expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center "\n}\n');
@@ -192,6 +197,8 @@ describe("keyframe positions complete in `define animation` and `define morph` (
     it(`in \`define ${kind}\` inside a written position the rest of it is replaced`, () => {
       const source = body("(f|rom)");
       expect(accept(source, itemAt(source, "from")).text).toBe(body("(from)"));
+      const bare = body("f|rom");
+      expect(accept(bare, itemAt(bare, "from")).text).toBe(body("(from) {  }"));
     });
   }
 });
@@ -297,6 +304,21 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
     });
   }
 
+  it("a table in a define of another kind keeps its own completion", () => {
+    expect(labels("define character.hero {\n  tag = h|\n}\n")).toContain("hero");
+    expect(labels("define character.hero {\n  tags = { h| }\n}\n")).toContain("hero");
+    expect(labels("define character.hero {\n  tags = { first, h| }\n}\n")).toContain("hero");
+  });
+
+  it("a block chosen inside `= { … }` is inserted as a table field", () => {
+    const keyframes = "define animation.fade {\n  keyframes = {\n    f|\n  }\n}\n";
+    expect(accept(keyframes, itemAt(keyframes, "from")).text).toBe("define animation.fade {\n  keyframes = {\n    from = {  }\n  }\n}\n");
+    const morph = "define morph.blink {\n  keyframes = {\n    f|\n  }\n}\n";
+    expect(accept(morph, itemAt(morph, "from")).text).toBe("define morph.blink {\n  keyframes = {\n    from = {  }\n  }\n}\n");
+    const timing = "define animation.fade {\n  t|\n}\n";
+    expect(accept(timing, itemAt(timing, "timing")).text).not.toContain("= {");
+  });
+
   it("a state after `, (@` is offered as on a line of its own", () => {
     expect(labels('define style.card {\n  opacity = "1", (@|\n}\n')).toEqual(labels("define style.card {\n  (@|\n}\n"));
   });
@@ -305,8 +327,12 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
 describe("`@showing`, `@variant` and `@speaker` in a define of another kind are plain key text (I-3303)", () => {
   it("they offer no layout or speaker names", () => {
     expect(labels("define character.hero {\n  (@showing(|)) = 1\n}\n")).toEqual([]);
-    expect(labels("define character.hero {\n  (@speaker(|)) = 1\n}\n")).toEqual([]);
     expect(labels("define style.card {\n  (@showing(|)) { opacity = 1 }\n}\n")).toContain("main");
+    const speakers = compile("define character.hero {\n}\n");
+    const speakerLabels = (source: string) =>
+      complete(source.replace("|", "@0"), { program: speakers, config }).items.map((item) => String(item.label));
+    expect(speakerLabels("define style.card {\n  (@speaker(|)) { opacity = 1 }\n}\n")).toContain("hero");
+    expect(speakerLabels("define character.villain {\n  (@speaker(|)) = 1\n}\n")).toEqual([]);
   });
 
   it("they have no style selector hover", async () => {

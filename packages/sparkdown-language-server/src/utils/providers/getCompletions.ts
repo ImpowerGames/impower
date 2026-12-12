@@ -58,6 +58,7 @@ import {
   defineMemberContent,
   defineTypeNode,
   defineBody,
+  defineFieldTableAt,
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
   propertyKeyNode,
@@ -386,6 +387,28 @@ interface DefineMorphEntry {
 
 const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 
+const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
+
+const tableEntryText = (text: string): string => {
+  const block = BLOCK_INSERT.exec(text);
+  if (!block) return text;
+  const key = block[2]!.trim();
+  return `${block[1]}${/^[\p{L}_][\p{L}\p{N}_]*$/u.test(key) ? key : `["${key}"]`} = { $0 }`;
+};
+
+const asTableEntry = (item: CompletionItem): CompletionItem => {
+  const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
+  if (edit) {
+    const newText = tableEntryText(edit.newText);
+    return newText === edit.newText ? item : { ...item, textEdit: { ...edit, newText } };
+  }
+  if (typeof item.insertText === "string") {
+    const insertText = tableEntryText(item.insertText);
+    return insertText === item.insertText ? item : { ...item, insertText };
+  }
+  return item;
+};
+
 const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEntry => {
   let start = 0;
   let quote: string | null = null;
@@ -409,7 +432,7 @@ const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEnt
   const entry = quote ? written.slice(0, at) + written.slice(at + 1) : opened ? written.replace("(", "") : written;
   const mark = quote ?? '"';
   const after = valueRestAfter(lineAfter, quote);
-  const positionRest = opened ? KEYFRAME_POSITION_REST.exec(lineAfter)![0].length : 0;
+  const positionRest = KEYFRAME_POSITION_REST.exec(lineAfter)![0].length;
   return { entry, quoted: !!quote, mark, quoteClosed: after.closed, rest: after.rest, value: value || !!quote, opened, closed: lineAfter.startsWith(")", positionRest), positionRest };
 };
 
@@ -2044,8 +2067,9 @@ const completionsAt = (
   };
 
   const buildCompletions = () => {
+    const fieldTable = defineFieldTableAt(tree, documentCursorOffset, read);
     return Array.from(completions.values()).map((c, index) => ({
-      ...c,
+      ...(fieldTable ? asTableEntry(c) : c),
       sortText: c.sortText ?? String(index).padStart(10, "0"),
     }));
   };
@@ -2162,7 +2186,12 @@ const completionsAt = (
       },
     );
     if (morphCompletions) {
-      return defineEntry ? morphCompletions.map((item) => defineMorphItem(item, defineEntry)) : morphCompletions;
+      if (!defineEntry) return morphCompletions;
+      const fieldTable = defineFieldTableAt(tree, documentCursorOffset, read);
+      return morphCompletions.map((item) => {
+        const written = defineMorphItem(item, defineEntry);
+        return fieldTable ? asTableEntry(written) : written;
+      });
     }
   }
 
@@ -3005,6 +3034,7 @@ const completionsAt = (
       documentCursorOffset,
       document.offsetAt({ line: position.line, character: 0 }),
       read,
+      isConfigDefineKind(braceDefine.type) && leftStack.some((node) => node.name === "LuauDefine"),
     );
     const keying =
       !entryInsideValue(entryBefore) &&

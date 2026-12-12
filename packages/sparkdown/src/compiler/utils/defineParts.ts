@@ -163,6 +163,17 @@ function fieldTableKey(table: SyntaxNode, read: (from: number, to: number) => st
   return name && name.to <= operation.from ? read(name.from, name.to).trim() : "0";
 }
 
+export function defineFieldTableAt(tree: Tree, offset: number, read: (from: number, to: number) => string): boolean {
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
+    if (node.name === "LuauTable" && isDefineFieldTable(node) && defineFieldTableHolds(node, offset)) {
+      return !!configDefineKindAround(node, read);
+    }
+    if (node.name === "LuauDefineBlock" && offset > node.from && braceBodyHolds(node, offset)) return false;
+    if (node.name === "LuauDefine") return false;
+  }
+  return false;
+}
+
 export function defineBlockPathAt(
   tree: Tree,
   offset: number,
@@ -170,7 +181,7 @@ export function defineBlockPathAt(
 ): string[] {
   const path: string[] = [];
   for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauTable" && isDefineFieldTable(node) && defineFieldTableHolds(node, offset)) {
+    if (node.name === "LuauTable" && isDefineFieldTable(node) && defineFieldTableHolds(node, offset) && configDefineKindAround(node, read)) {
       path.unshift(fieldTableKey(node, read));
       continue;
     }
