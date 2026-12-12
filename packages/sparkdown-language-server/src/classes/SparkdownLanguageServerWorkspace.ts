@@ -687,6 +687,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._fastTierEdits ??= new Map());
   }
 
+  protected _deletedEntries?: Set<string>;
+
+  protected get deletedEntries(): Set<string> {
+    return (this._deletedEntries ??= new Set());
+  }
+
   protected _closedScripts?: Map<string, ClosedScript>;
 
   protected get closedScripts(): Map<string, ClosedScript> {
@@ -1163,11 +1169,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     program: any;
     sources?: Record<string, number>;
   }): void {
+    const owner = params.program.uri ?? params.textDocument?.uri;
+    if (owner && this.deletedEntries.has(owner)) {
+      return;
+    }
     if (params.sources) {
       this.programSources.set(params.program, params.sources);
     }
     this.attachLazyImageData(params.program);
-    const owner = params.program.uri ?? params.textDocument?.uri;
     if (owner) {
       this._entryPrograms.set(owner, params.program);
     }
@@ -1225,6 +1234,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     languageId?: string | null;
   }) {
     this._fileChanges += 1;
+    if (file) {
+      this.deletedEntries.delete(file.uri);
+    }
     if (
       file &&
       file.type === "script" &&
@@ -1295,6 +1307,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._documents.remove({ textDocument: { uri: file.uri } });
     this.closeFastTier(file.uri);
     this.closedScripts.delete(file.uri);
+    this.deletedEntries.add(file.uri);
     this._lastFormattedText.delete(file.uri);
     this.forgetWrittenMessages(file.uri);
     for (const [uri, published] of this._lastPublishedDiagnostics) {

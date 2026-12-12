@@ -694,6 +694,39 @@ describe("the project baseline of an open script follows its own session, progra
     expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
   }, 60_000);
 
+  it("discards the compile of an entry deleted while it ran, until a file is created at the entry's uri again", async () => {
+    const mainText = "scene start\n  Hello.\n  -> next\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: mainText, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    (workspace as any).markProjectLoaded();
+    const connection = (workspace as any)._compilerChannelConnection;
+    const send = connection.sendRequest.bind(connection);
+    let release = () => {};
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    let compiled = false;
+    vi.spyOn(connection, "sendRequest").mockImplementation(async (...args: any[]) => {
+      const result = await send(...args);
+      if (args[0]?.method === "compiler/compile") {
+        compiled = true;
+        await answered;
+      }
+      return result;
+    });
+    const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
+    await vi.waitFor(() => expect(compiled).toBe(true), { timeout: 10_000 });
+    await quietly(() => workspace.deleteFile(MAIN));
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    release();
+    await vi.waitFor(() => expect(delivered).toHaveBeenCalled(), { timeout: 20_000 });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    expect((workspace as any).compiledProgram(MAIN)).toBeUndefined();
+    workspace.onCreatedFile({ uri: MAIN, name: "main", ext: "sd", type: "script", text: mainText, version: 0, languageId: "sparkdown" });
+    const recreated = { uri: MAIN, scripts: { [MAIN]: 0 }, files: {}, diagnostics: {} };
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: recreated });
+    expect((workspace as any).compiledProgram(MAIN)).toBe(recreated);
+  }, 60_000);
+
   it("keeps moved positions and the edit log when a run reports after more edits than the log holds", async () => {
     const { workspace, latest } = await start({ [MAIN]: MISSING });
     workspace.hold();
