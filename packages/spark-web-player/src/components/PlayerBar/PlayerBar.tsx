@@ -1,5 +1,5 @@
 import { Fragment, type Ref } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import {
   playerBarLocation,
   replayBeatState,
@@ -248,36 +248,34 @@ function AudioMenu({
   onPreviewAudio?: (source: "beat" | "inspector", enabled: boolean) => void;
 }) {
   const menuRef = useRef<HTMLDetailsElement>(null);
-  const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (!open) {
-      return;
-    }
     const closeOnOutsidePress = (e: PointerEvent) => {
       const menu = menuRef.current;
-      if (menu && !menu.contains(e.target as Node)) {
+      if (menu?.open && !menu.contains(e.target as Node)) {
         menu.open = false;
       }
     };
+    const closeOnEscape = (e: KeyboardEvent) => {
+      const menu = menuRef.current;
+      if (e.key === "Escape" && menu?.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    };
     document.addEventListener("pointerdown", closeOnOutsidePress, true);
-    return () =>
+    document.addEventListener("keydown", closeOnEscape, true);
+    return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePress, true);
-  }, [open]);
+      document.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, []);
   return (
     <details
       ref={menuRef}
       class="preview-audio-menu"
       onPointerDown={stopPointer}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      onKeyDown={(e) => {
-        const menu = e.currentTarget;
-        if (e.key === "Escape" && menu.open) {
-          e.preventDefault();
-          e.stopPropagation();
-          menu.open = false;
-          menu.querySelector("summary")?.focus();
-        }
-      }}
     >
       <summary>Audio</summary>
       <div class="preview-audio-options">

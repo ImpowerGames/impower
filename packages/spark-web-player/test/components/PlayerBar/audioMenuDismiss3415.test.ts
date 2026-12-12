@@ -37,7 +37,6 @@ describe("the preview Audio menu dismisses like a popover", () => {
   const open = () => {
     act(() => {
       menu().open = true;
-      menu().dispatchEvent(new Event("toggle"));
     });
     expect(menu().open).toBe(true);
   };
@@ -61,6 +60,20 @@ describe("the preview Audio menu dismisses like a popover", () => {
     press(checkbox, "Escape");
     expect(menu().open).toBe(false);
     expect(document.activeElement).toBe(summary());
+  });
+
+  it("closes on Escape after focus has left the open menu", () => {
+    open();
+    const elsewhere = document.createElement("button");
+    document.body.appendChild(elsewhere);
+    try {
+      elsewhere.focus();
+      press(elsewhere, "Escape");
+      expect(menu().open).toBe(false);
+      expect(document.activeElement).toBe(summary());
+    } finally {
+      elsewhere.remove();
+    }
   });
 
   it("lets Escape through to later handlers while the menu is closed", () => {
