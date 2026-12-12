@@ -579,6 +579,19 @@ function lowerMethodCall(
   }
 
   const key = new StringExpression([new Text(methodName)]);
+  if (isColonForm && func.expr instanceof AstExprLocal && !func.expr.upvalue) {
+    const lookup = lowerExpression(func.expr, source, ctx);
+    if (!lookup) return null;
+    if (stdlibMember && lookup instanceof VariableReference) {
+      lookup.unresolvedMember = stdlibMember;
+    }
+    return new CallValueExpression(
+      new IndexExpression(lookup, key),
+      [receiver, ...args],
+      methodName,
+      true,
+    );
+  }
   if (isColonForm) {
     const tempName = `__mcall_${syntheticId(offsetAt(func.opPosition, ctx), ctx)}`;
     return new CallValueExpression(

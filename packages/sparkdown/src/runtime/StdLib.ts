@@ -2678,7 +2678,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const handlerResult = story.CallLuauFunctionProtected(msgh, [err]);
     const handled = handlerResult.ok
       ? oneValue(handlerResult.values[0] ?? new NullValue())
-      : err;
+      : new StringValue("error in error handling");
     return new MultiValue([new BoolValue(false), handled]);
   },
 

@@ -38,6 +38,7 @@ import { FACT_KIND } from "./ProgramFacts";
 import {
   AUX_MAX,
   CALL_METHOD,
+  CALL_RECEIVER_LAST,
   CHOICE_CONDITION,
   CHOICE_DECISION,
   CHOICE_INVISIBLE_DEFAULT,
@@ -1635,7 +1636,7 @@ export const describeInstruction = (
       return flags & DONE_HOLD ? `${name} hold` : name;
     case Op.CallValue:
       return flags & CALL_METHOD
-        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}`
+        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`
         : `${name} ${aux}`;
     case Op.Leave:
       return flags & LEAVE_CONTINUE ? `${name} continue` : name;
