@@ -148,6 +148,21 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
     }
   });
 
+  test("a #clear box leaves its `@initial` and settled pictures to the bend", async () => {
+    const { h, sent, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
+    try {
+      const line = new Coordinator(h.game, LINE as any);
+      await pass(15, line);
+      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual([
+        ["ui_box:shape.folded", true, false],
+        ["ui_box", false, true],
+      ]);
+    } finally {
+      finishBend();
+      after.mockRestore();
+    }
+  });
+
   test("a leaving box stays in the document until its bend ends", async () => {
     const { h, sent, finishBend, after } = await open(FOLDING, ["initial", "hide"]);
     try {

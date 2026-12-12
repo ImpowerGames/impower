@@ -1,0 +1,142 @@
+import { expect, test, vi } from "vitest";
+import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
+import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
+import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
+import { cascadeStyleImages } from "./styleImageBridge";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#e0a000"/></g>
+</svg>`;
+const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
+
+const source = (text: string, clear = false) => `define hero as character with
+  name = "HERO"
+end
+
+layout card {
+  box${clear ? " #clear" : ""} {
+    image
+  }
+}
+
+style box {
+  position = absolute
+  top = 0
+  left = 0
+  width = 240px
+  height = 240px
+  image = ui_box
+}
+
+scene start
+  [[open card]]
+
+  HERO:
+    ${text}
+end
+`;
+
+const LINE = source("DIALOGUE")
+  .split("\n")
+  .findIndex((l) => l.includes("DIALOGUE"));
+
+const box = (h: DOMHarness) => h.overlay.querySelector(".box") as HTMLElement;
+const shown = (h: DOMHarness) => {
+  const el = box(h);
+  return el.style.display === "none" ? 0 : el.querySelectorAll(".image > .instance img.object").length;
+};
+
+async function previewed(text: string, clear: boolean, styled: () => string) {
+  const h = createDOMHarness(source(text, clear), 0, { files: FILES, autoOpenAll: false, reactive: true });
+  await h.ready;
+  cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? styled() : ""));
+  const frames: FrameRequestCallback[] = [];
+  h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+  const tick = async () => {
+    for (const f of frames.splice(0)) f(0);
+    await flushMicrotasks(25);
+  };
+  await h.edit(source(text, clear), LINE);
+  await flushMicrotasks(40);
+  await tick();
+  await tick();
+  return { h, tick };
+}
+
+for (const clear of [false, true]) {
+  test(`an edit keeps the style-drawn box picture shown on every step${clear ? " with #clear" : ""}`, async () => {
+    const { h, tick } = await previewed("Before.", clear, () => '"ui_box"');
+    expect(shown(h)).toBe(1);
+
+    const seen: number[] = [];
+    const observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(shown(h)));
+    observer.observe(box(h), { childList: true, subtree: true, attributes: true });
+    await h.edit(source("After the edit.", clear), LINE);
+    seen.push(shown(h));
+    await tick();
+    seen.push(shown(h));
+    await tick();
+    seen.push(shown(h));
+    expect(seen).toEqual(seen.map(() => 1));
+  });
+}
+
+test("in play, a style-drawn #clear box keeps its picture across advanced lines", async () => {
+  const lines = source("First line.", true).replace(
+    "  [[open card]]\n\n  HERO:\n    First line.\n",
+    "  HERO: First line.\n  HERO: Second line.\n  HERO: Third line.\n",
+  );
+  const h = createDOMHarness(lines, 0, { files: FILES, autoOpenAll: true, reactive: true });
+  cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
+  const frames: FrameRequestCallback[] = [];
+  h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+  await h.ready;
+  (h.ui as unknown as { watchStyleImages(): void }).watchStyleImages();
+  const tick = async () => {
+    for (const f of frames.splice(0)) f(0);
+    await flushMicrotasks(25);
+  };
+  h.jumpTo("start");
+  const seen: number[] = [];
+  const texts: string[] = [];
+  let observer: MutationObserver | undefined;
+  for (let beat = h.nextBeat(); beat; beat = h.nextBeat()) {
+    const coordinator = new Coordinator(h.game, beat);
+    for (let i = 0; i < 10; i += 1) {
+      coordinator.onUpdate({ deltaMS: 0 } as Clock);
+      await flushMicrotasks(40);
+    }
+    await tick();
+    await tick();
+    if (!observer && box(h)) {
+      expect(shown(h)).toBe(1);
+      observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(shown(h)));
+      observer!.observe(box(h), { childList: true, subtree: true, attributes: true });
+    }
+    texts.push(
+      Object.values(beat.text ?? {})
+        .flat()
+        .map((event: { text?: string }) => event.text ?? "")
+        .join(""),
+    );
+    if (observer) {
+      seen.push(shown(h));
+    }
+  }
+  expect(texts.join("|")).toMatch(/Second line\..*Third line\./);
+  expect(seen).toEqual(seen.map(() => 1));
+});
+
+test("an edit clears a box picture the style no longer draws", async () => {
+  let styled = '"ui_box"';
+  const { h, tick } = await previewed("Before.", false, () => styled);
+  expect(shown(h)).toBe(1);
+
+  styled = "";
+  await h.edit(source("After the edit."), LINE);
+  await tick();
+  await tick();
+  expect(box(h).querySelectorAll(".image > .instance img.object").length).toBe(0);
+});
