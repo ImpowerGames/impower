@@ -65,9 +65,10 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => 
 
 describe("property names complete inside `define style.NAME { … }` (I-3303)", () => {
   it("a body line offers the property names a style body offers", () => {
-    const keyword = labels("style card {\n  |\n}\n");
+    const keyword = labels("style card {\n  te|\n}\n");
     expect(keyword).toContain("text_align");
-    const define = labels("define style.card {\n  |\n}\n");
+    expect(labels("define style.card {\n  |\n}\n")).toContain("text_align");
+    const define = labels("define style.card {\n  te|\n}\n");
     expect(define).toEqual(expect.arrayContaining(keyword.filter((label) => !label.startsWith("@"))));
   });
 

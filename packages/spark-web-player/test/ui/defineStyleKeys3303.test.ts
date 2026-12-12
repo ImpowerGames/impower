@@ -31,7 +31,7 @@ const compiledStyle = (text: string) => {
 };
 
 const css = (style: Record<string, unknown>) =>
-  getStyleContent({ card: style }, { breakpoints: BREAKPOINTS, theme: {} as never });
+  getStyleContent({ card: style }, { breakpoints: BREAKPOINTS, theme: new Set<string>() });
 
 const keywordStyle = (key: string) => `style card {\n  ${key} { opacity = 0.5 }\n}\n`;
 

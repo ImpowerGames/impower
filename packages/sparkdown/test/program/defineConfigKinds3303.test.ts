@@ -3,6 +3,7 @@ import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { compileScript, MAIN_URI } from "./programHarness";
 
 const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
@@ -197,6 +198,61 @@ describe("define KIND.NAME { … } declares what the keyword form of the six con
     expect(define.errors).toEqual([]);
     expect(define.program.context?.["animation"]?.["spin"]).toEqual(keyword.program.context?.["animation"]?.["spin"]);
     expect(define.program.context?.["animation"]?.["spin"]).toMatchObject({ keyframes: [{ rotate: "0 360deg" }] });
+  });
+});
+
+const semanticTokens = (source: string) => {
+  const registry = new SparkdownDocumentRegistry(["semantics"]);
+  const uri = "file:///semantics.sd";
+  registry.set({ textDocument: { uri, text: source, version: 1, languageId: "sparkdown" } });
+  const found: { text: string; from: number; type?: string; modifiers?: string[] }[] = [];
+  for (const cur = registry.annotations(uri)!.semantics.iter(); cur.value; cur.next()) {
+    const info = (cur.value as { type: { tokenType?: string; tokenModifiers?: string[] } }).type;
+    found.push({ text: source.slice(cur.from, cur.to), from: cur.from, type: info.tokenType, modifiers: info.tokenModifiers });
+  }
+  return found;
+};
+
+const tokenAt = (source: string, before: string, word: string) => {
+  const from = source.indexOf(before) + before.length;
+  return semanticTokens(source).filter((token) => token.from === from && token.text === word).map(({ type, modifiers }) => ({ type, modifiers }));
+};
+
+describe("semantic tokens in define bodies", () => {
+  const STYLE = [
+    "define style.card {",
+    '  text_color = "white"',
+    "  corner = radius",
+    "  background_image = image.logo",
+    "  (> text) { border_image = image.frame }",
+    "  targets { layer.a, image.b + 1 }",
+    "}",
+    "define character.hero {",
+    "  portrait = image.hero",
+    "  name = names.first .. names.last",
+    "}",
+    "",
+  ].join("\n");
+
+  it("a two-part `kind.name` value is a type and a read-only variable", () => {
+    expect(tokenAt(STYLE, "background_image = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(STYLE, "background_image = image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+    expect(tokenAt(STYLE, "border_image = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(STYLE, "targets { ", "layer")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(STYLE, "portrait = ", "image")).toEqual([{ type: "type", modifiers: [] }]);
+    expect(tokenAt(STYLE, "portrait = image.", "hero")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+  });
+
+  it("a path inside a larger expression or a bare word keeps its own reading", () => {
+    expect(tokenAt(STYLE, "layer.a, ", "image")).not.toContainEqual({ type: "type", modifiers: [] });
+    expect(tokenAt(STYLE, "name = ", "names")).not.toContainEqual({ type: "type", modifiers: [] });
+    expect(tokenAt(STYLE, "corner = ", "radius")).not.toContainEqual({ type: "type", modifiers: [] });
+  });
+
+  it("a field name in the six config kinds is a property, and in other kinds keeps its reading", () => {
+    expect(tokenAt(STYLE, "  ", "text_color")).toEqual([{ type: "property", modifiers: [] }]);
+    expect(tokenAt(STYLE, "(> text) { ", "border_image")).toEqual([{ type: "property", modifiers: [] }]);
+    expect(semanticTokens(STYLE).filter((token) => token.text === "portrait" && token.type === "property")).toEqual([]);
   });
 });
 
