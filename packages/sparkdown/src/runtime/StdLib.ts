@@ -1276,6 +1276,15 @@ function formatLuaString(story: any, fmt: string, args: any[]): string {
       story.Error(`string.format: invalid option '%${type}' to 'format'`);
       return out;
     }
+    if (type === "s") {
+      const argType = luauTypeOf(args[argIdx]);
+      if (argType !== "string" && argType !== "number") {
+        story.Error(
+          `invalid argument #${argIdx + 2} to 'format' (string expected, got ${argType})`,
+        );
+        return out;
+      }
+    }
     const arg =
       type === "s"
         ? luauAnyToDisplayString(story, args[argIdx++])

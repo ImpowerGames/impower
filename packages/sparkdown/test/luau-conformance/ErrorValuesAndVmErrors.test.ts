@@ -111,11 +111,11 @@ end, function(e) return rawequal(e, t) end)
 assert(not ok4 and err4 == true)`, context);
   });
 
-  test("a value raised by __tostring under string.format reaches pcall", (context) => {
+  test("string.format raises for a table under %s before its __tostring runs", (context) => {
     passes(`local t = {}
 local v = setmetatable({}, { __tostring = function() error(t) end })
 local ok, err = pcall(string.format, "%s", v)
-assert(not ok and rawequal(err, t))`, context);
+assert(not ok and err == "invalid argument #2 to 'format' (string expected, got table)", tostring(err))`, context);
   });
 
   test("an uncaught table error still ends the story with an error", (context) => {

@@ -142,6 +142,9 @@ export async function updateDocumentDiagnostics(
   client: LSPClient,
   uri: string,
 ) {
+  if (!client.workspace.getFile(uri)?.getView()) {
+    return;
+  }
   const result = await client.request<
     lsp.DocumentDiagnosticParams,
     lsp.DocumentDiagnosticReport,
@@ -187,6 +190,9 @@ export function serverDiagnostics(): LSPClientExtension {
     requestHandlers: {
       "workspace/diagnostic/refresh": (client): null => {
         for (const file of client.workspace.files) {
+          if (!file.getView()) {
+            continue;
+          }
           pullInBackground(client, file.uri, () =>
             updateDocumentDiagnostics(client, file.uri),
           );
