@@ -624,9 +624,22 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._morphDiagnosticsGeneration = (this._morphDiagnosticsGeneration ?? 0) + 1;
     this.morphDiagnostics.delete(key);
     this.morphDiagnostics.set(key, diagnostics);
+  }
+
+  protected pruneMorphDiagnostics(programs: Iterable<SparkProgram>) {
     const limit = SparkdownLanguageServerWorkspace.MORPH_DIAGNOSTIC_KEYS;
-    while (this.morphDiagnostics.size > limit) {
-      this.morphDiagnostics.delete(this.morphDiagnostics.keys().next().value!);
+    if (this.morphDiagnostics.size <= limit) return;
+    const live = new Set<string>();
+    for (const program of programs) {
+      for (const { ref } of this.programMorphRefs(program)) live.add(ref.key);
+    }
+    let unreferenced = 0;
+    for (const key of this.morphDiagnostics.keys()) if (!live.has(key)) unreferenced += 1;
+    for (const key of this.morphDiagnostics.keys()) {
+      if (unreferenced <= limit) break;
+      if (live.has(key)) continue;
+      this.morphDiagnostics.delete(key);
+      unreferenced -= 1;
     }
   }
 
@@ -636,6 +649,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected bakeProgramMorphs(program: SparkProgram, owner: string | undefined) {
     const consumers = this.programMorphRefs(program);
+    this.pruneMorphDiagnostics(new Set([program, ...this._entryPrograms.values()]));
     const pending = new Map<string, { variant: string; ref: MorphRef }>();
     for (const { variant, ref } of consumers) {
       if (!this.morphDiagnostics.has(ref.key) && !pending.has(ref.key)) pending.set(ref.key, { variant, ref });
