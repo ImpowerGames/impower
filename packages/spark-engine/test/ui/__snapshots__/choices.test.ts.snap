@@ -1286,7 +1286,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             "content": undefined,
             "element": "e-9",
             "style": {
-              "animation-play-state": "paused",
+              "animation-play-state": "running",
               "display": null,
               "opacity": "1",
               "transition": "none",
@@ -1374,7 +1374,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             "content": undefined,
             "element": "e-9",
             "style": {
-              "animation-play-state": "paused",
+              "animation-play-state": "running",
               "opacity": "1",
               "transition": null,
             },

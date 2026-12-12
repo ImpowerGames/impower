@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local o = { x = { tag = 1, m = function(self, _) return self.tag end } }
+local t = o.x
+local function r() o.x = { tag = 2, m = function(self, _) return 99 end } return 0 end
+local got = t:m(r())
+assert(got == 1, "got " .. tostring(got))
+
+end

@@ -60,9 +60,7 @@ export class VisualNovelPresenter implements Presenter {
     const indicatorStyle: Record<string, string | null> = {};
     indicatorStyle["transition"] = null;
     indicatorStyle["opacity"] = "1";
-    indicatorStyle["animation-play-state"] = this._options.preview
-      ? "paused"
-      : "running";
+    indicatorStyle["animation-play-state"] = "running";
     this._game.module.ui.style.updateWaiting(
       "continue_indicator",
       indicatorStyle,
@@ -153,7 +151,7 @@ export class VisualNovelPresenter implements Presenter {
     } else {
       indicatorStyle["transition"] = "none";
       indicatorStyle["opacity"] = instant ? "1" : "0";
-      indicatorStyle["animation-play-state"] = "paused";
+      indicatorStyle["animation-play-state"] = instant ? "running" : "paused";
       indicatorStyle["display"] = null;
     }
     game.module.ui.style.updateWaiting("continue_indicator", indicatorStyle);

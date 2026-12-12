@@ -93,6 +93,7 @@ export const SET_ROOT_SLOTTED = 16;
 export const CALL_ARGS_UNKNOWN = 0xffff;
 
 export const CALL_METHOD = 1;
+export const CALL_RECEIVER_LAST = 2;
 
 export const LEAVE_CONTINUE = 1;
 
