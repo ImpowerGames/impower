@@ -57,11 +57,12 @@ function setup() {
       return Promise.resolve({ artifact: { diagnostics: [] }, release: () => {} });
     },
   }));
-  const compiled = async (keys: string[]) => {
+  const compiled = async (keys: string[], owner = main) => {
     const program = compile();
+    program.uri = owner;
     keysOf.set(program, keys);
-    (workspace as any)._programStates.set(main, { program });
-    workspace.onCompiledTextDocument({ textDocument: { uri: main }, program });
+    (workspace as any)._programStates.set(owner, { program });
+    workspace.onCompiledTextDocument({ textDocument: { uri: owner }, program });
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
   const stored = () => (workspace as any).morphDiagnostics as Map<string, unknown>;
@@ -97,5 +98,18 @@ describe(`a program with more than 512 morph references`, () => {
     for (const prefix of ["a", "b", "c", "d"]) await compiled(keys(prefix));
     expect(stored().size).toBeLessThanOrEqual(REFERENCES + 512);
     for (const key of keys("d")) expect(stored().has(key)).toBe(true);
+  }, 60_000);
+
+  it("keeps the bake results of every entry program while another one compiles", async () => {
+    const { compiled, requested, stored } = setup();
+    const other = "file:///project/other.sd";
+    await compiled(keys("main"));
+    await compiled(keys("other"), other);
+    await compiled(keys("next"));
+    for (const key of keys("other")) expect(stored().has(key)).toBe(true);
+    requested.length = 0;
+    await compiled(keys("other"), other);
+    await compiled(keys("next"));
+    expect(requested).toEqual([]);
   }, 60_000);
 });
