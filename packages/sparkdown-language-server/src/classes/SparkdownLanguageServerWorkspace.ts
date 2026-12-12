@@ -680,9 +680,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
   }
 
-  protected closeFastTier(uri: string) {
+  protected cancelFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.delete(uri);
+  }
+
+  protected closeFastTier(uri: string) {
+    this.cancelFastTierPublish(uri);
     this.fastTierEdits.delete(uri);
     this.projectBaselines.delete(uri);
   }
@@ -746,11 +750,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         this.publishFastTier(uri);
         return;
       }
+      this.cancelFastTierPublish(uri);
     }
     this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
   }
 
-  fastTierOf(uri: string) {
+  protected fastTierOf(uri: string) {
     const document = this._documents.get(uri);
     if (!document) {
       return undefined;
@@ -765,8 +770,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected publishFastTier(uri: string) {
-    clearTimeout(this.fastTierPublishes.get(uri));
-    this.fastTierPublishes.delete(uri);
+    this.cancelFastTierPublish(uri);
     if (!this.tracksFastTier(uri)) {
       return;
     }

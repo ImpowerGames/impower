@@ -98,6 +98,8 @@ function coldDiagnostics(workspace: HeldWorkspace, texts: Record<string, string>
 
 const UNCLOSED = /opens no directive/;
 
+const UNKNOWN_TAG = /Unknown tag/;
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -113,10 +115,11 @@ describe("the edited file's shape diagnostics are published from the language se
 
     workspace.hold();
     const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
-    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here <bogus>.");
     await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
     let shown = latest(MAIN)!.diagnostics.map(described);
     expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:9-2:11 /)]);
+    expect(shown.filter((d) => UNKNOWN_TAG.test(d))).toEqual([expect.stringMatching(/^2:17-2:24 /)]);
     expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
     expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^5:9-5:18 /)]);
 
@@ -125,11 +128,12 @@ describe("the edited file's shape diagnostics are published from the language se
     shown = latest(MAIN)!.diagnostics.map(described);
     expect(delivered).not.toHaveBeenCalled();
     expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:9-2:11 /)]);
+    expect(shown.filter((d) => UNKNOWN_TAG.test(d))).toEqual([expect.stringMatching(/^2:17-2:24 /)]);
     expect(shown.filter((d) => /missing_[ac]/.test(d))).toEqual([]);
     expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^5:9-5:18 /)]);
 
     workspace.open();
-    const text = "scene start\n  Hello.\n  Typing [[ here.\n  [[show missing_c]]\n  Middle line.\n  [[show missing_b]]\nend\n";
+    const text = "scene start\n  Hello.\n  Typing [[ here <bogus>.\n  [[show missing_c]]\n  Middle line.\n  [[show missing_b]]\nend\n";
     await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.some((d) => /missing_c/.test(messageOf(d.message)))).toBe(true), { timeout: 20_000 });
     expect(latest(MAIN)!.version).toBe(3);
     expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, { [MAIN]: text }, MAIN));
@@ -182,6 +186,21 @@ describe("the edited file's shape diagnostics are published from the language se
     await edit(workspace, MAIN, 3, { start: { line: 5, character: 7 }, end: { line: 5, character: 8 } }, " there.");
     await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
     expect(syntaxOf()).toEqual(cold);
+    workspace.open();
+  }, 60_000);
+
+  it("publishes a compile of the current version as it is, and sends no fast-tier publish after it", async () => {
+    const { workspace, published, latest } = await start({ [MAIN]: TEXT });
+    workspace.hold();
+    const fast = vi.spyOn(workspace as any, "publishFastTier");
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    const current = { uri: MAIN, scripts: { [MAIN]: 2 }, files: {}, diagnostics: { [MAIN]: [] } };
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: current });
+    const count = published(MAIN).length;
+    expect(latest(MAIN)).toMatchObject({ version: 2, diagnostics: [] });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fast).not.toHaveBeenCalled();
+    expect(published(MAIN)).toHaveLength(count);
     workspace.open();
   }, 60_000);
 

@@ -1,16 +1,16 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
-import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import type { SparkdownAnnotation } from "../classes/SparkdownAnnotation";
 import type { Diagnostic as ValidationMark } from "../classes/annotators/ValidationAnnotator";
 import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
 import { COVERS_LUAU_SYNTAX, FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
-import { DiagnosticSeverity, type MarkupContent, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
+import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
 import { isPlacementMessage } from "./declarationPlacement";
+import { diagnosticMarkup } from "./diagnosticMarkup";
+import { LANGUAGE_NAME } from "./languageName";
+import { rangeContains } from "./rangeContains";
 import { isStartSceneMessage } from "./startScene";
-
-const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -28,17 +28,6 @@ export interface LuauSyntaxReconciliation {
   withheld: ReadonlySet<SparkDiagnostic>;
   superseded: ReadonlySet<SparkDiagnostic>;
   restored: readonly SparkDiagnostic[];
-}
-
-function diagnosticMarkup(message: string): MarkupContent {
-  return { kind: message.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: message };
-}
-
-function rangeContains(range: Range, position: { line: number; character: number }): boolean {
-  const { start, end } = range;
-  const afterStart = position.line > start.line || (position.line === start.line && position.character >= start.character);
-  const beforeEnd = position.line < end.line || (position.line === end.line && position.character <= end.character);
-  return afterStart && beforeEnd;
 }
 
 const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.message : d.message.value);

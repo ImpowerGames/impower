@@ -1,6 +1,6 @@
 export const FAST_TIER_ORIGIN = "fast-tier";
 
-export const PROJECT_ORIGINS_BEFORE_TYPES = [
+const PROJECT_ORIGINS_BEFORE_TYPES = [
   "parse",
   "start-scene",
   "resolve",
@@ -33,7 +33,7 @@ export const PROJECT_ORIGINS_BEFORE_TYPES = [
   "lints",
 ] as const;
 
-export const PROJECT_ORIGINS_FROM_TYPES = [
+const PROJECT_ORIGINS_FROM_TYPES = [
   "types",
   "stores",
   "synth-fields",

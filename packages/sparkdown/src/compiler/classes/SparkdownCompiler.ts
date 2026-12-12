@@ -271,7 +271,7 @@ import { createProgramTable, reseedProgramTable, type ProgramTable } from "../..
 import { type SceneAssetCapture, type SceneAssets } from "../types/SceneAssets";
 import { rebaseSparkleSpans } from "../utils/rebaseSparkleSpans";
 import type { SparkDeclaration } from "../types/SparkDeclaration";
-import { DiagnosticSeverity, DiagnosticTag, type MarkupContent, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
+import { DiagnosticSeverity, DiagnosticTag, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
 import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
@@ -420,6 +420,9 @@ import {
 } from "../utils/declarationOnly";
 import { FAST_TIER_ORIGIN, type DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { fastTierDiagnostics, reconcileLuauSyntax, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
+import { diagnosticMarkup } from "../utils/diagnosticMarkup";
+import { LANGUAGE_NAME } from "../utils/languageName";
+import { rangeContains } from "../utils/rangeContains";
 import {
   isStartSceneMessage,
   startSceneProblems,
@@ -474,7 +477,6 @@ const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
 const BINARY_TABLE_RESEED_RATIO = 1.5;
 const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 
-const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
 
 interface WrittenTarget {
   scriptUri: string;
@@ -679,17 +681,6 @@ function stampOrigin(program: SparkProgram, origin: DiagnosticOrigin): void {
   for (const diagnostics of Object.values(program.diagnostics ?? {})) {
     for (const diagnostic of diagnostics) diagnostic.origin ??= origin;
   }
-}
-
-function diagnosticMarkup(message: string): MarkupContent {
-  return { kind: message.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: message };
-}
-
-function rangeContains(range: Range, position: { line: number; character: number }): boolean {
-  const { start, end } = range;
-  const afterStart = position.line > start.line || (position.line === start.line && position.character >= start.character);
-  const beforeEnd = position.line < end.line || (position.line === end.line && position.character <= end.character);
-  return afterStart && beforeEnd;
 }
 
 function rangesEqual(a: Range, b: Range): boolean {
