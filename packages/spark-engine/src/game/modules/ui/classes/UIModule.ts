@@ -2300,14 +2300,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const seen = new Set<string>();
     for (const element of this.styleImageElements()) {
       const target = this.styleImageTarget(element);
-      const wrote = this._state.styleImage?.[element.id]?.wrote;
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      const showing = shows ? this.image.shownIn(shows)?.assets.join(" ") : undefined;
       for (const { subject, pictures } of subjects) {
         if (!matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE)) {
           continue;
         }
         for (const picture of pictures) {
           const key = `${target}\n${picture}`;
-          if (picture !== wrote && !seen.has(key)) {
+          if (picture !== showing && !seen.has(key)) {
             seen.add(key);
             found.push({ target, picture });
           }
