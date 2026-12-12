@@ -18,6 +18,14 @@ const ownerKey = (node: SyntaxNode): SyntaxNode | null => {
   return begin ? (getDescendent("LuauDefineParenKeyText", begin) ?? null) : null;
 };
 
+export const inPlainDefineKey = (node: SyntaxNode, read: (from: number, to: number) => string): boolean => {
+  for (let key = node.parent; key; key = key.parent) {
+    if (key.name === "LuauDefineParenKeyText") return !configDefineKindAround(key, read);
+    if (KEYS.has(key.name)) return false;
+  }
+  return false;
+};
+
 export const selectorRefusalAt = (
   stateName: SyntaxNode,
   read: (from: number, to: number) => string,
@@ -31,7 +39,7 @@ export const selectorRefusalAt = (
   if (!key) {
     return undefined;
   }
-  if (key.name === "LuauDefineParenKeyText" && !configDefineKindAround(key, read)) {
+  if (inPlainDefineKey(stateName, read)) {
     return undefined;
   }
   const ancestors: SyntaxNode[] = [];

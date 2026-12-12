@@ -116,6 +116,19 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
   });
 
+  it("inside single quotes a value completes and keeps them", () => {
+    const closed = "define style.card {\n  text_align = 'c|'\n}\n";
+    expect(accept(closed, itemAt(closed, "center")).text).toBe("define style.card {\n  text_align = 'center'\n}\n");
+    const open = "define style.card {\n  text_align = 'c|\n}\n";
+    expect(accept(open, itemAt(open, "center")).text).toBe("define style.card {\n  text_align = 'center'\n}\n");
+  });
+
+  it("`stack` in `define stream.NAME` offers the values `stack` offers in a stream body, in quotes", () => {
+    expect(labels("stream phone {\n  stack = |\n}\n")).toEqual(expect.arrayContaining(["top", "bottom"]));
+    const source = "define stream.phone {\n  stack = |\n}\n";
+    expect(accept(source, itemAt(source, "bottom")).text).toBe('define stream.phone {\n  stack = "bottom"\n}\n');
+  });
+
   it("inside a nested block a value is inserted in quotes", () => {
     const source = "define style.card {\n  (@hovered) { text_align = | }\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
@@ -166,6 +179,55 @@ describe("keyframe positions complete in `define animation` and `define morph` (
       expect(accept(source, itemAt(source, "from")).text).toBe(body("(from) {  }"));
     });
   }
+});
+
+describe("a picture name completes in quotes after `image =` in `define style.NAME` (I-3303)", () => {
+  const PICTURES = compile('define image.ui_box {\n  src = "ui_box.png"\n}\n');
+  const pictureItem = (source: string, label: string) => {
+    const items = complete(source.replace("|", "@0"), { program: PICTURES, config }).items;
+    const item = items.find((i) => String(i.label) === label);
+    expect(item, `${label} in ${items.map((i) => i.label).join(", ")}`).toBeDefined();
+    return item!;
+  };
+  const QUOTED = 'define style.card {\n  image = "ui_box"\n}\n';
+
+  for (const [where, source] of [
+    ["after `image = `", "define style.card {\n  image = |\n}\n"],
+    ["after an open quote", 'define style.card {\n  image = "u|\n}\n'],
+    ["inside closed quotes", 'define style.card {\n  image = "u|"\n}\n'],
+  ] as const) {
+    it(where, () => {
+      expect(accept(source, pictureItem(source, "ui_box")).text).toBe(QUOTED);
+    });
+  }
+
+  it("after a comma", () => {
+    const source = 'define style.card {\n  opacity = "1",image = |\n}\n';
+    expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.card {\n  opacity = "1",image = "ui_box"\n}\n');
+  });
+
+  it("the keyword form keeps the bare name", () => {
+    const source = "style card {\n  image = |\n}\n";
+    expect(accept(source, pictureItem(source, "ui_box")).text).toBe("style card {\n  image = ui_box\n}\n");
+  });
+});
+
+describe("`define morph.NAME` completes while it is being written (I-3303)", () => {
+  it("an unclosed body offers the fields the keyword form's unclosed body offers", () => {
+    const keyword = labels("morph blink {\n  |");
+    expect(keyword).toContain("method");
+    expect(labels("define morph.blink {\n  |")).toEqual(keyword);
+  });
+
+  it("a value with `}` on the same line is offered and inserted in quotes", () => {
+    const source = "define morph.blink {\n  method = | }\n";
+    expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  method = "match" }\n');
+  });
+
+  it("a value after an open quote closes it", () => {
+    const source = 'define morph.blink {\n  method = "m|\n}\n';
+    expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  method = "match"\n}\n');
+  });
 });
 
 describe("formatting keeps a parenthesised key as written (I-3303)", () => {

@@ -226,7 +226,7 @@ const getStyleValueHover = (
   const property = stack.find((node) => node.name === "LuauStructBlockProperty");
   const defineKey =
     !value && stack.some((node) => node.name === "LuauDefine") && configKindAt(stack, (from, to) => document.read(from, to)) === "style"
-      ? /(?:^|[{,;])\s*([\w]+)\s*=\s*"[^"]*$/.exec(line.slice(0, start))?.[1]
+      ? /(?:^|[{,;])\s*([\w]+)\s*=\s*(?:"[^"]*|'[^']*)$/.exec(line.slice(0, start))?.[1]
       : undefined;
   if ((!value || !property) && !defineKey) {
     return null;

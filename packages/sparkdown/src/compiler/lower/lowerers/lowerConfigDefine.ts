@@ -83,6 +83,8 @@ const storedFieldError = (kind: ConfigDefineKind, modifier: string): string =>
 
 const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
 
+const COMPUTED_KEY = "A key here is read as written, so a computed `[…]` key cannot be read.";
+
 const methodError = (kind: ConfigDefineKind, name: string): string =>
   `${capitalizedArticle(kind)} ${kind} has no methods, so \`${name}\` cannot be declared in it.`;
 
@@ -200,8 +202,11 @@ class ConfigBodyReader {
         ) {
           child = reportDefineStatement(child, ctx, this.structureErrors, child.name === "LuauMethodDefinition");
         } else if (!UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
-          const line = lineTextSpan(child.from, child.to, ctx);
-          if (line) this.report(NOT_A_FIELD, line.from, line.to);
+          const line = lineTextSpan(child.from, content?.to ?? child.to, ctx);
+          if (line) {
+            this.report(NOT_A_FIELD, line.from, line.to);
+            child = skipThrough(child, line.to);
+          }
         }
         openLine = null;
       } else if (!top && !isTrivia(child)) {
@@ -256,7 +261,11 @@ class ConfigBodyReader {
       const assigned = findChildByName(blockAssignment, "LuauDefineBlockAssignment_content");
       const block = assigned ? findChildByName(assigned, "LuauDefineBlock") : null;
       const key = keyNode ? this.keyText(keyNode) : null;
-      if (!keyNode || !block || key === null) return null;
+      if (!keyNode || !block) return null;
+      if (key === null) {
+        this.reportComputedKey(keyNode);
+        return null;
+      }
       fields.push({
         kind: "field",
         key,
@@ -278,6 +287,7 @@ class ConfigBodyReader {
       if (!prop) return readEnd;
       end = prop.value ? rangeOf(prop.value.expr.location, ctx).to : propNode.to;
       key = prop.key ? null : prop.name;
+      if (prop.key) this.reportComputedKey(keyNode);
       expr = prop.value?.expr ?? null;
       reported = readEnd !== null || (prop.value?.source.errors.length ?? 0) > 0;
     } else {
@@ -304,6 +314,10 @@ class ConfigBodyReader {
     return (
       getDescendent(["LuauDefineKeywordKey", "LuauTableIndexDeclaration", "LuauVariableName"], propNode) ?? null
     );
+  }
+
+  private reportComputedKey(keyNode: SyntaxNode): void {
+    if (keyNode.name === "LuauTableIndexDeclaration") this.report(COMPUTED_KEY, keyNode.from, keyNode.to);
   }
 
   private keyText(keyNode: SyntaxNode): string | null {
@@ -335,7 +349,13 @@ class ConfigBodyReader {
         continue;
       }
       const key = item.key ? this.tableKey(item.key) : null;
-      if (key === null || !item.key) continue;
+      if (key === null || !item.key) {
+        if (item.key) {
+          const keySpan = rangeOf(item.key.location, this.ctx);
+          this.report(COMPUTED_KEY, keySpan.from, keySpan.to);
+        }
+        continue;
+      }
       const keySpan = rangeOf(item.key.location, this.ctx);
       fields.push({
         kind: "field",

@@ -323,7 +323,7 @@ import {
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
-import { selectorRefusalAt } from "../utils/selectorRefusal";
+import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
 import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
@@ -6086,6 +6086,9 @@ export class SparkdownCompiler {
           const state = doc.read(node.from, node.to);
           if (!GAME_WIDE_STATES.has(state)) {
             return undefined;
+          }
+          if (inPlainDefineKey(node.node, (from, to) => doc.read(from, to))) {
+            return false;
           }
           const refusal = selectorRefusalAt(node.node, (from, to) => doc.read(from, to));
           if (refusal) {

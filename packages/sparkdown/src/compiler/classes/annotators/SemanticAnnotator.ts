@@ -10,7 +10,7 @@ import {
   isValueListName,
   valueListAssignmentName,
 } from "../../utils/variableDefinitionNames";
-import { configDefineKind } from "../../utils/defineParts";
+import { configDefineKindAround } from "../../utils/defineParts";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import {
   SparkdownAnnotator,
@@ -533,10 +533,8 @@ export class SemanticAnnotator extends SparkdownAnnotator<
 
   private defineFieldToken(node: SyntaxNode): SemanticInfo | null {
     if (node.name === "LuauVariableName" && isDefineFieldKey(node)) {
-      let define: SyntaxNode | null = node.parent;
-      while (define && define.name !== "LuauDefine") define = define.parent;
       const read = (from: number, to: number) => this.read(from, to) ?? "";
-      return define && configDefineKind(define, read) ? PROPERTY_NAME : null;
+      return configDefineKindAround(node, read) ? PROPERTY_NAME : null;
     }
     if (node.name !== "LuauVariableName" && node.name !== "LuauPropertyName") return null;
     const parts = referenceParts(node);

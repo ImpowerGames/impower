@@ -85,6 +85,49 @@ const declared = async (declaration: string, kind: string, name: string) => {
 const at = (struct: Record<string, unknown> | undefined, path: string[]) =>
   path.reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], struct);
 
+const PORTRAIT: File = { uri: "inmemory:///bunny.png", type: "image", name: "bunny", ext: "png", src: "/file:/proj/bunny.png?v=1" };
+
+const played = async (declaration: string) => {
+  const h = createHarness(`${declaration}\nscene start\n  Hi.\nend\n`, 0, { assets: [...ASSETS, PORTRAIT] });
+  await h.ready;
+  h.jumpToFlow("start");
+  const ui = h.game.module.ui;
+  await ui.image.write("portrait", [{ control: "show", assets: ["bunny"] }], true);
+  await flushMicrotasks();
+  const beat = h.game.module.interpreter.parse("[[animate portrait with pulse]] Hello", "main", {} as any);
+  h.reset();
+  await ui.image.write("portrait", beat.image!["portrait"]!, false);
+  await flushMicrotasks();
+  const animation = h.messages
+    .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === "portrait")
+    .at(-1)?.params.instructions.at(-1)?.targetAnimations?.[0];
+  return animation && { keyframes: animation.keyframes, timing: animation.timing };
+};
+
+describe("keyframes written in `define animation.NAME` play as the keyword form's do (I-3303)", () => {
+  it("`(from)`, `(50%)` and `(to)` keys play the animation the keyword form's `from`, `50%` and `to` keys play", async () => {
+    const keyword = await played(
+      "animation pulse {\n  keyframes {\n    from { opacity = 0.4 }\n    50% { opacity = 1 }\n    to { opacity = 0.4 }\n  }\n  timing { duration = 0.8 }\n}",
+    );
+    expect(keyword?.keyframes?.length).toBe(3);
+    const define = await played(
+      'define animation.pulse {\n  keyframes {\n    (from) { opacity = 0.4 }\n    (50%) { opacity = 1 }\n    (to) { opacity = 0.4 }\n  }\n  timing { duration = "0.8" }\n}',
+    );
+    expect(define).toEqual(keyword);
+  });
+
+  it("a keyframe list plays the animation the keyword form's list plays", async () => {
+    const keyword = await played(
+      "animation pulse {\n  keyframes {\n    { offset = 0; opacity = 0 }\n    { offset = 1; opacity = 1 }\n  }\n  timing { duration = 0.8 }\n}",
+    );
+    expect(keyword?.keyframes?.length).toBe(2);
+    const define = await played(
+      "define animation.pulse {\n  keyframes {\n    { offset = 0, opacity = 0 }\n    { offset = 1, opacity = 1 }\n  }\n  timing { duration = 0.8 }\n}",
+    );
+    expect(define).toEqual(keyword);
+  });
+});
+
 describe("a number property written as a number and as a string holding it behaves the same (I-3303)", () => {
   for (const c of CASES) {
     it(`in \`define ${c.kind}.${c.name}\`, \`${c.path.join(".")}\``, async () => {

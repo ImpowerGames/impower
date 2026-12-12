@@ -44,7 +44,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   };
 };
 
-const VALUE_BEFORE = /(?:^|[\s{;])(#?)image\s*=\s*"?((?:[^\s"{};=:]+|\s*:\s*)*)$/;
+const VALUE_BEFORE = /(?:^|[\s{;,])(#?)image\s*=\s*("?)((?:[^\s"{};=:]+|\s*:\s*)*)$/;
 
 const OPTION_COLON = /\s*:\s*/g;
 
@@ -54,6 +54,7 @@ export interface StylePictureTyping {
   inline: boolean;
   typed: string;
   start: number;
+  quote?: "none" | "open" | "closed";
 }
 
 export const stylePictureTypingAt = (
@@ -61,6 +62,7 @@ export const stylePictureTypingAt = (
   lineBeforeCursor: string,
   cursor: number,
   read: (from: number, to: number) => string,
+  lineAfterCursor = "",
 ): StylePictureTyping | undefined => {
   const match = VALUE_BEFORE.exec(lineBeforeCursor);
   if (!match) {
@@ -74,8 +76,10 @@ export const stylePictureTypingAt = (
   if (!inside || (!define && leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name)))) {
     return undefined;
   }
-  const typed = match[2]!;
-  return { inline, typed, start: cursor - typed.length };
+  const typed = match[3]!;
+  if (!define) return { inline, typed, start: cursor - typed.length };
+  const quote = !match[2] ? "none" : lineAfterCursor.startsWith('"') ? "closed" : "open";
+  return { inline, typed, start: cursor - typed.length, quote };
 };
 
 export interface PictureAttributeRequest {
@@ -110,7 +114,8 @@ export const getStylePictureNameCompletions = (
   const edit = range(typing.start, cursor);
   const add = (label: string, description: string, kind: CompletionItemKind, sortText: string) => {
     if (!items.has(label)) {
-      items.set(label, { label, kind, labelDetails: { description }, sortText, textEdit: { newText: label, range: edit } });
+      const newText = typing.quote === "none" ? `"${label}"` : typing.quote === "open" ? `${label}"` : label;
+      items.set(label, { label, kind, labelDetails: { description }, sortText, textEdit: { newText, range: edit } });
     }
   };
   for (const [type, description] of [

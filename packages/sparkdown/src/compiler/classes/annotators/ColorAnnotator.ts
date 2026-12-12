@@ -2,7 +2,7 @@ import { Range } from "@codemirror/state";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
-import { configDefineKind } from "../../utils/defineParts";
+import { configDefineKindAround } from "../../utils/defineParts";
 
 export interface ColorInfo {
   possibleColorReference?: boolean;
@@ -41,10 +41,7 @@ export class ColorAnnotator extends SparkdownAnnotator<
     const text = this.read(nodeRef.from, nodeRef.to) ?? "";
     if (!COLOR_NAME.test(text)) return false;
     const read = (from: number, to: number) => this.read(from, to) ?? "";
-    for (let node = nodeRef.node.parent; node; node = node.parent) {
-      if (node.name === "LuauDefine") return COLOR_KINDS.has(configDefineKind(node, read) ?? "");
-    }
-    return false;
+    return COLOR_KINDS.has(configDefineKindAround(nodeRef.node, read) ?? "");
   }
 }
 

@@ -302,6 +302,24 @@ describe("the editor's readers see a define of the six kinds as its keyword form
     expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);
   });
 
+  it("`@showing(NAME)` in a define of another kind names nothing, so an unknown NAME is not reported", () => {
+    const codes = Object.values(compiled("define character.hero {", "  (@showing(foo)) = 1", "}").program.diagnostics ?? {})
+      .flat()
+      .map((d) => String(d.code ?? ""));
+    expect(codes).not.toContain("showing-name");
+  });
+
+  it("`@showing(NAME)` in `define animation.NAME` reports an unknown NAME as the keyword form does", () => {
+    const codes = (...lines: string[]) =>
+      Object.values(compiled(...lines).program.diagnostics ?? {})
+        .flat()
+        .map((d) => String(d.code ?? ""))
+        .filter((code) => code === "showing-name");
+    const keyword = codes("animation pulse {", "  @showing(foo) { opacity = 1 }", "}");
+    expect(keyword).toEqual(["showing-name"]);
+    expect(codes("define animation.pulse {", "  (@showing(foo)) { opacity = 1 }", "}")).toEqual(keyword);
+  });
+
   it("each declaration is a UI span, as its keyword form is", () => {
     const spans = (...lines: string[]) => compiled(...lines).program.uiSpans?.[MAIN_URI] ?? [];
     for (const pair of PAIRS) {
@@ -341,6 +359,24 @@ describe("a value or line these kinds cannot read is reported, never dropped", (
     expect(messages("define style.card {", '  > text { text_color = "#fff" }', "}")).toEqual([
       [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
     ]);
+  });
+
+  it("a line that is not a field reports once and adds nothing of the line", () => {
+    const result = compiled("define style.card {", '  & >> text { opacity = "0.5" }', "}");
+    expect(result.errors.map((e) => [e.line, e.message])).toEqual([
+      [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
+    ]);
+    expect(result.program.context?.["style"]?.["card"]).not.toHaveProperty("text");
+  });
+
+  it("a computed `[…]` key reports an error where a quoted one is read as its text", () => {
+    const computed = "A key here is read as written, so a computed `[…]` key cannot be read.";
+    expect(messages("define style.card {", '  [k] = "white"', "}")).toEqual([[1, computed]]);
+    expect(messages("define style.card {", '  [k] { opacity = "0.5" }', "}")).toEqual([[1, computed]]);
+    expect(messages("define theme.dusk {", '  t = { [k] = "white" }', "}")).toEqual([[1, computed]]);
+    const quoted = compiled("define style.card {", '  ["k"] = "white"', "}");
+    expect(quoted.errors).toEqual([]);
+    expect(quoted.program.context?.["style"]?.["card"]).toMatchObject({ k: "white" });
   });
 });
 
