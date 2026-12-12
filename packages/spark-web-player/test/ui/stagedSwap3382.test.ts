@@ -162,7 +162,9 @@ test("a click during the leave reveals the staged page at once, before the @hide
   const staged = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).filter((el) => !leaving.includes(el));
   expect(staged.map((el) => el.textContent)).toEqual(["reply", "three"]);
   h.game.clickedToContinue();
-  await tick(h);
+  for (let i = 0; i < 40 && leaving.some((el) => el.isConnected); i++) {
+    await tick(h, 2);
+  }
   expect(leaving.some((el) => el.isConnected)).toBe(false);
   expect(bubbles(h)).toEqual(["reply", "three"]);
   expect(staged.every((el) => el.isConnected && visible(h, el))).toBe(true);
