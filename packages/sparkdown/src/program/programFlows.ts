@@ -379,9 +379,17 @@ const withoutBodiesOf = <T extends StatementSource>(
     if (!statement.bodies?.length) {
       return statement;
     }
-    const bodies = statement.bodies
-      .filter((body) => !body.fn || !owned.has(body.fn))
-      .map((body) => withinBody(body, owned));
+    const bodies: BodySource[] = [];
+    let skipped = 0;
+    for (const body of statement.bodies) {
+      if (body.fn && owned.has(body.fn)) {
+        skipped += body.headLines + body.span;
+        continue;
+      }
+      const within = withinBody(body, owned);
+      bodies.push(skipped === 0 ? within : { ...within, headLines: within.headLines + skipped });
+      skipped = 0;
+    }
     return bodies.length === statement.bodies.length &&
       bodies.every((body, k) => body === statement.bodies![k])
       ? statement
