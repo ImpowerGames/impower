@@ -1,0 +1,45 @@
+text.source.sparkdown [0..71]
+ ├─ meta.function.luau [0..21]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..13]: "stream"
+ │   ├─ meta.template.expression.accessor.sd [13..14]: "."
+ │   ├─ entity.name.type.define.luau [14..19]: "phone"
+ │   ├─ punctuation.whitespace.extra.sd [19..20]: " "
+ │   └─ meta.embedded.block.luau [20..21]
+ │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
+ ├─ Newline [21..22]: "\n"
+ ├─ meta.function.luau [22..40]
+ │   └─ meta.embedded.block.luau [22..40]
+ │       ├─ punctuation.whitespace.optional.sd [22..24]: "  "
+ │       ├─ variable.other.readwrite.luau [24..31]: "advance"
+ │       ├─ punctuation.whitespace.optional.sd [31..32]: " "
+ │       ├─ keyword.operator.assignment.luau [32..33]: "="
+ │       ├─ punctuation.whitespace.optional.sd [33..34]: " "
+ │       └─ string.quoted.double.luau [34..40]
+ │           ├─ punctuation.definition.string.double.begin.sd [34..35]: "\""
+ │           ├─ markup.raw.text.sd [35..39]: "auto"
+ │           └─ punctuation.definition.string.double.end.sd [39..40]: "\""
+ ├─ Newline [40..41]: "\n"
+ ├─ meta.function.luau [41..56]
+ │   └─ meta.embedded.block.luau [41..56]
+ │       ├─ punctuation.whitespace.optional.sd [41..43]: "  "
+ │       ├─ variable.other.readwrite.luau [43..48]: "pause"
+ │       ├─ punctuation.whitespace.optional.sd [48..49]: " "
+ │       ├─ keyword.operator.assignment.luau [49..50]: "="
+ │       ├─ punctuation.whitespace.optional.sd [50..51]: " "
+ │       └─ variable.other.readwrite.luau [51..56]: "delay"
+ ├─ Newline [56..57]: "\n"
+ ├─ meta.function.luau [57..68]
+ │   └─ meta.embedded.block.luau [57..68]
+ │       ├─ punctuation.whitespace.optional.sd [57..59]: "  "
+ │       ├─ variable.other.readwrite.luau [59..64]: "carry"
+ │       ├─ punctuation.whitespace.optional.sd [64..65]: " "
+ │       ├─ keyword.operator.assignment.luau [65..66]: "="
+ │       ├─ punctuation.whitespace.optional.sd [66..67]: " "
+ │       └─ constant.numeric.decimal.luau [67..68]: "1"
+ ├─ Newline [68..69]: "\n"
+ ├─ meta.function.luau [69..70]
+ │   └─ meta.embedded.block.luau [69..70]
+ │       └─ punctuation.definition.template-expression.end.sd [69..70]: "}"
+ └─ Newline [70..71]: "\n"

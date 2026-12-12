@@ -50,7 +50,9 @@ sparkdown [0..85]
  │   │       │   │   │   │   │       ├─ LuauDefineParenKey_c1 [23..24]
  │   │       │   │   │   │   │       │   └─ PunctuationParenOpen [23..24]: "("
  │   │       │   │   │   │   │       ├─ LuauDefineParenKey_c2 [24..27]
- │   │       │   │   │   │   │       │   └─ LuauDefineParenKeyText [24..27]: "end"
+ │   │       │   │   │   │   │       │   └─ LuauDefineParenKeyText [24..27]
+ │   │       │   │   │   │   │       │       └─ LuauDefineParenKeyText_c1 [24..27]
+ │   │       │   │   │   │   │       │           └─ CustomComponentName [24..27]: "end"
  │   │       │   │   │   │   │       └─ LuauDefineParenKey_c3 [27..28]
  │   │       │   │   │   │   │           └─ PunctuationParenClose [27..28]: ")"
  │   │       │   │   │   │   └─ LuauDefineParenKeyAssignment_end 28
@@ -91,7 +93,9 @@ sparkdown [0..85]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [35..36]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [35..36]: "("
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [36..40]
- │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [36..40]: "else"
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [36..40]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [36..40]
+ │   │       │   │   │       │   │       │           └─ CustomComponentName [36..40]: "else"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [40..41]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [40..41]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [41..42]

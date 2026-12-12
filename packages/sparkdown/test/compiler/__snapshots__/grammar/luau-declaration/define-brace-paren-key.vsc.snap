@@ -12,10 +12,11 @@ text.source.sparkdown [0..97]
  ├─ meta.function.luau [21..41]
  │   └─ meta.embedded.block.luau [21..41]
  │       ├─ punctuation.whitespace.optional.sd [21..23]: "  "
- │       ├─ string.unquoted.paren-key.luau [23..24]
- │       │   └─ punctuation.definition.template-expression.begin.sd [23..24]: "("
- │       ├─ string.unquoted.paren-key.luau [24..30]: "> text"
- │       ├─ string.unquoted.paren-key.luau [30..31]
+ │       ├─ string.unquoted.paren-key.luau [23..31]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [23..24]: "("
+ │       │   ├─ keyword.other.selector.operator.sd [24..25]: ">"
+ │       │   ├─ markup.raw.whitespace.separator.sd [25..26]: " "
+ │       │   ├─ keyword.other.component.builtin.name.sd [26..30]: "text"
  │       │   └─ punctuation.definition.template-expression.end.sd [30..31]: ")"
  │       ├─ punctuation.whitespace.optional.sd [31..32]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [32..33]: "{"
@@ -31,10 +32,13 @@ text.source.sparkdown [0..97]
  ├─ meta.function.luau [42..74]
  │   └─ meta.embedded.block.luau [42..74]
  │       ├─ punctuation.whitespace.optional.sd [42..44]: "  "
- │       ├─ string.unquoted.paren-key.luau [44..45]
- │       │   └─ punctuation.definition.template-expression.begin.sd [44..45]: "("
- │       ├─ string.unquoted.paren-key.luau [45..61]: "@screen_size(sm)"
- │       ├─ string.unquoted.paren-key.luau [61..62]
+ │       ├─ string.unquoted.paren-key.luau [44..62]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [44..45]: "("
+ │       │   ├─ entity.name.function.attribute.name.view.sd [45..46]: "@"
+ │       │   ├─ entity.name.function.attribute.name.view.sd [46..57]: "screen_size"
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [57..58]: "("
+ │       │   ├─ string.unquoted.identifier.sd [58..60]: "sm"
+ │       │   ├─ punctuation.definition.template-expression.end.sd [60..61]: ")"
  │       │   └─ punctuation.definition.template-expression.end.sd [61..62]: ")"
  │       ├─ punctuation.whitespace.optional.sd [62..63]: " "
  │       ├─ keyword.operator.assignment.luau [63..64]: "="

@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
+import { configDefineKind, defineKindNode, defineParentNode, headerTypeNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -323,7 +323,7 @@ import {
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
-import { selectorRefusalAt } from "../utils/selectorRefusal";
+import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
 import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
@@ -4416,7 +4416,8 @@ export class SparkdownCompiler {
       enter: (node) => {
         const ui =
           UI_DECLARATION_NODES.has(node.name) ||
-          (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node.node)));
+          (DEFINE_NODES.has(node.name) &&
+            (UI_DEFINE_TYPES.has(defineType(node.node)) || !!configDefineKind(node.node, (from, to) => doc.read(from, to))));
         if (!ui) {
           return undefined;
         }
@@ -5786,7 +5787,7 @@ export class SparkdownCompiler {
         tree,
       });
       parts.push(`U${scriptUri}`);
-      for (const node of findMorphNodes(tree)) {
+      for (const node of findMorphNodes(tree, (from, to) => doc.read(from, to))) {
         morphs.set(scriptUri, (morphs.get(scriptUri) ?? 0) + 1);
         const start = doc.positionAt(node.from);
         const shape: string[] = [];
@@ -6099,6 +6100,9 @@ export class SparkdownCompiler {
           if (!GAME_WIDE_STATES.has(state)) {
             return undefined;
           }
+          if (inPlainDefineKey(node.node, (from, to) => doc.read(from, to))) {
+            return false;
+          }
           const refusal = selectorRefusalAt(node.node, (from, to) => doc.read(from, to));
           if (refusal) {
             const example = GAME_WIDE_EXAMPLES[state]!;
@@ -6168,12 +6172,12 @@ export class SparkdownCompiler {
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStructBlockProperty") {
+          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauPropertyDefinition") {
             return undefined;
           }
           const prop = readStylePictureProp(node.node, read);
           if (prop?.property !== "image") {
-            return false;
+            return node.name === "LuauPropertyDefinition" ? undefined : false;
           }
           if (!holders) {
             holders = imageHolders(program);
@@ -6317,13 +6321,16 @@ export class SparkdownCompiler {
     };
     for (const check of checks) {
       if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
-      if (reaches(check.parent, check.kind) !== false) continue;
+      const config = isConfigDefineKind(check.kind);
+      if (config ? Object.hasOwn(context[check.kind] ?? {}, check.parent) : reaches(check.parent, check.kind) !== false) continue;
       const doc = this.documents.get(check.uri);
       if (!doc) continue;
       ((program.diagnostics ??= {})[check.uri] ??= []).push({
         range: doc.range(check.from, check.to),
         severity: DiagnosticSeverity.Error,
-        message: `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
+        message: config
+          ? `No ${check.kind} is named \`${check.parent}\`. The \`as\` parent of \`define ${check.kind}.NAME as PARENT { … }\` is declared as \`define ${check.kind}.PARENT { … }\`.`
+          : `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
         source: LANGUAGE_NAME,
       });
     }
@@ -6342,7 +6349,10 @@ export class SparkdownCompiler {
       this._passWork.walked("validateStreamLayouts", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStream") {
+          if (node.name === "LuauDefine" && configDefineKind(node.node, (from, to) => doc.read(from, to)) !== "stream") {
+            return false;
+          }
+          if (node.name !== "LuauStream" && node.name !== "LuauDefine") {
             return undefined;
           }
           const nameNode = getDescendent("LuauDefineName", node.node);

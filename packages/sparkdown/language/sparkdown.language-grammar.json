@@ -12109,7 +12109,40 @@
       }
     },
     "LuauDefineParenKeyText": {
-      "match": "([^\\r\\n]+)"
+      "match": "([^\\r\\n]+)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauStructBlockKeyBracket"
+            },
+            {
+              "include": "#LuauStructBlockKeyString"
+            },
+            {
+              "include": "#LuauEventAttribute"
+            },
+            {
+              "include": "#LuauKeyframeSelector"
+            },
+            {
+              "include": "#LuauSparkleElementClass"
+            },
+            {
+              "include": "#SelectorPropertyNamePart"
+            },
+            {
+              "include": "#ComponentName"
+            },
+            {
+              "include": "#PropertyName"
+            },
+            {
+              "include": "#LuauStructBlockKeyChar"
+            }
+          ]
+        }
+      }
     },
     "LuauMethodDefinition": {
       "tag": "meta",

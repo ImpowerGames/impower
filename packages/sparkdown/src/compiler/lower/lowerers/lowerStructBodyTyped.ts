@@ -37,7 +37,7 @@ export interface TypedStructBodyOptions {
   sources?: WeakMap<object, StructSource>;
 }
 
-function newSource(line?: SourceSpan): StructSource {
+export function newSource(line?: SourceSpan): StructSource {
   return {
     line,
     keys: new Map(),
@@ -148,7 +148,7 @@ function keyframeOffset(
   return Number(key.slice(0, -1)) / 100;
 }
 
-interface HeaderEntry {
+export interface HeaderEntry {
   key: string;
   node: SourceSpan;
   keyNode: SourceSpan;
@@ -179,7 +179,7 @@ const writtenItem = (item: unknown): string => {
 export const KEYFRAMES_MIXED_PROBLEM =
   "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
 
-function keyframesFromPositionKeys(
+export function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
   loose: { key: string; span: SourceSpan }[],

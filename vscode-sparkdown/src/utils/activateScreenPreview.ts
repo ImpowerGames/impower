@@ -1,3 +1,4 @@
+import { configDefineKind } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/utils/nodeNameSet";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import * as vscode from "vscode";
@@ -128,6 +129,8 @@ const DEPENDENCY_NODES = nodeNameSet([
   "LuauTheme",
 ]);
 
+const DEPENDENCY_KINDS: ReadonlySet<string> = new Set(["style", "animation", "theme"]);
+
 function getAllScreenRanges(document: vscode.TextDocument) {
   const parsedDoc = SparkdownDocumentManager.instance.get(document.uri);
   const tree = SparkdownDocumentManager.instance.tree(document.uri);
@@ -184,7 +187,12 @@ function getAllScreenDependencyRanges(document: vscode.TextDocument) {
     while (cur.value) {
       if (cur.value.type === "define") {
         const stack = getStack<SparkdownNodeName>(tree, cur.from, -1);
-        const declarationNode = stack.find((n) => DEPENDENCY_NODES.has(n.name));
+        const declarationNode = stack.find(
+          (n) =>
+            DEPENDENCY_NODES.has(n.name) ||
+            (n.name === "LuauDefine" &&
+              DEPENDENCY_KINDS.has(configDefineKind(n.node, (from, to) => parsedDoc.read(from, to)) ?? "")),
+        );
         if (declarationNode) {
           const range = parsedDoc.range(
             declarationNode.from,

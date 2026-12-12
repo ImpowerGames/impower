@@ -119,7 +119,7 @@ interface DefineValue {
   nodes: SyntaxNode[];
 }
 
-function reportDefineStatement(
+export function reportDefineStatement(
   start: SyntaxNode,
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
@@ -143,7 +143,7 @@ function reportDefineStatement(
   return last;
 }
 
-function reportDefineProperty(
+export function reportDefineProperty(
   propNode: SyntaxNode,
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
@@ -779,9 +779,9 @@ function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void 
   reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
 }
 
-const VALUE_ENDS = nodeNameSet(["LuauDefineBlock", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
+export const VALUE_ENDS = nodeNameSet(["LuauDefineBlock", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
-function propertyValueNodes(propNode: SyntaxNode, ctx: LowerContext): { opNode: SyntaxNode | undefined; consumed: SyntaxNode[] } {
+export function propertyValueNodes(propNode: SyntaxNode, ctx: LowerContext): { opNode: SyntaxNode | undefined; consumed: SyntaxNode[] } {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const opNode = (own && ownAssignmentOperation(own)) ?? undefined;
   const valueNodes = opNode ? containerValueNodes(opNode) : [];
@@ -823,7 +823,7 @@ interface DefineKey {
 const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
-function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
+export function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
   const key = readExpressionAst(containerValueNodes(indexNode), ctx);
   if (key) reportReadingErrors(key.source.errors, indexNode, ctx, "string");
   if (
@@ -841,7 +841,7 @@ function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | n
   return { name: "", keyExpr };
 }
 
-function modifiersOf(propNode: SyntaxNode, ctx: LowerContext): { scope: string; access: string } {
+export function modifiersOf(propNode: SyntaxNode, ctx: LowerContext): { scope: string; access: string } {
   const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
   const scopeNode = begin ? getDescendent("LuauScopeModifier", begin) : null;
   const accessNode = begin ? getDescendent("LuauAccessModifier", begin) : null;
@@ -880,14 +880,14 @@ function readBlockProperty(
   };
 }
 
-const BLOCK_SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
-const isBlockTrivia = isTrivia;
+export const BLOCK_SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
+const isBlockTrivia = (node: SyntaxNode): boolean => isTrivia(node);
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
 const UNCLOSED_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the next `}`, the define's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
-function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
+export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({
     message: UNSEPARATED_FIELDS,
     severity: ErrorType.Error,
@@ -895,15 +895,18 @@ function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
+export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void {
+  if (blockIsClosed(block)) return;
+  const open = blockOpenBrace(block);
+  ctx.diagnostics?.push({
+    message: UNCLOSED_BLOCK,
+    severity: ErrorType.Error,
+    source: makeSource(open?.from ?? block.from, open?.to ?? block.from + 1, ctx),
+  });
+}
+
 function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpression {
-  if (!blockIsClosed(block)) {
-    const open = blockOpenBrace(block);
-    ctx.diagnostics?.push({
-      message: UNCLOSED_BLOCK,
-      severity: ErrorType.Error,
-      source: makeSource(open?.from ?? block.from, open?.to ?? block.from + 1, ctx),
-    });
-  }
+  reportUnclosedBlock(block, ctx);
   const content = findChildByName(block, "LuauDefineBlock_content");
   const entries: ObjectExpressionEntry[] = [];
   let index = 1;
@@ -966,7 +969,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
   return new ObjectExpression(entries, spreadsLast);
 }
 
-function readPropertyDefinition(
+export function readPropertyDefinition(
   propNode: SyntaxNode,
   ctx: LowerContext,
   reported = false,

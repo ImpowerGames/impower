@@ -1443,6 +1443,18 @@ repository:
 
   LuauDefineParenKeyText:
     match: ([^\r\n]+)
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauStructBlockKeyBracket" }
+          - { include: "#LuauStructBlockKeyString" }
+          - { include: "#LuauEventAttribute" }
+          - { include: "#LuauKeyframeSelector" }
+          - { include: "#LuauSparkleElementClass" }
+          - { include: "#SelectorPropertyNamePart" }
+          - { include: "#ComponentName" }
+          - { include: "#PropertyName" }
+          - { include: "#LuauStructBlockKeyChar" }
 
   # lookaround: the begin's `(?=[(])` leaves a name without a parameter list
   # to LuauPropertyDefinition and LuauBlockBody. The begin's `^`, or its

@@ -50,7 +50,11 @@ sparkdown [0..97]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [23..24]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [23..24]: "("
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c2 [24..30]
- │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [24..30]: "> text"
+ │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [24..30]
+ │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [24..30]
+ │   │       │   │   │       │   │       │           ├─ SelectorOperator [24..25]: ">"
+ │   │       │   │   │       │   │       │           ├─ Separator [25..26]: " "
+ │   │       │   │   │       │   │       │           └─ BuiltinComponentName [26..30]: "text"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [30..31]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [30..31]: ")"
  │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [31..32]
@@ -122,7 +126,27 @@ sparkdown [0..97]
  │   │       │   │   │   │   │       ├─ LuauDefineParenKey_c1 [44..45]
  │   │       │   │   │   │   │       │   └─ PunctuationParenOpen [44..45]: "("
  │   │       │   │   │   │   │       ├─ LuauDefineParenKey_c2 [45..61]
- │   │       │   │   │   │   │       │   └─ LuauDefineParenKeyText [45..61]: "@screen_size(sm)"
+ │   │       │   │   │   │   │       │   └─ LuauDefineParenKeyText [45..61]
+ │   │       │   │   │   │   │       │       └─ LuauDefineParenKeyText_c1 [45..61]
+ │   │       │   │   │   │   │       │           └─ SimpleSelectorFunction [45..61]
+ │   │       │   │   │   │   │       │               ├─ SimpleSelectorFunction_begin [45..57]
+ │   │       │   │   │   │   │       │               │   ├─ SimpleSelectorFunction_begin_c1 [45..46]
+ │   │       │   │   │   │   │       │               │   │   └─ SelectorStateOperator [45..46]: "@"
+ │   │       │   │   │   │   │       │               │   └─ SimpleSelectorFunction_begin_c2 [46..57]
+ │   │       │   │   │   │   │       │               │       └─ SelectorStateName [46..57]: "screen_size"
+ │   │       │   │   │   │   │       │               ├─ SimpleSelectorFunction_content [57..61]
+ │   │       │   │   │   │   │       │               │   └─ SimpleSelectorFunctionParameters [57..61]
+ │   │       │   │   │   │   │       │               │       ├─ SimpleSelectorFunctionParameters_begin [57..58]
+ │   │       │   │   │   │   │       │               │       │   ├─ SimpleSelectorFunctionParameters_begin_c1 [57..58]
+ │   │       │   │   │   │   │       │               │       │   │   └─ PunctuationParenOpen [57..58]: "("
+ │   │       │   │   │   │   │       │               │       │   └─ SimpleSelectorFunctionParameters_begin_c2 58
+ │   │       │   │   │   │   │       │               │       ├─ SimpleSelectorFunctionParameters_content [58..60]
+ │   │       │   │   │   │   │       │               │       │   └─ ParameterStringIdentifier [58..60]: "sm"
+ │   │       │   │   │   │   │       │               │       └─ SimpleSelectorFunctionParameters_end [60..61]
+ │   │       │   │   │   │   │       │               │           ├─ SimpleSelectorFunctionParameters_end_c1 60
+ │   │       │   │   │   │   │       │               │           └─ SimpleSelectorFunctionParameters_end_c2 [60..61]
+ │   │       │   │   │   │   │       │               │               └─ PunctuationParenClose [60..61]: ")"
+ │   │       │   │   │   │   │       │               └─ SimpleSelectorFunction_end 61
  │   │       │   │   │   │   │       └─ LuauDefineParenKey_c3 [61..62]
  │   │       │   │   │   │   │           └─ PunctuationParenClose [61..62]: ")"
  │   │       │   │   │   │   └─ LuauDefineParenKeyAssignment_end 62

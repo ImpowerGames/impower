@@ -29,18 +29,25 @@ export function readMorphBody(
   sink?: InkDiagnostic[],
 ): MorphBody {
   const sources = new WeakMap<object, StructSource>();
-  const issues: MorphIssue[] = [];
   const struct = parseStructBodyTyped(contentNode, ctx, sink, {
     literalKeys: MORPH_LITERAL_KEYS,
     literalListKeys: MORPH_LITERAL_LIST_KEYS,
     sources,
   });
+  return { struct, sources, issues: settleMorphPoseStates(struct, sources) };
+}
+
+export function settleMorphPoseStates(
+  struct: Record<string, unknown>,
+  sources: WeakMap<object, StructSource>,
+): MorphIssue[] {
+  const issues: MorphIssue[] = [];
   for (const { container, message } of qualifiedPoseStates(struct)) {
     if (!message) continue;
     const node = sources.get(container)?.values.get("state");
     if (node) issues.push({ from: node.from, to: node.to, severity: "error", message });
   }
-  return { struct, sources, issues };
+  return issues;
 }
 
 interface QualifiedPoseState {

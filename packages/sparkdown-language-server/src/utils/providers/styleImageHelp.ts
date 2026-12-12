@@ -1,9 +1,11 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { readStylePictureProp } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
+import { readStylePictureProp, STYLE_PICTURE_HOSTS } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
+import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { valueRestAfter } from "./valueRest";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -22,9 +24,9 @@ export const STYLE_IMAGE_DOCUMENTATION = [
   `[The \`image\` property](${STYLE_PROPS_GUIDE})`,
 ].join("\n\n");
 
-const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
+const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName", "LuauVariableName"]);
 
-const HOSTS = new Set(["LuauStructBlockProperty", "LuauSparklePropAttribute"]);
+const HOSTS = STYLE_PICTURE_HOSTS;
 
 export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const offset = document.offsetAt(position);
@@ -43,7 +45,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   };
 };
 
-const VALUE_BEFORE = /(?:^|[\s{;])(#?)image\s*=\s*"?((?:[^\s"{};=:]+|\s*:\s*)*)$/;
+const VALUE_BEFORE = /(?:^|[\s{;,])(#?)image\s*=\s*(["']?)((?:[^\s"'{};=:]+|\s*:\s*)*)$/;
 
 const OPTION_COLON = /\s*:\s*/g;
 
@@ -53,12 +55,17 @@ export interface StylePictureTyping {
   inline: boolean;
   typed: string;
   start: number;
+  quote?: "none" | "open" | "closed";
+  mark?: string;
+  rest?: number;
 }
 
 export const stylePictureTypingAt = (
-  leftStack: { name: string }[],
+  leftStack: readonly SyntaxNode[],
   lineBeforeCursor: string,
   cursor: number,
+  read: (from: number, to: number) => string,
+  lineAfterCursor = "",
 ): StylePictureTyping | undefined => {
   const match = VALUE_BEFORE.exec(lineBeforeCursor);
   if (!match) {
@@ -67,12 +74,17 @@ export const stylePictureTypingAt = (
   const inline = match[1] === "#";
   const inside = inline
     ? leftStack.some((node) => node.name === "LuauLayout" || node.name === "LuauScreen" || node.name === "LuauComponent")
-    : leftStack.some((node) => node.name === "LuauStyle");
-  if (!inside || leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
+    : configKindAt(leftStack, read) === "style";
+  const define = !inline && leftStack.some((node) => node.name === "LuauDefine");
+  if (!inside || (!define && leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name)))) {
     return undefined;
   }
-  const typed = match[2]!;
-  return { inline, typed, start: cursor - typed.length };
+  const typed = match[3]!;
+  if (!define) return { inline, typed, start: cursor - typed.length };
+  const mark = match[2] || '"';
+  const after = valueRestAfter(lineAfterCursor, match[2] || null);
+  const quote = !match[2] ? "none" : after.closed ? "closed" : "open";
+  return { inline, typed, start: cursor - typed.length, quote, mark, rest: after.rest };
 };
 
 export interface PictureAttributeRequest {
@@ -104,10 +116,12 @@ export const getStylePictureNameCompletions = (
   cursor: number,
 ): CompletionItem[] => {
   const items = new Map<string, CompletionItem>();
-  const edit = range(typing.start, cursor);
+  const edit = range(typing.start, cursor + (typing.rest ?? 0));
   const add = (label: string, description: string, kind: CompletionItemKind, sortText: string) => {
     if (!items.has(label)) {
-      items.set(label, { label, kind, labelDetails: { description }, sortText, textEdit: { newText: label, range: edit } });
+      const mark = typing.mark ?? '"';
+      const newText = typing.quote === "none" ? `${mark}${label}${mark}` : typing.quote === "open" ? `${label}${mark}` : label;
+      items.set(label, { label, kind, labelDetails: { description }, sortText, textEdit: { newText, range: edit } });
     }
   };
   for (const [type, description] of [

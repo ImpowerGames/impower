@@ -10,6 +10,7 @@ import {
   isValueListName,
   valueListAssignmentName,
 } from "../../utils/variableDefinitionNames";
+import { configDefineKindAround } from "../../utils/defineParts";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import {
   SparkdownAnnotator,
@@ -124,6 +125,73 @@ function topLevelStart(tree: Tree, pos: number): number {
     node = node.parent;
   }
   return outermost ? Math.min(outermost.from, clamped) : clamped;
+}
+
+const DEFINE_FIELD_HOLDERS: ReadonlySet<string> = new Set([
+  "LuauDefine_content",
+  "LuauDefineBody_content",
+  "LuauDefineBlock_content",
+]);
+
+const PROPERTY_NAME: SemanticInfo = { tokenType: "property", tokenModifiers: [] };
+const REFERENCE_KIND: SemanticInfo = { tokenType: "type", tokenModifiers: [] };
+const REFERENCE_NAME: SemanticInfo = { tokenType: "variable", tokenModifiers: ["readonly"] };
+
+const KEY_BEGINS: ReadonlySet<string> = new Set(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
+
+const isFieldOfDefine = (property: SyntaxNode | null): boolean =>
+  property?.name === "LuauPropertyDefinition" && DEFINE_FIELD_HOLDERS.has(property.parent?.name ?? "");
+
+function isDefineFieldKey(name: SyntaxNode): boolean {
+  const begin = name.parent?.parent;
+  if (!begin || !KEY_BEGINS.has(begin.name)) return false;
+  const assignment = begin.parent;
+  return isFieldOfDefine(assignment?.parent?.parent ?? null);
+}
+
+const isTriviaNode = (node: SyntaxNode): boolean =>
+  node.name.includes("Whitespace") || node.name === "Newline" || node.name.includes("Comment");
+
+const ITEM_BOUNDARIES: ReadonlySet<string> = new Set(["LuauCommaSeparator", "LuauSemicolonSeparator", "Newline"]);
+
+function aloneInItem(path: SyntaxNode): boolean {
+  for (const step of ["prevSibling", "nextSibling"] as const) {
+    let sibling = path[step];
+    while (sibling && isTriviaNode(sibling) && sibling.name !== "Newline") sibling = sibling[step];
+    if (sibling && !ITEM_BOUNDARIES.has(sibling.name)) return false;
+  }
+  return true;
+}
+
+function isWholeFieldValue(path: SyntaxNode): boolean {
+  const holder = path.parent;
+  if (holder?.name === "LuauDefineBlock_content") return aloneInItem(path);
+  if (holder?.name !== "LuauAssignmentOperation_content") return false;
+  for (let sibling = holder.firstChild; sibling; sibling = sibling.nextSibling) {
+    const isPath = sibling.from === path.from && sibling.to === path.to && sibling.name === path.name;
+    if (!isPath && sibling.name !== "LuauAssignmentOperator" && !isTriviaNode(sibling)) return false;
+  }
+  let property: SyntaxNode | null = holder.parent;
+  while (property && property.name !== "LuauPropertyDefinition") {
+    if (property.name === "LuauTable" || property.name === "LuauDefineBlock") return false;
+    property = property.parent;
+  }
+  return isFieldOfDefine(property);
+}
+
+function referenceParts(name: SyntaxNode): [SyntaxNode, SyntaxNode] | null {
+  let path: SyntaxNode | null = name.parent;
+  for (let depth = 0; path && depth < 6 && path.name !== "LuauAccessPath"; depth += 1) path = path.parent;
+  if (!path || path.name !== "LuauAccessPath" || !isWholeFieldValue(path)) return null;
+  let content = path.firstChild;
+  while (content && content.name !== "LuauAccessPath_content") content = content.nextSibling;
+  const parts: SyntaxNode[] = [];
+  for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
+    if (part.name === "LuauAccessPart") parts.push(part);
+  }
+  const head = parts[0]?.firstChild;
+  if (parts.length !== 2 || head?.name !== "LuauVariable" || head.nextSibling) return null;
+  return [parts[0]!, parts[1]!];
 }
 
 type PrimedScopes = {
@@ -397,6 +465,11 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     if (this.priming) {
       return annotations;
     }
+    const defineToken = this.defineFieldToken(nodeRef.node);
+    if (defineToken) {
+      annotations.push(SparkdownAnnotation.mark<SemanticInfo>(defineToken).range(nodeRef.from, nodeRef.to));
+      return annotations;
+    }
     if (
       nodeRef.name === "LuauStdLibFunctions" ||
       nodeRef.name === "LuauStdLibConstants" ||
@@ -456,6 +529,20 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       );
     }
     return annotations;
+  }
+
+  private defineFieldToken(node: SyntaxNode): SemanticInfo | null {
+    if (node.name === "LuauVariableName" && isDefineFieldKey(node)) {
+      const read = (from: number, to: number) => this.read(from, to) ?? "";
+      return configDefineKindAround(node, read) ? PROPERTY_NAME : null;
+    }
+    if (node.name !== "LuauVariableName" && node.name !== "LuauPropertyName") return null;
+    const parts = referenceParts(node);
+    if (!parts) return null;
+    const accessor = getDescendent("LuauAccessorOperator", parts[1]);
+    if (!accessor || this.read(accessor.from, accessor.to) !== ".") return null;
+    if (parts[0].from <= node.from && node.to <= parts[0].to) return REFERENCE_KIND;
+    return parts[1].from <= node.from && node.to <= parts[1].to ? REFERENCE_NAME : null;
   }
 
   override leave(

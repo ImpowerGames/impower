@@ -2,8 +2,18 @@ import type { SyntaxNode } from "@lezer/common";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
+import { configDefineKindAround, defineHeader, parenKeyText, propertyKeyNode } from "./defineParts";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
+
+export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
+  "LuauStructBlockProperty",
+  "LuauSparklePropAttribute",
+  "LuauPropertyDefinition",
+]);
+
+const QUOTED_STRINGS = ["LuauDoubleQuotedString", "LuauSingleQuotedString"];
 
 export type StylePictureName = "image" | "background-image";
 
@@ -75,6 +85,24 @@ export const readStylePictureProp = (
       property: name as StylePictureName,
       key: { from: keyNode.from, to: keyNode.to },
       ...(valueNode && valueNode.to > valueNode.from ? { value: pictureValue(read, valueNode.from, valueNode.to) } : {}),
+      inline: false,
+    };
+  }
+  if (node.name === "LuauPropertyDefinition") {
+    if (configDefineKindAround(node, read) !== "style") return undefined;
+    const content = childNamed(node, "LuauPropertyDefinition_content");
+    const assignment = content ? childNamed(content, "LuauVariableAssignment") : null;
+    const begin = assignment ? childNamed(assignment, "LuauVariableAssignment_begin") : null;
+    const keyNode = begin ? getDescendent("LuauVariableName", begin) : null;
+    if (!assignment || !keyNode) return undefined;
+    const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim());
+    if (!PICTURE_PROPS.has(name)) return undefined;
+    const operation = getDescendent("LuauAssignmentOperation_content", assignment);
+    const quoted = operation ? getDescendent(QUOTED_STRINGS, operation) : null;
+    return {
+      property: name as StylePictureName,
+      key: { from: keyNode.from, to: keyNode.to },
+      ...(quoted ? { value: pictureValue(read, quoted.from, quoted.to) } : {}),
       inline: false,
     };
   }
@@ -155,8 +183,14 @@ export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: n
       const key = structBlockKeyNode(parent);
       if (key) keys.unshift(read(key.from, key.to));
     }
-    if (parent.name === "LuauStyle") {
-      const name = firstDescendantIn(parent, new Set(["LuauDefineName"]));
+    if (parent.name === "LuauDefineBlockAssignment") {
+      const property = parent.parent?.parent ?? null;
+      const key = property ? propertyKeyNode(property) : null;
+      if (key) keys.unshift(key.name === "LuauDefineParenKey" ? parenKeyText(key, read) : read(key.from, key.to).trim());
+    }
+    if (parent.name === "LuauStyle" || parent.name === "LuauDefine") {
+      const header = parent.name === "LuauDefine" ? defineHeader(parent) : parent;
+      const name = header ? firstDescendantIn(header, new Set(["LuauDefineName"])) : null;
       const readings = readSelectorPath(keys);
       return readings && name ? subjectsAlong(readings, read(name.from, name.to).trim()) : [];
     }

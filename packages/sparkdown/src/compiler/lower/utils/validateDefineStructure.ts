@@ -7,7 +7,7 @@ import { findChildByName } from "./alternatorArms";
 import { UNREAD_TOKENS } from "../../utils/unreadTokens";
 import { DEFINE_MEMBERS } from "../../utils/defineStatement";
 import { nodeNameSet } from "../../utils/nodeNameSet";
-import { defineBody, defineHeader, isWithDefine, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
+import { defineBody, defineHeader, isConfigDefineKind, isWithDefine, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
 import { blockIsClosed } from "./structBodyEntries";
 
 const SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
@@ -177,7 +177,7 @@ export function validateDefineStructure(
     ];
   }
 
-  const kindError = structKeywordKind(parentNode ?? null, ctx, error);
+  const kindError = structKeywordKind(parentNode ?? null, ctx, error, true);
   if (kindError) diagnostics.push(kindError);
   if (!hasEnd) diagnostics.push(error(MISSING_END, headerLine.from, headerLine.to));
   if (!content || !header) return diagnostics;
@@ -213,15 +213,29 @@ export function validateDefineStructure(
   return diagnostics;
 }
 
-function structKeywordKind(node: SyntaxNode | null, ctx: LowerContext, error: DefineError): InkDiagnostic | null {
+function structKeywordKind(
+  node: SyntaxNode | null,
+  ctx: LowerContext,
+  error: DefineError,
+  withForm: boolean,
+): InkDiagnostic | null {
   if (!node) return null;
   const type = ctx.read(node.from, node.to).trim();
-  if (!OWN_KEYWORD_KINDS.has(type)) return null;
-  return error(
-    `${capitalizedArticle(type)} ${type} is declared with its own keyword: \`${type} NAME { … }\`. \`define\` bodies are Luau and cannot hold style values.`,
-    node.from,
-    node.to,
-  );
+  if (OWN_KEYWORD_KINDS.has(type)) {
+    return error(
+      `${capitalizedArticle(type)} ${type} is declared with its own keyword: \`${type} NAME { … }\`.`,
+      node.from,
+      node.to,
+    );
+  }
+  if (withForm && isConfigDefineKind(type)) {
+    return error(
+      `${capitalizedArticle(type)} ${type} is declared as \`define ${type}.NAME { … }\`.`,
+      node.from,
+      node.to,
+    );
+  }
+  return null;
 }
 
 function withWordOnHeaderLine(
@@ -262,7 +276,7 @@ function validateUnreadWithHeader(
     return [error(`This define header cannot be read past \`${readable.text}\`. ${NAME_RULE}`, readable.from, readable.to)];
   }
   const diagnostics: InkDiagnostic[] = [];
-  const kindError = structKeywordKind(getDescendent("LuauDefineParentName", header) ?? null, ctx, error);
+  const kindError = structKeywordKind(getDescendent("LuauDefineParentName", header) ?? null, ctx, error, true);
   if (kindError) diagnostics.push(kindError);
   if (!hasEnd) diagnostics.push(error(MISSING_END, headerLine.from, headerLine.to));
   if (!first) return diagnostics;
@@ -359,7 +373,7 @@ function validateBraceDefine(
     }
     return [error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to)];
   }
-  const kindError = structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
+  const kindError = structKeywordKind(kindNode, ctx, error, false) ?? structKeywordKind(parentNode, ctx, error, false);
   if (kindError) diagnostics.push(kindError);
   if (parentNode && !kindNode && nameNode) {
     diagnostics.push(
