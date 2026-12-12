@@ -9,6 +9,13 @@ export interface EnvelopePoint {
   level: number;
 }
 
+export interface ArpeggioStep {
+  tone?: number;
+  level?: number;
+  phase?: number;
+  shape?: OscillatorType;
+}
+
 export interface Modulator {
   on: boolean;
   order?: number;
@@ -62,10 +69,7 @@ export interface Synth extends Reference<"synth"> {
     max_notes: number;
     glide: number;
     direction: Direction;
-    tones: number[];
-    levels: number[];
-    shapes: OscillatorType[];
-    phases: number[];
+    steps: ArpeggioStep[];
   };
   tremolo: Modulator;
   ring: Modulator;
