@@ -16,6 +16,9 @@ export const validAddressPrefixLength = (
   changes: ProgramChangeSummary | undefined,
   routedChangeId: number | undefined,
 ): number => {
+  if (before === after && routedChangeId != null && changes?.id === routedChangeId) {
+    return steps.length;
+  }
   const chunks = changes?.chunks;
   if (!chunks || !before || chunks.initializers) {
     return 0;

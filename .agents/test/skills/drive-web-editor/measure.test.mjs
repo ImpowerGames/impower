@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import * as measureModule from "../../../skills/drive-web-editor/measure.mjs";
 
-const { analyzeBurst, attributeEditSample, attributePreviewSample, measure: measureCommand, parseMeasureArgs, runFailed, phaseName, replacedSpan, summarize, summarizeBurst } = measureModule;
+const { analyzeBurst, attributeClickSample, attributeEditSample, attributePreviewSample, measure: measureCommand, overBudget, parseMeasureArgs, runFailed, phaseName, replacedSpan, summarize, summarizeBurst } = measureModule;
 const { STRUCTURAL_KEYS, STRUCTURAL_TEXT } = measureModule;
 const attributeStructuralSample = (...args) => measureModule.attributeStructuralSample(...args);
 const restoreSpan = (...args) => measureModule.restoreSpan(...args);
@@ -558,6 +558,61 @@ await check("a burst no compile followed is a failure", () => {
   assert.match(sample.failure, /no workspace compile started after the last key/);
   assert.equal(sample.lastKeyToCompiled, null);
   assert.match(analyzeBurst([burstKeys[0]]).failure, /1 keydown/);
+});
+
+await check("a click run needs a line and the line it leaves, takes no word, and excludes the other modes", () => {
+  const parsed = parseMeasureArgs(["--project", "rb", "--line", "3535", "--click", "--from", "3524", "--budget", "100"]);
+  assert.equal(parsed.click, true);
+  assert.equal(parsed.from, 3524);
+  assert.equal(parsed.line, 3535);
+  assert.equal(parsed.budget, 100);
+  assert.equal(parsed.word, undefined);
+  assert.equal(parseMeasureArgs(["--fixture", "--click", "--from", "2"]).click, true);
+  assert.throws(() => parseMeasureArgs(["--project", "rb", "--click", "--from", "3"]), /--click needs --line/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--click"]), /--click and --from go together/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--from", "3"]), /--click and --from go together/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--click", "--from", "3", "--edit"]), /exclusive/);
+  assert.throws(() => parseMeasureArgs(["--project", "rb", "--line", "3", "--click", "--from", "3"]), /differs from --line/);
+  assert.throws(() => parseMeasureArgs(["--project", "rb", "--line", "3", "--word", "x", "--click", "--from", "2"]), /takes no --word/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--budget", "0"]), /--budget must be an integer of at least 1/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--burst", "--budget", "100"]), /a burst does not report/);
+  assert.equal(parseMeasureArgs(["--fixture", "--edit", "--budget", "250"]).budget, 250);
+});
+
+await check("a click is timed from its pointerdown to the preview reaching the clicked line and to the frame after", () => {
+  const target = { uri: "file:///main.sd", line: 3534 };
+  const at = (t, line) => ({ t, kind: "state", completion: null, position: { uri: target.uri, line }, programVersion: 1 });
+  const sample = attributeClickSample(
+    [
+      { t: 102, ts: 100, kind: "click" },
+      at(110, 3523),
+      measure(103, 40, "player workspace request compiler/select file:///main.sd"),
+      at(160, 3534),
+      { t: 190, kind: "painted" },
+      { t: 150, kind: "longtask", start: 150, dur: 55.2 },
+    ],
+    target,
+  );
+  assert.equal(sample.ms, 90);
+  assert.equal(sample.reached, 60);
+  assert.equal(sample.clickToEvent, 2);
+  assert.deepEqual(sample.phases, { "player workspace request compiler/select": 40 });
+  assert.deepEqual(sample.longtasks, [55]);
+  assert.equal(sample.failure, undefined);
+  assert.match(attributeClickSample([{ t: 1, kind: "painted" }], target).failure, /no pointerdown/);
+  assert.match(attributeClickSample([{ t: 100, kind: "click" }, at(150, 3523)], target).failure, /never reached file:\/\/\/main\.sd line 3535; it last stood at file:\/\/\/main\.sd line 3524/);
+  assert.match(attributeClickSample([{ t: 100, kind: "click" }, at(150, 3534)], target).failure, /no frame was painted/);
+});
+
+await check("a run whose median is over its budget fails, and one without a budget never does", () => {
+  const summary = summarize([{ ms: 80 }, { ms: 120 }, { ms: 130 }]);
+  assert.equal(overBudget(summary, 100), true);
+  assert.equal(overBudget(summary, 120), false);
+  assert.equal(overBudget(summary, undefined), false);
+  assert.equal(overBudget(summarize([{ failure: "x" }]), 100), false);
+  const ok = { samples: [{ ms: 1 }], restoredMatches: true };
+  assert.equal(runFailed({ ...ok, overBudget: true }), true);
+  assert.equal(runFailed({ ...ok, overBudget: false }), false);
 });
 
 await check("bad arguments print the usage through die and launch nothing", async () => {

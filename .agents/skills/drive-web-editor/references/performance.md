@@ -76,6 +76,23 @@ node scripts/bench/preview-bench.mjs --fixture --structural --line 1312 --indent
 
 Each insert there adds a third choice, `Try again`, to the preview's buttons, and its displays take `full checkpoint`.
 
+### In the browser: a click on a line
+
+With `--click --from <N>` (I-3426), each sample times a mouse click on `--line` after the caret stood on `--from`; `--word` is not needed and nothing is edited. The caret goes to `--from` first, by a mouse click on that line, and the run waits until the preview stands there; it then clicks `--line` with the mouse. Per sample, timed from the click's `pointerdown`:
+
+- `reached`: the first `preview/didChangeGameState` whose position is the clicked line.
+- `ms`: the second animation frame of the editor page after that state, so a long task in the player frame that follows the state delays it. This is the click-to-painted figure.
+- `clickToEvent`: from the `pointerdown`'s stamp to its listener running, which is the page's own input delay.
+- `phases`, `paths` and `longtasks` as for a suggestion.
+
+A sample whose preview never reached the line, or reached it with no frame after, fails with that cause. The first route of a run is a search from the top of the scene, which the player's worker restarts after 3 seconds without yielding (`WORKER_HANG_AFTER_MS`) and then never routes to that line again; on a loaded machine the run then stops with `the preview never reached line <from>`, and the timing has to wait for a quieter machine.
+
+```bash
+node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --click --from 3524 --line 3535 --budget 100
+```
+
+`--budget <ms>` works with every mode but `--burst`, which reports no `ms`: the run fails, with `overBudget: true` in the report, when the median of `ms` over the measured samples is above it. I-3426's criterion is a click on the R&B project's `1447cd93` lines 3535 (dialogue), 3530 (action) and 3533 (directive) with the caret parked on 3524, under 100 ms.
+
 ### In Node: the worker benchmark
 
 ```bash
@@ -97,6 +114,12 @@ The display runs the worker's steps (`displayPreviewFrom`): the game that search
 It prints, as min, median and max per sample: wall-clock times for the worker (compile, game update and route together), the game's `load`, its connect and preview, the message clone inside them, and the total without the DOM, which counts the worker, the `load` and the clone and leaves out the connect and preview themselves; the compiler's and route search's own `profile()` phases (`game/planRoute`, `incrementalParse`, `program/resolve`, `program/chunks`, `program/changes`, `game/setStartFrom` and the rest); and the display's messages: their count, the kilobytes cloned to the page and back, the largest message and the kilobytes by method, the requests the sink does not model, and a line that names any program, checkpoint or path locations found in what was cloned. It also lists the engine calls made on the route game before each display, that game's preview state before and after, and the messages it sent while connected but outside a display. `--json <file>` writes each mode's full report to `<file>.<mode>.json`.
 
 The compiler says what an edit changed in the statement chunks (`program/changes`), and the route search resumes its last route from the deepest checkpoint the edit left standing, searching on from there (`game/routeResumption`, then `game/planRoute`) instead of searching the scene from the top. A search from the top starts where the last one's level zero stopped while the edit left every chunk that level zero ran as it was (`LevelZeroWork`, I-1636). The samples all resume, so the report's `first compile and route search, from the top` line gives the first compile's search on its own.
+
+`--mode select --from <N>` (I-3426) times a selection instead of an edit: each sample first selects `--from` and displays it untimed, then selects `--line` on the same program through the worker's `routeGameTo`, as `compiler/didSelect` does, and displays it; `--word` and `--options` are not needed. The `worker compile, game and route` row is then the route search alone, and each sample records whether its route reached the line, which fails the run when one did not.
+
+```bash
+node scripts/bench/preview-bench.mjs --project <dir> --mode select --from 3524 --line 3535
+```
 
 `--fixture --loop <passes>` (I-1636) puts a loop that shows nothing at the top of the fixture's scene, an `if` in its body, and wraps the exchange holding the target in a branch the program skips: the route runs every pass and then forces that branch. 20,000 passes is a route of about 580,000 steps.
 

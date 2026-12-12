@@ -21,6 +21,10 @@ export const MEASURE_USAGE = [
   "                          one per sample, and time each like --edit (--word is not needed)",
   "  --text <text>           what a burst types (default: a 52-character clause, about five seconds), or the",
   `                          line --structural inserts after the indentation (default "${STRUCTURAL_TEXT}")`,
+  "  --click                 click --line with the mouse after the caret stands on --from, one click per sample,",
+  "                          and time the click to the preview reaching the line and to its paint (--word is not needed)",
+  "  --from <N>              with --click, the line of main.sd the caret stands on before each click",
+  "  --budget <ms>           fail the run when the median of the measured samples is over <ms>",
   "  --indent <n>            with --structural, the inserted line's indentation in spaces instead of --line's own",
   "  --screenshots <dir>     with --structural, also write before.png, inserted.png (after the first insert painted)",
   "                          and restored.png (after the run put the document back) into <dir>",
@@ -74,6 +78,15 @@ export function parseMeasureArgs(args) {
       case "--structural":
         out.structural = true;
         break;
+      case "--click":
+        out.click = true;
+        break;
+      case "--from":
+        out.from = integer(value(args, i++, name), name, 1);
+        break;
+      case "--budget":
+        out.budget = integer(value(args, i++, name), name, 1);
+        break;
       case "--indent":
         out.indent = integer(value(args, i++, name), name, 0);
         break;
@@ -104,13 +117,17 @@ export function parseMeasureArgs(args) {
   }
   if (out.project && out.fixture) throw new Error("--project and --fixture are exclusive");
   if (!out.project && !out.fixture) throw new Error("measure needs --project <dir-or-zip> or --fixture");
-  if ([out.edit, out.burst, out.structural].filter(Boolean).length > 1) throw new Error("--edit, --burst and --structural are exclusive");
+  if ([out.edit, out.burst, out.structural, out.click].filter(Boolean).length > 1) throw new Error("--edit, --burst, --structural and --click are exclusive");
+  if (Boolean(out.click) !== (out.from != null)) throw new Error("--click and --from go together");
+  if (out.budget != null && out.burst) throw new Error("--budget reads a sample's ms, which a burst does not report");
+  if (out.click && out.word != null) throw new Error("--click edits nothing, so it takes no --word");
+  if (out.click && out.from === out.line) throw new Error("--from names the line the caret leaves, so it differs from --line");
   if (out.text != null && !out.burst && !out.structural) throw new Error("--text needs --burst or --structural");
   if (out.structural && out.text != null && (!out.text.trim() || /[\r\n]/.test(out.text))) throw new Error("--text is one line of text");
   if (out.screenshots != null && !out.structural) throw new Error("--screenshots needs --structural");
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
-  if (out.burst || out.structural) {
-    if (out.project && out.line == null) throw new Error(`--project ${out.burst ? "--burst" : "--structural"} needs --line`);
+  if (out.burst || out.structural || out.click) {
+    if (out.project && out.line == null) throw new Error(`--project ${out.burst ? "--burst" : out.click ? "--click" : "--structural"} needs --line`);
   } else if (out.project && (out.line == null || out.word == null)) throw new Error("--project needs --line and --word");
   return out;
 }
@@ -265,7 +282,33 @@ export function attributeStructuralSample(events, versionBefore, target, directi
   return { direction, ...attributeEditSample(events, versionBefore, target, key) };
 }
 
-const CLOCKS = ["msFromKey", "debounce", "keyToRequest"];
+export function attributeClickSample(events, target) {
+  const click = events.find((e) => e.kind === "click");
+  if (!click) return { failure: "no pointerdown was recorded" };
+  const from = click.ts ?? click.t;
+  const reached = events.find((e) => e.kind === "state" && e.t >= from && e.position?.uri === target.uri && e.position?.line === target.line);
+  if (!reached) {
+    const last = events.filter((e) => e.kind === "state" && e.t >= from && e.position).at(-1);
+    return { failure: `the preview never reached ${target.uri} line ${target.line + 1}${last ? `; it last stood at ${offTarget(last.position, target)}` : ""}` };
+  }
+  const painted = events.find((e) => e.kind === "painted" && e.t >= reached.t);
+  const sample = {
+    ms: painted ? ms(painted.t - from) : null,
+    reached: ms(reached.t - from),
+    clickToEvent: ms(click.t - from),
+    phases: phasesBetween(events, from, reached.t),
+    paths: pathsBetween(events, from, painted?.t ?? reached.t),
+    longtasks: longtasksFrom(events, from),
+  };
+  if (!painted) sample.failure = "no frame was painted after the preview reached the line";
+  return sample;
+}
+
+export function overBudget(summary, budget) {
+  return budget != null && summary?.ms?.median != null && summary.ms.median > budget;
+}
+
+const CLOCKS = ["msFromKey", "debounce", "keyToRequest", "reached"];
 
 export function summarize(samples) {
   const passed = samples.filter((s) => !s.failure);
@@ -298,7 +341,7 @@ export function summarize(samples) {
 }
 
 export function runFailed(report) {
-  return Boolean(report.error || report.restoredMatches === false || report.samples.some((s) => s.failure));
+  return Boolean(report.error || report.restoredMatches === false || report.samples.some((s) => s.failure) || report.overBudget);
 }
 
 export function replacedSpan(original, word, current) {
@@ -339,12 +382,19 @@ async function instrument(page) {
     window.__measureState = null;
     const origin = performance.timeOrigin;
     window.addEventListener("keydown", (e) => log.push({ t: performance.now(), ts: e.timeStamp, kind: "key", key: e.key }), true);
+    window.addEventListener("pointerdown", (e) => log.push({ t: performance.now(), ts: e.timeStamp, kind: "click" }), true);
+    window.__measurePaintAt = null;
     window.__editorProtocol.subscribe((m) => {
       if (m.method === "textDocument/previewCompletion") {
         log.push({ t: performance.now(), kind: "request", request: m.params.request, state: m.params.state, edit: m.params.contentChanges?.[0]?.text });
       } else if (m.method === "preview/didChangeGameState") {
         window.__measureState = m.params;
         log.push({ t: performance.now(), kind: "state", completion: m.params.completion, position: m.params.position, programVersion: m.params.programVersion });
+        const at = window.__measurePaintAt;
+        if (at && m.params.position?.uri === at.uri && m.params.position?.line === at.line) {
+          window.__measurePaintAt = null;
+          requestAnimationFrame(() => requestAnimationFrame(() => log.push({ t: performance.now(), kind: "painted" })));
+        }
       } else if (m.method === "textDocument/didChange" || m.method === "textDocument/didSelect") {
         log.push({ t: performance.now(), kind: "editor", method: m.method, version: m.params.textDocument?.version });
       }
@@ -424,7 +474,7 @@ export async function measure(args, deps) {
     return deps.die([error.message, "", ...MEASURE_USAGE].join("\n"));
   }
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-measure-"));
-  const report = { mode: options.burst ? "burst" : options.structural ? "structural" : options.edit ? "edit" : "preview", line: options.line, word: options.word, samples: [], warmup: options.warmup };
+  const report = { mode: options.burst ? "burst" : options.structural ? "structural" : options.click ? "click" : options.edit ? "edit" : "preview", line: options.line, word: options.word, samples: [], warmup: options.warmup };
   let pageConsole = [];
   try {
     let project = options.project;
@@ -462,7 +512,7 @@ export async function measure(args, deps) {
         const lineText = text.split("\n")[options.line - 1];
         report.lineText = lineText ?? null;
         if (lineText == null) throw new Error(`${uri} has no line ${options.line}`);
-        const wordAt = options.burst || options.structural ? lineText.length : lineText.indexOf(options.word);
+        const wordAt = options.burst || options.structural || options.click ? lineText.length : lineText.indexOf(options.word);
         if (wordAt < 0) throw new Error(`"${options.word}" is not on line ${options.line} of ${uri}: ${JSON.stringify(lineText)}`);
         const target = { uri, line: options.line - 1 };
         report.playerFramesObserved = await instrument(page);
@@ -470,8 +520,10 @@ export async function measure(args, deps) {
 
         const at = (character) => ({ line: options.line - 1, character });
         const select = (from, to, extra = {}) => notify(page, "editor/select", { textDocument: { uri }, range: { start: at(from), end: at(to) }, takeFocus: true, ...extra });
-        await select(wordAt, wordAt, { scrollIntoView: "center" });
-        await page.waitForTimeout(6000);
+        if (!options.click) {
+          await select(wordAt, wordAt, { scrollIntoView: "center" });
+          await page.waitForTimeout(6000);
+        }
 
         let span = { start: wordAt, text: options.word };
         report.reopenedLists = 0;
@@ -493,7 +545,36 @@ export async function measure(args, deps) {
         };
 
         const total = options.warmup + options.samples;
-        if (options.burst) {
+        if (options.click) {
+          const fromText = text.split("\n")[options.from - 1];
+          if (fromText == null) throw new Error(`${uri} has no line ${options.from}`);
+          report.from = options.from;
+          report.fromText = fromText;
+          const park = { uri, line: options.from - 1 };
+          const standsAt = (at) => window.__measureState?.position?.uri === at.uri && window.__measureState?.position?.line === at.line;
+          const painted = () => window.__measureLog.some((e) => e.kind === "painted");
+          const clickAt = async (line) => {
+            const { coordinates } = await send(page, "editor/read", { textDocument: { uri }, position: { line: line - 1, character: 0 } });
+            if (!coordinates) throw new Error(`line ${line} is not on screen, so it cannot be clicked`);
+            await page.mouse.click(coordinates.left + 1, (coordinates.top + coordinates.bottom) / 2);
+          };
+          for (let i = 0; i < total; i++) {
+            await notify(page, "editor/select", { textDocument: { uri }, range: { start: { line: park.line, character: fromText.length }, end: { line: park.line, character: fromText.length } }, takeFocus: true, scrollIntoView: "center" });
+            await page.waitForTimeout(500);
+            await clickAt(options.from);
+            if (!(await waitInPage(page, standsAt, park, options.timeout))) throw new Error(`the preview never reached line ${options.from} before sample ${i + 1}`);
+            await page.waitForTimeout(options.settle + 1500);
+            await page.evaluate((at) => {
+              window.__measurePaintAt = at;
+            }, target);
+            await takeLog(page);
+            await clickAt(options.line);
+            await waitInPage(page, painted, null, options.timeout);
+            await page.waitForTimeout(options.settle);
+            const events = await takeLog(page);
+            report.samples.push({ index: i + 1, warmup: i < options.warmup, ...attributeClickSample(events, target), events });
+          }
+        } else if (options.burst) {
           const text = options.text ?? BURST_TEXT;
           report.text = text;
           const end = lineText.length;
@@ -681,13 +762,21 @@ export async function measure(args, deps) {
     report.error = String(error?.message ?? error);
   } finally {
     report.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
-    fs.rmSync(scratch, { recursive: true, force: true });
+    try {
+      fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+    } catch (error) {
+      report.cleanupError = `${scratch} was left behind: ${String(error?.message ?? error)}`;
+    }
   }
 
   const measured = report.samples.filter((s) => !s.warmup);
   report.summary = options.burst ? summarizeBurst(measured) : summarize(measured);
   if (options.structural) report.summary.byDirection = Object.fromEntries(["insert", "remove"].map((d) => [d, summarize(measured.filter((s) => s.direction === d))]));
   report.summary.warmupFailures = report.samples.filter((s) => s.warmup && s.failure).length;
+  if (options.budget != null) {
+    report.budget = options.budget;
+    report.overBudget = overBudget(report.summary, options.budget);
+  }
   if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
   const printed = { ...report, samples: report.samples.map(({ events, ...rest }) => rest) };
   deps.log(JSON.stringify(printed, null, 2));
