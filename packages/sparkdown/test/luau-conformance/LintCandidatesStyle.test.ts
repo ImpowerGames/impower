@@ -306,7 +306,7 @@ const BINARY_OVERFLOW =
 
 // Luau: IntegerParsing
 describe("binary and hex literals past 2^64", () => {
-  test("original powers stay exact, while their neighbors lose precision", () => {
+  test("powers and their neighbors overflow, reporting the 2^64 truncation", () => {
     expect(
       lintMessagesInFunction(`
 local _ = 0b10000000000000000000000000000000000000000000000000000000000000000
@@ -315,15 +315,17 @@ local _ = 0b10000000000000000000000000000000000000000000000000000000000000001
 local _ = 0x10000000000000001
 `),
     ).toEqual([
-      IMPRECISE,
-      IMPRECISE,
+      BINARY_OVERFLOW,
+      HEX_OVERFLOW,
+      BINARY_OVERFLOW,
+      HEX_OVERFLOW,
     ]);
   });
 });
 
 // Sparkdown-specific
 describe("IntegerParsing boundaries and spellings", () => {
-  test("the largest uint64 rounds, while the next integer stays exact", () => {
+  test("the largest uint64 rounds, while the next integer overflows", () => {
     expect(lintMessagesInFunction(`
 local _ = 0xffffffffffffffff
 local _ = 0x10000000000000000
@@ -331,6 +333,7 @@ local _ = 0b100000000000000000000000000000000000000000000000000001
 `)).toEqual([
       IMPRECISE,
       HEX_OVERFLOW,
+      IMPRECISE,
     ]);
   });
 
