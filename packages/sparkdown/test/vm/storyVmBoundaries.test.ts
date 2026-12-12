@@ -158,6 +158,22 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
   });
 
+  test("writes a declared table's anchor in a save after a restore of a snapshot taken before a reset", () => {
+    const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  Hello.", "  Bye.", "end"));
+    const anchored = () => {
+      const saved = vm.toSave("");
+      if (!saved.ok) throw new Error("no save");
+      return JSON.stringify(JSON.parse(saved.save)).includes('"anchor":"[\\"hud\\"]"');
+    };
+    vm.run();
+    const before = vm.capture("keyframe");
+    expect(anchored()).toBe(true);
+    vm.reset();
+    expect(vm.restore(before, "exact")).toEqual({ ok: true });
+    expect(anchored()).toBe(true);
+    expect(runToStop(vm).texts).toEqual(["Bye."]);
+  });
+
   test("refuses in checkSave a save that loadSave would refuse while decoding it", () => {
     const { vm } = vmOf(script("store gold = 1", "scene start", "  Hello.", "  Bye.", "end"));
     vm.run();

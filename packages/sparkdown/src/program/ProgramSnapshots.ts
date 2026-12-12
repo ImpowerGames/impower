@@ -6,7 +6,10 @@ import {
   Value,
   VariablePointerValue,
 } from "../runtime/Value";
-import type { SnapshotBarrier } from "../runtime/VariablesState";
+import type {
+  DeclaredGlobals,
+  SnapshotBarrier,
+} from "../runtime/VariablesState";
 import type { ProgramRoot } from "./ProgramRoot";
 import { countIdOf } from "./ProgramSymbols";
 import type {
@@ -227,6 +230,7 @@ export interface ProgramSnapshot {
   readonly table: ProgramTable;
   readonly generation: number;
   readonly engine: object;
+  readonly declared: DeclaredGlobals;
   readonly positional: PositionalCopy;
   readonly visits: Uint32Array | null;
   readonly turns: Int32Array | null;
@@ -378,6 +382,7 @@ export const captureSnapshot = (
       table: root.table,
       generation: root.generation,
       engine,
+      declared: state.variablesState.Declared,
       positional,
       visits: state.visits.slice(),
       turns: state.turns.slice(),
@@ -429,6 +434,7 @@ export const captureSnapshot = (
       table: root.table,
       generation: root.generation,
       engine,
+      declared: state.variablesState.Declared,
       positional,
       visits: null,
       turns: null,
@@ -541,6 +547,21 @@ export const keyedStateOf = (snapshot: ProgramSnapshot): KeyedState => {
   return { visits, turns, globals, tables, cells };
 };
 
+const adoptDeclaredOf = (
+  state: ProgramStoryState,
+  engine: object,
+  snapshot: ProgramSnapshot,
+): void => {
+  const variables = state.variablesState;
+  if (
+    snapshot.engine === engine &&
+    snapshot.generation === state.root.generation &&
+    variables.InitTableAnchors() !== snapshot.declared.tablePaths
+  ) {
+    variables.AdoptDeclared(snapshot.declared);
+  }
+};
+
 export const restoreSnapshot = (
   state: ProgramStoryState,
   tracker: SnapshotTracker,
@@ -564,6 +585,7 @@ export const restoreSnapshot = (
       : null;
   if (keys) {
     restoreKeys(state, snapshots, snapshot, keys);
+    adoptDeclaredOf(state, engine, snapshot);
     state.installPositional(placed);
     tracker.reset(snapshot);
     return true;
@@ -601,6 +623,7 @@ export const restoreSnapshot = (
     state.visits = counts.visits;
     state.turns = counts.turns;
   }
+  adoptDeclaredOf(state, engine, snapshot);
   state.installPositional(placed);
   tracker.reset(
     snapshot.engine === engine && snapshot.generation === root.generation
