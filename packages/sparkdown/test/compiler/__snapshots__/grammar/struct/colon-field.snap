@@ -223,17 +223,20 @@ sparkdown [0..222]
  │   │   ├─ LuauDefine_begin_c3 [143..144]
  │   │   │   └─ LuauDefine_begin_c3 [143..144]
  │   │   │       └─ OptionalWhitespace [143..144]: " "
- │   │   └─ LuauDefine_begin_c7 [144..155]
- │   │       └─ LuauDefineNameAndInheritance [144..155]
- │   │           ├─ LuauDefineNameAndInheritance_begin [144..150]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [144..150]
- │   │           │       └─ LuauDefineName [144..150]: "config"
- │   │           └─ LuauDefineNameAndInheritance_end [150..155]
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 [150..151]
- │   │               │   └─ LuauDefineNameAndInheritance_end_c1 [150..151]
- │   │               │       └─ OptionalWhitespace [150..151]: " "
- │   │               └─ LuauDefineNameAndInheritance_end_c2 [151..155]
- │   │                   └─ LuauWithKeyword [151..155]: "with"
+ │   │   ├─ LuauDefine_begin_c7 [144..155]
+ │   │   │   └─ LuauDefineNameAndInheritance [144..155]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [144..150]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [144..150]
+ │   │   │       │       └─ LuauDefineName [144..150]: "config"
+ │   │   │       └─ LuauDefineNameAndInheritance_end [150..155]
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 [150..151]
+ │   │   │           │   └─ LuauDefineNameAndInheritance_end_c1 [150..151]
+ │   │   │           │       └─ OptionalWhitespace [150..151]: " "
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [151..155]
+ │   │   │               └─ LuauWithKeyword [151..155]: "with"
+ │   │   ├─ LuauDefine_begin_c10 155
+ │   │   ├─ LuauDefine_begin_c11 155
+ │   │   └─ LuauDefine_begin_c13 155
  │   ├─ LuauDefine_content [155..218]
  │   │   ├─ Newline [155..156]: "\n"
  │   │   ├─ LuauPropertyDefinition [156..166]

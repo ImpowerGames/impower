@@ -1,0 +1,52 @@
+text.source.sparkdown [0..79]
+ ├─ meta.function.luau [0..29]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..13]: "shadow"
+ │   ├─ meta.template.expression.accessor.sd [13..14]: "."
+ │   ├─ entity.name.type.define.luau [14..18]: "soft"
+ │   ├─ punctuation.whitespace.extra.sd [18..19]: " "
+ │   └─ meta.embedded.block.luau [19..29]
+ │       ├─ punctuation.definition.template-expression.begin.sd [19..20]: "{"
+ │       ├─ punctuation.definition.template-expression.end.sd [20..21]: "}"
+ │       └─ comment.line.double-dash.luau [21..29]
+ │           ├─ punctuation.whitespace.sd [21..22]: " "
+ │           ├─ comment.luau [22..24]: "--"
+ │           └─ punctuation.definition.comment.content.sd [24..29]: " note"
+ ├─ Newline [29..30]: "\n"
+ ├─ meta.function.luau [30..50]
+ │   ├─ keyword.control.define.luau [30..36]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [36..37]: " "
+ │   ├─ entity.name.type.define.kind.luau [37..43]: "shadow"
+ │   ├─ meta.template.expression.accessor.sd [43..44]: "."
+ │   ├─ entity.name.type.define.luau [44..48]: "hard"
+ │   ├─ punctuation.whitespace.extra.sd [48..49]: " "
+ │   └─ meta.embedded.block.luau [49..50]
+ │       └─ punctuation.definition.template-expression.begin.sd [49..50]: "{"
+ ├─ Newline [50..51]: "\n"
+ ├─ meta.function.luau [51..61]
+ │   └─ meta.embedded.block.luau [51..61]
+ │       ├─ punctuation.whitespace.optional.sd [51..53]: "  "
+ │       ├─ variable.other.readwrite.luau [53..57]: "blur"
+ │       ├─ punctuation.whitespace.optional.sd [57..58]: " "
+ │       ├─ keyword.operator.assignment.luau [58..59]: "="
+ │       ├─ punctuation.whitespace.optional.sd [59..60]: " "
+ │       └─ constant.numeric.decimal.luau [60..61]: "0"
+ ├─ Newline [61..62]: "\n"
+ ├─ meta.function.luau [62..78]
+ │   └─ meta.embedded.block.luau [62..78]
+ │       ├─ punctuation.definition.template-expression.end.sd [62..63]: "}"
+ │       ├─ comment.block.luau [63..74]
+ │       │   ├─ punctuation.whitespace.sd [63..64]: " "
+ │       │   ├─ comment.luau [64..67]: "--["
+ │       │   ├─ comment.luau [67..68]: "["
+ │       │   ├─ punctuation.definition.comment.content.sd [68..69]: " "
+ │       │   ├─ punctuation.definition.comment.content.sd [69..70]: "a"
+ │       │   ├─ punctuation.definition.comment.content.sd [70..71]: " "
+ │       │   ├─ comment.luau [71..72]: "]"
+ │       │   ├─ comment.luau [72..73]: "]"
+ │       │   └─ punctuation.whitespace.optional.sd [73..74]: " "
+ │       └─ comment.line.double-dash.luau [74..78]
+ │           ├─ comment.luau [74..76]: "--"
+ │           └─ punctuation.definition.comment.content.sd [76..78]: " b"
+ └─ Newline [78..79]: "\n"

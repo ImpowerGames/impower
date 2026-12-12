@@ -127,6 +127,8 @@ const INDENTING_BLOCKS = nodeNameSet([
   "LuauSparkleMatchBlock",
   "LuauSparkleCaseClause",
   "LuauDefine",
+  "LuauDefineBody",
+  "LuauDefineBlock",
   "LuauMethodDefinition",
   "LuauTable",
   "LuauParenthetical",
@@ -454,6 +456,8 @@ function computeBlockIndent(
     if (arms && isExplicitRuleName(arms.name, "LuauAlternatorArms") && stack[i - 3]?.name === `${arms.name}_end`) continue;
 
     if (isHeaderOpenerLine(stack, node)) continue;
+
+    if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
 
     level += 1;
   }
@@ -1384,6 +1388,30 @@ export const getFormatting = (
           range,
           oldText: document.getText(range),
           newText: " ",
+          type: "empty_block_compact",
+        });
+      },
+    });
+    const EMPTY_BRACE_BODIES = nodeNameSet(["LuauDefineBody", "LuauDefineBlock"]);
+    tree.iterate({
+      from: treeIterFrom,
+      to: treeIterTo,
+      enter: (nodeRef) => {
+        if (!EMPTY_BRACE_BODIES.has(nodeRef.name)) return;
+        const begin = nodeRef.node.getChild(`${nodeRef.name}_begin`);
+        const end = nodeRef.node.getChild(`${nodeRef.name}_end`);
+        if (!begin || !end || end.to === end.from) return;
+        const inner = document.read(begin.to, end.from);
+        if (!inner.includes("\n") || inner.trim() !== "") return;
+        const range: Range = {
+          start: document.positionAt(begin.to),
+          end: document.positionAt(end.from),
+        };
+        pushIfInRange({
+          lineNumber: range.start.line + 1,
+          range,
+          oldText: inner,
+          newText: "",
           type: "empty_block_compact",
         });
       },

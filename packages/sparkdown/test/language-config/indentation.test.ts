@@ -308,7 +308,6 @@ describe("the story increaseIndentPattern", () => {
       "  scene start",
       "scene name -- comment",
       "branch name",
-      "define name",
       "define Hero with",
       "define companion as character with",
       "define Hero with -- comment",
@@ -316,7 +315,9 @@ describe("the story increaseIndentPattern", () => {
       "branch side-path",
       "scene ending",
       "define end_state with",
-      "  define",
+      "define character.hero {",
+      "define character.O as companion {",
+      "define Lamp {",
     ]) {
       expect(increase.test(line), line).toBe(true);
     }
@@ -325,6 +326,9 @@ describe("the story increaseIndentPattern", () => {
   it("does not indent after a closed or non-header declaration line", () => {
     for (const line of [
       "define x with a = 1 end",
+      "define name",
+      "define character.hero",
+      "  define",
       "define = 1, 2",
       "define Hero, with",
       "scene a, b",
@@ -442,10 +446,8 @@ describe("the story define onEnterRule", () => {
 
   it("splits a named define header from its end", () => {
     for (const line of [
-      "define",
       "define Hero with",
       "  define companion as character with",
-      "define Hero",
     ]) {
       expect(before.test(line), line).toBe(true);
     }
@@ -456,6 +458,12 @@ describe("the story define onEnterRule", () => {
     expect(before.test("define x with a = 1 end")).toBe(false);
     expect(before.test("define Hero, with")).toBe(false);
     expect(before.test("define end with")).toBe(false);
+  });
+
+  it("leaves a header without `with` to the brace rules", () => {
+    expect(before.test("define")).toBe(false);
+    expect(before.test("define Hero")).toBe(false);
+    expect(before.test("define character.hero {")).toBe(false);
   });
 });
 
