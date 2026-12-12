@@ -635,6 +635,8 @@ function clickPage(text, { slip = 0 } = {}) {
   let caret = { line: 0, character: 0 };
   let clock = 0;
   let paintAt = null;
+  let standing = null;
+  let paints = 0;
   const pending = [];
   const clicks = [];
   const lineAtY = (y) => {
@@ -642,9 +644,11 @@ function clickPage(text, { slip = 0 } = {}) {
     return row < 0 || row > 2 * HALF ? null : center - HALF + row;
   };
   const route = (line, at) => {
-    pending.push({ t: at + 50, kind: "state", completion: null, position: { uri, line }, programVersion: 1 });
+    standing = { uri, line };
+    pending.push({ t: at + 50, kind: "state", completion: null, position: standing, programVersion: 1 });
     if (paintAt?.line === line) {
       paintAt = null;
+      paints++;
       pending.push({ t: at + 80, kind: "painted" });
     }
   };
@@ -669,19 +673,25 @@ function clickPage(text, { slip = 0 } = {}) {
       if (source.includes("splice")) return pending.splice(0);
       if (source.includes("__measurePaintAt = at")) {
         paintAt = arg;
+        paints = 0;
         return undefined;
       }
       throw new Error(`unexpected evaluate: ${source.slice(0, 80)}`);
     },
     waitForTimeout: async () => {},
-    waitForFunction: async () => {},
+    waitForFunction: async (predicate, arg) => {
+      const source = String(predicate);
+      const met = source.includes("__measureState") ? standing?.uri === arg.uri && standing?.line === arg.line : source.includes("painted") ? paints > 0 : null;
+      if (met == null) throw new Error(`unexpected wait: ${source.slice(0, 80)}`);
+      if (!met) throw new Error("timed out");
+    },
     mouse: {
       click: async (x, y) => {
         const at = (clock += 1000);
         pending.push({ t: at + 2, ts: at, kind: "click" });
         const line = lineAtY(y + slip * ROW);
         clicks.push(line);
-        if (line == null) return;
+        if (line == null || line === caret.line) return;
         caret = { line, character: 0 };
         route(line, at);
       },
