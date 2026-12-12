@@ -68,7 +68,7 @@ import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY 
 import { readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit } from "../typecheck/readLuauAst";
 import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { nodeNameSet } from "../utils/nodeNameSet";
-import { numberLiteralValue } from "../utils/numberLiteralValue";
+import { integerLiteralOverflows, numberLiteralValue } from "../utils/numberLiteralValue";
 import { stringLiteralValue } from "../utils/stringLiteralValue";
 import { lintFormatStringCall } from "./formatString";
 import { isLuauName, LUAU_NAME_SOURCE } from "../utils/luauName";
@@ -1265,6 +1265,11 @@ function lintIntegerParsing(root: AstNode, text: string, offsets: Offsets, out: 
       if (/[A-Za-z0-9_.]/.test(text[range.to] ?? "")) return true;
       const literal = text.slice(range.from, range.to).replaceAll("_", "");
       if (!/^(0[bB][01]+|0[xX][0-9a-fA-F]+|[0-9]+)$/.test(literal)) return true;
+      if (integerLiteralOverflows(literal)) {
+        const spelling = /^0[bB]/.test(literal) ? "Binary" : "Hexadecimal";
+        out.push({ code: "IntegerParsing", ...range, message: `${spelling} number literal exceeded available precision and was truncated to 2^64` });
+        return true;
+      }
       const value = numberLiteralValue(literal);
       if (Number.isSafeInteger(value)) return true;
       if (!Number.isFinite(value) || BigInt(value) !== BigInt(literal)) {

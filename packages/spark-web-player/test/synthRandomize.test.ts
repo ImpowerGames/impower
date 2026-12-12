@@ -97,6 +97,20 @@ describe("rolling a synth preset family into the script", { timeout: 120_000 }, 
     }
   });
 
+  it("writes Clack's rhythm as arpeggio step records that compile to the sound it auditions", async () => {
+    const harness = setup(story + plain);
+    const { written, expected } = await roll(harness, family("clack"), 3);
+    expect(written).toBe(true);
+    await harness.controller.select({ uri, line: 4 });
+    const synth = harness.state()!.target.synth! as { arpeggio: Record<string, unknown> };
+    expect(synth.arpeggio["steps"]).toEqual([0.2, 1, 0.1, 0.05, 0.01, 1, 0].map((level) => ({ level })));
+    for (const retired of ["tones", "levels", "phases", "shapes"]) {
+      expect(synth.arpeggio).not.toHaveProperty(retired);
+      expect(harness.text()).not.toMatch(new RegExp(`\\b${retired}\\b`));
+    }
+    await expectSameSound(harness.state()!.target.synth!, expected);
+  });
+
   it("clears Typewriter's local points when a family that supplies none rolls next", async () => {
     const harness = setup(story + plain);
     await roll(harness, typewriter, 5);

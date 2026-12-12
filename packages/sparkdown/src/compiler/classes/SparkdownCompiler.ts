@@ -311,6 +311,7 @@ import {
   usingRefusalOf,
 } from "../utils/clauseWordKind";
 import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
+import { evaluatedIn, PassWorkCounter, topLevelNodeCount, type PassWorkReading } from "../utils/passWork";
 import {
   imageHolders,
   layoutElementNames,
@@ -872,6 +873,7 @@ export class SparkdownCompiler {
     program: SparkProgram;
     scripts: (MorphScript & { uri: string })[];
     signature: string;
+    morphs: Map<string, number>;
   };
   protected _morphIssuesCache?: {
     scripts: string;
@@ -898,6 +900,10 @@ export class SparkdownCompiler {
   };
   get referenceValidationStats() {
     return this._referenceValidationStats;
+  }
+  protected _passWork = new PassWorkCounter();
+  get validationWorkStats(): PassWorkReading {
+    return this._passWork.reading();
   }
   protected _defineScope = new DefineScopeRecord();
   protected _defineScopeBlocks?: object[];
@@ -1473,6 +1479,7 @@ export class SparkdownCompiler {
       }
       return false;
     };
+    this._passWork.pass("validateSynthFields", "keys").evaluated += bindings?.size ?? 0;
     const sites = [...(bindings?.values() ?? [])].filter(({ parent }) => reachesSynth(parent)).map(({ site }) => site);
     const declarations: { declaration: SynthDeclaration; document: SparkdownDocument; tree: Tree }[] = [];
     for (const site of [program.authoredDefaultSynth, ...sites]) {
@@ -1694,6 +1701,7 @@ export class SparkdownCompiler {
     this._memoHost.provisional = true;
     let applied = false;
     let compiled: ReturnType<SparkdownCompiler["compileStory"]>;
+    const passWork = this._passWork.swap(new Map());
     try {
       applied = this.documents.update({
         textDocument: { uri: textDocument.uri, version: previewVersion },
@@ -1709,6 +1717,7 @@ export class SparkdownCompiler {
         compiled = this.compileStory({ textDocument, startFrom });
       }
     } finally {
+      this._passWork.swap(passWork);
       this._previewing = false;
       this._memoHost.provisional = provisional;
       profile("start", this._profilerId, "previewRollback", textDocument.uri);
@@ -1823,6 +1832,7 @@ export class SparkdownCompiler {
       };
     }
 
+    this._passWork.begin();
     const program: SparkProgram = {
       uri,
       scripts: { [uri]: this.documents.get(uri)?.version ?? -1 },
@@ -2374,7 +2384,9 @@ export class SparkdownCompiler {
 
   protected warnSharedLuauNames(program: SparkProgram) {
     const byName = new Map<string, string[]>();
+    const work = this._passWork.pass("warnSharedLuauNames", "files");
     for (const uri of this.projectLuauFilesOf(program.uri)) {
+      evaluatedIn(work, uri);
       const name = luauFileName(uri, this._config.uriPathsAsWritten);
       byName.set(name, [...(byName.get(name) ?? []), uri]);
     }
@@ -2755,6 +2767,7 @@ export class SparkdownCompiler {
     };
 
     const tree = declarationOnly ? this.documents.tree(uri) : undefined;
+    this._passWork.walked("topLevelStatements", uri, tree && document ? tree : undefined);
     const topLevel =
       tree && document
         ? topLevelStatements(tree.topNode, (from, to) =>
@@ -2769,6 +2782,7 @@ export class SparkdownCompiler {
       );
     };
     const flowTree = hasLuauExtension(uri) ? undefined : this.documents.tree(uri);
+    this._passWork.walked("sceneStatementsAfterBranches", uri, flowTree);
     const sceneResumes = new Set(
       flowTree ? sceneStatementsAfterBranches(flowTree.topNode) : [],
     );
@@ -2778,6 +2792,7 @@ export class SparkdownCompiler {
       this._injectingPrelude || hasLuauExtension(uri)
         ? undefined
         : this.documents.tree(uri);
+    this._passWork.walked("misplacedDeclarations", uri, placementTree && document ? placementTree : undefined);
     if (placementTree && document) {
       for (const misplaced of misplacedDeclarations(
         placementTree.topNode,
@@ -3590,6 +3605,7 @@ export class SparkdownCompiler {
   ) {
     const tree = this.documents.tree(uri);
     const doc = this.documents.get(uri);
+    this._passWork.walked("validateSceneStructure", uri, tree && doc ? tree : undefined);
     if (!tree || !doc) {
       return;
     }
@@ -3629,10 +3645,12 @@ export class SparkdownCompiler {
     ) => void,
   ) {
     const read: StartSceneScript[] = [];
+    this._passWork.pass("validateStartScene", "top-level nodes");
     for (const scriptUri of [uri, ...scripts]) {
       const tree = this.documents.tree(scriptUri);
       const doc = this.documents.get(scriptUri);
       if (tree && doc) {
+        this._passWork.walked("validateStartScene", scriptUri, tree);
         read.push({
           uri: scriptUri,
           top: tree.topNode,
@@ -4124,9 +4142,11 @@ export class SparkdownCompiler {
 
   populateSceneAssets(program: SparkProgram) {
     const accum = this._flowAssetAccum;
+    const work = this._passWork.pass("populateSceneAssets", "keys");
     if (!accum) {
       return;
     }
+    work.evaluated += accum.size;
     const functionNames = new Set(
       Object.keys(program.functionLocations ?? {}),
     );
@@ -4249,7 +4269,9 @@ export class SparkdownCompiler {
   populateFiles(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "populateFiles", uri);
+    const work = this._passWork.pass("populateFiles", "files");
     for (const file of this.projectFilesOf(uri)) {
+      evaluatedIn(work, file.uri);
       if (file.src) {
         const f = { ...file };
         delete f.src;
@@ -4411,8 +4433,10 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "populateDeclarationLocations", uri);
     const scripts = Object.keys(program.scripts);
+    this._passWork.pass("populateDeclarationLocations", "top-level nodes");
     for (const uri of scripts) {
       const doc = this.documents.get(uri);
+      if (doc) this._passWork.walked("populateDeclarationLocations", uri, this.documents.tree(uri));
       const scriptIndex = scripts.indexOf(uri);
       const ends = this.flowEndsOf(uri);
       if (ends.length > 0) {
@@ -4547,6 +4571,11 @@ export class SparkdownCompiler {
       this.buildContextBase(state, program, ids, configKey);
     }
     const base = this._contextBase!;
+    const contextWork = this._passWork.pass("buildContext", "keys");
+    let contextKeys = 0;
+    for (const structs of Object.values(base.context)) contextKeys += Object.keys(structs ?? {}).length;
+    if (reusable) contextWork.reused += contextKeys;
+    else contextWork.evaluated += contextKeys;
     profile("start", this._profilerId, "contextLayerCopy", uri);
     const layer: { [type: string]: { [name: string]: any } } = {};
     for (const [type, structs] of Object.entries(base.context)) {
@@ -4677,8 +4706,10 @@ export class SparkdownCompiler {
 
   populateImageThings(program: SparkProgram) {
     const things: { [name: string]: string } = {};
+    const work = this._passWork.pass("populateImageThings", "keys");
     for (const type of ["image", "layered_image", "filtered_image"]) {
       for (const name of Object.keys(program.context?.[type] ?? {})) {
+        work.evaluated += 1;
         Object.defineProperty(things, name, {
           value: getImageThing(name),
           enumerable: true,
@@ -4694,6 +4725,7 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "populateEngineChannels", uri);
     const channels = (this._engineChannelCache ??= new Map());
+    const work = this._passWork.pass("populateEngineChannels", "keys");
     const channelFor = (
       type: string,
       derive: (structs: { [name: string]: any }) => { [name: string]: any },
@@ -4704,8 +4736,10 @@ export class SparkdownCompiler {
       }
       const hit = channels.get(type);
       if (hit && hit.source === source) {
+        work.reused += Object.keys(source).length;
         return hit.value;
       }
+      work.evaluated += Object.keys(source).length;
       const value = derive(source);
       channels.set(type, { source, value });
       return value;
@@ -5113,12 +5147,14 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "populateImplicitDefs", uri);
     const resolvedImplicits = new Set<string>();
+    const work = this._passWork.pass("populateImplicitDefs", "marks");
     for (const uri of Object.keys(program.scripts)) {
       const doc = this.documents.get(uri);
       if (doc) {
         const annotations = this.documents.annotations(uri);
         const cur = annotations.implicits.iter();
         while (cur.value) {
+          evaluatedIn(work, uri);
           const text = doc.read(cur.from, cur.to).trim();
           if (!resolvedImplicits.has(text)) {
             resolvedImplicits.add(text);
@@ -5386,12 +5422,14 @@ export class SparkdownCompiler {
   validateSyntax(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateSyntax", uri);
+    const work = this._passWork.pass("validateSyntax", "marks");
     for (const uri of Object.keys(program.scripts)) {
       const doc = this.documents.get(uri);
       if (doc) {
         const annotations = this.documents.annotations(uri);
         const cur = annotations.validations.iter();
         while (cur.value) {
+          evaluatedIn(work, uri);
           const diagnostic = cur.value.type;
           if (diagnostic.message) {
             const range = doc.range(cur.from, cur.to);
@@ -5465,7 +5503,11 @@ export class SparkdownCompiler {
     const artworkEmitted = new Set<string>();
     const assetRange = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
     const lookDeclarations = new Map<any, { uri: string; order: number; from: number; to: number }>();
+    const vocabularyWork = this._passWork.pass("validateImageAttributes:vocabularies", "keys");
+    this._passWork.pass("validateImageAttributes", "top-level nodes");
+    const cycleWork = this._passWork.pass("validateImageAttributes:cycles", "keys");
     for (const image of Object.values({ ...program.context["image"], ...program.context["layered_image"] })) {
+      vocabularyWork.evaluated += 1;
       const resolved = resolveImageAttributes(program.context, image);
       for (const diagnostic of resolved.vocabulary?.diagnostics ?? []) {
         const targetUri = artworkUri(resolved.image, diagnostic.path, resolved.vocabulary);
@@ -5487,6 +5529,7 @@ export class SparkdownCompiler {
       const annotations = this.documents.annotations(uri);
       const emitted = new Set<string>();
       const scriptTree = this.documents.tree(uri);
+      this._passWork.walked("validateImageAttributes", uri, scriptTree);
       const directives = scriptTree ? readSourceDirectives(scriptTree, (from, to) => doc.read(from, to)) : [];
       const emit = (struct: any, from: number, to: number, written: readonly string[]) => {
         const picture = resolvePictureLook(program.context, program.morphs, struct, { pick: MORPH_PICK_NONE });
@@ -5633,6 +5676,7 @@ export class SparkdownCompiler {
     }
     const reportedCycles = new Set<any>();
     for (const look of Object.values(program.context["filtered_image"] ?? {})) {
+      cycleWork.evaluated += 1;
       const cycle = resolveImageAttributes(program.context, look, { visibility: false }).cycle;
       if (!cycle?.length) continue;
       let closing: any;
@@ -5708,14 +5752,17 @@ export class SparkdownCompiler {
     };
   }
 
-  protected morphSources(program: SparkProgram): { scripts: (MorphScript & { uri: string })[]; signature: string } {
+  protected morphSources(program: SparkProgram): { scripts: (MorphScript & { uri: string })[]; signature: string; morphs: Map<string, number> } {
     if (this._morphSources?.program === program) {
       return this._morphSources;
     }
     const scripts: (MorphScript & { uri: string })[] = [];
     const parts: string[] = [];
+    const morphs = new Map<string, number>();
+    this._passWork.pass("morphSources", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
+      if (doc) this._passWork.walked("morphSources", scriptUri, this.documents.tree(scriptUri));
       if (!doc || !/\bmorph\b/.test(doc.read(0, doc.length))) continue;
       const tree = this.documents.tree(scriptUri);
       if (!tree) continue;
@@ -5727,6 +5774,7 @@ export class SparkdownCompiler {
       });
       parts.push(`U${scriptUri}`);
       for (const node of findMorphNodes(tree, (from, to) => doc.read(from, to))) {
+        morphs.set(scriptUri, (morphs.get(scriptUri) ?? 0) + 1);
         const start = doc.positionAt(node.from);
         const shape: string[] = [];
         const cursor = node.cursor();
@@ -5736,7 +5784,7 @@ export class SparkdownCompiler {
         parts.push(`N${node.from}:${start.line}:${start.character}:${shape.join(",")}\u0001${doc.read(node.from, node.to)}`);
       }
     }
-    this._morphSources = { program, scripts, signature: parts.join("\u0000") };
+    this._morphSources = { program, scripts, signature: parts.join("\u0000"), morphs };
     return this._morphSources;
   }
 
@@ -5761,6 +5809,7 @@ export class SparkdownCompiler {
       };
     }
     delete program.imageSizeRequests;
+    const channelWork = this._passWork.pass("populateMorphChannel", "keys");
     if (effective.size === 0) {
       delete program.morphs;
     } else {
@@ -5776,7 +5825,9 @@ export class SparkdownCompiler {
         program.morphs = cached.channel;
         warnings = cached.warnings;
         imageSizeRequests = cached.imageSizeRequests;
+        channelWork.reused += effective.size;
       } else {
+        channelWork.evaluated += effective.size;
         const { view: context, reads } = recordContextReads(program.context);
         warnings = [];
         const requested = new Set<string>();
@@ -5825,6 +5876,7 @@ export class SparkdownCompiler {
       for (const [type, table] of Object.entries(source ?? {})) declared[type] = { ...declared[type], ...table };
     }
     const cached = this._morphIssuesCache;
+    const morphWork = this._passWork.pass("validateMorphs", "statements");
     let withdrawn: { uri: string; from: number; to: number }[];
     let issuesByUri: Map<string, LocatedMorphIssue[]>;
     if (
@@ -5836,7 +5888,9 @@ export class SparkdownCompiler {
     ) {
       withdrawn = cached.withdrawn;
       issuesByUri = cached.issuesByUri;
+      for (const count of sources.morphs.values()) morphWork.reused += count;
     } else {
+      for (const [scriptUri, count] of sources.morphs) evaluatedIn(morphWork, scriptUri, count);
       const context = recordContextReads(program.context);
       const definitions = recordContextReads(declared);
       withdrawn = [];
@@ -5906,10 +5960,12 @@ export class SparkdownCompiler {
 
   writeTargets(program: SparkProgram): WrittenTarget[] {
     const found: WrittenTarget[] = [];
+    this._passWork.pass("writeTargets", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("writeTargets", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
           if (node.name !== "WriteTarget") return undefined;
@@ -5933,11 +5989,15 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateWriteTargets", uri);
     const { named, classed } = layoutElementNames(program);
+    this._passWork.pass("layoutElementNames", "keys").evaluated += named.size + classed.size;
+    const work = this._passWork.pass("validateWriteTargets", "statements");
+    const distances = this._passWork.pass("closeMatch", "distance computations");
     for (const { scriptUri, doc, written, target, start } of targets) {
+      evaluatedIn(work, scriptUri);
       const leaf = target.split(".").at(-1) ?? "";
       if (!target || named.has(target)) continue;
       const declared = classed.get(target);
-      const match = declared ? undefined : closeMatch(target, named);
+      const match = declared ? undefined : closeMatch(target, named, () => (distances.evaluated += 1));
       const hint = declared
         ? ` \`${declared}\` makes an element of class \`${target}\`, not one named \`${target}\`; name it \`${target} { text }\` to write to it.`
         : leaf !== target && named.has(leaf)
@@ -5963,10 +6023,12 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateAtRuleLists", uri);
     const breakpoints = program.context?.["config"]?.["ui"]?.["breakpoints"] ?? {};
+    this._passWork.pass("validateAtRuleLists", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateAtRuleLists", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
           if (node.name !== "SelectorStateName") {
@@ -6008,10 +6070,13 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateShowingNames", uri);
     const known = showingNames(program);
+    this._passWork.pass("showingNames", "keys").evaluated += known.size;
+    this._passWork.pass("validateShowingNames", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateShowingNames", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
           if (node.name !== "SelectorStateName") {
@@ -6061,6 +6126,8 @@ export class SparkdownCompiler {
   }
 
   populateStyleImages(program: SparkProgram) {
+    this._passWork.pass("populateStyleImages", "keys").evaluated +=
+      Object.keys(program.context?.["style"] ?? {}).length + this.sparkleKeys(program);
     const found = collectStyleImages(program.context?.["style"]);
     const sparkle = program.sparkle;
     const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
@@ -6078,10 +6145,13 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateStyleImages", uri);
     let holders: ImageHolderEntry[] | undefined;
+    const holderWork = this._passWork.pass("imageHolders", "keys");
+    this._passWork.pass("validateStyleImages", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateStyleImages", scriptUri, tree);
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
@@ -6092,7 +6162,10 @@ export class SparkdownCompiler {
           if (prop?.property !== "image") {
             return false;
           }
-          holders ??= imageHolders(program);
+          if (!holders) {
+            holders = imageHolders(program);
+            holderWork.evaluated += holders.length;
+          }
           const known = holders;
           for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
             ((program.diagnostics ??= {})[scriptUri] ??= []).push({
@@ -6113,10 +6186,12 @@ export class SparkdownCompiler {
   validateCueVariants(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateCueVariants", uri);
+    this._passWork.pass("validateCueVariants", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateCueVariants", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
           if (node.name !== "DialogueCharacterPosition") {
@@ -6151,10 +6226,12 @@ export class SparkdownCompiler {
   validateClearTargets(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateClearTargets", uri);
+    this._passWork.pass("validateClearTargets", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateClearTargets", scriptUri, tree);
       for (const directive of readSourceDirectives(tree, (from, to) => doc.read(from, to))) {
         const { control, target } = directive;
         if (directive.kind !== "layout" || control?.text !== LayoutVerb.clear) continue;
@@ -6184,10 +6261,12 @@ export class SparkdownCompiler {
     const typesOf = (name: string) =>
       name.startsWith("$") ? [] : kinds.filter((type) => Object.hasOwn(context[type] ?? {}, name));
     const checks: { uri: string; kind: string; parent: string; from: number; to: number }[] = [];
+    this._passWork.pass("validateDefineKinds", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateDefineKinds", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
           if (!DEFINE_NODES.has(node.name)) return undefined;
@@ -6244,10 +6323,13 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateStreamLayouts", uri);
     const known = layoutNames(program);
+    this._passWork.pass("layoutNames", "keys").evaluated += known.size;
+    this._passWork.pass("validateStreamLayouts", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = doc ? this.documents.tree(scriptUri) : undefined;
       if (!doc || !tree) continue;
+      this._passWork.walked("validateStreamLayouts", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
           if (node.name === "LuauDefine" && configDefineKind(node.node, (from, to) => doc.read(from, to)) !== "stream") {
@@ -6277,10 +6359,19 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateStreamLayouts", uri);
   }
 
+  protected sparkleKeys(program: SparkProgram): number {
+    let keys = 0;
+    for (const kind of ["layouts", "screens", "components"] as const) {
+      keys += Object.keys(program.sparkle?.[kind] ?? {}).length;
+    }
+    return keys;
+  }
+
   validateSpeakerNames(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateSpeakerNames", uri);
     const characters = program.context?.["character"] ?? {};
+    this._passWork.pass("validateSpeakerNames", "keys").evaluated += this.sparkleKeys(program);
     for (const unmatched of unmatchedSpeakers(program.sparkle, characters)) {
       const span = propSpan(unmatched.prop);
       if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
@@ -6307,6 +6398,7 @@ export class SparkdownCompiler {
     for (const { target } of targets) {
       if (target) kinds.add(target);
     }
+    this._passWork.pass("validateEntryTemplates", "keys").evaluated += this.sparkleKeys(program);
     for (const warning of entryTemplateWarnings(program.sparkle, kinds)) {
       const span = propSpan(warning.at);
       if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
@@ -6327,6 +6419,7 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateVariantLayouts", uri);
     const warnings: { uri: string; from: number; to: number; value: string }[] = [];
+    this._passWork.pass("validateVariantLayouts", "keys").evaluated += Object.keys(program.sparkle?.layouts ?? {}).length;
     for (const claim of variantLayoutClaims(program.sparkle).values()) {
       const listed = claim.layouts.map((name) => `\`${name}\``);
       for (const limit of claim.limits) {
@@ -6365,12 +6458,16 @@ export class SparkdownCompiler {
       if (!list) lints.set(scriptUri, (list = []));
       list.push(lint);
     };
+    const lintWork = this._passWork.pass("validateLints", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = this.documents.tree(scriptUri);
       if (!doc || !tree) continue;
       let script = this._lintsByTree.get(tree);
-      if (!script) {
+      if (script) {
+        lintWork.reused += topLevelNodeCount(tree);
+      } else {
+        evaluatedIn(lintWork, scriptUri, topLevelNodeCount(tree));
         script = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(scriptUri) });
         this._lintsByTree.set(tree, script);
       }
@@ -6378,6 +6475,7 @@ export class SparkdownCompiler {
       for (const lint of script.lints) report(scriptUri, lint);
     }
     const names = indexProgramNames(scripts);
+    this._passWork.pass("validateLints:names", "keys").evaluated += scripts.reduce((sum, script) => sum + script.names.declarations.length + script.names.references.length, 0);
     if (!(BUILTINS_PRELUDE_URI in program.scripts)) {
       const builtins = lintBuiltinNames();
       for (const { uri: scriptUri, lint } of lintBuiltinGlobalWrites(names)) report(scriptUri, lint);
@@ -6417,11 +6515,13 @@ export class SparkdownCompiler {
   }
 
   validateStores(program: SparkProgram) {
+    this._passWork.pass("validateStores", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       if (scriptUri === BUILTINS_PRELUDE_URI || isLuauDocument(scriptUri)) continue;
       const doc = this.documents.get(scriptUri);
       const tree = this.documents.tree(scriptUri);
       if (!doc || !tree) continue;
+      this._passWork.walked("validateStores", scriptUri, tree);
       const declarations = storeSyntaxErrors(tree, doc.read(0, doc.length));
       if (declarations.length === 0) continue;
       const diagnostics = ((program.diagnostics ??= {})[scriptUri] ??= []);
@@ -6528,11 +6628,15 @@ export class SparkdownCompiler {
       }
     }
 
-    this._typechecker.beginCompile(this.typecheckGlobalNames(program));
+    const globalNames = this.typecheckGlobalNames(program);
+    this._passWork.pass("typecheckGlobalNames", "keys").evaluated += globalNames.length;
+    this._typechecker.beginCompile(globalNames);
+    this._passWork.pass("validateTypes", "top-level nodes");
     for (const scriptUri of userScripts) {
       const doc = this.documents.get(scriptUri);
       const tree = this.documents.tree(scriptUri);
       if (!doc || !tree) continue;
+      this._passWork.walked("validateTypes", scriptUri, tree);
       const read = (from: number, to: number) => doc.read(from, to);
       let mode = projectMode;
       const setting = frontMatterTypecheckSetting(tree, read);
@@ -6610,6 +6714,11 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateReferences", uri);
     const declaredParentTypes = new Set<string>();
+    const declarationWork = this._passWork.pass("validateReferences:declaredParentTypes", "marks");
+    const referenceWork = this._passWork.pass("validateReferences", "statements");
+    const distances = this._passWork.pass("closeMatch", "distance computations");
+    const layerWork = this._passWork.pass("collectLayerNames", "keys");
+    const picturedWork = this._passWork.pass("picturedCharacters", "keys");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = this.documents.tree(scriptUri);
@@ -6617,6 +6726,7 @@ export class SparkdownCompiler {
       const declarations = this.documents
         .annotations(scriptUri).declarations.iter();
       while (declarations.value) {
+        evaluatedIn(declarationWork, scriptUri);
         if (declarations.value.type === "define") {
           let header = tree.resolveInner(declarations.from, 1).parent;
           while (header && header.name !== "LuauDefineNameAndInheritance") {
@@ -6657,7 +6767,10 @@ export class SparkdownCompiler {
       ) {
         return false;
       }
-      layerNames ??= collectLayerNames(program);
+      if (!layerNames) {
+        layerNames = collectLayerNames(program);
+        layerWork.evaluated += layerNames.size;
+      }
       return Boolean(name) && layerNames.has(name!);
     };
     let pictured: Set<string> | undefined;
@@ -6666,7 +6779,12 @@ export class SparkdownCompiler {
       for (const type of PICTURE_OWNER_TYPES) {
         readType(reads, type);
       }
-      pictured ??= picturedCharacters(program.context);
+      if (!pictured) {
+        pictured = picturedCharacters(program.context);
+        for (const type of PICTURE_OWNER_TYPES) {
+          picturedWork.evaluated += Object.keys(program.context?.[type] ?? {}).length;
+        }
+      }
       return pictured.has(name);
     };
     const possibleStringIdentifiersFor = (
@@ -6686,7 +6804,7 @@ export class SparkdownCompiler {
     };
     const resolvedSelectors = new Map<string, any>();
     const candidatesByTypes = new Map<string, Set<string>>();
-    const closeMatchesByTypes = new Map<string, Map<string, CloseMatchData | undefined>>();
+    const closeMatchesByTypes = new Map<string, Map<string, { found: CloseMatchData | undefined; measured: number }>>();
     const resolveSelectorMemo = (
       selector: SparkSelector,
       expectedSelectorTypes: string[],
@@ -6793,8 +6911,10 @@ export class SparkdownCompiler {
           byName = new Map();
           closeMatchesByTypes.set(key, byName);
         }
-        if (byName.has(name)) {
-          return byName.get(name);
+        const kept = byName.get(name);
+        if (kept) {
+          distances.reused += kept.measured;
+          return kept.found;
         }
         let names = candidatesByTypes.get(key);
         if (!names) {
@@ -6808,8 +6928,10 @@ export class SparkdownCompiler {
           }
           candidatesByTypes.set(key, names);
         }
-        const found = closeMatchData(name, names);
-        byName.set(name, found);
+        let measured = 0;
+        const found = closeMatchData(name, names, () => (measured += 1));
+        distances.evaluated += measured;
+        byName.set(name, { found, measured });
         return found;
       };
       const missingAmong = (
@@ -7183,6 +7305,7 @@ export class SparkdownCompiler {
         offset: number,
         outcomes: ReferenceOutcome[],
         reads: Reads,
+        loose = false,
       ) => {
         let count = 0;
         while (cur.value && cur.from < end) {
@@ -7193,9 +7316,11 @@ export class SparkdownCompiler {
           let own: { outcomes: ReferenceOutcome[] } & Reads;
           if (kept && kept.length === length) {
             stats.reused += 1;
+            if (loose) referenceWork.reused += 1;
             own = kept;
           } else {
             stats.validated += 1;
+            if (loose) evaluatedIn(referenceWork, uri);
             own = { outcomes: [] };
             check(annotation.type, cur.from, cur.to, cur.from, own.outcomes, own);
             cache?.keepReference(annotation, length, own.outcomes, own);
@@ -7223,11 +7348,12 @@ export class SparkdownCompiler {
         const from = chunks.from;
         const to = chunks.to;
         const loose: ReferenceOutcome[] = [];
-        validateUntil(from, 0, loose, {});
+        validateUntil(from, 0, loose, {}, true);
         emit(loose, 0);
         const kept = cache?.take(uri, block);
         if (kept && kept.length === to - from) {
           stats.chunksServed += 1;
+          referenceWork.reused += 1;
           emit(kept.outcomes, from);
           if (kept.references >= 16) {
             cur = annotations.references.iter(to);
@@ -7239,6 +7365,7 @@ export class SparkdownCompiler {
           continue;
         }
         stats.chunksValidated += 1;
+        evaluatedIn(referenceWork, uri);
         const reads: Reads = {};
         const outcomes: ReferenceOutcome[] = [];
         const references = validateUntil(to, from, outcomes, reads);
@@ -7252,7 +7379,7 @@ export class SparkdownCompiler {
         emit(outcomes, from);
       }
       const rest: ReferenceOutcome[] = [];
-      validateUntil(Number.POSITIVE_INFINITY, 0, rest, {});
+      validateUntil(Number.POSITIVE_INFINITY, 0, rest, {}, true);
       emit(rest, 0);
     }
     cache?.end();

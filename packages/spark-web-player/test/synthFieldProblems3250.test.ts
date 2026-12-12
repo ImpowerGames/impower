@@ -24,7 +24,7 @@ describe("the script's problems and the synth inspector agree on an invalid synt
   it.each([
     ["envelope = { points = { { time = 0.046, lelevel = 0.91 } } }", "envelope.points[1].level expects a finite number."],
     ['shape = "sinse"', "shape has an unsupported oscillator shape 'sinse'."],
-    ['arpeggio = { on = true, direction = "dwon", tones = {0, 12} }', "Arpeggio direction must be"],
+    ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "Arpeggio direction must be"],
   ])("%s", (field, expected) => {
     const { problems, inspector } = check(`define coin as synth with\n  ${field}\nend\n`);
     expect(inspector).toContain(expected);

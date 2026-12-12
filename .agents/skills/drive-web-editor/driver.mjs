@@ -4399,6 +4399,25 @@ switch (cmd) {
     });
     break;
   }
+  case "diagnostics": {
+    const { diagnostics } = await import("./diagnostics.mjs");
+    await diagnostics(rest, {
+      importPlaywright,
+      resolveChromiumExecutablePath,
+      chromiumChoiceLine,
+      withEditor,
+      openEditorPage,
+      reloadEditorPage,
+      waitForApp,
+      seedProject,
+      switchScreen,
+      scriptEditorPresent,
+      settleEditor,
+      log,
+      die,
+    });
+    break;
+  }
   case "timing": {
     const { timing } = await import("./timing.mjs");
     await timing(rest, {
@@ -4460,6 +4479,7 @@ switch (cmd) {
         "  redgreen [options]    prove a regression test fails on the base and passes on the fix",
         "  measure [options]     time key press to painted preview at one line, in a browser profile of its own",
         "  timing input|metronome [options]  time input and audio against the running game, in a browser profile of its own",
+        "  diagnostics [options] time a typed edit to the language server's diagnostics for that file, in a browser profile of its own",
         "  pacing [options]      play the pacing fixture's lines and report stalls, dropped frames and graphics work for each, in a browser profile of its own",
         "  audit --out <dir> [--doc <file>] [options]  measure contrast, targets, keyboard, motion, forced colors and copy on every route",
         "",
@@ -4518,6 +4538,7 @@ switch (cmd) {
         "",
         "measure: see references/performance.md; `measure --help` lists its options.",
         "timing: see references/performance.md; `timing --help` lists its options.",
+        "diagnostics: see references/performance.md; `diagnostics --help` lists its options.",
         "pacing: see references/pacing.md; `pacing --help` lists its options.",
         "audit: see references/audit.md; `audit` without --out lists its options.",
       ].join("\n"),

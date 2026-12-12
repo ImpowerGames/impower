@@ -4,8 +4,10 @@ import { type Random } from "../../../core/types/Random";
 import { chanceOf, pow } from "../../../core/utils/randomSpec";
 import { A } from "../constants/A";
 import {
+  levelSteps,
   MAJOR_ARPEGGIOS_DOWN,
   MAJOR_ARPEGGIOS_UP,
+  toneSteps,
 } from "../constants/ARPEGGIOS";
 
 export const random_synth: Create<Random<Synth>> = () => ({
@@ -51,7 +53,7 @@ export const random_synth: Create<Random<Synth>> = () => ({
     on: chanceOf(true, 0.2),
     rate: [0, 18],
     direction: ["up", "down", "up-down", "down-up"],
-    tones: MAJOR_ARPEGGIOS_UP,
+    steps: MAJOR_ARPEGGIOS_UP,
   },
   tremolo: {
     on: chanceOf(true, 0.3),
@@ -107,15 +109,15 @@ export const random_synth_coin: Create<Random<Synth>> = () => ({
     on: [true],
     rate: [10, 16],
     max_notes: [2],
-    tones: [
-      [0, 5],
-      [0, 6],
-      [0, 7],
-      [0, 8],
-      [0, 9],
-      [0, 10],
-      [0, 11],
-      [0, 12],
+    steps: [
+      toneSteps(0, 5),
+      toneSteps(0, 6),
+      toneSteps(0, 7),
+      toneSteps(0, 8),
+      toneSteps(0, 9),
+      toneSteps(0, 10),
+      toneSteps(0, 11),
+      toneSteps(0, 12),
     ],
   },
 });
@@ -164,7 +166,7 @@ export const random_synth_powerup: Create<Random<Synth>> = () => ({
     on: chanceOf(true, 0.6),
     rate: [8, 14],
     direction: ["up"],
-    tones: MAJOR_ARPEGGIOS_UP,
+    steps: MAJOR_ARPEGGIOS_UP,
   },
   fm: {
     on: chanceOf(true, 0.2),
@@ -196,7 +198,7 @@ export const random_synth_lose: Create<Random<Synth>> = () => ({
     on: chanceOf(true, 0.6),
     rate: [8, 14],
     direction: ["down"],
-    tones: MAJOR_ARPEGGIOS_DOWN,
+    steps: MAJOR_ARPEGGIOS_DOWN,
   },
   fm: {
     on: chanceOf(true, 0.2),
@@ -290,14 +292,14 @@ export const random_synth_blip: Create<Random<Synth>> = () => ({
   arpeggio: {
     on: [true],
     rate: [54],
-    tones: [
-      [0, 3, 0],
-      [0, 9, 3],
-      [0, 8, 4],
-      [0, 10, 6],
-      [0, 14, 10],
-      [0, 20, 16],
-      [0, 24, 20],
+    steps: [
+      toneSteps(0, 3, 0),
+      toneSteps(0, 9, 3),
+      toneSteps(0, 8, 4),
+      toneSteps(0, 10, 6),
+      toneSteps(0, 14, 10),
+      toneSteps(0, 20, 16),
+      toneSteps(0, 24, 20),
     ],
   },
 });
@@ -386,8 +388,7 @@ export const random_synth_snap: Create<Random<Synth>> = () => ({
   arpeggio: {
     on: [true],
     rate: [200],
-    tones: [[0]],
-    levels: [[0, 0.1, 1]],
+    steps: [levelSteps(0, 0.1, 1)],
   },
 });
 
@@ -418,8 +419,7 @@ export const random_synth_clack: Create<Random<Synth>> = () => ({
     on: [true],
     rate: [100],
     max_notes: [7],
-    tones: [[0]],
-    levels: [[0.2, 1, 0.1, 0.05, 0.01, 1, 0]],
+    steps: [levelSteps(0.2, 1, 0.1, 0.05, 0.01, 1, 0)],
   },
 });
 
