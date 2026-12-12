@@ -375,6 +375,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     };
   }) {
     const uri = params.textDocument.uri;
+    this._deletedEntries?.delete(uri);
     const previous = this._documents.get(uri);
     const kept: ScriptText | undefined =
       previous !== undefined && previous.getText() === params.textDocument.text.replace(/\r\n|\r/g, "\n")
@@ -1109,6 +1110,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected _entryPrograms = new Map<string, SparkProgram>();
 
+  protected _deletedEntries?: Set<string>;
+
   protected compiledProgram(uri: string): SparkProgram | undefined {
     return this._entryPrograms.get(uri);
   }
@@ -1258,11 +1261,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     program: any;
     sources?: Record<string, number>;
   }): void {
+    const owner = params.program.uri ?? params.textDocument?.uri;
+    if (owner && this._deletedEntries?.has(owner)) {
+      return;
+    }
     if (params.sources) {
       this.programSources.set(params.program, params.sources);
     }
     this.attachLazyImageData(params.program);
-    const owner = params.program.uri ?? params.textDocument?.uri;
     if (owner) {
       this._entryPrograms.set(owner, params.program);
     }
@@ -1320,6 +1326,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     languageId?: string | null;
   }) {
     this._fileChanges += 1;
+    this._deletedEntries?.delete(file.uri);
     if (
       file &&
       file.type === "script" &&
@@ -1387,6 +1394,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._fileChanges += 1;
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
     this._entryPrograms.delete(file.uri);
+    (this._deletedEntries ??= new Set()).add(file.uri);
     this._morphBakeBatches?.get(file.uri)?.abort();
     this._morphBakeBatches?.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
