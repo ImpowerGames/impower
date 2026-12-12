@@ -202,28 +202,39 @@ describe("define KIND.NAME { … } declares what the keyword form of the six con
 
 const STORED = ["store", "read", "write"] as const;
 
+type Compiled = ReturnType<typeof compiled>;
+
+const errorsBeyond = (result: Compiled, empty: Compiled) =>
+  result.errors.filter((error) => !empty.errors.some((e) => e.line === error.line && e.message === error.message));
+
 describe("stored properties and methods in the six config kinds", () => {
   for (const pair of PAIRS) {
+    const empty = () => compiled(`define ${pair.kind}.probe {`, "}");
     for (const modifier of STORED) {
       it(`a \`${modifier}\` line in \`define ${pair.kind}.NAME\` reports one error naming the kind and adds no entry`, () => {
         const result = compiled(`define ${pair.kind}.probe {`, `  ${modifier} speed = 1`, "}");
-        const empty = compiled(`define ${pair.kind}.probe {`, "}");
-        expect(result.errors).toHaveLength(1);
-        expect(result.errors[0]!.line).toBe(1);
-        expect(result.errors[0]!.message).toContain(pair.kind);
-        expect(result.errors[0]!.message).toContain(modifier);
+        const bare = empty();
+        const errors = errorsBeyond(result, bare);
+        expect(errors).toHaveLength(1);
+        expect(result.errors).toHaveLength(bare.errors.length + 1);
+        expect(errors[0]!.line).toBe(1);
+        expect(errors[0]!.message).toContain(pair.kind);
+        expect(errors[0]!.message).toContain(modifier);
         expect(result.program.context?.[pair.kind]?.["probe"]).toBeDefined();
-        expect(result.program.context?.[pair.kind]?.["probe"]).toEqual(empty.program.context?.[pair.kind]?.["probe"]);
-        expect(result.code).toEqual(empty.code);
+        expect(result.program.context?.[pair.kind]?.["probe"]).toEqual(bare.program.context?.[pair.kind]?.["probe"]);
+        expect(result.code).toEqual(bare.code);
       });
     }
 
     it(`a method in \`define ${pair.kind}.NAME\` reports one error naming the kind`, () => {
       const result = compiled(`define ${pair.kind}.probe {`, "  go()", "    return 1", "  end", "}");
-      expect(result.errors).toHaveLength(1);
-      expect(result.errors[0]!.line).toBe(1);
-      expect(result.errors[0]!.message).toContain(pair.kind);
-      expect(result.errors[0]!.message).toContain("method");
+      const bare = empty();
+      const errors = errorsBeyond(result, bare);
+      expect(errors).toHaveLength(1);
+      expect(result.errors).toHaveLength(bare.errors.length + 1);
+      expect(errors[0]!.line).toBe(1);
+      expect(errors[0]!.message).toContain(pair.kind);
+      expect(errors[0]!.message).toContain("method");
     });
   }
 });

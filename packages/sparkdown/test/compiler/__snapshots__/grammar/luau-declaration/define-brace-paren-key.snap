@@ -53,7 +53,7 @@ sparkdown [0..97]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [24..30]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [24..30]
  │   │       │   │   │       │   │       │           ├─ SelectorOperator [24..25]: ">"
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [25..26]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [25..26]: " "
  │   │       │   │   │       │   │       │           └─ BuiltinComponentName [26..30]: "text"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [30..31]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [30..31]: ")"

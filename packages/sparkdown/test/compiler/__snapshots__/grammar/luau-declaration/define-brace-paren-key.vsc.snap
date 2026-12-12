@@ -15,7 +15,7 @@ text.source.sparkdown [0..97]
  │       ├─ string.unquoted.paren-key.luau [23..31]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [23..24]: "("
  │       │   ├─ keyword.other.selector.operator.sd [24..25]: ">"
- │       │   ├─ punctuation.whitespace.required.sd [25..26]: " "
+ │       │   ├─ markup.raw.whitespace.separator.sd [25..26]: " "
  │       │   ├─ keyword.other.component.builtin.name.sd [26..30]: "text"
  │       │   └─ punctuation.definition.template-expression.end.sd [30..31]: ")"
  │       ├─ punctuation.whitespace.optional.sd [31..32]: " "

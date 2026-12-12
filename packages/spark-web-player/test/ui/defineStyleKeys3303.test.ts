@@ -18,7 +18,9 @@ const KEYS = [
 const compiledStyle = (text: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }] as never,
+    files: [
+      { uri: MAIN, name: "main", type: "script", ext: "sd", text: `${text}\nscene start\n  Hi.\nend\n`, languageId: "sparkdown", version: 1 },
+    ] as never,
   });
   const program = compiler.compile({ textDocument: { uri: MAIN } }).program!;
   const errors = Object.values(program.diagnostics ?? {})

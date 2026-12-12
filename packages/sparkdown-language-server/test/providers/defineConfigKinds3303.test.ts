@@ -3,7 +3,10 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/Spark
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { describe, expect, it } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
-import { accept, completeAt } from "./braceCompletionHarness";
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
+import { accept } from "./braceCompletionHarness";
+import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -19,9 +22,12 @@ layout main {
 }
 `;
 
+const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } } as any;
+
 const compile = (text: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
+    ...config,
     files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }] as never,
   });
   return compiler.compile({ textDocument: { uri: MAIN } }).program!;
@@ -29,10 +35,12 @@ const compile = (text: string) => {
 
 const program = compile(PROJECT);
 
-const labels = (source: string) => completeAt(source, program).map((item) => String(item.label));
+const completeAt = (source: string) => complete(source.replace("|", "@0"), { program, config }).items;
+
+const labels = (source: string) => completeAt(source).map((item) => String(item.label));
 
 const itemAt = (source: string, label: string) => {
-  const items = completeAt(source, program);
+  const items = completeAt(source);
   const item = items.find((i) => String(i.label) === label);
   expect(item, `${label} in ${items.map((i) => i.label).join(", ")}`).toBeDefined();
   return item!;
@@ -106,8 +114,8 @@ describe("selector parts complete inside a parenthesised key (I-3303)", () => {
   });
 
   it("a state chosen inside `(` is inserted without a block, since the key's `{` follows its `)`", () => {
-    const source = "define style.card {\n  (@ent|\n}\n";
-    const item = completeAt(source, program).find((i) => String(i.label).startsWith("@enter"));
+    const source = "define style.card {\n  (@sh|\n}\n";
+    const item = completeAt(source).find((i) => String(i.label) === "@show");
     expect(item).toBeDefined();
     const { text } = accept(source, item!);
     expect(text).toBe(`define style.card {\n  (${String(item!.label)}\n}\n`);

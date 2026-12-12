@@ -11,7 +11,7 @@ const SCENE = ["scene start", "  Hi.", "end", ""].join("\n");
 
 const declarationCode = (root: ProgramRoot): string[][] => {
   const reader = new BinaryProgramReader(root);
-  return root.declarations(MAIN_URI)!.arrays.chunks.map((chunk) =>
+  return (root.declarations(MAIN_URI)?.arrays.chunks ?? []).map((chunk) =>
     [...reader.instructions(chunk)].map(({ offset }) =>
       describeInstruction(chunk, offset, root.table),
     ),

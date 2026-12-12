@@ -12120,9 +12120,6 @@
               "include": "#LuauStructBlockKeyString"
             },
             {
-              "include": "#RequiredWhitespace"
-            },
-            {
               "include": "#LuauEventAttribute"
             },
             {

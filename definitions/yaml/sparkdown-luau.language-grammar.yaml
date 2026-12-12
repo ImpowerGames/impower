@@ -1448,7 +1448,6 @@ repository:
         patterns:
           - { include: "#LuauStructBlockKeyBracket" }
           - { include: "#LuauStructBlockKeyString" }
-          - { include: "#RequiredWhitespace" }
           - { include: "#LuauEventAttribute" }
           - { include: "#LuauKeyframeSelector" }
           - { include: "#LuauSparkleElementClass" }

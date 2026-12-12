@@ -244,7 +244,7 @@ sparkdown [0..310]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [125..131]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [125..131]
  │   │       │   │   │       │   │       │           ├─ SelectorOperator [125..126]: ">"
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [126..127]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [126..127]: " "
  │   │       │   │   │       │   │       │           └─ BuiltinComponentName [127..131]: "text"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [131..132]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [131..132]: ")"
@@ -332,7 +332,7 @@ sparkdown [0..310]
  │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [159..160]: "@"
  │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [160..167]
  │   │       │   │   │       │   │       │           │           └─ SelectorStateName [160..167]: "hovered"
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [167..168]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [167..168]: " "
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [168..175]
  │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [168..175]
  │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [168..169]
@@ -340,14 +340,14 @@ sparkdown [0..310]
  │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [169..175]
  │   │       │   │   │       │   │       │           │           └─ SelectorStateName [169..175]: "before"
  │   │       │   │   │       │   │       │           ├─ LuauStructBlockKeyChar [175..176]: ","
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [176..177]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [176..177]: " "
  │   │       │   │   │       │   │       │           ├─ SelectorAttribute [177..185]
  │   │       │   │   │       │   │       │           │   └─ UnassignedSelectorAttribute [177..185]
  │   │       │   │   │       │   │       │           │       ├─ UnassignedSelectorAttribute_c1 [177..178]
  │   │       │   │   │       │   │       │           │       │   └─ SelectorStateOperator [177..178]: "@"
  │   │       │   │   │       │   │       │           │       └─ UnassignedSelectorAttribute_c2 [178..185]
  │   │       │   │   │       │   │       │           │           └─ SelectorStateName [178..185]: "focused"
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [185..186]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [185..186]: " "
  │   │       │   │   │       │   │       │           └─ SelectorAttribute [186..193]
  │   │       │   │   │       │   │       │               └─ UnassignedSelectorAttribute [186..193]
  │   │       │   │   │       │   │       │                   ├─ UnassignedSelectorAttribute_c1 [186..187]
@@ -527,10 +527,10 @@ sparkdown [0..310]
  │   │       │   │   │       │   │       │   └─ LuauDefineParenKeyText [254..283]
  │   │       │   │   │       │   │       │       └─ LuauDefineParenKeyText_c1 [254..283]
  │   │       │   │   │       │   │       │           ├─ SelectorOperator [254..255]: "&"
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [255..256]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [255..256]: " "
  │   │       │   │   │       │   │       │           ├─ SelectorOperator [256..257]: ">"
  │   │       │   │   │       │   │       │           ├─ SelectorOperator [257..258]: ">"
- │   │       │   │   │       │   │       │           ├─ RequiredWhitespace [258..259]: " "
+ │   │       │   │   │       │   │       │           ├─ Separator [258..259]: " "
  │   │       │   │   │       │   │       │           ├─ SelectorPseudoClass [259..265]
  │   │       │   │   │       │   │       │           │   ├─ SelectorPseudoClass_c1 [259..260]
  │   │       │   │   │       │   │       │           │   │   └─ SelectorPseudoClassOperator [259..260]: ":"
