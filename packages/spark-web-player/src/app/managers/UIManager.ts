@@ -174,7 +174,7 @@ interface PendingBeat {
   leaving?: boolean;
 }
 
-type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat };
+type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap };
 
 type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
 
@@ -186,6 +186,7 @@ interface DirectOp {
 type Waiting = BeatParams & { direct?: DirectOp };
 
 interface StagedSwap {
+  owner: UIManager;
   params: BeatParams;
   ops: Set<IMessage>;
   roots: Map<HTMLElement, Map<string, [string, string]>>;
@@ -194,6 +195,10 @@ interface StagedSwap {
 
 const STAGED_STYLE: Record<string, string> = {
   position: "absolute",
+  top: "0",
+  left: "0",
+  right: "auto",
+  bottom: "auto",
   visibility: "hidden",
   "pointer-events": "none",
   "max-height": "0",
@@ -643,11 +648,20 @@ export default class UIManager extends Manager {
 
   protected _leaveCut = false;
 
-  protected _staged?: StagedSwap;
+  protected get stagedSwap(): StagedSwap | undefined {
+    return (this.app.overlay as OverlayWithBeat | undefined)?.__sdStaged;
+  }
+
+  protected set stagedSwap(staged: StagedSwap | undefined) {
+    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    if (overlay) {
+      overlay.__sdStaged = staged;
+    }
+  }
 
   protected _fresh?: { made: Set<Element>; initial: Set<Element> };
 
-  protected _swapWait?: { beat: Waiting; timer: ReturnType<typeof setTimeout>; expired: boolean };
+  protected _swapWait?: { beat: Waiting; timer: ReturnType<typeof setTimeout> | undefined; expired: boolean };
 
   protected _beatMarks = new BeatMarks();
 
@@ -966,6 +980,9 @@ export default class UIManager extends Manager {
       if (id === undefined || !holder.isConnected) {
         continue;
       }
+      if (!asked && this.withinStaged(holder)) {
+        continue;
+      }
       if (asked?.has(id)) {
         values[id] = this.sampleStyleImage(holder, askedSampled).picture;
         continue;
@@ -1084,7 +1101,6 @@ export default class UIManager extends Manager {
         }
       }
     }
-    this.liftVeil();
     this.dropStaged();
     for (const waiting of this._waitingBeats.splice(0)) {
       if (waiting.direct) {
@@ -1093,6 +1109,7 @@ export default class UIManager extends Manager {
         this._beatMarks.dropped(waiting);
       }
     }
+    this.liftVeil();
     this._beatMarks.clear();
     this.discardAllPrepared();
     MeasureFrame.release(overlay);
@@ -1430,7 +1447,7 @@ export default class UIManager extends Manager {
           }
           this.endSwapWait();
           if (follower?.swap && !follower.direct) {
-            this.stageSwap(follower);
+            this.stageSwap(follower, next);
           }
         }
         this.processBeat(next);
@@ -1446,15 +1463,19 @@ export default class UIManager extends Manager {
       return !waiting.expired;
     }
     this.endSwapWait();
+    const seconds = this.drawSeconds();
     const wait: NonNullable<UIManager["_swapWait"]> = {
       beat,
       expired: false,
-      timer: setTimeout(() => {
-        if (this._swapWait === wait) {
-          wait.expired = true;
-          this.drainWaiting();
-        }
-      }, this.drawSeconds() * 1000),
+      timer:
+        seconds > 0
+          ? setTimeout(() => {
+              if (this._swapWait === wait) {
+                wait.expired = true;
+                this.drainWaiting();
+              }
+            }, seconds * 1000)
+          : undefined,
     };
     this._swapWait = wait;
     return true;
@@ -1466,11 +1487,21 @@ export default class UIManager extends Manager {
   }
 
   protected staged(el: Element): boolean {
-    return this._staged?.roots.has(el as HTMLElement) === true;
+    return this.stagedSwap?.roots.has(el as HTMLElement) === true;
   }
 
-  protected stageSwap(params: BeatParams): void {
-    if (this._staged || params.sweep || !this.app.overlay) {
+  protected withinStaged(el: Element): boolean {
+    const roots = this.stagedSwap?.roots;
+    for (let node: Element | null = el; node && roots; node = node.parentElement) {
+      if (roots.has(node as HTMLElement)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected stageSwap(params: BeatParams, preceding: BeatParams): void {
+    if (this.stagedSwap || params.sweep || preceding.sweep || !this.app.overlay || this.reshapes(beatOps(preceding))) {
       return;
     }
     const ops = beatOps(params);
@@ -1480,9 +1511,9 @@ export default class UIManager extends Manager {
     }
     const stagedOps = ops.filter((op) => split.staged.has(op));
     const plan = this.planBeat(stagedOps);
-    const staged: StagedSwap = { params, ops: split.staged, roots: new Map(), hidden: new Map() };
+    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Map(), hidden: new Map() };
     const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
-    this._staged = staged;
+    this.stagedSwap = staged;
     this._fresh = fresh;
     this._applying += 1;
     try {
@@ -1514,9 +1545,24 @@ export default class UIManager extends Manager {
   protected changePresence(element: HTMLElement, presence: string | null): (() => void) | undefined {
     if (presence === "initial" && this._fresh?.made.has(element)) {
       this._fresh.initial.add(element);
+      this._presence.enterInitial(element);
       return undefined;
     }
     return this._presence.change(element, presence);
+  }
+
+  protected reshapes(ops: IMessage[]): boolean {
+    return ops.some((op) => {
+      const msg = op as RequestMessage;
+      return (
+        CreateElementMessage.type.isRequest(msg) ||
+        DestroyElementMessage.type.isRequest(msg) ||
+        MoveElementMessage.type.isRequest(msg) ||
+        (UpdateElementMessage.type.isRequest(msg) && msg.params.content != undefined) ||
+        BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
+        SweepReconcileMessage.type.isNotification(op as NotificationMessage)
+      );
+    });
   }
 
   protected splitSwap(ops: IMessage[]): { staged: Set<IMessage>; roots: Map<IMessage, Set<Element>> } | undefined {
@@ -1546,6 +1592,9 @@ export default class UIManager extends Manager {
         }
       }
       if (CreateElementMessage.type.isRequest(msg)) {
+        if (String(p.type).toLowerCase() === "style") {
+          return undefined;
+        }
         const existing = p.element ? peek(p.element) : undefined;
         if (!p.element) {
           const parent = peek(p.parent);
@@ -1672,21 +1721,24 @@ export default class UIManager extends Manager {
   }
 
   protected revealStaged(params: BeatParams): void {
-    const staged = this._staged;
+    const staged = this.stagedSwap;
     if (!staged || staged.params !== params) {
       return;
     }
-    this._staged = undefined;
+    this.stagedSwap = undefined;
     for (const [el, saved] of staged.roots) {
       restoreStyle(el, saved);
     }
   }
 
   protected dropStaged(): void {
-    const staged = this._staged;
-    this._staged = undefined;
     this.endSwapWait();
-    for (const el of staged?.roots.keys() ?? []) {
+    const staged = this.stagedSwap;
+    if (staged?.owner !== this) {
+      return;
+    }
+    this.stagedSwap = undefined;
+    for (const el of staged.roots.keys()) {
       const id = (el as any).__sdId;
       if (typeof id === "string") {
         this.removeElementById(id);
@@ -1700,8 +1752,8 @@ export default class UIManager extends Manager {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const ops = beatOps(params);
     const plan = this.planBeat(ops);
-    if (this._staged?.params === params) {
-      for (const op of this._staged.ops) {
+    if (this.stagedSwap?.params === params) {
+      for (const op of this.stagedSwap.ops) {
         plan.set(op, "skip");
       }
     }
@@ -1980,8 +2032,8 @@ export default class UIManager extends Manager {
     rehearsal._placeCursor = new Map(
       [...this._placeCursor].flatMap(([parent, last]): [Element, Element][] => (twin(parent) && twin(last) ? [[twin(parent)!, twin(last)!]] : [])),
     );
-    if (this._staged?.params === params) {
-      for (const [el, saved] of this._staged.roots) {
+    if (this.stagedSwap?.params === params) {
+      for (const [el, saved] of this.stagedSwap.roots) {
         const staged = twin(el);
         if (staged) {
           restoreStyle(staged as HTMLElement, saved);
@@ -2243,30 +2295,13 @@ export default class UIManager extends Manager {
     if (force) {
       this._unfired?.fire();
     }
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    const pending = overlay?.__sdBeat;
-    if (overlay && pending) {
-      overlay.__sdBeat = undefined;
-      clearTimeout(pending.timer);
-      clearTimeout(pending.drawTimer);
-      for (const layer of pending.drawing ?? []) {
-        if (!layer.drawn) {
-          layer.overdue();
-        }
-      }
-      pending.drawing = undefined;
-      if (pending.leaving) {
-        pending.leaving = false;
-        this._leaveCheck = undefined;
-      }
-      this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
-      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
-    }
+    this.applyPendingBeat(force);
     if (!force || this._applying > 0) {
       this.drainWaiting();
       return;
     }
     this._veil?.overdue();
+    this.applyPendingBeat(true);
     this.endSwapWait();
     for (let next = this._waitingBeats.shift(); next; next = this._waitingBeats.shift()) {
       if (next.direct) {
@@ -2275,6 +2310,29 @@ export default class UIManager extends Manager {
         this.processBeat(next, true);
       }
     }
+  }
+
+  protected applyPendingBeat(force: boolean) {
+    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    const pending = overlay?.__sdBeat;
+    if (!overlay || !pending) {
+      return;
+    }
+    overlay.__sdBeat = undefined;
+    clearTimeout(pending.timer);
+    clearTimeout(pending.drawTimer);
+    for (const layer of pending.drawing ?? []) {
+      if (!layer.drawn) {
+        layer.overdue();
+      }
+    }
+    pending.drawing = undefined;
+    if (pending.leaving) {
+      pending.leaving = false;
+      this._leaveCheck = undefined;
+    }
+    this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
+    this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
   }
 
   protected applyShowing(params: ShowingParams) {
@@ -2471,7 +2529,7 @@ export default class UIManager extends Manager {
       }
       add(el);
     }
-    for (const el of this._staged?.params === params ? this._staged.roots.keys() : []) {
+    for (const el of this.stagedSwap?.params === params ? this.stagedSwap.roots.keys() : []) {
       const parent = el.parentElement;
       let next = el.nextElementSibling;
       while (next && this.staged(next)) {
@@ -2507,7 +2565,11 @@ export default class UIManager extends Manager {
   ) {
     this._unfired?.fire();
     const overlay = this.app.overlay;
-    const before = veil && overlay ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*"))) : undefined;
+    const staged = this.stagedSwap?.params === params;
+    const before =
+      veil && overlay
+        ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*")).filter((el) => !staged || !this.withinStaged(el)))
+        : undefined;
     const gated = !before && this.gatesBeat();
     if (gated) {
       this._hold.gate();

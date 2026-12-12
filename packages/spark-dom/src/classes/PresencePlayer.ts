@@ -195,6 +195,11 @@ export default class PresencePlayer {
     }
   }
 
+  enterInitial(element: Element): void {
+    this._before.set(element, new Map());
+    this.end(element);
+  }
+
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {

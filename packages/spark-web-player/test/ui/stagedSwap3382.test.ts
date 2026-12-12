@@ -170,3 +170,52 @@ test("a click during the leave reveals the staged page at once, before the @hide
   expect(bubbles(h)).toEqual(["reply", "three"]);
   expect(staged.every((el) => el.isConnected && visible(h, el))).toBe(true);
 });
+
+test("an animation a written bubble's @initial starts carries through its arrival when the page is revealed", async () => {
+  const { h, leaving, finishHides } = await atSend();
+  const win = h.overlay.ownerDocument.defaultView as any;
+  const pops = new Map<Element, FakeTransition>();
+  const carried: Element[] = [];
+  const base = win.Element.prototype.getAnimations;
+  win.Element.prototype.getAnimations = function (this: Element, options?: unknown) {
+    const list = base.call(this, options);
+    if (this.getAttribute(PRESENCE) !== "initial" || !this.classList.contains("bubble")) {
+      return list;
+    }
+    if (!pops.has(this)) {
+      const pop = new FakeTransition(this, "opacity", 2000) as any;
+      delete pop.transitionProperty;
+      pop.animationName = "pop";
+      pop.currentTime = 50;
+      pop.effect.getKeyframes = () => [
+        { offset: 0, computedOffset: 0, opacity: "0" },
+        { offset: 1, computedOffset: 1, opacity: "1" },
+      ];
+      pop.effect.getTiming = () => ({ duration: 2000, fill: "none" });
+      pops.set(this, pop);
+    }
+    return [...list, pops.get(this)!];
+  };
+  const armed = new win.MutationObserver((records: MutationRecord[]) => {
+    for (const record of records) {
+      const el = record.target as HTMLElement;
+      if (el.getAttribute(PRESENCE) === "initial" && !(el as any).animate) {
+        (el as any).animate = () => {
+          carried.push(el);
+          return new FakeTransition(el, "opacity", 2000);
+        };
+      }
+    }
+  });
+  armed.observe(h.overlay, { subtree: true, attributes: true, attributeFilter: [PRESENCE] });
+  h.game.clickedToContinue();
+  await tick(h);
+  const staged = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).filter((el) => !leaving.includes(el));
+  const reply = staged.find((el) => el.textContent === "reply");
+  expect(reply?.getAttribute(PRESENCE)).toBe("initial");
+  finishHides();
+  await tick(h);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(carried).toContain(reply);
+  expect(carried.every((el) => staged.includes(el as HTMLElement))).toBe(true);
+});
