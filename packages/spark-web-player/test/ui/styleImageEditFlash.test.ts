@@ -140,3 +140,86 @@ test("an edit clears a box picture the style no longer draws", async () => {
   await tick();
   expect(box(h).querySelectorAll(".image > .instance img.object").length).toBe(0);
 });
+
+const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<circle cx="50" cy="50" r="40" fill="#0066cc"/>
+</svg>`;
+
+const JUMPS = `define hero as character with
+  name = "HERO"
+end
+
+layout card {
+  box {
+    image
+  }
+}
+
+style box {
+  position = absolute
+  top = 0
+  left = 0
+  width = 240px
+  height = 240px
+  image = ui_box
+}
+
+scene start
+  [[open card]]
+
+  HERO:
+    Line one with the style picture.
+
+  [[show box portrait]]
+
+  HERO:
+    Line two with the portrait.
+
+  HERO:
+    Line three still with the portrait.
+end
+`;
+
+const lineOf = (needle: string) => JUMPS.split("\n").findIndex((l) => l.includes(needle));
+
+const pictures = (h: DOMHarness): string[] => {
+  const el = box(h);
+  if (!el || el.style.display === "none") {
+    return [];
+  }
+  return [...el.querySelectorAll(".image > .instance")]
+    .filter((instance) => instance.querySelector("img.object") != null)
+    .map((instance) => instance.getAttribute("image") ?? "");
+};
+
+for (const [from, to, expected] of [
+  ["Line one", "Line three", "portrait"],
+  ["Line three", "Line one", "ui_box"],
+] as const) {
+  test(`a preview moved from ${from.toLowerCase()} to ${to.toLowerCase()} shows the ${expected} on the box`, async () => {
+    const h = createDOMHarness(JUMPS, 0, {
+      files: [...FILES, { uri: "inmemory:///portrait.svg", type: "image", name: "portrait", ext: "svg", data: PORTRAIT }],
+      autoOpenAll: false,
+      reactive: true,
+    });
+    await h.ready;
+    cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
+    const frames: FrameRequestCallback[] = [];
+    h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+    const tick = async () => {
+      for (const f of frames.splice(0)) f(0);
+      await flushMicrotasks(25);
+    };
+    await h.edit(JUMPS, lineOf(from));
+    await flushMicrotasks(40);
+    await tick();
+    await tick();
+    expect(pictures(h)).toEqual([expected === "portrait" ? "ui_box" : "portrait"]);
+
+    await h.edit(JUMPS, lineOf(to));
+    await flushMicrotasks(40);
+    await tick();
+    await tick();
+    expect(pictures(h)).toEqual([expected]);
+  });
+}

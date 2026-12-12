@@ -1452,18 +1452,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   carryReportedStyleImages(): void {
-    const kept = this._reportedStyleImages;
-    if (this._state.styleImage || !kept?.styleImage) {
-      return;
+    this._carriedStylePictures = new Map(this._reportedStylePictures);
+  }
+
+  protected replayCarriedStylePictures(): Promise<void>[] {
+    const carried = this._carriedStylePictures;
+    this._carriedStylePictures = undefined;
+    if (!carried) {
+      return [];
     }
-    const { styleImage, styleImageNames, styleConditions } = structuredClone(kept);
-    this._state.styleImage = styleImage;
-    if (styleImageNames && !this._state.styleImageNames) {
-      this._state.styleImageNames = styleImageNames;
+    const tasks: Promise<void>[] = [];
+    for (const element of this.styleImageElements()) {
+      const picture = carried.get(element.id);
+      if (picture === undefined || this._state.styleImage?.[element.id]) {
+        continue;
+      }
+      const written = this.applyStyleImage(element, picture);
+      if (written) {
+        tasks.push(written);
+      }
     }
-    if (styleConditions && !this._state.styleConditions) {
-      this._state.styleConditions = styleConditions;
-    }
+    return tasks;
   }
 
   styleImageRecords(): StyleImageRecords {
@@ -1924,7 +1933,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.restore();
     this.streams.restore();
     this.casts.restore();
-    tasks.push(...this.restoreStyleImages());
+    tasks.push(...this.restoreStyleImages(), ...this.replayCarriedStylePictures());
     this.noteRestoredStyleImages();
     await Promise.all(tasks);
   }
@@ -2193,7 +2202,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _styleImageRestored = new WeakSet<Element>();
 
-  protected _reportedStyleImages?: StyleImageRecords;
+  protected _reportedStylePictures = new Map<string, string>();
+
+  protected _carriedStylePictures?: Map<string, string>;
 
   protected _bends = new Set<StyleBend>();
 
@@ -2758,7 +2769,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const durable = () => (this.state as UIState).styleImage?.[element.id];
     const before = reports ? JSON.stringify(durable()) : undefined;
     this.applyReceivedStyleImage(element, params);
-    this._reportedStyleImages = this.styleImageRecords();
+    if (params.presence !== "show") {
+      this._reportedStylePictures.set(element.id, params.image);
+    }
     if (reports) {
       const after = durable();
       if (JSON.stringify(after) !== before) {
@@ -2987,6 +3000,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const picture = answered ? values[element.id] : bend.queued.get(element);
       if (answered) {
         bend.queued.delete(element);
+        if (!bend.presence) {
+          this._reportedStylePictures.set(element.id, values[element.id]!);
+        }
       }
       if (picture === undefined || !(bend.leaving || this.attached(element))) {
         continue;

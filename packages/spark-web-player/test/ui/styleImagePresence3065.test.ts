@@ -163,6 +163,30 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
     }
   });
 
+  test("a #clear redraw leaves a box to a presence bend that is waiting for the player's answer", async () => {
+    const { h, sent, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
+    try {
+      const first = new Coordinator(h.game, LINE as any);
+      await pass(15, first);
+      const ui = h.game.module.ui as any;
+      const id = boxId(h);
+      expect(ui._state.styleImage?.[id]?.wrote).toBe("ui_box");
+      const waiting = { elements: new Set([ui.findElementById(id)]), queued: new Map(), pending: new Map(), settled: false, presence: true };
+      ui._bends.add(waiting);
+      sent.length = 0;
+      ui.redrawStylePictures(["box"]);
+      await flushMicrotasks(10);
+      const whileWaiting = boxWrites(sent).length;
+      ui._bends.delete(waiting);
+      ui.redrawStylePictures(["box"]);
+      await flushMicrotasks(10);
+      expect({ whileWaiting, afterwards: boxWrites(sent).map(shown) }).toEqual({ whileWaiting: 0, afterwards: ["ui_box"] });
+    } finally {
+      finishBend();
+      after.mockRestore();
+    }
+  });
+
   test("a leaving box stays in the document until its bend ends", async () => {
     const { h, sent, finishBend, after } = await open(FOLDING, ["initial", "hide"]);
     try {
