@@ -547,7 +547,7 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<FieldOpera
     }
     if (remaining.length === 0) {
       if (isList(op.value) && isContainer(entry.value) && (entry.value.kind === "list" || !entry.value.entries.length)) {
-        const expression = firstExpression(entry.value.entries);
+        const expression = op.value.length ? firstExpression(entry.value.entries) : undefined;
         if (expression) return calculated(document, [...op.path, ...expression.path], expression.entry);
         const current = document.read(entry.valueFrom, entry.valueTo);
         const indent = indentAt(text, entry.from);

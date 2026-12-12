@@ -87,10 +87,17 @@ describe("arpeggio step records", () => {
     });
   });
 
-  it("writes an empty list when the last step is removed", () => {
+  it("writes an empty list when the last step is removed, calculated or not", () => {
     const only = "define tap as synth with\n  arpeggio = { rate = 4, steps = { { level = 0 } } }\nend\n";
     expect(edit(only, [{ kind: "set", path: STEPS, value: [] }])).toMatchObject({
       text: "define tap as synth with\n  arpeggio = { rate = 4, steps = {} }\nend\n",
+    });
+    const calculated = "define tap as synth with\n  arpeggio = { rate = 4, steps = { { tone = 2 + 2 } } }\nend\n";
+    expect(edit(calculated, [{ kind: "set", path: STEPS, value: [] }])).toMatchObject({
+      text: "define tap as synth with\n  arpeggio = { rate = 4, steps = {} }\nend\n",
+    });
+    expect(edit(calculated, [{ kind: "set", path: STEPS, value: [{ tone: 1 }] }])).toEqual({
+      refused: "arpeggio.steps.0.tone is calculated on line 2. Edit it in the script.",
     });
   });
 });

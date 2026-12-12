@@ -11,6 +11,7 @@ import {
   setArpeggioStep,
 } from "../src/synth/arpeggioStepOperations";
 import { rollChange, rollSynth } from "../src/synth/rollSynth";
+import { switchModulator } from "../src/synth/synthFieldOperations";
 import { SynthInspector, type SynthEditor } from "../src/synth/SynthInspector";
 import type { SynthCommit } from "../src/synth/SynthPreviewController";
 import { setup, story, uri } from "./synthFieldHarness";
@@ -115,6 +116,35 @@ end
     await commitAndRecompile(harness, addArpeggioStep(steps(harness), true), 5);
     expect(harness.text()).toContain("steps = { {} } }");
     expect(steps(harness)).toEqual([{}]);
+  });
+
+  it("removes the only step when its tone is calculated", async () => {
+    const source = story + `define tick as synth with
+  arpeggio = { on = true, steps = { { tone = 2 + 2 } } }
+end
+`;
+    const harness = setup(source);
+    await harness.controller.select({ uri, line: LINE });
+    expect(await harness.controller.commit(removeArpeggioStep(steps(harness), true, 0))).toBe(true);
+    expect(harness.text()).toBe(source.replace("steps = { { tone = 2 + 2 } }", "steps = {}"));
+    expect(harness.state()?.message).toBeUndefined();
+  });
+
+  it("brings back neutral steps and an empty step list when the arpeggio is switched off and on again", async () => {
+    for (const written of ["steps = { {}, { tone = 4 } }", "steps = {}"]) {
+      const arp = `define arp as synth with\n  arpeggio = { on = true, rate = 8, ${written} }\nend\n`;
+      const harness = setup(story + arp);
+      const target = () => harness.state()!.target;
+      await harness.controller.select({ uri, line: LINE });
+      expect(await harness.controller.commit(switchModulator("arpeggio", false, target().inherited, target().fields))).toBe(true);
+      expect(harness.text()).not.toContain("arpeggio");
+      await harness.controller.select({ uri, line: LINE });
+      const restore = harness.controller.restorable("arpeggio");
+      expect(await harness.controller.commit(switchModulator("arpeggio", true, target().inherited, target().fields, restore))).toBe(true);
+      expect(harness.text()).toMatch(/steps = \{/);
+      await harness.controller.select({ uri, line: LINE });
+      expect(steps(harness)).toEqual(written === "steps = {}" ? [] : [{}, { tone: 4 }]);
+    }
   });
 
   it("copies inherited steps into the child with only their authored values", async () => {
