@@ -165,6 +165,71 @@ layout form {
     expect(valueUpdate).toBeTruthy();
   });
 
+  test("the layout text follows every later change __tostring reads and a switch to a number", async () => {
+    const h = createHarness(
+      `store n = 0
+store hero = setmetatable({}, { __tostring = function() return "N " .. n end })
+function bump()
+  n = n + 1
+  if n == 3 then
+    hero = 10 / 4
+  end
+end
+
+layout main {
+  text "shown: {hero}"
+  button "Bump" @click=bump
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const buttonId = h.observedElementIds().at(-1);
+    expect(buttonId).toBeTruthy();
+    const shown: (string | undefined)[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      h.reset();
+      h.emitEvent("click", buttonId!);
+      await flushMicrotasks(10);
+      shown.push(
+        h
+          .snapshotFiltered("ui/update")
+          .map((m: any) => m.params?.content?.text)
+          .filter((t: unknown): t is string => typeof t === "string" && t.startsWith("shown: "))
+          .at(-1),
+      );
+    }
+    expect(shown).toEqual(["shown: N 1", "shown: N 2", "shown: 2.5"]);
+  });
+
+  test("an option's label-defaulted value and a number attribute write a number as its label does", async () => {
+    const h = createHarness(
+      `store choice = ""
+
+layout form {
+  dropdown #value={choice} {
+    option "{1 / 0}"
+    option "{-0}"
+  }
+  text "a" #aria-label={-1 / 0}
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const options = h
+      .snapshotFiltered("ui/create")
+      .filter((m: any) => m.params?.type === "option")
+      .map((m: any) => m.params?.attributes?.value);
+    expect(options).toEqual(["inf", "-0"]);
+    const labels = flattenMessages(h.messages)
+      .map((m: any) => m.params?.attributes?.["aria-label"])
+      .filter((t: unknown) => typeof t === "string");
+    expect(labels).toContain("-inf");
+  });
+
   test("a __tostring that returns no string reports the error and shows nothing for the value", async () => {
     const { updated, reported } = await clicked(
       `store hero = { name = "Ada" }

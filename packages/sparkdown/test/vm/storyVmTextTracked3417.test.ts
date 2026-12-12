@@ -6,6 +6,7 @@ const STORY = script(
   'store plain = { name = "Ada" }',
   'store named = setmetatable({ name = "Ada" }, { __tostring = function(t) return t.name .. suffix end })',
   "store bad = setmetatable({}, { __tostring = function() return {} end })",
+  "store worse = setmetatable({}, { __tostring = function() return suffix and {} end })",
   "scene start",
   "  Done.",
   "end",
@@ -14,6 +15,7 @@ const STORY = script(
   "  if name == 'plain' then return plain end",
   "  if name == 'named' then return named end",
   "  if name == 'bad' then return bad end",
+  "  if name == 'worse' then return worse end",
   "  return get",
   "end",
 );
@@ -70,6 +72,22 @@ describe("textTracked writes a value as an interpolation writes it (I-3417)", ()
     expect(
       written.failure.kind === "raised" && written.failure.diagnostics.map((d) => d.message).join("\n"),
     ).toContain("'__tostring' must return a string");
+  });
+
+  test("a raise keeps what __tostring read before it raised", () => {
+    const { vm } = vmOf(STORY);
+    vm.trackChanges("on");
+    const written = vm.textTracked(refOf(vm, "worse"));
+    expect(written.ok).toBe(false);
+    if (written.ok || written.failure.kind !== "raised") throw new Error("textTracked did not raise");
+    expect(written.failure.reads.globals).toContain("suffix");
+  });
+
+  test("declines once a run has left the scene, since the story then stands inside its line", () => {
+    const { vm } = vmOf(STORY);
+    const plain = refOf(vm, "plain");
+    expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
+    expect(vm.textTracked(plain)).toEqual({ ok: false, failure: { kind: "paused" } });
   });
 
   test("refuses a stale table id", () => {

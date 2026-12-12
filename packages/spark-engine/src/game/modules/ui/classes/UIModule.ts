@@ -6558,7 +6558,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (boolean) {
       return this.isTruthy(resolved) ? "" : null;
     }
-    return resolved == null ? null : String(resolved);
+    if (resolved == null) {
+      return null;
+    }
+    return typeof resolved === "number" ? luauNumberToString(resolved) : String(resolved);
   }
 
   protected markHandler(el: Element): void {
