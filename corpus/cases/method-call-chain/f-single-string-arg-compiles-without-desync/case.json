@@ -1,0 +1,8 @@
+{
+  "area": "method-call-chain",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MethodCallChain.test.ts",
+    "test": "Lua single-arg call sugar (`f[[...]]`, `f\"...\"`, `f{...}`) > `f\"...\"` single-string arg compiles without desync"
+  }
+}

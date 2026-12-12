@@ -1,0 +1,11 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+assert((function() local a = 0 if a then a = 1 else a = 2 end return a end)() == 1)
+
+end

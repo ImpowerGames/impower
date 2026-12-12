@@ -1,0 +1,14 @@
+function run()
+  local base = 10
+  function down(n, ...)
+    if n == 0 then return base end
+    return down(n - 1)
+  end
+  local bar = function()
+    return down(3)
+  end
+  return bar()
+end
+scene start
+  Got {run()}.
+end

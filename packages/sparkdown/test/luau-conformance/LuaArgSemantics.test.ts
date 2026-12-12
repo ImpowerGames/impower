@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("Lua index-type errors", () => {
-  test("indexing nil raises and pcall traps it; missing member is nil", () => {
+  test("indexing nil raises and pcall traps it; missing member is nil", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -55,14 +36,14 @@ local t = { data = 4 }
 t.data = nil
 host_record(tostring(t.data))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, true, true, "nil", "nil"]);
   });
 });
 
 describe("string newline fidelity", () => {
-  test("newline-only strings round-trip through values", () => {
+  test("newline-only strings round-trip through values", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -74,12 +55,12 @@ local a = "\\n"
 host_record(#a)
 host_record("x" .. a .. "y")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, "x\ny"]);
   });
 
-  test("long strings drop the first newline and keep the rest", () => {
+  test("long strings drop the first newline and keep the rest", (context) => {
     const { errors, recorded } = compileAndCapture(
       [
         "external host_record(v)",
@@ -102,7 +83,7 @@ end
         "host_record(s3)",
         "end",
         "",
-      ].join("\r\n"),
+      ].join("\r\n"), context,
     );
     expect(errors).toEqual([]);
     expect(recorded).toEqual([0, 1, "foo\nbar"]);
@@ -110,7 +91,7 @@ end
 });
 
 describe("variadic nested functions capture upvalues", () => {
-  test("stdlib value held in a local reaches the variadic body", () => {
+  test("stdlib value held in a local reaches the variadic body", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -120,12 +101,12 @@ end
 function run()
 host_record((function() local abs = math.abs function foo(...) return abs(...) end return foo(-5) end)())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([5]);
   });
 
-  test("a variadic definition over a same-named outer local assigns it", () => {
+  test("a variadic definition over a same-named outer local assigns it", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -137,14 +118,14 @@ local function foo(a, b) return b end
 host_record((function() function foo(...) return ... end function bar(...) return foo(...) end return bar(7) end)())
 host_record(foo(1, 2))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([7, 1]);
   });
 });
 
 describe("pure number stdlib argument semantics", () => {
-  test("numeric strings coerce; missing/invalid args raise Lua messages", () => {
+  test("numeric strings coerce; missing/invalid args raise Lua messages", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -163,14 +144,14 @@ local ok3, e3 = pcall(function() return math.abs({}) end)
 host_record(ok3)
 host_record(string.find(e3, "invalid argument #1 to 'abs'") ~= nil)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([5, false, true, false, true, false, true]);
   });
 });
 
 describe("type/typeof/newproxy", () => {
-  test("type and typeof require an argument", () => {
+  test("type and typeof require an argument", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -185,12 +166,12 @@ host_record(pcall(type) == false)
 host_record(pcall(function() return typeof(nothing()) end) == false)
 host_record(pcall(function() return type(nothing()) end) == false)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, true, true]);
   });
 
-  test("newproxy reports userdata; __type cannot spoof it", () => {
+  test("newproxy reports userdata; __type cannot spoof it", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -204,14 +185,14 @@ getmetatable(ud).__type = "number"
 host_record(type(ud))
 host_record(typeof(ud))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["userdata", "userdata", "userdata"]);
   });
 });
 
 describe("getfenv environment override", () => {
-  test("assigning getfenv().math redirects static math.* call sites", () => {
+  test("assigning getfenv().math redirects static math.* call sites", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -225,7 +206,7 @@ getfenv().math = { abs = function(n) return n * n end }
 host_record(math.abs(negfive))
 host_record((function() local abs = math.abs return abs(negfive) end)())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([5, 25, 25]);
   });

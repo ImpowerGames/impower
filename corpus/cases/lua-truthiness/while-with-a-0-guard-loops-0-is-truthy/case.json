@@ -1,0 +1,8 @@
+{
+  "area": "lua-truthiness",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTruthiness.test.ts",
+    "test": "Lua truthiness in conditions > while with a 0 guard loops (0 is truthy)"
+  }
+}

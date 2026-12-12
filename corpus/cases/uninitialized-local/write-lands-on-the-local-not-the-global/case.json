@@ -1,0 +1,8 @@
+{
+  "area": "uninitialized-local",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/UninitializedLocal.test.ts",
+    "test": "uninitialized local + same-line statement > write lands on the local, not the global"
+  }
+}

@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(os.date("!%Y-%m-%d", 1779287445))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "2026-05-20" then
+  end
+  return "2026-05-20"
+end

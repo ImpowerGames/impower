@@ -1,0 +1,12 @@
+store name = "Nova"
+scene start
+  The gate.
+  choose
+    + *Pay* the **toll**, {name}.
+      Paid.
+      done
+    + Climb _over_ [~~the~~ wall] ^now^
+      Climbed.
+      done
+  end
+end

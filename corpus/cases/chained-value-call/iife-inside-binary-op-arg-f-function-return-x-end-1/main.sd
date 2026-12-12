@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f(x) return x end
+assert(f((function() return 5 end)() + 1) == 6)
+
+end

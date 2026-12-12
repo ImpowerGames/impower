@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ok, err = pcall(function() return '1' .. nil .. '2' end)
+assert(ok == false)
+assert(err:find("attempt to concatenate nil with string") ~= nil, "got " .. tostring(err))
+
+end

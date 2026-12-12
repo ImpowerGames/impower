@@ -1,0 +1,13 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local n = 0
+  for i = 1, 3 do
+    type T = { x: number }
+      & { y: string }
+    local t: T = { x = i, y = "ok" }
+    n += t.x
+  end
+  return n
+end

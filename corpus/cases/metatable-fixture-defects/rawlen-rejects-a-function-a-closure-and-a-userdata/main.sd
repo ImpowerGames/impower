@@ -1,0 +1,22 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local n = 0
+local function closure() n = n + 1 end
+local function rejects(v)
+  local ok, err = pcall(function() return rawlen(v) end)
+  return not ok and string.find(err, "table or string expected", 1, true) ~= nil
+end
+assert(rawlen({1}) == 1)
+assert(rejects(print), "print")
+assert(rejects(closure), "closure")
+assert(rejects(newproxy()), "userdata")
+
+
+end

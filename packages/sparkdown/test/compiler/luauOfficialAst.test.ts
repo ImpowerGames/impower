@@ -22,7 +22,7 @@ import {
 import { checkerView } from "./luauCheckerView";
 import { conformanceLuau, luauInputs, UNSUPPORTED_INTEGER_INPUTS, type LuauInput } from "./luauFixtures";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
-import { wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
+import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { UNSUPPORTED_INTEGER_SYNTAX_ERRORS_1309, UNSUPPORTED_INTEGER_RECOVERY_DIAGNOSTICS_1309 } from "./unsupportedIntegerOracle1309";
 import {
   expressionDocument,

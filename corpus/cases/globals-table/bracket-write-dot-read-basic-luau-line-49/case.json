@@ -1,0 +1,8 @@
+{
+  "area": "globals-table",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/GlobalsTable.test.ts",
+    "test": "_G globals table > bracket write, dot read (basic.luau line 49)"
+  }
+}

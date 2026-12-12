@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function add(x, y) return x + y end
+local mul = function (x, y) return x * y end
+assert(add(2, 3) == 5)
+assert(mul(2, 3) == 6)
+
+end

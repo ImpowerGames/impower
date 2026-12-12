@@ -1,0 +1,8 @@
+{
+  "area": "variadic-nested-function-scoping",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicNestedFunctionScoping.test.ts",
+    "test": "a call to a variadic function from a scope with a local of a name it closes over (I-1361) > closureParamNamedBase: reads the local the function closes over"
+  }
+}

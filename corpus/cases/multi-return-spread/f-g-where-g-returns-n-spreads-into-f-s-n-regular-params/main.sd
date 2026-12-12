@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function g() return 1, 2, 3 end
+function f(a, b, c) return a + b + c end
+host_record(f(g()))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 6 then
+  end
+  return 6
+end

@@ -1,31 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("variadic functions as first-class values", () => {
-  test("value references, local aliasing, and param calls", () => {
+  test("value references, local aliasing, and param calls", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -55,12 +36,12 @@ local callit = function (g) return g(10, 20) end
 host_record(callit(c12))
 host_record(callit(function (...) local x = {...} return x[1] + x[2] end))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["function", 3, 30, 30]);
   });
 
-  test("param shadows an outer variadic subflow of the same name", () => {
+  test("param shadows an outer variadic subflow of the same name", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -75,12 +56,12 @@ local call = function (f, args) return f(table.unpack(args)) end
 host_record(call(c12, {1, 2}))
 host_record(f(0, 1, 2, 3))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3, 3]);
   });
 
-  test("variadic value-calls spread trailing multi-returns and pad fixed params", () => {
+  test("variadic value-calls spread trailing multi-returns and pad fixed params", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -96,12 +77,12 @@ local first, count = call(v, 1)
 host_record(first)
 host_record(count)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 2]);
   });
 
-  test("variadic method definitions bind self correctly", () => {
+  test("variadic method definitions bind self correctly", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -118,12 +99,12 @@ end
 host_record(t:f(1,4))
 host_record(t:f(2))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3, 11]);
   });
 
-  test("redefined variadic function routes per lexical position", () => {
+  test("redefined variadic function routes per lexical position", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -141,12 +122,12 @@ local x = f(2, 3)
 host_record(x[1])
 host_record(x[2])
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["first", 2, 2, 3]);
   });
 
-  test("variadic natives spread an unpacked last arg; pure fns unwrap through markers", () => {
+  test("variadic natives spread an unpacked last arg; pure fns unwrap through markers", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -163,12 +144,12 @@ host_record(ok)
 host_record(v)
 host_record(select('3', 10, 20, 30))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([9, 8, true, 5, 30]);
   });
 
-  test("void stdlib marker through a param reads as nil", () => {
+  test("void stdlib marker through a param reads as nil", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -183,7 +164,7 @@ host_record(a == nil)
 local b = call(next, {{foo = 1}})
 host_record(b)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, "foo"]);
   });

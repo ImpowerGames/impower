@@ -1,0 +1,11 @@
+scene start
+  local x = 1
+  local function g()
+    return x
+  end
+  choose
+    + Go
+      local x = 3
+      Got {g()} {x}.
+  end
+end

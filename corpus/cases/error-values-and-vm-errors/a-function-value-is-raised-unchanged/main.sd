@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local f = function() end
+local ok, err = pcall(function() error(f) end)
+assert(not ok and err == f)
+
+end

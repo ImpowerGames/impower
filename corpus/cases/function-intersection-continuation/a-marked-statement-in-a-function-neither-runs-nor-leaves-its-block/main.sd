@@ -1,0 +1,10 @@
+store count = 0
+function bump()
+  if false then
+    & count += 1
+  end
+end
+scene start
+  & bump()
+  The count is {count}.
+end

@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f()
+  return
+
+    "v"
+end
+assert(f() == "v")
+
+end

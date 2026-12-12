@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { inPositionOrder, officialErrorList, officialSyntaxErrors } from "../compiler/officialSyntax";
 import { diagnosticMessage } from "./diagnosticTestHarness";
 import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { functionSpans } from "../programListing";
 
 function luauFirstError(source: string): string[] {
@@ -391,8 +391,8 @@ describe("the reported layouts", () => {
     if (source.startsWith("function")) expectLuauReports(source, messages);
   });
 
-  test("#1144: a value on the line after a list that lacks its comma is an error", () => {
-    const ctx = makeRuntimeStoryFromSource("scene start\n  Value {f()}.\nend\nfunction f()\n  local a, b = 1\n    2\n  return b\nend\n");
+  test("#1144: a value on the line after a list that lacks its comma is an error", (context) => {
+    const ctx = makeRuntimeStoryFromSource("scene start\n  Value {f()}.\nend\nfunction f()\n  local a, b = 1\n    2\n  return b\nend\n", context);
     expect(ctx.errorMessages).toEqual(["Expected identifier when parsing expression, got '2'"]);
   });
 });

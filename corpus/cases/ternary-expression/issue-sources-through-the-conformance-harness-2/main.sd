@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local c = true
+local r = "none"
+if if c then 1 else nil then
+  r = "a"
+end
+assert(r == "a", r)
+
+end

@@ -1,0 +1,9 @@
+define thing with
+  function m()
+    function type(x) return 'replacement' end
+    return type(1)
+  end
+end
+scene start
+  Got {thing.m()}.
+end

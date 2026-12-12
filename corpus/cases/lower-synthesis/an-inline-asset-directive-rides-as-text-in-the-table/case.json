@@ -1,0 +1,8 @@
+{
+  "area": "lower-synthesis",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/lowerSynthesis.test.ts",
+    "test": "lowerer synthesis: display() from authored prose > an inline [[asset]] directive rides as text in the table"
+  }
+}

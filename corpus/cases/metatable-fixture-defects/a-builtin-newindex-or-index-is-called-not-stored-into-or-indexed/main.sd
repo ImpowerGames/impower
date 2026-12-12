@@ -1,0 +1,20 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local t = setmetatable({}, { __newindex = rawset })
+t[2] = 7
+assert(rawget(t, 2) == 7)
+local frozen = setmetatable({}, { __newindex = rawset })
+table.freeze(frozen)
+assert(not pcall(function() frozen.x = 1 end))
+local u = setmetatable({}, { __index = rawequal })
+assert(u[u] == true and u.k == false)
+
+
+end

@@ -1,0 +1,8 @@
+{
+  "area": "stdlib",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Stdlib.test.ts",
+    "test": "stdlib table.* (read-only) > table.move copies an index range into another table"
+  }
+}

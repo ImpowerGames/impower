@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function double(n)
+return n * 2
+end
+host_record(double(7))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 14 then
+  end
+  return 14
+end

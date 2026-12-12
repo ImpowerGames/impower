@@ -1,0 +1,12 @@
+scene start
+  -> s
+end
+scene s
+  & local y = "outer"
+  while true do
+    local y = "inner"
+    break
+  end
+  y is {y}.
+  fin
+end

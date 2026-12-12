@@ -1,0 +1,7 @@
+scene start
+  local function g()
+    return a
+  end
+  local a = 1
+  Got {tostring(g())}.
+end

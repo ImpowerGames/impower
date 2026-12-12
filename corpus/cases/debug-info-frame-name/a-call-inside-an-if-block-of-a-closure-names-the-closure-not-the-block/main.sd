@@ -1,0 +1,17 @@
+store s = ""
+store t = ""
+scene start
+  s, t = outer()
+  T {s}|{t}.
+  done
+end
+function outer()
+  local f = function()
+    if true then
+      return debug.info(1, "n"), debug.traceback()
+    end
+    return "", ""
+  end
+  local a, b = f()
+  return a, b
+end

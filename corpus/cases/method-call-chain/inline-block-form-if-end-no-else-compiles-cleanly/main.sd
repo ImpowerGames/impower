@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f()
+  if true then return 1 end
+  return 0
+end
+local marker = 1
+
+end

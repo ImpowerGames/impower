@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local g = function()
+    type T = { x: number }
+      & { y: string }
+    local t: T = { x = 4, y = "ok" }
+    return t.x
+  end
+  return g()
+end

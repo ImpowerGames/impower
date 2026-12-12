@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {}
+function f() return 10, 20, 30 end
+a.x, b, a[1] = f()
+assert(a.x == 10 and b == 20 and a[1] == 30)
+
+end

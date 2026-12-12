@@ -1,0 +1,13 @@
+store result = ""
+store a = 3
+function capture(s)
+  result = s
+end
+function f()
+  type T = {}
+  & {}capture("Value {a}")
+end
+scene start
+  & f()
+  {result}
+end

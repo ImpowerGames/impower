@@ -1,0 +1,8 @@
+{
+  "area": "gcstub-and-unresolved-call",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/GCStubAndUnresolvedCall.test.ts",
+    "test": "unresolved CALL target → runtime variable-divert > unreachable unknown global compiles cleanly"
+  }
+}

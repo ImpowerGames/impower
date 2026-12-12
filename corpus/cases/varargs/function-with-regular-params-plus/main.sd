@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function f(a, b, ...)
+  return select("#", ...) + a + b
+end
+host_record(f(100, 200, 1, 2, 3))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 303 then
+  end
+  return 303
+end

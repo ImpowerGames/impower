@@ -1,0 +1,21 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function inner()
+  local y
+  y = 42
+  host_record(y)
+end
+inner()
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 42 then
+  end
+  return 42
+end

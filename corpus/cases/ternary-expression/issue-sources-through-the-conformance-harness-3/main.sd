@@ -1,0 +1,17 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local r = "none"
+if if true then false else true then
+  r = "wrong"
+elseif true then
+  r = "b"
+end
+assert(r == "b", r)
+
+end

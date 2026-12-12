@@ -1,0 +1,6 @@
+function none()
+end
+scene start
+  math = { max = function(a, b) return tostring(a) .. "/" .. tostring(b) end }
+  Got {math.max(none(), 2)}.
+end

@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 10
+local f = function() return n end
+n = 100
+host_record(f())
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 100 then
+  end
+  return 100
+end

@@ -1,0 +1,9 @@
+store a = 1
+scene start
+  local a = 5
+  -> T
+end
+scene T
+  local f = function() return a end
+  Got {f()} {a}.
+end

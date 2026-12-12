@@ -1,0 +1,10 @@
+function f()
+  x = if true
+    then 1
+end
+function g()
+  return 6
+end
+scene start
+  Sum {g()}.
+end

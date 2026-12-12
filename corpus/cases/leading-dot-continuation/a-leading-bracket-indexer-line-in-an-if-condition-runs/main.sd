@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { 5 }
+  if t
+    [1] == 5 then
+    return 1
+  end
+  return 2
+end

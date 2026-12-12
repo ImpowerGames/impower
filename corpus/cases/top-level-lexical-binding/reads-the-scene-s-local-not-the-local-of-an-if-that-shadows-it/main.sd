@@ -1,0 +1,10 @@
+scene start
+  local a = 1
+  local function g()
+    return a
+  end
+  if true then
+    local a = 5
+    Got {g()} {a}.
+  end
+end

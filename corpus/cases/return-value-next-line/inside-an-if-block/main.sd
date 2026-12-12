@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f(x)
+  if x then
+    return
+      "yes"
+  end
+  return "no"
+end
+assert(f(true) == "yes")
+assert(f(false) == "no")
+
+end

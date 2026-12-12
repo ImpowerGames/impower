@@ -1,0 +1,7 @@
+scene start
+  choose
+    * BUNNY [send]: /* note */ # quiet[Say nothing]
+  end
+  Done.
+  done
+end

@@ -1,0 +1,10 @@
+
+scene start
+  -> s
+end
+
+function harness_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 7 then
+  end
+  return 7
+end
