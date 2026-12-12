@@ -125,6 +125,11 @@ async function atSend() {
 
 test("a send writes the next page hidden before the leaving bubbles start their @hide, then reveals it in place when the @hide ends", async () => {
   const { h, leaving, order, watch, finishHides } = await atSend();
+  const declaration = (h.overlay.ownerDocument.defaultView as any).CSSStyleDeclaration.prototype;
+  const setProperty = declaration.setProperty;
+  declaration.setProperty = function (this: CSSStyleDeclaration, property: string, value: string | null, priority?: string) {
+    return setProperty.call(this, property, value === "0" ? "0px" : value, priority);
+  };
   watch();
   h.game.clickedToContinue();
   await tick(h);
@@ -141,8 +146,9 @@ test("a send writes the next page hidden before the leaving bubbles start their 
   expect(leaving.some((el) => el.isConnected)).toBe(false);
   expect(bubbles(h)).toEqual(["reply", "three"]);
   for (const el of staged) {
-    expect(el.style.getPropertyValue("position")).toBe("");
-    expect(el.style.getPropertyValue("max-height")).toBe("");
+    for (const property of ["position", "max-height", "overflow-x", "overflow-y", "pointer-events"]) {
+      expect(el.style.getPropertyValue(property)).toBe("");
+    }
     expect(el.style.getPropertyPriority("visibility")).toBe("");
   }
 });

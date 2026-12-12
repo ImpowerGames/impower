@@ -189,6 +189,7 @@ interface StagedSwap {
   params: BeatParams;
   ops: Set<IMessage>;
   roots: Map<HTMLElement, Map<string, [string, string]>>;
+  hidden: Map<HTMLElement, Map<string, string>>;
 }
 
 const STAGED_STYLE: Record<string, string> = {
@@ -1479,7 +1480,7 @@ export default class UIManager extends Manager {
     }
     const stagedOps = ops.filter((op) => split.staged.has(op));
     const plan = this.planBeat(stagedOps);
-    const staged: StagedSwap = { params, ops: split.staged, roots: new Map() };
+    const staged: StagedSwap = { params, ops: split.staged, roots: new Map(), hidden: new Map() };
     const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
     this._staged = staged;
     this._fresh = fresh;
@@ -1653,12 +1654,18 @@ export default class UIManager extends Manager {
 
   protected hideStaged(staged: StagedSwap): void {
     for (const [el, saved] of staged.roots) {
+      let hidden = staged.hidden.get(el);
+      if (!hidden) {
+        hidden = new Map();
+        staged.hidden.set(el, hidden);
+      }
       for (const [property, value] of Object.entries(STAGED_STYLE)) {
         const current = el.style.getPropertyValue(property);
         const priority = el.style.getPropertyPriority(property);
-        if (current !== value || priority !== "important") {
+        if (current !== hidden.get(property) || priority !== "important") {
           saved.set(property, [current, priority]);
           el.style.setProperty(property, value, "important");
+          hidden.set(property, el.style.getPropertyValue(property));
         }
       }
     }
