@@ -166,7 +166,8 @@ export function ArpeggioSteps({
   const listSource = sourceOf(fields, STEPS_PATH);
   const listCalculated = listSource?.kind === "expression";
   const canEdit = editable && !listCalculated;
-  const synthShape = String(valueAt(shown, "shape") ?? "sine");
+  const shape = valueAt(shown, "shape");
+  const synthShape = typeof shape === "string" && SHAPES.includes(shape) ? shape : "sine";
   const [invalid, setInvalid] = useState<{ index: number; message: string }>();
   const { addRef, commit, locate, since } = useRecordCommits(editor, (view) => ({
     synth: view.synth,

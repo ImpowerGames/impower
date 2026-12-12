@@ -262,6 +262,16 @@ end
     view.unmount();
   });
 
+  it("names sine as the synth's shape when the synth's shape is empty or unknown, as the engine plays it", async () => {
+    for (const written of ['shape = ""', 'shape = "chirp"']) {
+      const harness = setup(story + `define odd as synth with\n  ${written}\n  arpeggio = { on = true, steps = { { tone = 0 } } }\nend\n`);
+      await harness.controller.select({ uri, line: LINE });
+      const view = mount(harness);
+      expect(view.rows()[0]!.querySelector('[data-record-field="shape"] option[value=""]')?.textContent).toBe("Sine (synth)");
+      view.unmount();
+    }
+  });
+
   it("keeps keyboard focus on the moved step's control", async () => {
     const harness = setup(story + chime);
     await harness.controller.select({ uri, line: LINE });
