@@ -436,6 +436,30 @@ spark-web-player .synth-key-black:hover {
   background: color-mix(in srgb, var(--synth-key-sharp) 80%, var(--accent, Highlight));
 }
 
+spark-web-player .synth-key::before {
+  content: attr(data-name);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  z-index: 2;
+  display: none;
+  padding: 0 0.25rem;
+  border: 1px solid var(--edge, GrayText);
+  border-radius: 2px;
+  background: var(--accent, Highlight);
+  color: var(--accent-ink, var(--panel, Canvas));
+  font-size: 0.65rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+spark-web-player .synth-key:hover::before,
+spark-web-player .synth-key:focus-visible::before {
+  display: block;
+}
+
 spark-web-player .synth-key[data-held],
 spark-web-player .synth-key[data-held]:hover {
   background: var(--accent, Highlight);
