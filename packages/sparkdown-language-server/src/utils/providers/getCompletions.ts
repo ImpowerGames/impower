@@ -381,7 +381,10 @@ interface DefineMorphEntry {
   quoteClosed: boolean;
   mark: string;
   rest: number;
+  positionRest: number;
 }
+
+const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 
 const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEntry => {
   let start = 0;
@@ -406,7 +409,8 @@ const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEnt
   const entry = quote ? written.slice(0, at) + written.slice(at + 1) : opened ? written.replace("(", "") : written;
   const mark = quote ?? '"';
   const after = valueRestAfter(lineAfter, quote);
-  return { entry, quoted: !!quote, mark, quoteClosed: after.closed, rest: after.rest, value: value || !!quote, opened, closed: lineAfter.startsWith(")") };
+  const positionRest = opened ? KEYFRAME_POSITION_REST.exec(lineAfter)![0].length : 0;
+  return { entry, quoted: !!quote, mark, quoteClosed: after.closed, rest: after.rest, value: value || !!quote, opened, closed: lineAfter.startsWith(")", positionRest), positionRest };
 };
 
 const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): CompletionItem => {
@@ -416,17 +420,19 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): Complet
   if (item.labelDetails === undefined && item.detail === "keyframe position") {
     const position = String(item.label);
     const newText = !entry.opened ? `(${position}) { $0 }` : entry.closed ? position : `${position}) { $0 }`;
-    return { ...item, filterText: position, textEdit: { ...edit, newText } };
+    const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest } };
+    return { ...item, filterText: position, textEdit: { range, newText } };
   }
   const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
   if (key) return item;
-  const range = entry.value ? { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.rest } } : edit.range;
+  const valueItem = entry.value || item.kind === CompletionItemKind.EnumMember;
+  const range = valueItem ? { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.rest } } : edit.range;
   if (entry.quoted) {
     const value = text.trimStart();
     return { ...item, textEdit: { range, newText: entry.quoteClosed ? value : `${value}${entry.mark}` } };
   }
-  if (!entry.value && item.kind !== CompletionItemKind.EnumMember) return item;
-  if (/=\s*[^\s=]*\.[^\s=]*$/.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
+  if (!valueItem) return item;
+  if (/[\p{L}\p{N}_-]\.[\p{L}\p{N}_.-]*$/u.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
   const leading = /^\s*/.exec(text)![0];
   return { ...item, textEdit: { range, newText: `${leading}"${text.slice(leading.length)}"` } };
 };
@@ -3105,8 +3111,10 @@ const completionsAt = (
       if (blockPath.at(-1) === "keyframes") {
         const typed = /[A-Za-z]*$/.exec(entryBefore)![0];
         const opened = entryBefore.slice(0, entryBefore.length - typed.length).endsWith("(");
-        const closed = lineText.slice(position.character).startsWith(")");
-        const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
+        const after = lineText.slice(position.character);
+        const positionRest = KEYFRAME_POSITION_REST.exec(after)![0].length;
+        const closed = after.startsWith(")", positionRest);
+        const range = document.range(documentCursorOffset - typed.length, documentCursorOffset + positionRest);
         for (const keyword of KEYFRAME_POSITION_KEYWORDS) {
           completions.set(keyword, {
             label: keyword,

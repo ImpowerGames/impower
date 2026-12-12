@@ -100,6 +100,11 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center"\n}\n');
   });
 
+  it("completing a word inside a longer quoted value keeps the rest of the string", () => {
+    const source = 'define style.card {\n  text_align = "c|enter "\n}\n';
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center "\n}\n');
+  });
+
   it("a typed prefix is replaced by the quoted value", () => {
     const source = "define style.card {\n  text_align = c|\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
@@ -183,6 +188,11 @@ describe("keyframe positions complete in `define animation` and `define morph` (
       const source = body("(f|");
       expect(accept(source, itemAt(source, "from")).text).toBe(body("(from) {  }"));
     });
+
+    it(`in \`define ${kind}\` inside a written position the rest of it is replaced`, () => {
+      const source = body("(f|rom)");
+      expect(accept(source, itemAt(source, "from")).text).toBe(body("(from)"));
+    });
   }
 });
 
@@ -211,6 +221,11 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
       expect(accept(source, pictureItem(source, "ui_box")).text).toBe(QUOTED);
     });
   }
+
+  it("inside the name before a spaced option, keeping the option", () => {
+    const source = 'define style.card {\n  image = "u|i_box : shape"\n}\n';
+    expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.card {\n  image = "ui_box : shape"\n}\n');
+  });
 
   it("after a comma", () => {
     const source = 'define style.card {\n  opacity = "1",image = |\n}\n';
@@ -269,6 +284,16 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   ] as const) {
     it(`\`${line}\` in \`define ${kind}\``, () => {
       expect(labels(`define ${kind} {\n  ${line}\n}\n`)).toContain(expected);
+    });
+  }
+
+  for (const [kind, body, expected] of [
+    ["style.card", '(@initial) = { color = "#fff", b| }', "background_color"],
+    ["style.card", "(@hovered) = { b| }", "background_color"],
+    ["animation.fade", "timing = {\n    i|\n  }", "iterations"],
+  ] as const) {
+    it(`inside \`= { … }\` in \`define ${kind}\`: \`${body.replace(/\n\s*/g, " ")}\``, () => {
+      expect(labels(`define ${kind} {\n  ${body}\n}\n`)).toContain(expected);
     });
   }
 
@@ -339,7 +364,12 @@ describe("`define morph.NAME` completes while it is being written (I-3303)", () 
     expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  method = "match"\n}\n');
   });
 
-  it("a state after `group.` completes the bare state name", () => {
+  it("a word completed inside a longer quoted value keeps the rest of the string", () => {
+    const source = 'define morph.blink {\n  method = "m|atch extra"\n}\n';
+    expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  method = "match extra"\n}\n');
+  });
+
+  const eyesProgram = () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({
       ...config,
@@ -348,11 +378,29 @@ describe("`define morph.NAME` completes while it is being written (I-3303)", () 
         { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: EYES_SVG },
       ] as never,
     });
-    const eyes = compiler.compile({ textDocument: { uri: MAIN } }).program!;
-    const source = "define morph.blink {\n  when = eyes.@0\n}\n";
-    const item = complete(source, { program: eyes, config }).items.find((i) => String(i.label) === "closed");
-    expect(item).toBeDefined();
-    expect(accept(source.replace("@0", "|"), item!).text).toBe("define morph.blink {\n  when = eyes.closed\n}\n");
+    return compiler.compile({ textDocument: { uri: MAIN } }).program!;
+  };
+
+  const acceptEyes = (source: string, label: string) => {
+    const item = complete(source.replace("|", "@0"), { program: eyesProgram(), config }).items.find((i) => String(i.label) === label);
+    expect(item, label).toBeDefined();
+    return accept(source, item!).text;
+  };
+
+  it("a state after `group.` completes the bare state name", () => {
+    expect(acceptEyes("define morph.blink {\n  when = eyes.|\n}\n", "closed")).toBe("define morph.blink {\n  when = eyes.closed\n}\n");
+  });
+
+  it("a state after `group.` in a `when` list completes the bare state name", () => {
+    expect(acceptEyes("define morph.blink {\n  when {\n    eyes.|\n  }\n}\n", "closed")).toBe(
+      "define morph.blink {\n  when {\n    eyes.closed\n  }\n}\n",
+    );
+  });
+
+  it("a condition completed inside a written condition in a `when` list replaces all of it", () => {
+    expect(acceptEyes("define morph.blink {\n  when {\n    e|yes.open\n  }\n}\n", "eyes.closed")).toBe(
+      'define morph.blink {\n  when {\n    "eyes.closed"\n  }\n}\n',
+    );
   });
 });
 

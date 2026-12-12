@@ -82,7 +82,7 @@ export const stylePictureTypingAt = (
   const typed = match[3]!;
   if (!define) return { inline, typed, start: cursor - typed.length };
   const mark = match[2] || '"';
-  const after = valueRestAfter(lineAfterCursor, match[2] || null, ":");
+  const after = valueRestAfter(lineAfterCursor, match[2] || null);
   const quote = !match[2] ? "none" : after.closed ? "closed" : "open";
   return { inline, typed, start: cursor - typed.length, quote, mark, rest: after.rest };
 };

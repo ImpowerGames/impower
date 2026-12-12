@@ -259,6 +259,46 @@ const DEFINE_SEPARATOR_NAMES = nodeNameSet(["LuauCommaSeparator", "LuauSemicolon
 
 const DEFINE_ENTRY_PARENT_NAMES = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauDefineBlock_content"]);
 
+const FIELD_TABLE_PATH_NAMES = nodeNameSet([
+  "LuauTable",
+  "LuauTable_content",
+  "LuauAssignmentOperation",
+  "LuauAssignmentOperation_content",
+  "LuauVariableAssignment",
+  "LuauVariableAssignment_content",
+  "LuauPropertyDefinition",
+  "LuauPropertyDefinition_content",
+]);
+
+export function isDefineFieldTable(table: SyntaxNode): boolean {
+  if (table.name !== "LuauTable") return false;
+  for (let node = table.parent; node; node = node.parent) {
+    if (DEFINE_ENTRY_PARENT_NAMES.has(node.name)) return true;
+    if (!FIELD_TABLE_PATH_NAMES.has(node.name)) return false;
+  }
+  return false;
+}
+
+export function defineFieldTableHolds(table: SyntaxNode, offset: number): boolean {
+  const begin = findChildByName(table, "LuauTable_begin");
+  const end = findChildByName(table, "LuauTable_end");
+  const closeFrom = end && end.to > end.from ? end.from : table.to;
+  return offset >= (begin ? begin.to : table.from + 1) && offset <= closeFrom;
+}
+
+const isDefineEntrySeparator = (node: SyntaxNode): boolean => {
+  if (node.name === "PunctuationBraceOpen") {
+    let table = node.parent;
+    while (table && table.name !== "LuauTable" && table.name.startsWith("LuauTable_begin")) table = table.parent;
+    return !!table && isDefineFieldTable(table);
+  }
+  if (!DEFINE_SEPARATOR_NAMES.has(node.name)) return false;
+  const parent = node.parent;
+  if (!parent) return false;
+  if (DEFINE_ENTRY_PARENT_NAMES.has(parent.name)) return true;
+  return parent.name === "LuauTable_content" && !!parent.parent && isDefineFieldTable(parent.parent);
+};
+
 const UNCLOSED_QUOTE_TOKEN_NAMES = nodeNameSet([
   "LuauSparkleElementInvalid",
   "InlinePropLiteralValue",
@@ -280,9 +320,7 @@ export function braceEntryAt(
     to: offset,
     enter: (node) => {
       if (node.to > offset && node.from >= offset) return false;
-      const separator =
-        ENTRY_SEPARATOR_NAMES.has(node.name) ||
-        (DEFINE_SEPARATOR_NAMES.has(node.name) && DEFINE_ENTRY_PARENT_NAMES.has(node.node.parent?.name ?? ""));
+      const separator = ENTRY_SEPARATOR_NAMES.has(node.name) || isDefineEntrySeparator(node.node);
       if (separator && node.to <= offset) {
         separators.push(node.to);
       } else if (node.name === "LuauSparkleElement_begin" && node.from < offset) {
