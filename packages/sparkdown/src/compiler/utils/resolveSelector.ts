@@ -1,6 +1,6 @@
 import type { SparkSelector } from "../types/SparkSelector";
 import type { ProjectReadView } from "../validators/contracts";
-import { DEFINITION_ORDER } from "../validators/inputTables";
+import { CONTEXT_TYPE, DEFINITION_ORDER } from "../validators/inputTables";
 import { selectProperty } from "./selectProperty";
 
 const searchNames = (
@@ -32,7 +32,7 @@ export const selectContextPath = <T>(
   const parts = path.split(".");
   const type = parts[0]!;
   if (parts.length === 1) {
-    return read.types().includes(type) ? [read.names(type) as T, type] : [undefined, ""];
+    return read.get(CONTEXT_TYPE, type) ? [read.names(type) as T, type] : [undefined, ""];
   }
   if (parts[1]) {
     const name = parts[1];

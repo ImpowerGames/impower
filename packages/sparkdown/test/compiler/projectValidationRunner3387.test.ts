@@ -1,5 +1,5 @@
 import { RangeSet } from "@codemirror/state";
-import { NodeType, Tree } from "@lezer/common";
+import { NodeSet, NodeType, Tree } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import {
   ProjectValidationRunner,
@@ -350,5 +350,117 @@ describe("ProjectValidationRunner (#3387)", () => {
     expect(validator.kind === "validator" && Object.isFrozen((validator.outcomes[0] as { data: { nested: number[] } }).data.nested)).toBe(true);
     expect(validator.kind === "validator" && Object.isFrozen(validator.facts[0]![1])).toBe(true);
     expect(table.kind === "table" && Object.isFrozen(table.value)).toBe(true);
+  });
+});
+
+const BUFFER_TYPES = ["Script", "Statement", "Name", "KindA", "KindB", "Empty"].map((name, id) => NodeType.define({ id, name, top: id === 0 }));
+const [B_SCRIPT, B_STATEMENT, B_NAME, KIND_A, KIND_B, EMPTY] = BUFFER_TYPES as [NodeType, NodeType, NodeType, NodeType, NodeType, NodeType];
+const BUFFER_SET = new NodeSet(BUFFER_TYPES);
+
+interface BufferedStatement {
+  text: string;
+  type?: NodeType;
+  children?: [NodeType, number, number][];
+  marks?: [number, number, SparkdownAnnotation<Ref>][];
+}
+
+const buffered = (statements: readonly BufferedStatement[]): ValidationScripts => {
+  let text = "";
+  const buffer: number[] = [];
+  const ranges: ReturnType<SparkdownAnnotation<Ref>["range"]>[] = [];
+  for (const statement of statements) {
+    if (text) text += "\n";
+    const from = text.length;
+    const children = statement.children ?? [];
+    for (const [type, start, end] of children) buffer.push(type.id, from + start, from + end, 4);
+    buffer.push((statement.type ?? B_STATEMENT).id, from, from + statement.text.length, 4 * (1 + children.length));
+    for (const [start, end, mark] of statement.marks ?? []) ranges.push(mark.range(from + start, from + end));
+    text += statement.text;
+  }
+  const tree = Tree.build({ buffer, nodeSet: BUFFER_SET, topID: B_SCRIPT.id, length: text.length });
+  const references = RangeSet.of(ranges, true) as unknown as RangeSet<SparkdownAnnotation<unknown>>;
+  return {
+    uris: [URI],
+    document: () => ({
+      read: (from, to) => text.slice(from, to),
+      range: (from, to) => ({ start: { line: 0, character: from }, end: { line: 0, character: to } }),
+    }),
+    tree: () => tree,
+    annotations: (_uri, name) => (name === "references" ? references : undefined),
+  };
+};
+
+const runOn = (
+  runner: ProjectValidationRunner,
+  scripts: ValidationScripts,
+  context: Record<string, Record<string, unknown>>,
+  validators: readonly StatementValidator<any, any>[],
+) => {
+  const placed: PlacedOutcome[] = [];
+  runner.work.begin();
+  runner.run({
+    program: program(),
+    commit: true,
+    fill: [],
+    check: [...validators, { name: "collect", reconcile: (found) => placed.push(...found) }],
+    scripts: () => scripts,
+    context: () => context,
+    inputs: () => ({ context }),
+  });
+  return { placed, work: runner.work.reading() };
+};
+
+const nodeChecker = (name: string, nodes: readonly string[]): StatementValidator<NodeView> => ({
+  name,
+  items: { nodes },
+  check: (node, read) => {
+    read.types();
+    return [{ kind: "diagnostic", from: node.from, to: node.to, code: "seen", severity: DiagnosticSeverity.Hint, message: `${node.name} ${node.from}-${node.to}` }];
+  },
+});
+
+describe("ProjectValidationRunner over statements lezer keeps in a buffer (#3387)", () => {
+  test("tells statements with the same text apart by their marks, and serves each from its own result", () => {
+    const first = SparkdownAnnotation.mark<Ref>({ name: "bg" });
+    const second = SparkdownAnnotation.mark<Ref>({ name: "fg" });
+    const scripts = buffered([
+      { text: "show x", children: [[B_NAME, 5, 6]], marks: [[5, 6, first]] },
+      { text: "show x", children: [[B_NAME, 5, 6]], marks: [[5, 6, second]] },
+    ]);
+    expect(scripts.tree(URI)!.topNode.firstChild!.tree).toBeNull();
+    const runner = new ProjectValidationRunner();
+    const once = runOn(runner, scripts, { image: { bg: {} } }, [REFS]);
+    expect(where(once.placed)).toEqual(["12-13 missing fg"]);
+    expect(once.work["testReferences"]).toMatchObject({ evaluated: 2, reused: 0 });
+    const again = runOn(runner, scripts, { image: { bg: {} } }, [REFS]);
+    expect(where(again.placed)).toEqual(["12-13 missing fg"]);
+    expect(again.work["testReferences"]).toMatchObject({ evaluated: 0, reused: 2 });
+  });
+
+  test("hands node validators each buffered statement's own nodes, whatever text another statement shares with it", () => {
+    for (const order of [
+      [KIND_A, KIND_B],
+      [KIND_B, KIND_A],
+    ]) {
+      const scripts = buffered(order.map((type) => ({ text: "x", type })));
+      const runner = new ProjectValidationRunner();
+      const seen = (found: readonly PlacedOutcome[]) =>
+        found.map(({ range, outcome }) => `${range.start.character} ${outcome.kind === "diagnostic" ? outcome.message : ""}`);
+      const once = runOn(runner, scripts, {}, [nodeChecker("kindA", ["KindA"])]);
+      const at = order.indexOf(KIND_A) * 2;
+      expect(seen(once.placed)).toEqual([`${at} KindA 0-1`]);
+      const again = runOn(runner, scripts, {}, [nodeChecker("kindA", ["KindA"])]);
+      expect(seen(again.placed)).toEqual([`${at} KindA 0-1`]);
+      expect(again.work["kindA"]).toMatchObject({ evaluated: 0, reused: 2 });
+    }
+  });
+
+  test("walks a zero-width node at a statement's end", () => {
+    const scripts = buffered([{ text: "ab", children: [[EMPTY, 2, 2]] }, { text: "cd", children: [[EMPTY, 0, 0]] }]);
+    const found = runOn(new ProjectValidationRunner(), scripts, {}, [nodeChecker("empties", ["Empty"])]);
+    expect(found.placed.map(({ range, outcome }) => `${range.start.character} ${outcome.kind === "diagnostic" ? outcome.message : ""}`)).toEqual([
+      "2 Empty 2-2",
+      "3 Empty 0-0",
+    ]);
   });
 });

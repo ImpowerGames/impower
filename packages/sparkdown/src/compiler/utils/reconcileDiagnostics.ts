@@ -39,8 +39,8 @@ const diagnosticOf = (
   range,
   severity: outcome.severity,
   code: outcome.code,
-  message: outcome.message,
-  ...(outcome.data !== undefined ? { data: outcome.data } : {}),
+  message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
+  ...(outcome.data !== undefined ? { data: structuredClone(outcome.data) } : {}),
   ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
   relatedInformation: outcome.relatedInformation
     ? outcome.relatedInformation.map((info) => ({ ...info }))

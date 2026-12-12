@@ -50,7 +50,13 @@ export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
   equal: sameStrings,
 };
 
+export const CONTEXT_TYPE: InputTable<string, boolean> = {
+  name: "contextType",
+  input: (type, inputs) => own(inputs.context, type) !== undefined,
+};
+
 export const INPUT_TABLES: readonly InputTable<any, any>[] = [
+  CONTEXT_TYPE,
   DEFINITION_ORDER,
   FUNCTION_LOCATIONS,
   SCENE_LOCATIONS,

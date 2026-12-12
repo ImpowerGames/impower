@@ -91,9 +91,41 @@ interface ResultEntry {
   readonly outcomes: readonly Outcome[];
   readonly reads: readonly RecordedRead[];
   readonly facts: readonly (readonly [string, unknown])[];
-  readonly marks?: number;
+  readonly marks?: readonly PlacedMark[];
   verifiedAt: number;
 }
+
+interface PlacedMark {
+  readonly mark: SparkdownAnnotation<unknown>;
+  readonly from: number;
+  readonly length: number;
+}
+
+const sameMarks = (kept: readonly PlacedMark[] | undefined, marks: readonly PlacedMark[]): boolean =>
+  kept !== undefined &&
+  kept.length === marks.length &&
+  kept.every((item, i) => item.mark === marks[i]!.mark && item.from === marks[i]!.from && item.length === marks[i]!.length);
+
+const bufferTokens = new WeakMap<object, Map<number, object>>();
+
+const statementIdentity = (node: SyntaxNode): object | undefined => {
+  if (node.tree) return node.tree;
+  const internals = node as unknown as { context?: { buffer?: object }; index?: unknown };
+  const buffer = internals.context?.buffer;
+  const index = internals.index;
+  if (!buffer || typeof index !== "number") return undefined;
+  let tokens = bufferTokens.get(buffer);
+  if (!tokens) {
+    tokens = new Map();
+    bufferTokens.set(buffer, tokens);
+  }
+  let token = tokens.get(index);
+  if (!token) {
+    token = {};
+    tokens.set(index, token);
+  }
+  return token;
+};
 
 interface NameArray {
   readonly keys: readonly string[];
@@ -125,8 +157,6 @@ export interface RunSummary {
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 const STRICT = typeof process !== "undefined" && !!process.env?.["VITEST"];
-
-const MARKS_WORTH_A_JUMP = 16;
 
 export const deepFreeze = <T>(value: T): T => {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -634,7 +664,7 @@ export class ProjectValidationRunner {
         if ("annotations" in items) {
           const set = scripts.annotations(uri, items.annotations);
           if (set) {
-            this.walkAnnotations(session, state.validator, state.work, uri, document, tree, set, state.items, state.previousByUri?.get(uri), next, placer(state.validator.name));
+            this.walkAnnotations(session, state.validator, state.work, uri, tree, set, state.items, state.previousByUri?.get(uri), next, placer(state.validator.name));
           }
         }
       }
@@ -665,16 +695,11 @@ export class ProjectValidationRunner {
     return counts;
   }
 
-  protected statementKey(node: SyntaxNode, document: ValidatedDocument): unknown {
-    return node.tree ?? document.read(node.from, node.to);
-  }
-
   protected walkAnnotations(
     session: Session,
     validator: StatementValidator<any, any>,
     work: PassWork,
     uri: string,
-    document: ValidatedDocument,
     tree: Tree,
     set: RangeSet<SparkdownAnnotation<unknown>>,
     items: WeakMap<object, ResultEntry>,
@@ -682,57 +707,57 @@ export class ProjectValidationRunner {
     next: Map<unknown, ResultEntry>,
     place: (outcomes: readonly Outcome[], offset: number) => void,
   ): void {
-    let cur = set.iter();
-    const itemEntry = (statementFrom: number): ResultEntry => {
-      const mark = cur.value!;
-      const length = cur.to - cur.from;
-      const kept = items.get(mark);
-      if (this.reusable(session, kept, length)) {
+    const cur = set.iter();
+    const collect = (end: number): PlacedMark[] => {
+      const found: PlacedMark[] = [];
+      while (cur.value && cur.from < end) {
+        found.push({ mark: cur.value, from: cur.from, length: cur.to - cur.from });
+        cur.next();
+      }
+      return found;
+    };
+    const itemEntry = (item: PlacedMark, statementFrom: number): ResultEntry => {
+      const kept = items.get(item.mark);
+      if (this.reusable(session, kept, item.length)) {
         return kept;
       }
-      const from = cur.from - statementFrom;
-      const entry = this.evaluate(session, validator, { from, to: from + length, value: mark.type }, from, length);
-      items.set(mark, entry);
+      const from = item.from - statementFrom;
+      const entry = this.evaluate(session, validator, { from, to: from + item.length, value: item.mark.type }, from, item.length);
+      items.set(item.mark, entry);
       return entry;
     };
     for (let node = tree.topNode.firstChild; ; node = node.nextSibling) {
-      const end = node ? node.from : Number.POSITIVE_INFINITY;
-      while (cur.value && cur.from < end) {
-        const kept = items.get(cur.value);
-        const entry = itemEntry(cur.from);
+      for (const item of collect(node ? node.from : Number.POSITIVE_INFINITY)) {
+        const kept = items.get(item.mark);
+        const entry = itemEntry(item, item.from);
         if (entry === kept) work.reused += 1;
         else evaluatedIn(work, uri);
-        place(entry.outcomes, cur.from);
-        cur.next();
+        place(entry.outcomes, item.from);
       }
       if (!node) break;
-      if (!cur.value || cur.from >= node.to) continue;
-      const key = this.statementKey(node, document);
+      const found = collect(node.to);
+      if (found.length === 0) continue;
+      const marks = found.map((item) => ({ mark: item.mark, from: item.from - node.from, length: item.length }));
+      const key = marks[0]!.mark;
       const length = node.to - node.from;
       const kept = previous?.get(key) ?? next.get(key);
-      if (this.reusable(session, kept, length)) {
+      if (kept && sameMarks(kept.marks, marks) && this.reusable(session, kept, length)) {
         work.reused += 1;
         next.set(key, kept);
         place(kept.outcomes, node.from);
-        if ((kept.marks ?? 0) >= MARKS_WORTH_A_JUMP) cur = set.iter(node.to);
-        while (cur.value && cur.from < node.to) cur.next();
         continue;
       }
       const outcomes: Outcome[] = [];
       const reads = new DistinctReads();
       const facts: (readonly [string, unknown])[] = [];
       let evaluated = false;
-      let marks = 0;
-      while (cur.value && cur.from < node.to) {
-        const relative = cur.from - node.from;
-        const kept = items.get(cur.value);
-        const entry = itemEntry(node.from);
-        evaluated ||= entry !== kept;
-        marks += 1;
-        outcomes.push(...shift(entry.outcomes, relative));
+      for (const item of found) {
+        const before = items.get(item.mark);
+        const entry = itemEntry(item, node.from);
+        evaluated ||= entry !== before;
+        outcomes.push(...shift(entry.outcomes, item.from - node.from));
         reads.add(entry.reads);
         facts.push(...entry.facts);
-        cur.next();
       }
       if (evaluated) evaluatedIn(work, uri);
       else work.reused += 1;
@@ -757,12 +782,12 @@ export class ProjectValidationRunner {
     tree: Tree,
   ): void {
     for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-      const key = this.statementKey(node, document);
+      const key = statementIdentity(node);
       const length = node.to - node.from;
       const rebuilt: { state: (typeof states)[number]; outcomes: Outcome[]; reads: RecordedRead[]; facts: (readonly [string, unknown])[] }[] = [];
       for (const state of states) {
-        const kept = state.previous?.get(key) ?? state.next.get(key);
-        if (this.reusable(session, kept, length)) {
+        const kept = key === undefined ? undefined : (state.previous?.get(key) ?? state.next.get(key));
+        if (key !== undefined && this.reusable(session, kept, length)) {
           state.work.reused += 1;
           state.next.set(key, kept);
           state.place(kept.outcomes, node.from);
@@ -786,21 +811,32 @@ export class ProjectValidationRunner {
       }
       const statement = node;
       const cursor = node.cursor();
-      do {
+      let depth = 0;
+      for (;;) {
         const targets = byName.get(cursor.name);
-        if (!targets) continue;
-        const view = new StatementNodeView(cursor.node, statement, document);
-        for (const target of targets) {
-          const entry = this.evaluate(session, target.state.validator, view, 0, view.to - view.from);
-          target.outcomes.push(...entry.outcomes);
-          target.reads.push(...entry.reads);
-          target.facts.push(...entry.facts);
+        if (targets) {
+          const view = new StatementNodeView(cursor.node, statement, document);
+          for (const target of targets) {
+            const entry = this.evaluate(session, target.state.validator, view, 0, view.to - view.from);
+            target.outcomes.push(...entry.outcomes);
+            target.reads.push(...entry.reads);
+            target.facts.push(...entry.facts);
+          }
         }
-      } while (cursor.next() && cursor.from < statement.to);
+        if (cursor.firstChild()) {
+          depth += 1;
+          continue;
+        }
+        while (depth > 0 && !cursor.nextSibling()) {
+          cursor.parent();
+          depth -= 1;
+        }
+        if (depth === 0) break;
+      }
       for (const target of rebuilt) {
         const entry: ResultEntry = { length, outcomes: target.outcomes, reads: distinct(target.reads), facts: target.facts, verifiedAt: -1 };
         session.markVerified(entry);
-        target.state.next.set(key, entry);
+        if (key !== undefined) target.state.next.set(key, entry);
         target.state.place(target.outcomes, node.from);
       }
     }

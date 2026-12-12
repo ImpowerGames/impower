@@ -183,3 +183,15 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
     expect(byLine(9)).toEqual([]);
   });
 });
+
+describe("the diagnostics reconciliation hands out (#3387)", () => {
+  test("give each compile its own message and data, so a consumer that changes one leaves the cached outcome as it was", () => {
+    const outcome = placed(range(1, 4), raised("unresolved-name", { data: { closeMatch: { name: "bx", match: "box" } } }));
+    const first = reconcileDiagnostics({}, [outcome]).diagnostics[URI]![0]!;
+    (first.message as { value: string }).value = "changed";
+    first.data.closeMatch.match = "changed";
+    const second = reconcileDiagnostics({}, [outcome]).diagnostics[URI]![0]!;
+    expect(second.message).toEqual({ kind: "markdown", value: "unresolved-name" });
+    expect(second.data).toEqual({ closeMatch: { name: "bx", match: "box" } });
+  });
+});

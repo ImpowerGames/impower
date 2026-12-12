@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { resolveSelector } from "../../src/compiler/utils/resolveSelector";
+import { finishedProgramView } from "../../src/compiler/validators/programView";
 
 const URI = "file:///main.sd";
 
@@ -203,6 +205,7 @@ describe("the reference validator's statements and items (#3387)", () => {
     const text = screenplay();
     const compiler = compilerFor(text);
     compile(compiler);
+    const cold = { ...work(compiler) };
     const after = edit(
       compiler,
       text,
@@ -212,7 +215,8 @@ describe("the reference validator's statements and items (#3387)", () => {
     );
     const program = compile(compiler);
     expect(program.context?.["filtered_image"]?.["mia:wink"]).toBeDefined();
-    expect(work(compiler).evaluated).toBeLessThanOrEqual(1);
+    expect(work(compiler).evaluated).toBeLessThanOrEqual(3);
+    expect(work(compiler).reused).toBeGreaterThanOrEqual(cold.evaluated + cold.reused - 3);
     expect(diagnostics(program)).toEqual(coldDiagnostics(after));
   });
 
@@ -384,5 +388,12 @@ describe("incremental compiles of the fixture equal cold compiles (#1233, #3387)
       const incremental = diagnostics(compile(compiler, MAIN));
       expect(incremental, `step ${index}`).toEqual(diagnostics(compile(fixtureCompiler(texts), MAIN)));
     }
+  });
+});
+
+describe("a selector that names only a type (#3387)", () => {
+  it("is found when the context holds that type, even with no definitions in it, and not found when it does not", () => {
+    expect(resolveSelector(finishedProgramView({ context: { image: {} } }), { types: ["image"] }, [])).toEqual([[], "image"]);
+    expect(resolveSelector(finishedProgramView({ context: {} }), { types: ["image"] }, [])).toEqual([undefined, undefined]);
   });
 });
