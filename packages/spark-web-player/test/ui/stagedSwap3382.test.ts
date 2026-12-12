@@ -1,0 +1,163 @@
+import { expect, test } from "vitest";
+import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { FakeTransition } from "./transitionFakes.fixture";
+
+const SOURCE = `define MIA as character with
+  name = "MIA"
+end
+
+define SAM as character with
+  name = "SAM"
+end
+
+layout phone {
+  stream.thread {
+    template.dialogue.bubble.incoming #variant=receive { text }
+    template.dialogue.bubble.outgoing #variant=send #add=after { text }
+  }
+}
+
+style bubble {
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+style incoming {
+  @initial { opacity = 0 }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.2s
+  clear = run
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: one
+  MIA [receive]: two
+  SAM [send]: reply >
+  MIA [receive]: three >
+end
+`;
+
+type H = ReturnType<typeof createDOMHarness>;
+
+const PRESENCE = "data-presence";
+
+async function tick(h: H, rounds = 12) {
+  for (let i = 0; i < rounds; i++) {
+    await flushMicrotasks(15);
+    (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+}
+
+const shown = (h: H): string =>
+  ((h.game as any)._coordinator?._instructions?.text?.dialogue ?? []).map((event: any) => event.text).join("");
+
+const visible = (h: H, el: Element): boolean => {
+  const view = h.overlay.ownerDocument.defaultView!;
+  return view.getComputedStyle(el).visibility !== "hidden" && view.getComputedStyle(el).position !== "absolute";
+};
+
+const bubbles = (h: H): string[] =>
+  Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble"))
+    .filter((el) => visible(h, el))
+    .map((el) => el.textContent ?? "");
+
+async function atSend() {
+  const h = createDOMHarness(SOURCE, 0, { compose: true, autoOpenAll: false });
+  await h.ready;
+  h.game.module.ui.sweepReconcile();
+  await flushMicrotasks(30);
+  const win = h.overlay.ownerDocument.defaultView as any;
+  const hides = new Map<Element, FakeTransition>();
+  win.Element.prototype.getAnimations = function (this: Element) {
+    if (this.getAttribute(PRESENCE) !== "hide") {
+      return [];
+    }
+    if (!hides.has(this)) {
+      hides.set(this, new FakeTransition(this, "opacity", 220));
+    }
+    const hide = hides.get(this)!;
+    return hide.playState === "finished" ? [] : [hide];
+  };
+  win.requestAnimationFrame = (callback: (time: number) => void) =>
+    setTimeout(() => callback(Number(win.document.timeline.currentTime ?? 0)), 1);
+  win.document.timeline.currentTime = 0;
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  for (let i = 0; i < 20 && shown(h) !== "reply"; i++) {
+    await tick(h, 2);
+    if (shown(h) !== "reply") {
+      h.game.clickedToContinue();
+    }
+  }
+  await tick(h);
+  expect(shown(h)).toBe("reply");
+  expect(bubbles(h)).toEqual(["one", "two"]);
+  const leaving = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble"));
+  const order: string[] = [];
+  const observer = new win.MutationObserver((records: MutationRecord[]) => {
+    for (const record of records) {
+      if (record.type === "attributes" && leaving.includes(record.target as HTMLElement) && (record.target as Element).getAttribute(PRESENCE) === "hide") {
+        order.push("hide");
+      }
+      for (const node of Array.from(record.addedNodes)) {
+        if ((node as Element).classList?.contains("bubble") && (node as Element).textContent) {
+          order.push(`made ${(node as Element).textContent}`);
+        }
+      }
+    }
+  });
+  return {
+    h,
+    leaving,
+    order,
+    watch: () => observer.observe(h.overlay, { subtree: true, childList: true, attributes: true, attributeFilter: [PRESENCE] }),
+    finishHides: () => {
+      for (const hide of hides.values()) {
+        hide.finish();
+      }
+    },
+  };
+}
+
+test("a send writes the next page hidden before the leaving bubbles start their @hide, then reveals it in place when the @hide ends", async () => {
+  const { h, leaving, order, watch, finishHides } = await atSend();
+  watch();
+  h.game.clickedToContinue();
+  await tick(h);
+  expect(shown(h)).toBe("three");
+  expect(leaving.every((el) => el.getAttribute(PRESENCE) === "hide")).toBe(true);
+  const staged = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).filter((el) => !leaving.includes(el));
+  expect(staged.map((el) => el.textContent)).toEqual(["reply", "three"]);
+  expect(staged.some((el) => visible(h, el))).toBe(false);
+  expect(bubbles(h)).toEqual(["one", "two"]);
+  expect(order.indexOf("made reply")).toBeGreaterThanOrEqual(0);
+  expect(order.indexOf("made reply")).toBeLessThan(order.indexOf("hide"));
+  finishHides();
+  await tick(h);
+  expect(leaving.some((el) => el.isConnected)).toBe(false);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
+  for (const el of staged) {
+    expect(el.style.getPropertyValue("position")).toBe("");
+    expect(el.style.getPropertyValue("max-height")).toBe("");
+    expect(el.style.getPropertyPriority("visibility")).toBe("");
+  }
+});
+
+test("a click during the leave reveals the staged page at once, before the @hide ends", async () => {
+  const { h, leaving } = await atSend();
+  h.game.clickedToContinue();
+  await tick(h);
+  expect(shown(h)).toBe("three");
+  expect(bubbles(h)).toEqual(["one", "two"]);
+  const staged = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).filter((el) => !leaving.includes(el));
+  expect(staged.map((el) => el.textContent)).toEqual(["reply", "three"]);
+  h.game.clickedToContinue();
+  await tick(h);
+  expect(leaving.some((el) => el.isConnected)).toBe(false);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(staged.every((el) => el.isConnected && visible(h, el))).toBe(true);
+});
