@@ -168,6 +168,49 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     expect(last?.speaker).toEqual(glued?.speaker);
   });
 
+  test.each([
+    ["pauses", "", ["One, ", "two, ", "three, "], [">", ">", ">"]],
+    ["pauses and beats that carry on without one", "", ["One, ", "two, ", "three, "], [">", ">>", ">"]],
+    [
+      "textless beats",
+      'store empty = ""',
+      ["One,", "<wait=0> ", "{empty}", "[[show illustration picture]] ", "two, "],
+      [">", ">>", ">", ">>", ">"],
+    ],
+    ["a written line break", "", ["One,\\ ", "two, ", "three,"], [">", ">>", ">"]],
+  ])("a box carried on across several beats with %s shows the glued line's words, and plays each directive once", async (_label, prelude, parts, marks) => {
+    const lines = (carried: boolean) =>
+      parts.map((part, index) => `  ${index === 0 ? "ADA: " : ".. "}${part}..${carried ? ` ${marks[index]}` : ""}\n`).join("");
+    const [glued] = await play(`${prelude}\nscene start\n${lines(false)}  .. done.\nend\n`, 1);
+    const carried = await play(`${prelude}\nscene start\n${lines(true)}  .. done.\nend\n`, parts.length + 1);
+    const shown = carried.filter((beat) => beat?.text);
+    const last = shown.at(-1);
+    expect(text(last, "dialogue")).toBe(text(glued, "dialogue"));
+    expect(text(last, "action")).toBe("");
+    expect(last?.speaker).toEqual(glued?.speaker);
+    expect(carried.flatMap(images)).toEqual(images(glued));
+    for (let index = 1; index < shown.length; index += 1) {
+      const already = (shown[index]?.text?.["dialogue"] ?? [])
+        .slice(0, shown[index]?.extended?.["dialogue"] ?? 0)
+        .map((event) => event.text ?? "")
+        .join("");
+      expect(already.trimEnd()).toBe(text(shown[index - 1], "dialogue").trimEnd());
+    }
+  });
+
+  test("a tag opened before a box carries on still styles the words after the break, as on the glued line", async () => {
+    const bold = (beat: Instructions | undefined) =>
+      (beat?.text?.["dialogue"] ?? [])
+        .filter((event) => event.style?.["text-weight"] === "700")
+        .map((event) => event.text ?? "")
+        .join("");
+    const [glued] = await play(`scene start\n  ADA: One <b>two ..\n  .. three</b> four.\nend\n`, 1);
+    const carried = await play(`scene start\n  ADA: One <b>two .. >\n  .. three</b> four.\nend\n`, 2);
+    expect(bold(glued)).toBe("two three");
+    expect(text(carried[1], "dialogue")).toBe(text(glued, "dialogue"));
+    expect(bold(carried[1])).toBe(bold(glued));
+  });
+
   test("a choice whose value holds a directive notices its picture once on the menu and once on its echo", async () => {
     const harness = createHarness(
       `${DEFINITIONS}\n\nstore pic = "[[show illustration picture]] "\n\nscene start\n  choose\n    * ADA: {pic}Pick the lock\n  end\n  done\nend\n`,

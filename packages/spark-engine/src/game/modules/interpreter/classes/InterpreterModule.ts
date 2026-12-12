@@ -72,7 +72,7 @@ export interface Cue {
 export interface ShownBox {
   target: string;
   cue?: Cue;
-  text: TextInstruction[];
+  runs: DisplayRun[];
 }
 
 export interface InterpreterMessageMap extends Record<string, any> {}
@@ -89,6 +89,8 @@ type Cell =
   | { kind: "valueClose" };
 
 const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
+
+const SHOWN_END = "\u0000shown";
 
 const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
   const last = runs.at(-1);
@@ -479,13 +481,10 @@ export class InterpreterModule extends Module<
       variant: typedBy?.variant,
       spoken: true,
     };
-    const boxInstructions =
-      box && (boxContent.length > 0 || pause || lifted)
-        ? this.parse(boxContent, boxTarget, boxOptions)
-        : undefined;
+    const continues = Boolean(box && this.plainText(boxContent));
     const carries = Boolean(
       box &&
-        (boxInstructions?.text ||
+        (continues ||
           pause ||
           extend ||
           lifted ||
@@ -516,9 +515,10 @@ export class InterpreterModule extends Module<
       }
     }
     if (content.length > 0 || pause) {
-      const contentOptions: InstructionOptions = { ...options, spoken: true };
       const contentInstructions =
-        boxInstructions ?? this.parse(content, textTarget, contentOptions);
+        carries && box
+          ? this.parse(boxContent, boxTarget, { ...boxOptions, shown: box.runs })
+          : this.parse(content, textTarget, { ...options, spoken: true });
       if (pause && !contentInstructions.text) {
         contentInstructions.text = { [textTarget]: [] };
       }
@@ -529,10 +529,8 @@ export class InterpreterModule extends Module<
         contentInstructions.onward = true;
       }
       if (carries && box) {
-        const text = (contentInstructions.text ??= {});
-        ownList(text, textTarget).unshift(...box.text);
         const extended: Record<string, number> = {
-          [textTarget]: box.text.length,
+          [textTarget]: contentInstructions.extended?.[textTarget] ?? 0,
         };
         if (cue?.name.length && box.cue && sameRuns(withoutDirectives(cue.name), box.cue.name)) {
           extended["character_name"] =
@@ -611,28 +609,10 @@ export class InterpreterModule extends Module<
         this._state.buffer.push(this.cutsceneBeat(cutscene));
       }
       if (extend) {
-        const untrimmed = boxInstructions
-          ? this.parse(withoutLineEnd(boxContent), boxTarget, {
-              ...boxOptions,
-              keepsLeadingSpace: carries,
-              keepsTrailingSpace: true,
-              playsDirectives: false,
-            })
-          : this.parse(withoutLineEnd(content), textTarget, {
-              ...contentOptions,
-              keepsTrailingSpace: true,
-              playsDirectives: false,
-            });
-        const shown = [
-          ...(carries && box ? box.text : []),
-          ...(untrimmed.text?.[textTarget] ?? []).map((event) => {
-            const copy = { ...event };
-            delete copy.after;
-            delete copy.over;
-            return copy;
-          }),
-        ];
-        this._state.box = { target: textTarget, text: shown };
+        this._state.box = {
+          target: textTarget,
+          runs: carries && box ? [...box.runs, ...withoutLineEnd(boxContent)] : withoutLineEnd(content),
+        };
         if (cue) this._state.box.cue = withoutCueDirectives(cue);
       } else if (contentInstructions.text) {
         delete this._state.box;
@@ -1095,6 +1075,8 @@ export class InterpreterModule extends Module<
     let hidden = false;
     let raw = false;
     let currChunk: Chunk | undefined = undefined;
+    let showing = options?.shown !== undefined;
+    let shownEvents = 0;
 
     const activeMarks: string[] = [];
     let alignModifier = "";
@@ -1117,6 +1099,17 @@ export class InterpreterModule extends Module<
       speedModifier = 1;
       pitchModifier = undefined;
       hidden = false;
+    };
+
+    const closeShown = () => {
+      showing = false;
+      currChunk = undefined;
+      for (const phrase of allPhrases) {
+        for (const chunk of phrase.chunks ?? []) {
+          chunk.shown = true;
+          if (chunk.text != null && (phrase.target || "") === textTarget) shownEvents += 1;
+        }
+      }
     };
 
     const startNewPhrase = () => {
@@ -1186,6 +1179,10 @@ export class InterpreterModule extends Module<
 
       const actOnTag = (tag: CompiledTag | undefined) => {
         if (!tag) return;
+        if (tag.name === SHOWN_END) {
+          closeShown();
+          return;
+        }
         if (tag.closes) {
           const index = looks.findLastIndex((entry) => entry.name === tag.name);
           if (index >= 0) {
@@ -1265,7 +1262,7 @@ export class InterpreterModule extends Module<
       };
 
       const playDirective = (directive: CarriedDirective) => {
-        if (options?.playsDirectives === false) {
+        if (showing || options?.playsDirectives === false) {
           startNewPhrase();
           return;
         }
@@ -1579,11 +1576,12 @@ export class InterpreterModule extends Module<
       return linePhrases;
     };
 
-    const lines = splitRunLines(
-      trimRuns(content ?? [], { start: !options?.keepsLeadingSpace, end: !options?.keepsTrailingSpace }),
-    );
+    const runs: readonly DisplayRun[] = options?.shown
+      ? [...options.shown, { kind: "tag", tag: { name: SHOWN_END } }, ...(content ?? [])]
+      : (content ?? []);
+    const lines = splitRunLines(trimRuns(runs));
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimRuns(lines[l]!, { start: l > 0 || !options?.keepsLeadingSpace, end: false });
+      const line = trimRuns(lines[l]!, { end: false });
       resetTags();
       if (this.parentheticalText(line) !== undefined) {
         alignModifier = "center";
@@ -1610,7 +1608,10 @@ export class InterpreterModule extends Module<
       }
     }
 
-    return this.chunksToInstructions(allPhrases, uuids, target, options);
+    if (showing) closeShown();
+    const result = this.chunksToInstructions(allPhrases, uuids, target, options);
+    if (options?.shown) result.extended = { [target]: shownEvents };
+    return result;
   }
 
   protected chunksToInstructions(
@@ -1697,12 +1698,18 @@ export class InterpreterModule extends Module<
       const animationOffset = typewriter?.animation_offset ?? 0;
       if (phrase.chunks) {
         for (const c of phrase.chunks) {
+          if (c.shown) {
+            c.duration = 0;
+            c.voiced = false;
+            c.voicedSyllable = false;
+            c.punctuatedSyllable = false;
+          }
           if (c.text != null) {
             const event: TextInstruction = { control: "show", text: c.text };
             if (time) {
               event.after = time;
             }
-            if (fadeDuration) {
+            if (fadeDuration && !c.shown) {
               event.over = fadeDuration;
             }
             if (c.centered) {
