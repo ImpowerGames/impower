@@ -2709,8 +2709,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return tasks;
   }
 
-  protected redrawStylePictures(elements: readonly Element[]): void {
-    for (const element of elements) {
+  redrawStylePictures(targets: readonly string[]): void {
+    for (const element of targets.flatMap((target) => this.clearReach(target, "marked"))) {
       if (!this.holdsStyleImage(element) || [...this._bends].some((bend) => bend.elements.has(element))) {
         continue;
       }
@@ -10070,11 +10070,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 $.emptyStyleImageShows(target, paths);
               }
             }
-            const cleared = $.context?.system?.simulating
-              ? undefined
-              : this.applyChanges(target, null, true, undefined, undefined, false, elements);
-            $.redrawStylePictures(elements);
-            await cleared;
+            if (!$.context?.system?.simulating) {
+              await this.applyChanges(target, null, true, undefined, undefined, false, elements);
+            }
           }),
         );
       }

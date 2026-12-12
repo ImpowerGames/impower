@@ -12,9 +12,9 @@ export function clearStage(
         key.replace(/#\d+$/, ""),
       ),
     );
-    game.module.ui.image.clearMarked(
-      transientLayers.filter((layer) => !written.has(layer)),
-    );
+    const cleared = transientLayers.filter((layer) => !written.has(layer));
+    game.module.ui.image.clearMarked(cleared);
+    game.module.ui.redrawStylePictures(cleared);
   }
   game.module.ui.image.restoreCleared(instructions);
 }
