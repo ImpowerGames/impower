@@ -25,7 +25,7 @@ const artifactFor = (key: string): MorphArtifact => ({
 });
 
 const input = (key: string): MorphBakeInput => ({ source: "<svg/>", selection: {}, recipes: [blink()], key });
-const bakeLoad = (key: string, source = "s1") => async (): Promise<MorphLoad> => ({ kind: "bake", read: async () => ({ input: input(key), source }) });
+const bakeLoad = (key: string, source = "s1") => async (): Promise<MorphLoad> => ({ kind: "bake", input: input(key), source });
 
 function controlledService(options: ConstructorParameters<typeof MorphBakeService>[0] = {}) {
   const runs: { key: string; signal: AbortSignal; finish: () => void }[] = [];
@@ -126,10 +126,7 @@ describe("morph bake service", () => {
 
   test("invalidating an edited source drops its artifacts; one still shown goes when released", async () => {
     const { service, runs } = controlledService();
-    const pending = service.request("k", async (): Promise<MorphLoad> => ({
-      kind: "bake",
-      read: async () => ({ input: input("k"), source: "s1", uri: "file:///bunny.svg" }),
-    }));
+    const pending = service.request("k", async () => ({ kind: "bake", input: input("k"), source: "s1", uri: "file:///bunny.svg" }));
     await settle();
     runs[0]!.finish();
     const handle = await pending;
@@ -190,7 +187,8 @@ describe("morph bake service", () => {
     const svg = portrait();
     const load = (key: string, selection: Record<string, string>) => async (): Promise<MorphLoad> => ({
       kind: "bake",
-      read: async () => ({ input: { source: svg, selection, recipes: [blink()], key }, source: "bunny" }),
+      input: { source: svg, selection, recipes: [blink()], key },
+      source: "bunny",
     });
     (await service.request("plain", load("plain", {}))).release();
     (await service.request("explicit", load("explicit", { eyes: "open" }))).release();

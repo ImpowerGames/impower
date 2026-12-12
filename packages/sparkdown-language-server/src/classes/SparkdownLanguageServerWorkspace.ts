@@ -68,13 +68,6 @@ interface MorphConsumer {
   files?: Record<string, string>;
 }
 
-interface MorphBakeBatch {
-  controller: AbortController;
-  program: SparkProgram;
-  keys: Set<string>;
-  artwork: Set<string>;
-}
-
 export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected _documents: SparkdownDocumentRegistry;
 
@@ -469,11 +462,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._morphDiagnostics ??= new Map());
   }
 
-  protected _morphBakeBatches?: Map<string, MorphBakeBatch>;
+  protected _morphBakeBatches?: Map<string, AbortController>;
 
   protected get morphBakeBatches() {
     return (this._morphBakeBatches ??= new Map());
   }
+
+  protected _decodedArtwork?: WeakMap<object, { data: string; text: string }>;
 
   protected morphHost(program: SparkProgram): MorphHost {
     return createMorphHost({
@@ -483,27 +478,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
-  protected batchMorphHost(owner: string): MorphHost {
+  protected entryMorphHost(owner: string): MorphHost {
     return createMorphHost({
       service: this.morphService,
       channel: () => this._entryPrograms.get(owner)?.morphs,
-      readSource: async (ref) => this.readMorphSource(this.morphBatchProgram(ref.key), ref),
+      readSource: async (ref) => this.readMorphSource(this._entryPrograms.get(owner), ref),
     });
-  }
-
-  protected morphBatchProgram(key: string): SparkProgram | undefined {
-    for (const batch of this.morphBakeBatches.values()) {
-      if (batch.keys.has(key)) return batch.program;
-    }
-    return undefined;
-  }
-
-  protected cancelMorphBakesReading(uri: string) {
-    for (const [owner, batch] of this._morphBakeBatches ?? []) {
-      if (owner !== uri && !batch.artwork.has(uri)) continue;
-      this._morphBakeBatches!.delete(owner);
-      batch.controller.abort();
-    }
   }
 
   protected readMorphSource(program: SparkProgram | undefined, ref: MorphRef): { text: string; uri?: string } | undefined {
@@ -517,9 +497,17 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const file = uri ? this._watchedFiles.get(uri) : undefined;
     const text =
       file?.text ||
-      (file?.data ? decodeSVGSource(file.data) : undefined) ||
-      (typeof image?.data === "string" && image.data ? decodeSVGSource(image.data) : undefined);
+      (file?.data ? this.decodedArtwork(file, file.data) : undefined) ||
+      (typeof image?.data === "string" && image.data ? this.decodedArtwork(image, image.data) : undefined);
     return text ? { text, ...(uri ? { uri } : {}) } : undefined;
+  }
+
+  protected decodedArtwork(holder: object, data: string): string {
+    const decoded = (this._decodedArtwork ??= new WeakMap()).get(holder);
+    if (decoded?.data === data) return decoded.text;
+    const text = decodeSVGSource(data);
+    this._decodedArtwork.set(holder, { data, text });
+    return text;
   }
 
   protected morphRefs(program: SparkProgram): MorphConsumer[] {
@@ -556,20 +544,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const superseded = owner ? this.morphBakeBatches.get(owner) : undefined;
     if (pending.size === 0) {
       if (owner) this.morphBakeBatches.delete(owner);
-      superseded?.controller.abort();
+      superseded?.abort();
       return;
     }
     const controller = new AbortController();
-    if (owner) {
-      const artwork = new Set(
-        consumers
-          .filter(({ ref }) => pending.has(ref.key))
-          .flatMap((consumer) => [consumer.uri, ...Object.values(consumer.files ?? {})])
-          .filter((uri): uri is string => !!uri),
-      );
-      this.morphBakeBatches.set(owner, { controller, program, keys: new Set(pending.keys()), artwork });
-    }
-    const host = owner ? this.batchMorphHost(owner) : this.morphHost(program);
+    if (owner) this.morphBakeBatches.set(owner, controller);
+    const host = owner ? this.entryMorphHost(owner) : this.morphHost(program);
     const requests = [...pending.values()].map(({ variant, ref }) =>
       host.resolve(ref, { signal: controller.signal }).then(
         (handle) => {
@@ -590,9 +570,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         },
       ),
     );
-    superseded?.controller.abort();
+    superseded?.abort();
     void Promise.allSettled(requests).then(() => {
-      if (owner && this.morphBakeBatches.get(owner)?.controller === controller) this.morphBakeBatches.delete(owner);
+      if (owner && this.morphBakeBatches.get(owner) === controller) this.morphBakeBatches.delete(owner);
       if (controller.signal.aborted) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
       const uris = new Set(
@@ -974,7 +954,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }) {
     this._fileChanges += 1;
     this._morphService?.invalidate((entry) => entry.uri === file?.uri);
-    if (file) this.cancelMorphBakesReading(file.uri);
     if (
       file &&
       file.type === "script" &&
@@ -1009,7 +988,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._fileChanges += 1;
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
     this._entryPrograms.delete(file.uri);
-    this.cancelMorphBakesReading(file.uri);
+    this._morphBakeBatches?.get(file.uri)?.abort();
+    this._morphBakeBatches?.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
     this._lastFormattedText.delete(file.uri);
     this.forgetWrittenMessages(file.uri);

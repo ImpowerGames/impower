@@ -90,31 +90,26 @@ export function createMorphHost(options: MorphHostOptions): MorphHost {
       if (!recipe) throw new Error(`The program has no recipe for \`${name}\`.`);
       recipes.push(recipe);
     }
-    const variant = variantName(options.channel(), ref);
+    const source = await options.readSource?.(ref, signal);
+    if (!source) throw new Error(`The artwork for \`${ref.image}\` is not available to bake.`);
+    let selection: Record<string, string>;
+    try {
+      selection = JSON.parse(ref.selection);
+    } catch {
+      selection = {};
+    }
     return {
       kind: "bake",
-      read: async (readSignal) => {
-        const source = await options.readSource?.(ref, readSignal);
-        if (!source) throw new Error(`The artwork for \`${ref.image}\` is not available to bake.`);
-        let selection: Record<string, string>;
-        try {
-          selection = JSON.parse(ref.selection);
-        } catch {
-          selection = {};
-        }
-        return {
-          input: {
-            source: source.text,
-            selection,
-            recipes,
-            key: ref.key,
-            variant,
-            ...(source.uri === undefined ? {} : { uri: source.uri }),
-          },
-          source: hashText(source.text),
-          ...(source.uri === undefined ? {} : { uri: source.uri }),
-        };
+      input: {
+        source: source.text,
+        selection,
+        recipes,
+        key: ref.key,
+        variant: variantName(options.channel(), ref),
+        ...(source.uri === undefined ? {} : { uri: source.uri }),
       },
+      source: hashText(source.text),
+      ...(source.uri === undefined ? {} : { uri: source.uri }),
     };
   };
   return {
