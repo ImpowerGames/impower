@@ -10,10 +10,13 @@ describe("the fast tier reports the Luau syntax errors validateTypes reported, f
 
   test("every case reports the same syntax errors from the fast tier, none from validateTypes, and the same diagnostics", () => {
     const mismatches: ParityMismatch[] = [];
+    let syntax = 0;
     for (const compile of compiles) {
-      const mismatch = compareWithPreSlice(compile);
-      if (mismatch) mismatches.push(mismatch);
+      const result = compareWithPreSlice(compile);
+      syntax += result.syntax;
+      if (result.mismatch) mismatches.push(result.mismatch);
     }
     expect(mismatches, JSON.stringify(mismatches.slice(0, 12), null, 1)).toEqual([]);
+    expect(syntax).toBeGreaterThan(100);
   }, 2_400_000);
 });

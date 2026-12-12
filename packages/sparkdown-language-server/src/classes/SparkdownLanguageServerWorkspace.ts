@@ -354,9 +354,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       text: string;
     };
   }) {
+    const uri = params.textDocument.uri;
+    const previous = this._documents.get(uri);
+    const unchanged = previous !== undefined && previous.getText() === params.textDocument.text.replace(/\r\n|\r/g, "\n");
+    const compiledAs = unchanged ? previous.version : undefined;
     this._documents.add(params);
-    this.scheduleLuauDocument(params.textDocument.uri);
-    this.openFastTier(params.textDocument.uri, params.textDocument.version);
+    if (!unchanged) {
+      this.replaceSource(uri);
+    }
+    this.scheduleLuauDocument(uri);
+    this.openFastTier(uri, params.textDocument.version, compiledAs);
   }
 
   override async onChangeTextDocument(params: {
@@ -670,14 +677,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this.fastTierEdits.has(uri);
   }
 
-  protected openFastTier(uri: string, version: number) {
+  protected openFastTier(uri: string, version: number, compiledAs: number | undefined) {
     this.closeFastTier(uri);
     if (!this.textDocumentIsOpen(uri) || !this.isScriptDocument(uri) || !this._documents.has(uri)) {
       return;
     }
     this.fastTierEdits.set(uri, { floor: version, edits: [] });
     const program = this._programStates.get(uri)?.program;
-    if (program?.scripts?.[uri] === version) {
+    if (compiledAs !== undefined && program?.scripts?.[uri] === compiledAs) {
       this.adoptProjectResult(uri, program, program.uri ?? uri, version);
     }
   }
@@ -768,10 +775,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (this.tracksFastTier(uri)) {
       const compiledVersion = program.scripts?.[uri];
       if (compiledVersion === undefined) {
-        if (this.projectBaselines.get(uri)?.owner === owner) {
+        const ownedBaseline = this.projectBaselines.get(uri)?.owner === owner;
+        if (ownedBaseline) {
           this.projectBaselines.delete(uri);
         }
-        this.publishFastTier(uri);
+        if (ownedBaseline || this._lastPublishedDiagnostics.get(uri)?.owner === owner) {
+          this.publishFastTier(uri);
+        }
         return;
       }
       const adopted = this.adoptProjectResult(uri, program, owner, compiledVersion);

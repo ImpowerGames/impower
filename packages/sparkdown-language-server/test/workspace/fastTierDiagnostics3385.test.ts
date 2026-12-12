@@ -17,7 +17,7 @@ const described = (d: Published["diagnostics"][number]) => `${at(d.range)} ${d.s
 class HeldWorkspace extends TestWorkspace {
   held: Promise<void> | undefined;
   release: (() => void) | undefined;
-  stash: SparkProgram[] | undefined;
+  stash: { program: SparkProgram; sources?: Record<string, number> }[] | undefined;
 
   hold() {
     this.held = new Promise((resolve) => (this.release = resolve));
@@ -35,44 +35,47 @@ class HeldWorkspace extends TestWorkspace {
     return super.compileDocument(uri);
   }
 
-  override onCompiledTextDocument(params: { textDocument?: { uri: string }; program: any }): void {
+  override onCompiledTextDocument(params: { textDocument?: { uri: string }; program: any; sources?: Record<string, number> }): void {
     if (this.stash) {
-      this.stash.push(params.program);
+      this.stash.push({ program: params.program, ...(params.sources ? { sources: params.sources } : {}) });
       return;
     }
     super.onCompiledTextDocument(params);
   }
 }
 
-const files = (texts: Record<string, string>) =>
+const files = (texts: Record<string, string>, version = 1) =>
   Object.entries(texts).map(([uri, text]) => ({
     uri,
     type: "script",
     name: uri.split("/").pop()!.replace(/\.sd$/, ""),
     ext: "sd",
     text,
-    version: 1,
+    version,
     languageId: "sparkdown",
   }));
 
-async function start(texts: Record<string, string>) {
+async function start(texts: Record<string, string>, opened = Object.keys(texts), version = 1) {
   vi.stubGlobal("self", globalThis);
   const workspace = new HeldWorkspace(silentConnection);
   const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
   vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
-  const config = { files: files(texts), workspace: "file:///project" };
+  const config = { files: files(texts, version), workspace: "file:///project" };
   await quietly(() => workspace.loadCompiler(config as never));
   Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });
   for (const file of config.files) (workspace as any)._watchedFiles.set(file.uri, file);
+  if (opened.length < config.files.length) {
+    workspace.loadDocuments({ files: config.files.map((file) => ({ ...file })) });
+  }
   const published = (uri: string): Published[] =>
     sent.mock.calls
       .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as Published).uri === uri)
       .map(([, params]) => params as Published);
   const latest = (uri: string) => published(uri).at(-1);
-  for (const [uri, text] of Object.entries(texts)) {
-    await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
+  for (const uri of opened) {
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text: texts[uri]! } }));
   }
-  await vi.waitFor(() => expect(Object.keys(texts).every((uri) => latest(uri)?.version === 1)).toBe(true), { timeout: 20_000 });
+  await vi.waitFor(() => expect(opened.every((uri) => latest(uri)?.version === 1)).toBe(true), { timeout: 20_000 });
   return { workspace, published, latest };
 }
 
@@ -144,8 +147,9 @@ describe("the edited file's shape diagnostics are published from the language se
     workspace.stash = [];
     await edit(workspace, MAIN, 2, point(1, 8), "\n  First [[ here.");
     await vi.waitFor(() => expect(workspace.stash!.length).toBeGreaterThan(0), { timeout: 20_000 });
-    const older = workspace.stash!.at(-1)!;
+    const { program: older, sources } = workspace.stash!.at(-1)!;
     expect(older.scripts[MAIN]).toBe(2);
+    expect(sources?.[MAIN]).toBe(workspace.sourceGeneration(MAIN));
     workspace.stash = undefined;
     workspace.hold();
 
@@ -153,7 +157,7 @@ describe("the edited file's shape diagnostics are published from the language se
     await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
     const before = latest(MAIN)!.diagnostics.map(described);
 
-    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: older });
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: older, ...(sources ? { sources } : {}) });
     const after = latest(MAIN)!;
     expect(after.version).toBe(3);
     const shown = after.diagnostics.map(described);
@@ -244,20 +248,48 @@ describe("the project baseline of an open script follows its own session, progra
     workspace.stash = [];
     await edit(workspace, MAIN, 2, point(1, 8), "\n  [[show missing_stale]]");
     await edit(workspace, MAIN, 3, point(1, 8), "!");
-    await vi.waitFor(() => expect(workspace.stash!.some((p) => p.scripts[MAIN] === 3)).toBe(true), { timeout: 20_000 });
-    const closed = workspace.stash!.find((p) => p.scripts[MAIN] === 3)!;
+    await vi.waitFor(() => expect(workspace.stash!.some(({ program }) => program.scripts[MAIN] === 3)).toBe(true), { timeout: 20_000 });
+    const closed = workspace.stash!.find(({ program }) => program.scripts[MAIN] === 3)!;
+    expect(closed.sources?.[MAIN]).toBe(workspace.sourceGeneration(MAIN));
     workspace.stash = undefined;
+    const deliver = () => workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: closed.program, sources: closed.sources! });
     await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
     workspace.hold();
     await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: CLEAN } }));
-    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: closed });
+    deliver();
     expect(shows(latest(MAIN)!.diagnostics, "missing_stale")).toBe(false);
     workspace.open();
     await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, { [MAIN]: CLEAN }, MAIN)), { timeout: 20_000 });
     workspace.hold();
     await edit(workspace, MAIN, 2, point(1, 2), "Oh ");
-    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    await edit(workspace, MAIN, 3, point(1, 5), "!");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
+    deliver();
+    await edit(workspace, MAIN, 4, point(1, 6), "?");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(4), { timeout: 10_000 });
     expect(shows(latest(MAIN)!.diagnostics, "missing_stale")).toBe(false);
+    workspace.open();
+  }, 60_000);
+
+  it("keeps the compiled project diagnostics of a script opened with the text the project compiled, from its first edit", async () => {
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: MISSING.replace("start", "next") } }));
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(OTHER)!.diagnostics.map(described);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    workspace.open();
+  }, 60_000);
+
+  it("does not adopt the compiled project diagnostics of a script opened with other text at the compiled version", async () => {
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") }, [MAIN], 1);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: "scene next\n  Hello.\n  World.\nend\n" } }));
+    await edit(workspace, OTHER, 2, point(1, 2), "Oh ");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
     workspace.open();
   }, 60_000);
 

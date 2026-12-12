@@ -11,8 +11,7 @@ function lineEditOf(change: SparkdownDocumentContentChangeEvent): LineEdit | und
   if (!("range" in change) || !change.range) return undefined;
   const first = change.range.start.line;
   const last = change.range.end.line;
-  let inserted = 0;
-  for (let i = change.text.indexOf("\n"); i >= 0; i = change.text.indexOf("\n", i + 1)) inserted++;
+  const inserted = change.text.match(/\r\n|\r|\n/g)?.length ?? 0;
   return { first, last, shift: inserted - (last - first) };
 }
 

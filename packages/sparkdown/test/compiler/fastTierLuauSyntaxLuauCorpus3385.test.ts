@@ -27,10 +27,13 @@ describe("the fast tier reports the Luau syntax errors validateTypes reported, f
 
   test("every input reports the same syntax errors from the fast tier, none from validateTypes, and the same diagnostics", () => {
     const mismatches: ParityMismatch[] = [];
+    let syntax = 0;
     for (const input of INPUTS) {
-      const mismatch = compareWithPreSlice(luauCorpusCompile(input.name, input.text));
-      if (mismatch) mismatches.push(mismatch);
+      const result = compareWithPreSlice(luauCorpusCompile(input.name, input.text));
+      syntax += result.syntax;
+      if (result.mismatch) mismatches.push(result.mismatch);
     }
     expect(mismatches, JSON.stringify(mismatches.slice(0, 12), null, 1)).toEqual([]);
+    expect(syntax).toBeGreaterThan(50);
   }, 2_400_000);
 });
