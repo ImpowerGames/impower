@@ -190,6 +190,7 @@ interface StagedSwap {
   params: BeatParams;
   ops: Set<IMessage>;
   roots: Set<HTMLElement>;
+  initial: Element[];
 }
 
 const STAGED_ATTRIBUTE = "data-sd-staged";
@@ -211,7 +212,7 @@ const STAGED_PROPERTIES = new Set([
 
 const STAGED_SHEET = `[${STAGED_ATTRIBUTE}]{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;visibility:hidden!important;pointer-events:none!important;max-height:0!important;overflow:hidden!important}[${STAGED_ATTRIBUTE}],[${STAGED_ATTRIBUTE}] *{animation-play-state:paused!important}`;
 
-const STRUCTURAL = /[+~]|:(first-child|last-child|only-child|nth-child|nth-last-child|first-of-type|last-of-type|only-of-type|nth-of-type|nth-last-of-type|empty|has)\b/;
+const STRUCTURAL = /[+]|~(?!=)|:(first-child|last-child|only-child|nth-child|nth-last-child|first-of-type|last-of-type|only-of-type|nth-of-type|nth-last-of-type|empty|has)\b/;
 
 interface StagedPlace {
   parent: Element;
@@ -1519,14 +1520,14 @@ export default class UIManager extends Manager {
       return;
     }
     const ops = beatOps(params);
-    const split = this.splitSwap(ops);
+    const split = this.splitSwap(ops, beatOps(preceding));
     if (!split) {
       return;
     }
     this.stagedSheet();
     const stagedOps = ops.filter((op) => split.staged.has(op));
     const plan = this.planBeat(stagedOps);
-    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set() };
+    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set(), initial: [] };
     const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
     this.stagedSwap = staged;
     this._fresh = fresh;
@@ -1549,7 +1550,8 @@ export default class UIManager extends Manager {
     }
     const initial = [...fresh.initial].filter((el) => el.isConnected);
     if (initial.length > 0) {
-      const settle = this._presence.enterInitial(initial, true);
+      staged.initial = initial;
+      const settle = this._presence.enterInitial(initial);
       for (const el of initial) {
         el.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       }
@@ -1592,7 +1594,10 @@ export default class UIManager extends Manager {
     });
   }
 
-  protected splitSwap(ops: IMessage[]): { staged: Set<IMessage>; roots: Map<IMessage, Set<Element>> } | undefined {
+  protected splitSwap(
+    ops: IMessage[],
+    preceding: IMessage[] = [],
+  ): { staged: Set<IMessage>; roots: Map<IMessage, Set<Element>> } | undefined {
     const made = new Map<string, string>();
     const late = new Set<string>();
     const frozen = new Set<string>();
@@ -1762,7 +1767,7 @@ export default class UIManager extends Manager {
         freeze(effect.element);
       }
     }
-    return roots.size > 0 && !this.structuralRisk(places, shapes) ? { staged, roots } : undefined;
+    return roots.size > 0 && !this.structuralRisk(places, shapes, preceding) ? { staged, roots } : undefined;
   }
 
   protected placeStaged(create: RequestMessage, doomed: Set<Element>, staged: StagedSwap): void {
@@ -1806,6 +1811,7 @@ export default class UIManager extends Manager {
         }
       }
     }
+    this._presence.releaseHeld(staged.initial);
   }
 
   protected stagedSheet(): void {
@@ -1855,17 +1861,53 @@ export default class UIManager extends Manager {
     return [...new Set(selectors)];
   }
 
-  protected structuralRisk(places: readonly StagedPlace[], shapes: ReadonlyMap<string, StagedShape>): boolean {
+  protected structuralRisk(
+    places: readonly StagedPlace[],
+    shapes: ReadonlyMap<string, StagedShape>,
+    preceding: readonly IMessage[],
+  ): boolean {
     const overlay = this.app.overlay;
     const doc = overlay?.ownerDocument;
     if (!overlay || !doc) {
       return true;
     }
     const probes: Element[] = [];
+    const restore: [Element, string, string | null][] = [];
     try {
       const selectors = this.structuralSelectors(doc);
       if (selectors.length === 0) {
         return false;
+      }
+      const set = (el: Element | null | undefined, name: string, value: string | null) => {
+        if (!el) {
+          return;
+        }
+        restore.push([el, name, el.getAttribute(name)]);
+        if (value == null) {
+          el.removeAttribute(name);
+        } else {
+          el.setAttribute(name, value);
+        }
+      };
+      for (const op of preceding) {
+        const msg = op as RequestMessage;
+        const p = (msg.params ?? {}) as any;
+        if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
+          return true;
+        }
+        if (UpdateElementMessage.type.isRequest(msg) && p.attributes !== undefined) {
+          if (p.attributes === null) {
+            return true;
+          }
+          const el = this.peekElement(p.element);
+          for (const [name, value] of Object.entries(p.attributes as Record<string, string | null>)) {
+            set(el, name, value == null ? null : String(value));
+          }
+        } else if (PresenceElementsMessage.type.isRequest(msg)) {
+          for (const effect of p.effects ?? []) {
+            set(this.peekElement(effect.element), PRESENCE_ATTRIBUTE, effect.presence);
+          }
+        }
       }
       const matched = () =>
         selectors.map((selector) => {
@@ -1907,6 +1949,13 @@ export default class UIManager extends Manager {
     } finally {
       for (const probe of probes) {
         probe.remove();
+      }
+      for (const [el, name, value] of restore.reverse()) {
+        if (value == null) {
+          el.removeAttribute(name);
+        } else {
+          el.setAttribute(name, value);
+        }
       }
     }
   }

@@ -270,3 +270,48 @@ test("a base animation the staging holds does not hold a written bubble's arriva
   expect(glows.get(reply!)?.playState).toBe("running");
   expect(reply!.hasAttribute(PRESENCE)).toBe(false);
 });
+
+test("an animation its own style pauses until @show still holds a written bubble's arrival while it runs", async () => {
+  const { h, leaving, finishHides } = await atSend();
+  const win = h.overlay.ownerDocument.defaultView as any;
+  const pulses = new Map<Element, any>();
+  const base = win.Element.prototype.getAnimations;
+  win.Element.prototype.getAnimations = function (this: Element, options?: unknown) {
+    const list = base.call(this, options);
+    if (!this.classList.contains("bubble") || leaving.includes(this as HTMLElement)) {
+      return list;
+    }
+    if (!pulses.has(this)) {
+      const pulse = new FakeTransition(this, "opacity", 100_000) as any;
+      delete pulse.transitionProperty;
+      pulse.animationName = "pulse";
+      const el = this;
+      let done = false;
+      Object.defineProperty(pulse, "playState", {
+        get: () =>
+          done
+            ? "finished"
+            : win.getComputedStyle(el).animationPlayState === "paused" || el.getAttribute(PRESENCE) !== "show"
+              ? "paused"
+              : "running",
+        set: (state: string) => {
+          done = state === "finished";
+        },
+      });
+      pulses.set(this, pulse);
+    }
+    const pulse = pulses.get(this)!;
+    return pulse.playState === "finished" ? list : [...list, pulse];
+  };
+  h.game.clickedToContinue();
+  await tick(h);
+  const reply = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).find((el) => !leaving.includes(el) && el.textContent === "reply");
+  expect(reply?.getAttribute(PRESENCE)).toBe("initial");
+  finishHides();
+  await tick(h);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(reply!.getAttribute(PRESENCE)).toBe("show");
+  pulses.get(reply!)!.finish();
+  await tick(h);
+  expect(reply!.hasAttribute(PRESENCE)).toBe(false);
+});
