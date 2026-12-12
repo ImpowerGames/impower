@@ -72,7 +72,7 @@ describe("arpeggio steps in the synth inspector", { timeout: 120_000 }, () => {
     expect(text()).toBe(story + chime.replace("level = 0.65", "level = 0.30"));
 
     await commitAndRecompile(harness, moveArpeggioStep(steps(harness), true, 1, 2), 2);
-    expect(text()).toBe(story + chime.replace(
+    expect(text()).toBe(story + chime.replace("level = 0.65", "level = 0.30").replace(
       '      { tone = 4, level = 0.30, shape = "triangle" }, -- soft\n      { tone = 7 }\n',
       '      { tone = 7 },\n      { tone = 4, level = 0.30, shape = "triangle" } -- soft\n',
     ));
