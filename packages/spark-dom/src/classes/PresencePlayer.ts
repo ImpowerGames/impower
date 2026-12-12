@@ -195,19 +195,29 @@ export default class PresencePlayer {
     }
   }
 
-  change(element: Element, presence: string | null): () => void {
-    this._before.delete(element);
-    if (presence === "initial") {
-      const before = playStates(this.animations(element));
+  enterInitial(elements: readonly Element[]): () => void {
+    const befores = elements.map(
+      (element) => [element, playStates(this.animations(element))] as const,
+    );
+    for (const [element, before] of befores) {
       this._before.set(element, before);
       this.end(element);
-      return () => {
+    }
+    return () => {
+      for (const [element, before] of befores) {
         for (const animation of this.animations(element)) {
           if (!before.has(animation) && "transitionProperty" in animation) {
             animation.finish();
           }
         }
-      };
+      }
+    };
+  }
+
+  change(element: Element, presence: string | null): () => void {
+    this._before.delete(element);
+    if (presence === "initial") {
+      return this.enterInitial([element]);
     }
     if (presence != null) {
       this.end(element);
