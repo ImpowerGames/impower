@@ -5,6 +5,7 @@ import { readStylePictureProp, STYLE_PICTURE_HOSTS } from "@impower/sparkdown/sr
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { valueRestAfter } from "./valueRest";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -56,6 +57,7 @@ export interface StylePictureTyping {
   start: number;
   quote?: "none" | "open" | "closed";
   mark?: string;
+  rest?: number;
 }
 
 export const stylePictureTypingAt = (
@@ -80,8 +82,9 @@ export const stylePictureTypingAt = (
   const typed = match[3]!;
   if (!define) return { inline, typed, start: cursor - typed.length };
   const mark = match[2] || '"';
-  const quote = !match[2] ? "none" : lineAfterCursor.startsWith(mark) ? "closed" : "open";
-  return { inline, typed, start: cursor - typed.length, quote, mark };
+  const after = valueRestAfter(lineAfterCursor, match[2] || null, ":");
+  const quote = !match[2] ? "none" : after.closed ? "closed" : "open";
+  return { inline, typed, start: cursor - typed.length, quote, mark, rest: after.rest };
 };
 
 export interface PictureAttributeRequest {
@@ -113,7 +116,7 @@ export const getStylePictureNameCompletions = (
   cursor: number,
 ): CompletionItem[] => {
   const items = new Map<string, CompletionItem>();
-  const edit = range(typing.start, cursor);
+  const edit = range(typing.start, cursor + (typing.rest ?? 0));
   const add = (label: string, description: string, kind: CompletionItemKind, sortText: string) => {
     if (!items.has(label)) {
       const mark = typing.mark ?? '"';

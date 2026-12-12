@@ -63,6 +63,8 @@ import {
   propertyKeyNode,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { findChildByName } from "@impower/sparkdown/src/compiler/utils/findChildByName";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
+import { valueRestAfter } from "./valueRest";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -378,6 +380,7 @@ interface DefineMorphEntry {
   closed: boolean;
   quoteClosed: boolean;
   mark: string;
+  rest: number;
 }
 
 const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEntry => {
@@ -402,7 +405,8 @@ const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEnt
   const at = quoteAt - start;
   const entry = quote ? written.slice(0, at) + written.slice(at + 1) : opened ? written.replace("(", "") : written;
   const mark = quote ?? '"';
-  return { entry, quoted: !!quote, mark, quoteClosed: !!quote && lineAfter.startsWith(mark), value: value || !!quote, opened, closed: lineAfter.startsWith(")") };
+  const after = valueRestAfter(lineAfter, quote);
+  return { entry, quoted: !!quote, mark, quoteClosed: after.closed, rest: after.rest, value: value || !!quote, opened, closed: lineAfter.startsWith(")") };
 };
 
 const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): CompletionItem => {
@@ -416,10 +420,15 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): Complet
   }
   const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
   if (key) return item;
-  if (entry.quoted) return entry.quoteClosed ? item : { ...item, textEdit: { ...edit, newText: `${text}${entry.mark}` } };
+  const range = entry.value ? { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.rest } } : edit.range;
+  if (entry.quoted) {
+    const value = text.trimStart();
+    return { ...item, textEdit: { range, newText: entry.quoteClosed ? value : `${value}${entry.mark}` } };
+  }
   if (!entry.value && item.kind !== CompletionItemKind.EnumMember) return item;
+  if (/=\s*[^\s=]*\.[^\s=]*$/.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
   const leading = /^\s*/.exec(text)![0];
-  return { ...item, textEdit: { ...edit, newText: `${leading}"${text.slice(leading.length)}"` } };
+  return { ...item, textEdit: { range, newText: `${leading}"${text.slice(leading.length)}"` } };
 };
 const writtenMorphTrigger = (
   name: string,
@@ -2075,7 +2084,9 @@ const completionsAt = (
     }
   };
 
-  const showingTyped = leftStack.some((node) => node.name === "SimpleSelectorFunction")
+  const selectorFunction = leftStack.find((node) => node.name === "SimpleSelectorFunction");
+  const styleSelectorFunction = !!selectorFunction && !inPlainDefineKey(selectorFunction, read);
+  const showingTyped = styleSelectorFunction
     ? SHOWING_ARGUMENT_BEFORE.exec(
         read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
       )
@@ -2084,7 +2095,7 @@ const completionsAt = (
     addShowingNameCompletions(completions, program);
     return buildCompletions();
   }
-  const lineTyped = leftStack.some((node) => node.name === "SimpleSelectorFunction")
+  const lineTyped = styleSelectorFunction
     ? LINE_ARGUMENT_BEFORE.exec(
         read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
       )
@@ -3174,6 +3185,7 @@ const completionsAt = (
       const [, key = "", double = "", doubleTyped = "", single = "", singleTyped = "", bareTyped = ""] = valueTyping;
       const quote = double || single;
       const typed = double ? doubleTyped : single ? singleTyped : bareTyped;
+      const valueRest = valueRestAfter(lineText.slice(position.character), quote || null);
       const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
       addConfigValueCompletions(
         completions,
@@ -3182,9 +3194,9 @@ const completionsAt = (
         braceDefine.type,
         braceDefine.name,
         "." + [...blockPath, key].join("."),
-        quote ? (lineText.slice(position.character).startsWith(quote) ? "closed" : "open") : "none",
+        quote ? (valueRest.closed ? "closed" : "open") : "none",
         quote || '"',
-        document.range(documentCursorOffset - typed.length, documentCursorOffset),
+        document.range(documentCursorOffset - typed.length, documentCursorOffset + valueRest.rest),
         context,
       );
       return buildCompletions();

@@ -95,6 +95,11 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
   });
 
+  it("completing inside the quotes replaces the rest of the value", () => {
+    const source = 'define style.card {\n  text_align = "c|enter"\n}\n';
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center"\n}\n');
+  });
+
   it("a typed prefix is replaced by the quoted value", () => {
     const source = "define style.card {\n  text_align = c|\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
@@ -200,6 +205,7 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
     ["after `image = `", "define style.card {\n  image = |\n}\n"],
     ["after an open quote", 'define style.card {\n  image = "u|\n}\n'],
     ["inside closed quotes", 'define style.card {\n  image = "u|"\n}\n'],
+    ["inside the name in closed quotes", 'define style.card {\n  image = "u|i_box"\n}\n'],
   ] as const) {
     it(where, () => {
       expect(accept(source, pictureItem(source, "ui_box")).text).toBe(QUOTED);
@@ -248,6 +254,45 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
   });
 });
 
+const EYES_SVG = `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-name="lids eyes.open default" id="open"/>
+<g data-name="lids eyes.closed" id="closed"/>
+</svg>`;
+
+describe("a field after `,` or `;` on a line completes as on a line of its own (I-3303)", () => {
+  for (const [kind, line, expected] of [
+    ["style.card", 'opacity = "1", te|', "text_align"],
+    ["style.card", 'opacity = "1"; te|', "text_align"],
+    ["animation.pulse", "timing { duration = 0.8, it| }", "iterations"],
+    ["framing.sofa", 'x = "60%", z|', "zoom"],
+    ["stream.phone", 'advance = "auto", st|', "stack"],
+  ] as const) {
+    it(`\`${line}\` in \`define ${kind}\``, () => {
+      expect(labels(`define ${kind} {\n  ${line}\n}\n`)).toContain(expected);
+    });
+  }
+
+  it("a state after `, (@` is offered as on a line of its own", () => {
+    expect(labels('define style.card {\n  opacity = "1", (@|\n}\n')).toEqual(labels("define style.card {\n  (@|\n}\n"));
+  });
+});
+
+describe("`@showing`, `@variant` and `@speaker` in a define of another kind are plain key text (I-3303)", () => {
+  it("they offer no layout or speaker names", () => {
+    expect(labels("define character.hero {\n  (@showing(|)) = 1\n}\n")).toEqual([]);
+    expect(labels("define character.hero {\n  (@speaker(|)) = 1\n}\n")).toEqual([]);
+    expect(labels("define style.card {\n  (@showing(|)) { opacity = 1 }\n}\n")).toContain("main");
+  });
+
+  it("they have no style selector hover", async () => {
+    const text = "define character.hero {\n  (@showing(hud)) = 1\n  (@variant(shout)) = 2\n  (@speaker(hero)) = 3\n}\n";
+    for (const word of ["showing", "variant", "speaker"]) {
+      expect(await hoverAt(text, word, 1)).toBe("");
+    }
+    expect(await hoverAt("define style.card {\n  (@showing(hud)) { opacity = 1 }\n}\n", "showing", 1)).not.toBe("");
+  });
+});
+
 describe("`define morph.NAME` completes while it is being written (I-3303)", () => {
   it("an unclosed body offers the fields the keyword form's unclosed body offers", () => {
     const keyword = labels("morph blink {\n  |");
@@ -272,10 +317,42 @@ describe("`define morph.NAME` completes while it is being written (I-3303)", () 
     expect(accept(open, itemAt(open, "match")).text).toBe("define morph.blink {\n  method = 'match'\n}\n");
   });
 
-  it("a single-quoted value earlier on the line does not split the entry", () => {
-    const double = labels('define morph.blink {\n  timing { easing = "a,b"; trigger = "|" }\n}\n');
+  it("a double quote inside an earlier single-quoted value does not open a value", () => {
+    const double = labels('define morph.blink {\n  timing { easing = "a"; trigger = "|" }\n}\n');
     expect(double.length).toBeGreaterThan(0);
-    expect(labels("define morph.blink {\n  timing { easing = 'a,b'; trigger = '|' }\n}\n")).toEqual(double);
+    expect(labels("define morph.blink {\n  timing { easing = 'a\"b'; trigger = '|' }\n}\n")).toEqual(double);
+  });
+
+  for (const [written, expected] of [
+    ['method="|"', 'method="match"'],
+    ["method='|'", "method='match'"],
+    ['method="|', 'method="match"'],
+  ] as const) {
+    it(`\`${written}\` with no space after \`=\` inserts the value alone`, () => {
+      const source = `define morph.blink {\n  ${written}\n}\n`;
+      expect(accept(source, itemAt(source, "match")).text).toBe(`define morph.blink {\n  ${expected}\n}\n`);
+    });
+  }
+
+  it("a value completed inside its quotes replaces the rest of the value", () => {
+    const source = 'define morph.blink {\n  method = "m|atch"\n}\n';
+    expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  method = "match"\n}\n');
+  });
+
+  it("a state after `group.` completes the bare state name", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      ...config,
+      files: [
+        { uri: MAIN, name: "main", type: "script", ext: "sd", text: "", languageId: "sparkdown", version: 1 },
+        { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: EYES_SVG },
+      ] as never,
+    });
+    const eyes = compiler.compile({ textDocument: { uri: MAIN } }).program!;
+    const source = "define morph.blink {\n  when = eyes.@0\n}\n";
+    const item = complete(source, { program: eyes, config }).items.find((i) => String(i.label) === "closed");
+    expect(item).toBeDefined();
+    expect(accept(source.replace("@0", "|"), item!).text).toBe("define morph.blink {\n  when = eyes.closed\n}\n");
   });
 });
 

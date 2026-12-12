@@ -255,6 +255,10 @@ const ENTRY_SEPARATOR_NAMES = nodeNameSet([
   "LuauStructBlockTrailingComma",
 ]);
 
+const DEFINE_SEPARATOR_NAMES = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
+
+const DEFINE_ENTRY_PARENT_NAMES = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauDefineBlock_content"]);
+
 const UNCLOSED_QUOTE_TOKEN_NAMES = nodeNameSet([
   "LuauSparkleElementInvalid",
   "InlinePropLiteralValue",
@@ -276,7 +280,10 @@ export function braceEntryAt(
     to: offset,
     enter: (node) => {
       if (node.to > offset && node.from >= offset) return false;
-      if (ENTRY_SEPARATOR_NAMES.has(node.name) && node.to <= offset) {
+      const separator =
+        ENTRY_SEPARATOR_NAMES.has(node.name) ||
+        (DEFINE_SEPARATOR_NAMES.has(node.name) && DEFINE_ENTRY_PARENT_NAMES.has(node.node.parent?.name ?? ""));
+      if (separator && node.to <= offset) {
         separators.push(node.to);
       } else if (node.name === "LuauSparkleElement_begin" && node.from < offset) {
         separators.push(node.from);

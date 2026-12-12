@@ -18,6 +18,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sp
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
 import { configDeclarationAt, configKindAt, defineBlockPathAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -121,7 +122,7 @@ const getShowingHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const state = stack.find((node) => node.name === "SelectorStateName");
-  if (!state || document.read(state.from, state.to) !== "showing") {
+  if (!state || document.read(state.from, state.to) !== "showing" || inPlainDefineKey(state, (from, to) => document.read(from, to))) {
     return null;
   }
   return {
@@ -151,7 +152,8 @@ const getLineHover = (
 ): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const state = stack.find((node) => node.name === "SelectorStateName");
+  const found = stack.find((node) => node.name === "SelectorStateName");
+  const state = found && !inPlainDefineKey(found, (from, to) => document.read(from, to)) ? found : undefined;
   const hover = state ? LINE_HOVERS.get(document.read(state.from, state.to)) : undefined;
   if (state && hover) {
     return {
