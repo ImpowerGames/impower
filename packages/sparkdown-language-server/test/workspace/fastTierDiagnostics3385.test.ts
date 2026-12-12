@@ -55,12 +55,12 @@ const files = (texts: Record<string, string>, version = 1) =>
     languageId: "sparkdown",
   }));
 
-async function start(texts: Record<string, string>, opened = Object.keys(texts), version = 1) {
+async function start(texts: Record<string, string>, opened = Object.keys(texts), version = 1, root = "file:///project") {
   vi.stubGlobal("self", globalThis);
   const workspace = new HeldWorkspace(silentConnection);
   const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
   vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
-  const config = { files: files(texts, version), workspace: "file:///project" };
+  const config = { files: files(texts, version), workspace: root };
   await quietly(() => workspace.loadCompiler(config as never));
   Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });
   for (const file of config.files) (workspace as any)._watchedFiles.set(file.uri, file);
@@ -573,5 +573,143 @@ describe("the project baseline of an open script follows its own session, progra
     workspace.open();
     expect(shown.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
     expect(shows(shown, "missing_a")).toBe(false);
+  }, 60_000);
+
+  const reopen = async (workspace: HeldWorkspace, uri: string, text: string) => {
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri } }));
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
+  };
+
+  it("keeps the compiled project diagnostics of a script closed and reopened twice with the same text", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    await reopen(workspace, MAIN, MISSING);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await reopen(workspace, MAIN, MISSING);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(MAIN)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+  }, 60_000);
+
+  it("publishes a later run's runtime diagnostics for a script closed and reopened twice with the same text", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    const run = (message: string) =>
+      workspace.reportRuntimeDiagnostics({
+        program: { uri: MAIN, scripts: { [MAIN]: 1 } },
+        diagnostics: { [MAIN]: [{ range: point(1, 2), severity: 1, message }] },
+      } as never);
+    run("runtime boom 1");
+    await reopen(workspace, MAIN, MISSING);
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    await reopen(workspace, MAIN, MISSING);
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    run("runtime boom 2");
+    const shown = latest(MAIN)!;
+    expect(shown.version).toBe(1);
+    expect(shows(shown.diagnostics, "runtime boom 1")).toBe(false);
+    expect(shows(shown.diagnostics, "runtime boom 2")).toBe(true);
+    expect(shows(shown.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("shows, on reopening a script with the same text, the runtime diagnostics of a run reported while it was closed", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    const run = (message: string) =>
+      workspace.reportRuntimeDiagnostics({
+        program: { uri: MAIN, scripts: { [MAIN]: 1 } },
+        diagnostics: { [MAIN]: [{ range: point(1, 2), severity: 1, message }] },
+      } as never);
+    run("runtime boom 1");
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    run("runtime boom 2");
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(0, 11), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(MAIN)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.filter((d) => /runtime boom|missing_a/.test(d))).toEqual([
+      expect.stringMatching(/^3:9-3:18 .*missing_a/),
+      expect.stringMatching(/^2:2-2:2 .*runtime boom 2/),
+    ]);
+  }, 60_000);
+
+  it("keeps the compiled project diagnostics of a script opened at another version than the one compiled, then closed and reopened", async () => {
+    const otherText = MISSING.replace("start", "next");
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: otherText }, [MAIN], 0);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: otherText } }));
+    await reopen(workspace, OTHER, otherText);
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(OTHER)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+  }, 60_000);
+
+  it("keeps the moved project diagnostics of a script closed with edits no compile has reached, and moves a later run's runtime diagnostics with them", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Added.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    await reopen(workspace, MAIN, "scene start\n  Hello.\n  Added.\n  [[show missing_a]]\nend\n");
+    workspace.reportRuntimeDiagnostics({
+      program: { uri: MAIN, scripts: { [MAIN]: 1 } },
+      diagnostics: { [MAIN]: [{ range: point(2, 2), severity: 1, message: "runtime boom" }] },
+    } as never);
+    const shown = latest(MAIN)!;
+    workspace.open();
+    expect(shown.version).toBe(1);
+    expect(shown.diagnostics.map(described).filter((d) => /missing_a|runtime boom/.test(d))).toEqual([
+      expect.stringMatching(/^3:9-3:18 .*missing_a/),
+      expect.stringMatching(/^3:2-3:2 .*runtime boom/),
+    ]);
+  }, 60_000);
+
+  it("keeps the compiled project diagnostics of an unchanged script, opened, that a standalone entry compiled, and publishes that entry's runs for it", async () => {
+    const A = "file:///standalone/a.sd";
+    const B = "file:///standalone/b.sd";
+    const bText = MISSING.replace("start", "next");
+    const { workspace, latest } = await start({ [A]: "scene start\n  Hello.\n  -> next\nend\n", [B]: bText }, [A], 0, "file:///standalone");
+    expect(shows(latest(B)!.diagnostics, "missing_a")).toBe(true);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: B, languageId: "sparkdown", version: 1, text: bText } }));
+    workspace.reportRuntimeDiagnostics({
+      program: { uri: A, scripts: { [A]: 1, [B]: 0 } },
+      diagnostics: { [B]: [{ range: point(2, 2), severity: 1, message: "runtime on b" }] },
+    } as never);
+    const ran = latest(B)!;
+    await edit(workspace, B, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(B)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(B)!.diagnostics.map(described);
+    workspace.open();
+    expect(ran.version).toBe(1);
+    expect(shows(ran.diagnostics, "runtime on b")).toBe(true);
+    expect(shows(ran.diagnostics, "missing_a")).toBe(true);
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+  }, 60_000);
+
+  it("keeps moved positions and the edit log when a run reports after more edits than the log holds", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Added.");
+    for (let version = 3; version <= 514; version++) {
+      await edit(workspace, MAIN, version, point(1, 2), "a");
+    }
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(514), { timeout: 10_000 });
+    workspace.reportRuntimeDiagnostics({
+      program: { uri: MAIN, scripts: { [MAIN]: 1 } },
+      diagnostics: { [MAIN]: [{ range: point(2, 2), severity: 1, message: "runtime after overflow" }] },
+    } as never);
+    const after = latest(MAIN)!.diagnostics.map(described);
+    const floor = (workspace as any).fastTierEdits.get(MAIN)?.floor;
+    workspace.open();
+    expect(after.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+    expect(floor).toBeGreaterThanOrEqual(2);
   }, 60_000);
 });

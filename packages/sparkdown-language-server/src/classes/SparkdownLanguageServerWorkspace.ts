@@ -72,7 +72,6 @@ interface FastTierEdit {
 interface FastTierLog {
   floor: number;
   edits: FastTierEdit[];
-  generation: number;
 }
 
 interface ScriptText {
@@ -86,8 +85,14 @@ interface ProjectBaseline {
   owner: string | undefined;
   compiledVersion: number;
   version: number;
+  trail: FastTierEdit[] | undefined;
   compiled: SparkDiagnostic[];
   runtime: SparkDiagnostic[];
+}
+
+interface ClosedScript {
+  text: string;
+  baseline: ProjectBaseline | undefined;
 }
 
 const LUAU_DOCUMENT_DELAY = 300;
@@ -397,10 +402,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   override onCloseTextDocument(params: { textDocument: { uri: string } }) {
     const uri = params.textDocument.uri;
-    const log = this.fastTierEdits.get(uri);
     const document = this._documents.get(uri);
-    if (log && document) {
-      this.closedScripts.set(uri, { text: document.getText(), version: document.version, generation: log.generation });
+    if (this.tracksFastTier(uri) && document) {
+      this.closedScripts.set(uri, { text: document.getText(), baseline: this.projectBaselines.get(uri) });
     }
     this.closeFastTier(uri);
     if (!isLuauFile(uri)) {
@@ -683,9 +687,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._fastTierEdits ??= new Map());
   }
 
-  protected _closedScripts?: Map<string, ScriptText>;
+  protected _closedScripts?: Map<string, ClosedScript>;
 
-  protected get closedScripts(): Map<string, ScriptText> {
+  protected get closedScripts(): Map<string, ClosedScript> {
     return (this._closedScripts ??= new Map());
   }
 
@@ -704,48 +708,58 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected openFastTier(uri: string, version: number, kept: ScriptText | undefined, reopened: boolean) {
-    const closed = this.closedScripts.get(uri);
+    const carried = reopened
+      ? this.closedScripts.get(uri)
+      : kept && { text: kept.text, baseline: this.projectBaselines.get(uri) };
     this.closedScripts.delete(uri);
     this.closeFastTier(uri);
     if (!this.textDocumentIsOpen(uri) || !this.isScriptDocument(uri) || !this._documents.has(uri)) {
       return;
     }
-    this.fastTierEdits.set(uri, { floor: version, edits: [], generation: this.sourceGeneration(uri) });
-    const program = this.entryProgramOf(this._programStates.get(uri)?.program);
-    if (kept && program && this.compiledText(program, uri, kept, reopened ? closed : undefined, reopened)) {
-      this.takeBaseline(uri, program, program.uri ?? uri, version);
+    this.fastTierEdits.set(uri, { floor: version, edits: [] });
+    if (!kept) {
+      return;
+    }
+    const program = this.programsHolding(uri).find((p) => this.compiledText(p, uri, kept, reopened));
+    if (program) {
+      this.takeBaseline(uri, program, program.uri ?? uri, version, []);
+      return;
+    }
+    const baseline = carried?.text === kept.text ? carried.baseline : undefined;
+    if (!baseline || !this.isEntryProgram(baseline.program)) {
+      return;
+    }
+    if (baseline.trail) {
+      this.takeBaseline(uri, baseline.program, baseline.owner, version, baseline.trail);
+    } else {
+      this.projectBaselines.set(uri, { ...baseline, compiledVersion: version, version });
     }
   }
 
-  protected entryProgramOf(program: SparkProgram | undefined): SparkProgram | undefined {
-    return program?.uri ? this.compiledProgram(program.uri) : program;
+  protected isEntryProgram(program: SparkProgram): boolean {
+    return !program.uri || this.compiledProgram(program.uri) === program;
   }
 
-  protected compiledText(
-    program: SparkProgram,
-    uri: string,
-    kept: ScriptText,
-    closed: ScriptText | undefined,
-    reopened: boolean,
-  ): boolean {
+  protected programsHolding(uri: string): SparkProgram[] {
+    const state = this._programStates.get(uri)?.program;
+    const programs = [
+      state?.uri ? this.compiledProgram(state.uri) : state,
+      ...[this._lastPublishedDiagnostics.get(uri)?.owner, this.getMainScriptUri(uri)].map((entry) =>
+        entry ? this.compiledProgram(entry) : undefined,
+      ),
+    ];
+    return [...new Set(programs)].filter(
+      (program): program is SparkProgram => program?.scripts?.[uri] !== undefined,
+    );
+  }
+
+  protected compiledText(program: SparkProgram, uri: string, kept: ScriptText, reopened: boolean): boolean {
     const compiled = program.scripts?.[uri];
     const sources = this.programSources.get(program);
-    if (compiled === undefined) {
-      return false;
-    }
     if (!sources) {
       return compiled === kept.version;
     }
-    const generation = sources[uri];
-    if (generation === kept.generation && (reopened || compiled === kept.version)) {
-      return true;
-    }
-    return (
-      closed !== undefined &&
-      closed.text === kept.text &&
-      generation === closed.generation &&
-      compiled === closed.version
-    );
+    return sources[uri] === kept.generation && (reopened || compiled === kept.version);
   }
 
   protected _programSources?: WeakMap<SparkProgram, Record<string, number>>;
@@ -784,6 +798,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       baseline.compiled = moveDiagnostics(baseline.compiled, uri, changes);
       baseline.runtime = moveDiagnostics(baseline.runtime, uri, changes);
       baseline.version = version;
+      baseline.trail?.push({ version, changes });
+      if ((baseline.trail?.length ?? 0) > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
+        baseline.trail = undefined;
+      }
     }
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.set(
@@ -806,31 +824,34 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     ) {
       return false;
     }
-    this.takeBaseline(uri, program, owner, compiledVersion);
+    log.edits = log.edits.filter((edit) => edit.version > compiledVersion);
+    log.floor = compiledVersion;
+    this.takeBaseline(uri, program, owner, compiledVersion, [...log.edits]);
     return true;
   }
 
-  protected takeBaseline(uri: string, program: SparkProgram, owner: string | undefined, compiledVersion: number) {
-    const log = this.fastTierEdits.get(uri)!;
-    const version = this._documents.get(uri)!.version;
+  protected takeBaseline(
+    uri: string,
+    program: SparkProgram,
+    owner: string | undefined,
+    compiledVersion: number,
+    trail: FastTierEdit[],
+  ) {
     let compiled = [
       ...(program.diagnostics?.[uri] ?? []).filter((d) => d.origin !== FAST_TIER_ORIGIN),
       ...this.morphDiagnosticsFor(program, uri),
     ];
     let runtime = this.runtimeDiagnosticsFor(program, uri);
-    for (const edit of log.edits) {
-      if (edit.version > compiledVersion) {
-        compiled = moveDiagnostics(compiled, uri, edit.changes);
-        runtime = moveDiagnostics(runtime, uri, edit.changes);
-      }
+    for (const edit of trail) {
+      compiled = moveDiagnostics(compiled, uri, edit.changes);
+      runtime = moveDiagnostics(runtime, uri, edit.changes);
     }
-    log.edits = log.edits.filter((edit) => edit.version > compiledVersion);
-    log.floor = compiledVersion;
     this.projectBaselines.set(uri, {
       program,
       owner,
       compiledVersion,
-      version,
+      version: this._documents.get(uri)!.version,
+      trail,
       compiled,
       runtime,
     });
@@ -839,8 +860,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected publishProgramDiagnostics(uri: string, program: SparkProgram, owner: string | undefined) {
     if (this.tracksFastTier(uri)) {
       const current = this.projectBaselines.get(uri);
-      const compiledVersion = current?.program === program ? current.compiledVersion : program.scripts?.[uri];
-      if (compiledVersion === undefined) {
+      const compiledVersion = program.scripts?.[uri];
+      if (current?.program === program) {
+        if (!current.trail) {
+          return;
+        }
+        this.takeBaseline(uri, program, owner, current.compiledVersion, current.trail);
+      } else if (compiledVersion === undefined) {
         if (owner === undefined) {
           return;
         }
@@ -852,13 +878,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
           this.publishFastTier(uri);
         }
         return;
-      }
-      if (current?.program === program) {
-        this.takeBaseline(uri, program, owner, compiledVersion);
       } else if (!this.adoptProjectResult(uri, program, owner, compiledVersion)) {
         return;
       }
-      if (compiledVersion !== this._documentVersions.get(uri)) {
+      if (this.projectBaselines.get(uri)!.trail?.length !== 0) {
         this.publishFastTier(uri);
         return;
       }
