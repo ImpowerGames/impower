@@ -171,14 +171,17 @@ export class CallStack {
   public ElementAt(
     contextIndex: number,
     cell: VariablePointerValue | null = null,
+    thread: CallStack.Thread = this.currentThread,
   ): CallStack.Element | undefined {
     const at = contextIndex - 1;
-    const current = this.callStack[at];
+    const current = thread.callstack[at];
     if (cell === null || cell.isClosed || current?.Holds(cell)) {
       return current;
     }
-    for (let i = this._threads.length - 2; i >= 0; i--) {
-      const element = this._threads[i]!.callstack[at];
+    for (let i = this._threads.length - 1; i >= 0; i--) {
+      const other = this._threads[i]!;
+      if (other === thread) continue;
+      const element = other.callstack[at];
       if (element?.Holds(cell)) return element;
     }
     return current;
