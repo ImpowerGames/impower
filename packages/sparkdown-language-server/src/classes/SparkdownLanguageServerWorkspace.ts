@@ -1172,7 +1172,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     textDocument?: { uri: string };
     program: any;
     sources?: Record<string, number>;
-    deletions?: number;
   }): void {
     if (params.sources) {
       this.programSources.set(params.program, params.sources);
@@ -1199,9 +1198,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     for (const uri of uris) {
       const last = this._lastPublishedDiagnostics.get(uri);
       if (hasLuauExtension(uri) && last?.owner === LUAU_DOCUMENT_OWNER) {
-        continue;
-      }
-      if (this.deletedSince(uri, params.deletions)) {
         continue;
       }
       if (

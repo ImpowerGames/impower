@@ -615,25 +615,30 @@ describe("the project baseline of an open script follows its own session, progra
     expect(shows(shown.diagnostics, "missing_a")).toBe(true);
   }, 60_000);
 
-  it("shows, on reopening a script with the same text, the runtime diagnostics of a run reported while it was closed", async () => {
-    const { workspace, latest } = await start({ [MAIN]: MISSING });
+  it("shows, on reopening a script closed with edits no compile has reached, the runtime diagnostics of a run reported while it was closed, moved through those edits", async () => {
+    const { workspace, published, latest } = await start({ [MAIN]: MISSING });
     const run = (message: string) =>
       workspace.reportRuntimeDiagnostics({
         program: { uri: MAIN, scripts: { [MAIN]: 1 } },
-        diagnostics: { [MAIN]: [{ range: point(1, 2), severity: 1, message }] },
+        diagnostics: { [MAIN]: [{ range: point(2, 2), severity: 1, message }] },
       } as never);
     run("runtime boom 1");
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Added.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
     await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
     run("runtime boom 2");
-    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
-    workspace.hold();
+    await quietly(() =>
+      workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: "scene start\n  Hello.\n  Added.\n  [[show missing_a]]\nend\n" } }),
+    );
+    const count = published(MAIN).length;
     await edit(workspace, MAIN, 2, point(0, 11), "\n  Typing [[ here.");
-    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    await vi.waitFor(() => expect(published(MAIN).length).toBeGreaterThan(count), { timeout: 10_000 });
     const shown = latest(MAIN)!.diagnostics.map(described);
     workspace.open();
     expect(shown.filter((d) => /runtime boom|missing_a/.test(d))).toEqual([
-      expect.stringMatching(/^3:9-3:18 .*missing_a/),
-      expect.stringMatching(/^2:2-2:2 .*runtime boom 2/),
+      expect.stringMatching(/^4:9-4:18 .*missing_a/),
+      expect.stringMatching(/^4:2-4:2 .*runtime boom 2/),
     ]);
   }, 60_000);
 
@@ -723,74 +728,6 @@ describe("the project baseline of an open script follows its own session, progra
   };
 
   const ENTRY = "scene start\n  Hello.\n  -> next\nend\n";
-
-  it("discards the compile of an entry deleted while it ran, leaving no program or problems of it behind", async () => {
-    const { workspace, latest } = await start({ [MAIN]: ENTRY, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
-    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
-    (workspace as any).markProjectLoaded();
-    const gate = gateNextCompile(workspace);
-    await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
-    await gate.sent();
-    await quietly(() => workspace.deleteFile(MAIN));
-    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
-    const discarded = await gate.release();
-    expect(shows((discarded.diagnostics?.[OTHER] ?? []) as never, "missing_a")).toBe(true);
-    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
-    expect((workspace as any).compiledProgram(MAIN)).toBeUndefined();
-    expect(workspace.program(MAIN)).toBeUndefined();
-    expect(shows((workspace as any).getFileDiagnostics(OTHER), "missing_a")).toBe(false);
-  }, 60_000);
-
-  it("discards the compile of an entry deleted while it ran when a file is created at its uri before it returns, and takes that file's own compiles", async () => {
-    const { workspace, latest } = await start({ [MAIN]: ENTRY, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
-    (workspace as any).markProjectLoaded();
-    Object.assign(workspace, {
-      getFileText: async () => "scene start\n  Fresh.\nend\n",
-      getFileSrc: async () => MAIN,
-      getFileVersion: async () => 0,
-      getFileLanguageId: async () => "sparkdown",
-    });
-    const gate = gateNextCompile(workspace);
-    await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
-    await gate.sent();
-    await quietly(() => workspace.deleteFile(MAIN));
-    const created = vi.spyOn(workspace, "onCreatedFile");
-    const creating = quietly(() => workspace.createFile(MAIN));
-    await vi.waitFor(() => expect(created).toHaveBeenCalled(), { timeout: 10_000 });
-    const discarded = await gate.release();
-    const kept = (workspace as any).compiledProgram(MAIN);
-    const otherShown = latest(OTHER)!.diagnostics;
-    await creating;
-    expect(kept).not.toBe(discarded);
-    expect(shows(otherShown, "missing_a")).toBe(false);
-    await vi.waitFor(() => expect((workspace as any).compiledProgram(MAIN)?.scripts?.[MAIN]).toBeDefined(), { timeout: 20_000 });
-    expect((workspace as any).compiledProgram(MAIN)).not.toBe(discarded);
-  }, 60_000);
-
-  it("takes the compiles of an entry opened again after its deletion", async () => {
-    const { workspace, latest } = await start({ [MAIN]: MISSING });
-    (workspace as any).markProjectLoaded();
-    await quietly(() => workspace.deleteFile(MAIN));
-    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(false);
-    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
-    await quietly(() => workspace.compile(MAIN, true));
-    expect((workspace as any).compiledProgram(MAIN)).toBeDefined();
-    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(true);
-  }, 60_000);
-
-  it("does not publish a running compile's problems for a script deleted while it ran", async () => {
-    const { workspace, latest } = await start({ [MAIN]: ENTRY, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
-    (workspace as any).markProjectLoaded();
-    const gate = gateNextCompile(workspace);
-    await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
-    await gate.sent();
-    await quietly(() => workspace.deleteFile(OTHER));
-    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
-    const ran = await gate.release();
-    expect(shows((ran.diagnostics?.[OTHER] ?? []) as never, "missing_a")).toBe(true);
-    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
-    expect(workspace.program(OTHER)).not.toBe(ran);
-  }, 60_000);
 
   it("keeps the project diagnostics of a script closed while its entry compiled the text it closed with, once reopened with that text", async () => {
     const { workspace, published, latest } = await start({ [MAIN]: MISSING });
@@ -887,129 +824,5 @@ describe("the project baseline of an open script follows its own session, progra
     workspace.open();
     expect(after.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
     expect(floor).toBeGreaterThanOrEqual(2);
-  }, 60_000);
-});
-
-describe("a file deleted and created or opened again keeps its compiles (I-3425)", () => {
-  const MISSING = "scene start\n  Hello.\n  [[show missing_a]]\nend\n";
-  const ENTRY = "scene start\n  Hello.\n  -> next\nend\n";
-  const IMAGE_A = "file:///project/a/hero.png";
-  const IMAGE_B = "file:///project/b/hero.png";
-  const shows = (diagnostics: Published["diagnostics"] | undefined, name: string) =>
-    (diagnostics ?? []).some((d) => new RegExp(name).test(messageOf(d.message)));
-
-  async function begin(texts: Record<string, string>, images: string[] = [], opened: string[] = Object.keys(texts)) {
-    vi.stubGlobal("self", globalThis);
-    const workspace = new TestWorkspace(silentConnection);
-    const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
-    vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
-    workspace.loadConfiguration({ scriptFiles: "**/*.sd", imageFiles: "**/*.png" });
-    const scripts = files(texts, 0);
-    const pictures = images.map((uri) => ({ uri, type: "image", name: "hero", ext: "png", src: uri }));
-    const all = [...scripts, ...pictures];
-    await quietly(() => workspace.loadCompiler({ files: all, workspace: "file:///project" } as never));
-    for (const file of all) (workspace as any)._watchedFiles.set(file.uri, file);
-    workspace.loadDocuments({ files: scripts.map((file) => ({ ...file })) });
-    (workspace as any).markProjectLoaded();
-    const latest = (uri: string) =>
-      sent.mock.calls
-        .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as Published).uri === uri)
-        .map(([, params]) => params as Published)
-        .at(-1);
-    for (const uri of opened) {
-      await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text: texts[uri]! } }));
-    }
-    await quietly(() => workspace.compile(MAIN, true));
-    return { workspace, latest };
-  }
-
-  const readsFromDisk = (workspace: TestWorkspace, text: () => Promise<string>) =>
-    Object.assign(workspace, {
-      getFileText: text,
-      getFileSrc: async (uri: string) => uri,
-      getFileVersion: async () => 0,
-      getFileLanguageId: async () => "sparkdown",
-    });
-
-  it("compiles a closed entry deleted and created again without waiting for the deletion", async () => {
-    const { workspace, latest } = await begin({ [MAIN]: MISSING }, [], []);
-    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
-    readsFromDisk(workspace, async () => MISSING);
-    await quietly(() => Promise.all([workspace.deleteFile(MAIN), workspace.createFile(MAIN)]));
-    expect(await quietly(() => workspace.compile(MAIN, true))).toBeDefined();
-    expect((workspace as any).compiledProgram(MAIN)).toBeDefined();
-    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
-  }, 60_000);
-
-  it("compiles an open entry deleted and created again without waiting for the deletion", async () => {
-    const { workspace, latest } = await begin({ [MAIN]: MISSING }, [], [MAIN]);
-    readsFromDisk(workspace, async () => MISSING);
-    await quietly(() => Promise.all([workspace.deleteFile(MAIN), workspace.createFile(MAIN)]));
-    expect(await quietly(() => workspace.compile(MAIN, true))).toBeDefined();
-    expect((workspace as any).compiledProgram(MAIN)).toBeDefined();
-    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
-  }, 60_000);
-
-  it("gives a closed script deleted and created again without waiting a program and its problems", async () => {
-    const otherText = MISSING.replace("start", "next");
-    const { workspace, latest } = await begin({ [MAIN]: ENTRY, [OTHER]: otherText }, [], [MAIN]);
-    expect(shows(latest(OTHER)?.diagnostics, "missing_a")).toBe(true);
-    readsFromDisk(workspace, async () => otherText);
-    await quietly(() => Promise.all([workspace.deleteFile(OTHER), workspace.createFile(OTHER)]));
-    await quietly(() => workspace.compile(MAIN, true));
-    expect(workspace.program(OTHER)).toBeDefined();
-    expect(shows(latest(OTHER)?.diagnostics, "missing_a")).toBe(true);
-  }, 60_000);
-
-  it("publishes the problems of an image deleted and created again", async () => {
-    const { workspace, latest } = await begin({ [MAIN]: "scene start\n  Hello.\nend\n" }, [IMAGE_A, IMAGE_B], [MAIN]);
-    expect(shows(latest(IMAGE_B)?.diagnostics, "Asset name collision")).toBe(true);
-    await quietly(() => workspace.deleteFile(IMAGE_B));
-    expect(shows(latest(IMAGE_B)?.diagnostics, "Asset name collision")).toBe(false);
-    Object.assign(workspace, {
-      getFileSrc: async (uri: string) => uri,
-      getFileVersion: async () => 0,
-      getFileLanguageId: async () => "",
-    });
-    await quietly(() => workspace.createFile(IMAGE_B));
-    await quietly(() => workspace.compile(MAIN, true));
-    expect(shows(latest(IMAGE_B)?.diagnostics, "Asset name collision")).toBe(true);
-  }, 60_000);
-
-  it("compiles a deleted entry opened again while the file created at its uri is still being read", async () => {
-    const { workspace, latest } = await begin({ [MAIN]: MISSING }, [], [MAIN]);
-    await quietly(() => workspace.deleteFile(MAIN));
-    let read = () => {};
-    const reading = new Promise<void>((resolve) => (read = resolve));
-    readsFromDisk(workspace, async () => {
-      await reading;
-      return MISSING;
-    });
-    const creating = quietly(() => workspace.createFile(MAIN));
-    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
-    const program = await quietly(() => workspace.compile(MAIN, true));
-    read();
-    await creating;
-    expect(program).toBeDefined();
-    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
-  }, 60_000);
-
-  it("compiles an entry created again after a deletion while a later change to it is being read", async () => {
-    const { workspace } = await begin({ [MAIN]: MISSING }, [], []);
-    readsFromDisk(workspace, async () => MISSING);
-    await quietly(() => workspace.deleteFile(MAIN));
-    await quietly(() => workspace.createFile(MAIN));
-    expect(await quietly(() => workspace.compile(MAIN, true))).toBeDefined();
-    let read = () => {};
-    const reading = new Promise<void>((resolve) => (read = resolve));
-    readsFromDisk(workspace, async () => {
-      await reading;
-      return MISSING;
-    });
-    const changing = quietly(() => workspace.changeFile(MAIN));
-    const program = await quietly(() => workspace.compile(MAIN, true));
-    read();
-    await changing;
-    expect(program).toBeDefined();
   }, 60_000);
 });
