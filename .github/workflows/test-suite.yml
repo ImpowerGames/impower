@@ -56,14 +56,17 @@ jobs:
           - { package: packages/spark-web-player, shard: 3, shards: 5 }
           - { package: packages/spark-web-player, shard: 4, shards: 5 }
           - { package: packages/spark-web-player, shard: 5, shards: 5 }
-          - { package: packages/sparkdown, shard: 1, shards: 8 }
-          - { package: packages/sparkdown, shard: 2, shards: 8 }
-          - { package: packages/sparkdown, shard: 3, shards: 8 }
-          - { package: packages/sparkdown, shard: 4, shards: 8 }
-          - { package: packages/sparkdown, shard: 5, shards: 8 }
-          - { package: packages/sparkdown, shard: 6, shards: 8 }
-          - { package: packages/sparkdown, shard: 7, shards: 8 }
-          - { package: packages/sparkdown, shard: 8, shards: 8 }
+          - { package: packages/sparkdown, shard: 1, shards: 11 }
+          - { package: packages/sparkdown, shard: 2, shards: 11 }
+          - { package: packages/sparkdown, shard: 3, shards: 11 }
+          - { package: packages/sparkdown, shard: 4, shards: 11 }
+          - { package: packages/sparkdown, shard: 5, shards: 11 }
+          - { package: packages/sparkdown, shard: 6, shards: 11 }
+          - { package: packages/sparkdown, shard: 7, shards: 11 }
+          - { package: packages/sparkdown, shard: 8, shards: 11 }
+          - { package: packages/sparkdown, shard: 9, shards: 11 }
+          - { package: packages/sparkdown, shard: 10, shards: 11 }
+          - { package: packages/sparkdown, shard: 11, shards: 11 }
           - { package: packages/sparkdown-document-views, shard: 1, shards: 2 }
           - { package: packages/sparkdown-document-views, shard: 2, shards: 2 }
           - { package: packages/sparkdown-language-server, shard: 1, shards: 1 }

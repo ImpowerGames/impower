@@ -22,7 +22,7 @@ const expectedGroups = {
     "vscode-sparkdown",
   ],
 };
-const expectedShards = { "impower-dev": 2, "packages/sparkdown": 8, "packages/spark-engine": 6, "packages/spark-web-player": 5, "packages/sparkdown-document-views": 2 };
+const expectedShards = { "impower-dev": 2, "packages/sparkdown": 11, "packages/spark-engine": 6, "packages/spark-web-player": 5, "packages/sparkdown-document-views": 2 };
 
 const groups = jobs.filter((job) => job.packages.length > 1 || job.name);
 assert.deepEqual(Object.fromEntries(groups.map((job) => [job.name, [...job.packages].sort()])), expectedGroups,
