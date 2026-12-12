@@ -14,6 +14,9 @@ import { Manager } from "../../src/app/Manager";
 import { MessageRouter } from "../../src/app/MessageRouter";
 import AssetManager from "../../src/app/managers/AssetManager";
 import UIManager from "../../src/app/managers/UIManager";
+import { displayPreviewFrom, type DisplayingGame } from "../../src/main/workers/displayPreviewFrom";
+import { RouteSearchLog } from "../../src/main/workers/RouteSearchLog";
+import { searchRouteFor } from "../../src/main/workers/searchRouteTo";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -29,6 +32,7 @@ export interface DOMHarness {
     line?: number,
     opts?: { afterConnect?: () => void; connectOnly?: boolean },
   ): Promise<void>;
+  edit(newSource: string, line?: number): Promise<void>;
   jumpTo(flow: string): void;
   nextBeat(): Instructions | undefined;
   display(instructions: Instructions, instant: boolean): Promise<void>;
@@ -331,6 +335,24 @@ export function createDOMHarness(
       await game.preview(MAIN_URI, line);
       await flushMicrotasks(10);
       game.module.ui.sweepReconcile();
+      await flushMicrotasks(10);
+    },
+    async edit(newSource: string, line = startLine) {
+      const newProgram = compile(newSource, files);
+      game.updateProgram(newProgram);
+      const address = game.locator.addressAt(MAIN_URI, line, { beat: "last" });
+      const checkpoint =
+        address != null ? searchRouteFor(game, address, new RouteSearchLog(), {}) : undefined;
+      await displayPreviewFrom(game as unknown as DisplayingGame, {
+        program: newProgram,
+        programChanged: true,
+        file: MAIN_URI,
+        line,
+        speculative: false,
+        checkpoint,
+        send: sendToConsumer,
+        superseded: () => false,
+      });
       await flushMicrotasks(10);
     },
     jumpTo(flow: string) {

@@ -3407,6 +3407,10 @@ export class Game<T extends M = {}> {
         module.load(saveData.modules[k]);
       }
     }
+    const previewing = this._context.system.previewing;
+    if (previewing != null && previewing !== false) {
+      this.module.ui.carryReportedStyleImages();
+    }
     this._runtimeState = runtime;
     this._awaiting = this.lastExecutedScriptLocation();
     this.restoreSavedStory(saveData);
