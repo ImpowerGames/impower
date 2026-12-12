@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { EventMessage } from "../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition } from "./transitionFakes.fixture";
 
@@ -161,7 +162,7 @@ test("a click during the leave reveals the staged page at once, before the @hide
   expect(bubbles(h)).toEqual(["one", "two"]);
   const staged = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).filter((el) => !leaving.includes(el));
   expect(staged.map((el) => el.textContent)).toEqual(["reply", "three"]);
-  h.game.clickedToContinue();
+  (h.game as any)._coordinator.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
   for (let i = 0; i < 40 && leaving.some((el) => el.isConnected); i++) {
     await tick(h, 2);
   }
