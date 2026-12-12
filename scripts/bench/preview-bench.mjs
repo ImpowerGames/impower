@@ -104,6 +104,12 @@ export function parseBenchArgs(args) {
   return out;
 }
 
+export function benchTarget(options, target) {
+  const line = options.line ?? target.line;
+  if (options.mode === "select" && options.from === line) throw new Error(`--from names the line the caret leaves, so it differs from the fixture's target line ${line}; pass another --line`);
+  return { line, word: options.mode === "select" ? options.word : (options.word ?? target.word) };
+}
+
 export function structuralEdits(documentText, line, text, indent) {
   const lines = documentText.split(/\r?\n/);
   if (line < 1 || line > lines.length) throw new Error(`there is no line ${line}`);
@@ -152,8 +158,7 @@ async function main(args) {
     if (options.fixture) {
       project = path.join(scratch, "fixture");
       const target = writePreviewFixture(project, options.loop != null ? buildLoopFixture({ passes: options.loop }) : undefined);
-      line ??= target.line;
-      word ??= target.word;
+      ({ line, word } = benchTarget(options, target));
       console.log(`fixture: ${project}`);
     }
     project = path.resolve(project);

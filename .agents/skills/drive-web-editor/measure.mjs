@@ -132,6 +132,13 @@ export function parseMeasureArgs(args) {
   return out;
 }
 
+export function fixtureTarget(options, target) {
+  const line = options.line ?? target.line;
+  if (options.click && options.from === line) throw new Error(`--from names the line the caret leaves, so it differs from the fixture's target line ${line}; pass another --line`);
+  const word = options.burst || options.structural || options.click ? options.word : (options.word ?? target.word);
+  return { line, word };
+}
+
 export const BURST_TEXT = " and then the storm broke over the old house at last";
 export const BURST_GAPS = [100, 85, 115, 90, 120, 80, 105, 95, 110];
 
@@ -481,9 +488,7 @@ export async function measure(args, deps) {
     if (options.fixture) {
       const { writePreviewFixture } = await import("../../../scripts/bench/preview-fixture.mjs");
       project = path.join(scratch, "fixture");
-      const target = writePreviewFixture(project);
-      options.line ??= target.line;
-      if (!options.burst && !options.structural) options.word ??= target.word;
+      Object.assign(options, fixtureTarget(options, writePreviewFixture(project)));
       report.line = options.line;
       report.word = options.word;
     }
@@ -551,6 +556,7 @@ export async function measure(args, deps) {
           report.from = options.from;
           report.fromText = fromText;
           const park = { uri, line: options.from - 1 };
+          const caretAt = (line) => ({ textDocument: { uri }, range: { start: { line: line - 1, character: 0 }, end: { line: line - 1, character: 0 } }, takeFocus: true });
           const standsAt = (at) => window.__measureState?.position?.uri === at.uri && window.__measureState?.position?.line === at.line;
           const painted = () => window.__measureLog.some((e) => e.kind === "painted");
           const clickAt = async (line) => {
@@ -559,9 +565,8 @@ export async function measure(args, deps) {
             await page.mouse.click(coordinates.left + 1, (coordinates.top + coordinates.bottom) / 2);
           };
           for (let i = 0; i < total; i++) {
-            await notify(page, "editor/select", { textDocument: { uri }, range: { start: { line: park.line, character: fromText.length }, end: { line: park.line, character: fromText.length } }, takeFocus: true, scrollIntoView: "center" });
-            await page.waitForTimeout(500);
-            await clickAt(options.from);
+            await notify(page, "editor/select", { ...caretAt(options.line), scrollIntoView: "center" });
+            await notify(page, "editor/select", { ...caretAt(options.from), userEvent: true });
             if (!(await waitInPage(page, standsAt, park, options.timeout))) throw new Error(`the preview never reached line ${options.from} before sample ${i + 1}`);
             await page.waitForTimeout(options.settle + 1500);
             await page.evaluate((at) => {
@@ -572,7 +577,10 @@ export async function measure(args, deps) {
             await waitInPage(page, painted, null, options.timeout);
             await page.waitForTimeout(options.settle);
             const events = await takeLog(page);
-            report.samples.push({ index: i + 1, warmup: i < options.warmup, ...attributeClickSample(events, target), events });
+            const sample = { index: i + 1, warmup: i < options.warmup, ...attributeClickSample(events, target), events };
+            const { caret } = await send(page, "editor/read");
+            if (caret?.line !== target.line) sample.failure = `the click put the caret on line ${caret ? caret.line + 1 : "none"}, not line ${options.line}`;
+            report.samples.push(sample);
           }
         } else if (options.burst) {
           const text = options.text ?? BURST_TEXT;

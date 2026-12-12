@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import * as measureModule from "../../../skills/drive-web-editor/measure.mjs";
+import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 
 const { analyzeBurst, attributeClickSample, attributeEditSample, attributePreviewSample, measure: measureCommand, overBudget, parseMeasureArgs, runFailed, phaseName, replacedSpan, summarize, summarizeBurst } = measureModule;
 const { STRUCTURAL_KEYS, STRUCTURAL_TEXT } = measureModule;
@@ -613,6 +614,114 @@ await check("a run whose median is over its budget fails, and one without a budg
   const ok = { samples: [{ ms: 1 }], restoredMatches: true };
   assert.equal(runFailed({ ...ok, overBudget: true }), true);
   assert.equal(runFailed({ ...ok, overBudget: false }), false);
+});
+
+await check("a fixture click takes no word, and one that would leave the line it clicks is refused", () => {
+  const fixture = { line: 2417, word: "concerned" };
+  assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--click", "--from", "2"]), fixture), { line: 2417, word: undefined });
+  assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--click", "--from", "2417", "--line", "9"]), fixture), { line: 9, word: undefined });
+  assert.throws(() => measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--click", "--from", "2417"]), fixture), /differs from the fixture's target line 2417/);
+  assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture"]), fixture), fixture);
+  assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--structural"]), fixture), { line: 2417, word: undefined });
+});
+
+function clickPage(text, { slip = 0 } = {}) {
+  const uri = "file://local/main.sd";
+  const ROW = 20;
+  const TOP = 100;
+  const HALF = 20;
+  const RENDERED = 70;
+  let center = 0;
+  let caret = { line: 0, character: 0 };
+  let clock = 0;
+  let paintAt = null;
+  const pending = [];
+  const clicks = [];
+  const lineAtY = (y) => {
+    const row = Math.floor((y - TOP) / ROW);
+    return row < 0 || row > 2 * HALF ? null : center - HALF + row;
+  };
+  const route = (line, at) => {
+    pending.push({ t: at + 50, kind: "state", completion: null, position: { uri, line }, programVersion: 1 });
+    if (paintAt?.line === line) {
+      paintAt = null;
+      pending.push({ t: at + 80, kind: "painted" });
+    }
+  };
+  const page = {
+    evaluate: async (fn, arg) => {
+      const source = String(fn);
+      if (arg?.method === "editor/read") {
+        const at = arg.params.position;
+        const offset = at ? at.line - center : 0;
+        const coordinates = at && Math.abs(offset) <= RENDERED ? { left: 50, right: 60, top: TOP + (offset + HALF) * ROW, bottom: TOP + (offset + HALF + 1) * ROW } : null;
+        return { textDocument: { uri, text }, caret, coordinates };
+      }
+      if (arg?.method === "editor/select") {
+        const { range, scrollIntoView, userEvent } = arg.params;
+        caret = range.end;
+        if (scrollIntoView) center = range.start.line;
+        if (userEvent) route(caret.line, (clock += 1000));
+        return undefined;
+      }
+      if (arg?.method) return undefined;
+      if (source.includes("PerformanceObserver")) return 1;
+      if (source.includes("splice")) return pending.splice(0);
+      if (source.includes("__measurePaintAt = at")) {
+        paintAt = arg;
+        return undefined;
+      }
+      throw new Error(`unexpected evaluate: ${source.slice(0, 80)}`);
+    },
+    waitForTimeout: async () => {},
+    waitForFunction: async () => {},
+    mouse: {
+      click: async (x, y) => {
+        const at = (clock += 1000);
+        pending.push({ t: at + 2, ts: at, kind: "click" });
+        const line = lineAtY(y + slip * ROW);
+        clicks.push(line);
+        if (line == null) return;
+        caret = { line, character: 0 };
+        route(line, at);
+      },
+    },
+  };
+  return { page, clicks };
+}
+
+await check("a click run clicks the line it measures, whether or not that line was on screen with the parked one, and times each click", async () => {
+  const text = Array.from({ length: 3600 }, (_, i) => `line ${i + 1}`).join("\n");
+  for (const line of ["3535", "3570"]) {
+    const editor = clickPage(text);
+    const run = await runMeasure(["--project", "rb", "--line", line, "--click", "--from", "3524", "--warmup", "1", "--samples", "2", "--settle", "0"], {
+      withEditor: async (fn) => fn({ page: editor.page, url: "http://localhost:1", consoleLines: [] }),
+    });
+    assert.equal(run.report.error, undefined, run.report.error);
+    assert.deepEqual(run.report.samples.map((s) => [s.failure, s.reached, s.ms]), [[undefined, 50, 80], [undefined, 50, 80], [undefined, 50, 80]], `line ${line}`);
+    assert.equal(editor.clicks.at(-1), Number(line) - 1);
+    assert.notEqual(run.exitCode, 1);
+  }
+});
+
+await check("a fixture click from the top of the script reaches the fixture's target, far below the parked line", async () => {
+  const fixture = clickPage(buildPreviewFixture().files.get("main.sd"));
+  const fromTop = await runMeasure(["--fixture", "--click", "--from", "2", "--warmup", "0", "--samples", "1", "--settle", "0"], {
+    withEditor: async (fn) => fn({ page: fixture.page, url: "http://localhost:1", consoleLines: [] }),
+  });
+  assert.equal(fromTop.report.error, undefined, fromTop.report.error);
+  assert.equal(fromTop.report.word, undefined);
+  assert.equal(fromTop.report.line, buildPreviewFixture().target.line);
+  assert.deepEqual(fromTop.report.samples.map((s) => s.failure), [undefined]);
+});
+
+await check("a click that lands on another line fails its sample with the line it put the caret on", async () => {
+  const editor = clickPage(Array.from({ length: 3600 }, (_, i) => `line ${i + 1}`).join("\n"), { slip: 2 });
+  const run = await runMeasure(["--project", "rb", "--line", "3535", "--click", "--from", "3524", "--warmup", "0", "--samples", "1", "--settle", "0"], {
+    withEditor: async (fn) => fn({ page: editor.page, url: "http://localhost:1", consoleLines: [] }),
+  });
+  assert.match(run.report.samples[0].failure, /the click put the caret on line 3537, not line 3535/);
+  assert.equal(run.exitCode, 1);
 });
 
 await check("bad arguments print the usage through die and launch nothing", async () => {

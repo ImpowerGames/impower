@@ -95,6 +95,14 @@ await check("the loop fixture runs its loop before a skipped branch that holds t
   assert.equal(loop.target.passes, 1234);
 });
 
+await check("a fixture selection that would leave the line it selects is refused, and takes no word", () => {
+  const select = (args) => bench.benchTarget(parseBenchArgs(["--fixture", "--mode", "select", ...args]), target);
+  assert.deepEqual(select(["--from", "2"]), { line: target.line, word: undefined });
+  assert.deepEqual(select(["--from", String(target.line), "--line", "5"]), { line: 5, word: undefined });
+  assert.throws(() => select(["--from", String(target.line)]), new RegExp(`differs from the fixture's target line ${target.line}`));
+  assert.deepEqual(bench.benchTarget(parseBenchArgs(["--fixture"]), target), { line: target.line, word: target.word });
+});
+
 await check("the benchmark's arguments and default replacements", () => {
   assert.deepEqual(parseBenchArgs(["--fixture"]), { mode: "both", samples: 12, warmup: 4, fixture: true });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "edit", "--options", "a,b"]), {

@@ -78,14 +78,14 @@ Each insert there adds a third choice, `Try again`, to the preview's buttons, an
 
 ### In the browser: a click on a line
 
-With `--click --from <N>` (I-3426), each sample times a mouse click on `--line` after the caret stood on `--from`; `--word` is not needed and nothing is edited. The caret goes to `--from` first, by a mouse click on that line, and the run waits until the preview stands there; it then clicks `--line` with the mouse. Per sample, timed from the click's `pointerdown`:
+With `--click --from <N>` (I-3426), each sample times a mouse click on `--line` after the caret stood on `--from`; `--word` is not needed and nothing is edited. Before each sample the run scrolls `--line` to the middle of the editor, puts the caret on `--from` as a user's selection without scrolling, and waits until the preview stands there; it then clicks `--line` with the mouse, so the two lines may lie any distance apart. With `--fixture`, `--line` defaults to the fixture's target line, and a `--from` equal to the line clicked is refused. Per sample, timed from the click's `pointerdown`:
 
 - `reached`: the first `preview/didChangeGameState` whose position is the clicked line.
 - `ms`: the second animation frame of the editor page after that state, so a long task in the player frame that follows the state delays it. This is the click-to-painted figure.
 - `clickToEvent`: from the `pointerdown`'s stamp to its listener running, which is the page's own input delay.
 - `phases`, `paths` and `longtasks` as for a suggestion.
 
-A sample whose preview never reached the line, or reached it with no frame after, fails with that cause. The first route of a run is a search from the top of the scene, which the player's worker restarts after 3 seconds without yielding (`WORKER_HANG_AFTER_MS`) and then never routes to that line again; on a loaded machine the run then stops with `the preview never reached line <from>`, and the timing has to wait for a quieter machine.
+A sample whose click put the caret on another line, whose preview never reached the line, or that reached it with no frame after, fails with that cause. The first route of a run is a search from the top of the scene, which the player's worker restarts after 3 seconds without yielding (`WORKER_HANG_AFTER_MS`) and then never routes to that line again; on a loaded machine the run then stops with `the preview never reached line <from>`, and the timing has to wait for a quieter machine.
 
 ```bash
 node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --click --from 3524 --line 3535 --budget 100
@@ -115,7 +115,7 @@ It prints, as min, median and max per sample: wall-clock times for the worker (c
 
 The compiler says what an edit changed in the statement chunks (`program/changes`), and the route search resumes its last route from the deepest checkpoint the edit left standing, searching on from there (`game/routeResumption`, then `game/planRoute`) instead of searching the scene from the top. A search from the top starts where the last one's level zero stopped while the edit left every chunk that level zero ran as it was (`LevelZeroWork`, I-1636). The samples all resume, so the report's `first compile and route search, from the top` line gives the first compile's search on its own.
 
-`--mode select --from <N>` (I-3426) times a selection instead of an edit: each sample first selects `--from` and displays it untimed, then selects `--line` on the same program through the worker's `routeGameTo`, as `compiler/didSelect` does, and displays it; `--word` and `--options` are not needed. The `worker compile, game and route` row is then the route search alone, and each sample records whether its route reached the line, which fails the run when one did not.
+`--mode select --from <N>` (I-3426) times a selection instead of an edit: each sample first selects `--from` and displays it untimed, then selects `--line` on the same program through the worker's `routeGameTo`, as `compiler/didSelect` does, and displays it; `--word` and `--options` are not needed. The `worker compile, game and route` row is then the route search alone, and each sample records whether its route reached the line, which fails the run when one did not. With `--fixture`, `--line` defaults to the fixture's target line, and a `--from` equal to it is refused.
 
 ```bash
 node scripts/bench/preview-bench.mjs --project <dir> --mode select --from 3524 --line 3535
