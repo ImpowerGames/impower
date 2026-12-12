@@ -55,7 +55,8 @@ const recorded = (program: SparkProgram): Recorded => {
           fallback ??= construct;
           return [];
         }
-        return [`${uri} ${stable(d)}`];
+        const { origin: _origin, ...reported } = d;
+        return [`${uri} ${stable(reported)}`];
       }),
     );
   return { fallback, diagnostics };
