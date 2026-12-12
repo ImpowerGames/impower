@@ -547,21 +547,6 @@ export const keyedStateOf = (snapshot: ProgramSnapshot): KeyedState => {
   return { visits, turns, globals, tables, cells };
 };
 
-const adoptDeclaredOf = (
-  state: ProgramStoryState,
-  engine: object,
-  snapshot: ProgramSnapshot,
-): void => {
-  const variables = state.variablesState;
-  if (
-    snapshot.engine === engine &&
-    snapshot.generation === state.root.generation &&
-    variables.InitTableAnchors() !== snapshot.declared.tablePaths
-  ) {
-    variables.AdoptDeclared(snapshot.declared);
-  }
-};
-
 export const restoreSnapshot = (
   state: ProgramStoryState,
   tracker: SnapshotTracker,
@@ -585,7 +570,6 @@ export const restoreSnapshot = (
       : null;
   if (keys) {
     restoreKeys(state, snapshots, snapshot, keys);
-    adoptDeclaredOf(state, engine, snapshot);
     state.installPositional(placed);
     tracker.reset(snapshot);
     return true;
@@ -623,7 +607,6 @@ export const restoreSnapshot = (
     state.visits = counts.visits;
     state.turns = counts.turns;
   }
-  adoptDeclaredOf(state, engine, snapshot);
   state.installPositional(placed);
   tracker.reset(
     snapshot.engine === engine && snapshot.generation === root.generation
