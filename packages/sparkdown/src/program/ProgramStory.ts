@@ -393,6 +393,7 @@ export class ProgramStory implements StoryEngine {
   stepLimit: number | null = null;
   declarationsRun = 0;
   protected _declarationsCarried = false;
+  protected _carriedTablePaths: ReadonlyMap<object, string> | null = null;
   protected _declarationsClean = false;
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
@@ -586,10 +587,24 @@ export class ProgramStory implements StoryEngine {
     ) {
       return false;
     }
+    this.adoptDeclaredOf(snapshot);
     this.notMovedSince(snapshot);
     this._stateIsPristine = false;
     this._state.beatSnapshot = null;
     return true;
+  }
+
+  protected adoptDeclaredOf(snapshot: ProgramSnapshot): void {
+    const variables = this._state.variablesState;
+    if (
+      snapshot.engine !== this ||
+      snapshot.generation !== this.root.generation ||
+      variables.InitTableAnchors() === snapshot.declared.tablePaths
+    ) {
+      return;
+    }
+    variables.AdoptDeclared(snapshot.declared);
+    this._declarationsCarried = snapshot.declared.tablePaths === this._carriedTablePaths;
   }
 
   protected readonly translator = (snapshot: ProgramSnapshot) => {
@@ -994,6 +1009,7 @@ export class ProgramStory implements StoryEngine {
     if (carried) {
       variablesState.AdoptDeclared(carried.declared);
       variablesState.RestoreGlobals(carried.globals);
+      this._carriedTablePaths = variablesState.InitTableAnchors();
       this._declarationsCarried = true;
       this._declarationsClean = true;
     } else {

@@ -9,6 +9,7 @@ import { Game } from "../../packages/spark-engine/src/game/core/classes/Game";
 import { assetItemKey } from "../../packages/spark-engine/src/game/modules/assets/types/AssetItem";
 import { RouteSearchLog } from "../../packages/spark-web-player/src/main/workers/RouteSearchLog";
 import { searchRouteFor } from "../../packages/spark-web-player/src/main/workers/searchRouteTo";
+import { routeGameTo } from "../../packages/spark-web-player/src/main/workers/planRouteForSelection";
 import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-player/src/main/workers/classifyDisplay";
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
 import { MAIN_URI, benchSystem, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
@@ -20,7 +21,8 @@ interface BenchConfig {
   word: string;
   options: string[];
   structural?: { lineText: string; inserted: string; insert: ContentChange; remove: ContentChange };
-  mode: "preview" | "edit" | "cold";
+  mode: "preview" | "edit" | "cold" | "select";
+  from?: number;
   samples: number;
   warmup: number;
   json?: string;
@@ -268,7 +270,10 @@ async function main() {
   let start = 0;
   let token = "";
   let options: string[] = [];
-  if (!structural) {
+  const selecting = config.mode === "select";
+  if (selecting) {
+    options = [lineText];
+  } else if (!structural) {
     ({ start, token, options } = tokenReplacements(lineText, config.line, config.word, config.options));
     if (config.mode !== "preview") options = committedReplacements(token, options);
   } else if (structural.lineText !== lineText) {
@@ -312,6 +317,7 @@ async function main() {
     searched = { to, checkpoint };
   };
   const routeSearches = new RouteSearchLog();
+  const selectSearch = (game: Game, to: ProgramAddress) => search(game, to, routeSearches);
   compiler.addEventListener("compiler/didCompile", (params: any) => {
     routeSearches.forget();
     const game = updateWorkerGame(params.program);
@@ -335,7 +341,7 @@ async function main() {
     }
   });
 
-  const startFrom = { file: mainUri, line: line0 };
+  const startFrom = { file: mainUri, line: selecting ? config.from! - 1 : line0 };
   configurePlayerCompiler(compiler, files, startFrom);
   const firstT0 = performance.now();
   compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any);
@@ -405,12 +411,28 @@ async function main() {
       : [{ range: { start: { line: line0, character: start }, end: { line: line0, character: start + current.length } }, text: option }];
     const previewLine = direction === "insert" ? line0 + 1 : line0;
     const startFrom = { file: mainUri, line: previewLine };
+    if (selecting) {
+      const park = config.from! - 1;
+      const game = workerGame!;
+      routeGameTo(game, { file: mainUri, line: park }, "last", routeSearches, selectSearch, PROFILER_ID);
+      const offered = workerBeatOnly(standing, { game, fresh: false, speculative: false, checkpoint: searched?.checkpoint });
+      const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
+      prepare(game, searched?.checkpoint);
+      await display(game, refused === null, park);
+      standing = { game, speculative: false };
+      takeMeasures();
+    }
     workerGameMs = 0;
     workerGameIntervals = [];
     const runsBefore = compiler.chunkStore?.initializerRuns ?? 0;
     if (config.noFlowReuse) (compiler as any)._disableFlowReuseNextCompile = true;
     const t0 = performance.now();
-    if (config.mode === "preview") {
+    let selected: { reached: boolean; failure?: unknown } | undefined;
+    if (selecting) {
+      const to = routeGameTo(workerGame!, startFrom, "last", routeSearches, selectSearch, PROFILER_ID);
+      const outcome = routeSearches.outcomeFor(to);
+      selected = { reached: Boolean(outcome?.reachedTarget), ...(outcome?.simulationFailure ? { failure: outcome.simulationFailure } : {}) };
+    } else if (config.mode === "preview") {
       compiler.previewCompile({ textDocument: { uri: mainUri, version }, contentChanges, root: { uri: mainUri }, startFrom } as any);
     } else {
       version += 1;
@@ -451,6 +473,7 @@ async function main() {
     samples.push({
       option,
       ...(direction ? { direction, previewLine: previewLine + 1, ...edited } : {}),
+      ...(selected ? { selected } : {}),
       path: refused === null ? "beat" : `full: ${refused}`,
       wall: {
         "worker compile, game and route": t1 - t0,
@@ -488,6 +511,7 @@ async function main() {
     project: config.project,
     line: config.line,
     lineText,
+    ...(selecting ? { from: config.from, fromText: mainFile.text.split(/\r?\n/)[config.from! - 1] ?? "" } : {}),
     token,
     options,
     ...(structural ? { structural: { inserted: structural.inserted, linesBefore: (originalText ?? "").split("\n").length }, restoredMatches } : {}),
@@ -529,6 +553,8 @@ async function main() {
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   printReport(report);
   if (structural && !restoredMatches) throw new Error("the structural removals did not give the document back as it was");
+  const missed = samples.filter((s) => s.selected && !s.selected.reached);
+  if (missed.length > 0) throw new Error(`${missed.length} of ${samples.length} selections did not reach line ${config.line}: ${JSON.stringify(missed.map((s) => s.selected))}`);
 }
 
 function printReport(report: any) {
@@ -538,7 +564,9 @@ function printReport(report: any) {
   const out = [
     s
       ? `mode ${report.mode}, structural: line ${report.line} ${JSON.stringify(report.lineText)}, inserting ${JSON.stringify(s.inserted)} after it and removing it, alternately`
-      : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
+      : report.mode === "select"
+        ? `mode select: line ${report.line} ${JSON.stringify(report.lineText)}, selected after the caret stood on line ${report.from} ${JSON.stringify(report.fromText)}`
+        : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
     `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB`,
     `first compile and route search, from the top: ${report.firstCompile.ms.toFixed(1)} ms (game/planRoute ${report.firstCompile.planRouteMs.toFixed(1)} ms)`,
     `heap after full collections: ${report.heapAfterFirstSampleMB} MB after the first sample, ${report.heapEvery50SamplesMB.map((mb: number) => `${mb} MB`).join(", ") || "-"} after every 50th, ${report.heapAfterLastSampleMB} MB after the last`,
