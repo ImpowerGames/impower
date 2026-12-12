@@ -1,0 +1,8 @@
+{
+  "area": "lua-truthiness",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTruthiness.test.ts",
+    "test": "and/or return operands with Lua truthiness > 0 or fallback returns 0 (basic.luau lines 132-140 shapes)"
+  }
+}

@@ -1,5 +1,16 @@
-
 import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE, type DiagnosticRecord, type Layer, type StepRecord } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+import { compileMessages } from "../runtime/runtimeTestHarness";
+import { OK_MARKER_SHOWN, PREAMBLE_LINE_COUNT, wrapConformanceSource } from "./conformanceWrapper";
+
+export {
+  EPILOGUE,
+  OK_MARKER,
+  OK_MARKER_SHOWN,
+  PREAMBLE,
+  wrapConformanceSource,
+} from "./conformanceWrapper";
 
 export interface ConformanceResult {
   errorMessages: string[];
@@ -8,39 +19,40 @@ export interface ConformanceResult {
   returnedOK: boolean;
 }
 
-const OK_MARKER_TEXT = "LUAU_CONFORMANCE_OK";
+const raisedMessage = ({ severity, message, address }: DiagnosticRecord): string => {
+  const kind = severity === "error" ? "ERROR" : "WARNING";
+  const at = address === null ? null : /^([^:]*?)(?:\.[^.:]*)?:(\d+):\d+$/.exec(address);
+  return at ? `RUNTIME ${kind}: '${at[1]}' line ${at[2]}: ${message}` : `RUNTIME ${kind}: ${message}`;
+};
 
-export const OK_MARKER = `__${OK_MARKER_TEXT}__`;
+const raisedBy = (records: readonly StepRecord[]): DiagnosticRecord[] =>
+  records.flatMap((record) => {
+    const diagnostics = record.op === "run" ? record.diagnostics : [];
+    return [
+      ...diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
+      ...diagnostics.filter((diagnostic) => diagnostic.severity === "warning"),
+    ];
+  });
 
-export const OK_MARKER_SHOWN = OK_MARKER_TEXT;
-
-export const PREAMBLE = `scene start
-  & run()
-  : ${OK_MARKER}
-  done
-end
-
-function run()
-`;
-
-export const EPILOGUE = `
-end
-`;
-
-const PREAMBLE_LINE_COUNT =
-  (PREAMBLE.match(/\n/g)?.length ?? 0) + 1;
-
-export function wrapConformanceSource(fixtureSource: string): string {
-  return `${PREAMBLE}\n${fixtureSource}\n${EPILOGUE}`;
+export function runConformanceSource(fixtureSource: string, context: RecordingContext, layer: Layer = "luau"): ConformanceResult {
+  const { story, program } = recordedStory(new Map([[MAIN_FILE, wrapConformanceSource(fixtureSource)]]), layer, context);
+  const { errorMessages, warningMessages } = compileMessages(program.program);
+  story.onError = () => {};
+  const output = story.ContinueMaximally();
+  errorMessages.push(...raisedBy(story.records).map(raisedMessage));
+  return {
+    errorMessages,
+    warningMessages,
+    output,
+    returnedOK: output.includes(OK_MARKER_SHOWN),
+  };
 }
 
-export function runConformanceSource(
+export function runConformanceSourceInternally(
   fixtureSource: string,
-  uri: string = "inmemory://luau-conformance/main.sd",
   fixtureName: string = "main",
 ): ConformanceResult {
-  const wrappedSource = wrapConformanceSource(fixtureSource);
-
+  const uri = "inmemory://luau-conformance/main.sd";
   const compiler = testCompiler();
   compiler.configure({
     files: [
@@ -49,44 +61,15 @@ export function runConformanceSource(
         type: "script",
         name: "main",
         ext: "sd",
-        text: wrappedSource,
+        text: wrapConformanceSource(fixtureSource),
         version: 1,
         languageId: "sparkdown",
       },
     ],
   });
 
-  const errorMessages: string[] = [];
-  const warningMessages: string[] = [];
-
-  const result = compiler.compile({ textDocument: { uri } });
-  const program = result.program;
-
-  for (const docDiagnostics of Object.values(program.diagnostics ?? {})) {
-    for (const diag of docDiagnostics) {
-      let message: string;
-      if (typeof diag === "string") {
-        message = diag;
-      } else {
-        const raw = (diag as { message?: unknown }).message;
-        if (typeof raw === "string") {
-          message = raw;
-        } else if (
-          raw &&
-          typeof (raw as { value?: unknown }).value === "string"
-        ) {
-          message = (raw as { value: string }).value;
-        } else {
-          message = JSON.stringify(diag);
-        }
-      }
-      const severity = (diag as { severity?: number }).severity;
-      if (severity === 1) errorMessages.push(message);
-      else if (severity === 2) warningMessages.push(message);
-      else if (severity === 3 || severity === 4) {
-      } else errorMessages.push(message);
-    }
-  }
+  const program = compiler.compile({ textDocument: { uri } }).program;
+  const { errorMessages, warningMessages } = compileMessages(program);
 
   if (!program.chunks) {
     return {
@@ -99,14 +82,10 @@ export function runConformanceSource(
 
   const story = testStory(program.chunks);
 
-  const lookupUserLineFromPointer = (): number | null => {
-    const dm = story.currentDebugMetadata;
-    return dm ? Math.max(1, dm.startLineNumber - PREAMBLE_LINE_COUNT) : null;
-  };
   story.errorMessageFormatter = (_story, raw) => {
-    const userLine = lookupUserLineFromPointer();
-    if (userLine === null) return raw;
-    return `${fixtureName}:${userLine}: ${raw}`;
+    const dm = story.currentDebugMetadata;
+    if (!dm) return raw;
+    return `${fixtureName}:${Math.max(1, dm.startLineNumber - PREAMBLE_LINE_COUNT)}: ${raw}`;
   };
 
   story.onError = (msg: string) => {
@@ -114,12 +93,11 @@ export function runConformanceSource(
   };
 
   const output = story.ContinueMaximally();
-  const returnedOK = output.includes(OK_MARKER_SHOWN);
 
   return {
     errorMessages,
     warningMessages,
     output,
-    returnedOK,
+    returnedOK: output.includes(OK_MARKER_SHOWN),
   };
 }

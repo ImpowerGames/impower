@@ -1,28 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndRun(source: string) {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { result, errors: ["NO_COMPILED"] };
-  }
-  const story = testStory(result.program.chunks);
+function compileAndRun(source: string, context: RecordingContext) {
+  const { story, program } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
+  const result = { program: program.program };
   const errors: string[] = [];
   story.onError = (m: string) => errors.push(m);
   story.ContinueMaximally();
@@ -30,7 +12,7 @@ function compileAndRun(source: string) {
 }
 
 describe("native assert(cond [, message])", () => {
-  test("truthy condition: no error", () => {
+  test("truthy condition: no error", (context) => {
     const { errors } = compileAndRun(`scene start
   & run()
   done
@@ -41,11 +23,11 @@ assert(true)
 assert(1)
 assert("hello")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 
-  test("falsy condition (false): default message", () => {
+  test("falsy condition (false): default message", (context) => {
     const { errors } = compileAndRun(`scene start
   & run()
   done
@@ -54,12 +36,12 @@ end
 function run()
 assert(false)
 end
-`);
+`, context);
     expect(errors.length).toBe(1);
     expect(errors[0]).toContain("assertion failed");
   });
 
-  test("falsy condition with custom message", () => {
+  test("falsy condition with custom message", (context) => {
     const { errors } = compileAndRun(`scene start
   & run()
   done
@@ -68,12 +50,12 @@ end
 function run()
 assert(false, "custom failure")
 end
-`);
+`, context);
     expect(errors.length).toBe(1);
     expect(errors[0]).toContain("custom failure");
   });
 
-  test("returns its arguments; zero args raises missing-argument", () => {
+  test("returns its arguments; zero args raises missing-argument", (context) => {
     const { errors } = compileAndRun(`scene start
   & run()
   done
@@ -91,11 +73,11 @@ local ok2, err2 = pcall(function() assert(nil) end)
 assert(not ok2)
 assert(err2:find("assertion failed!", 1, true) ~= nil)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 
-  test("assert(0) and assert('') pass under Lua truthiness", () => {
+  test("assert(0) and assert('') pass under Lua truthiness", (context) => {
     const { errors } = compileAndRun(`scene start
   & run()
   done
@@ -105,7 +87,7 @@ function run()
 assert(0)
 assert("")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 });

@@ -88,6 +88,16 @@ const marks = (h: Harness, attribute: string) =>
       : [],
   );
 
+const swapped = (h: Harness, attribute: string): string[] =>
+  h.messages
+    .filter((m) => m?.method === "ui/beat" && m.params?.swap === true)
+    .flatMap((m) => wire(m.params.messages))
+    .flatMap((m) =>
+      (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.attributes?.[attribute] != null
+        ? [m.params.element as string]
+        : [],
+    );
+
 const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
 
 const rootIdsOf = (h: Harness, text: string): string[] => {
@@ -147,7 +157,7 @@ async function settleHeld(h: Harness) {
 }
 
 describe("the order of a `#from` entry's move with a renderer that reports motion (I-3197)", () => {
-  test("at a clear the draft's place is kept at the click, the leaving entries' motion ends, then the entry travels from the draft with the carried entries, then the next line starts", async () => {
+  test("at a clear the draft's place is kept at the click and the entry's travel from the draft goes to the player with the carried entries in the swap sent at the click; the next line starts after the move", async () => {
     const h = await startHeld(
       source(
         "  clear = run\n  carry = 1",
@@ -168,13 +178,15 @@ MIA [receive]: three >
     }
     expect(shown(h)).toBe("three");
     expect(marks(h, ORIGIN).map((mark) => mark.element)).toEqual(draft);
-    expect(marks(h, FROM)).toEqual([]);
-
-    await releaseAll(h);
     const arriving = rootIdsOf(h, "reply");
     expect(arriving).toHaveLength(1);
     expect(marks(h, FROM)).toEqual([{ element: arriving[0], value: draft[0] }]);
+    expect(swapped(h, FROM)).toEqual([arriving[0]]);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
     expect(h.heldLayout().length).toBeGreaterThan(0);
+    expect(liveWrites(h, "three")).toEqual([]);
+
+    await releaseAll(h);
     expect(liveWrites(h, "three")).toEqual([]);
 
     await settleHeld(h);
@@ -360,7 +372,7 @@ MIA: later
     expect(destroyed(h, root)).toBe(true);
   });
 
-  test("a click that settles a clear while the old page leaves sends no move and lifts the draft's origin mark", async () => {
+  test("a click while the old page leaves ends the leave in the player, keeps the line, and the draft's origin mark is lifted once the leave has played", async () => {
     const h = await startHeld(
       source(
         "  clear = run",
@@ -376,9 +388,11 @@ MIA [receive]: two >
     await pressHeld(h);
     expect(marksOn(h, ORIGIN, draft[0]!)).toEqual([""]);
     await pressHeld(h);
+    expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
+    expect(shown(h)).toBe("two");
     await settleHeld(h);
-    expect(marks(h, FROM)).toEqual([]);
     expect(marksOn(h, ORIGIN, draft[0]!).at(-1)).toBeNull();
+    expect(entries(h)).toEqual(["reply", "two"]);
   });
 });
 

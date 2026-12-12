@@ -1,0 +1,8 @@
+{
+  "area": "local-shadows-global",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LocalShadowsGlobal.test.ts",
+    "test": "locals shadow same-named globals > regression: temps with no same-named global still work"
+  }
+}

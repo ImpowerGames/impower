@@ -1,0 +1,8 @@
+{
+  "area": "varargs",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Varargs.test.ts",
+    "test": "Luau varargs > `...` as last call-arg spreads into receiving stdlib"
+  }
+}

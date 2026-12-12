@@ -56,6 +56,7 @@ import {
 } from "../../../../spark-dom/src/utils/getStyleContent";
 import { ColorSchemeHost } from "../ColorSchemeHost";
 import { SkipCutsceneMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SkipCutsceneMessage";
+import { EndLeaveMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UnobserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
@@ -170,9 +171,19 @@ interface PendingBeat {
   drawing?: MorphLayer[];
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
+  leaving?: boolean;
 }
 
 type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat };
+
+type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
+
+interface DirectOp {
+  msg: IMessage;
+  settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
+}
+
+type Waiting = BeatParams & { direct?: DirectOp };
 
 const HALTS_DRAWING_AHEAD = new Set([
   "ui/beat",
@@ -273,6 +284,23 @@ function beatOps(params: BeatParams): IMessage[] {
       ? (((message as NotificationMessage).params as { messages?: IMessage[] })
           ?.messages ?? [])
       : [message],
+  );
+}
+
+function remainingMs(el: Element, subtree: boolean): number {
+  const animations = (el as Element & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] }).getAnimations?.({ subtree }) ?? [];
+  return Math.max(
+    0,
+    ...animations.map((animation) => {
+      const end = Number(animation.effect?.getComputedTiming().endTime);
+      if (!Number.isFinite(end) || animation.playState === "finished" || animation.playState === "idle") {
+        return 0;
+      }
+      if (animation.playState === "paused") {
+        return Infinity;
+      }
+      return (end - Number(animation.currentTime ?? 0)) / Math.abs(animation.playbackRate || 1);
+    }),
   );
 }
 
@@ -578,6 +606,16 @@ export default class UIManager extends Manager {
   protected _heldAt?: number;
 
   protected _lag = 0;
+
+  protected _hiding = new Set<Element>();
+
+  protected _hidden = new WeakSet<Element>();
+
+  protected _presenceTurn = new WeakMap<Element, Promise<void>>();
+
+  protected _leaveCheck?: () => void;
+
+  protected _leaveCut = false;
 
   protected _beatMarks = new BeatMarks();
 
@@ -973,6 +1011,9 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
+    this._hiding.clear();
+    this._leaveCheck = undefined;
+    this._leaveCut = false;
     this._unfired?.drop();
     this._hold.release();
     for (const id of Object.keys(this._listeners)) {
@@ -1013,7 +1054,11 @@ export default class UIManager extends Manager {
     }
     this.liftVeil();
     for (const waiting of this._waitingBeats.splice(0)) {
-      this._beatMarks.dropped(waiting);
+      if (waiting.direct) {
+        waiting.direct.settle?.reject(new Error("the beat was called off"));
+      } else {
+        this._beatMarks.dropped(waiting);
+      }
     }
     this._beatMarks.clear();
     this.discardAllPrepared();
@@ -1295,7 +1340,9 @@ export default class UIManager extends Manager {
     return found;
   }
 
-  protected _waitingBeats: BeatParams[] = [];
+  protected _waitingBeats: Waiting[] = [];
+
+  protected _runningDirect = false;
 
   protected _draining = false;
 
@@ -1322,7 +1369,7 @@ export default class UIManager extends Manager {
 
   protected drawingPending(): boolean {
     const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
-    return !!this._veil || (!!pending && pending.owner === this && !!pending.drawing);
+    return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
   }
 
   protected drainWaiting() {
@@ -1338,6 +1385,10 @@ export default class UIManager extends Manager {
           this._waitingBeats.unshift(next);
           break;
         }
+        if (next.direct) {
+          this.runDirect(next.direct);
+          continue;
+        }
         this.processBeat(next);
       }
     } finally {
@@ -1352,7 +1403,8 @@ export default class UIManager extends Manager {
     const now = this.documentNow();
     const lag = this._heldAt != null ? this._lag : this.lag(now);
     const storyNow = now - (this.lag(now) - lag);
-    const wait = this.waitToCommit(params, ops, plan, storyNow);
+    const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
+    const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
     let drawing = prepared.layers.filter((layer) => !layer.drawn);
     if (force) {
@@ -1365,9 +1417,9 @@ export default class UIManager extends Manager {
     if (drawing.length === 0 && !veil) {
       this._beatMarks.ready(params);
     }
-    if (!overlay || force || (wait <= 0 && drawing.length === 0)) {
+    if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       this.shiftBeat(params, ops, this.lag(now) - lag);
-      this.applyBeat(params, ops, plan, veil, force);
+      this.applyBeat(params, ops, plan, veil, force || params.swap === true);
       if (force) {
         this._veil?.overdue();
       }
@@ -1375,6 +1427,17 @@ export default class UIManager extends Manager {
     }
     const pending: PendingBeat = { params, ops, plan, at: storyNow + wait, lag, owner: this, ...(veil ? { veil } : {}) };
     overlay.__sdBeat = pending;
+    if (leaving) {
+      pending.leaving = true;
+      void leaving.then(() => {
+        if (overlay.__sdBeat !== pending || !pending.leaving) {
+          return;
+        }
+        pending.leaving = false;
+        pending.owner.scheduleCommit();
+        pending.owner.drainWaiting();
+      });
+    }
     if (drawing.length > 0) {
       pending.drawing = drawing;
       const landed = () => {
@@ -1407,6 +1470,81 @@ export default class UIManager extends Manager {
       }
     }
     this.scheduleCommit();
+  }
+
+  protected leaveEnded(after: readonly string[]): Promise<void> | undefined {
+    const overlay = this.app.overlay;
+    const view = overlay?.ownerDocument.defaultView;
+    const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
+    const waiting = () =>
+      after.flatMap((id) => {
+        const el = this.peekElement(id);
+        return el && el.isConnected && !this._hidden.has(el) ? [el] : [];
+      });
+    if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
+      return undefined;
+    }
+    const giveUp = this.documentNow() + this.drawSeconds() * 1000;
+    return new Promise((resolve) => {
+      const check = () => {
+        if (this._leaveCheck !== check) {
+          return;
+        }
+        const hiding = waiting();
+        const remaining = this._leaveCut
+          ? 0
+          : Math.max(
+              0,
+              ...hiding.map((el) => (this._hiding.has(el) ? remainingMs(el, true) : Infinity)),
+              ...layout().map((el) => remainingMs(el, false)),
+            );
+        if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
+          view.requestAnimationFrame(check);
+          return;
+        }
+        this._leaveCheck = undefined;
+        for (const el of hiding) {
+          this._presence.settle(el);
+        }
+        resolve();
+      };
+      this._leaveCheck = check;
+      view.requestAnimationFrame(check);
+    });
+  }
+  protected endLeave(): void {
+    for (const el of this._hiding) {
+      this._presence.settle(el);
+    }
+    this._layoutMotion.settle();
+    if (this.swapHeld()) {
+      this._leaveCut = true;
+      this._leaveCheck?.();
+    } else {
+      this._presence.settleAll();
+    }
+  }
+
+  protected swapHeld(): boolean {
+    const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    return (pending?.owner === this && pending.params.swap === true) || this._waitingBeats.some((waiting) => waiting.swap === true);
+  }
+
+  protected holdsDirect(): boolean {
+    return this._applying === 0 && !this._runningDirect && this.swapHeld();
+  }
+
+  protected runDirect(direct: DirectOp): void {
+    this._runningDirect = true;
+    try {
+      if (direct.settle) {
+        direct.settle.resolve(this.onReceiveRequest(direct.msg as RequestMessage));
+      } else {
+        this.onReceiveNotification(direct.msg as NotificationMessage);
+      }
+    } finally {
+      this._runningDirect = false;
+    }
   }
 
   protected drawSeconds(): number {
@@ -1751,7 +1889,7 @@ export default class UIManager extends Manager {
     }
     clearTimeout(pending.timer);
     pending.timer = undefined;
-    if (pending.drawing) {
+    if (pending.drawing || pending.leaving) {
       return;
     }
     const now = this.documentNow();
@@ -1776,7 +1914,7 @@ export default class UIManager extends Manager {
 
   protected commitWhenDue(pending: PendingBeat) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    if (overlay?.__sdBeat !== pending || this._heldAt != null || pending.drawing) {
+    if (overlay?.__sdBeat !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
       return;
     }
     const view = overlay.ownerDocument.defaultView;
@@ -1804,8 +1942,12 @@ export default class UIManager extends Manager {
         }
       }
       pending.drawing = undefined;
+      if (pending.leaving) {
+        pending.leaving = false;
+        this._leaveCheck = undefined;
+      }
       this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
-      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force);
+      this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
     }
     if (!force || this._applying > 0) {
       this.drainWaiting();
@@ -1813,7 +1955,11 @@ export default class UIManager extends Manager {
     }
     this._veil?.overdue();
     for (let next = this._waitingBeats.shift(); next; next = this._waitingBeats.shift()) {
-      this.processBeat(next, true);
+      if (next.direct) {
+        this.runDirect(next.direct);
+      } else {
+        this.processBeat(next, true);
+      }
     }
   }
 
@@ -2043,6 +2189,12 @@ export default class UIManager extends Manager {
     this._applying += 1;
     try {
       moves = this.applyBeatOps(params, ops, plan);
+      if (params.swap && this._leaveCut) {
+        this._leaveCut = false;
+        this._layoutMotion.settle();
+        this._presence.settleAll();
+        moves = false;
+      }
     } finally {
       this._applying -= 1;
       if (gated) {
@@ -2317,7 +2469,6 @@ export default class UIManager extends Manager {
     const waiting: {
       clears: IMessage[];
       kind: WriteKind;
-      target: string;
       els: HTMLElement[];
       at: Map<HTMLElement, { rev: number; held: HeldState }>;
     }[] = [];
@@ -2339,6 +2490,22 @@ export default class UIManager extends Manager {
           s.imgRev = at;
         }
       }
+    };
+    const join = (kind: WriteKind, els: HTMLElement[]) => {
+      const [into, ...rest] = waiting.filter(
+        (w) => w.kind === kind && w.els.some((el) => els.includes(el)),
+      );
+      for (const w of rest) {
+        waiting.splice(waiting.indexOf(w), 1);
+        into!.clears.push(...w.clears);
+        for (const el of w.els) {
+          if (!into!.at.has(el)) {
+            into!.els.push(el);
+            into!.at.set(el, w.at.get(el)!);
+          }
+        }
+      }
+      return into;
     };
     let passOpen = this._passBegun;
     let passInBeat = false;
@@ -2384,8 +2551,8 @@ export default class UIManager extends Manager {
             bump(parent);
             leafMade(params.name, undefined, parent);
           } else {
-            for (const node of this.touchesOf(msg, cursor)) {
-              bump(node);
+            for (const [node, reshapes] of this.createTouches(params, cursor)) {
+              bump(node, reshapes);
             }
             if (existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
               remove(existing);
@@ -2457,22 +2624,25 @@ export default class UIManager extends Manager {
           waiting.push({
             clears: [],
             kind,
-            target: p.target,
             els: replaced,
             at: new Map(replaced.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
           });
         }
       }
-      for (const w of [...waiting]) {
-        if (w.kind !== kind || !els || !w.els.some((el) => els.includes(el))) {
-          continue;
+      const w = els ? join(kind, els) : undefined;
+      if (w && els && p.instructions.length === 0) {
+        w.clears.push(op);
+        for (const el of els) {
+          if (!w.at.has(el)) {
+            w.els.push(el);
+            w.at.set(el, { rev: rev(el), held: { ...state(el) } });
+          }
         }
-        const same = w.target === p.target && sameElements(w.els, els);
-        if (same && p.instructions.length === 0) {
-          w.clears.push(op);
-          plan.set(op, "skip");
-          break;
-        }
+        plan.set(op, "skip");
+        continue;
+      }
+      if (w && els) {
+        const same = sameElements(w.els, els);
         waiting.splice(waiting.indexOf(w), 1);
         const shows =
           kind === WriteTextMessage.type ||
@@ -2535,7 +2705,6 @@ export default class UIManager extends Manager {
         waiting.push({
           clears: [op],
           kind,
-          target: p.target,
           els,
           at: new Map(els.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
         });
@@ -2592,6 +2761,42 @@ export default class UIManager extends Manager {
       .filter((el): el is HTMLElement => el != null && el !== this.app.overlay);
   }
 
+  protected createTouches(
+    params: any,
+    cursor: Map<Element, Element | null>,
+  ): [Element | null | undefined, boolean][] {
+    const parent = this.getElement(params.parent);
+    const existing = params.element ? this.getElement(params.element) : undefined;
+    if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
+      return [
+        [existing?.parentElement, true],
+        [parent, true],
+      ];
+    }
+    const touched: [Element | null | undefined, boolean][] = [];
+    if (
+      (existing as any).__sdCreate !==
+      createSignature(this._themeKey, params)
+    ) {
+      touched.push([params.content ? existing : existing.parentElement, true]);
+    } else if ((existing as any).__sdUpdatedContent && params.content) {
+      touched.push([existing, true]);
+    } else if (updatedOnly(existing, params.attributes).length > 0) {
+      touched.push([existing.parentElement, false]);
+    }
+    if (parent && existing.parentElement !== parent) {
+      touched.push([existing.parentElement, true], [parent, true]);
+    } else if (parent) {
+      const moves = params.before
+        ? existing.nextElementSibling !== this.getElement(params.before)
+        : existing.previousElementSibling !== (cursor.get(parent) ?? null);
+      if (moves) {
+        touched.push([parent, true]);
+      }
+    }
+    return touched;
+  }
+
   protected touchesOf(
     m: IMessage,
     cursor: Map<Element, Element | null> = this._placeCursor,
@@ -2599,33 +2804,7 @@ export default class UIManager extends Manager {
     const msg = m as RequestMessage;
     const params = msg.params as any;
     if (CreateElementMessage.type.isRequest(msg)) {
-      const parent = this.getElement(params.parent);
-      const existing = params.element ? this.getElement(params.element) : undefined;
-      if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
-        return [existing?.parentElement, parent];
-      }
-      const touched: (Element | null | undefined)[] = [];
-      if (
-        (existing as any).__sdCreate !==
-        createSignature(this._themeKey, params)
-      ) {
-        touched.push(params.content ? existing : existing.parentElement);
-      } else if ((existing as any).__sdUpdatedContent && params.content) {
-        touched.push(existing);
-      } else if (updatedOnly(existing, params.attributes).length > 0) {
-        touched.push(existing.parentElement);
-      }
-      if (parent && existing.parentElement !== parent) {
-        touched.push(existing.parentElement, parent);
-      } else if (parent) {
-        const moves = params.before
-          ? existing.nextElementSibling !== this.getElement(params.before)
-          : existing.previousElementSibling !== (cursor.get(parent) ?? null);
-        if (moves) {
-          touched.push(parent);
-        }
-      }
-      return touched;
+      return this.createTouches(params, cursor).map(([node]) => node);
     }
     if (UpdateElementMessage.type.isRequest(msg)) {
       const element = this.getElement(params.element);
@@ -2659,6 +2838,11 @@ export default class UIManager extends Manager {
       await this.motionEnded();
       return MotionEndedMessage.type.result(null);
     }
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+      return new Promise<Answer>((resolve, reject) => {
+        this._waitingBeats.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
+      });
+    }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.halt();
     } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
@@ -2667,7 +2851,9 @@ export default class UIManager extends Manager {
     const decision = this._decision;
     this.endPreviewCutscene(msg);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
-      this.flushPendingBeat(true);
+      if (!this._runningDirect) {
+        this.flushPendingBeat(true);
+      }
       this.morphs?.requestRelayout();
     }
     this.touch(this.touchesOf(msg));
@@ -2971,11 +3157,23 @@ export default class UIManager extends Manager {
         const element = effect.element ? this.getElement(effect.element) : undefined;
         if (element?.isConnected) {
           played.push(effect.element);
+          this._hidden.delete(element);
+          this._hiding.delete(element);
           const presence = this._presence.play(
             element,
             effect.presence,
             effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
           );
+          this._presenceTurn.set(element, presence);
+          if (effect.presence === "hide") {
+            this._hiding.add(element);
+            void presence.then(() => {
+              if (this._presenceTurn.get(element) === presence) {
+                this._hiding.delete(element);
+                this._hidden.add(element);
+              }
+            });
+          }
           motions.push(
             effect.presence === "hide"
               ? presence.then(() => this._layoutMotion.finished(element))
@@ -3065,10 +3263,18 @@ export default class UIManager extends Manager {
       this.endCutscene();
       return;
     }
+    if (EndLeaveMessage.type.isNotification(msg)) {
+      this.endLeave();
+      return;
+    }
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+      this._waitingBeats.push({ messages: [], direct: { msg } });
+      return;
+    }
     if (msg.method.startsWith("ui/")) {
       this.morphs?.requestRelayout();
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && !this._runningDirect) {
       this.flushPendingBeat(true);
     }
     if (ShowingMessage.type.isNotification(msg)) {

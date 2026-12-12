@@ -1,0 +1,8 @@
+{
+  "area": "multiline-type-union",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultilineTypeUnion.test.ts",
+    "test": "every statement of a function runs > with a call in parentheses first after a return type ending in a name"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "qualified-type-name",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/QualifiedTypeName.test.ts",
+    "test": "\"scene start\\n  Value {f()}.\\nend\\nfunction f()\\n  local x: string.Button = 6\\n  local y: types .Button = 1\\n  return x + y\\nend\\n\" runs"
+  }
+}

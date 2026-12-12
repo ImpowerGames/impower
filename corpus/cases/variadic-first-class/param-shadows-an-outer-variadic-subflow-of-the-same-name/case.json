@@ -1,0 +1,8 @@
+{
+  "area": "variadic-first-class",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicFirstClass.test.ts",
+    "test": "variadic functions as first-class values > param shadows an outer variadic subflow of the same name"
+  }
+}

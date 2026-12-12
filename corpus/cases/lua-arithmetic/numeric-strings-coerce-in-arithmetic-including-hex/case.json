@@ -1,0 +1,8 @@
+{
+  "area": "lua-arithmetic",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArithmetic.test.ts",
+    "test": "arithmetic string coercion (lines 145-146) > numeric strings coerce in arithmetic, including hex"
+  }
+}

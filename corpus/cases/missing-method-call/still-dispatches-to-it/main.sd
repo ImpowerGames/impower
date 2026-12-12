@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = { n = 1 }
+function t:add(k) self.n += k return self end
+assert(t:add(2):add(3).n == 6)
+local s = setmetatable({}, { __index = { hi = function(self, x) return x end } })
+assert(s:hi(7) == 7)
+assert(("abc"):upper() == "ABC")
+
+end

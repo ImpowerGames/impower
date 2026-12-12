@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { checkLuau, describeDiagnostic } from "./typecheckTestHarness";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
 function annotationsOf(text: string, word: string) {
   const uri = "inmemory:///main.sd";
@@ -24,23 +25,15 @@ function annotationsOf(text: string, word: string) {
   return occurrences;
 }
 
-function run(files: Array<{ uri: string; text: string }>) {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: files.map((f) => ({
-      uri: f.uri,
-      type: "script",
-      name: f.uri.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "main",
-      ext: f.uri.endsWith(".luau") ? "luau" : "sd",
-      text: f.text,
-      version: 1,
-      languageId: "sparkdown",
-    })),
-  });
-  const result = compiler.compile({ textDocument: { uri: files[0]!.uri } });
+function compiled(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
+  const { story, program } = recordedStory(
+    new Map(files.map((f): [string, string] => [f.uri.slice("inmemory:///".length), f.text])),
+    "story",
+    context,
+  );
   const errors: string[] = [];
   const warnings: string[] = [];
-  for (const diagnostics of Object.values(result.program.diagnostics ?? {})) {
+  for (const diagnostics of Object.values(program.program.diagnostics ?? {})) {
     for (const d of diagnostics) {
       const raw = (d as any).message;
       const message = typeof raw === "string" ? raw : (raw?.value ?? JSON.stringify(d));
@@ -48,7 +41,11 @@ function run(files: Array<{ uri: string; text: string }>) {
       else if ((d as any).severity === 2) warnings.push(message);
     }
   }
-  const story = testStory(result.program.chunks);
+  return { story, errors, warnings };
+}
+
+function run(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
+  const { story, errors, warnings } = compiled(files, context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("harness_record", (v: unknown) => {
     recorded.push(v);
@@ -70,20 +67,20 @@ describe("type function declaration", () => {
     expect(checkLuau(source).syntaxDiagnostics).toEqual([]);
   });
 
-  test("code after it in a run file stays in the file's function", () => {
+  test("code after it in a run file stays in the file's function", (context) => {
     const { errors, warnings, recorded } = run([
       { uri: "inmemory:///main.sd", text: `external harness_record(v)\n\nscene start\n  run "helpers"\n  done\nend\n` },
       {
         uri: "inmemory:///helpers.luau",
         text: `local a = 5\nharness_record(a)\ntype function F(t)\n    return t\nend\nharness_record(a)\n`,
       },
-    ]);
+    ], context);
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
     expect(recorded).toEqual([5, 5]);
   });
 
-  test("code after it in a script function stays in that function", () => {
+  test("code after it in a script function stays in that function", (context) => {
     const { errors, warnings, recorded } = run([
       {
         uri: "inmemory:///main.sd",
@@ -105,14 +102,14 @@ function f()
 end
 `,
       },
-    ]);
+    ], context);
     expect(errors).toEqual([]);
     expect(warnings).toEqual([]);
     expect(recorded).toEqual([1, 2, 3]);
   });
 
-  test("the compiler does not resolve its parameters after its end", () => {
-    const { warnings } = run([
+  test("the compiler does not resolve its parameters after its end", (context) => {
+    const { warnings } = compiled([
       {
         uri: "inmemory:///main.sd",
         text: `external harness_record(v)
@@ -127,7 +124,7 @@ function f()
 end
 `,
       },
-    ]);
+    ], context);
     expect(warnings).toEqual(["Cannot find variable named `t`", "Variable 't' shadows a global variable used at line 9"]);
   });
 
@@ -228,7 +225,7 @@ end
     expect((inner!["references"] as any).symbolIds).toEqual(["F.t"]);
   });
 
-  test("type used as a value still reads as a call", () => {
+  test("type used as a value still reads as a call", (context) => {
     const { errors, recorded } = run([
       {
         uri: "inmemory:///main.sd",
@@ -240,7 +237,7 @@ scene start
 end
 `,
       },
-    ]);
+    ], context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["number"]);
   });

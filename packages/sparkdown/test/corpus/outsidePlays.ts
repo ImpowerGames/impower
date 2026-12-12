@@ -29,7 +29,7 @@ const STORY_MAKERS: ReadonlyMap<string, readonly string[]> = new Map([
   ["test/program/programTrace", ["traceHandWritten"]],
   ["test/program/packedProgramHarness", ["transcriptOf"]],
   ["test/program/runtimeFixtureTestsOnPackedPrograms", ["runRuntimeFixtureTestsOnPackedPrograms"]],
-  ["test/luau-conformance/conformanceTestHarness", ["runConformanceSource"]],
+  ["test/luau-conformance/conformanceTestHarness", ["runConformanceSourceInternally"]],
   ["test/vm/storyVmHarness", ["vmOf"]],
 ]);
 

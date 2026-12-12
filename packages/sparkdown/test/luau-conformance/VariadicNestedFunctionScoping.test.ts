@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
 
-function run(source: string): { text: string; errors: string[] } {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(source: string, context: RecordingContext): { text: string; errors: string[] } {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   const text = ctx.story.ContinueMaximally();
@@ -12,7 +13,7 @@ function run(source: string): { text: string; errors: string[] } {
 const lines = (...l: string[]) => l.join("\n");
 
 describe("a closure written before a variadic function statement (I-1360)", () => {
-  test("calls the function once the statement has run", () => {
+  test("calls the function once the statement has run", (context) => {
     const source = lines(
       "function run()",
       "  local base = 10",
@@ -28,10 +29,10 @@ describe("a closure written before a variadic function statement (I-1360)", () =
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 10.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 10.\n", errors: [] });
   });
 
-  test("passes the function arguments and shares the local it writes", () => {
+  test("passes the function arguments and shares the local it writes", (context) => {
     const source = lines(
       "function run()",
       "  local base = 10",
@@ -49,10 +50,10 @@ describe("a closure written before a variadic function statement (I-1360)", () =
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 13.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 13.\n", errors: [] });
   });
 
-  test("a call before the statement runs fails as Luau's does", () => {
+  test("a call before the statement runs fails as Luau's does", (context) => {
     const source = lines(
       "function run()",
       "  local foo",
@@ -69,12 +70,12 @@ describe("a closure written before a variadic function statement (I-1360)", () =
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got false true 1.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got false true 1.\n", errors: [] });
   });
 });
 
 describe("a variadic function statement in a function (I-1360)", () => {
-  test("defined twice in one body, a call before the second reaches the first", () => {
+  test("defined twice in one body, a call before the second reaches the first", (context) => {
     const source = lines(
       "function run()",
       "  function f(a, ...)",
@@ -90,10 +91,10 @@ describe("a variadic function statement in a function (I-1360)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 12 200.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 12 200.\n", errors: [] });
   });
 
-  test("calls itself by name", () => {
+  test("calls itself by name", (context) => {
     const source = lines(
       "function run()",
       "  local sep = \",\"",
@@ -110,13 +111,13 @@ describe("a variadic function statement in a function (I-1360)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 1,2,3.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 1,2,3.\n", errors: [] });
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["with `...`", "(n, ...)"],
     ["without `...`", "(n)"],
-  ])("a local function %s reads itself as a value", (_, params) => {
+  ])("a local function %s reads itself as a value", ([_, params], context) => {
     const source = lines(
       "function run()",
       `  local function foo${params}`,
@@ -130,15 +131,15 @@ describe("a variadic function statement in a function (I-1360)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got function.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got function.\n", errors: [] });
   });
 
-  test.each([
+  test.for<[string]>([
     ["function foo(...)"],
     ["function foo()"],
     ["local function foo(...)"],
     ["local function foo()"],
-  ])("`%s` is named foo in debug.info and a traceback", (header) => {
+  ])("`%s` is named foo in debug.info and a traceback", ([header], context) => {
     const source = lines(
       "function run()",
       `  ${header}`,
@@ -150,16 +151,16 @@ describe("a variadic function statement in a function (I-1360)", () => {
       "  Got {run()}.",
       "end",
     );
-    const { text, errors } = run(source);
+    const { text, errors } = run(source, context);
     expect(errors).toEqual([]);
     expect(text).toMatch(/^Got foo\|stack traceback:/);
     expect(text).toContain("[FUNCTION] <SOMEWHERE IN run.foo>");
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     ["a do block", ["do", "  function foo(...)", "    return base + select(\"#\", ...)", "  end", "end"]],
     ["an if block", ["if base > 0 then", "  function foo(...)", "    return base + select(\"#\", ...)", "  end", "end"]],
-  ])("written in %s, is called after the block", (_, block) => {
+  ])("written in %s, is called after the block", ([_, block], context) => {
     const source = lines(
       "function run()",
       "  local base = 10",
@@ -170,16 +171,16 @@ describe("a variadic function statement in a function (I-1360)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 12.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 12.\n", errors: [] });
   });
 });
 
 describe("a multiple assignment over a variadic function (I-1355)", () => {
-  test.each([
+  test.for<[string, string[]]>([
     ["a multiple assignment", ["local a", "a, foo = 1, function() return 100 end"]],
     ["a single assignment", ["foo = function() return 100 end"]],
     ["a multiple assignment from a call", ["local a", "a, foo = (function() return 1, function() return 100 end end)()"]],
-  ])("%s rebinds the name for later calls", (_, assign) => {
+  ])("%s rebinds the name for later calls", ([_, assign], context) => {
     const source = lines(
       "function run()",
       "  function foo(...) return 2 end",
@@ -190,10 +191,10 @@ describe("a multiple assignment over a variadic function (I-1355)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 100.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 100.\n", errors: [] });
   });
 
-  test("a call before the multiple assignment reaches the function", () => {
+  test("a call before the multiple assignment reaches the function", (context) => {
     const source = lines(
       "function run()",
       "  function foo(...) return 2 end",
@@ -206,10 +207,10 @@ describe("a multiple assignment over a variadic function (I-1355)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 102.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 102.\n", errors: [] });
   });
 
-  test("a function statement after the multiple assignment defines the name again", () => {
+  test("a function statement after the multiple assignment defines the name again", (context) => {
     const source = lines(
       "function run()",
       "  function foo(...) return 2 end",
@@ -223,7 +224,7 @@ describe("a multiple assignment over a variadic function (I-1355)", () => {
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 103.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 103.\n", errors: [] });
   });
 });
 
@@ -242,21 +243,21 @@ describe("a call to a variadic function from a scope with a local of a name it c
       "end",
     );
 
-  test.each([
+  test.for<[string, string[]]>([
     ["blockLocalNamedBaseDirect", ["do", "  local base = 5", "  return foo()", "end"]],
     ["closureParamNamedBase", ["local bar = function(base)", "  return foo()", "end", "return bar(5)"]],
     ["closureLocalNamedBase", ["local bar = function()", "  local base = 5", "  return foo()", "end", "return bar()"]],
     ["a variadic function's parameter", ["function bar(base, ...)", "  return foo()", "end", "return bar(5)"]],
     ["a loop variable", ["for base = 1, 1 do", "  return foo()", "end"]],
-  ])("%s: reads the local the function closes over", (_, body) => {
-    expect(run(story(...body))).toEqual({ text: "Got 10.\n", errors: [] });
+  ])("%s: reads the local the function closes over", ([_, body], context) => {
+    expect(run(story(...body), context)).toEqual({ text: "Got 10.\n", errors: [] });
   });
 
-  test("a call from a scope without the name passes the local", () => {
-    expect(run(story("return foo()"))).toEqual({ text: "Got 10.\n", errors: [] });
+  test("a call from a scope without the name passes the local", (context) => {
+    expect(run(story("return foo()"), context)).toEqual({ text: "Got 10.\n", errors: [] });
   });
 
-  test("the function and a closure share the local it writes", () => {
+  test("the function and a closure share the local it writes", (context) => {
     const source = lines(
       "function run()",
       "  local base = 10",
@@ -278,6 +279,6 @@ describe("a call to a variadic function from a scope with a local of a name it c
       "  Got {run()}.",
       "end",
     );
-    expect(run(source)).toEqual({ text: "Got 12.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 12.\n", errors: [] });
   });
 });

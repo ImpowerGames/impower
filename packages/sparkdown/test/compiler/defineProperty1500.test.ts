@@ -92,7 +92,8 @@ describe("a define body property reports every Luau error of its value once (I-1
     ["no name", `define\n${BROKEN_BODY}end\n`, "This define has no name"],
     ["an unreadable name", `define 2hero with\n${BROKEN_BODY}end\n`, "`2` cannot be a define name"],
     ["a missing end", `define X with\n${BROKEN_BODY}`, "Define is missing its closing `end` keyword"],
-    ["a body without with", `define X\n${BROKEN_BODY}end\n`, "This define has a body, so its header line needs `with`"],
+    ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
+    ["a missing `}`", `define X {\n${BROKEN_BODY}`, "missing its closing `}`"],
   ];
   for (const [form, text, header] of BROKEN) {
     test(`a define with ${form} reports its properties' errors`, () => {

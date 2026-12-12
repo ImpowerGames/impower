@@ -396,6 +396,10 @@ export class Coordinator<G extends Game> {
       this._whole = false;
       this.showWhole();
     }
+    if (this._interacted && this._lineStartedMS == null && game.module.ui.endLeave()) {
+      this._interacted = false;
+      return 0;
+    }
     if (
       instructions.auto &&
       !instructions.gatherEnds &&

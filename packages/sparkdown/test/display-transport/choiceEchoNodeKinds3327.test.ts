@@ -2,10 +2,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { continueShowedSomething, cueText, shownRuns } from "../runtime/runtimeTestHarness";
-import { testCompiler, testStory } from "../engineUnderTest";
-import { RunsValue } from "../../src/runtime/RunsValue";
-import type { ObjectValue } from "../../src/runtime/Value";
+import { continueShowedSomething, makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
+import { cueText, shownRuns } from "../runtime/runtimeTestHarness";
+import type { DisplayRun } from "../../src/display/displayRuns";
 import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
 import { parseSource } from "../compiler/grammarSnapshot";
 
@@ -221,14 +220,8 @@ const nodesIn = (option: string): { name: string; ancestors: string[] }[] => {
   return nodes;
 };
 
-function play(source: string) {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [{ uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" }],
-  });
-  const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
-  if (!result.program.chunks) throw new Error("echo fixture failed to compile");
-  const story = testStory(result.program.chunks);
+function play(context: RecordingContext, source: string) {
+  const { story } = makeRuntimeStoryFromSource(source, context);
   const errors: string[] = [];
   story.onError = (m) => errors.push(m);
   const played = { menus: [] as string[][], shown: [] as Record<string, unknown>[][] };
@@ -236,14 +229,19 @@ function play(source: string) {
     if (story.canContinue) {
       story.Continue();
       if (!continueShowedSomething(story)) continue;
-      const tables = story.currentDisplayInstructions.map((t: ObjectValue) =>
+      const tables = story.currentDisplayInstructions.map((t) =>
         Object.fromEntries(
-          [...(t.value?.entries() ?? [])]
+          [...t.value.entries()]
             .filter(([k]) => k !== "parts")
-            .map(([k, v]) =>
+            .map(([k, { value: v }]) =>
               k === "cue"
-                ? ["character", cueText((v as { value?: unknown }).value)]
-                : [k, v instanceof RunsValue ? shownRuns(v.runs) : (v as { value?: unknown }).value],
+                ? ["character", cueText(v)]
+                : [
+                    k,
+                    Array.isArray(v) && v.every((item) => item !== null && typeof item === "object" && "kind" in item)
+                      ? shownRuns(v as unknown as DisplayRun[])
+                      : v,
+                  ],
             ),
         ),
       );
@@ -280,13 +278,13 @@ describe("the echo of a cued option, over every node kind an option's text can h
     expect(KINDS[parent]!.length).toBeGreaterThan(0);
   });
 
-  test.each(Object.entries(KINDS).flatMap(([kind, samples]) => samples.map((sample) => [`${kind} in \`${sample.option}\``, kind, sample] as const)))(
+  test.for(Object.entries(KINDS).flatMap(([kind, samples]) => samples.map((sample) => [`${kind} in \`${sample.option}\``, kind, sample] as const)))(
     "%s: the cued echo's routing is pinned",
-    (_label, kind, { option, routing }) => {
+    ([_label, kind, { option, routing }], context) => {
       const names = kindsIn(option);
       expect(holds(names, kind), [...names].join(",")).toBe(true);
-      const cued = play(script(`${CUE}${option}`));
-      const plain = play(script(option));
+      const cued = play(context, script(`${CUE}${option}`));
+      const plain = play(context, script(option));
       expect(cued.menus).toEqual(plain.menus);
       if (routing === "narration") {
         expect(cued.shown).toEqual(plain.shown);

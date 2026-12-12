@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  ::top::
+  return 1
+end

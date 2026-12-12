@@ -1,0 +1,8 @@
+{
+  "area": "metatable-fixture-defects",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MetatableFixtureDefects.test.ts",
+    "test": "a function redefined in a function body with and without `...` > a fixed redefinition after a variadic one is the value and the call after it"
+  }
+}

@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+lives = 3
+assert(_G.lives == 3)
+assert(_G['lives'] == 3)
+
+end

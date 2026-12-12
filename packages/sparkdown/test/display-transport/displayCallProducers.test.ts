@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { continueShowedSomething, cueText, shownRuns } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
+import type { DisplayRun } from "../../src/display/displayRuns";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ControlCommand } from "../../src/runtime/ControlCommand";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
@@ -93,6 +95,45 @@ function steps(source: string): Step[] {
   return out;
 }
 
+function recordedSteps(context: RecordingContext, source: string): Omit<Step, "flatText">[] {
+  const { story } = makeRuntimeStoryFromSource(source, context);
+  const errors: string[] = [];
+  story.onError = (m) => errors.push(m);
+  const out: Omit<Step, "flatText">[] = [];
+  for (let guard = 0; guard < 50; guard++) {
+    if (story.canContinue) {
+      const text = story.Continue() ?? "";
+      if (!continueShowedSomething(story)) continue;
+      out.push({
+        text,
+        tags: [...story.currentTags],
+        tables: story.currentDisplayInstructions.map((t) =>
+          Object.fromEntries(
+            [...t.value.entries()].map(([k, { value: v }]) =>
+              k === "cue"
+                ? ["character", cueText(v)]
+                : [
+                    k,
+                    Array.isArray(v)
+                      ? shownRuns(v as DisplayRun[])
+                      : v !== null && typeof v === "object"
+                        ? Object.values(v)
+                        : v,
+                  ],
+            ),
+          ),
+        ),
+      });
+    } else if (story.currentChoices.length > 0) {
+      story.ChooseChoiceIndex(0);
+    } else {
+      break;
+    }
+  }
+  expect(errors).toEqual([]);
+  return out;
+}
+
 function displayCallSteps(
   source: string,
   expected: [text: string, tags: string[]][],
@@ -164,8 +205,8 @@ describe("display statements", () => {
     ]);
   });
 
-  test("a load line's names may interpolate", () => {
-    const [load] = steps(`store w = "overworld"\nscene start\n  load {w} underworld\n  done\nend\n`);
+  test("a load line's names may interpolate", (context) => {
+    const [load] = recordedSteps(context, `store w = "overworld"\nscene start\n  load {w} underworld\n  done\nend\n`);
     expect(load!.tables).toEqual([{ load: "overworld underworld" }]);
   });
 
@@ -346,8 +387,9 @@ describe("producers outside display statements", () => {
     expect(run[1]!.tags).toEqual(["2", "3"]);
   });
 
-  test("a string constant holding private use characters compiles, and its value shows them as text", () => {
-    const [step] = steps(
+  test("a string constant holding private use characters compiles, and its value shows them as text", (context) => {
+    const [step] = recordedSteps(
+      context,
       `store v = "\\u{E010}${"\\u{E03F}".repeat(7)}"\nscene start\n  A {v} Z\n  done\nend\n`,
     );
     expect(step!.text.replace(/\s+/g, " ").trim()).toBe(`A \u{E010}${"\u{E03F}".repeat(7)} Z`);

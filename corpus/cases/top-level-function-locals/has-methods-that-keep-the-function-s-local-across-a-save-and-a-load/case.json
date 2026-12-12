@@ -1,0 +1,8 @@
+{
+  "area": "top-level-function-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelFunctionLocals.test.ts",
+    "test": "a define written in a function > has methods that keep the function's local across a save and a load"
+  }
+}

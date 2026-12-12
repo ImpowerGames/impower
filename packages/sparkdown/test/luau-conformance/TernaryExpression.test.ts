@@ -1,36 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { dumpTree, stripAnsi } from "../compiler/grammarSnapshot";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { runConformanceSource } from "./conformanceTestHarness";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { testCompiler } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { officialSyntaxErrors } from "../compiler/officialSyntax";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
   text: string;
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [], text: "" };
-  }
-  const story = testStory(result.program.chunks);
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -94,7 +76,7 @@ function reassignmentCount(source: string): number {
 }
 
 describe("if-then-else expressions", () => {
-  test("statement, paren, call-arg, and operand positions", () => {
+  test("statement, paren, call-arg, and operand positions", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -112,12 +94,12 @@ host_record(if false then "A" else "B")
 host_record(7 + if true then 10 else 20)
 host_record((7 + if false then 10 else 20) == 27)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 2, "A", "B", 17, true]);
   });
 
-  test("elseif chains evaluate in order", () => {
+  test("elseif chains evaluate in order", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -135,12 +117,12 @@ host_record(pick(false, false, true))
 host_record(pick(false, true, true))
 host_record(pick(true, true, true))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([40, 30, 20, 10]);
   });
 
-  test("only the taken arm evaluates", () => {
+  test("only the taken arm evaluates", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -161,12 +143,12 @@ local r2 = if false then add(100) else add(3)
 host_record(r2)
 host_record(counter)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([7, 7, 10, 10]);
   });
 
-  test("nested ternary in condition position, with and without parens", () => {
+  test("nested ternary in condition position, with and without parens", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -183,21 +165,21 @@ host_record((if (if truthy() then false else true) then 10 else 20))
 host_record((if if truthy() then false else true then 10 else 20))
 host_record(if truthy() then 10 else if truthy() then 20 else 30)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([20, 20, 10]);
   });
 });
 
 describe("if expression as a statement condition", () => {
-  test("issue sources through the conformance harness", () => {
+  test("issue sources through the conformance harness", (context) => {
     const cases = [
       `local r = "none"\nif if true then true else false then\n  r = "a"\nend\nassert(r == "a", r)`,
       `local c = true\nlocal r = "none"\nif if c then 1 else nil then\n  r = "a"\nend\nassert(r == "a", r)`,
       `local r = "none"\nif if true then false else true then\n  r = "wrong"\nelseif true then\n  r = "b"\nend\nassert(r == "b", r)`,
     ];
     const results = cases.map((source) => {
-      const r = runConformanceSource(source);
+      const r = runConformanceSource(source, context);
       return [r.returnedOK, r.errorMessages];
     });
     expect(results).toEqual([
@@ -207,7 +189,7 @@ describe("if expression as a statement condition", () => {
     ]);
   });
 
-  test("if statement takes the then branch when the expression is true", () => {
+  test("if statement takes the then branch when the expression is true", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -239,12 +221,12 @@ elseif if c then true else false then
 end
 host_record(r)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["a", "b", "c", "d"]);
   });
 
-  test("elseif chains and nested else arms inside the condition", () => {
+  test("elseif chains and nested else arms inside the condition", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -270,12 +252,12 @@ host_record(r)
 local v = if (if c then 1 else 2) == 2 then "d" else "wrong"
 host_record(v)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["a", "b", "c", "d"]);
   });
 
-  test("while loop runs while the expression is true", () => {
+  test("while loop runs while the expression is true", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -290,12 +272,12 @@ while if n < 3 then true else false do
 end
 host_record(n)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3]);
   });
 
-  test("elseif conditions that begin with an operator or a function literal", () => {
+  test("elseif conditions that begin with an operator or a function literal", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -322,12 +304,12 @@ local v = if x then 1 elseif function(l0)
 end then 2 else 3
 host_record(v)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([2, 2, 2, 2, "a", 2]);
   });
 
-  test("an else arm glued to the enclosing then", () => {
+  test("an else arm glued to the enclosing then", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -341,12 +323,12 @@ host_record(if if c then false else (true)then "A" else "B")
 host_record(if if c then false else "x"then "A" else "B")
 host_record(if if c then false else {}then "A" else "B")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["B", "B", "B"]);
   });
 
-  test("if statement and while loop with an else arm glued to their then or do", () => {
+  test("if statement and while loop with an else arm glued to their then or do", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -385,12 +367,12 @@ while if n < 3 then true else (false)do
 end
 host_record(n)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["a", "b", "c", "d", "e", 3]);
   });
 
-  test("an else arm ending in a vararg glued to the enclosing then", () => {
+  test("an else arm ending in a vararg glued to the enclosing then", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -420,12 +402,12 @@ host_record(c)
 local d = take(false, false)
 host_record(d)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["A", "B", "a", "none"]);
   });
 
-  test("an else arm ending in a regex literal glued to the enclosing then", () => {
+  test("an else arm ending in a regex literal glued to the enclosing then", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -447,14 +429,14 @@ host_record(r)
 local v = if if c then false else @/x/then "A" else "B"
 host_record(v)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["a", "b", "A"]);
   });
 });
 
 describe("a name ending in if as an arm", () => {
-  test("evaluates to the name's value", () => {
+  test("evaluates to the name's value", (context) => {
     const r = runConformanceSource(`local motif = 7
 assert((if true then motif else 2) == 7)
 print(if true then motif else 2)
@@ -463,7 +445,7 @@ assert(v == 7)
 if motif == 7 then
   local w = if false then 1 else motif
   assert(w == 7)
-end`);
+end`, context);
     expect({
       returnedOK: r.returnedOK,
       errors: r.errorMessages,
@@ -473,7 +455,7 @@ end`);
 });
 
 describe("if expression across lines", () => {
-  test.each([
+  test.for<[string, string, string]>([
     [
       "condition on its own line",
       "scene start\n  Value {f()}.\nend\nfunction f()\n  local y = if false\n    then 1 else 2\n  return y\nend\n",
@@ -604,8 +586,8 @@ describe("if expression across lines", () => {
       "scene start\n  Value {f()}.\nend\nfunction f()\n  local x = 10 + if false\n    then 1\n    else 2\n  return x\nend\n",
       "Value 12.\n",
     ],
-  ])("%s", (_name, source, expected) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ])("%s", ([_name, source, expected], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect({
       errors: ctx.errorMessages,
       warnings: ctx.warningMessages,
@@ -615,14 +597,14 @@ describe("if expression across lines", () => {
 });
 
 describe("if expression with an = before its else", () => {
-  test.each([
+  test.for<[string, string]>([
     ['local x = if t[1] then {a = "y"} else 2\n  return x.a', "Value y.\n"],
     ['local x = if t then {[1] = "y"} else 2\n  return x[1]', "Value y.\n"],
     ['return if true then "a=b" else "c"', "Value a=b.\n"],
     ["return if next({a = 1}) then 1 else 2", "Value 1.\n"],
-  ])("%s", (body, expected) => {
+  ])("%s", ([body, expected], context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  Value {f()}.\nend\nfunction f()\n  local t = {1}\n  ${body}\nend\n`,
+      `scene start\n  Value {f()}.\nend\nfunction f()\n  local t = {1}\n  ${body}\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(expected);
@@ -634,15 +616,15 @@ describe("if expression without an else", () => {
   const MISSING_THEN = "Expected 'then' when parsing if then else expression";
   const MISSING_ELSE = "Expected 'else' when parsing if then else expression";
 
-  test.each([
+  test.for<[string, string, string]>([
     ["no then yet", "  local y = if true\n", MISSING_THEN],
     ["no else yet", "  local y = if true\n    then 1\n", MISSING_ELSE],
     ["no else on one line", "  local y = if true then 1\n", MISSING_ELSE],
     ["a bare if", "  local y = if\n", MISSING_CONDITION],
     ["no then after elseif", "  local y = if false then 1\n    elseif true\n", MISSING_THEN],
-  ])("%s: reports it and keeps what follows", (_name, partial, message) => {
+  ])("%s: reports it and keeps what follows", ([_name, partial, message], context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function f()\n${partial}  return y\nend\nfunction g()\n  return 6\nend\nscene start\n  The door is open.\n  Sum {g()}.\n  You walk through it.\nend\n`,
+      `function f()\n${partial}  return y\nend\nfunction g()\n  return 6\nend\nscene start\n  The door is open.\n  Sum {g()}.\n  You walk through it.\nend\n`, context,
     );
     expect(ctx.errorMessages.filter((m) => m.includes("when parsing"))).toEqual(
       expect.arrayContaining([expect.stringContaining(message)]),
@@ -653,14 +635,14 @@ describe("if expression without an else", () => {
     );
   });
 
-  test("in a call argument, an index and a table", () => {
+  test("in a call argument, an index and a table", (context) => {
     for (const expr of ["print(if c then 1)", "local t = {}\n  print(t[if c then 1])", "local t = {if c then 1}"]) {
-      const ctx = makeRuntimeStoryFromSource(`function f(c)\n  ${expr}\nend\n`);
+      const ctx = makeRuntimeStoryFromSource(`function f(c)\n  ${expr}\nend\n`, context);
       expect(ctx.errorMessages.filter((m) => m.includes(MISSING_ELSE)), expr).toHaveLength(1);
     }
   });
 
-  test.each([
+  test.for<[string, string, string, string]>([
     ["no then before elseif", "  local y = if true elseif false then 1 else 2\n", MISSING_THEN, "2:13-2:15"],
     ["an empty then arm", "  local y = if true then\n  else 2\n", `${MISSING_CONDITION}, got 'else'`, "3:3-3:7"],
     ["an empty else arm", "  local y = if true then 1 else\n", `${MISSING_CONDITION}, got 'return'`, "3:3-3:9"],
@@ -673,34 +655,34 @@ describe("if expression without an else", () => {
     ["a then arm with only a cast","  local y = if true then\n    :: number\n  else 2\n", MISSING_CONDITION, "2:21-2:25"],
     ["an empty elseif arm", "  local y = if false then 1\n    elseif true then\n    else 2\n", `${MISSING_CONDITION}, got 'else'`, "4:5-4:9"],
     ["no then after elseif", "  local y = if false then 1\n    elseif true\n", MISSING_THEN, "3:5-3:11"],
-  ])("%s: reports Luau's errors and keeps what follows", (_name, partial, message) => {
+  ])("%s: reports Luau's errors and keeps what follows", ([_name, partial, message], context) => {
     const source = `function f()\n${partial}  return y\nend\nfunction g()\n  return 6\nend\nscene start\n  Sum {g()}.\n  You walk through it.\nend\n`;
     expect(ifDiagnostics(source)).toEqual(expect.arrayContaining([expect.stringContaining(message)]));
     expect(sortedIfDiagnostics(source)).toEqual(officialFunctionIfDiagnostics(source));
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.warningMessages.filter((m) => m.includes("Unknown global"))).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Sum 6.\nYou walk through it.\n");
   });
 
-  test("a then arm at column 0 on the line after then is read as Luau reads it", () => {
+  test("a then arm at column 0 on the line after then is read as Luau reads it", (context) => {
     const source = "function f()\n  local y = if true then\n1\n  else 2\n  return y\nend\nscene start\n  Sum {f()}.\nend\n";
     expect(ifDiagnostics(source)).toEqual([]);
     expect(officialSyntaxErrors(source.slice(0, source.indexOf("scene start")))).toEqual([]);
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Sum 1.\n");
   });
 
-  test.each([
+  test.for<[string, string, string, string]>([
     ["a then arm with only a comment", "  local y = if true\n    then -- still writing\n", `${MISSING_CONDITION}, got 'end'`, "4:1-4:4"],
     ["no else yet", "  local y = if true\n    then 1\n", `${MISSING_ELSE}, got 'end'`, "4:1-4:4"],
     ["no then yet", "  local y = if true\n", MISSING_THEN, "2:13-2:15"],
     ["a reassignment with no else yet", "  x = if true\n    then 1\n", `${MISSING_ELSE}, got 'end'`, "4:1-4:4"],
-  ])("%s, right before the function's end: keeps the next function", (_name, body, message) => {
+  ])("%s, right before the function's end: keeps the next function", ([_name, body, message], context) => {
     const source = `function f()\n${body}end\nfunction g()\n  return 6\nend\nscene start\n  Sum {g()}.\nend\n`;
     expect(ifDiagnostics(source)).toEqual(expect.arrayContaining([expect.stringContaining(message)]));
     expect(sortedIfDiagnostics(source)).toEqual(officialFunctionIfDiagnostics(source));
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.story.ContinueMaximally()).toBe("Sum 6.\n");
   });
 
@@ -713,41 +695,41 @@ describe("if expression without an else", () => {
     expect(ifDiagnostics(source)).toEqual([diagnostic]);
   });
 
-  test("an & statement ends before a following narrative then line", () => {
+  test("an & statement ends before a following narrative then line", (context) => {
     const source = `scene start\n  & x = 0\n  & x = if true\n    then 1\n  x = 6\n  Value {x}.\nend\n`;
     expect(ifDiagnostics(source)).toEqual([`3:9-3:11 ${MISSING_THEN}`]);
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.story.ContinueMaximally()).toBe("then 1\nValue 6.\n");
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["a reassignment", "="],
     ["a compound assignment", "+="],
-  ])("in %s, followed by a statement at column 0", (_name, op) => {
+  ])("in %s, followed by a statement at column 0", ([_name, op], context) => {
     const source = `function f()\n  local x = 0\n  x ${op} if true\n    then 1\nx = 6\n  return x\nend\nscene start\n  Value {f()}.\nend\n`;
     expect(ifDiagnostics(source)).toContain(`5:1-5:2 ${MISSING_ELSE}, got 'x'`);
     expect(sortedIfDiagnostics(source)).toEqual(officialFunctionIfDiagnostics(source));
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.story.ContinueMaximally()).toBe("Value 6.\n");
   });
 
-  test.each([
+  test.for<[string, string, string, string | null]>([
     ["no then yet", "  x = if true\n", "luau", "Value 6.\n"],
     ["then ending the line", "  x = if true then\n", `3:15-3:19 ${MISSING_CONDITION}`, null],
     ["else ending the line", "  x = if false then 1 else\n", `3:23-3:27 ${MISSING_CONDITION}`, null],
     ["no then after elseif", "  x = if false then 1\n    elseif true\n", "luau", "Value 6.\n"],
-  ])("in a reassignment with %s, followed by a reassignment at column 0", (_name, partial, diagnostic, value) => {
+  ])("in a reassignment with %s, followed by a reassignment at column 0", ([_name, partial, diagnostic, value], context) => {
     const source = `function f()\n  local x = 0\n${partial}x = 6\n  return x\nend\nscene start\n  Value {f()}.\nend\n`;
     if (diagnostic === "luau") expect(sortedIfDiagnostics(source)).toEqual(officialFunctionIfDiagnostics(source));
     else expect(ifDiagnostics(source)).toEqual([diagnostic]);
     expect(reassignmentCount(source)).toBe(2);
     if (value !== null) {
-      const ctx = makeRuntimeStoryFromSource(source);
+      const ctx = makeRuntimeStoryFromSource(source, context);
       expect(ctx.story.ContinueMaximally()).toBe(value);
     }
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["a return", "return 6"],
     ["a local declaration", "local y = 6\nx = y"],
     ["a call", "set(6)"],
@@ -755,49 +737,49 @@ describe("if expression without an else", () => {
     ["a do block", "do x = 6 end"],
     ["a while loop", "while x ~= 6 do x = 6 end"],
     ["a for loop", "for i = 6, 6 do x = i end"],
-  ])("in a reassignment, followed by %s at column 0", (_name, next) => {
+  ])("in a reassignment, followed by %s at column 0", ([_name, next], context) => {
     const source = `store x = 0\nfunction set(v)\n  x = v\nend\nfunction f()\n  x = if true\n    then 1\n${next}\n  return x\nend\nscene start\n  Value {f()}.\nend\n`;
     expect(ifDiagnostics(source)).toEqual(expect.arrayContaining([expect.stringMatching(/^8:1-8:\d+ Expected 'else' when parsing if then else expression, got '/)]));
     expect(sortedIfDiagnostics(source)).toEqual(officialFunctionIfDiagnostics(source));
-    const ctx = makeRuntimeStoryFromSource(source);
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.story.ContinueMaximally()).toBe("Value 6.\n");
   });
 
-  test.each([
+  test.for<[string, string, string]>([
     ["then and else at column 0", "local a = true\nlocal x = if a\nthen 1\nelse 2\n", "Value 1.\n"],
     ["a continuation at column 0", 'local a = true\nlocal x = if a then "x"\n.. "z"\nelse "y"\n', "Value xz.\n"],
     ["an else value at column 0", 'local a = false\nlocal x = if a then "a" else\n"c"\n', "Value c.\n"],
     ["an else value at column 0 that is a name", "local a = false\nlocal n = 4\nlocal x = if a then 1 else\nn\n", "Value 4.\n"],
-  ])("%s stays in the expression", (_name, lines, value) => {
-    const ctx = makeRuntimeStoryFromSource(`function f()\n${lines}return x\nend\nscene start\n  Value {f()}.\nend\n`);
+  ])("%s stays in the expression", ([_name, lines, value], context) => {
+    const ctx = makeRuntimeStoryFromSource(`function f()\n${lines}return x\nend\nscene start\n  Value {f()}.\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(value);
   });
 
-  test("in a Sparkle prop binding", () => {
+  test("in a Sparkle prop binding", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `layout main {\n  text "x" #opacity={if true then 1}\n}\n`,
+      `layout main {\n  text "x" #opacity={if true then 1}\n}\n`, context,
     );
     expect(ctx.errorMessages.filter((m) => m.includes(MISSING_ELSE))).toHaveLength(1);
   });
 
-  test("display text may leave out the else", () => {
-    const ctx = makeRuntimeStoryFromSource(`scene start\n  A {if f() then "B"}.\nend\nfunction f()\n  return true\nend\n`);
+  test("display text may leave out the else", (context) => {
+    const ctx = makeRuntimeStoryFromSource(`scene start\n  A {if f() then "B"}.\nend\nfunction f()\n  return true\nend\n`, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("A B.\n");
   });
 
-  test("a display line that is only the interpolation may leave out the else", () => {
+  test("a display line that is only the interpolation may leave out the else", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  {if f() then "A"}\n  {if false then "x" elseif f() then "B"}\nend\nscene main\n  {if f() then "C"}\nend\nfunction f()\n  return true\nend\n`,
+      `scene start\n  {if f() then "A"}\n  {if false then "x" elseif f() then "B"}\nend\nscene main\n  {if f() then "C"}\nend\nfunction f()\n  return true\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("A\nB\n");
   });
 
-  test("choice text may leave out the else", () => {
+  test("choice text may leave out the else", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  choose\n    * [Take {if f() then "it"}]\n  end\nend\nfunction f()\n  return true\nend\n`,
+      `scene start\n  choose\n    * [Take {if f() then "it"}]\n  end\nend\nfunction f()\n  return true\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.ContinueMaximally();
@@ -806,7 +788,7 @@ describe("if expression without an else", () => {
 });
 
 describe("clause-less if in display text", () => {
-  test("shows its condition's value", () => {
+  test("shows its condition's value", (context) => {
     const { errors, text } = compileAndCapture(`scene start
   The value is {if pick()}.
   done
@@ -815,7 +797,7 @@ end
 function pick()
   return 7
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(text).toContain("The value is 7.");
   });

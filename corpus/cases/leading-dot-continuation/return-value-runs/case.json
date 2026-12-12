@@ -1,0 +1,8 @@
+{
+  "area": "leading-dot-continuation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LeadingDotContinuation.test.ts",
+    "test": "return value runs"
+  }
+}

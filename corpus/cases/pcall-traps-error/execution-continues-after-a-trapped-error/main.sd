@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+pcall(function() error("ignored") end)
+assert(true, "never reached if pcall corrupted state")
+
+end

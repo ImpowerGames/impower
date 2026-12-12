@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(os.date("!%A, %B %d, %Y", 1779287445))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "Wednesday, May 20, 2026" then
+  end
+  return "Wednesday, May 20, 2026"
+end

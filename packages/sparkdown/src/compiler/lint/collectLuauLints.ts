@@ -68,10 +68,11 @@ import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY 
 import { readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit } from "../typecheck/readLuauAst";
 import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { nodeNameSet } from "../utils/nodeNameSet";
-import { numberLiteralValue } from "../utils/numberLiteralValue";
+import { integerLiteralOverflows, numberLiteralValue } from "../utils/numberLiteralValue";
 import { stringLiteralValue } from "../utils/stringLiteralValue";
 import { lintFormatStringCall } from "./formatString";
 import { isLuauName, LUAU_NAME_SOURCE } from "../utils/luauName";
+import { isDefineMemberContent } from "../utils/defineParts";
 import { collectNameFacts, isAuthoredLuauName, type LuauNameFacts, type LuauProgramNames, type NameRange, type NameRoot } from "./luauNames";
 export { indexProgramNames } from "./luauNames";
 
@@ -346,7 +347,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
       const above = opaqueAbove(node);
       if (above === null) continue;
       const context = above ? above.from : -1;
-      const method = node.parent?.name === "LuauDefine_content";
+      const method = isDefineMemberContent(node.parent);
       if (node.name === "LuauMethodDefinition") {
         readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text), statements: false, method }) });
       } else if (node.name === "LuauSparkleHandlerClosure") {
@@ -1264,6 +1265,11 @@ function lintIntegerParsing(root: AstNode, text: string, offsets: Offsets, out: 
       if (/[A-Za-z0-9_.]/.test(text[range.to] ?? "")) return true;
       const literal = text.slice(range.from, range.to).replaceAll("_", "");
       if (!/^(0[bB][01]+|0[xX][0-9a-fA-F]+|[0-9]+)$/.test(literal)) return true;
+      if (integerLiteralOverflows(literal)) {
+        const spelling = /^0[bB]/.test(literal) ? "Binary" : "Hexadecimal";
+        out.push({ code: "IntegerParsing", ...range, message: `${spelling} number literal exceeded available precision and was truncated to 2^64` });
+        return true;
+      }
       const value = numberLiteralValue(literal);
       if (Number.isSafeInteger(value)) return true;
       if (!Number.isFinite(value) || BigInt(value) !== BigInt(literal)) {

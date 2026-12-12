@@ -43,6 +43,7 @@ export function collectDefineTypeNameOccurrences(
       }
       if (
         nodeRef.name === "LuauDefineParentName" ||
+        nodeRef.name === "LuauDefineKindName" ||
         nodeRef.name === "LuauNewClassName"
       ) {
         occurrences.push({

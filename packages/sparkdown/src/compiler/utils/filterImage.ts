@@ -89,7 +89,9 @@ const derivationOf = (entry: RootMemo, attributes: string[]): AttributeDerivatio
     selection: resolved.selection,
     diagnostics: [...entry.vocabulary!.diagnostics, ...resolved.diagnostics],
   };
-  if (entry.derivations.size >= MAX_DERIVATIONS_PER_ROOT) entry.derivations.clear();
+  if (entry.derivations.size >= MAX_DERIVATIONS_PER_ROOT) {
+    entry.derivations.delete(entry.derivations.keys().next().value!);
+  }
   entry.derivations.set(key, derivation);
   return derivation;
 };

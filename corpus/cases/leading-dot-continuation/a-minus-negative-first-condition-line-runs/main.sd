@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local b = 3
+  if
+    -b < 0 then
+    return 1
+  end
+  return 2
+end

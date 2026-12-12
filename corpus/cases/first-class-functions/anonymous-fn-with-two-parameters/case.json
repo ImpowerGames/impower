@@ -1,0 +1,8 @@
+{
+  "area": "first-class-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FirstClassFunctions.test.ts",
+    "test": "anonymous function literals > anonymous fn with two parameters"
+  }
+}

@@ -1,0 +1,10 @@
+scene start
+  choose
+    * -> next : later
+  end
+end
+
+scene next
+  Next.
+  done
+end

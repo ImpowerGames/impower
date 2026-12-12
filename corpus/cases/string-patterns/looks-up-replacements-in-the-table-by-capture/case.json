@@ -1,0 +1,8 @@
+{
+  "area": "string-patterns",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/StringPatterns.test.ts",
+    "test": "string.gsub — table replacement > looks up replacements in the table by capture"
+  }
+}

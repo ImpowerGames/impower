@@ -8,6 +8,8 @@ export interface BeatParams {
   messages: IMessage[];
   time?: number;
   sweep?: boolean;
+  swap?: boolean;
+  after?: string[];
   source?: DocumentLocation;
 }
 

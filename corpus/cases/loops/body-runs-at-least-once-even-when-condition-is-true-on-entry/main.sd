@@ -1,0 +1,20 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 0
+repeat
+n = n + 1
+host_record(n)
+until n >= 1
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 1 then
+  end
+  return 1
+end

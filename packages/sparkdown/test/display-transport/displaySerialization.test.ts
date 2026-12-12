@@ -34,6 +34,7 @@ function field(obj: ObjectValue, key: string): unknown {
   return (obj.value?.get(key) as { value?: unknown } | undefined)?.value;
 }
 
+
 describe("display() output-stream serialization", () => {
   test("a checkpoint on a display beat round-trips the instruction table", () => {
     const compiled = compile(`store score = 7

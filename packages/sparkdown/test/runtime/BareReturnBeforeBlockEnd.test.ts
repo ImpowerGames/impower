@@ -27,10 +27,10 @@ describe("a bare return before a block-closing keyword on its line", () => {
     expect(syntax(source)).toEqual([]);
   });
 
-  test("an if block's return leaves the rest of the function to run when skipped", () => {
+  test("an if block's return leaves the rest of the function to run when skipped", (context) => {
     const r = runConformanceSource(`local function f(c) if c then return end return "after" end
 assert(f(true) == nil)
-assert(f(false) == "after")`);
+assert(f(false) == "after")`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

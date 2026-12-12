@@ -1,0 +1,11 @@
+scene start
+  local a = 1
+  local function g()
+    return a
+  end
+  -> T(g)
+end
+scene T(h)
+  local a = 5
+  Got {h()} {a}.
+end

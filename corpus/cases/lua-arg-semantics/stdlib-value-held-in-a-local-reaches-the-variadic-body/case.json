@@ -1,0 +1,8 @@
+{
+  "area": "lua-arg-semantics",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArgSemantics.test.ts",
+    "test": "variadic nested functions capture upvalues > stdlib value held in a local reaches the variadic body"
+  }
+}

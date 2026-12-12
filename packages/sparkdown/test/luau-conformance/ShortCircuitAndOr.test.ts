@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("short-circuit and/or", () => {
-  test("operand-returning semantics are preserved", () => {
+  test("operand-returning semantics are preserved", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -54,12 +35,12 @@ host_record(nil or "d")
 host_record(0 and "zero-is-truthy")
 host_record("" or "unreached")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([2, "nil", "nil", "d", "zero-is-truthy", ""]);
   });
 
-  test("untaken branch is never evaluated", () => {
+  test("untaken branch is never evaluated", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -81,12 +62,12 @@ host_record(n)
 host_record(r3)
 host_record(r4)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([0, false, true, 2, true, true]);
   });
 
-  test("guarded nil indexing does not error", () => {
+  test("guarded nil indexing does not error", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -100,12 +81,12 @@ host_record(tostring(t and t.field))
 local u = { field = 7 }
 host_record(u and u.field)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["nil", 7]);
   });
 
-  test("cond-and-a-or-b ternary idiom picks one branch", () => {
+  test("cond-and-a-or-b ternary idiom picks one branch", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -123,12 +104,12 @@ local r2 = (1 < 0) and pick("yes") or pick("no")
 host_record(r2)
 host_record(n)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["yes", 1, "no", 2]);
   });
 
-  test("chained and/or evaluate left to right with early exit", () => {
+  test("chained and/or evaluate left to right with early exit", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -147,14 +128,14 @@ local r2 = v("x", nil) or v("y", 5) or v("z", 6)
 host_record(r2)
 host_record(log)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([false, "ab", 5, "xy"]);
   });
 });
 
 describe("one-line statement boundaries around constructors", () => {
-  test("call statement after a table-constructor assignment runs", () => {
+  test("call statement after a table-constructor assignment runs", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -167,12 +148,12 @@ local a = {}
 mt = { f = 1 } setmetatable(a, mt)
 host_record(getmetatable(a) == mt)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true]);
   });
 
-  test("constructor entries holding functions still split correctly", () => {
+  test("constructor entries holding functions still split correctly", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -187,12 +168,12 @@ mt = { __eq = function(l, r) return #l == #r end } setmetatable(a, mt) setmetata
 host_record(a == b)
 host_record(a ~= b)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, false]);
   });
 
-  test("parenthesized operand after `and` is not truncated", () => {
+  test("parenthesized operand after `and` is not truncated", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -207,12 +188,12 @@ y = b and (b + 2)
 host_record(x)
 host_record(y)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([6, 7]);
   });
 
-  test("call statement after a one-line repeat/until condition runs", () => {
+  test("call statement after a one-line repeat/until condition runs", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -224,7 +205,7 @@ function run()
 local b = 0
 repeat b = b + 1 until (b > 2) host_record(b)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3]);
   });

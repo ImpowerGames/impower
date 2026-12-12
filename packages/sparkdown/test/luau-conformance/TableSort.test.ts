@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("table.sort — default comparator", () => {
-  test("sorts an array of numbers ascending", () => {
+  test("sorts an array of numbers ascending", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -53,12 +34,12 @@ for i = 1, 8 do
 host_record(t[i])
 end
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 1, 2, 3, 4, 5, 6, 9]);
   });
 
-  test("sorts an array of strings lexicographically", () => {
+  test("sorts an array of strings lexicographically", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -73,12 +54,12 @@ for i = 1, 3 do
 host_record(t[i])
 end
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["apple", "banana", "cherry"]);
   });
 
-  test("preserves ties (stable sort)", () => {
+  test("preserves ties (stable sort)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -93,14 +74,14 @@ for i = 1, 6 do
 host_record(t[i])
 end
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 1, 2, 2, 3, 3]);
   });
 });
 
 describe("table.sort — user comparator", () => {
-  test("descending sort via custom comparator", () => {
+  test("descending sort via custom comparator", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -115,12 +96,12 @@ for i = 1, 4 do
 host_record(t[i])
 end
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([4, 3, 2, 1]);
   });
 
-  test("comparator can be a bare-named function", () => {
+  test("comparator can be a bare-named function", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -139,12 +120,12 @@ for i = 1, 4 do
 host_record(t[i])
 end
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([8, 5, 2, 1]);
   });
 
-  test("comparator with closure capture", () => {
+  test("comparator with closure capture", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -164,14 +145,14 @@ for i = 1, 5 do
 host_record(t[i])
 end
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([7, 3, 2, 1, 9]);
   });
 });
 
 describe("table.sort — error paths", () => {
-  test("refuses a frozen table", () => {
+  test("refuses a frozen table", (context) => {
     const { errors } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -184,12 +165,12 @@ local t = { 3, 1, 2 }
 table.freeze(t)
 table.sort(t)
 end
-`);
+`, context);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors[0]!).toContain("readonly");
   });
 
-  test("default comparator errors on mismatched types", () => {
+  test("default comparator errors on mismatched types", (context) => {
     const { errors } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -201,7 +182,7 @@ function run()
 local t = { 1, "two", 3 }
 table.sort(t)
 end
-`);
+`, context);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors[0]!).toContain("compare");
   });

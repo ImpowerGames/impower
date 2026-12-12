@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
 import { testCompiler } from "../engineUnderTest";
 import { officialSyntaxErrors } from "../compiler/officialSyntax";
@@ -115,7 +115,7 @@ test("an intersection line after a union line is Luau's mixing error", () => {
   ]);
 });
 
-test.each([
+test.for<[string, string, string]>([
   [
     "a type alias",
     'type Combined = { x: number }\n  & { y: string }\nlocal value: Combined = { x = 1, y = "ok" }\nreturn value.x',
@@ -146,8 +146,8 @@ test.each([
     'local function g(): { x: number }\n  & { y: string }\n  return { x = 7, y = "ok" }\nend\nreturn g().x',
     "7",
   ],
-])("an intersection line after %s runs", (_name, body, value) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("an intersection line after %s runs", ([_name, body, value], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
 });
@@ -161,21 +161,21 @@ test.each(["store", "const", "continue", "goto"])(
   },
 );
 
-test("a statement right after a member's type on its line runs", () => {
+test("a statement right after a member's type on its line runs", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    inFunction("local a = 1\ntype T = {}\n& {}a = 9\nreturn a"),
+    inFunction("local a = 1\ntype T = {}\n& {}a = 9\nreturn a"), context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 9.\n");
 });
 
-test.each([
+test.for<[string, string]>([
   ["at the start of the line", "& {}a = 9"],
   ["indented", "  & {}a = 9"],
   ["after a block comment", "& {}--[[c]]a = 9"],
-])("a statement after a return type's member line runs (%s)", (_name, line) => {
+])("a statement after a return type's member line runs (%s)", ([_name, line], context) => {
   const ctx = makeRuntimeStoryFromSource(
-    `store a = 1\nscene start\n  Value {f().a}.\nend\nfunction f(): {}\n${line}\nreturn {a = a}\nend\n`,
+    `store a = 1\nscene start\n  Value {f().a}.\nend\nfunction f(): {}\n${line}\nreturn {a = a}\nend\n`, context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 9.\n");
@@ -214,12 +214,12 @@ test("an `&` line reports what the same line without its `&` reports", () => {
   ]);
 });
 
-test.each([
+test.for<[string, string]>([
   ["a backtick string", "`Value {a}`"],
   ["a double-quoted string", '"Value {a}"'],
-])("a statement after a member line keeps the interpolation of %s", (_name, text) => {
+])("a statement after a member line keeps the interpolation of %s", ([_name, text], context) => {
   const ctx = makeRuntimeStoryFromSource(
-    `store result = ""\nstore a = 3\nfunction capture(s)\n  result = s\nend\nfunction f()\n  type T = {}\n  & {}capture(${text})\nend\nscene start\n  & f()\n  {result}\nend\n`,
+    `store result = ""\nstore a = 3\nfunction capture(s)\n  result = s\nend\nfunction f()\n  type T = {}\n  & {}capture(${text})\nend\nscene start\n  & f()\n  {result}\nend\n`, context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 3\n");
@@ -242,35 +242,35 @@ test.each([
   expect(errorMessages(body(`type T = {}\n  & ${member}`))).toEqual([]);
 });
 
-test.each([
+test.for<[string, string, string]>([
   ["a type alias", "type T = number\n& number local a = 9\nreturn a", "9"],
   ["a return type", "local function g(): number\n  & number return 8\nend\nreturn g()", "8"],
-])("a statement after a member line of %s runs", (_name, body, value) => {
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+])("a statement after a member line of %s runs", ([_name, body, value], context) => {
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(`Value ${value}.\n`);
 });
 
-test("an intersection line runs with CRLF line endings", () => {
+test("an intersection line runs with CRLF line endings", (context) => {
   const source = inFunction(
     'type T = { x: number }\n  & { y: string }\nlocal t: T = { x = 3, y = "ok" }\nreturn t.x',
   ).replaceAll("\n", "\r\n");
-  const ctx = makeRuntimeStoryFromSource(source);
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 3.\n");
 });
 
 const AMPERSAND_ERROR = "Expected identifier when parsing expression, got '&'";
-test.each([
+test.for<[string, string, number[]]>([
   ["a call", "& print(1)\nreturn 1", [0, 0]],
   ["an assignment", "local a = 1\n& a = 2\nreturn a", [1, 0]],
   ["a call in a nested block", "if false then\n  & print(1)\nend\nreturn 1", [1, 2]],
   ["a marker with no space", "&print(1)\nreturn 1", [0, 0]],
-])("a marked %s in a function is reported", (_name, body, [row, column]) => {
+])("a marked %s in a function is reported", ([_name, body, [row, column]], context) => {
   expect(
     checkLuau(body).syntaxDiagnostics.map((d) => [d.line, d.column, d.message]),
   ).toEqual([[row, column, AMPERSAND_ERROR]]);
-  const ctx = makeRuntimeStoryFromSource(inFunction(body));
+  const ctx = makeRuntimeStoryFromSource(inFunction(body), context);
   expect(ctx.errorMessages).toEqual([AMPERSAND_ERROR]);
 });
 
@@ -301,26 +301,26 @@ test.each(["local t = {}\n& t:missing()", "local a\n& a =", "& local v: = 1"])(
   },
 );
 
-test("a marked statement in a function neither runs nor leaves its block", () => {
+test("a marked statement in a function neither runs nor leaves its block", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    "store count = 0\nfunction bump()\n  if false then\n    & count += 1\n  end\nend\nscene start\n  & bump()\n  The count is {count}.\nend\n",
+    "store count = 0\nfunction bump()\n  if false then\n    & count += 1\n  end\nend\nscene start\n  & bump()\n  The count is {count}.\nend\n", context,
   );
   expect(ctx.errorMessages).toEqual([AMPERSAND_ERROR]);
   expect(ctx.story.ContinueMaximally()).toBe("The count is 0.\n");
 });
 
-test("a call and assignment without the marker run in a function", () => {
+test("a call and assignment without the marker run in a function", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    inFunction("local a = 1\na = a + 1\nif true then\n  a += 1\nend\nreturn a"),
+    inFunction("local a = 1\na = a + 1\nif true then\n  a += 1\nend\nreturn a"), context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 3.\n");
 });
 
-test.each([
+test.for<[string, string]>([
   ["\n", "LF"],
   ["\r\n", "CRLF"],
-])("a story marked statement ends at its line (%#)", (eol) => {
+])("a story marked statement ends at its line (%#)", ([eol], context) => {
   const ctx = makeRuntimeStoryFromSource(
     [
       "store count = 0",
@@ -329,15 +329,15 @@ test.each([
       "  The count is {count}.",
       "end",
       "",
-    ].join(eol),
+    ].join(eol), context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("The count is 1.\n");
 });
 
-test("a marked line after a declaration in story text is a statement", () => {
+test("a marked line after a declaration in story text is a statement", (context) => {
   const ctx = makeRuntimeStoryFromSource(
-    "scene start\n  local s: number\n  & s = 2\n  Value {s}.\nend\n",
+    "scene start\n  local s: number\n  & s = 2\n  Value {s}.\nend\n", context,
   );
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe("Value 2.\n");

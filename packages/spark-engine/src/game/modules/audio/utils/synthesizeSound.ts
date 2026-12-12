@@ -5,10 +5,10 @@
  * Released under the MIT license.
  */
 
-import type { Synth as GameSynth } from "../types/Synth";
+import type { ArpeggioStep, Synth as GameSynth } from "../types/Synth";
 import type { OscillatorType } from "../types/OscillatorType";
 
-export type { Direction, Modulator } from "../types/Synth";
+export type { ArpeggioStep, Direction, Modulator } from "../types/Synth";
 export type { OscillatorType } from "../types/OscillatorType";
 export type Synth = Omit<GameSynth, "$type" | "$name">;
 
@@ -829,6 +829,9 @@ export const choose = <T>(
   return choices?.[index];
 };
 
+export const arpeggioSteps = (synth: Synth): ArpeggioStep[] =>
+  Array.isArray(synth.arpeggio?.steps) ? synth.arpeggio.steps : [];
+
 export const getDeltaPerSample = (
   thingsPerSecond: number,
   samplesPerSecond: number,
@@ -1202,10 +1205,7 @@ export const fillSoundBuffer = (
   const arpeggio_max_octaves = synth.arpeggio.max_octaves;
   const arpeggio_max_notes = synth.arpeggio.max_notes;
   const arpeggio_glide = synth.arpeggio.glide;
-  const arpeggio_tones = synth.arpeggio.tones;
-  const arpeggio_shapes = synth.arpeggio.shapes;
-  const arpeggio_levels = synth.arpeggio.levels;
-  const arpeggio_phases = synth.arpeggio.phases;
+  const arpeggio_steps = arpeggioSteps(synth);
   const arpeggio_direction = synth.arpeggio.direction;
   const harmonics_on = synth.harmonics.on;
   const harmonics_count = synth.harmonics.count;
@@ -1222,12 +1222,7 @@ export const fillSoundBuffer = (
   const delay_feedback = synth.delay.feedback;
   const reverb = synth.reverb;
 
-  const numNotesInArp = Math.max(
-    arpeggio_tones?.length ?? 0,
-    arpeggio_shapes?.length ?? 0,
-    arpeggio_levels?.length ?? 0,
-    arpeggio_phases?.length ?? 0,
-  );
+  const numNotesInArp = arpeggio_steps.length;
 
   const arpeggioGlideLength = arpeggio_glide * sampleRate;
 
@@ -1337,6 +1332,7 @@ export const fillSoundBuffer = (
   let arpTargetFrequencyFactor = 1;
   let arpGlideSpeed = 0;
   let arpAmplitudeFactor = 1;
+  let arpShape = synth_shape;
 
   let currentAngle = synth_phase;
   let previousAngle = currentAngle;
@@ -1392,11 +1388,7 @@ export const fillSoundBuffer = (
     let samplePitch = baseSampleFrequency * arpFrequencyFactor;
     let periodLength = samplePitch > 0 ? sampleRate / samplePitch : 0;
 
-    if (
-      arpeggio_on &&
-      arpeggio_tones?.length > 0 &&
-      arpNumNotesPlayed < arpeggio_max_notes - 1
-    ) {
+    if (arpeggio_on && numNotesInArp > 0) {
       const isZeroCrossing =
         localIndex > 0 && Math.floor(currentAngle) > Math.floor(previousAngle);
 
@@ -1419,43 +1411,30 @@ export const fillSoundBuffer = (
 
       if (
         arpWaitingForZeroCrossing &&
-        (isZeroCrossing || arpNumNotesPlayed === -1)
+        (isZeroCrossing || arpNumNotesPlayed === -1) &&
+        arpNumNotesPlayed < arpeggio_max_notes - 1
       ) {
         arpWaitingForZeroCrossing = false;
         arpNumNotesPlayed += 1;
 
-        const cycleIndex = getCycleIndex(
-          arpNumNotesPlayed,
-          arpeggio_tones?.length ?? 0,
-        );
+        const cycleIndex = getCycleIndex(arpNumNotesPlayed, numNotesInArp);
         const isReversed = isChoicesReversed(cycleIndex, arpeggio_direction);
         const arpOctaveSemitones = getOctaveSemitones(
           cycleIndex,
           isReversed,
           arpeggio_max_octaves,
         );
+        const step = choose(
+          arpeggio_steps,
+          numNotesInArp,
+          arpNumNotesPlayed,
+          isReversed,
+        );
 
-        arpAmplitudeFactor =
-          choose(
-            arpeggio_levels,
-            numNotesInArp,
-            arpNumNotesPlayed,
-            isReversed,
-          ) ?? 1;
-        const arpNoteSemitones =
-          choose(
-            arpeggio_tones,
-            numNotesInArp,
-            arpNumNotesPlayed,
-            isReversed,
-          ) ?? 0;
-        const arpNotePhase =
-          choose(
-            arpeggio_phases,
-            numNotesInArp,
-            arpNumNotesPlayed,
-            isReversed,
-          ) ?? 0;
+        arpAmplitudeFactor = step?.level ?? 1;
+        const arpNoteSemitones = step?.tone ?? 0;
+        const arpNotePhase = step?.phase ?? 0;
+        arpShape = step?.shape ?? synth_shape;
 
         const arpSemitones = arpOctaveSemitones + arpNoteSemitones;
         const secondsPerNote = 1 / arpeggioRate;
@@ -1477,22 +1456,7 @@ export const fillSoundBuffer = (
         currentAngle = Math.floor(currentAngle) + arpNotePhase;
       }
 
-      const activeNoteIndex = Math.max(0, arpNumNotesPlayed);
-      const activeCycleIndex = getCycleIndex(
-        activeNoteIndex,
-        arpeggio_tones?.length ?? 0,
-      );
-      const activeIsReversed = isChoicesReversed(
-        activeCycleIndex,
-        arpeggio_direction,
-      );
-      sampleShape =
-        choose(
-          arpeggio_shapes,
-          numNotesInArp,
-          activeNoteIndex,
-          activeIsReversed,
-        ) ?? synth_shape;
+      sampleShape = arpShape;
 
       if (!arpWaitingForZeroCrossing) {
         arpLengthLeft -= 1;

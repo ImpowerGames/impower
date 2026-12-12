@@ -1,0 +1,8 @@
+{
+  "area": "pcall",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Pcall.test.ts",
+    "test": "pcall — failure path > execution continues after a trapped error"
+  }
+}

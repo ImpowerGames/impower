@@ -1,0 +1,23 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local nan = 0/0
+local lt = function() return false end
+local a = setmetatable({}, { __le = nan, __lt = lt })
+local b = setmetatable({}, { __le = nan, __lt = lt })
+assert(a <= b)
+local c = setmetatable({}, { __eq = nan })
+local d = setmetatable({}, { __eq = nan })
+assert(c ~= d)
+local mt = { __eq = nan }
+local e, f = setmetatable({}, mt), setmetatable({}, mt)
+assert(not pcall(function() return e == f end))
+
+
+end

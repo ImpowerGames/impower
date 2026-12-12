@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local x = "outer"
+local i = 0
+while i < 3 do
+  i = i + 1
+  local x = i
+end
+assert(i == 3, "i is " .. tostring(i))
+assert(x == "outer", "outer x replaced: " .. tostring(x))
+
+
+end

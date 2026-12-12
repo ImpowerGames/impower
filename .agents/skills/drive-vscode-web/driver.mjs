@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
 import { systemTemp, useWorktreeTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { desktop } from "./desktop.mjs";
+import { diagnostics } from "./diagnostics.mjs";
 import { pacing } from "./pacing.mjs";
 import { debugWorkbench } from "./web-debug.mjs";
 import {
@@ -1112,7 +1113,7 @@ export const TOP_ROW = '.explorer-folders-view .monaco-list-row[aria-level="1"]'
 const EXPLORER_TREE = '.explorer-folders-view .monaco-list[role="tree"]';
 const EXPLORER_ROW = ".explorer-folders-view .monaco-list-row";
 
-async function revealExplorerRow(page, row, now) {
+export async function revealExplorerRow(page, row, now) {
   await page.locator(EXPLORER_ROW).first().waitFor({ timeout: 60_000 });
   if (await row.count()) return;
 
@@ -1290,6 +1291,11 @@ switch (cmd) {
     process.exitCode = exitCode;
     break;
   }
+  case "diagnostics": {
+    const { exitCode } = await diagnostics(rest);
+    process.exitCode = exitCode;
+    break;
+  }
   default:
     log(
       [
@@ -1299,6 +1305,7 @@ switch (cmd) {
         "  status             is it up? prints the URL and the served folder",
         "  down               stop the server",
         "  verify [options]   open a file in the served workbench, read diagnostics, hover or completion, screenshot; JSON report",
+        "  diagnostics --file <path> --line <n> --word <text> [options]  time a typed edit to the language server's diagnostics; see references/reports.md",
         "  desktop --code <executable> --mode full|f5 [--project <folder>] [--scenario <json>] [--out <directory>] [--timeout <seconds>]",
         "  pacing --code <executable> [--project <folder> --line <n>] [--runs <n>] [--out <directory>]  play lines in the Game Preview and report frame pacing; see references/pacing.md",
         "",

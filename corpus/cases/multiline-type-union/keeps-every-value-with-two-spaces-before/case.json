@@ -1,0 +1,8 @@
+{
+  "area": "multiline-type-union",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultilineTypeUnion.test.ts",
+    "test": "a declaration with extra whitespace before a comma or `=` > keeps every value, with two spaces before `=`"
+  }
+}

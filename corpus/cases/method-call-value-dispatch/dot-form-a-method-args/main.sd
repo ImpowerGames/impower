@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = { greet = function() return "hi" end }
+local r = a.greet()
+assert(r == "hi", "got " .. tostring(r))
+
+end

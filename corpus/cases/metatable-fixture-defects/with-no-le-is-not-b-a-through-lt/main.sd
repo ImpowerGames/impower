@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local mt = { __lt = function(a, b) return a.x < b.x end }
+local function Op(x) return setmetatable({x = x}, mt) end
+assert(Op(1) <= Op(1) and Op(1) <= Op(2) and not (Op(2) <= Op(1)))
+assert(Op(1) >= Op(1) and not (Op(1) >= Op(2)) and Op(2) >= Op(1))
+
+
+end

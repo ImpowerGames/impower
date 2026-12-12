@@ -1,0 +1,3 @@
+scene start
+  Got {math.abs()}.
+end

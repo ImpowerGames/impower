@@ -1,0 +1,8 @@
+{
+  "area": "property-target-function-definition",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/PropertyTargetFunctionDefinition.test.ts",
+    "test": "function a.f(...) — property-target function definition > multi-level: function a.b.c.f(p)"
+  }
+}

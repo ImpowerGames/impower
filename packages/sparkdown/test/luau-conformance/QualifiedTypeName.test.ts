@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import {
   collectDiagnostics,
   makeRuntimeStoryFromSource,
-} from "../runtime/runtimeTestHarness";
+} from "../runtime/runtimeRecordingHarness";
 import { checkLuau } from "./typecheckTestHarness";
 
 test.each([
@@ -34,7 +34,7 @@ test.each([
   );
 });
 
-test.each([
+test.for<[string, string]>([
   [
     "scene start\n  Value {f()}.\nend\nfunction f()\n  local x: types.Button = 1\n  return x\nend\n",
     "Value 1.\n",
@@ -51,8 +51,8 @@ test.each([
     "scene start\n  Value {f()}.\nend\nfunction f()\n  local x: string.Button = 6\n  local y: types .Button = 1\n  return x + y\nend\n",
     "Value 7.\n",
   ],
-])("%j runs", (source, expected) => {
-  const ctx = makeRuntimeStoryFromSource(source);
+])("%j runs", ([source, expected], context) => {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   expect(ctx.errorMessages).toEqual([]);
   expect(ctx.story.ContinueMaximally()).toBe(expected);
 });

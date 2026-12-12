@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local table = { tag = 7, nogetn = function(self, n) return self.tag + n end }
+assert(table:nogetn(1) == 8, "got " .. tostring(table:nogetn(1)))
+
+end

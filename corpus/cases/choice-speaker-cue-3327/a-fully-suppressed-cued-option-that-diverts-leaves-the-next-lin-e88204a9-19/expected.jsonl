@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:5","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"choices","site":"main.sd:2:3","caption":null,"choices":[{"index":0,"address":"main.sd:3:5","runs":[{"kind":"text","text":"Say nothing"}],"tags":["quiet"]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:2:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"choose","ok":true}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"The door stays locked.\n"}],"tags":["quiet"],"display":[{"parts":[{"tag":"quiet"},[{"kind":"text","text":" "}]],"open":true,"text":[{"kind":"text","text":" "}],"tags":["quiet"]},{"target":"action","text":[{"kind":"text","text":"The door stays locked."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:9:3","previous":"main.sd:8:1","restsAfter":"main.sd:8:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:9:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:9:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

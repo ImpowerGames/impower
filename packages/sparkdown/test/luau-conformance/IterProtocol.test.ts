@@ -1,31 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("generalized iteration", () => {
-  test("__iter metamethod and implicit table iteration", () => {
+  test("__iter metamethod and implicit table iteration", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -61,12 +42,12 @@ for k, v in {1, 2, 3, nil, 5, a = 1, b = 2, c = 3} do
 end
 host_record(y)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10, 17]);
   });
 
-  test("non-iterables raise; nil-iterator __iter raises call-a-nil", () => {
+  test("non-iterables raise; nil-iterator __iter raises call-a-nil", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -83,7 +64,7 @@ local ok2, err2 = pcall(function() for x in obj do end end)
 host_record(ok2)
 host_record(err2:match("attempt to call a nil value") ~= nil)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([false, true, false, true]);
   });

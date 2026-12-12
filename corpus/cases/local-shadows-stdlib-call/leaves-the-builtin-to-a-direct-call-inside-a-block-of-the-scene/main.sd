@@ -1,0 +1,7 @@
+scene start
+  if true then
+    local type = function(v) return 'custom' end
+    local f = type
+    Got {f(7)} {type(7)}.
+  end
+end

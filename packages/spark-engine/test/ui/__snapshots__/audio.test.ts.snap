@@ -42,24 +42,33 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
         "arpeggio": {
           "direction": "up",
           "glide": 0,
-          "levels": [
-            0.2,
-            1,
-            0.1,
-            0.05,
-            0.01,
-            1,
-            0,
-          ],
           "max_notes": 160,
           "max_octaves": 1,
           "on": true,
-          "phases": {},
           "rate": 100,
           "rate_ramp": 0,
-          "shapes": {},
-          "tones": [
-            0,
+          "steps": [
+            {
+              "level": 0.2,
+            },
+            {
+              "level": 1,
+            },
+            {
+              "level": 0.1,
+            },
+            {
+              "level": 0.05,
+            },
+            {
+              "level": 0.01,
+            },
+            {
+              "level": 1,
+            },
+            {
+              "level": 0,
+            },
           ],
         },
         "bandpass": {
@@ -261,18 +270,21 @@ exports[`audio > typewriter synth tones scheduled for voiced dialogue 1`] = `
         "arpeggio": {
           "direction": "up",
           "glide": 0,
-          "levels": {},
           "max_notes": 160,
           "max_octaves": 1,
           "on": false,
-          "phases": {},
           "rate": 50,
           "rate_ramp": 0,
-          "shapes": {},
-          "tones": [
-            0,
-            4,
-            7,
+          "steps": [
+            {
+              "tone": 0,
+            },
+            {
+              "tone": 4,
+            },
+            {
+              "tone": 7,
+            },
           ],
         },
         "bandpass": {

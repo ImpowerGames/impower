@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:23","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Pick the lock\n"}],"tags":[],"display":[{"target":"dialogue","cue":{"name":[{"kind":"text","text":"BUNNY"}],"parenthetical":[{"kind":"text","text":"(O.S.)"}],"variant":"send"},"text":[{"kind":"text","text":"Pick the lock"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:3","previous":"main.sd:2:23","restsAfter":"main.sd:2:23","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

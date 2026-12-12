@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+do
+  local a = { x = 10, add = function(self, n) return self end }
+  local r = a:add(10).x
+end
+function marker() return 1 end
+marker()
+
+end

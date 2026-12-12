@@ -1,0 +1,4 @@
+scene start
+  $: SOME CONTENT
+  done
+end

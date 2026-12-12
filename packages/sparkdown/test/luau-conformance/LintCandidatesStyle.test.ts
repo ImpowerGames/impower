@@ -299,10 +299,14 @@ local _ = a <= (b == 0)
 
 const IMPRECISE =
   "Number literal exceeded available precision and was truncated to closest representable number";
+const HEX_OVERFLOW =
+  "Hexadecimal number literal exceeded available precision and was truncated to 2^64";
+const BINARY_OVERFLOW =
+  "Binary number literal exceeded available precision and was truncated to 2^64";
 
 // Luau: IntegerParsing
 describe("binary and hex literals past 2^64", () => {
-  test("original powers stay exact, while their neighbors lose precision", () => {
+  test("powers and their neighbors overflow, reporting the 2^64 truncation", () => {
     expect(
       lintMessagesInFunction(`
 local _ = 0b10000000000000000000000000000000000000000000000000000000000000000
@@ -311,40 +315,54 @@ local _ = 0b10000000000000000000000000000000000000000000000000000000000000001
 local _ = 0x10000000000000001
 `),
     ).toEqual([
-      IMPRECISE,
-      IMPRECISE,
+      BINARY_OVERFLOW,
+      HEX_OVERFLOW,
+      BINARY_OVERFLOW,
+      HEX_OVERFLOW,
     ]);
   });
 });
 
 // Sparkdown-specific
 describe("IntegerParsing boundaries and spellings", () => {
-  test("the largest uint64 rounds, while the next integer stays exact", () => {
+  test("the largest uint64 rounds, while the next integer overflows", () => {
     expect(lintMessagesInFunction(`
 local _ = 0xffffffffffffffff
 local _ = 0x10000000000000000
 local _ = 0b100000000000000000000000000000000000000000000000000001
 `)).toEqual([
       IMPRECISE,
+      HEX_OVERFLOW,
       IMPRECISE,
     ]);
   });
 
-  test("warnings reflect actual runtime rounding beyond uint64", () => {
+  test("hexadecimal and binary literals beyond uint64 saturate at 2^64, as in Luau", (context) => {
     const result = runConformanceSource(`
 assert(0xffffffffffffffff == 2^64)
 assert(0x10000000000000000 == 2^64)
-assert(0x20000000000000000 == 2^65)
-assert(0x20000000000000001 == 2^65)
-assert(0x20000000000000003 == 2^65)
-assert(0b100000000000000000000000000000000000000000000000000000000000000000 == 2^65)
-assert(0b100000000000000000000000000000000000000000000000000000000000000001 == 2^65)
+assert(0x20000000000000000 == 2^64)
+assert(0x20000000000000001 == 2^64)
+assert(0x20000000000000003 ~= 2^65)
+assert(0b100000000000000000000000000000000000000000000000000000000000000000 == 2^64)
+assert(0b100000000000000000000000000000000000000000000000000000000000000001 == 2^64)
 assert(18446744073709551616 == 2^64)
 assert(18446744073709551617 == 2^64)
-`);
+assert(tostring(0x20000000000000000) == "18446744073709552000")
+`, context);
     expect(result.returnedOK).toBe(true);
     expect(result.errorMessages).toEqual([]);
-    expect(result.warningMessages).toEqual([IMPRECISE, IMPRECISE, IMPRECISE, IMPRECISE, IMPRECISE]);
+    expect(result.warningMessages).toEqual([
+      IMPRECISE,
+      HEX_OVERFLOW,
+      HEX_OVERFLOW,
+      HEX_OVERFLOW,
+      HEX_OVERFLOW,
+      BINARY_OVERFLOW,
+      BINARY_OVERFLOW,
+      IMPRECISE,
+      HEX_OVERFLOW,
+    ]);
   });
 
   test("fraction and exponent spellings stay silent, as Luau's parseDouble requires digits only", () => {
