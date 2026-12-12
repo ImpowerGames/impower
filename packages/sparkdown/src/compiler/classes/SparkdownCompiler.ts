@@ -6798,7 +6798,7 @@ export class SparkdownCompiler {
     };
     const resolvedSelectors = new Map<string, any>();
     const candidatesByTypes = new Map<string, Set<string>>();
-    const closeMatchesByTypes = new Map<string, Map<string, CloseMatchData | undefined>>();
+    const closeMatchesByTypes = new Map<string, Map<string, { found: CloseMatchData | undefined; measured: number }>>();
     const resolveSelectorMemo = (
       selector: SparkSelector,
       expectedSelectorTypes: string[],
@@ -6905,9 +6905,10 @@ export class SparkdownCompiler {
           byName = new Map();
           closeMatchesByTypes.set(key, byName);
         }
-        if (byName.has(name)) {
-          distances.reused += 1;
-          return byName.get(name);
+        const kept = byName.get(name);
+        if (kept) {
+          distances.reused += kept.measured;
+          return kept.found;
         }
         let names = candidatesByTypes.get(key);
         if (!names) {
@@ -6921,8 +6922,10 @@ export class SparkdownCompiler {
           }
           candidatesByTypes.set(key, names);
         }
-        const found = closeMatchData(name, names, () => (distances.evaluated += 1));
-        byName.set(name, found);
+        let measured = 0;
+        const found = closeMatchData(name, names, () => (measured += 1));
+        distances.evaluated += measured;
+        byName.set(name, { found, measured });
         return found;
       };
       const missingAmong = (

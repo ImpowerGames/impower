@@ -244,6 +244,17 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     expect(Object.keys(CEILINGS).filter((pass) => !reported.includes(pass))).toEqual([]);
   });
 
+  test("a close match served from the compile's memo counts the distance computations it saved as reused", () => {
+    const lines = Array.from({ length: 5 }, () => "  [[show backdrop backdrp]]");
+    const text = `define backdrop as image with\nend\n\ndefine backyard as image with\nend\n\nscene start\n${lines.join("\n")}\nend\n`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] as never });
+    quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+    const work = compiler.validationWorkStats["closeMatch"]!;
+    expect(work.evaluated).toBeGreaterThan(1);
+    expect(work.reused).toBe(work.evaluated * 4);
+  });
+
   test("a preview compile leaves the reading of the last compile in place", () => {
     const run = session();
     const before = run.compiler.validationWorkStats;
