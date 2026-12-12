@@ -315,3 +315,38 @@ test("an animation its own style pauses until @show still holds a written bubble
   await tick(h);
   expect(reply!.hasAttribute(PRESENCE)).toBe(false);
 });
+
+test("a base animation that @initial pauses does not hold a written bubble's arrival once @show lets it run", async () => {
+  const { h, leaving, finishHides } = await atSend();
+  const win = h.overlay.ownerDocument.defaultView as any;
+  const shimmers = new Map<Element, any>();
+  const base = win.Element.prototype.getAnimations;
+  win.Element.prototype.getAnimations = function (this: Element, options?: unknown) {
+    const list = base.call(this, options);
+    if (!this.classList.contains("bubble") || leaving.includes(this as HTMLElement)) {
+      return list;
+    }
+    if (!shimmers.has(this)) {
+      const shimmer = new FakeTransition(this, "opacity", 100_000) as any;
+      delete shimmer.transitionProperty;
+      shimmer.animationName = "shimmer";
+      const el = this;
+      Object.defineProperty(shimmer, "playState", {
+        get: () =>
+          win.getComputedStyle(el).animationPlayState === "paused" || el.getAttribute(PRESENCE) === "initial" ? "paused" : "running",
+        set: () => undefined,
+      });
+      shimmers.set(this, shimmer);
+    }
+    return [...list, shimmers.get(this)];
+  };
+  h.game.clickedToContinue();
+  await tick(h);
+  const reply = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).find((el) => !leaving.includes(el) && el.textContent === "reply");
+  expect(reply?.getAttribute(PRESENCE)).toBe("initial");
+  finishHides();
+  await tick(h);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(shimmers.get(reply!)?.playState).toBe("running");
+  expect(reply!.hasAttribute(PRESENCE)).toBe(false);
+});

@@ -214,17 +214,6 @@ export default class PresencePlayer {
     };
   }
 
-  releaseHeld(elements: readonly Element[]): void {
-    for (const element of elements) {
-      const before = this._before.get(element);
-      for (const [animation, state] of before ?? []) {
-        if (state === "paused" && animation.playState === "running") {
-          before!.set(animation, "running");
-        }
-      }
-    }
-  }
-
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {

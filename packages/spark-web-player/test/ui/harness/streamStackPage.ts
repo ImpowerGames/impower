@@ -275,6 +275,9 @@ async function clickStaged() {
     lastIsLast: last?.matches(":last-child") ?? false,
     added: added.map(textOf),
     addedShown: added.filter((el) => getComputedStyle(el).visibility === "visible").map(textOf),
+    addedPseudoPaused: added.every(
+      (el) => getComputedStyle(el, "::before").animationPlayState === "paused" && getComputedStyle(el, "::after").animationPlayState === "paused",
+    ),
   };
 }
 
