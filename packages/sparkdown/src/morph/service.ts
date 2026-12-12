@@ -143,6 +143,7 @@ export class MorphBakeService {
       } else {
         const release = await this.bakeSlot(signal);
         try {
+          signal.throwIfAborted();
           const read = await loaded.read(signal);
           signal.throwIfAborted();
           baking = (this.options.now ?? (() => performance.now()))();

@@ -40,7 +40,12 @@ function setup(files: { uri: string; text: string }[], markupMessageSupport: boo
     _clientCapabilities: { textDocument: { ...(codeAction ? { codeAction } : {}), diagnostic: { markupMessageSupport } } },
     _lastFormattedText: new Map(),
     _fileChanges: 0,
-    compileDocument: async (uri: string) => compiler.compile({ textDocument: { uri } }),
+    _filesRevision: 0,
+    _compiledFilesRevisions: new Map(),
+    compileDocument: async (uri: string) => {
+      (workspace as unknown as { _compiledFilesRevisions: Map<string, number> })._compiledFilesRevisions.set(uri, 0);
+      return compiler.compile({ textDocument: { uri } });
+    },
     attachLazyImageData: () => {},
     morphRefs: () => [],
     bakeProgramMorphs: () => {},

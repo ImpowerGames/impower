@@ -214,9 +214,11 @@ describe("morph bake diagnostics", () => {
     };
     Object.assign(workspace, { _morphService: service });
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program: compileServed() });
+    await until(() => bakes > 0);
+    expect(bakes).toBe(1);
     compile = 1;
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program: compileServed() });
-    await until(() => bakes > 0 && settled[0]!.every(Boolean));
+    await until(() => settled[0]!.every(Boolean));
     expect(settled).toEqual([[true], [false]]);
     expect(bakes).toBe(1);
     open();
