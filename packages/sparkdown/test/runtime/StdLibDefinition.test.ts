@@ -61,11 +61,16 @@ describe("the standard library definition file", () => {
   });
 
   it("reads the signature marks the compiler emits from", () => {
-    expect(lookupStdLibSignature("math.abs")).toEqual({ arity: 1, pure: true });
+    expect(lookupStdLibSignature("math.abs")).toEqual({
+      arity: 1,
+      pure: true,
+      params: ["number"],
+    });
     expect(lookupStdLibSignature("math.max")).toEqual({
       arity: VARIADIC_ARITY,
       minArgs: 1,
       pure: true,
+      params: ["number"],
     });
     expect(lookupStdLibSignature("math.atan2")?.deprecated).toMatch(
       /math\.atan\(y, x\)/,

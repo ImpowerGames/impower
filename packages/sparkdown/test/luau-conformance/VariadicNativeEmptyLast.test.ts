@@ -37,14 +37,14 @@ describe("variadic pure builtin with a no-value last argument", () => {
   });
 
   test.for<[string, string]>([
-    ["math.max()", "missing argument #1 to 'max'"],
-    ["math.min()", "missing argument #1 to 'min'"],
-    ["math.atan()", "missing argument #1 to 'atan'"],
-    ["math.max(g0())", "missing argument #1 to 'max'"],
-    ["math.max(g0(), 2)", "missing argument #1 to 'max'"],
-    ["math.abs(g0())", "missing argument #1 to 'abs'"],
-    ["bit32.extract(8, g0())", "missing argument #2 to 'extract'"],
-    ["bit32.replace(8, 0, g0())", "missing argument #3 to 'replace'"],
+    ["math.max()", "missing argument #1 to 'max' (number expected)"],
+    ["math.min()", "missing argument #1 to 'min' (number expected)"],
+    ["math.atan()", "missing argument #1 to 'atan' (number expected)"],
+    ["math.max(g0())", "missing argument #1 to 'max' (number expected)"],
+    ["math.max(g0(), 2)", "missing argument #1 to 'max' (number expected)"],
+    ["math.abs(g0())", "missing argument #1 to 'abs' (number expected)"],
+    ["bit32.extract(8, g0())", "missing argument #2 to 'extract' (number expected)"],
+    ["bit32.replace(8, 0, g0())", "missing argument #3 to 'replace' (number expected)"],
   ])("%s raises", ([expr, message], context) => {
     const { errors } = run(expr, context);
     expect(errors).toHaveLength(1);
@@ -54,7 +54,7 @@ describe("variadic pure builtin with a no-value last argument", () => {
   test.for<[string, string | null]>([
     [
       "(function() local f = math.max; return f() end)()",
-      "missing argument #1 to 'max'",
+      "missing argument #1 to 'max' (number expected)",
     ],
     ["(function() local f = math.max; return f(2, g0()) end)()", null],
   ])("%s", ([expr, message], context) => {
@@ -80,6 +80,6 @@ describe("variadic pure builtin with a no-value last argument", () => {
   ])("pcall(%s) fails naming '%s'", ([fn, short], context) => {
     const { text, errors } = run(`select(2, pcall(${fn}))`, context);
     expect(errors).toEqual([]);
-    expect(text).toBe(`Got missing argument #1 to '${short}'.\n`);
+    expect(text).toBe(`Got missing argument #1 to '${short}' (number expected).\n`);
   });
 });

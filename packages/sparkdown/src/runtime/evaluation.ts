@@ -39,6 +39,7 @@ import {
   isPureNumberStdLibOp,
   isStdLibFunctionName,
   isStdLibNamespaceName,
+  missingStdLibArgMessage,
   stdLibRequiredArgs,
 } from "./StdLibSignatures";
 import { callBuiltinMethod, METHOD_PREFIX } from "./MethodDispatch";
@@ -313,8 +314,7 @@ export function tryInvokeStdLibMarkerValue(
     args.length < stdLibRequiredArgs(entry) &&
     !(entry as { validatesArgs?: boolean }).validatesArgs
   ) {
-    const short = builtinName.slice(builtinName.lastIndexOf(".") + 1);
-    story.Error(`missing argument #${args.length + 1} to '${short}'`);
+    story.Error(missingStdLibArgMessage(builtinName, args.length + 1));
   }
   const callArgs = unwrapArgsForPureStdLibFn(
     entry,
@@ -683,14 +683,12 @@ function runBuiltinCall(
   if (!entry.pure) {
     const missing = firstMissingStdLibArg(entry, args);
     if (missing) {
-      const short = name.slice(name.lastIndexOf(".") + 1);
-      story.Error(`missing argument #${missing} to '${short}'`);
+      story.Error(missingStdLibArgMessage(name, missing));
     }
   }
   const values = unwrapArgsForPureStdLibFn(entry, args, story, name);
   if (values.length < stdLibRequiredArgs(entry) && isPureNumberStdLibOp(name)) {
-    const short = name.slice(name.lastIndexOf(".") + 1);
-    story.Error(`missing argument #${values.length + 1} to '${short}'`);
+    story.Error(missingStdLibArgMessage(name, values.length + 1));
   }
   pushStdLibResult(story, entry.fn(story, values));
   return true;

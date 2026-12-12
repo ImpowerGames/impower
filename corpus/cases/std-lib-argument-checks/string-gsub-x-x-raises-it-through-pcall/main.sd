@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local ok, e = pcall(string.gsub, 'x', 'x')
+assert(not ok, "pcall(string.gsub) succeeded")
+assert(e == "missing argument #3 to 'gsub' (string/function/table expected)", e)
+local ok2, e2 = pcall(function() return string.gsub('x', 'x') end)
+assert(not ok2, "the wrapped call succeeded")
+assert(string.find(e2, "missing argument #3 to 'gsub' (string/function/table expected)", 1, true), e2)
+
+
+end

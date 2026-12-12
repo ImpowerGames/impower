@@ -1,167 +1,167 @@
 functions:
-  math.abs: { arity: 1, pure: true }
-  math.acos: { arity: 1, pure: true }
-  math.asin: { arity: 1, pure: true }
-  math.atan: { arity: variadic, minArgs: 1, pure: true }
-  math.atan2: { arity: 2, pure: true, deprecated: "`math.atan2(y, x)` is deprecated in Luau. Use the 2-arg form `math.atan(y, x)` instead." }
-  math.ceil: { arity: 1, pure: true }
-  math.cos: { arity: 1, pure: true }
-  math.cosh: { arity: 1, pure: true }
-  math.deg: { arity: 1, pure: true }
-  math.exp: { arity: 1, pure: true }
-  math.floor: { arity: 1, pure: true }
-  math.fmod: { arity: 2, pure: true }
-  math.ldexp: { arity: 2, pure: true }
-  math.modf: { arity: 1 }
-  math.frexp: { arity: 1 }
-  math.log: { arity: variadic, minArgs: 1, pure: true }
-  math.log10: { arity: 1, pure: true }
-  math.max: { arity: variadic, minArgs: 1, pure: true }
-  math.min: { arity: variadic, minArgs: 1, pure: true }
-  math.pow: { arity: 2, pure: true, deprecated: "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`)." }
-  math.rad: { arity: 1, pure: true }
-  math.round: { arity: 1, pure: true }
-  math.sign: { arity: 1, pure: true }
-  math.sin: { arity: 1, pure: true }
-  math.sinh: { arity: 1, pure: true }
-  math.sqrt: { arity: 1, pure: true }
-  math.tan: { arity: 1, pure: true }
-  math.tanh: { arity: 1, pure: true }
+  math.abs: { arity: 1, pure: true, params: [ number ] }
+  math.acos: { arity: 1, pure: true, params: [ number ] }
+  math.asin: { arity: 1, pure: true, params: [ number ] }
+  math.atan: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
+  math.atan2: { arity: 2, pure: true, params: [ number, number ], deprecated: "`math.atan2(y, x)` is deprecated in Luau. Use the 2-arg form `math.atan(y, x)` instead." }
+  math.ceil: { arity: 1, pure: true, params: [ number ] }
+  math.cos: { arity: 1, pure: true, params: [ number ] }
+  math.cosh: { arity: 1, pure: true, params: [ number ] }
+  math.deg: { arity: 1, pure: true, params: [ number ] }
+  math.exp: { arity: 1, pure: true, params: [ number ] }
+  math.floor: { arity: 1, pure: true, params: [ number ] }
+  math.fmod: { arity: 2, pure: true, params: [ number, number ] }
+  math.ldexp: { arity: 2, pure: true, params: [ number, number ] }
+  math.modf: { arity: 1, params: [ number ] }
+  math.frexp: { arity: 1, params: [ number ] }
+  math.log: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
+  math.log10: { arity: 1, pure: true, params: [ number ] }
+  math.max: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
+  math.min: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
+  math.pow: { arity: 2, pure: true, params: [ number, number ], deprecated: "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`)." }
+  math.rad: { arity: 1, pure: true, params: [ number ] }
+  math.round: { arity: 1, pure: true, params: [ number ] }
+  math.sign: { arity: 1, pure: true, params: [ number ] }
+  math.sin: { arity: 1, pure: true, params: [ number ] }
+  math.sinh: { arity: 1, pure: true, params: [ number ] }
+  math.sqrt: { arity: 1, pure: true, params: [ number ] }
+  math.tan: { arity: 1, pure: true, params: [ number ] }
+  math.tanh: { arity: 1, pure: true, params: [ number ] }
   plural.category: { arity: 1 }
   math.random: { arity: variadic }
-  math.randomseed: { arity: variadic, minArgs: 1 }
+  math.randomseed: { arity: variadic, minArgs: 1, params: [ number ] }
   count.choices: { arity: 0 }
   count.turns: { arity: 0 }
-  math.clamp: { arity: 3, pure: true }
-  math.map: { arity: 5, pure: true }
-  math.noise: { arity: variadic, minArgs: 1, pure: true }
-  math.isnan: { arity: 1, pure: true }
-  math.isinf: { arity: 1, pure: true }
-  math.isfinite: { arity: 1, pure: true }
-  math.lerp: { arity: 3, pure: true }
+  math.clamp: { arity: 3, pure: true, params: [ number, number, number ] }
+  math.map: { arity: 5, pure: true, params: [ number, number, number, number, number ] }
+  math.noise: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
+  math.isnan: { arity: 1, pure: true, params: [ number ] }
+  math.isinf: { arity: 1, pure: true, params: [ number ] }
+  math.isfinite: { arity: 1, pure: true, params: [ number ] }
+  math.lerp: { arity: 3, pure: true, params: [ number, number, number ] }
   math.ult: { arity: 2, pure: true }
-  tostring: { arity: 1 }
-  tonumber: { arity: 1 }
-  type: { arity: 1 }
-  typeof: { arity: 1 }
+  tostring: { arity: 1, params: [ any ] }
+  tonumber: { arity: 1, params: [ any ] }
+  type: { arity: 1, params: [ any ] }
+  typeof: { arity: 1, params: [ any ] }
   error: { arity: 1, validatesArgs: true }
-  rawequal: { arity: 2 }
+  rawequal: { arity: 2, params: [ any, any ] }
   rawlen: { arity: 1, validatesArgs: true }
   print: { arity: variadic }
   display: { arity: variadic }
   __unjoined: { arity: 0 }
   log: { arity: variadic }
-  setmetatable: { arity: 2 }
-  getmetatable: { arity: 1 }
+  setmetatable: { arity: 2, params: [ table, "nil or table" ] }
+  getmetatable: { arity: 1, params: [ any ] }
   newproxy: { arity: variadic }
-  loadstring: { arity: variadic, minArgs: 1 }
+  loadstring: { arity: variadic, minArgs: 1, params: [ string ] }
   require: { arity: variadic, minArgs: 1 }
   collectgarbage: { arity: variadic }
   gcinfo: { arity: variadic }
   getfenv: { arity: variadic }
-  setfenv: { arity: variadic, minArgs: 2 }
-  coroutine.create: { arity: variadic, minArgs: 1 }
-  coroutine.close: { arity: variadic, minArgs: 1 }
+  setfenv: { arity: variadic, minArgs: 2, params: [ any, table ] }
+  coroutine.create: { arity: variadic, minArgs: 1, params: [ function ] }
+  coroutine.close: { arity: variadic, minArgs: 1, params: [ thread ] }
   coroutine.isyieldable: { arity: variadic }
-  coroutine.resume: { arity: variadic, minArgs: 1 }
+  coroutine.resume: { arity: variadic, minArgs: 1, params: [ thread ] }
   coroutine.running: { arity: variadic }
-  coroutine.status: { arity: variadic, minArgs: 1 }
-  coroutine.wrap: { arity: variadic, minArgs: 1 }
+  coroutine.status: { arity: variadic, minArgs: 1, params: [ thread ] }
+  coroutine.wrap: { arity: variadic, minArgs: 1, params: [ function ] }
   coroutine.yield: { arity: variadic }
   task.spawn: { arity: variadic }
   task.defer: { arity: variadic }
   task.delay: { arity: variadic }
   task.wait: { arity: variadic }
   task.cancel: { arity: variadic }
-  buffer.create: { arity: variadic, minArgs: 1 }
-  buffer.fromstring: { arity: variadic, minArgs: 1 }
-  buffer.tostring: { arity: variadic, minArgs: 1 }
-  buffer.len: { arity: variadic, minArgs: 1 }
-  vector.create: { arity: variadic, minArgs: 3 }
-  pcall: { arity: variadic, minArgs: 1 }
-  xpcall: { arity: variadic, minArgs: 2 }
-  select: { arity: variadic, minArgs: 1 }
-  rawget: { arity: 2 }
-  rawset: { arity: 3 }
+  buffer.create: { arity: variadic, minArgs: 1, params: [ number ] }
+  buffer.fromstring: { arity: variadic, minArgs: 1, params: [ string ] }
+  buffer.tostring: { arity: variadic, minArgs: 1, params: [ buffer ] }
+  buffer.len: { arity: variadic, minArgs: 1, params: [ buffer ] }
+  vector.create: { arity: variadic, minArgs: 3, params: [ number, number, number ] }
+  pcall: { arity: variadic, minArgs: 1, params: [ any ] }
+  xpcall: { arity: variadic, minArgs: 2, params: [ any, function ] }
+  select: { arity: variadic, minArgs: 1, params: [ number ] }
+  rawget: { arity: 2, params: [ table, any ] }
+  rawset: { arity: 3, params: [ table, any, any ] }
   string.char: { arity: variadic, pure: true }
-  string.byte: { arity: variadic, minArgs: 1 }
-  string.len: { arity: 1 }
-  string.upper: { arity: 1 }
-  string.lower: { arity: 1 }
-  string.reverse: { arity: 1 }
-  string.rep: { arity: variadic, minArgs: 2 }
-  string.sub: { arity: variadic, minArgs: 1 }
-  string.find: { arity: variadic, minArgs: 2 }
-  string.match: { arity: variadic, minArgs: 2 }
-  string.gsub: { arity: variadic, minArgs: 3 }
-  string.gmatch: { arity: 2 }
-  string.format: { arity: variadic, minArgs: 1 }
-  string.split: { arity: variadic, minArgs: 1 }
+  string.byte: { arity: variadic, minArgs: 1, params: [ string ] }
+  string.len: { arity: 1, params: [ string ] }
+  string.upper: { arity: 1, params: [ string ] }
+  string.lower: { arity: 1, params: [ string ] }
+  string.reverse: { arity: 1, params: [ string ] }
+  string.rep: { arity: variadic, minArgs: 2, params: [ string, number ] }
+  string.sub: { arity: variadic, minArgs: 2, params: [ string, number ] }
+  string.find: { arity: variadic, minArgs: 2, params: [ string, string ] }
+  string.match: { arity: variadic, minArgs: 2, params: [ string, string ] }
+  string.gsub: { arity: variadic, minArgs: 3, params: [ string, string, "string/function/table" ] }
+  string.gmatch: { arity: 2, params: [ string, string ] }
+  string.format: { arity: variadic, minArgs: 1, params: [ string ] }
+  string.split: { arity: variadic, minArgs: 1, params: [ string ] }
   string.contains: { arity: 2, pure: [ string ] }
   string.startswith: { arity: 2, pure: [ string ] }
   string.endswith: { arity: 2, pure: [ string ] }
   string.trim: { arity: 1, pure: [ string ] }
   string.trimstart: { arity: 1, pure: [ string ] }
   string.trimend: { arity: 1, pure: [ string ] }
-  string.pack: { arity: variadic, minArgs: 1 }
-  string.unpack: { arity: variadic, minArgs: 2 }
-  string.packsize: { arity: 1 }
-  bit32.bnot: { arity: 1, pure: true }
-  bit32.lshift: { arity: 2, pure: true }
-  bit32.rshift: { arity: 2, pure: true }
-  bit32.arshift: { arity: 2, pure: true }
-  bit32.byteswap: { arity: 1, pure: true }
-  bit32.countlz: { arity: 1, pure: true }
-  bit32.countrz: { arity: 1, pure: true }
-  bit32.lrotate: { arity: 2, pure: true }
-  bit32.rrotate: { arity: 2, pure: true }
+  string.pack: { arity: variadic, minArgs: 1, params: [ string ] }
+  string.unpack: { arity: variadic, minArgs: 2, params: [ string, string ] }
+  string.packsize: { arity: 1, params: [ string ] }
+  bit32.bnot: { arity: 1, pure: true, params: [ number ] }
+  bit32.lshift: { arity: 2, pure: true, params: [ number, number ] }
+  bit32.rshift: { arity: 2, pure: true, params: [ number, number ] }
+  bit32.arshift: { arity: 2, pure: true, params: [ number, number ] }
+  bit32.byteswap: { arity: 1, pure: true, params: [ number ] }
+  bit32.countlz: { arity: 1, pure: true, params: [ number ] }
+  bit32.countrz: { arity: 1, pure: true, params: [ number ] }
+  bit32.lrotate: { arity: 2, pure: true, params: [ number, number ] }
+  bit32.rrotate: { arity: 2, pure: true, params: [ number, number ] }
   bit32.band: { arity: variadic, pure: true }
   bit32.bor: { arity: variadic, pure: true }
   bit32.bxor: { arity: variadic, pure: true }
   bit32.btest: { arity: variadic, pure: true }
-  bit32.extract: { arity: variadic, minArgs: 2, pure: true }
-  bit32.replace: { arity: variadic, minArgs: 3, pure: true }
-  table.getn: { arity: 1, deprecated: "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead." }
-  table.maxn: { arity: 1, deprecated: "`table.maxn(t)` is deprecated in Luau. If you need to scan sparse integer keys, write the loop explicitly with `pairs`." }
-  table.concat: { arity: variadic, minArgs: 1 }
-  table.find: { arity: variadic, minArgs: 2 }
-  table.foreach: { arity: 2, deprecated: "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`." }
-  table.foreachi: { arity: 2, deprecated: "`table.foreachi` is deprecated in Luau. Use `for i, v in ipairs(t) do … end`." }
-  table.insert: { arity: variadic, minArgs: 1 }
-  table.remove: { arity: variadic, minArgs: 1 }
+  bit32.extract: { arity: variadic, minArgs: 2, pure: true, params: [ number, number ] }
+  bit32.replace: { arity: variadic, minArgs: 3, pure: true, params: [ number, number, number ] }
+  table.getn: { arity: 1, params: [ table ], deprecated: "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead." }
+  table.maxn: { arity: 1, params: [ table ], deprecated: "`table.maxn(t)` is deprecated in Luau. If you need to scan sparse integer keys, write the loop explicitly with `pairs`." }
+  table.concat: { arity: variadic, minArgs: 1, params: [ table ] }
+  table.find: { arity: variadic, minArgs: 2, params: [ table, any ] }
+  table.foreach: { arity: 2, params: [ table, function ], deprecated: "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`." }
+  table.foreachi: { arity: 2, params: [ table, function ], deprecated: "`table.foreachi` is deprecated in Luau. Use `for i, v in ipairs(t) do … end`." }
+  table.insert: { arity: variadic, minArgs: 1, params: [ table ] }
+  table.remove: { arity: variadic, minArgs: 1, params: [ table ] }
   table.sort: { arity: variadic, validatesArgs: true }
   table.clear: { arity: 1, validatesArgs: true }
-  table.clone: { arity: 1 }
-  table.create: { arity: variadic, minArgs: 1 }
+  table.clone: { arity: 1, params: [ table ] }
+  table.create: { arity: variadic, minArgs: 1, params: [ number ] }
   table.pack: { arity: variadic }
   table.move: { arity: variadic }
-  table.freeze: { arity: 1 }
-  table.isfrozen: { arity: 1 }
-  table.unpack: { arity: variadic, minArgs: 1 }
-  unpack: { arity: variadic, minArgs: 1, deprecated: The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead. }
-  next: { arity: variadic, minArgs: 1 }
+  table.freeze: { arity: 1, params: [ table ] }
+  table.isfrozen: { arity: 1, params: [ table ] }
+  table.unpack: { arity: variadic, minArgs: 1, params: [ table ] }
+  unpack: { arity: variadic, minArgs: 1, params: [ table ], deprecated: The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead. }
+  next: { arity: variadic, minArgs: 1, params: [ table ] }
   __new: { arity: variadic }
   __def: { arity: 3 }
   __defs: { arity: 4 }
   __adjust_iter: { arity: 3 }
-  pairs: { arity: 1 }
-  ipairs: { arity: 1 }
+  pairs: { arity: 1, params: [ table ] }
+  ipairs: { arity: 1, params: [ table ] }
   instances: { arity: 1 }
   iinstances: { arity: 1 }
   props: { arity: 1 }
   os.clock: { arity: 0 }
   os.time: { arity: variadic }
-  os.difftime: { arity: 2, pure: true }
+  os.difftime: { arity: variadic, minArgs: 1, pure: true, params: [ number ] }
   os.date: { arity: variadic }
   utf8.char: { arity: variadic }
-  utf8.codepoint: { arity: variadic, minArgs: 1 }
-  utf8.len: { arity: variadic, minArgs: 1 }
-  utf8.offset: { arity: variadic, minArgs: 2 }
-  utf8.codes: { arity: 1 }
+  utf8.codepoint: { arity: variadic, minArgs: 1, params: [ string ] }
+  utf8.len: { arity: variadic, minArgs: 1, params: [ string ] }
+  utf8.offset: { arity: variadic, minArgs: 2, params: [ string, number ] }
+  utf8.codes: { arity: 1, params: [ string ] }
   utf8.nfcnormalize: { arity: 1 }
   utf8.nfdnormalize: { arity: 1 }
   debug.traceback: { arity: variadic }
-  debug.info: { arity: 2 }
+  debug.info: { arity: 2, params: [ any, string ] }
   assert: { arity: variadic }
 constants:
   - math.pi
