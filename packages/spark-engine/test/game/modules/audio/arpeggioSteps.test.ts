@@ -101,43 +101,55 @@ const pitchSequence = (synth: Synth, slots: number) => {
 
 const CHUNKS = 8;
 
-const BEFORE: Readonly<Record<string, readonly number[]>> = {
-  typewriter: [2794, 0.03, 0.1349, 0.0544, 0.0058, 0.0025, 0.0012, 0.0462, 0.0234],
-  chord: [2425, 0.3206, 0.3716, 0.2879, 0.2942, 0.2874, 0.285, 0.2701, 0.1134],
-  "$random#6": [162243, 0.7465, 0.7569, 0.6766, 0.6583, 0.6588, 0.6587, 0.6585, 0.5634],
-  "$random#9": [85818, 0.5028, 0.4726, 0.3991, 0.3273, 0.2752, 0.27, 0.2366, 0.0927],
-  "$random:coin#1": [14597, 0.3093, 0.28, 0.2555, 0.2093, 0.1633, 0.1168, 0.0708, 0.0267],
-  "$random:coin#2": [14817, 0.3092, 0.2755, 0.2395, 0.196, 0.1526, 0.1093, 0.0663, 0.025],
-  "$random:powerup#8": [46393, 0.2826, 0.2435, 0.2058, 0.168, 0.1314, 0.0939, 0.0572, 0.0216],
-  "$random:powerup#9": [26856, 0.3008, 0.2724, 0.234, 0.1914, 0.149, 0.1069, 0.0649, 0.0245],
-  "$random:lose#8": [46393, 0.2826, 0.2435, 0.2061, 0.1688, 0.1314, 0.0942, 0.0571, 0.0216],
-  "$random:lose#9": [26856, 0.3009, 0.2724, 0.2341, 0.1914, 0.149, 0.1068, 0.0648, 0.0246],
-  "$random:blip#1": [2205, 0.7754, 0.766, 0.7757, 0.7711, 0.7699, 0.7738, 0.7719, 0.7544],
-  "$random:blip#2": [2205, 0.7712, 0.772, 0.7731, 0.7722, 0.7708, 0.7697, 0.7718, 0.7547],
-  "$random:snap#1": [485, 0, 0, 0, 0.0025, 0.0179, 0.0373, 0.0579, 0.1639],
-  "$random:snap#2": [485, 0, 0, 0, 0.0026, 0.0183, 0.0378, 0.0574, 0.4032],
-  "$random:clack#1": [2807, 0.0229, 0.1388, 0.1106, 0.0108, 0.0039, 0.0023, 0.0879, 0.0389],
-  "$random:clack#2": [2806, 0.0184, 0.1177, 0.1005, 0.0097, 0.0031, 0.0018, 0.0889, 0.0316],
+const rises = (samples: Float32Array) => {
+  let count = 0;
+  for (let i = 1; i < samples.length; i++) if (samples[i - 1]! < 0 && samples[i]! >= 0) count++;
+  return count;
 };
 
 const fingerprint = (synth: Synth) => {
   const buffer = new SynthBuffer(synth, [{ pitch: synth.pitch.frequency }], RATE).soundBuffer;
   const size = Math.ceil(buffer.length / CHUNKS);
+  const chunks = Array.from({ length: CHUNKS }, (_, chunk) => buffer.subarray(chunk * size, (chunk + 1) * size));
   return {
     length: buffer.length,
-    envelope: Array.from({ length: CHUNKS }, (_, chunk) => {
-      const part = buffer.subarray(chunk * size, (chunk + 1) * size);
-      return part.length ? Math.round(rms(part) * 1e4) / 1e4 : 0;
-    }),
+    levels: chunks.map((part) => (part.length ? Math.round(rms(part) * 1e4) / 1e4 : 0)),
+    crossings: chunks.map(rises),
   };
 };
 
-const expectSameSound = (name: string, actual: ReturnType<typeof fingerprint>, expected: readonly number[]) => {
-  expect(actual.length, `${name} length`).toBe(expected[0]);
-  actual.envelope.forEach((level, chunk) =>
-    expect(Math.abs(level - expected[chunk + 1]!), `${name} chunk ${chunk + 1} level ${level}`).toBeLessThanOrEqual(0.002),
-  );
+type Fingerprint = ReturnType<typeof fingerprint>;
+
+const BEFORE: Readonly<Record<string, Fingerprint>> = {
+  typewriter: { length: 2794, levels: [0.03, 0.1349, 0.0544, 0.0058, 0.0025, 0.0012, 0.0462, 0.0234], crossings: [36, 33, 16, 27, 39, 22, 19, 37] },
+  chord: { length: 2425, levels: [0.3206, 0.3716, 0.2879, 0.2942, 0.2874, 0.285, 0.2701, 0.1134], crossings: [3, 3, 3, 3, 4, 4, 5, 4] },
+  "$random#6": { length: 162243, levels: [0.7465, 0.7569, 0.6766, 0.6583, 0.6588, 0.6587, 0.6585, 0.5634], crossings: [6381, 4170, 2520, 1936, 1456, 936, 540, 356] },
+  "$random#9": { length: 85818, levels: [0.5028, 0.4726, 0.3991, 0.3273, 0.2752, 0.27, 0.2366, 0.0927], crossings: [1456, 1948, 2040, 3023, 2569, 3083, 2900, 2960] },
+  "$random:coin#1": { length: 14597, levels: [0.3093, 0.28, 0.2555, 0.2093, 0.1633, 0.1168, 0.0708, 0.0267], crossings: [63, 79, 107, 106, 106, 106, 106, 107] },
+  "$random:coin#2": { length: 14817, levels: [0.3092, 0.2755, 0.2395, 0.196, 0.1526, 0.1093, 0.0663, 0.025], crossings: [193, 194, 250, 262, 261, 261, 262, 261] },
+  "$random:powerup#8": { length: 46393, levels: [0.2826, 0.2435, 0.2058, 0.168, 0.1314, 0.0939, 0.0572, 0.0216], crossings: [514, 625, 661, 1060, 1054, 1966, 1815, 2280] },
+  "$random:powerup#9": { length: 26856, levels: [0.3008, 0.2724, 0.234, 0.1914, 0.149, 0.1069, 0.0649, 0.0245], crossings: [159, 244, 277, 201, 278, 319, 282, 312] },
+  "$random:lose#8": { length: 46393, levels: [0.2826, 0.2435, 0.2061, 0.1688, 0.1314, 0.0942, 0.0571, 0.0216], crossings: [432, 516, 300, 340, 207, 223, 143, 147] },
+  "$random:lose#9": { length: 26856, levels: [0.3009, 0.2724, 0.2341, 0.1914, 0.149, 0.1068, 0.0648, 0.0246], crossings: [137, 155, 136, 69, 81, 87, 49, 42] },
+  "$random:blip#1": { length: 2205, levels: [0.7754, 0.766, 0.7757, 0.7711, 0.7699, 0.7738, 0.7719, 0.7544], crossings: [3, 4, 4, 4, 5, 4, 4, 4] },
+  "$random:blip#2": { length: 2205, levels: [0.7712, 0.772, 0.7731, 0.7722, 0.7708, 0.7697, 0.7718, 0.7547], crossings: [4, 4, 4, 13, 12, 13, 10, 10] },
+  "$random:snap#1": { length: 485, levels: [0, 0, 0, 0.0025, 0.0179, 0.0373, 0.0579, 0.1639], crossings: [0, 0, 0, 0, 3, 3, 3, 3] },
+  "$random:snap#2": { length: 485, levels: [0, 0, 0, 0.0026, 0.0183, 0.0378, 0.0574, 0.4032], crossings: [0, 0, 0, 1, 3, 4, 3, 4] },
+  "$random:clack#1": { length: 2807, levels: [0.0229, 0.1388, 0.1106, 0.0108, 0.0039, 0.0023, 0.0879, 0.0389], crossings: [30, 27, 13, 23, 33, 18, 15, 26] },
+  "$random:clack#2": { length: 2806, levels: [0.0184, 0.1177, 0.1005, 0.0097, 0.0031, 0.0018, 0.0889, 0.0316], crossings: [36, 33, 16, 28, 39, 22, 19, 29] },
 };
+
+const differences = (actual: Fingerprint, expected: Fingerprint) => [
+  ...(actual.length === expected.length ? [] : [`length ${actual.length} for ${expected.length}`]),
+  ...actual.levels.flatMap((level, chunk) =>
+    Math.abs(level - expected.levels[chunk]!) <= 0.002 ? [] : [`chunk ${chunk + 1} level ${level} for ${expected.levels[chunk]}`],
+  ),
+  ...actual.crossings.flatMap((count, chunk) =>
+    Math.abs(count - expected.crossings[chunk]!) <= Math.max(2, expected.crossings[chunk]! * 0.01)
+      ? []
+      : [`chunk ${chunk + 1} crossings ${count} for ${expected.crossings[chunk]}`],
+  ),
+];
 
 const seeded = (seed: number) => () => {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -264,7 +276,7 @@ describe("arpeggio step records (impower-internal#2998)", () => {
   it("keeps the built-in Typewriter, the default chord and every arpeggio-producing preset sounding as they did", () => {
     const chord = structuredClone(defaults);
     chord.arpeggio.on = true;
-    const sounds: Record<string, ReturnType<typeof fingerprint>> = { typewriter: fingerprint(voices["typewriter"]!), chord: fingerprint(chord) };
+    const synths: Record<string, Synth> = { typewriter: voices["typewriter"]!, chord };
     for (const [family, seed] of [
       ["$random", 6], ["$random", 9],
       ["$random:coin", 1], ["$random:coin", 2],
@@ -277,9 +289,14 @@ describe("arpeggio step records (impower-internal#2998)", () => {
       const synth = rolled(family, seed);
       expect(synth.arpeggio.on, `${family}#${seed}`).toBe(true);
       expect(Array.isArray(synth.arpeggio.steps), `${family}#${seed}`).toBe(true);
-      sounds[`${family}#${seed}`] = fingerprint(synth);
+      synths[`${family}#${seed}`] = synth;
     }
-    expect(Object.keys(sounds)).toEqual(Object.keys(BEFORE));
-    for (const [name, expected] of Object.entries(BEFORE)) expectSameSound(name, sounds[name]!, expected);
+    expect(Object.keys(synths)).toEqual(Object.keys(BEFORE));
+    for (const [name, synth] of Object.entries(synths)) {
+      expect(differences(fingerprint(synth), BEFORE[name]!), name).toEqual([]);
+      const plain = structuredClone(synth);
+      plain.arpeggio.on = false;
+      expect(differences(fingerprint(plain), BEFORE[name]!), `${name} without its arpeggio`).not.toEqual([]);
+    }
   });
 });
