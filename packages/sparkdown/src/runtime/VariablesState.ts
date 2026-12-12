@@ -320,8 +320,14 @@ export class VariablesState extends VariablesStateAccessor<
     name: string | null,
     contextIndex: number = -1,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ): InkObject | null {
-    let varValue = this.GetRawVariableWithName(name, contextIndex, scopeIndex);
+    let varValue = this.GetRawVariableWithName(
+      name,
+      contextIndex,
+      scopeIndex,
+      cell,
+    );
 
     let varPointer = asOrNull(varValue, VariablePointerValue);
     if (varPointer !== null) {
@@ -358,6 +364,7 @@ export class VariablesState extends VariablesStateAccessor<
     name: string | null,
     contextIndex: number,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ) {
     let varValue: InkObject | null = null;
 
@@ -365,6 +372,7 @@ export class VariablesState extends VariablesStateAccessor<
       name,
       contextIndex,
       scopeIndex,
+      cell,
     );
     if (varValue != null) return varValue;
 
@@ -393,6 +401,7 @@ export class VariablesState extends VariablesStateAccessor<
       pointer.variableName,
       pointer.contextIndex,
       pointer.scopeIndex,
+      pointer,
     );
   }
 
@@ -403,6 +412,7 @@ export class VariablesState extends VariablesStateAccessor<
     }
     let contextIndex = -1;
     let scopeIndex = -1;
+    let cell: VariablePointerValue | null = null;
 
     let setGlobal = false;
     if (varAss.isNewDeclaration) {
@@ -425,7 +435,7 @@ export class VariablesState extends VariablesStateAccessor<
       let existingPointer = null;
       do {
         existingPointer = asOrNull(
-          this.GetRawVariableWithName(name, contextIndex, scopeIndex),
+          this.GetRawVariableWithName(name, contextIndex, scopeIndex, cell),
           VariablePointerValue,
         );
         if (existingPointer != null) {
@@ -438,6 +448,7 @@ export class VariablesState extends VariablesStateAccessor<
           name = existingPointer.variableName;
           contextIndex = existingPointer.contextIndex;
           scopeIndex = existingPointer.scopeIndex;
+          cell = existingPointer;
           setGlobal = contextIndex == 0;
         }
       } while (existingPointer != null);
@@ -453,6 +464,7 @@ export class VariablesState extends VariablesStateAccessor<
         name,
         contextIndex,
         scopeIndex,
+        cell,
       ) === null
     ) {
       this.SetGlobal(name, value);
@@ -464,6 +476,7 @@ export class VariablesState extends VariablesStateAccessor<
       varAss.isNewDeclaration,
       contextIndex,
       scopeIndex,
+      cell,
     );
     if (
       this.writeWatch !== null &&
@@ -505,6 +518,7 @@ export class VariablesState extends VariablesStateAccessor<
         name,
         value.contextIndex,
         value.scopeIndex,
+        value,
       );
       if (found === null) {
         return { binding: null, name };

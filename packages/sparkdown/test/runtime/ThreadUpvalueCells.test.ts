@@ -146,6 +146,87 @@ end
     expect(run.afterLoad).toBe("Pick\nResult outer.\n");
   });
 
+  test("the first line of a `<-` thread started while an inner local shadows the captured name reads the captured variable", (context) => {
+    const run = chooseFirst(context, `store get = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  do
+    local x = "inner"
+    <- side
+  end
+  done
+end
+scene side
+  Side {get()}.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side outer.\n");
+    expect(run.afterChoice).toBe("Pick\nResult outer.\n");
+    expect(run.afterLoad).toBe("Pick\nResult outer.\n");
+  });
+
+  test("the first line of a `<-` thread writes a variable its starter captured", (context) => {
+    const run = chooseFirst(context, `store get = nil
+store set = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  & set = function(v) x = v end
+  do
+    local x = "inner"
+    <- side
+  end
+  done
+end
+scene side
+  & set("written")
+  Side {get()}.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side written.\n");
+    expect(run.afterChoice).toBe("Pick\nResult written.\n");
+    expect(run.afterLoad).toBe("Pick\nResult written.\n");
+  });
+
+  test("the first line of a `<-` thread reads a variable its starter captured", (context) => {
+    const run = chooseFirst(context, `store get = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  <- side
+  done
+end
+scene side
+  Side {get()}.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side outer.\n");
+    expect(run.afterChoice).toBe("Pick\nResult outer.\n");
+    expect(run.afterLoad).toBe("Pick\nResult outer.\n");
+  });
+
 });
 
 describe("closures over a variable an inner local of the same name shadows", () => {

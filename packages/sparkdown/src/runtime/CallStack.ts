@@ -168,14 +168,31 @@ export class CallStack {
     }
   }
 
+  public ElementAt(
+    contextIndex: number,
+    cell: VariablePointerValue | null = null,
+  ): CallStack.Element | undefined {
+    const at = contextIndex - 1;
+    const current = this.callStack[at];
+    if (cell === null || cell.isClosed || current?.Holds(cell)) {
+      return current;
+    }
+    for (let i = this._threads.length - 2; i >= 0; i--) {
+      const element = this._threads[i]!.callstack[at];
+      if (element?.Holds(cell)) return element;
+    }
+    return current;
+  }
+
   public GetTemporaryVariableWithName(
     name: string | null,
     contextIndex: number = -1,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ) {
     if (contextIndex == -1) contextIndex = this.currentElementIndex + 1;
 
-    let contextElement = this.callStack[contextIndex - 1];
+    let contextElement = this.ElementAt(contextIndex, cell);
 
     if (!contextElement) return null;
 
@@ -196,10 +213,11 @@ export class CallStack {
     declareNew: boolean,
     contextIndex: number = -1,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ): Map<string, InkObject> {
     if (contextIndex == -1) contextIndex = this.currentElementIndex + 1;
 
-    let contextElement = this.callStack[contextIndex - 1];
+    let contextElement = this.ElementAt(contextIndex, cell);
     const scopes = contextElement!.temporaryScopes;
 
     if (declareNew) {
@@ -216,7 +234,7 @@ export class CallStack {
       return inner;
     }
 
-    const frame = this.TemporaryScopeOf(name, contextIndex, scopeIndex);
+    const frame = this.TemporaryScopeOf(name, contextIndex, scopeIndex, cell);
     if (frame === null) {
       throw new Error("Could not find temporary variable to set: " + name);
     }
@@ -228,9 +246,10 @@ export class CallStack {
     name: string,
     contextIndex: number = -1,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ): Map<string, InkObject> | null {
     if (contextIndex == -1) contextIndex = this.currentElementIndex + 1;
-    const scopes = this.callStack[contextIndex - 1]?.temporaryScopes;
+    const scopes = this.ElementAt(contextIndex, cell)?.temporaryScopes;
     if (!scopes) return null;
     if (scopeIndex >= 0 && scopes[scopeIndex]?.has(name)) {
       return scopes[scopeIndex]!;
@@ -372,6 +391,12 @@ export namespace CallStack {
       this.borrowedUpvalues = this.borrowedUpvalues.filter(
         (ptr) =>
           !(ptr.scopeIndex === scopeIndex && released(ptr.variableName)),
+      );
+    }
+
+    public Holds(cell: VariablePointerValue) {
+      return (
+        this.openUpvalues.includes(cell) || this.borrowedUpvalues.includes(cell)
       );
     }
 
