@@ -1,0 +1,180 @@
+import { RangeSet } from "@codemirror/state";
+import { NodeType, Tree } from "@lezer/common";
+import { describe, expect, test } from "vitest";
+import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
+import { ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/classes/ProjectValidationRunner";
+import { SparkdownAnnotation } from "../../src/compiler/classes/SparkdownAnnotation";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
+import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { AnnotationItem, StatementValidator } from "../../src/compiler/validators/contracts";
+import { DERIVED_TABLES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
+import {
+  EXPECTED_PROPERTY_VALUE,
+  POSSIBLE_STRING_IDENTIFIERS,
+  SCHEMA_SCALAR_TYPES,
+} from "../../src/compiler/validators/tables/declarationExpectations";
+
+const ROOT = "file:///proj/";
+const MAIN = `${ROOT}main.sd`;
+
+const SURFACE = [
+  "define raffles as character with",
+  '  name = "Raffles"',
+  '  aliases = { "STRANGER", "Raffles", "BUNNY" }',
+  "end",
+  "",
+  "define bunny as character with",
+  '  name = "Bunny"',
+  "end",
+  "",
+  "define pace as config with",
+  '  speed = "fast"',
+  "end",
+  "",
+  "define item as object with",
+  "end",
+  "",
+  "define lamp as item with",
+  "end",
+  "",
+  "define panel as style with",
+  "  color = color.missing_color",
+  "  text_align = sideways",
+  "end",
+  "",
+  "layout tray {",
+  "  column {",
+  '    button "Go" @click=go_nowhere',
+  "    clok",
+  "  }",
+  "}",
+  "",
+  "scene extra",
+  "  [[hide hero]]",
+  "  [[hide tray]]",
+  "  STRANGER:",
+  "    Hello.",
+  "  RAFFLES:",
+  "    Hi.",
+  "end",
+  "",
+].join("\n");
+
+const quiet = <T>(fn: () => T): T => {
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    return fn();
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    console.log = log;
+  }
+};
+
+const fixtureCompile = () => {
+  const files = [...buildPreviewFixture().files, ["scripts/surface3387.sd", SURFACE] as const].map(([path, text]) => {
+    const leaf = path.slice(path.lastIndexOf("/") + 1);
+    const name = leaf.slice(0, leaf.lastIndexOf("."));
+    const ext = leaf.slice(leaf.lastIndexOf(".") + 1);
+    return ext === "svg"
+      ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
+      : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
+  });
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files: files as never });
+  quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+  return compiler;
+};
+
+const nameOf = (evaluation: Evaluation) => (evaluation.kind === "table" ? evaluation.table.name : evaluation.validator.name);
+
+const mismatches = (evaluations: readonly Evaluation[]) =>
+  evaluations.flatMap((evaluation) => {
+    try {
+      const replayed = replayEvaluation(evaluation);
+      return replayed.matches ? [] : [`${nameOf(evaluation)} replayed to ${JSON.stringify(replayed.replayed)}, not ${JSON.stringify(replayed.recorded)}`];
+    } catch (error) {
+      return [`${nameOf(evaluation)}: ${(error as Error).message}`];
+    }
+  });
+
+describe("replaying every evaluation against only what it read (#3387)", () => {
+  test("every registered validator and table is evaluated over the fixture, and each evaluation replays to the same result", () => {
+    const compiler = fixtureCompile();
+    const program = compiler.compile({ textDocument: { uri: MAIN } }).program;
+    const direct = new ProjectValidationRunner({ strict: true });
+    direct.run({
+      program,
+      commit: true,
+      fill: [],
+      fields: [
+        {
+          name: "unannotatedDeclarations",
+          fill: (_, read) => {
+            for (const key of [
+              ["config", "pace", "speed"],
+              ["style", "panel", "text_align"],
+              ["style", "panel", "color"],
+              ["character", "raffles", "name"],
+            ] as const) {
+              read.get(EXPECTED_PROPERTY_VALUE, key);
+              read.get(SCHEMA_SCALAR_TYPES, key);
+              read.get(POSSIBLE_STRING_IDENTIFIERS, key);
+            }
+          },
+        },
+      ],
+      check: [],
+      scripts: () => ({ uris: [], document: () => undefined, tree: () => undefined, annotations: () => undefined }),
+      context: () => program.context,
+      inputs: () => ({ context: program.context, sparkle: program.sparkle }),
+    });
+    const evaluations = [...compiler.validationRunner.evaluations, ...direct.evaluations];
+    const evaluated = new Set(evaluations.map(nameOf));
+    expect([...STATEMENT_VALIDATORS, ...DERIVED_TABLES].map((entry) => entry.name).filter((name) => !evaluated.has(name))).toEqual([]);
+    expect(mismatches(evaluations)).toEqual([]);
+  });
+
+  test("a validator with a second path to the project fails its replay", () => {
+    const [script, statementType, nameType] = ["Script", "Statement", "Name"].map((name, id) => NodeType.define({ id, name, top: id === 0 })) as [
+      NodeType,
+      NodeType,
+      NodeType,
+    ];
+    const text = "show bg";
+    const mark = SparkdownAnnotation.mark({ name: "bg" });
+    const tree = new Tree(script, [new Tree(statementType, [new Tree(nameType, [], [], 2)], [5], text.length)], [0], text.length);
+    const outside = { declared: false };
+    const sneaky: StatementValidator<AnnotationItem<{ name: string }>> = {
+      name: "sneaky",
+      items: { annotations: "references" },
+      check: (item, read) =>
+        read.has("image", item.value.name) || outside.declared
+          ? []
+          : [{ kind: "diagnostic", from: item.from, to: item.to, code: "missing", severity: DiagnosticSeverity.Warning, message: "missing" }],
+    };
+    const runner = new ProjectValidationRunner({ strict: true });
+    runner.run({
+      program: { uri: "file:///s.sd", scripts: { "file:///s.sd": 1 }, files: {} } as SparkProgram,
+      commit: true,
+      fill: [],
+      check: [sneaky],
+      scripts: () => ({
+        uris: ["file:///s.sd"],
+        document: () => ({
+          read: (from, to) => text.slice(from, to),
+          range: (from, to) => ({ start: { line: 0, character: from }, end: { line: 0, character: to } }),
+        }),
+        tree: () => tree,
+        annotations: () => RangeSet.of([mark.range(5, 7)]) as never,
+      }),
+      context: () => ({}),
+      inputs: () => ({}),
+    });
+    expect(mismatches(runner.evaluations)).toEqual([]);
+    outside.declared = true;
+    expect(mismatches(runner.evaluations)).toEqual([`sneaky replayed to {"outcomes":[],"facts":[]}, not {"outcomes":[{"kind":"diagnostic","from":5,"to":7,"code":"missing","severity":2,"message":"missing"}],"facts":[]}`]);
+  });
+});

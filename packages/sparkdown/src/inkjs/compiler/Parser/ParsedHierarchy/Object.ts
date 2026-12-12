@@ -1,6 +1,7 @@
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import { noteResolved } from "../../../../program/StatementWatch";
 import { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import type { DiagnosticDetail } from "../../../../runtime/Error";
 import { asOrNull } from "../../../../runtime/TypeAssertion";
 import { currentCompileEpoch } from "./CompileEpoch";
 import type { FindQueryFunc } from "./FindQueryFunc";
@@ -365,6 +366,7 @@ export abstract class ParsedObject {
     // chain — so it can't be used to attribute the diagnostic to a flow. The
     // raiser always can. See `Story.Error`'s generation-phase attribution.
     raiser: ParsedObject = this,
+    detail?: DiagnosticDetail,
   ): void {
     if (source === null) {
       source = this;
@@ -389,13 +391,14 @@ export abstract class ParsedObject {
           isWarning,
           (source as ParsedObject | Identifier).debugMetadata ?? null,
           false,
+          detail,
         );
       }
       return;
     }
 
     if (this.parent) {
-      this.parent.Error(message, source, isWarning, raiser);
+      this.parent.Error(message, source, isWarning, raiser, detail);
     } else {
       throw new Error(`No parent object to send error to: ${message}`);
     }

@@ -6,11 +6,10 @@ import type { Diagnostic as ValidationMark } from "../classes/annotators/Validat
 import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
 import { COVERS_LUAU_SYNTAX, FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
-import { isPlacementMessage } from "./declarationPlacement";
+import { PLACEMENT_CODES, START_SCENE_CODES, VALIDATION_CODE } from "../types/DiagnosticCode";
 import { diagnosticMarkup } from "./diagnosticMarkup";
 import { LANGUAGE_NAME } from "./languageName";
 import { rangeContains } from "./rangeContains";
-import { isStartSceneMessage } from "./startScene";
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -35,8 +34,8 @@ const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.mes
 const lastTokenOf = (range: Range) => ({ line: range.end.line, character: Math.max(range.end.character - 1, 0) });
 
 function coversAsError(d: SparkDiagnostic): boolean {
-  const message = messageOf(d);
-  return d.severity === DiagnosticSeverity.Error && !isPlacementMessage(message) && !isStartSceneMessage(message);
+  const code = typeof d.code === "string" ? d.code : "";
+  return d.severity === DiagnosticSeverity.Error && !PLACEMENT_CODES.has(code) && !START_SCENE_CODES.has(code);
 }
 
 export function validationDiagnostics(
@@ -62,6 +61,7 @@ export function validationDiagnostics(
         diagnostics.push({
           range,
           severity,
+          code: mark.code ?? VALIDATION_CODE,
           message: diagnosticMarkup(mark.message),
           relatedInformation: [{ location: { uri, range }, message: "" }],
           source: LANGUAGE_NAME,

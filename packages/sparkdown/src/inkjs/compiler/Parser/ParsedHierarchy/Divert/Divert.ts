@@ -1,4 +1,5 @@
 import { DebugMetadata } from "../../../../../runtime/DebugMetadata";
+import type { DiagnosticDetail } from "../../../../../runtime/Error";
 import { asOrNull } from "../../../../../runtime/TypeAssertion";
 import { Argument } from "../Argument";
 import { Expression } from "../Expression/Expression";
@@ -1000,6 +1001,8 @@ export class Divert extends ParsedObject {
       | DebugMetadata
       | null = null,
     isWarning: boolean = false,
+    _raiser?: ParsedObject,
+    detail?: DiagnosticDetail,
   ): void {
     // Could be getting an error from a nested Divert
     if (source !== this && source) {
@@ -1008,14 +1011,14 @@ export class Divert extends ParsedObject {
       // target like that" Luau-superset hint) gets re-routed as a
       // severity-1 error when the propagation path crosses a Divert
       // ancestor.
-      super.Error(message, source, isWarning);
+      super.Error(message, source, isWarning, this, detail);
       return;
     }
 
     if (this.isFunctionCall) {
-      super.Error(`Function call ${message}`, source, isWarning);
+      super.Error(`Function call ${message}`, source, isWarning, this, detail);
     } else {
-      super.Error(`Divert ${message}`, source, isWarning);
+      super.Error(`Divert ${message}`, source, isWarning, this, detail);
     }
   }
 

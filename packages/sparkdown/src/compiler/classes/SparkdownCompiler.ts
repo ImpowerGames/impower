@@ -18,7 +18,21 @@ import {
   recordContextReads,
   type ContextReads,
 } from "../utils/contextReads";
-import { KEYFRAMES_MIXED_PROBLEM } from "../lower/lowerers/lowerStructBodyTyped";
+import {
+  DECLARATION_PLACEMENT_CODE,
+  KEYFRAMES_MIXED_CODE,
+  LOWERING_CODE,
+  PLACEMENT_CODES,
+  START_SCENE_CODES,
+  TOP_LEVEL_STATEMENT_CODE,
+  UNRESOLVED_NAME_CODES,
+  unresolvedNameOf,
+} from "../types/DiagnosticCode";
+import type { OpaquePass } from "../validators/OpaquePass";
+import type { ProjectInputs } from "../validators/contracts";
+import { STATEMENT_VALIDATORS } from "../validators/registry";
+import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
+import { ProjectValidationRunner, type CheckStep, type PlacedOutcome, type ValidationScripts } from "./ProjectValidationRunner";
 import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
 import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
 import { resolvePictureLook } from "../../morph/look";
@@ -280,7 +294,14 @@ import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
 import type { DefineSite, SparkProgram } from "../types/SparkProgram";
 import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
-import { collectLayerNames } from "../utils/collectLayerNames";
+import {
+  legacyCharacterAliasOwners,
+  legacyCollectLayerNames,
+  legacyGetExpectedSelectorTypes,
+  legacyGetPossibleStringIdentifiers,
+  legacyPicturedCharacters,
+  legacyResolveSelector,
+} from "../utils/legacyReferenceHelpers";
 import { layoutStreams } from "../utils/layoutStreams";
 import { propSpan } from "../utils/propSpan";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings } from "../utils/entryTemplates";
@@ -290,8 +311,6 @@ import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
 import { DefineScopeRecord, type DefineScopeStats } from "../utils/DefineScopeRecord";
 import { formatList } from "../utils/formatList";
-import { getExpectedSelectorTypes } from "../utils/getExpectedSelectorTypes";
-import { getPossibleStringIdentifiers } from "../utils/getPossibleStringIdentifiers";
 import { profile } from "../utils/profile";
 import { readProperty } from "../utils/readProperty";
 import {
@@ -327,10 +346,8 @@ import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
 import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
-import { resolveSelector } from "../utils/resolveSelector";
 import {
   CHARACTER_ALIAS_ID,
-  characterAliasOwners,
 } from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
 import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } from "../utils/definitionDeclarationAt";
@@ -344,7 +361,7 @@ import type { EditDefinitionParams } from "./messages/EditDefinitionMessage";
 import type { InspectDefinitionParams, InspectDefinitionResponse } from "./messages/InspectDefinitionMessage";
 import type { InspectSynthParams, InspectSynthResponse } from "../utils/synthInspection";
 import type { DefinitionInspection, TypedDefinitionResolver } from "../types/DefinitionInspection";
-import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
+import { PICTURE_OWNER_TYPES } from "../utils/picturedCharacters";
 import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
 import { setContextEntry } from "../utils/setContextEntry";
 import type { AddCompilerFileParams } from "./messages/AddCompilerFileMessage";
@@ -419,17 +436,15 @@ import {
   topLevelStatements,
 } from "../utils/declarationOnly";
 import { FAST_TIER_ORIGIN, type DiagnosticOrigin } from "../types/DiagnosticOrigin";
-import { fastTierDiagnostics, reconcileLuauSyntax, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
+import { fastTierDiagnostics, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
 import { diagnosticMarkup } from "../utils/diagnosticMarkup";
 import { LANGUAGE_NAME } from "../utils/languageName";
 import { rangeContains } from "../utils/rangeContains";
 import {
-  isStartSceneMessage,
   startSceneProblems,
   type StartSceneScript,
 } from "../utils/startScene";
 import {
-  isPlacementMessage,
   misplacedDeclarations,
   type AssignmentFixData,
 } from "../utils/declarationPlacement";
@@ -900,9 +915,18 @@ export class SparkdownCompiler {
   get referenceValidationStats() {
     return this._referenceValidationStats;
   }
-  protected _passWork = new PassWorkCounter();
+  protected _legacyReferences = false;
+  protected _runner = new ProjectValidationRunner();
+  protected _declaredParentTypes = new WeakMap<object, readonly string[]>();
+  protected _declaredParentType = new WeakMap<object, string>();
+  protected get _passWork(): PassWorkCounter {
+    return this._runner.work;
+  }
   get validationWorkStats(): PassWorkReading {
     return this._passWork.reading();
+  }
+  get validationRunner(): ProjectValidationRunner {
+    return this._runner;
   }
   protected _defineScope = new DefineScopeRecord();
   protected _defineScopeBlocks?: object[];
@@ -1861,6 +1885,7 @@ export class SparkdownCompiler {
       source: SourceMetadata | null,
       tags?: number[],
       data?: unknown,
+      code?: string,
     ) => {
       const severity =
         type === ErrorType.Error
@@ -1886,6 +1911,9 @@ export class SparkdownCompiler {
         tags,
       );
       if (docDiagnostic) {
+        if (code !== undefined) {
+          docDiagnostic.code = code;
+        }
         if (data !== undefined) {
           docDiagnostic.data = data;
         }
@@ -2104,7 +2132,7 @@ export class SparkdownCompiler {
           memoCandidates: this._memoCandidates,
           carriedMemos: (blocks) => this.noteCarriedMemos(blocks),
         },
-        onDiagnostic,
+        (message, type, source, detail) => onDiagnostic(message, type, source, undefined, detail?.data, detail?.code),
       );
       profile("end", this._profilerId, "program/resolve", uri);
       const stale = this._programResolver.staleMemosLastResolve;
@@ -2216,43 +2244,78 @@ export class SparkdownCompiler {
       run();
       stampOrigin(program, origin);
     };
-    pass("files", () => this.populateFiles(program));
-    pass("shared-luau-names", () => this.warnSharedLuauNames(program));
-    pass("declaration-locations", () => this.populateDeclarationLocations(program));
-    if (!compileThrew) {
-      pass("scene-assets", () => this.populateSceneAssets(program));
-    }
-    pass("context", () => this.buildContext(state, program));
-    pass("engine-channels", () => this.populateEngineChannels(program));
-    pass("image-things", () => this.populateImageThings(program));
-    pass("style-images", () => this.populateStyleImages(program));
-    pass("morph-channel", () => this.populateMorphChannel(program));
-    if (!this._config.skipValidation) {
-      let fastTier = new Map<string, FastTierDiagnostics>();
-      pass(FAST_TIER_ORIGIN, () => {
-        fastTier = this.validateSyntax(program);
-      });
-      pass("references", () => this.validateReferences(program));
-      pass("define-kinds", () => this.validateDefineKinds(program));
-      pass("image-attributes", () => this.validateImageAttributes(program));
-      pass("morphs", () => this.validateMorphs(program));
-      const writeTargets = this.writeTargets(program);
-      pass("write-targets", () => this.validateWriteTargets(program, writeTargets));
-      pass("showing-names", () => this.validateShowingNames(program));
-      pass("style-image-values", () => this.validateStyleImages(program));
-      pass("at-rule-lists", () => this.validateAtRuleLists(program));
-      pass("cue-variants", () => this.validateCueVariants(program));
-      pass("clear-targets", () => this.validateClearTargets(program));
-      pass("stream-layouts", () => this.validateStreamLayouts(program));
-      pass("variant-layouts", () => this.validateVariantLayouts(program));
-      pass("speaker-names", () => this.validateSpeakerNames(program));
-      pass("entry-templates", () => this.validateEntryTemplates(program, writeTargets));
-      pass("lints", () => this.validateLints(program));
-      this.reconcileLuauSyntax(program, fastTier);
-      pass("types", () => this.validateTypes(program));
-      pass("stores", () => this.validateStores(program));
-      pass("synth-fields", () => this.validateSynthFields(program));
-    }
+    const opaque = (
+      origin: DiagnosticOrigin,
+      name: string,
+      run: () => void,
+      suppresses?: readonly string[],
+    ): OpaquePass => ({
+      name,
+      ...(suppresses ? { suppresses } : {}),
+      run: () => {
+        const before = this._passWork.peek(name);
+        const evaluated = before?.evaluated ?? 0;
+        const reused = before?.reused ?? 0;
+        run();
+        stampOrigin(program, origin);
+        const after = this._passWork.peek(name);
+        return { evaluated: (after?.evaluated ?? 0) - evaluated, reused: (after?.reused ?? 0) - reused };
+      },
+    });
+    const fill: OpaquePass[] = [
+      opaque("files", "populateFiles", () => this.populateFiles(program)),
+      opaque("shared-luau-names", "warnSharedLuauNames", () => this.warnSharedLuauNames(program)),
+      opaque("declaration-locations", "populateDeclarationLocations", () => this.populateDeclarationLocations(program)),
+      ...(compileThrew ? [] : [opaque("scene-assets", "populateSceneAssets", () => this.populateSceneAssets(program))]),
+      opaque("context", "buildContext", () => this.buildContext(state, program)),
+      opaque("engine-channels", "populateEngineChannels", () => this.populateEngineChannels(program)),
+      opaque("image-things", "populateImageThings", () => this.populateImageThings(program)),
+      opaque("style-images", "populateStyleImages", () => this.populateStyleImages(program)),
+      opaque("morph-channel", "populateMorphChannel", () => this.populateMorphChannel(program)),
+    ];
+    let fastTier = new Map<string, FastTierDiagnostics>();
+    let writeTargets: WrittenTarget[] = [];
+    const check: CheckStep[] = this._config.skipValidation
+      ? []
+      : [
+          opaque(FAST_TIER_ORIGIN, "validateSyntax", () => {
+            fastTier = this.validateSyntax(program);
+          }),
+          ...(this._legacyReferences
+            ? [opaque("references", "validateReferences", () => this.validateReferencesLegacy(program))]
+            : STATEMENT_VALIDATORS),
+          opaque("define-kinds", "validateDefineKinds", () => this.validateDefineKinds(program)),
+          opaque("image-attributes", "validateImageAttributes", () => this.validateImageAttributes(program)),
+          opaque("morphs", "validateMorphs", () => this.validateMorphs(program), [KEYFRAMES_MIXED_CODE]),
+          opaque("write-targets", "validateWriteTargets", () => {
+            writeTargets = this.writeTargets(program);
+            this.validateWriteTargets(program, writeTargets);
+          }),
+          opaque("showing-names", "validateShowingNames", () => this.validateShowingNames(program)),
+          opaque("style-image-values", "validateStyleImages", () => this.validateStyleImages(program)),
+          opaque("at-rule-lists", "validateAtRuleLists", () => this.validateAtRuleLists(program)),
+          opaque("cue-variants", "validateCueVariants", () => this.validateCueVariants(program)),
+          opaque("clear-targets", "validateClearTargets", () => this.validateClearTargets(program)),
+          opaque("stream-layouts", "validateStreamLayouts", () => this.validateStreamLayouts(program)),
+          opaque("variant-layouts", "validateVariantLayouts", () => this.validateVariantLayouts(program)),
+          opaque("speaker-names", "validateSpeakerNames", () => this.validateSpeakerNames(program)),
+          opaque("entry-templates", "validateEntryTemplates", () => this.validateEntryTemplates(program, writeTargets)),
+          opaque("lints", "validateLints", () => this.validateLints(program)),
+          { name: "reconcile", reconcile: (placed) => this.reconcile(program, placed, fastTier) },
+          opaque("types", "validateTypes", () => this.validateTypes(program)),
+          opaque("stores", "validateStores", () => this.validateStores(program)),
+          opaque("synth-fields", "validateSynthFields", () => this.validateSynthFields(program)),
+        ];
+    this._runner.run({
+      program,
+      commit: !this._previewing,
+      fill,
+      check,
+      scripts: () => this.validationScripts(program),
+      context: () => program.context,
+      inputs: () => this.projectInputs(program),
+      profilerId: this._profilerId,
+    });
     this._morphSources = undefined;
     if (this._unsupported) {
       const unsupported = this._unsupported;
@@ -2433,6 +2496,7 @@ export class SparkdownCompiler {
       source: SourceMetadata | null,
       tags?: number[],
       data?: unknown,
+      code?: string,
     ) => void,
     declarationOnly = false,
   ) {
@@ -2839,6 +2903,7 @@ export class SparkdownCompiler {
           misplaced.assignment !== undefined
             ? ({ assignment: misplaced.assignment } satisfies AssignmentFixData)
             : undefined,
+          DECLARATION_PLACEMENT_CODE,
         );
       }
     }
@@ -2879,6 +2944,8 @@ export class SparkdownCompiler {
             diagnostic.severity,
             offsetSource,
             diagnostic.tags,
+            undefined,
+            diagnostic.code ?? LOWERING_CODE,
           );
         }
       }
@@ -3002,6 +3069,9 @@ export class SparkdownCompiler {
             TOP_LEVEL_STATEMENT_MESSAGE,
             ErrorType.Error,
             firstLineSource(rec.from),
+            undefined,
+            undefined,
+            TOP_LEVEL_STATEMENT_CODE,
           );
         }
         forwardDiagnostics(diagnostics, lineNumberOffset);
@@ -3663,6 +3733,9 @@ export class SparkdownCompiler {
       message: string,
       type: ErrorType,
       source: SourceMetadata | null,
+      tags?: number[],
+      data?: unknown,
+      code?: string,
     ) => void,
   ) {
     const read: StartSceneScript[] = [];
@@ -3693,7 +3766,7 @@ export class SparkdownCompiler {
         endLineNumber: start.line + 1,
         startCharacterNumber: start.character + 1,
         endCharacterNumber: start.character + line.trim().length + 1,
-      });
+      }, undefined, undefined, problem.code);
     }
   }
 
@@ -5466,16 +5539,88 @@ export class SparkdownCompiler {
     return fastTier;
   }
 
-  reconcileLuauSyntax(program: SparkProgram, fastTier: ReadonlyMap<string, FastTierDiagnostics>) {
-    for (const [scriptUri, fast] of fastTier) {
-      const diagnostics = program.diagnostics?.[scriptUri];
-      const doc = this.documents.get(scriptUri);
-      if (!diagnostics || !doc) continue;
-      const { withheld, superseded, restored } = reconcileLuauSyntax(fast, diagnostics, doc);
-      if (withheld.size > 0 || superseded.size > 0 || restored.length > 0) {
-        program.diagnostics![scriptUri] = [...diagnostics.filter((d) => !withheld.has(d) && !superseded.has(d)), ...restored];
-      }
+  protected reconcile(
+    program: SparkProgram,
+    placed: readonly PlacedOutcome[],
+    fastTier: ReadonlyMap<string, FastTierDiagnostics>,
+  ) {
+    const { diagnostics, colors } = reconcileDiagnostics(program.diagnostics ?? {}, placed, {
+      fastTier,
+      document: (uri) => this.documents.get(uri),
+    });
+    if (program.diagnostics || Object.keys(diagnostics).length > 0) {
+      program.diagnostics = diagnostics;
     }
+    for (const [uri, ranges] of Object.entries(colors)) {
+      program.colorAnnotations ??= {};
+      program.colorAnnotations[uri] = [...(program.colorAnnotations[uri] ?? []), ...ranges];
+    }
+  }
+
+  protected validationScripts(program: SparkProgram): ValidationScripts {
+    return {
+      uris: Object.keys(program.scripts),
+      document: (uri) => this.documents.get(uri),
+      tree: (uri) => (this.documents.get(uri) ? this.documents.tree(uri) : undefined),
+      annotations: (uri, name) =>
+        (this.documents.annotations(uri) as unknown as Record<string, ReturnType<ValidationScripts["annotations"]>>)[name],
+    };
+  }
+
+  protected projectInputs(program: SparkProgram): ProjectInputs {
+    return {
+      functionLocations: program.functionLocations,
+      sceneLocations: program.sceneLocations,
+      knotLocations: program.knotLocations,
+      sparkle: program.sparkle,
+      context: program.context,
+      definitions: this._config.definitions,
+      declaredParentTypes: this.declaredParentTypes(program),
+    };
+  }
+
+  protected declaredParentTypes(program: SparkProgram): Set<string> {
+    const declaredParentTypes = new Set<string>();
+    const work = this._passWork.pass("declaredParentTypes", "marks");
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = this.documents.tree(scriptUri);
+      if (!doc || !tree) continue;
+      const set = this.documents.annotations(scriptUri).declarations;
+      let found = this._declaredParentTypes.get(set);
+      if (found) {
+        work.reused += set.size;
+      } else {
+        const types: string[] = [];
+        const declarations = set.iter();
+        while (declarations.value) {
+          const mark = declarations.value;
+          let type = this._declaredParentType.get(mark);
+          if (type !== undefined) {
+            work.reused += 1;
+          } else {
+            evaluatedIn(work, scriptUri);
+            type = "";
+            if (mark.type === "define") {
+              let header = tree.resolveInner(declarations.from, 1).parent;
+              while (header && header.name !== "LuauDefineNameAndInheritance") {
+                header = header.parent;
+              }
+              if (header) {
+                type = doc.read(declarations.from, declarations.to);
+              }
+            }
+            this._declaredParentType.set(mark, type);
+          }
+          if (type) types.push(type);
+          declarations.next();
+        }
+        found = types;
+        this._declaredParentTypes.set(set, found);
+      }
+      for (const type of found) declaredParentTypes.add(type);
+    }
+    return declaredParentTypes;
   }
 
   validateImageAttributes(program: SparkProgram) {
@@ -5935,7 +6080,7 @@ export class SparkdownCompiler {
       if (!list || !doc) continue;
       const range = doc.range(from, to);
       program.diagnostics![scriptUri] = list.filter(
-        (d) => !((typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range)),
+        (d) => !(d.code === KEYFRAMES_MIXED_CODE && rangesEqual(d.range, range)),
       );
     }
     for (const [scriptUri, issues] of issuesByUri) {
@@ -6536,8 +6681,7 @@ export class SparkdownCompiler {
       const existing = diagnostics.filter(
         (d) =>
           d.severity === DiagnosticSeverity.Error &&
-          !isPlacementMessage(wordsOf(d)) &&
-          !isStartSceneMessage(wordsOf(d)),
+          !(typeof d.code === "string" && (PLACEMENT_CODES.has(d.code) || START_SCENE_CODES.has(d.code))),
       );
       const offsetOf = (position: Range["start"]) => doc.offsetAt(position);
       for (const { declaration, found, reported } of declarations) {
@@ -6654,8 +6798,7 @@ export class SparkdownCompiler {
       }
       const unresolved: { name: string; range: Range }[] = [];
       for (const d of program.diagnostics?.[scriptUri] ?? []) {
-        const message = typeof d.message === "string" ? d.message : d.message.value;
-        const path = /Cannot find (?:variable|item or path) named `([^`]+)`/.exec(message)?.[1];
+        const path = typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code) ? unresolvedNameOf(d.data) : undefined;
         if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range });
       }
       for (const d of this._typechecker.checkDocument(scriptUri, doc.read(0, doc.length), tree, mode)) {
@@ -6687,7 +6830,7 @@ export class SparkdownCompiler {
     return this._typechecker.stats;
   }
 
-  validateReferences(program: SparkProgram) {
+  validateReferencesLegacy(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateReferences", uri);
     const declaredParentTypes = new Set<string>();
@@ -6745,7 +6888,7 @@ export class SparkdownCompiler {
         return false;
       }
       if (!layerNames) {
-        layerNames = collectLayerNames(program);
+        layerNames = legacyCollectLayerNames(program);
         layerWork.evaluated += layerNames.size;
       }
       return Boolean(name) && layerNames.has(name!);
@@ -6757,7 +6900,7 @@ export class SparkdownCompiler {
         readType(reads, type);
       }
       if (!pictured) {
-        pictured = picturedCharacters(program.context);
+        pictured = legacyPicturedCharacters(program.context);
         for (const type of PICTURE_OWNER_TYPES) {
           picturedWork.evaluated += Object.keys(program.context?.[type] ?? {}).length;
         }
@@ -6770,7 +6913,7 @@ export class SparkdownCompiler {
       const key = declarationCacheKey(declaration);
       let cached = stringIdentifiersByDeclaration.get(key);
       if (!cached) {
-        cached = getPossibleStringIdentifiers(
+        cached = legacyGetPossibleStringIdentifiers(
           program,
           declaration,
           this._config,
@@ -6799,7 +6942,7 @@ export class SparkdownCompiler {
       if (resolvedSelectors.has(key)) {
         return resolvedSelectors.get(key);
       }
-      const [resolved] = resolveSelector<any>(
+      const [resolved] = legacyResolveSelector<any>(
         program,
         selector,
         expectedSelectorTypes,
@@ -6813,7 +6956,7 @@ export class SparkdownCompiler {
       const key = declarationCacheKey(declaration);
       let cached = selectorTypesByDeclaration.get(key);
       if (!cached) {
-        cached = getExpectedSelectorTypes(
+        cached = legacyGetExpectedSelectorTypes(
           program,
           declaration,
           this._config,
@@ -7028,7 +7171,7 @@ export class SparkdownCompiler {
         }
         const aliasMatches = (found ? [] : reference.selectors)
           .filter((s) => s.property === "aliases" && s.value)
-          .map((s) => characterAliasOwners(program.context, s.value!));
+          .map((s) => legacyCharacterAliasOwners(program.context, s.value!));
         const aliasOwners =
           aliasMatches.find((owners) => owners.length === 1) ??
           aliasMatches.find((owners) => owners.length > 1) ??

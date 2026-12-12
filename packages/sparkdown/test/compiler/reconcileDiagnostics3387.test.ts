@@ -1,0 +1,185 @@
+import { describe, expect, test } from "vitest";
+import type { PlacedOutcome } from "../../src/compiler/classes/ProjectValidationRunner";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import type { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
+import {
+  DECLARATION_PLACEMENT_CODE,
+  NO_START_SCENE_CODE,
+  TOP_LEVEL_STATEMENT_CODE,
+  UNRESOLVED_VARIABLE_CODE,
+} from "../../src/compiler/types/DiagnosticCode";
+import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
+import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
+import type { FastTierDiagnostics } from "../../src/compiler/utils/fastTierDiagnostics";
+import { reconcileDiagnostics } from "../../src/compiler/utils/reconcileDiagnostics";
+import type { Outcome } from "../../src/compiler/validators/contracts";
+
+const URI = "file:///main.sd";
+
+const range = (from: number, to: number, line = 0): Range => ({ start: { line, character: from }, end: { line, character: to } });
+
+const existing = (code: string, at: Range, origin: SparkDiagnostic["origin"] = "resolve", severity = DiagnosticSeverity.Warning): SparkDiagnostic => ({
+  range: at,
+  code,
+  severity,
+  message: `${code} at ${at.start.character}`,
+  source: "sparkdown",
+  origin,
+});
+
+type Unplaced = Outcome extends infer O ? (O extends Outcome ? Omit<O, "from" | "to"> : never) : never;
+
+const placed = (at: Range, outcome: Unplaced): PlacedOutcome => ({
+  uri: URI,
+  range: at,
+  validator: "references",
+  outcome: { from: 0, to: 0, ...outcome } as Outcome,
+});
+
+const raised = (code: string, extra: Partial<Extract<Outcome, { kind: "diagnostic" }>> = {}) =>
+  ({ kind: "diagnostic", code, severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: code }, ...extra }) as const;
+
+const codes = (list: readonly SparkDiagnostic[] | undefined) => (list ?? []).map((d) => `${d.code}@${d.range.start.character} ${d.origin}`);
+
+describe("the reconciliation step (#3387)", () => {
+  test("a suppress outcome drops the project and lowering diagnostics with its code on a meeting range, and adds nothing", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      {
+        [URI]: [
+          existing(UNRESOLVED_VARIABLE_CODE, range(4, 9)),
+          existing(UNRESOLVED_VARIABLE_CODE, range(20, 25)),
+          existing("lowering", range(4, 9), "parse"),
+          existing(UNRESOLVED_VARIABLE_CODE, range(4, 9), FAST_TIER_ORIGIN),
+        ],
+      },
+      [placed(range(4, 9), { kind: "suppress", code: UNRESOLVED_VARIABLE_CODE })],
+    );
+    expect(codes(diagnostics[URI])).toEqual([
+      "unresolved-variable@20 resolve",
+      "lowering@4 parse",
+      "unresolved-variable@4 fast-tier",
+    ]);
+  });
+
+  test("supersedes replaces matching project and lowering diagnostics, and never one of the fast tier", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      {
+        [URI]: [
+          existing("top-level-statement", range(0, 10), "parse"),
+          existing("top-level-statement", range(0, 10), FAST_TIER_ORIGIN),
+          existing("top-level-statement", range(30, 40), "parse"),
+        ],
+      },
+      [placed(range(2, 6), raised("misplaced", { supersedes: ["top-level-statement"] }))],
+    );
+    expect(codes(diagnostics[URI])).toEqual([
+      "top-level-statement@0 fast-tier",
+      "top-level-statement@30 parse",
+      "misplaced@2 references",
+    ]);
+  });
+
+  test("suppressedBy drops the outcome itself when an earlier diagnostic with a listed code covers its span", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      { [URI]: [existing("SyntaxError", range(0, 12), "parse", DiagnosticSeverity.Error)] },
+      [
+        placed(range(3, 5), raised("store-syntax", { suppressedBy: ["SyntaxError"] })),
+        placed(range(14, 16), raised("store-syntax", { suppressedBy: ["SyntaxError"] })),
+        placed(range(3, 5), raised("unrelated", { suppressedBy: ["lowering"] })),
+      ],
+    );
+    expect(codes(diagnostics[URI])).toEqual(["SyntaxError@0 parse", "store-syntax@14 references", "unrelated@3 references"]);
+  });
+
+  test("colour outcomes become colour ranges and leave the diagnostics alone", () => {
+    const { diagnostics, colors } = reconcileDiagnostics({}, [placed(range(1, 4), { kind: "color" })]);
+    expect(diagnostics).toEqual({});
+    expect(colors).toEqual({ [URI]: [range(1, 4)] });
+  });
+
+  const luauError = (at: Range): FastTierDiagnostics => {
+    const diagnostic: SparkDiagnostic = {
+      range: at,
+      code: "SyntaxError",
+      severity: DiagnosticSeverity.Error,
+      message: "Expected identifier",
+      source: "sparkdown",
+      origin: FAST_TIER_ORIGIN,
+    };
+    return { diagnostics: [diagnostic], luauSyntax: [{ diagnostic, replacing: false, ofString: false, held: false }] };
+  };
+
+  const document = { offsetAt: () => 0, read: () => "" } as unknown as SparkdownDocument;
+
+  const afterLuau = (covering: SparkDiagnostic) => {
+    const fast = luauError(range(10, 14, 3));
+    const { diagnostics } = reconcileDiagnostics({ [URI]: [...fast.diagnostics, covering] }, [], {
+      fastTier: new Map([[URI, fast]]),
+      document: () => document,
+    });
+    return diagnostics[URI]!.map((d) => `${d.code}`);
+  };
+
+  test("a fast-tier Luau syntax error is withheld when an error of the project tier covers its last token, and reported when none does", () => {
+    expect(afterLuau(existing("unresolved-name", range(12, 20, 3), "references", DiagnosticSeverity.Error))).toEqual(["unresolved-name"]);
+    expect(afterLuau(existing("unresolved-name", range(15, 20, 3), "references", DiagnosticSeverity.Error))).toEqual([
+      "SyntaxError",
+      "unresolved-name",
+    ]);
+    expect(afterLuau(existing("unresolved-name", range(12, 20, 3), "references", DiagnosticSeverity.Warning))).toEqual([
+      "SyntaxError",
+      "unresolved-name",
+    ]);
+  });
+
+  test("tells start-scene and placement errors from the rest by their code, not their words", () => {
+    for (const code of [TOP_LEVEL_STATEMENT_CODE, DECLARATION_PLACEMENT_CODE, NO_START_SCENE_CODE]) {
+      expect(afterLuau(existing(code, range(0, 20, 3), "parse", DiagnosticSeverity.Error))).toEqual(["SyntaxError", code]);
+    }
+    const placementWords: SparkDiagnostic = {
+      ...existing("lowering", range(0, 20, 3), "parse", DiagnosticSeverity.Error),
+      message: "store declaration must be at the top level; assign it here with & name = value instead",
+    };
+    expect(afterLuau(placementWords)).toEqual(["lowering"]);
+  });
+});
+
+describe("structured codes on the compile's diagnostics (#3387)", () => {
+  const compiled = (text: string) => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] as never });
+    const { warn, error, log } = console;
+    console.warn = console.error = console.log = () => {};
+    try {
+      return compiler.compile({ textDocument: { uri: URI } }).program;
+    } finally {
+      console.warn = warn;
+      console.error = error;
+      console.log = log;
+    }
+  };
+
+  test("an unresolved name, a placement error and a lowering error each carry a code, and a declared look's bare name is withdrawn with no diagnostic in its place", () => {
+    const program = compiled(
+      [
+        "scene start",
+        "  & print(nowhere)",
+        "  store inner = 1",
+        "end",
+        "",
+        "define base as image with",
+        "end",
+        "",
+        "define warm as filtered_image with",
+        "  image = base",
+        "end",
+      ].join("\n"),
+    );
+    const list = program.diagnostics?.[URI] ?? [];
+    const byLine = (line: number) => list.filter((d) => d.range.start.line === line).map((d) => d.code);
+    expect(byLine(1)).toContain(UNRESOLVED_VARIABLE_CODE);
+    expect(list.find((d) => d.code === UNRESOLVED_VARIABLE_CODE)?.data).toEqual({ unresolved: "nowhere" });
+    expect(byLine(2)).toContain(DECLARATION_PLACEMENT_CODE);
+    expect(byLine(9)).toEqual([]);
+  });
+});

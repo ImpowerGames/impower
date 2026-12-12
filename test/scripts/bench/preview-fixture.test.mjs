@@ -574,7 +574,10 @@ if (!esbuildInstalled) {
       for (const row of ["user", "system", "total"]) assert.ok(report.cpu[row] && report.cpu[row].min >= 0, `no ${row} CPU row`);
       assert.ok(report.cpuMean.total > 0, `CPU ${report.cpuMean.total} ms per edit`);
       assert.ok(report.wall.compile.median > 0);
-      for (const phase of ["incrementalParse", "buildContext", "validateReferences"]) assert.ok(report.phases[phase], `no ${phase} among ${Object.keys(report.phases).join(", ")}`);
+      for (const phase of ["incrementalParse", "buildContext", "references"]) assert.ok(report.phases[phase], `no ${phase} among ${Object.keys(report.phases).join(", ")}`);
+      assert.match(run.stdout, /comparing recorded reads \(ms\)/);
+      assert.ok(report.compare.median >= 0 && report.comparedReads.median > 0, `compared ${JSON.stringify(report.comparedReads)} reads`);
+      assert.ok(report.perSample.every((s) => s.work && typeof s.work === "object"), "no work counts per sample");
       const main = spawnSync(process.execPath, [path.join(HERE, "language-server-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0"], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(main.status, 0, main.stdout + main.stderr);
       assert.match(main.stdout, new RegExp(`language server compile: main\\.sd line ${target.line} "${target.lineText.replace(/[[\]]/g, "\\$&")}", replacing hero_concerned`));

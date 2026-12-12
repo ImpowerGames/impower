@@ -54,6 +54,10 @@ export class PassWorkCounter {
     return entry;
   }
 
+  peek(name: string): Readonly<PassWork> | undefined {
+    return this._entries.get(name);
+  }
+
   walked(name: string, uri: string, tree: Tree | undefined): void {
     const entry = this.pass(name, "top-level nodes");
     if (tree) evaluatedIn(entry, uri, topLevelNodeCount(tree));
