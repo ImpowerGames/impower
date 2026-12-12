@@ -586,7 +586,42 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return morphDiagnosticUri(consumer, diagnostic);
   }
 
+  protected _programMorphRefs?: WeakMap<SparkProgram, MorphConsumer[]>;
+
+  protected programMorphRefs(program: SparkProgram): MorphConsumer[] {
+    const cache = (this._programMorphRefs ??= new WeakMap());
+    let refs = cache.get(program);
+    if (!refs) {
+      refs = this.morphRefs(program);
+      cache.set(program, refs);
+    }
+    return refs;
+  }
+
+  protected _morphDiagnosticsGeneration?: number;
+
+  protected _programMorphEditorDiagnostics?: WeakMap<
+    SparkProgram,
+    { generation: number; byUri: Map<string, MorphEditorDiagnostic[]> }
+  >;
+
+  protected programMorphEditorDiagnostics(program: SparkProgram): Map<string, MorphEditorDiagnostic[]> {
+    const cache = (this._programMorphEditorDiagnostics ??= new WeakMap());
+    const cached = cache.get(program);
+    const generation = this._morphDiagnosticsGeneration ?? 0;
+    if (cached?.generation === generation) return cached.byUri;
+    const byUri = morphEditorDiagnostics(
+      this.programMorphRefs(program).map((consumer) => ({
+        ...consumer,
+        diagnostics: this.morphDiagnostics.get(consumer.ref.key) ?? [],
+      })),
+    );
+    cache.set(program, { generation, byUri });
+    return byUri;
+  }
+
   protected recordMorphDiagnostics(key: string, diagnostics: MorphBakeDiagnostic[]) {
+    this._morphDiagnosticsGeneration = (this._morphDiagnosticsGeneration ?? 0) + 1;
     this.morphDiagnostics.delete(key);
     this.morphDiagnostics.set(key, diagnostics);
     const limit = SparkdownLanguageServerWorkspace.MORPH_DIAGNOSTIC_KEYS;
@@ -596,12 +631,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected morphDiagnosticsFor(program: SparkProgram, uri: string): ReturnType<SparkdownWorkspace["getDiagnostics"]> {
-    const consumers = this.morphRefs(program).map((consumer) => ({ ...consumer, diagnostics: this.morphDiagnostics.get(consumer.ref.key) ?? [] }));
-    return morphEditorDiagnostics(consumers).get(uri) ?? [];
+    return this.programMorphEditorDiagnostics(program).get(uri) ?? [];
   }
 
   protected bakeProgramMorphs(program: SparkProgram, owner: string | undefined) {
-    const consumers = this.morphRefs(program);
+    const consumers = this.programMorphRefs(program);
     const pending = new Map<string, { variant: string; ref: MorphRef }>();
     for (const { variant, ref } of consumers) {
       if (!this.morphDiagnostics.has(ref.key) && !pending.has(ref.key)) pending.set(ref.key, { variant, ref });
@@ -1219,7 +1253,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this._entryPrograms.set(owner, params.program);
     }
     this.programFileChanges.set(params.program, this._fileChanges);
-    const morphUris = this.morphRefs(params.program)
+    const morphUris = this.programMorphRefs(params.program)
       .filter(({ ref, uri }) => uri && this.morphDiagnostics.get(ref.key)?.length)
       .map(({ uri }) => uri!);
     const noteUris = Object.keys(params.program.scripts ?? {}).filter(
