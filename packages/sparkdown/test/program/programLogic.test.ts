@@ -1009,7 +1009,7 @@ const SHOWS: Record<keyof typeof SCRIPTS, string[]> = {
   "a while body's local across a break from a nested block": ["After outer."],
   "nested while loops that each shadow a name": ["Seen b1b2a1b1b2a2 and outer."],
   "a loop that continues from inside a nested if": ["Odd 1.", "Odd 3.", "Repeat 1.", "Repeat 3."],
-  "interpolation of every value type": ["Values 5 2.5 3 s true false nil 1 Infinity -0.5 3 1024 ab."],
+  "interpolation of every value type": ["Values 5 2.5 3 s true false nil 1 inf -0.5 3 1024 ab."],
   "operators and coercion": [
     "Math 9 5 14 3.5 1 3 -7 49.",
     "Compare false true false false true true true.",

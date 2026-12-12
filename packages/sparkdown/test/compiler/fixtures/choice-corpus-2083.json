@@ -1863,11 +1863,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "{1 = true} end"
+    "table: 0x00000001 end"
    ],
    "runs": [
     {
-     "out": "{1 = true} end\n",
+     "out": "table: 0x00000002 end\n",
      "errs": []
     }
    ],
@@ -5516,11 +5516,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "( -- {1 = [} ]"
+    "( -- table: 0x00000001 ]"
    ],
    "runs": [
     {
-     "out": "( -- {1 = [} ]\nBody.\n",
+     "out": "( -- table: 0x00000002 ]\nBody.\n",
      "errs": []
     }
    ],
@@ -10280,11 +10280,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "1: {1 = a} end"
+    "1: table: 0x00000001 end"
    ],
    "runs": [
     {
-     "out": "1: {1 = a} end\n",
+     "out": "1: table: 0x00000002 end\n",
      "errs": []
     }
    ],
@@ -10922,11 +10922,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "{1 = [} end"
+    "table: 0x00000001 end"
    ],
    "runs": [
     {
-     "out": "{1 = [} end\n",
+     "out": "table: 0x00000002 end\n",
      "errs": []
     }
    ],
@@ -11932,11 +11932,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "{1 = 1} end"
+    "table: 0x00000001 end"
    ],
    "runs": [
     {
-     "out": "{1 = 1} end\n",
+     "out": "table: 0x00000002 end\n",
      "errs": []
     }
    ],
@@ -12668,11 +12668,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "Go.. {1 = 1} end"
+    "Go.. table: 0x00000001 end"
    ],
    "runs": [
     {
-     "out": "Go.. {1 = 1} end\n",
+     "out": "Go.. table: 0x00000002 end\n",
      "errs": []
     }
    ],
@@ -16526,11 +16526,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "{1 = a} end"
+    "table: 0x00000001 end"
    ],
    "runs": [
     {
-     "out": "{1 = a} end\n",
+     "out": "table: 0x00000002 end\n",
      "errs": []
     }
    ],

@@ -30,7 +30,6 @@ import { MorphStillMessage, type MorphStillParams } from "./messages/MorphStillM
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import type { MorphRecipe, MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
-import { luauNumberToString } from "@impower/sparkdown/src/runtime/StdLib";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
@@ -6561,7 +6560,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (resolved == null) {
       return null;
     }
-    return typeof resolved === "number" ? luauNumberToString(resolved) : String(resolved);
+    return typeof resolved === "number" ? this.textOf(resolved) : String(resolved);
   }
 
   protected markHandler(el: Element): void {
@@ -7172,15 +7171,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (value === null) {
       return "nil";
     }
-    if (typeof value === "number") {
-      return luauNumberToString(value);
-    }
-    if (!isStoryRef(value)) {
+    if (typeof value !== "number" && !isStoryRef(value)) {
       return String(value);
     }
     let written: ReturnType<Game["vm"]["textTracked"]>;
     try {
-      written = this._game.vm.textTracked(value);
+      written = this._game.vm.textTracked(
+        typeof value === "number" ? { kind: "value", value } : value,
+      );
     } catch (e) {
       this.noteFailedBinding();
       this.reportRuntimeError("Error writing a value as text", e);

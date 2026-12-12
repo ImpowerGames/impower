@@ -1117,6 +1117,17 @@ export class StoryVm implements Vm {
 
   textTracked(value: Argument): TrackedText | Failed<TrackedTextFailure> {
     return this.operate(() => {
+      if (value.kind === "value" && (value.value === null || typeof value.value !== "object")) {
+        return {
+          ok: true,
+          text: luauToString(this._story, value.value),
+          diagnostics: [],
+          conditions: [],
+          reads: { globals: [], tables: [] },
+          draws: 0,
+          ambientReads: 0,
+        };
+      }
       if (!this._story.asyncContinueComplete) {
         return fail({ kind: "paused" });
       }

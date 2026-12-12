@@ -83,11 +83,12 @@ describe("textTracked writes a value as an interpolation writes it (I-3417)", ()
     expect(written.failure.reads.globals).toContain("suffix");
   });
 
-  test("declines once a run has left the scene, since the story then stands inside its line", () => {
+  test("declines a table once a run has left the scene, and still writes a scalar", () => {
     const { vm } = vmOf(STORY);
     const plain = refOf(vm, "plain");
     expect(vm.run({ within: "elsewhere" }).stop.kind).toBe("left");
     expect(vm.textTracked(plain)).toEqual({ ok: false, failure: { kind: "paused" } });
+    expect(vm.textTracked({ kind: "value", value: 1 / 0 })).toMatchObject({ ok: true, text: "inf" });
   });
 
   test("refuses a stale table id", () => {
