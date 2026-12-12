@@ -84,6 +84,11 @@ describe("an interpolated value is written as tostring writes it (I-3417)", () =
     expect(played(context, "mk()", "Got {v()}.").lines).toEqual(["Got META."]);
   });
 
+  test("a __tostring that returns a number writes the number in Luau's form", (context) => {
+    const value = "setmetatable({}, { __tostring = function() return 10 / 2 end })";
+    expect(played(context, value, "Got {v()} and {tostring(v())}.").lines).toEqual(["Got 5 and 5."]);
+  });
+
   test("a plain table is its identity, as tostring writes it, in a line and a tag's variable", (context) => {
     const { lines, tags } = played(context, "plain", "Want {tostring(plain)}", "Want {plain}", "Hello # Want {plain}");
     expect(lines[0]).toMatch(/^Want table: 0x[0-9a-f]{8}$/);

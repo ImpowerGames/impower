@@ -193,12 +193,12 @@ Sparkle automatically re-renders any interpolated value when your game state cha
 
 Doubled braces are the **function-call shorthand**: `{{fn}}` calls `fn` and shows its return value — the same as writing `{fn()}` — and `{{fn(args)}}` passes arguments. It works in every place `{ }` interpolation does, including regular story text.
 
-In layouts, story text, choices and tags, an interpolated value is written as Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a function as `function: name`, a table with a `__tostring` metamethod as the string the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. A `__tostring` that returns neither a string nor a number raises `'__tostring' must return a string`. A layout shows a table with `__tostring` again when anything the metamethod read changes, and shows nothing for a value whose expression raised.
-
 ```sparkdown
 text "Battle cry: {{shout}}"
 text "HP bar: {{render_hp(player.hp)}}"
 ```
+
+In layouts, story text, choices and tags, an interpolated value is written as Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a function as `function: name`, a table with a `__tostring` metamethod as the string the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. A `__tostring` that returns neither a string nor a number raises `'__tostring' must return a string`. A layout shows a table with `__tostring` again when anything the metamethod read changes, and shows nothing for a value whose expression raised.
 
 For `image`, the quoted content is the image source. You can also set it with the `#src` prop — handy when the source is dynamic: `image #src={item.icon}`.
 
