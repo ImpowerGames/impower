@@ -3,7 +3,9 @@ import type { Page } from "playwright";
 import { afterEach, describe, expect, test } from "vitest";
 import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
-const PHONE = (bubble: string) => `define MIA as character with
+const SCENE = `  MIA [receive]: three >`;
+
+const PHONE = (bubble: string, before = "", scene = SCENE) => `define MIA as character with
   name = "MIA"
 end
 
@@ -25,7 +27,7 @@ stream phone {
   pause = 0.2s
   clear = run
 }
-
+${before}
 style bubble {
   padding = 4px
   transition-property = opacity
@@ -39,7 +41,7 @@ scene start
   MIA [receive]: one
   MIA [receive]: two
   SAM [send]: reply >
-  MIA [receive]: three >
+${scene}
 end
 `;
 
@@ -49,6 +51,18 @@ interface Staged {
   added: string[];
   addedShown: string[];
   addedPseudoPaused: boolean;
+  addedVisible: string[];
+  addedTransitions: string[];
+  backgroundBefore: string;
+  backgroundDuring: string;
+}
+
+interface Revealed {
+  reveal?: { presence: string | null; transitions: string[] };
+  presence: string | null;
+  background: string;
+  marginTop: string;
+  transitions: string[];
 }
 
 interface Sample {
@@ -123,6 +137,91 @@ describe("in Chromium, a send in a `clear = run` stream (I-3382)", () => {
     expect(staged.leaving.every((presence) => presence === "hide")).toBe(true);
     expect(staged.lastIsLast).toBe(true);
     expect(staged.added).toEqual([]);
+    expect(await shownAfter(page)).toEqual(["reply", "three"]);
+  }, 180_000);
+
+  test("hides every part of a written bubble, including a child whose own style makes it visible", async () => {
+    page = await open(PHONE("  padding = 20px\n  > text { visibility = visible }"));
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.leaving.every((presence) => presence === "hide")).toBe(true);
+    expect(staged.added).toEqual(["reply", "three"]);
+    expect(staged.addedVisible).toEqual([]);
+    expect(await shownAfter(page)).toEqual(["reply", "three"]);
+  }, 180_000);
+
+  test("starts no transition on a written bubble that has no @initial while the leaving bubbles fade", async () => {
+    page = await open(
+      PHONE(
+        "  max-height = 200px\n  transition-property = opacity, max-height\n  transition-duration = 0.2s, 0.8s\n  @initial { opacity = 0 }",
+        "",
+        "  MIA [receive]: three\n  MIA [receive]: four >",
+      ),
+    );
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.leaving.every((presence) => presence === "hide")).toBe(true);
+    expect(staged.added).toContain("four");
+    expect(staged.addedTransitions).toEqual([]);
+    expect(staged.addedShown).toEqual([]);
+  }, 180_000);
+
+  test("gives a written bubble the @initial offset it gains once the leaving bubbles are gone, so it moves in", async () => {
+    page = await open(
+      PHONE(
+        "  transition-property = opacity, translate\n  transition-duration = 0.2s, 0.5s\n  @initial { opacity = 0 }\n  @first { @initial { translate = 0 40px } }",
+      ),
+    );
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.added).toEqual(["reply", "three"]);
+    const revealed = await call<Revealed>(page, "afterReveal", "reply", 0);
+    expect(revealed.reveal?.presence).toBe("show");
+    expect(revealed.reveal?.transitions).toContain("translate");
+  }, 180_000);
+
+  test("does not hold a written bubble's arrival on a base animation it starts once the leaving bubbles are gone", async () => {
+    page = await open(
+      PHONE(
+        "  @first { animation = shimmer }\n  @initial { opacity = 0 }",
+        "animation shimmer {\n  keyframes {\n    from { opacity = 0.5 }\n    to { opacity = 1 }\n  }\n  timing {\n    duration = 5\n  }\n}\n",
+      ),
+    );
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.added).toEqual(["reply", "three"]);
+    const revealed = await call<Revealed>(page, "afterReveal", "reply", 400);
+    expect(revealed.presence).toBeNull();
+  }, 180_000);
+
+  test("does not transition styles a written bubble gains only once the leaving bubbles are gone", async () => {
+    page = await open(
+      PHONE(
+        "  transition-property = opacity, background-color, margin-top\n  transition-duration = 0.2s, 1.5s, 1.5s\n  @first { background-color = rgb(255, 0, 0) }\n  + bubble { margin-top = 20px }\n  @initial { opacity = 0 }",
+      ),
+    );
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.added).toEqual(["reply", "three"]);
+    const revealed = await call<Revealed>(page, "afterReveal", "reply", 400);
+    expect(revealed.presence).toBeNull();
+    expect(revealed.background).toBe("rgb(255, 0, 0)");
+    expect(revealed.marginTop).toBe("0px");
+    expect(revealed.transitions).toEqual([]);
+  }, 180_000);
+
+  test("does not write the next page early when a style matching on written text would change the stream while it leaves", async () => {
+    page = await open(PHONE(""));
+    await call(page, "until", "reply");
+    await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.textContent = ".stream:has(.outgoing .text:not(:empty)) { background-color: rgb(255, 0, 0) }";
+      document.head.appendChild(style);
+    });
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.leaving.every((presence) => presence === "hide")).toBe(true);
+    expect(staged.added).toEqual([]);
+    expect(staged.backgroundDuring).toBe(staged.backgroundBefore);
     expect(await shownAfter(page)).toEqual(["reply", "three"]);
   }, 180_000);
 });
