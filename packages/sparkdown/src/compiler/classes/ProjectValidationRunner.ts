@@ -158,7 +158,7 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 
 const STRICT = typeof process !== "undefined" && !!process.env?.["VITEST"];
 
-export const deepFreeze = <T>(value: T): T => {
+const deepFreeze = <T>(value: T): T => {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.freeze(value);
     for (const child of Object.values(value)) {
@@ -277,6 +277,8 @@ class Session {
   compareMs = 0;
   comparedReads = 0;
   compareDepth = 0;
+  computeDepth = 0;
+  computeMs = 0;
   protected _inputs?: ProjectInputs;
 
   constructor(
@@ -350,6 +352,7 @@ class Session {
   stillValid(reads: readonly RecordedRead[]): boolean {
     const top = this.compareDepth === 0;
     const started = top ? now() : 0;
+    const excluded = this.computeMs;
     this.compareDepth += 1;
     try {
       for (const read of reads) {
@@ -359,7 +362,7 @@ class Session {
       return true;
     } finally {
       this.compareDepth -= 1;
-      if (top) this.compareMs += now() - started;
+      if (top) this.compareMs += now() - started - (this.computeMs - excluded);
     }
   }
 
@@ -416,9 +419,13 @@ class Session {
     this.computing.add(cycle);
     const recorded: RecordedRead[] = [];
     let value: Value;
+    const computeStarted = this.computeDepth === 0 ? now() : undefined;
+    this.computeDepth += 1;
     try {
       value = table.compute(key, this.recorder(recorded));
     } finally {
+      this.computeDepth -= 1;
+      if (computeStarted !== undefined) this.computeMs += now() - computeStarted;
       this.computing.delete(cycle);
     }
     work.evaluated += 1;
@@ -850,7 +857,7 @@ export class ProjectValidationRunner {
   }
 }
 
-export const sameStructure = (a: unknown, b: unknown): boolean => {
+const sameStructure = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;

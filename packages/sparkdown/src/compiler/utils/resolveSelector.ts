@@ -24,7 +24,7 @@ const searchNames = (
   return [undefined, ""];
 };
 
-export const selectContextPath = <T>(
+const selectContextPath = <T>(
   read: ProjectReadView,
   path: string,
   fuzzy?: boolean,

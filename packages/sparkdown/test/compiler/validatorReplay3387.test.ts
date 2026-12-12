@@ -84,8 +84,8 @@ const fixtureCompile = () => {
   });
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: files as never });
-  quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
-  return compiler;
+  const program = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
+  return { compiler, program };
 };
 
 const nameOf = (evaluation: Evaluation) => (evaluation.kind === "table" ? evaluation.table.name : evaluation.validator.name);
@@ -102,8 +102,7 @@ const mismatches = (evaluations: readonly Evaluation[]) =>
 
 describe("replaying every evaluation against only what it read (#3387)", () => {
   test("every registered validator and table is evaluated over the fixture, and each evaluation replays to the same result", () => {
-    const compiler = fixtureCompile();
-    const program = compiler.compile({ textDocument: { uri: MAIN } }).program;
+    const { compiler, program } = fixtureCompile();
     const direct = new ProjectValidationRunner({ strict: true });
     direct.run({
       program,

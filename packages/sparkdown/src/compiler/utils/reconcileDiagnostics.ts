@@ -1,3 +1,4 @@
+import type { PlacedOutcome } from "../classes/ProjectValidationRunner";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
@@ -5,13 +6,6 @@ import type { Position, Range, SparkDiagnostic } from "../types/SparkDiagnostic"
 import type { Outcome } from "../validators/contracts";
 import { reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
 import { LANGUAGE_NAME } from "./languageName";
-
-export interface ReconciledOutcome {
-  uri: string;
-  range: Range;
-  validator: string;
-  outcome: Outcome;
-}
 
 export interface LuauSyntaxTier {
   fastTier: ReadonlyMap<string, FastTierDiagnostics>;
@@ -25,13 +19,13 @@ export interface Reconciled {
 
 const before = (a: Position, b: Position) => a.line < b.line || (a.line === b.line && a.character <= b.character);
 
-export const rangesMeet = (a: Range, b: Range): boolean => before(a.start, b.end) && before(b.start, a.end);
+const rangesMeet = (a: Range, b: Range): boolean => before(a.start, b.end) && before(b.start, a.end);
 
-export const rangeCovers = (outer: Range, inner: Range): boolean =>
+const rangeCovers = (outer: Range, inner: Range): boolean =>
   before(outer.start, inner.start) && before(inner.end, outer.end);
 
 const diagnosticOf = (
-  { uri, range, validator, outcome }: ReconciledOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> },
+  { uri, range, validator, outcome }: PlacedOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> },
 ): SparkDiagnostic => ({
   range,
   severity: outcome.severity,
@@ -48,10 +42,10 @@ const diagnosticOf = (
 
 export function reconcileDiagnostics(
   existing: { readonly [uri: string]: readonly SparkDiagnostic[] },
-  outcomes: readonly ReconciledOutcome[],
+  outcomes: readonly PlacedOutcome[],
   luau?: LuauSyntaxTier,
 ): Reconciled {
-  const byUri = new Map<string, ReconciledOutcome[]>();
+  const byUri = new Map<string, PlacedOutcome[]>();
   for (const placed of outcomes) {
     let list = byUri.get(placed.uri);
     if (!list) {
@@ -68,11 +62,13 @@ export function reconcileDiagnostics(
   for (const [uri, placed] of byUri) {
     const suppress = placed.filter((p) => p.outcome.kind === "suppress");
     const raised = placed.filter(
-      (p): p is ReconciledOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> } => p.outcome.kind === "diagnostic",
+      (p): p is PlacedOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> } => p.outcome.kind === "diagnostic",
     );
-    const earlier = diagnostics[uri] ?? [];
+    const withdrawn = (code: unknown, range: Range) =>
+      typeof code === "string" && suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range));
+    const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
     const surviving: typeof raised = [];
-    for (const p of raised) {
+    for (const p of raised.filter((q) => !withdrawn(q.outcome.code, q.range))) {
       const yielding = p.outcome.suppressedBy;
       const covered = (code: unknown, range: Range) =>
         typeof code === "string" && !!yielding?.includes(code) && rangeCovers(range, p.range);
@@ -81,10 +77,8 @@ export function reconcileDiagnostics(
       }
       surviving.push(p);
     }
-    const removes = (code: unknown, range: Range, self?: ReconciledOutcome) =>
-      typeof code === "string" &&
-      (suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range)) ||
-        surviving.some((p) => p !== self && !!p.outcome.supersedes?.includes(code) && rangesMeet(range, p.range)));
+    const removes = (code: unknown, range: Range, self?: PlacedOutcome) =>
+      typeof code === "string" && surviving.some((p) => p !== self && !!p.outcome.supersedes?.includes(code) && rangesMeet(range, p.range));
     const kept = earlier.filter((d) => d.origin === FAST_TIER_ORIGIN || !removes(d.code, d.range));
     const accepted = surviving.filter((p) => !removes(p.outcome.code, p.range, p)).map(diagnosticOf);
     for (const p of placed) {

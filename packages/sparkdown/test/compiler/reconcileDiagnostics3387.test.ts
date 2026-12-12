@@ -5,6 +5,7 @@ import type { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocu
 import {
   DECLARATION_PLACEMENT_CODE,
   NO_START_SCENE_CODE,
+  START_SCENE_PARAMETERS_CODE,
   TOP_LEVEL_STATEMENT_CODE,
   UNRESOLVED_VARIABLE_CODE,
 } from "../../src/compiler/types/DiagnosticCode";
@@ -133,7 +134,7 @@ describe("the reconciliation step (#3387)", () => {
   });
 
   test("tells start-scene and placement errors from the rest by their code, not their words", () => {
-    for (const code of [TOP_LEVEL_STATEMENT_CODE, DECLARATION_PLACEMENT_CODE, NO_START_SCENE_CODE]) {
+    for (const code of [TOP_LEVEL_STATEMENT_CODE, DECLARATION_PLACEMENT_CODE, NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]) {
       expect(afterLuau(existing(code, range(0, 20, 3), "parse", DiagnosticSeverity.Error))).toEqual(["SyntaxError", code]);
     }
     const placementWords: SparkDiagnostic = {
@@ -219,5 +220,27 @@ describe("the order of the reconciliation rules (#3387)", () => {
   test("an outcome does not supersede itself", () => {
     const { diagnostics } = reconcileDiagnostics({}, [placed(range(2, 6), raised("code-a", { supersedes: ["code-a"] }))]);
     expect(codes(diagnostics[URI])).toEqual(["code-a@2 references"]);
+  });
+});
+
+describe("suppress before suppressedBy (#3387)", () => {
+  test("a diagnostic a suppress outcome withdraws does not suppress an outcome through suppressedBy", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      { [URI]: [existing(UNRESOLVED_VARIABLE_CODE, range(4, 9))] },
+      [
+        placed(range(4, 9), { kind: "suppress", code: UNRESOLVED_VARIABLE_CODE }),
+        placed(range(4, 9), raised("real-error", { suppressedBy: [UNRESOLVED_VARIABLE_CODE] })),
+      ],
+    );
+    expect(codes(diagnostics[URI])).toEqual(["real-error@4 references"]);
+  });
+
+  test("an outcome a suppress outcome withdraws does not suppress another outcome through suppressedBy", () => {
+    const { diagnostics } = reconcileDiagnostics({}, [
+      placed(range(4, 9), raised("a")),
+      placed(range(4, 9), { kind: "suppress", code: "a" }),
+      placed(range(4, 9), raised("b", { suppressedBy: ["a"] })),
+    ]);
+    expect(codes(diagnostics[URI])).toEqual(["b@4 references"]);
   });
 });
