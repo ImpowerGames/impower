@@ -1,0 +1,8 @@
+{
+  "area": "error-values-and-vm-errors",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ErrorValuesAndVmErrors.test.ts",
+    "test": "error with a non-string value > string.format raises for a table under %s before its __tostring runs"
+  }
+}
