@@ -101,7 +101,7 @@ import {
   openFunctionBody,
 } from "../utils/statementShape";
 
-export interface DefineProperty {
+interface DefineProperty {
   name: string;
   nameBytes?: Uint8Array;
   key?: Expression;
@@ -112,7 +112,7 @@ export interface DefineProperty {
   value: DefineValue | null;
 }
 
-export interface DefineValue {
+interface DefineValue {
   expr: AstExpr;
   source: LuauSource;
   isLuau: boolean;
@@ -820,7 +820,7 @@ interface DefineKey {
   keyExpr?: Expression;
 }
 
-export const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
+const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
 export function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {

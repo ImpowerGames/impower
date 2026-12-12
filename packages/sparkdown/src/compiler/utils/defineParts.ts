@@ -10,7 +10,7 @@ export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "compon
 
 export type ConfigDefineKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
 
-export const CONFIG_DEFINE_KINDS: ReadonlySet<string> = new Set<ConfigDefineKind>([
+const CONFIG_DEFINE_KINDS: ReadonlySet<string> = new Set<ConfigDefineKind>([
   "style",
   "animation",
   "theme",
@@ -66,6 +66,16 @@ export function configDefineKind(
   const kind = defineKindNode(define);
   const text = kind ? read(kind.from, kind.to).trim() : "";
   return isConfigDefineKind(text) ? text : null;
+}
+
+export function configDefineKindAround(
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): ConfigDefineKind | null {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name === "LuauDefine") return configDefineKind(parent, read);
+  }
+  return null;
 }
 
 export function defineBody(define: SyntaxNode): SyntaxNode | null {

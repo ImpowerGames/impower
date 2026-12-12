@@ -13,7 +13,7 @@ import {
   structKeyToken,
 } from "../../utils/braceBlocks";
 import { findChildByName } from "../../utils/findChildByName";
-import { defineKindNode, defineParentNode, isDefineMemberContent, propertyKeyNode } from "../../utils/defineParts";
+import { configDefineKind, defineKindNode, defineParentNode, isDefineMemberContent, propertyKeyNode } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
   VARIABLE_DEFINITION_NAMES,
@@ -33,6 +33,7 @@ import {
   pictureNameParts,
   readImageElementContent,
   readStylePictureProp,
+  STYLE_PICTURE_HOSTS,
 } from "../../utils/stylePictureProp";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
@@ -668,7 +669,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
   ): Range<SparkdownAnnotation<Reference>>[] {
     const read = (from: number, to: number) => this.read(from, to);
     const prop =
-      nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute"
+      STYLE_PICTURE_HOSTS.has(nodeRef.name)
         ? readStylePictureProp(nodeRef.node, read)
         : undefined;
     if (nodeRef.name === "LuauSparklePropAttribute" && prop?.property !== "image") {
@@ -807,6 +808,12 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
     if (nodeRef.name === "LuauDefine") {
       this.resetDefineState();
+      const configKind = configDefineKind(nodeRef.node, (from, to) => this.read(from, to) ?? "");
+      if (configKind) {
+        this.inStructural = true;
+        this.defineType = configKind;
+        return annotations;
+      }
       this.inStructural = false;
       this.oopHasParent = !!defineParentNode(nodeRef.node);
       const kind = defineKindNode(nodeRef.node);
@@ -866,6 +873,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     if (nodeRef.name === "LuauDefineKindName") {
+      if (this.inStructural) return annotations;
       const kind = this.read(nodeRef.from, nodeRef.to).trim();
       if (!this.oopHasParent) this.defineType = kind;
       annotations.push(

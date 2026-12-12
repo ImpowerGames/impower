@@ -1,7 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { readStylePictureProp } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
+import { readStylePictureProp, STYLE_PICTURE_HOSTS } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
@@ -23,9 +23,9 @@ export const STYLE_IMAGE_DOCUMENTATION = [
   `[The \`image\` property](${STYLE_PROPS_GUIDE})`,
 ].join("\n\n");
 
-const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
+const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName", "LuauVariableName"]);
 
-const HOSTS = new Set(["LuauStructBlockProperty", "LuauSparklePropAttribute"]);
+const HOSTS = STYLE_PICTURE_HOSTS;
 
 export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const offset = document.offsetAt(position);

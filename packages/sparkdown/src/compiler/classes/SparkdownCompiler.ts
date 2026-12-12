@@ -4395,7 +4395,8 @@ export class SparkdownCompiler {
       enter: (node) => {
         const ui =
           UI_DECLARATION_NODES.has(node.name) ||
-          (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node.node)));
+          (DEFINE_NODES.has(node.name) &&
+            (UI_DEFINE_TYPES.has(defineType(node.node)) || !!configDefineKind(node.node, (from, to) => doc.read(from, to))));
         if (!ui) {
           return undefined;
         }
@@ -6155,12 +6156,12 @@ export class SparkdownCompiler {
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStructBlockProperty") {
+          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauPropertyDefinition") {
             return undefined;
           }
           const prop = readStylePictureProp(node.node, read);
           if (prop?.property !== "image") {
-            return false;
+            return node.name === "LuauPropertyDefinition" ? undefined : false;
           }
           if (!holders) {
             holders = imageHolders(program);

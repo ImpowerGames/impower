@@ -226,6 +226,8 @@ describe("semantic tokens in define bodies", () => {
     "  background_image = image.logo",
     "  (> text) { border_image = image.frame }",
     "  targets { layer.a, image.b + 1 }",
+    "  called = make(x).y",
+    "  indexed = rows[1].y",
     "}",
     "define character.hero {",
     "  portrait = image.hero",
@@ -247,12 +249,72 @@ describe("semantic tokens in define bodies", () => {
     expect(tokenAt(STYLE, "layer.a, ", "image")).not.toContainEqual({ type: "type", modifiers: [] });
     expect(tokenAt(STYLE, "name = ", "names")).not.toContainEqual({ type: "type", modifiers: [] });
     expect(tokenAt(STYLE, "corner = ", "radius")).not.toContainEqual({ type: "type", modifiers: [] });
+    expect(tokenAt(STYLE, "called = make(x).", "y")).toEqual([]);
+    expect(tokenAt(STYLE, "indexed = rows[1].", "y")).toEqual([]);
   });
 
   it("a field name in the six config kinds is a property, and in other kinds keeps its reading", () => {
     expect(tokenAt(STYLE, "  ", "text_color")).toEqual([{ type: "property", modifiers: [] }]);
     expect(tokenAt(STYLE, "(> text) { ", "border_image")).toEqual([{ type: "property", modifiers: [] }]);
     expect(semanticTokens(STYLE).filter((token) => token.text === "portrait" && token.type === "property")).toEqual([]);
+  });
+});
+
+const referencesOf = (source: string) => {
+  const registry = new SparkdownDocumentRegistry(["references"]);
+  registry.set({ textDocument: { uri: MAIN_URI, text: source, version: 1, languageId: "sparkdown" } });
+  const out: { text: string; declaration?: string; kind?: string; symbolIds?: string[] }[] = [];
+  for (const cursor = registry.annotations(MAIN_URI).references.iter(); cursor.value; cursor.next()) {
+    const { declaration, kind, symbolIds } = cursor.value.type;
+    out.push({ text: source.slice(cursor.from, cursor.to), declaration, kind, symbolIds });
+  }
+  return out;
+};
+
+describe("the editor's readers see a define of the six kinds as its keyword form", () => {
+  it("references name the kind's declarations, the `as` parent and the fields as the keyword form's do", () => {
+    const pick = (source: string) =>
+      referencesOf(source)
+        .filter((r) => ["panel", "card", "text_color"].includes(r.text))
+        .map(({ text, kind, symbolIds }) => ({ text, kind, symbolIds }));
+    const define = pick('define style.panel { opacity = 1 }\ndefine style.card as panel { text_color = "white" }\n');
+    expect(define).toContainEqual({ text: "panel", kind: "read", symbolIds: ["style.panel"] });
+    expect(define).toContainEqual({ text: "card", kind: "write", symbolIds: ["style.card"] });
+    expect(define).toContainEqual({ text: "text_color", kind: "write", symbolIds: ["style.card.text_color"] });
+  });
+
+  it("selector warnings in a parenthesised key are the ones the same key gets in a style block", () => {
+    const codes = (...lines: string[]) =>
+      Object.values(compiled("layout hud {", "  column {", "  }", "}", ...lines).program.diagnostics ?? {})
+        .flat()
+        .map((d) => String(d.code ?? ""))
+        .filter((code) => code === "at-rule-list" || code === "showing-position")
+        .sort();
+    const keyword = codes("style card {", "  @hovered, @theme(dark) { opacity = 1 }", "  > text @showing(hud) { opacity = 1 }", "}");
+    expect(keyword).toEqual(["at-rule-list", "showing-position"]);
+    expect(codes("define style.card {", "  (@hovered, @theme(dark)) { opacity = 1 }", "  (> text @showing(hud)) { opacity = 1 }", "}")).toEqual(keyword);
+  });
+
+  it("a parenthesised key in a define of another kind is a plain key with no selector warnings", () => {
+    const messages = Object.values(compiled("define character.hero {", "  (@foo) = 1", "  (a, @theme(x)) = 2", "}").program.diagnostics ?? {})
+      .flat()
+      .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(messages.filter((m) => m.includes("@foo") || m.includes("@theme"))).toEqual([]);
+  });
+
+  it("each declaration is a UI span, as its keyword form is", () => {
+    const spans = (...lines: string[]) => compiled(...lines).program.uiSpans?.[MAIN_URI] ?? [];
+    for (const pair of PAIRS) {
+      expect(spans(...pair.define), pair.kind).toHaveLength(spans(...pair.keyword).length);
+    }
+  });
+
+  it("a style's quoted `image` picture with options declares the filtered image the keyword form declares", () => {
+    const keyword = compiled("style card {", "  image = ui_box:shape.action", "}");
+    const define = compiled("define style.card {", '  image = "ui_box:shape.action"', "}");
+    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filtered_image"]?.["ui_box:shape.action"];
+    expect(filtered(keyword)).toBeDefined();
+    expect(filtered(define)).toEqual(filtered(keyword));
   });
 });
 

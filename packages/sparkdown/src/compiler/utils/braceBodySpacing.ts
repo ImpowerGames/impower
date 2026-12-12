@@ -163,7 +163,7 @@ export function precedesKeywordBraceBody(node: SyntaxNode): boolean {
 
 export function isInStructBlockKey(node: SyntaxNode): boolean {
   for (let p = node.parent; p; p = p.parent) {
-    if (p.name === "LuauStructBlockKey") return true;
+    if (p.name === "LuauStructBlockKey" || p.name === "LuauDefineParenKeyText") return true;
     if (BRACE_LINE_NAMES.has(p.name)) return false;
   }
   return false;

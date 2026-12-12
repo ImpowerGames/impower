@@ -189,7 +189,8 @@ function referenceParts(name: SyntaxNode): [SyntaxNode, SyntaxNode] | null {
   for (let part = content?.firstChild ?? null; part; part = part.nextSibling) {
     if (part.name === "LuauAccessPart") parts.push(part);
   }
-  if (parts.length !== 2 || !getDescendent("LuauVariableName", parts[0]!)) return null;
+  const head = parts[0]?.firstChild;
+  if (parts.length !== 2 || head?.name !== "LuauVariable" || head.nextSibling) return null;
   return [parts[0]!, parts[1]!];
 }
 

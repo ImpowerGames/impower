@@ -9,7 +9,6 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import {
   braceBlockPathAt,
-  braceBodyHolds,
   braceEntryAt,
   entryInsideValue,
   insideElementValue,
@@ -53,16 +52,16 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import {
   configDeclarationAt,
   configDefineKind,
-  configKindAt,
   defineBlockPathAt,
   defineHeader,
   defineKindNode,
+  defineMemberContent,
   defineTypeNode,
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
-  parenKeyText,
   propertyKeyNode,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { findChildByName } from "@impower/sparkdown/src/compiler/utils/findChildByName";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -276,11 +275,63 @@ const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
 const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
 
+const defineFieldName = (field: SyntaxNode, read: (from: number, to: number) => string): { name: string; block: boolean } | null => {
+  const blockKey = propertyKeyNode(field);
+  if (blockKey) return { name: blockKey.name === "LuauVariableName" ? read(blockKey.from, blockKey.to).trim() : "", block: true };
+  const content = findChildByName(field, "LuauPropertyDefinition_content");
+  const assignment = content ? findChildByName(content, "LuauVariableAssignment") : null;
+  const begin = assignment ? findChildByName(assignment, "LuauVariableAssignment_begin") : null;
+  const key = begin ? getDescendent("LuauVariableName", begin) : null;
+  return key ? { name: read(key.from, key.to).trim(), block: false } : null;
+};
+
+const defineFieldText = (field: SyntaxNode, read: (from: number, to: number) => string): string => {
+  const operation = getDescendent("LuauAssignmentOperation_content", field);
+  if (!operation) return "";
+  const quoted = getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], operation);
+  if (quoted) return read(quoted.from, quoted.to).trim();
+  return read(operation.from, operation.to).replace(/^\s*=\s*/, "").trim();
+};
+
+const defineBlockStates = (
+  define: SyntaxNode,
+  tree: Tree,
+  read: (from: number, to: number) => string,
+): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
+  const states: { container: string; state: string }[] = [];
+  let keyframes = false;
+  let trigger: string | undefined;
+  const walk = (node: SyntaxNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      const field = child.name === "LuauPropertyDefinition" ? defineFieldName(child, read) : null;
+      if (field && !field.block) {
+        if (field.name === "state" || field.name === "trigger") {
+          const path = defineBlockPathAt(tree, child.from, read);
+          const container = path.at(-1);
+          const value = defineFieldText(child, read);
+          if (field.name === "state" && container) states.push({ container, state: value });
+          if (field.name === "trigger" && path.length === 1 && container === "timing") trigger = value;
+        }
+        continue;
+      }
+      if (field?.block && !defineBlockPathAt(tree, child.from, read).length) {
+        if (field.name === "keyframes") keyframes = true;
+        if (field.name === "timing") trigger = undefined;
+      }
+      walk(child);
+    }
+  };
+  const body = defineMemberContent(define);
+  if (body) walk(body);
+  return { states, keyframes, ...(trigger === undefined ? {} : { trigger }) };
+};
+
 const blockStates = (
   declaration: SyntaxNode,
   tree: Tree,
   read: (from: number, to: number) => string,
 ): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
+  if (declaration.name === "LuauDefine") return defineBlockStates(declaration, tree, read);
   const states: { container: string; state: string }[] = [];
   let keyframes = false;
   let trigger: string | undefined;
@@ -361,7 +412,8 @@ const writtenMorphTrigger = (
     tree.iterate({
       enter: (ref) => {
         if (found) return false;
-        if (ref.name !== "LuauMorph") return undefined;
+        if (ref.name === "LuauDefine" && configDefineKind(ref.node, script.read) !== "morph") return false;
+        if (ref.name !== "LuauMorph" && ref.name !== "LuauDefine") return undefined;
         const nameNode = getDescendent("LuauDefineName", ref.node);
         if (nameNode && script.read(nameNode.from, nameNode.to).trim() === name) found = ref.node;
         return false;
@@ -2050,9 +2102,7 @@ const completionsAt = (
               document.offsetAt({ line: position.line, character: 0 }),
               read,
             ),
-        ...(defineForm
-          ? { states: [], keyframes: !!(program?.context?.["morph"] as Record<string, any> | undefined)?.[morphName]?.keyframes }
-          : blockStates(morphNode, tree, read)),
+        ...blockStates(morphNode, tree, read),
         ...morphParentTrigger(morphParent(morphNode, read), scripts, config),
       },
     );

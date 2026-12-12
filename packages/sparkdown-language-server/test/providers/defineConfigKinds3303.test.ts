@@ -7,6 +7,7 @@ import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/mod
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { accept } from "./braceCompletionHarness";
 import { complete } from "./completionHarness";
+import { formatSource } from "../formatter/formatSource";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -120,6 +121,34 @@ describe("selector parts complete inside a parenthesised key (I-3303)", () => {
     expect(item).toBeDefined();
     const { text } = accept(source, item!);
     expect(text).toBe(`define style.card {\n  (${String(item!.label)}\n}\n`);
+  });
+});
+
+describe("formatting keeps a parenthesised key as written (I-3303)", () => {
+  it("spaces inside a selector key's parentheses stay, as they do in a style block's key", () => {
+    const keyword = formatSource('style card {\n  @screen_size( sm ) { corner = 4px }\n}\n');
+    expect(keyword).toContain("@screen_size( sm )");
+    const define = formatSource('define style.card {\n  (@screen_size( sm )) { corner = "4px" }\n}\n');
+    expect(define).toContain("(@screen_size( sm ))");
+  });
+});
+
+describe("morph completion reads define-form morphs as it reads keyword ones (I-3303)", () => {
+  const offered = (base: string[], child: string[]) =>
+    labels([...base, ...child, ""].join("\n"))
+      .filter((label) => label === "offset" || label === "state")
+      .sort();
+
+  it("a child of a change-triggered parent is offered the parent's keyframe fields", () => {
+    const keyword = offered(
+      ["morph base {", "  timing { trigger = change }", "}"],
+      ["morph child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}"],
+    );
+    const define = offered(
+      ["define morph.base {", '  timing { trigger = "change" }', "}"],
+      ["define morph.child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}"],
+    );
+    expect(define).toEqual(keyword);
   });
 });
 
