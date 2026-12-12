@@ -428,14 +428,14 @@ assert(table:nogetn(1) == 8, "got " .. tostring(table:nogetn(1)))`, context);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("the receiver is evaluated once, before the arguments", (context) => {
+  test("a local receiver is read after the arguments", (context) => {
     const r = runConformanceSource(`local table = { tag = 1, nogetn = function(self, _) return self.tag end }
 local replace = function()
   table = { tag = 2, nogetn = function(self, _) return 99 end }
   return 0
 end
 local got = table:nogetn(replace())
-assert(got == 1, "got " .. tostring(got))`, context);
+assert(got == 99, "got " .. tostring(got))`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

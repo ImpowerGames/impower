@@ -60,9 +60,7 @@ export class VisualNovelPresenter implements Presenter {
     const indicatorStyle: Record<string, string | null> = {};
     indicatorStyle["transition"] = null;
     indicatorStyle["opacity"] = "1";
-    indicatorStyle["animation-play-state"] = this._options.preview
-      ? "paused"
-      : "running";
+    indicatorStyle["animation-play-state"] = "running";
     this._game.module.ui.style.updateWaiting(
       "continue_indicator",
       indicatorStyle,
@@ -153,7 +151,7 @@ export class VisualNovelPresenter implements Presenter {
     } else {
       indicatorStyle["transition"] = "none";
       indicatorStyle["opacity"] = instant ? "1" : "0";
-      indicatorStyle["animation-play-state"] = "paused";
+      indicatorStyle["animation-play-state"] = instant ? "running" : "paused";
       indicatorStyle["display"] = null;
     }
     game.module.ui.style.updateWaiting("continue_indicator", indicatorStyle);
@@ -186,7 +184,7 @@ export class VisualNovelPresenter implements Presenter {
 
   protected textElementIds(): string[][] {
     const ui = this._game.module.ui;
-    return this.textTargets().map((target) => ui.findIds(target));
+    return this.textTargets().map((target) => ui.textElements(target).map((el) => el.id));
   }
 
   protected redeliverAfterLayouts(
@@ -207,22 +205,21 @@ export class VisualNovelPresenter implements Presenter {
       return;
     }
     void settled.then(() => {
-      const targets = this.textTargets();
-      const lostTargets = this.textElementIds().flatMap((ids, index) => {
+      const arrivals = this.textTargets().flatMap((target, index) => {
         const before = written[index] ?? [];
-        return ids.some((id) => !before.includes(id)) &&
-          (before.length === 0 || before.some((id) => !ids.includes(id)))
-          ? [targets[index]!]
-          : [];
+        const added = ui
+          .textElements(target)
+          .filter((el) => !before.includes(el.id) && ui.isSlotElement(el));
+        return added.length > 0 ? [{ target, added }] : [];
       });
-      if (!ui.isCurrentPresentation(presentation) || lostTargets.length === 0) {
+      if (!ui.isCurrentPresentation(presentation) || arrivals.length === 0) {
         return;
       }
       const composed = ui.beginCompose();
       this.writeIndicator(true);
       this.bindChoices();
-      for (const target of lostTargets) {
-        void ui.text.restore(target);
+      for (const { target, added } of arrivals) {
+        void ui.text.restoreOnto(target, added);
       }
       ui.reveal();
       ui.refreshLayouts();

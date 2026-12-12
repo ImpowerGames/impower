@@ -419,7 +419,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `type(v)`                     | ✅  |  ✅  |   ✅   | Returns `"nil"`/`"number"`/`"string"`/`"boolean"`/`"table"`/`"userdata"`.                                                                                                                                    |
 | `typeof(v)`                   | ❌  |  ✅  |   ✅   | Luau-only. Currently identical to `type` (no userdata typeNames yet).                                                                                                                                        |
 | `unpack(t [, i [, j]])`       | 5.1 |  ✅  |   ✅   | **Deprecated** — use `table.unpack(t, ...)`. Moved to `table.unpack` in Lua 5.2; the global is kept in Luau for compat.                                                                                      |
-| `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if handler itself errors, the raw error is returned).                                      |
+| `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if the handler itself errors, the error is the string `error in error handling`).          |
 
 ---
 
