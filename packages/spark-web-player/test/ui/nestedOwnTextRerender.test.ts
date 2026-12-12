@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { AudioClock } from "../../src/app/AudioClock";
@@ -57,15 +58,16 @@ test("identical rerender keeps letters when the outer dialogue target has its ow
   expect(seen).toEqual([0, 0]);
 });
 
-const nestedTargets = () => {
+const nestedTargets = (leaf = "text") => {
   const { overlay, restore } = installJSDOM();
-  overlay.innerHTML = `<div class="dialogue outer"><div class="text"></div><div class="line"><div class="dialogue inner"><div class="text"></div></div></div></div>`;
+  overlay.innerHTML = `<div class="dialogue outer"><div class="${leaf}"></div><div class="slot"></div><div class="line"><div class="dialogue inner"><div class="${leaf}"></div></div></div></div>`;
   const ids: Record<string, Element> = {
     outer: overlay.querySelector(".outer")!,
-    "outer-text": overlay.querySelector(".outer > .text")!,
+    "outer-leaf": overlay.querySelector(`.outer > .${leaf}`)!,
+    slot: overlay.querySelector(".slot")!,
     line: overlay.querySelector(".line")!,
     inner: overlay.querySelector(".inner")!,
-    "inner-text": overlay.querySelector(".inner > .text")!,
+    "inner-leaf": overlay.querySelector(`.inner > .${leaf}`)!,
   };
   for (const [id, el] of Object.entries(ids)) {
     (el as any).__sdId = id;
@@ -84,52 +86,110 @@ const nestedTargets = () => {
     WriteTextMessage.type.request({ target, instructions, instant: true } as any);
   const update = (element: string, params: Record<string, unknown>) =>
     UpdateElementMessage.type.request({ element, breakpoints: {}, ...params } as any);
+  const create = (element: string, params: Record<string, unknown>) =>
+    CreateElementMessage.type.request({ element, type: "div", breakpoints: {}, ...params } as any);
   return {
-    outer: ids["outer-text"]!,
-    inner: ids["inner-text"]!,
+    outer: ids["outer-leaf"]!,
+    inner: ids["inner-leaf"]!,
+    slot: ids["slot"]!,
     beat,
     write,
     update,
+    create,
     restore,
   };
 };
 
 const hi = [{ text: "Hi", after: 0, over: 0 }];
 
-test("a nested target's style updates between a clear and an identical write keep the outer letters", async () => {
+test.each(["text", "stroke"])(
+  "a nested target's style updates between a clear and an identical write keep the outer %s letters",
+  async (leaf) => {
+    const { outer, inner, beat, write, update, restore } = nestedTargets(leaf);
+    try {
+      await beat([write("dialogue", hi)]);
+      expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
+      const seen = await records([outer, inner], () =>
+        beat([
+          write("dialogue", []),
+          update("inner", { style: { display: "none" } }),
+          update("inner", { style: { display: null } }),
+          update("line", { attributes: { "data-mark": "1" } }),
+          update("slot", { style: { color: "red" } }),
+          write("dialogue", hi),
+        ]),
+      );
+      expect(seen).toEqual([0, 0]);
+      expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
+    } finally {
+      restore();
+    }
+  },
+);
+
+test("an update that changes nothing keeps the target's letters", async () => {
+  const { outer, beat, write, update, restore } = nestedTargets();
+  try {
+    await beat([write("dialogue", hi)]);
+    const seen = await records([outer], () =>
+      beat([write("dialogue", []), update("outer-leaf", {}), write("dialogue", hi)]),
+    );
+    expect(seen).toEqual([0]);
+    expect(outer.textContent).toBe("Hi");
+  } finally {
+    restore();
+  }
+});
+
+test.each([
+  ["its content replaced", { content: { text: "x" } }],
+  ["its style changed", { style: { color: "red" } }],
+])("the target's own leaf with %s still rebuilds its letters", async (_, change) => {
   const { outer, inner, beat, write, update, restore } = nestedTargets();
   try {
     await beat([write("dialogue", hi)]);
-    expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
     const seen = await records([outer, inner], () =>
-      beat([
-        write("dialogue", []),
-        update("inner", { style: { display: "none" } }),
-        update("inner", { style: { display: null } }),
-        update("line", { attributes: { "data-mark": "1" } }),
-        write("dialogue", hi),
-      ]),
+      beat([write("dialogue", []), update("outer-leaf", change), write("dialogue", hi)]),
     );
-    expect(seen).toEqual([0, 0]);
+    expect(seen[0]).toBeGreaterThan(0);
     expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
   } finally {
     restore();
   }
 });
 
-test("a change inside the target's own leaf still rebuilds its letters", async () => {
-  const { outer, inner, beat, write, update, restore } = nestedTargets();
+test("a child renamed in place into a text leaf with content is written", async () => {
+  const { outer, slot, beat, write, create, restore } = nestedTargets();
   try {
     await beat([write("dialogue", hi)]);
-    const seen = await records([outer, inner], () =>
-      beat([
-        write("dialogue", []),
-        update("outer-text", { content: { text: "x" } }),
-        write("dialogue", hi),
-      ]),
+    await beat([
+      create("slot", { parent: "outer", before: "line", name: "text", content: { text: "placeholder" } }),
+      write("dialogue", hi),
+    ]);
+    expect(slot.className).toBe("text");
+    expect([outer.textContent, slot.textContent]).toEqual(["Hi", "Hi"]);
+  } finally {
+    restore();
+  }
+});
+
+test("a style update on a child reclassed into a leaf earlier in the beat counts as a change to that leaf", async () => {
+  const { outer, slot, beat, write, update, restore } = nestedTargets();
+  try {
+    await beat([write("dialogue", hi)]);
+    await beat([
+      update("slot", { attributes: { class: "text" } }),
+      write("dialogue", hi),
+      write("dialogue", []),
+      update("slot", { style: { color: "red" } }),
+      write("dialogue", hi),
+    ]);
+    expect([outer.textContent, slot.textContent]).toEqual(["Hi", "Hi"]);
+    const seen = await records([outer, slot], () =>
+      beat([write("dialogue", []), write("dialogue", hi)]),
     );
-    expect(seen[0]).toBeGreaterThan(0);
-    expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
+    expect(seen).toEqual([0, 0]);
+    expect([outer.textContent, slot.textContent]).toEqual(["Hi", "Hi"]);
   } finally {
     restore();
   }
