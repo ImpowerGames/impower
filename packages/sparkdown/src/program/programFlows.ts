@@ -334,8 +334,13 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
       assignment: declaration,
     });
     (current.source.objects as ParsedObject[]).push(declaration.expression);
+    const last = current.source.bodies?.at(-1);
     const bodies = holdsDivertTarget(declaration.expression)
-      ? functionBodiesOf([declaration.expression], record)
+      ? functionBodiesOf(
+          [declaration.expression],
+          record,
+          last ? last.firstLine + last.span : record.line,
+        )
       : [];
     if (bodies.length > 0) {
       (current.source as { bodies?: BodySource[] }).bodies = [
@@ -590,11 +595,12 @@ const evaluatorFlow = (
 const functionBodiesOf = (
   objects: readonly ParsedObject[],
   record: StatementRecord,
+  above: number,
 ): BodySource[] => {
   if (!record.lineAt || !record.text) {
     return [];
   }
-  const out: BodySource[] = [];
+  const found: BodyShape[] = [];
   const seen = new Set<ParsedObject>();
   const visit = (obj: ParsedObject) => {
     if (obj instanceof DivertTarget) {
@@ -602,12 +608,7 @@ const functionBodiesOf = (
       const fn = target ? functionShapeOf.get(target) : undefined;
       if (target && fn && !seen.has(target)) {
         seen.add(target);
-        const statements = sourceStatementsOf(fn.body).map((nested) =>
-          nestedStatement(nested, record),
-        );
-        out.push(
-          bodyOf(fn.body, statements, record.lineAt!, record.line, record.fingerprintOf),
-        );
+        found.push(fn.body);
       }
     }
     const children = obj instanceof FunctionCall ? obj.args : obj.content;
@@ -616,12 +617,14 @@ const functionBodiesOf = (
     }
   };
   objects.forEach(visit);
-  out.sort((a, b) => a.firstLine - b.firstLine);
-  let above = record.line;
-  return out.map((body) => {
-    const headLines = Math.max(0, body.firstLine - above);
+  found.sort((a, b) => a.headEnd - b.headEnd);
+  return found.map((shape) => {
+    const statements = sourceStatementsOf(shape).map((nested) =>
+      nestedStatement(nested, record),
+    );
+    const body = bodyOf(shape, statements, record.lineAt!, above, record.fingerprintOf);
     above = body.firstLine + body.span;
-    return { ...body, headLines };
+    return body;
   });
 };
 
