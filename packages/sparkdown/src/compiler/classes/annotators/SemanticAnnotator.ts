@@ -168,7 +168,8 @@ function isWholeFieldValue(path: SyntaxNode): boolean {
   if (holder?.name === "LuauDefineBlock_content") return aloneInItem(path);
   if (holder?.name !== "LuauAssignmentOperation_content") return false;
   for (let sibling = holder.firstChild; sibling; sibling = sibling.nextSibling) {
-    if (sibling !== path && sibling.name !== "LuauAssignmentOperator" && !isTriviaNode(sibling)) return false;
+    const isPath = sibling.from === path.from && sibling.to === path.to && sibling.name === path.name;
+    if (!isPath && sibling.name !== "LuauAssignmentOperator" && !isTriviaNode(sibling)) return false;
   }
   let property: SyntaxNode | null = holder.parent;
   while (property && property.name !== "LuauPropertyDefinition") {
