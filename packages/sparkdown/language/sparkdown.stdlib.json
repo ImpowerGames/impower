@@ -379,7 +379,11 @@
     },
     "setfenv": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "any",
+        "table"
+      ]
     },
     "coroutine.create": {
       "arity": "variadic",
@@ -486,7 +490,11 @@
     },
     "xpcall": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "any",
+        "function"
+      ]
     },
     "select": {
       "arity": "variadic",
@@ -717,11 +725,19 @@
     },
     "bit32.lrotate": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "bit32.rrotate": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "bit32.band": {
       "arity": "variadic",
@@ -919,7 +935,11 @@
     },
     "os.difftime": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "os.date": {
       "arity": "variadic"
@@ -965,7 +985,11 @@
       "arity": "variadic"
     },
     "debug.info": {
-      "arity": 2
+      "arity": 2,
+      "params": [
+        "any",
+        "string"
+      ]
     },
     "assert": {
       "arity": "variadic"

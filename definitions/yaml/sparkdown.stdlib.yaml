@@ -59,7 +59,7 @@ functions:
   collectgarbage: { arity: variadic }
   gcinfo: { arity: variadic }
   getfenv: { arity: variadic }
-  setfenv: { arity: variadic, minArgs: 2 }
+  setfenv: { arity: variadic, minArgs: 2, params: [ any, table ] }
   coroutine.create: { arity: variadic, minArgs: 1, params: [ function ] }
   coroutine.close: { arity: variadic, minArgs: 1, params: [ thread ] }
   coroutine.isyieldable: { arity: variadic }
@@ -79,7 +79,7 @@ functions:
   buffer.len: { arity: variadic, minArgs: 1, params: [ buffer ] }
   vector.create: { arity: variadic, minArgs: 3, params: [ number, number, number ] }
   pcall: { arity: variadic, minArgs: 1, params: [ any ] }
-  xpcall: { arity: variadic, minArgs: 2 }
+  xpcall: { arity: variadic, minArgs: 2, params: [ any, function ] }
   select: { arity: variadic, minArgs: 1, params: [ number ] }
   rawget: { arity: 2, params: [ table, any ] }
   rawset: { arity: 3, params: [ table, any, any ] }
@@ -113,8 +113,8 @@ functions:
   bit32.byteswap: { arity: 1, pure: true, params: [ number ] }
   bit32.countlz: { arity: 1, pure: true, params: [ number ] }
   bit32.countrz: { arity: 1, pure: true, params: [ number ] }
-  bit32.lrotate: { arity: 2, pure: true }
-  bit32.rrotate: { arity: 2, pure: true }
+  bit32.lrotate: { arity: 2, pure: true, params: [ number, number ] }
+  bit32.rrotate: { arity: 2, pure: true, params: [ number, number ] }
   bit32.band: { arity: variadic, pure: true }
   bit32.bor: { arity: variadic, pure: true }
   bit32.bxor: { arity: variadic, pure: true }
@@ -151,7 +151,7 @@ functions:
   props: { arity: 1 }
   os.clock: { arity: 0 }
   os.time: { arity: variadic }
-  os.difftime: { arity: 2, pure: true }
+  os.difftime: { arity: 2, pure: true, params: [ number, number ] }
   os.date: { arity: variadic }
   utf8.char: { arity: variadic }
   utf8.codepoint: { arity: variadic, minArgs: 1, params: [ string ] }
@@ -161,7 +161,7 @@ functions:
   utf8.nfcnormalize: { arity: 1 }
   utf8.nfdnormalize: { arity: 1 }
   debug.traceback: { arity: variadic }
-  debug.info: { arity: 2 }
+  debug.info: { arity: 2, params: [ any, string ] }
   assert: { arity: variadic }
 constants:
   - math.pi

@@ -23,6 +23,12 @@ const missing: [call: string, fn: string, args: string, message: string][] = [
   ["math.floor()", "math.floor", "", "missing argument #1 to 'floor' (number expected)"],
   ["math.max()", "math.max", "", "missing argument #1 to 'max' (number expected)"],
   ["math.fmod(1)", "math.fmod", "1", "missing argument #2 to 'fmod' (number expected)"],
+  ["os.difftime()", "os.difftime", "", "missing argument #1 to 'difftime' (number expected)"],
+  ["xpcall(function() end)", "xpcall", "function() end", "missing argument #2 to 'xpcall' (function expected)"],
+  ["setfenv(1)", "setfenv", "1", "missing argument #2 to 'setfenv' (table expected)"],
+  ["bit32.lrotate(1)", "bit32.lrotate", "1", "missing argument #2 to 'lrotate' (number expected)"],
+  ["bit32.rrotate(1)", "bit32.rrotate", "1", "missing argument #2 to 'rrotate' (number expected)"],
+  ["debug.info(1)", "debug.info", "1", "missing argument #2 to 'info' (string expected)"],
 ];
 
 describe("a state-aware builtin given too few arguments", () => {
