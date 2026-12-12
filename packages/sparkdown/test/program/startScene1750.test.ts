@@ -247,7 +247,7 @@ describe("a top-level run", () => {
       }).compile(MAIN),
     );
     expect(errorsOf(program)).toEqual([]);
-    const clock = vi.spyOn(Date.prototype, "getTime").mockReturnValue(0);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(0);
     const story = new ProgramStory(program.chunks!);
     clock.mockRestore();
     const handled: string[] = [];
