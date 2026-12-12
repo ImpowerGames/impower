@@ -90,6 +90,42 @@ describe("the story VM's debug operations over ProgramStory", () => {
     });
   });
 
+  test("lists a closure's captured variable on the first line of a `<-` thread started while an inner local shadows it", () => {
+    const story = script(
+      "store get = nil",
+      "scene start",
+      '  & local x = "outer"',
+      "  & get = function() return x end",
+      "  do",
+      '    local x = "inner"',
+      "    <- side",
+      "  end",
+      "  done",
+      "end",
+      "scene side",
+      "  Side {get()}.",
+      "  done",
+      "end",
+    );
+    const executed = vmOf(story).vm.run({ recordExecuted: true }).executed;
+    const { vm } = vmOf(story);
+    const listed: unknown[] = [];
+    for (const address of executed) {
+      if (vm.run({ breakpoints: [address] }).stop.kind !== "breakpoint") {
+        break;
+      }
+      const thread = vm.threads().find((each) => each.current)!.id;
+      vm.frames(thread)!.forEach((frame, index) => {
+        if (frame.kind === "function") {
+          const x = vm.variables({ kind: "frame", thread, frame: index })!.find((local) => local.name === "x");
+          if (x) listed.push(x.value);
+        }
+      });
+    }
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed).toEqual(listed.map(() => ({ kind: "value", value: "outer" })));
+  });
+
   test("writes one entry of a table, refusing a frozen table, a NaN key and a stale id", () => {
     const { vm } = vmOf(STORY);
     const bag = tableOf(vm, "bag");
