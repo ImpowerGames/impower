@@ -3,8 +3,7 @@ import { listCases, readCase, readExemptions } from "./caseFiles";
 import { caseIdOf, type CorpusCase, type StepRecord } from "./caseFormat";
 import { CORPUS_ROOT } from "./corpusRoot";
 import { CaseMismatch, replayCase, replayExemptedCase } from "./replayCase";
-
-const CASE_TIMEOUT_MS = 300_000;
+import { CASE_TIMEOUT_MS, REPLAY_SHARD_COUNT, replayFileIndices, shardAreas } from "./replayShards";
 
 const cases = listCases(CORPUS_ROOT);
 const exemptions = readExemptions(CORPUS_ROOT);
@@ -19,19 +18,21 @@ describe("the VM corpus replays through pack, load and the surface", () => {
     expect([...exemptions.keys()].filter((id) => !known.has(id))).toEqual([]);
   });
 
-  for (const ref of cases) {
-    const id = caseIdOf(ref);
-    const exemption = exemptions.get(id);
-    if (exemption) {
-      test(`${id} still differs at step ${exemption.step}, field ${exemption.field}, as ${exemption.ticket} says`, () => {
-        replayExemptedCase(readCase(CORPUS_ROOT, ref), exemption);
-      }, CASE_TIMEOUT_MS);
-    } else {
-      test(id, () => {
-        replayCase(readCase(CORPUS_ROOT, ref));
-      }, CASE_TIMEOUT_MS);
-    }
-  }
+  test("one replay file exists for each shard", () => {
+    expect(replayFileIndices()).toEqual(Array.from({ length: REPLAY_SHARD_COUNT }, (_, i) => i + 1));
+  });
+
+  test("every area of the corpus is replayed by exactly one shard", () => {
+    const assigned = shardAreas(cases, REPLAY_SHARD_COUNT).flat();
+    expect(assigned.length).toBe(new Set(assigned).size);
+    expect(new Set(assigned)).toEqual(new Set(cases.map(({ area }) => area)));
+  });
+
+  test("an area the corpus gains is replayed by exactly one shard", () => {
+    const added = [...cases, { area: "zz-new-area", name: "a" }, { area: "zz-new-area", name: "b" }];
+    const owners = shardAreas(added, REPLAY_SHARD_COUNT).filter((areas) => areas.includes("zz-new-area"));
+    expect(owners).toHaveLength(1);
+  });
 });
 
 describe("an upstream Luau file the TypeScript VM fails", () => {
