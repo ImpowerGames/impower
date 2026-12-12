@@ -22,7 +22,7 @@ Before launch, read [serve options](references/serve.md), especially when using 
 
 ## 3. Verify and look
 
-Before verification, read [verification options and reports](references/reports.md). Run `verify --hover <word> --shot after.png --hover-shot hover.png`; use `--line` to disambiguate a repeated reference and `--hover-image` when the image is the behavior under test. To inspect completion, run `verify --complete '<line>:<col>=<text>' --shot completion.png`.
+Before verification, read [verification options and reports](references/reports.md). Run `verify --hover <word> --shot after.png --hover-shot hover.png`; use `--line` to disambiguate a repeated reference and `--hover-image` when the image is the behavior under test. To inspect completion, run `verify --complete '<line>:<col>=<text>' --shot completion.png`. To time an edit to its diagnostics, run `diagnostics --file <path> --line <n> --word <text>`.
 
 Require the correct file to open, the extension and server to answer, diagnostics to settle, and no failed steps. Check image load and rendered size when relevant. Open the screenshots and inspect pixels; JSON is not the visual gate.
 

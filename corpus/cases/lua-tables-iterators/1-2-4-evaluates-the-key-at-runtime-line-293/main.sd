@@ -1,0 +1,17 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {[1+2] = 4}
+assert(t[3] == 4)
+local k = "dy"
+local u = {[k .. "n"] = 9}
+assert(u.dyn == 9)
+local s = {["lit"] = 1}
+assert(s.lit == 1)
+
+end

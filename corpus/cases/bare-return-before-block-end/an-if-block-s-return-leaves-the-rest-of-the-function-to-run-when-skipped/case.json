@@ -1,0 +1,8 @@
+{
+  "area": "bare-return-before-block-end",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BareReturnBeforeBlockEnd.test.ts",
+    "test": "a bare return before a block-closing keyword on its line > an if block's return leaves the rest of the function to run when skipped"
+  }
+}

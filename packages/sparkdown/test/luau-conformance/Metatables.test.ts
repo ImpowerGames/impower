@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("setmetatable / getmetatable", () => {
-  test("setmetatable returns the table and stores the metatable", () => {
+  test("setmetatable returns the table and stores the metatable", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -52,12 +33,12 @@ local r = setmetatable(t, mt)
 host_record(r == t)
 host_record(getmetatable(t) == mt)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true]);
   });
 
-  test("setmetatable(t, nil) clears the metatable", () => {
+  test("setmetatable(t, nil) clears the metatable", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -70,12 +51,12 @@ host_record(getmetatable(t) ~= nil)
 setmetatable(t, nil)
 host_record(getmetatable(t) == nil)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true]);
   });
 
-  test("__metatable field hides and protects the real metatable", () => {
+  test("__metatable field hides and protects the real metatable", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -88,14 +69,14 @@ host_record(getmetatable(t))
 local ok = pcall(function() setmetatable(t, {}) end)
 host_record(ok)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["locked", false]);
   });
 });
 
 describe("__index metamethod", () => {
-  test("table-form __index chains lookup to parent", () => {
+  test("table-form __index chains lookup to parent", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -108,12 +89,12 @@ local child = setmetatable({}, { __index = parent })
 host_record(child.x)
 host_record(child.y)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10, 20]);
   });
 
-  test("direct child key shadows parent", () => {
+  test("direct child key shadows parent", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -127,12 +108,12 @@ child.x = 99
 host_record(child.x)
 host_record(parent.x)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([99, 10]);
   });
 
-  test("__index chain across multiple levels", () => {
+  test("__index chain across multiple levels", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -145,12 +126,12 @@ local p = setmetatable({}, { __index = gp })
 local c = setmetatable({}, { __index = p })
 host_record(c.name)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["grandparent"]);
   });
 
-  test("function-form __index", () => {
+  test("function-form __index", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -166,14 +147,14 @@ local t = setmetatable({}, {
 host_record(t.foo)
 host_record(t.bar)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["missing:foo", "missing:bar"]);
   });
 });
 
 describe("__newindex metamethod", () => {
-  test("table-form __newindex redirects new keys to target", () => {
+  test("table-form __newindex redirects new keys to target", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -189,12 +170,12 @@ host_record(t.existing)
 host_record(rawget(t, "new"))
 host_record(fallback.new)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([99, null, 42]);
   });
 
-  test("function-form __newindex receives (t, key, value)", () => {
+  test("function-form __newindex receives (t, key, value)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -214,14 +195,14 @@ host_record(rawget(t, "a"))
 host_record(logged.a)
 host_record(logged.b)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([null, 1, 2]);
   });
 });
 
 describe("arithmetic metamethods", () => {
-  test("__add fires when one operand is a table", () => {
+  test("__add fires when one operand is a table", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -234,12 +215,12 @@ local v = setmetatable({}, mt)
 local w = setmetatable({}, mt)
 host_record(v + w)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([99]);
   });
 
-  test("__sub", () => {
+  test("__sub", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -252,12 +233,12 @@ local x = setmetatable({ n = 10 }, mt)
 local y = setmetatable({ n = 3 }, mt)
 host_record(x - y)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([7]);
   });
 
-  test("__unm (unary minus)", () => {
+  test("__unm (unary minus)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -269,14 +250,14 @@ local mt = { __unm = function(v) return -v.x end }
 local p = setmetatable({ x = 5 }, mt)
 host_record(-p)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([-5]);
   });
 });
 
 describe("comparison metamethods", () => {
-  test("__eq fires when both operands are tables with the same metatable", () => {
+  test("__eq fires when both operands are tables with the same metatable", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -292,12 +273,12 @@ host_record(a == b)
 host_record(a == c)
 host_record(a ~= c)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, false, true]);
   });
 
-  test("__lt with symmetric > and < dispatch", () => {
+  test("__lt with symmetric > and < dispatch", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -312,12 +293,12 @@ host_record(one < two)
 host_record(two > one)
 host_record(two < one)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, false]);
   });
 
-  test("__le for less-than-or-equal", () => {
+  test("__le for less-than-or-equal", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -331,14 +312,14 @@ local two = setmetatable({ n = 1 }, mt)
 host_record(one <= two)
 host_record(two <= one)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true]);
   });
 });
 
 describe("__tostring metamethod", () => {
-  test("__tostring formats a custom display string", () => {
+  test("__tostring formats a custom display string", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -350,14 +331,14 @@ local mt = { __tostring = function(t) return "Point(" .. t.x .. "," .. t.y .. ")
 local p = setmetatable({ x = 1, y = 2 }, mt)
 host_record(tostring(p))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["Point(1,2)"]);
   });
 });
 
 describe("__call metamethod", () => {
-  test("__call dispatches calls on a table value", () => {
+  test("__call dispatches calls on a table value", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -369,14 +350,14 @@ local mt = { __call = function(t) return t.value * 2 end }
 local f = setmetatable({ value = 21 }, mt)
 host_record(f())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([42]);
   });
 });
 
 describe("metamethod property names compile", () => {
-  test("mt.__len = ... compiles (dot-assignment to metamethod key)", () => {
+  test("mt.__len = ... compiles (dot-assignment to metamethod key)", (context) => {
     const { errors } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -388,11 +369,11 @@ local mt = {}
 mt.__len = function() return 7 end
 host_record(1)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 
-  test("getmetatable(x).__index = ... compiles (call-chain assignment)", () => {
+  test("getmetatable(x).__index = ... compiles (call-chain assignment)", (context) => {
     const { errors } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -405,11 +386,11 @@ setmetatable(t, {})
 getmetatable(t).__index = function() return 7 end
 host_record(1)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 
-  test("obj.__call read compiles (dot-read of metamethod key)", () => {
+  test("obj.__call read compiles (dot-read of metamethod key)", (context) => {
     const { errors } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -421,7 +402,7 @@ local mt = { __call = function() return 42 end }
 local fn = mt.__call
 host_record(fn())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 });

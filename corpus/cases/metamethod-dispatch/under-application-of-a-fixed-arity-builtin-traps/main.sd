@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(pcall(rawequal, "a") == false)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == true then
+  end
+  return true
+end

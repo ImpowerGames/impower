@@ -1,0 +1,8 @@
+{
+  "area": "local-target-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LocalTargetBlockComment.test.ts",
+    "test": "a local target followed by a block comment lowers and runs > \"local x --[[c]], --[[d]] y = 5, 7\\n  return x + y\""
+  }
+}

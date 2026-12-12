@@ -1,0 +1,6 @@
+scene start
+  You see ..
+  .. {if true then "" else ""} ..
+  .. The door.
+  After.
+end

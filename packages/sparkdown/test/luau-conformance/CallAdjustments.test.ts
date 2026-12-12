@@ -1,31 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("method-call receiver single evaluation", () => {
-  test("chained colon calls and trailing property access", () => {
+  test("chained colon calls and trailing property access", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -54,14 +35,14 @@ local b = {x=5}
 function b:get () return self end
 host_record(b:get().x)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([60, 20, 5]);
   });
 });
 
 describe("multi-return adjustment", () => {
-  test("no-value tails pack to zero values; non-last adjust to nil", () => {
+  test("no-value tails pack to zero values; non-last adjust to nil", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -80,12 +61,12 @@ local r = pack(unl({1, 2, 3}))
 host_record(r.n)
 host_record(r[3])
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3, 3]);
   });
 
-  test("zero-arg calls don't spread the caller's pending multi-return", () => {
+  test("zero-arg calls don't spread the caller's pending multi-return", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -99,12 +80,12 @@ host_record(a)
 host_record(b)
 host_record(c)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([7, 7, 8]);
   });
 
-  test("parens adjust to one value; extra native args are discarded", () => {
+  test("parens adjust to one value; extra native args are discarded", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -120,14 +101,14 @@ host_record(b)
 host_record(c)
 host_record(math.sin(1, 2) == math.sin(1))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 1, null, true]);
   });
 });
 
 describe("operator results adjust to one value", () => {
-  test("and/or results truncate a multi-return RHS", () => {
+  test("and/or results truncate a multi-return RHS", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -143,12 +124,12 @@ local c, d = nil or f()
 host_record(c)
 host_record(d)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, null, 1, null]);
   });
 
-  test("table constructor entries lower whole node groups", () => {
+  test("table constructor entries lower whole node groups", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -165,14 +146,14 @@ host_record(y[1])
 host_record(y.k)
 host_record(y[2])
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["aloxixi", 1, "a", "bc", "d"]);
   });
 });
 
 describe("self as a plain variable outside methods", () => {
-  test("chunk-level self assignment is readable from dot-form functions", () => {
+  test("chunk-level self assignment is readable from dot-form functions", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -187,7 +168,7 @@ function a.y (x) return x+self end
 host_record(a:x(1))
 host_record(a.y(1))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([11, 21]);
   });

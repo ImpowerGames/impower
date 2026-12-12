@@ -1,0 +1,8 @@
+{
+  "area": "void-and-under-args",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VoidAndUnderArgs.test.ts",
+    "test": "Void counts as zero args in variadic stdlib calls > select with single-return fn still counts as 1"
+  }
+}

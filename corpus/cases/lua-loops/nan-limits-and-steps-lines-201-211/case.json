@@ -1,0 +1,8 @@
+{
+  "area": "lua-loops",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaLoops.test.ts",
+    "test": "numeric for: hidden index + Luau direction semantics > nan limits and steps (lines 201-211)"
+  }
+}

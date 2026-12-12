@@ -1,0 +1,7 @@
+store fs = {}
+scene start
+  local a = 1
+  & for _, a in {2} do fs[1] = function() return a end end; fs[2] = function() return a end
+  local a = 3
+  Got {fs[1]()} {fs[2]()}.
+end

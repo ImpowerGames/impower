@@ -1,0 +1,8 @@
+{
+  "area": "while-body-scope",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/WhileBodyScope.test.ts",
+    "test": "while body scope > a body local is not visible after the loop"
+  }
+}

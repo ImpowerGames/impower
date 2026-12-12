@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {}
+setmetatable(t, { __len = error })
+local ok, err = pcall(function() return #t end)
+assert(not ok and err == t)
+
+end

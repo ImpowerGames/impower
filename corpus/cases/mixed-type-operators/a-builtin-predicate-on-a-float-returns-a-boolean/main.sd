@@ -1,0 +1,33 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local bad = {}
+local function check(f, want)
+  local ok, v = pcall(f)
+  if not ok and type(v) == "string" then
+    v = v:sub((v:find(": ") or -1) + 2, #v)
+  end
+  local got = tostring(ok) .. "|" .. tostring(v)
+  if got ~= want then
+    table.insert(bad, "got " .. got .. ", want " .. want)
+  end
+end
+local function done()
+  assert(#bad == 0, table.concat(bad, "; "))
+end
+
+check(function() return math.isnan(math.huge) == false end, "true|true")
+check(function() return type(math.isnan(1.5)) end, "true|boolean")
+check(function() return math.isinf(math.huge) == true end, "true|true")
+check(function() return math.isfinite(1.5) == true end, "true|true")
+check(function() return math.isfinite(math.huge) end, "true|false")
+check(function() return math.floor(2.5) end, "true|2")
+check(function() return -2.5 end, "true|-2.5")
+done()
+
+end

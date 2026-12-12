@@ -75,13 +75,13 @@ describe("stopped synth preview", () => {
   it("plots modulation in cycles and obeys the arpeggio note limit and direction", () => {
     const synth = {
       tremolo: { on: true, rate: 1, rate_ramp: 0, strength: 1, strength_ramp: 0, shape: "sine" },
-      arpeggio: { tones: [0, 4, 12], direction: "up-down", max_notes: 6, max_octaves: 1 },
+      arpeggio: { steps: [{ tone: 0 }, { tone: 4 }, { level: 0.5 }, { tone: 12 }], direction: "up-down", max_notes: 8, max_octaves: 1 },
     } as Synth;
     const wave = synthParameterPlot(synth, "tremolo")!.values;
     expect(wave.filter((value, index) => value > 0 && (wave[index - 1] ?? 0) <= 0)).toHaveLength(1);
     expect([wave[64], wave[192]]).toEqual([1, -1]);
     const steps = synthParameterPlot(synth, "arpeggio")!.values;
-    expect([0, 64, 104, 144, 184, 224].map((at) => steps[at])).toEqual([0, 4, 12, 12, 4, 0]);
+    expect([0, 32, 64, 96, 128, 160, 192, 224].map((at) => steps[at])).toEqual([0, 4, 0, 12, 12, 0, 4, 0]);
     synth.arpeggio.max_notes = 0;
     expect(synthParameterPlot(synth, "arpeggio")).toBeUndefined();
   });
@@ -265,7 +265,7 @@ end` }],
   it.each([
     ['[ [=[shape]=] ] = "sinse"', "shape", "unsupported oscillator shape"],
     ['[ [=[pitch]=] ] = { frequency = "oops" }', "pitch", "pitch.frequency expects a finite number."],
-    ['arpeggio = { on = true, direction = "dwon", tones = {0, 12} }', "arpeggio", "Arpeggio direction must be"],
+    ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "arpeggio", "Arpeggio direction must be"],
     ['[ [=[delay]=] ] = { on = true, length = 0.25 }', "delay", undefined],
   ])("inspects the mounted worker's resolved synth for %s", async (assignment, property, diagnostic) => {
     const text = story + "define bell as synth with\n  " + assignment + "\nend\n";
@@ -834,7 +834,7 @@ end` }],
   });
   it("blocks audition for a syntax error or scalar arpeggio in the preview compiler and recovers", async () => {
     const uri = point(0).uri;
-    const valid = '  volume = 0.25\n  arpeggio = { on = true, tones = {12} }';
+    const valid = '  volume = 0.25\n  arpeggio = { on = true, steps = { { tone = 12 } } }';
     const script = (fields: string) => story + "define bell as synth with\n" + fields + "\nend\n";
     const compiler = new SparkdownCompiler();
     compiler.configure({
@@ -872,15 +872,18 @@ end` }],
       message: "Expected '=' when parsing field, got ':'",
     }));
     await controller.play();
-    await update(3, valid.replace("{12}", "12"));
+    await update(3, valid.replace("{ { tone = 12 } }", "12"));
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
-      message: "Arpeggio tones expects a list.",
+      message: "Arpeggio steps expects a list.",
     }));
     await controller.play();
     expect(context).not.toHaveBeenCalled();
     expect(render).toHaveBeenCalledTimes(1);
     for (const [index, [fields, message]] of [
-      ['arpeggio = { on = true, tones = {"oops"} }', "arpeggio.tones[1] expects a finite number."],
+      ['arpeggio = { on = true, steps = { "oops" } }', "arpeggio.steps[1] expects a table."],
+      ['arpeggio = { on = true, steps = { { tone = "oops" } } }', "arpeggio.steps[1].tone expects a finite number."],
+      ['arpeggio = { on = true, steps = { { tones = 4 } } }', "arpeggio.steps[1].tones is not a field of this record; use tone, level, phase, shape."],
+      ["arpeggio = { on = true, tones = { 0, 4, 7 } }", "arpeggio.tones is not a field of this table; use on, rate, rate_ramp, max_octaves, max_notes, glide, direction, steps."],
       ['pitch = { frequency = "oops" }', "pitch.frequency expects a finite number."],
       ['envelope = { release = "oops" }', "envelope.release expects a finite number."],
     ].entries()) {

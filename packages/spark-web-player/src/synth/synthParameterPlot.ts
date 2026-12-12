@@ -5,6 +5,7 @@ import {
   MODULATION_RATES,
   BitCrushState,
   advanceModulationRate,
+  arpeggioSteps,
   choose,
   distortSample,
   getBandpassResponse,
@@ -100,14 +101,13 @@ export function synthParameterPlot(synth: Synth, group: string, sampleRate = 48_
       }));
     }
     case "arpeggio": {
-      const { tones, levels, phases, shapes, direction, max_notes, max_octaves } = synth.arpeggio;
-      if (!Array.isArray(tones) || !tones.length || !(max_notes > 0)) return;
-      const choices = [tones, levels, phases, shapes]
-        .reduce((length, values) => Math.max(length, Array.isArray(values) ? values.length : 0), 0);
+      const { direction, max_notes, max_octaves } = synth.arpeggio;
+      const records = arpeggioSteps(synth);
+      if (!records.length || !(max_notes > 0)) return;
       const steps = Array.from({ length: Math.min(resolution, Math.ceil(max_notes)) }, (_, index) => {
-        const cycle = getCycleIndex(index, tones.length);
+        const cycle = getCycleIndex(index, records.length);
         const reversed = isChoicesReversed(cycle, direction);
-        return (choose(tones, choices, index, reversed) ?? 0) + getOctaveSemitones(cycle, reversed, max_octaves);
+        return (choose(records, records.length, index, reversed)?.tone ?? 0) + getOctaveSemitones(cycle, reversed, max_octaves);
       });
       return {
         label: "Arpeggio pitch steps",

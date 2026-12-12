@@ -1,0 +1,8 @@
+{
+  "area": "glue-join",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/glueJoin.test.ts",
+    "test": "glued display lines lower to display() calls > glued dialogue keeps the cue on the first table only"
+  }
+}

@@ -1,0 +1,9 @@
+function run()
+  function foo(n, ...) return n + select("#", ...) end
+  do local foo = 1 end
+  foo = function() return 100 end
+  return foo()
+end
+scene start
+  Got {run()}.
+end

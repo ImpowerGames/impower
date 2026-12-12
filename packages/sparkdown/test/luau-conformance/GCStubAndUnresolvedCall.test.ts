@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "./conformanceTestHarness";
 
 describe("collectgarbage / gcinfo no-op", () => {
-  test("collectgarbage() returns 0 and doesn't error", () => {
+  test("collectgarbage() returns 0 and doesn't error", (context) => {
     const r = runConformanceSource(
-      `collectgarbage()\nassert(collectgarbage("count") == 0)`,
+      `collectgarbage()\nassert(collectgarbage("count") == 0)`, context,
     );
     expect(
       r.errorMessages.filter((e) => !e.includes("Can't use a divert target")),
@@ -12,9 +12,9 @@ describe("collectgarbage / gcinfo no-op", () => {
     expect(r.returnedOK).toBe(true);
   });
 
-  test("gcinfo() returns 0 and doesn't error", () => {
+  test("gcinfo() returns 0 and doesn't error", (context) => {
     const r = runConformanceSource(
-      `assert(gcinfo() == 0)`,
+      `assert(gcinfo() == 0)`, context,
     );
     expect(
       r.errorMessages.filter((e) => !e.includes("Can't use a divert target")),
@@ -22,9 +22,9 @@ describe("collectgarbage / gcinfo no-op", () => {
     expect(r.returnedOK).toBe(true);
   });
 
-  test("sprinkled collectgarbage calls between asserts", () => {
+  test("sprinkled collectgarbage calls between asserts", (context) => {
     const r = runConformanceSource(
-      `assert(1 == 1)\ncollectgarbage()\nassert(2 == 2)\ncollectgarbage("collect")\nassert(3 == 3)`,
+      `assert(1 == 1)\ncollectgarbage()\nassert(2 == 2)\ncollectgarbage("collect")\nassert(3 == 3)`, context,
     );
     expect(
       r.errorMessages.filter((e) => !e.includes("Can't use a divert target")),
@@ -34,13 +34,13 @@ describe("collectgarbage / gcinfo no-op", () => {
 });
 
 describe("unresolved CALL target → runtime variable-divert", () => {
-  test("unreachable unknown global compiles cleanly", () => {
+  test("unreachable unknown global compiles cleanly", (context) => {
     const r = runConformanceSource(
       `function helper() return 1 end\n` +
       `if false then\n` +
       `  unknown_global()\n` +
       `end\n` +
-      `assert(helper() == 1)`,
+      `assert(helper() == 1)`, context,
     );
     expect(
       r.errorMessages.filter((e) => !e.includes("Can't use a divert target")),
@@ -48,8 +48,8 @@ describe("unresolved CALL target → runtime variable-divert", () => {
     expect(r.returnedOK).toBe(true);
   });
 
-  test("reachable unknown global produces runtime error, not compile-time", () => {
-    const r = runConformanceSource(`unknown_global()`);
+  test("reachable unknown global produces runtime error, not compile-time", (context) => {
+    const r = runConformanceSource(`unknown_global()`, context);
     const compileErr = r.errorMessages.find(
       (e) => !e.startsWith("RUNTIME") && !e.includes("Can't use a divert target"),
     );

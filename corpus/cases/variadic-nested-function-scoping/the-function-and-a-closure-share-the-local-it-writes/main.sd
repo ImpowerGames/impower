@@ -1,0 +1,19 @@
+function run()
+  local base = 10
+  function inc(...)
+    base = base + 1
+  end
+  local read = function() return base end
+  do
+    local base = 0
+    inc()
+  end
+  local bar = function(base)
+    inc()
+  end
+  bar(0)
+  return read()
+end
+scene start
+  Got {run()}.
+end

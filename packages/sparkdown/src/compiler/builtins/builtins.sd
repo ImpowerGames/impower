@@ -5415,7 +5415,7 @@ define synth with
   vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0, 4, 7 }, levels = {}, shapes = {}, phases = {} }
+  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -5437,7 +5437,7 @@ define none as synth with
   vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0, 4, 7 }, levels = {}, shapes = {}, phases = {} }
+  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -5459,7 +5459,7 @@ define character as synth with
   vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0, 4, 7 }, levels = {}, shapes = {}, phases = {} }
+  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -5480,7 +5480,7 @@ define typewriter as synth with
   pitch = { frequency = 3465, frequency_ramp = 0, frequency_torque = 0, frequency_jerk = 0 }
   highpass = { on = false, cutoff = 2000, cutoff_ramp = 0 }
   vibrato = { on = true, rate = 55, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
-  arpeggio = { on = true, rate = 100, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0 }, levels = { 0.2, 1, 0.1, 0.05, 0.01, 1, 0 }, shapes = {}, phases = {} }
+  arpeggio = { on = true, rate = 100, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { level = 0.2 }, { level = 1 }, { level = 0.1 }, { level = 0.05 }, { level = 0.01 }, { level = 1 }, { level = 0 } } }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }

@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local function g() return { a = 4 } end
+  local y = g()
+    .a
+  return y
+end

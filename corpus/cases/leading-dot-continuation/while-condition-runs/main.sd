@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { a = 0 }
+  while t
+    .a < 3 do
+    t.a = t.a + 1
+  end
+  return t.a
+end

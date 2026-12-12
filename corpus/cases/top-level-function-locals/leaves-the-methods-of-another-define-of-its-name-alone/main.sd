@@ -1,0 +1,18 @@
+define thing as kind with
+  function get()
+    return 3
+  end
+end
+function outer(v)
+  local a = v
+  define thing with
+    function get()
+      return a
+    end
+  end
+  return new thing():get()
+end
+scene start
+  Before {kind.thing.get()}.
+  Got {outer(7)} {kind.thing.get()}.
+end

@@ -1,0 +1,6 @@
+function lib()
+  return math.abs(-3)
+end
+scene start
+  Got {lib()}.
+end

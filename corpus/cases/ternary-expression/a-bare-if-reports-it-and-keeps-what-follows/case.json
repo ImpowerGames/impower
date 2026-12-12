@@ -1,0 +1,8 @@
+{
+  "area": "ternary-expression",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TernaryExpression.test.ts",
+    "test": "if expression without an else > a bare if: reports it and keeps what follows"
+  }
+}

@@ -84,7 +84,7 @@ describe("a multiline if expression after a keyword that begins a condition (#14
     expect(result.errors).toContain("Expected 'else' when parsing if then else expression, got 'return'");
   });
 
-  test("each such condition runs as Luau reads it", () => {
+  test("each such condition runs as Luau reads it", (context) => {
     const result = runConformanceSource(`local function whileCount()
   local n = 0
   while if n < 2 then
@@ -129,7 +129,7 @@ assert(untilCount() == 3)
 assert(ifPick(false) == "then")
 assert(ifPick(true) == "elseif")
 assert(forSum(true) == 6)
-assert(forSum(false) == 10)`);
+assert(forSum(false) == 10)`, context);
     expect(result.errorMessages).toEqual([]);
     expect(result.returnedOK).toBe(true);
   });

@@ -1,0 +1,23 @@
+
+scene start
+  & run()
+  done
+end
+
+function double(x)
+return x * 2
+end
+
+function call_it(fn, arg)
+return fn(arg)
+end
+
+function run()
+host_record(call_it(double, 5))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 10 then
+  end
+  return 10
+end

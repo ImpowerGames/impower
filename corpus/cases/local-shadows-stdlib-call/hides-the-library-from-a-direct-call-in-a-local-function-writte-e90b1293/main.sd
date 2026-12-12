@@ -1,0 +1,8 @@
+scene start
+  local type = function(v) return 'custom' end
+  local math = { abs = function(v) return 77 end }
+  local function g()
+    return type(7) .. ' ' .. math.abs(-3)
+  end
+  Got {g()}.
+end

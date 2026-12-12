@@ -1,0 +1,10 @@
+scene start
+  Before.
+  -> after
+end
+function f()
+  local _v: number?
+end
+scene after
+  After.
+end

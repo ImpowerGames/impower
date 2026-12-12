@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -47,6 +48,17 @@ function recorded(chunks: unknown) {
   return values;
 }
 
+function recordedRun(files: Record<string, string>, context: RecordingContext) {
+  const { story } = recordedStory(new Map(Object.entries(files)), "story", context);
+  const values: unknown[] = [];
+  story.BindExternalFunction("harness_record", (v: unknown) => {
+    values.push(v);
+    return v;
+  });
+  story.ContinueMaximally();
+  return values;
+}
+
 const mainRunning = (operand: string) =>
   `external harness_record(v)\nscene start\n  run ${operand}\n  done\nend\n`;
 
@@ -56,33 +68,36 @@ const operandRange = (operand: string) => ({
 });
 
 describe("run by name", () => {
-  test.each(["helpers", "helpers.luau"])(
+  test.for(["helpers", "helpers.luau"])(
     "runs the one helpers.luau in the project wherever it lives: run %s",
-    (operand) => {
-      const { result, errors } = compileProject({
+    (operand, context) => {
+      const files = {
         "main.sd": mainRunning(operand),
         "scripts/lib/helpers.luau": "harness_record(42)\n",
-      });
+      };
+      const { errors } = compileProject(files);
       expect(errors).toEqual([]);
-      expect(recorded(result.program.chunks)).toEqual([42]);
+      expect(recordedRun(files, context)).toEqual([42]);
     },
   );
 
-  test("finds a file by its name before the first dot", () => {
-    const { result, errors } = compileProject({
+  test("finds a file by its name before the first dot", (context) => {
+    const files = {
       "main.sd": mainRunning("helpers"),
       "lib/helpers.v2.luau": "harness_record(2)\n",
-    });
+    };
+    const { errors } = compileProject(files);
     expect(errors).toEqual([]);
-    expect(recorded(result.program.chunks)).toEqual([2]);
+    expect(recordedRun(files, context)).toEqual([2]);
   });
 
-  test("reports every candidate of a shared name, and warns on each file", () => {
-    const { result, diagnostics, errors } = compileProject({
+  test("reports every candidate of a shared name, and warns on each file", (context) => {
+    const files = {
       "main.sd": mainRunning("helpers"),
       "scripts/helpers.luau": "harness_record(1)\n",
       "lib/helpers.luau": "harness_record(2)\n",
-    });
+    };
+    const { result, diagnostics, errors } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
         message:
@@ -104,7 +119,7 @@ describe("run by name", () => {
         `inmemory:///${other}`,
       );
     }
-    expect(recorded(result.program.chunks)).toEqual([]);
+    expect(recordedRun(files, context)).toEqual([]);
   });
 
   test("leaves out files outside the project", () => {
@@ -134,22 +149,23 @@ describe("run by name", () => {
     ]);
   });
 
-  test.each([
+  test.for([
     ["Helpers", "'helpers'"],
     ["helpers.LUAU", "'helpers'"],
-  ])("says the spelling of a name that differs only by case: run %s", (operand, meant) => {
-    const { result, diagnostics } = compileProject({
-      "main.sd": mainRunning(operand),
+  ])("says the spelling of a name that differs only by case: run %s", ([operand, meant], context) => {
+    const files = {
+      "main.sd": mainRunning(operand!),
       "lib/helpers.luau": "harness_record(1)\n",
-    });
+    };
+    const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
         message: `Could not find a Luau file named '${operand}' in the project. Did you mean ${meant}?`,
         severity: 1,
-        range: operandRange(operand),
+        range: operandRange(operand!),
       },
     ]);
-    expect(recorded(result.program.chunks)).toEqual([]);
+    expect(recordedRun(files, context)).toEqual([]);
   });
 
   test("lists every name that differs only by case", () => {
@@ -232,13 +248,14 @@ describe("run by name", () => {
     expect(recorded(result.program.chunks)).toEqual([1]);
   });
 
-  test.each([`"./lib/helpers`, `'helpers`])(
+  test.for([`"./lib/helpers`, `'helpers`])(
     "reports a quote the line never closes: run %s",
-    (operand) => {
-      const { result, diagnostics } = compileProject({
+    (operand, context) => {
+      const files = {
         "main.sd": mainRunning(operand),
         "lib/helpers.luau": "harness_record(1)\n",
-      });
+      };
+      const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
         {
           message: `Close the quote: run ${operand}${operand[0]}`,
@@ -246,15 +263,16 @@ describe("run by name", () => {
           range: operandRange(operand),
         },
       ]);
-      expect(recorded(result.program.chunks)).toEqual([]);
+      expect(recordedRun(files, context)).toEqual([]);
     },
   );
 
-  test("reports an unquoted path and asks for its quotes", () => {
-    const { result, diagnostics } = compileProject({
+  test("reports an unquoted path and asks for its quotes", (context) => {
+    const files = {
       "main.sd": mainRunning("scripts/start"),
       "scripts/start.luau": "harness_record(1)\n",
-    });
+    };
+    const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
         message: 'Quote a path: run "scripts/start"',
@@ -262,49 +280,50 @@ describe("run by name", () => {
         range: operandRange("scripts/start"),
       },
     ]);
-    expect(recorded(result.program.chunks)).toEqual([]);
+    expect(recordedRun(files, context)).toEqual([]);
   });
 });
 
 describe("run by quoted path", () => {
-  test.each(['"./lib/helpers"', '"lib/helpers"', "'lib/helpers.luau'"])(
+  test.for(['"./lib/helpers"', '"lib/helpers"', "'lib/helpers.luau'"])(
     "resolves relative to the script: run %s",
-    (operand) => {
-      const { result, errors } = compileProject({
+    (operand, context) => {
+      const files = {
         "main.sd": mainRunning(operand),
         "lib/helpers.luau": "harness_record(1)\n",
         "scripts/helpers.luau": "harness_record(2)\n",
-      });
+      };
+      const { errors } = compileProject(files);
       expect(errors).toEqual([]);
-      expect(recorded(result.program.chunks)).toEqual([1]);
+      expect(recordedRun(files, context)).toEqual([1]);
     },
   );
 
-  test.each([
+  test.for([
     ['"Helpers"', "Helpers.luau", "helpers.luau"],
     ['"helpers.LUAU"', "helpers.LUAU", "helpers.luau"],
     ['"./Lib/helpers"', "./Lib/helpers.luau", "./lib/helpers.luau"],
   ])(
     "says the spelling of a path that differs only by case: run %s",
-    (operand, written, meant) => {
+    ([operand, written, meant], context) => {
       const files: Record<string, string> = {
-        "main.sd": mainRunning(operand),
+        "main.sd": mainRunning(operand!),
         "helpers.luau": "harness_record(1)\n",
         "lib/helpers.luau": "harness_record(2)\n",
       };
-      const { result, diagnostics } = compileProject(files);
+      const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
         {
           message: `Could not find '${written}' for 'run' statement. Did you mean '${meant}'?`,
           severity: 1,
-          range: operandRange(operand),
+          range: operandRange(operand!),
         },
       ]);
-      expect(recorded(result.program.chunks)).toEqual([]);
+      expect(recordedRun(files, context)).toEqual([]);
     },
   );
 
-  test("says the spelling of a path into another project", () => {
+  test("says the spelling of a path into another project", (context) => {
     const files = {
       "other/main.sd": "scene start\n  done\nend\n",
       "other/helpers.luau": "harness_record(1)\n",
@@ -320,9 +339,10 @@ describe("run by quoted path", () => {
     expect(error!.data).toEqual({
       runFixes: [{ title: "Change to 'other/helpers'", newText: '"other/helpers"' }],
     });
-    const fixed = compileProject({ "main.sd": mainRunning('"other/helpers"'), ...files });
+    const fixedFiles = { "main.sd": mainRunning('"other/helpers"'), ...files };
+    const fixed = compileProject(fixedFiles);
     expect(fixed.errors).toEqual([]);
-    expect(recorded(fixed.result.program.chunks)).toEqual([1]);
+    expect(recordedRun(fixedFiles, context)).toEqual([1]);
   });
 
   test("lists every path that differs only by case", () => {

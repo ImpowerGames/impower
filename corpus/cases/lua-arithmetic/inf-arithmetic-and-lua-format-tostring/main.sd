@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+assert(tostring(1/0) == "inf")
+assert(tostring(-1/0) == "-inf")
+local a = 1 / 0
+assert(tostring(a - a) == "nan", "got " .. tostring(a - a))
+local n = 0 / 0
+assert(tostring(n * 0) == "nan", "got " .. tostring(n * 0))
+
+end

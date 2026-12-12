@@ -1,0 +1,15 @@
+function outer(v)
+  local a = v
+  function foo()
+    return a
+  end
+  define thing with
+    function get()
+      return a
+    end
+  end
+  return thing.get()
+end
+scene start
+  Got {tostring(thing.get())} {outer(7)}.
+end

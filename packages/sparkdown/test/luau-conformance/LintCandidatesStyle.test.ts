@@ -330,7 +330,7 @@ local _ = 0b100000000000000000000000000000000000000000000000000001
     ]);
   });
 
-  test("warnings reflect actual runtime rounding beyond uint64", () => {
+  test("warnings reflect actual runtime rounding beyond uint64", (context) => {
     const result = runConformanceSource(`
 assert(0xffffffffffffffff == 2^64)
 assert(0x10000000000000000 == 2^64)
@@ -341,7 +341,7 @@ assert(0b100000000000000000000000000000000000000000000000000000000000000000 == 2
 assert(0b100000000000000000000000000000000000000000000000000000000000000001 == 2^65)
 assert(18446744073709551616 == 2^64)
 assert(18446744073709551617 == 2^64)
-`);
+`, context);
     expect(result.returnedOK).toBe(true);
     expect(result.errorMessages).toEqual([]);
     expect(result.warningMessages).toEqual([IMPRECISE, IMPRECISE, IMPRECISE, IMPRECISE, IMPRECISE]);

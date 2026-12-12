@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { a = 5 }
+  return (t
+    .a)
+end

@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+do
+  local function inner(n) return n end
+end
+local x = 1
+
+end

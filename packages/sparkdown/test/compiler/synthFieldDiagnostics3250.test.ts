@@ -89,6 +89,37 @@ end
 `, schema)).map(({ message }) => message)).toContain("Arpeggio direction must be up, down.");
   });
 
+  test("arpeggio step records accept any subset of their fields and report a wrong one at the define", () => {
+    const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
+    const messages = (steps: string) => problems(compile(`define chime as synth with
+  arpeggio = { on = true, steps = ${steps} }
+end
+`, schema)).map(({ message }) => message);
+    expect(messages('{ { tone = 0 }, { tone = 4, level = 0.65, shape = "triangle" }, { level = 0 }, { phase = 0.5 }, {} }')).toEqual([]);
+    expect(messages("{}")).toEqual([]);
+    expect(messages("4")).toContain("Arpeggio steps expects a list.");
+    expect(messages("{ 0, 4 }")).toContain("arpeggio.steps[1] expects a table.");
+    expect(messages('{ { tone = "high" } }')).toContain("arpeggio.steps[1].tone expects a finite number.");
+    expect(messages('{ {}, { shape = "wobble" } }')).toContain("arpeggio.steps[2].shape has an unsupported oscillator shape 'wobble'.");
+    expect(messages("{ { tones = 4 } }")).toContain("arpeggio.steps[1].tones is not a field of this record; use tone, level, phase, shape.");
+  });
+
+  test.each(["tones = { 0, 4, 7 }", "levels = { 1, 0.5 }", "phases = { 0 }", 'shapes = { "sine" }'])(
+    "an arpeggio written with %s, which is not an arpeggio field, is reported at the define",
+    (field) => {
+      const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
+      const name = field.slice(0, field.indexOf(" "));
+      expect(problems(compile(`define chime as synth with
+  arpeggio = { on = true, ${field} }
+end
+`, schema))).toContainEqual({
+        message: `arpeggio.${name} is not a field of this table; use on, rate, rate_ramp, max_octaves, max_notes, glide, direction, steps.`,
+        severity: 1,
+        line: 4,
+      });
+    },
+  );
+
   test("a synth inheriting an invalid field is not reported again at the child", () => {
     const program = compile(`define coin as synth with
   envelope = { attack = "slow" }

@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local _v: number
+
+  -- note
+    | string
+    | boolean
+  return 5
+end

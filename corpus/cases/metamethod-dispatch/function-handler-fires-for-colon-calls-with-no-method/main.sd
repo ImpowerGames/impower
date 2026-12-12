@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local obj = newproxy(true)
+getmetatable(obj).__namecall = function(self, arg) return 42 + arg end
+host_record(obj:Foo(10))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 52 then
+  end
+  return 52
+end

@@ -1,0 +1,9 @@
+function run()
+  function foo()
+    return debug.info(1, "n") .. "|" .. debug.traceback()
+  end
+  return foo()
+end
+scene start
+  Got {run()}.
+end

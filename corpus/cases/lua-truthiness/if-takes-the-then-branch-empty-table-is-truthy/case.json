@@ -1,0 +1,8 @@
+{
+  "area": "lua-truthiness",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTruthiness.test.ts",
+    "test": "Lua truthiness in conditions > if {} takes the then-branch (empty table is truthy)"
+  }
+}

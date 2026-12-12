@@ -1,0 +1,4 @@
+scene start
+  Value {f()}.
+end
+function f(): number --[[c]] return 5 end

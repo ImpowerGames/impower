@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
+import type { RecordingContext } from "../corpus/recordedStory";
 import { runConformanceSource } from "./conformanceTestHarness";
 
-const passes = (source: string, name = "repro.luau") => {
-  const r = runConformanceSource(source, undefined, name);
+const passes = (source: string, context: RecordingContext) => {
+  const r = runConformanceSource(source, context);
   expect(r.errorMessages.join("\n")).toBe("");
   expect(r.returnedOK).toBe(true);
 };
@@ -24,7 +25,7 @@ end
 `;
 
 describe("mixed-type binary operators", () => {
-  test("equality of different types is false and never raises", () => {
+  test("equality of different types is false and never raises", (context) => {
     passes(`${CHECK}
 check(function() return 1 == "1" end, "true|false")
 check(function() return 1 ~= "1" end, "true|true")
@@ -36,10 +37,10 @@ check(function() return "true" == true end, "true|false")
 check(function() return print == "print" end, "true|false")
 check(function() return (function() end) == 0 end, "true|false")
 check(function() return {} ~= true end, "true|true")
-done()`);
+done()`, context);
   });
 
-  test("equality of one type still compares values", () => {
+  test("equality of one type still compares values", (context) => {
     passes(`${CHECK}
 check(function() return 1 == 1.0 end, "true|true")
 check(function() return "a" == "a" end, "true|true")
@@ -54,10 +55,10 @@ check(function() return f == f end, "true|true")
 check(function() return f == g end, "true|false")
 check(function() return f == print end, "true|false")
 check(function() return print == print end, "true|true")
-done()`);
+done()`, context);
   });
 
-  test("arithmetic on a boolean raises", () => {
+  test("arithmetic on a boolean raises", (context) => {
     passes(`${CHECK}
 check(function() return true + 1 end, "false|attempt to perform arithmetic (add) on boolean and number")
 check(function() return 1 - false end, "false|attempt to perform arithmetic (sub) on number and boolean")
@@ -67,10 +68,10 @@ check(function() return false % 2 end, "false|attempt to perform arithmetic (mod
 check(function() return 2 ^ true end, "false|attempt to perform arithmetic (pow) on number and boolean")
 check(function() return true // 1 end, "false|attempt to perform arithmetic (idiv) on boolean and number")
 check(function() local b = true return -b end, "false|attempt to perform arithmetic (unm) on boolean")
-done()`);
+done()`, context);
   });
 
-  test("ordering of mixed types or two booleans raises", () => {
+  test("ordering of mixed types or two booleans raises", (context) => {
     passes(`${CHECK}
 check(function() return 1 < "a" end, "false|attempt to compare number < string")
 check(function() return "a" <= 5 end, "false|attempt to compare string <= number")
@@ -79,20 +80,20 @@ check(function() return 1 >= "1" end, "false|attempt to compare string <= number
 check(function() return true < false end, "false|attempt to compare boolean < boolean")
 check(function() return 1 <= true end, "false|attempt to compare number <= boolean")
 check(function() return true > 1 end, "false|attempt to compare number < boolean")
-done()`);
+done()`, context);
   });
 
-  test("what Luau coerces stays coerced", () => {
+  test("what Luau coerces stays coerced", (context) => {
     passes(`${CHECK}
 check(function() return "10" + 1 end, "true|11")
 check(function() return 1 .. "" end, "true|1")
 check(function() return "a" < "b" end, "true|true")
 check(function() return 1 < 2.5 end, "true|true")
 check(function() return "x" .. 2 end, "true|x2")
-done()`);
+done()`, context);
   });
 
-  test("a builtin predicate on a float returns a boolean", () => {
+  test("a builtin predicate on a float returns a boolean", (context) => {
     passes(`${CHECK}
 check(function() return math.isnan(math.huge) == false end, "true|true")
 check(function() return type(math.isnan(1.5)) end, "true|boolean")
@@ -101,10 +102,10 @@ check(function() return math.isfinite(1.5) == true end, "true|true")
 check(function() return math.isfinite(math.huge) end, "true|false")
 check(function() return math.floor(2.5) end, "true|2")
 check(function() return -2.5 end, "true|-2.5")
-done()`);
+done()`, context);
   });
 
-  test("metamethods run before the type checks raise", () => {
+  test("metamethods run before the type checks raise", (context) => {
     passes(`${CHECK}
 local mt = {
   __add = function(a, b) return "add" end,
@@ -121,10 +122,10 @@ check(function() return a <= b end, "true|false")
 check(function() return a == b end, "true|true")
 check(function() return a == true end, "true|false")
 check(function() return a < 1 end, "false|attempt to compare table < number")
-done()`);
+done()`, context);
   });
 
-  test("a table and a userdata sharing comparison handlers stay apart", () => {
+  test("a table and a userdata sharing comparison handlers stay apart", (context) => {
     passes(`${CHECK}
 local u = newproxy(true)
 local mt = getmetatable(u)
@@ -145,6 +146,6 @@ check(function() return u < u2 end, "true|true")
 check(function() return table.find({t}, u) end, "true|nil")
 check(function() return table.find({u}, u) end, "true|1")
 check(function() return (pcall(table.sort, {t, u})) end, "true|false")
-done()`);
+done()`, context);
   });
 });

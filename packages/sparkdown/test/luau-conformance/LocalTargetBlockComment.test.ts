@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { checkLuau, describeDiagnostic, inDiagnosticOrder, luauSyntaxErrors } from "./typecheckTestHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
 
 function nodeNames(source: string): string[] {
   const tree = parseSource(source);
@@ -30,12 +31,12 @@ describe("a local target followed by a block comment", () => {
 });
 
 describe("a local target followed by a block comment lowers and runs", () => {
-  function run(source: string) {
-    const ctx = makeRuntimeStoryFromSource(source);
+  function run(source: string, context: RecordingContext) {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     return { errors: ctx.errorMessages, output: ctx.story.ContinueMaximally() };
   }
 
-  test.each([
+  test.for([
     ["local x --[[c]] = 1\n  return x", "Value 1.\n"],
     ["local x --[[c]]: number = 2\n  return x", "Value 2.\n"],
     ["local x --[[c]] : number = 3\n  return x", "Value 3.\n"],
@@ -48,8 +49,8 @@ describe("a local target followed by a block comment lowers and runs", () => {
     ["local x --[[c]], --[[d]] y = 5, 7\n  return x + y", "Value 12.\n"],
     ["local x --[[c]] return 13", "Value 13.\n"],
     ["local t = {14}\n  local x = t[1] :: number\n  return x", "Value 14.\n"],
-  ])("%j", (statements, output) => {
-    expect(run(`function f()\n  ${statements}\nend\nscene start\n  Value {f()}.\nend\n`)).toEqual({ errors: [], output });
+  ])("%j", ([statements, output], context) => {
+    expect(run(`function f()\n  ${statements}\nend\nscene start\n  Value {f()}.\nend\n`, context)).toEqual({ errors: [], output });
   });
 });
 

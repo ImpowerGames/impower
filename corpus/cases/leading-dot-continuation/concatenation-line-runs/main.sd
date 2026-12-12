@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local y = "a"
+  local z = y
+    .. "b"
+  return z
+end

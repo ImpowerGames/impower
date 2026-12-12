@@ -1,0 +1,9 @@
+function run()
+  function foo(...) return 2 end
+  local a
+  a, foo = (function() return 1, function() return 100 end end)()
+  return foo()
+end
+scene start
+  Got {run()}.
+end

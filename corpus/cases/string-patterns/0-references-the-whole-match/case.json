@@ -1,0 +1,8 @@
+{
+  "area": "string-patterns",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/StringPatterns.test.ts",
+    "test": "string.gsub — string replacement > `%0` references the whole match"
+  }
+}

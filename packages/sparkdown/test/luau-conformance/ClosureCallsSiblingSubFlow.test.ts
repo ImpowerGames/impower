@@ -2,10 +2,11 @@ import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { compileScript, programSession, storyBeats } from "../program/programHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 
-function run(source: string): { text: string; errors: string[] } {
-  const ctx = makeRuntimeStoryFromSource(source);
+function run(source: string, context: RecordingContext): { text: string; errors: string[] } {
+  const ctx = makeRuntimeStoryFromSource(source, context);
   const errors = [...ctx.errorMessages];
   ctx.story.onError = (m: string) => errors.push(m);
   const text = ctx.story.ContinueMaximally();
@@ -27,7 +28,7 @@ const story = (body: string[]) =>
   ].join("\n");
 
 describe("a closure that calls a variadic function of the same function", () => {
-  test.each([
+  test.for<[string, string[]]>([
     ["called directly", ["return foo()"]],
     ["a function value calling it", ["local bar = function()", "  return foo()", "end", "return bar()"]],
     [
@@ -75,11 +76,11 @@ describe("a closure that calls a variadic function of the same function", () => 
         "return baz()",
       ],
     ],
-  ])("%s reads the local it closes over", (_, body) => {
-    expect(run(story(body))).toEqual({ text: "Got 10.\n", errors: [] });
+  ])("%s reads the local it closes over", ([_, body], context) => {
+    expect(run(story(body), context)).toEqual({ text: "Got 10.\n", errors: [] });
   });
 
-  test("a closure's call writes the local the function closes over", () => {
+  test("a closure's call writes the local the function closes over", (context) => {
     const source = [
       "function run()",
       "  local base = 10",
@@ -97,10 +98,10 @@ describe("a closure that calls a variadic function of the same function", () => 
       "  Got {run()}.",
       "end",
     ].join("\n");
-    expect(run(source)).toEqual({ text: "Got 12.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 12.\n", errors: [] });
   });
 
-  test("a closure whose local of the name hides the function calls its local", () => {
+  test("a closure whose local of the name hides the function calls its local", (context) => {
     const source = story([
       "local bar = function()",
       "  local foo = function() return 7 end",
@@ -108,10 +109,10 @@ describe("a closure that calls a variadic function of the same function", () => 
       "end",
       "return bar()",
     ]);
-    expect(run(source)).toEqual({ text: "Got 7.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 7.\n", errors: [] });
   });
 
-  test("a closure calling a variadic function that calls itself", () => {
+  test("a closure calling a variadic function that calls itself", (context) => {
     const source = [
       "function run()",
       "  local base = 10",
@@ -128,10 +129,10 @@ describe("a closure that calls a variadic function of the same function", () => 
       "  Got {run()}.",
       "end",
     ].join("\n");
-    expect(run(source)).toEqual({ text: "Got 10.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 10.\n", errors: [] });
   });
 
-  test("a closure reading a local of the same function besides the function's", () => {
+  test("a closure reading a local of the same function besides the function's", (context) => {
     const source = story([
       "local other = 5",
       "local bar = function()",
@@ -139,7 +140,7 @@ describe("a closure that calls a variadic function of the same function", () => 
       "end",
       "return bar()",
     ]);
-    expect(run(source)).toEqual({ text: "Got 15.\n", errors: [] });
+    expect(run(source, context)).toEqual({ text: "Got 15.\n", errors: [] });
   });
 });
 

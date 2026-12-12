@@ -1,0 +1,6 @@
+scene start
+  Value {f(3)}.
+end
+function f(n) local x = {}; for i = 1, n do x[i] = i end;
+  return #x
+end

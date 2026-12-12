@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function double(x) return x * 2 end
+local t = double(5)
+assert(t == 10, "got " .. tostring(t))
+
+end

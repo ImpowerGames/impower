@@ -1,0 +1,8 @@
+{
+  "area": "globals-table",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/GlobalsTable.test.ts",
+    "test": "_G globals table > _G write is visible as a plain global read"
+  }
+}

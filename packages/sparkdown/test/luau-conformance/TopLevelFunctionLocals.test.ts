@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
-import { compileScript, errorsOf, programSession, storyBeats } from "../program/programHarness";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { compileScript, errorsOf, programSession, recordedScript, storyBeats } from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
@@ -20,10 +22,12 @@ const quiet = <T>(run: () => T): T => {
   }
 };
 
-const shown = (root: ProgramRoot) => {
-  const { beats, errors } = storyBeats(new ProgramStory(root));
+const played = (story: PlayedStory) => {
+  const { beats, errors } = storyBeats(story);
   return { texts: beats.map((b) => b.text.trim()), errors };
 };
+
+const shown = (root: ProgramRoot) => played(new ProgramStory(root));
 
 const rootOf = (lines: string[]) =>
   quiet(() => {
@@ -34,6 +38,12 @@ const rootOf = (lines: string[]) =>
 
 const run = (lines: string[]) => quiet(() => shown(rootOf(lines)));
 
+const play = (lines: string[], context: RecordingContext) =>
+  quiet(() => {
+    rootOf(lines);
+    return played(recordedScript([...lines, ""].join("\n"), context));
+  });
+
 const got = (...texts: string[]) => ({ texts, errors: [] });
 
 const inScene = (lines: string[]) => ["scene start", ...lines.map((line) => `  ${line}`), "end"];
@@ -41,39 +51,39 @@ const inScene = (lines: string[]) => ["scene start", ...lines.map((line) => `  $
 const withStart = (declarations: string[], story: string[]) => [...declarations, ...inScene(story)];
 
 describe("a function written at the top level", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a store", "store a = 1"],
     ["a const", "const a = 1"],
-  ])("reads %s", (_, decl) => {
-    expect(run(withStart([decl, "function g()", "  return a", "end"], ["Got {tostring(g())}."]))).toEqual(got("Got 1."));
+  ])("reads %s", ([_, decl], context) => {
+    expect(play(withStart([decl, "function g()", "  return a", "end"], ["Got {tostring(g())}."]), context)).toEqual(got("Got 1."));
   });
 
-  test("reads and writes a global", () => {
+  test("reads and writes a global", (context) => {
     expect(
-      run(withStart(["function inc()", "  count = count + 1", "end"], ["count = 0", "& inc()", "& inc()", "Got {count}."])),
+      play(withStart(["function inc()", "  count = count + 1", "end"], ["count = 0", "& inc()", "& inc()", "Got {count}."]), context),
     ).toEqual(got("Got 2."));
   });
 
-  test("reads the builtin where no local takes its name", () => {
-    expect(run(withStart(["function lib()", "  return math.abs(-3)", "end"], ["Got {lib()}."]))).toEqual(
+  test("reads the builtin where no local takes its name", (context) => {
+    expect(play(withStart(["function lib()", "  return math.abs(-3)", "end"], ["Got {lib()}."]), context)).toEqual(
       got("Got 3."),
     );
   });
 });
 
 describe("a local function written in a scene and the scene's local", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a plain local", "local a = 1"],
     ["an & local", "& local a = 1"],
-  ])("reads %s", (_, decl) => {
-    expect(run(inScene([decl, "local function g()", "  return a", "end", "Got {tostring(g())}."]))).toEqual(
+  ])("reads %s", ([_, decl], context) => {
+    expect(play(inScene([decl, "local function g()", "  return a", "end", "Got {tostring(g())}."]), context)).toEqual(
       got("Got 1."),
     );
   });
 
-  test("calls a closure the local holds", () => {
+  test("calls a closure the local holds", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "& local a = 1",
           "& local f = function() return a end",
@@ -82,13 +92,14 @@ describe("a local function written in a scene and the scene's local", () => {
           "end",
           "Got {tostring(g())}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 1."));
   });
 
-  test("writes it, in the cell a closure over it shares", () => {
+  test("writes it, in the cell a closure over it shares", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local a = 1",
           "local f = function() return a end",
@@ -98,21 +109,23 @@ describe("a local function written in a scene and the scene's local", () => {
           "& set()",
           "Got {a} {f()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 5 5."));
   });
 
-  test("reads the scene's local where a block shadows it", () => {
+  test("reads the scene's local where a block shadows it", (context) => {
     expect(
-      run(
+      play(
         inScene(["local a = 1", "local function g()", "  return a", "end", "if true then", "  local a = 2", "  Got {g()} {a}.", "end"]),
+        context,
       ),
     ).toEqual(got("Got 1 2."));
   });
 
-  test("reads it through another function and through recursion", () => {
+  test("reads it through another function and through recursion", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local n = 0",
           "local function r(k)",
@@ -127,19 +140,20 @@ describe("a local function written in a scene and the scene's local", () => {
           "end",
           "Got {h()} {n}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 4 4."));
   });
 
-  test("keeps its own local of the name", () => {
+  test("keeps its own local of the name", (context) => {
     expect(
-      run(inScene(["local a = 1", "local function g()", "  local a = 3", "  a = a + 1", "  return a", "end", "Got {g()} {a}."])),
+      play(inScene(["local a = 1", "local function g()", "  local a = 3", "  a = a + 1", "  return a", "end", "Got {g()} {a}."]), context),
     ).toEqual(got("Got 4 1."));
   });
 
-  test("passes the local to a closure it makes", () => {
+  test("passes the local to a closure it makes", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local a = 1",
           "local function g()",
@@ -149,27 +163,28 @@ describe("a local function written in a scene and the scene's local", () => {
           "a = 4",
           "Got {h()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 4."));
   });
 
-  test.each([
+  test.for<[string, string[]]>([
     ["a function", ["local count = 0", "local function inc()", "  count = count + 1", "  return count", "end", "Got {inc()} {count}."]],
     ["a closure", ["local count = 0", "local inc = function() count = count + 1 return count end", "Got {inc()} {count}."]],
     ["a closure in a function", ["local count = 0", "local function g()", "  local inc = function() count = count + 1 return count end", "  return inc()", "end", "Got {g()} {count}."]],
-  ])("reads and writes a local named after a stdlib entry in %s", (_, lines) => {
-    expect(run(inScene(lines))).toEqual(got("Got 1 1."));
+  ])("reads and writes a local named after a stdlib entry in %s", ([_, lines], context) => {
+    expect(play(inScene(lines), context)).toEqual(got("Got 1 1."));
   });
 
-  test("reads a local that takes a stdlib namespace's name", () => {
-    expect(run(inScene(["local math = 7", "local function g()", "  return math", "end", "Got {g()}."]))).toEqual(
+  test("reads a local that takes a stdlib namespace's name", (context) => {
+    expect(play(inScene(["local math = 7", "local function g()", "  return math", "end", "Got {g()}."]), context)).toEqual(
       got("Got 7."),
     );
   });
 
-  test("calls a method of a local that takes a stdlib namespace's name", () => {
+  test("calls a method of a local that takes a stdlib namespace's name", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local table = { nogetn = function() return 1 end }",
           "local function run()",
@@ -177,25 +192,27 @@ describe("a local function written in a scene and the scene's local", () => {
           "end",
           "Got {run()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 1."));
   });
 
-  test("reads it in a variadic function", () => {
+  test("reads it in a variadic function", (context) => {
     expect(
-      run(inScene(["local a = 1", "local function g(...)", "  return a + select('#', ...)", "end", "Got {g(1, 2)}."])),
+      play(inScene(["local a = 1", "local function g(...)", "  return a + select('#', ...)", "end", "Got {g(1, 2)}."]), context),
     ).toEqual(got("Got 3."));
   });
 });
 
 describe("a define's method written at the top level", () => {
-  test("reads a store", () => {
+  test("reads a store", (context) => {
     expect(
-      run(
+      play(
         withStart(
           ["store a = 1", "define thing with", "  function get()", "    return a", "  end", "end"],
           ["Got {tostring(thing.get())}."],
         ),
+        context,
       ),
     ).toEqual(got("Got 1."));
   });
@@ -217,29 +234,29 @@ describe("a define written in a function", () => {
     "end",
   ];
 
-  test("has methods that read the function's local", () => {
-    expect(run(withStart(outer(["return a"]), ["Got {outer(7)}."]))).toEqual(got("Got 7."));
+  test("has methods that read the function's local", (context) => {
+    expect(play(withStart(outer(["return a"]), ["Got {outer(7)}."]), context)).toEqual(got("Got 7."));
   });
 
-  test("has methods that reach the function's local through a call", () => {
-    expect(run(withStart(outer(["return foo()"]), ["Got {outer(7)}."]))).toEqual(got("Got 7."));
+  test("has methods that reach the function's local through a call", (context) => {
+    expect(play(withStart(outer(["return foo()"]), ["Got {outer(7)}."]), context)).toEqual(got("Got 7."));
   });
 
-  test("gives its methods the locals of each call", () => {
-    expect(run(withStart(outer(["return a"]), ["Got {outer(1)} {outer(2)} {thing.get()}."]))).toEqual(
+  test("gives its methods the locals of each call", (context) => {
+    expect(play(withStart(outer(["return a"]), ["Got {outer(1)} {outer(2)} {thing.get()}."]), context)).toEqual(
       got("Got 1 2 2."),
     );
   });
 
-  test("has methods that read nil before the function runs", () => {
-    expect(run(withStart(outer(["return a"]), ["Got {tostring(thing.get())} {outer(7)}."]))).toEqual(
+  test("has methods that read nil before the function runs", (context) => {
+    expect(play(withStart(outer(["return a"]), ["Got {tostring(thing.get())} {outer(7)}."]), context)).toEqual(
       got("Got nil 7."),
     );
   });
 
-  test("leaves the methods of another define of its name alone", () => {
+  test("leaves the methods of another define of its name alone", (context) => {
     expect(
-      run(
+      play(
         withStart(
           [
             "define thing as kind with",
@@ -259,39 +276,41 @@ describe("a define written in a function", () => {
           ],
           ["Before {kind.thing.get()}.", "Got {outer(7)} {kind.thing.get()}."],
         ),
+        context,
       ),
     ).toEqual(got("Before 3.", "Got 3 3."));
   });
 
-  test("has methods that keep the function's local across a save and a load", () => {
+  test("has methods that keep the function's local across a save and a load", (context) => {
     const lines = withStart(outer(["return a"]), ["First {outer(7)}.", "Second {tostring(thing.get())}."]);
-    const story = new ProgramStory(rootOf(lines));
+    rootOf(lines);
+    const text = [...lines, ""].join("\n");
+    const story = recordedScript(text, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First 7.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf(lines));
-    loaded.loadSave(save);
+    const loaded = recordedScript(text, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Second 7."));
   });
 });
 
 describe("a save holding a top-level method value", () => {
-  test("loads, and a method whose define reads a scene's local passes its parameters", () => {
+  test("loads, and a method whose define reads a scene's local passes its parameters", (context) => {
     const text = readFileSync(join(FIXTURES, "nested-define-method-value.sd"), "utf-8").trimEnd();
-    const story = new ProgramStory(rootOf([text]));
+    rootOf([text]);
+    const story = recordedScript(`${text}\n`, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf([text]));
-    loaded.loadSave(save);
+    const loaded = recordedScript(`${text}\n`, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Got 7."));
   });
 });
 
 describe("a save taken after a local function reached the scene's local", () => {
-  test("loads into a fresh game, where the function and a closure still share the local", () => {
+  test("loads into a fresh game, where the function and a closure still share the local", (context) => {
     const lines = inScene([
       "local a = 1",
       "local f = function() return a end",
@@ -302,12 +321,13 @@ describe("a save taken after a local function reached the scene's local", () => 
       "First {inc()} {f()}.",
       "Second {inc()} {f()}.",
     ]);
-    const story = new ProgramStory(rootOf(lines));
+    rootOf(lines);
+    const text = [...lines, ""].join("\n");
+    const story = recordedScript(text, context);
     story.onError = () => {};
     expect(story.Continue()?.trim()).toBe("First 2 2.");
-    const save = story.toSave();
-    const loaded = new ProgramStory(rootOf(lines));
-    loaded.loadSave(save);
+    const loaded = recordedScript(text, context);
+    loaded.state.LoadJson(story.state.ToJson());
     const { beats, errors } = storyBeats(loaded);
     expect({ texts: beats.map((b) => b.text.trim()), errors }).toEqual(got("Second 3 3."));
   });

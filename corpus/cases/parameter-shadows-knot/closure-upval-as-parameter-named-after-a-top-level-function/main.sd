@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function concat(head) return tostring(head) end
+local thunk = (function() return concat(1) end)
+assert(true)
+
+end

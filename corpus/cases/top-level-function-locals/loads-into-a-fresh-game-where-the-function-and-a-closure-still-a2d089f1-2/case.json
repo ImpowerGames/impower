@@ -1,0 +1,8 @@
+{
+  "area": "top-level-function-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelFunctionLocals.test.ts",
+    "test": "a save taken after a local function reached the scene's local > loads into a fresh game, where the function and a closure still share the local"
+  }
+}

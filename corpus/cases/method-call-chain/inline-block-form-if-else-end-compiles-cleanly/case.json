@@ -1,0 +1,8 @@
+{
+  "area": "method-call-chain",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MethodCallChain.test.ts",
+    "test": "block-form `if ... end` doesn't desync the parse > inline block-form `if ... else ... end` compiles cleanly"
+  }
+}

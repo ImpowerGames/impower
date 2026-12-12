@@ -1,0 +1,12 @@
+
+
+scene start
+  & harness_record(type(1))
+  done
+end
+
+function harness_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "number" then
+  end
+  return "number"
+end

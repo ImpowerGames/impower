@@ -1,0 +1,20 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local t1 = { __lt = function() return true end }
+local c = setmetatable({}, t1)
+local d = {}
+assert(not pcall(function() return c < d end))
+setmetatable(d, { __lt = t1.__lt })
+assert(c < d)
+setmetatable(d, { __lt = function() return true end })
+assert(not pcall(function() return c < d end))
+
+
+end

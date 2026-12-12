@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local seen
+local t = setmetatable({}, { __index = function(_, k) seen = k return nil end })
+local _ = t[3]
+assert(type(seen) == "number" and seen == 3)
+
+
+end

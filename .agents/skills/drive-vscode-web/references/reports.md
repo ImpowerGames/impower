@@ -61,4 +61,20 @@ Then open the PNG and look at it. The JSON is a convenience, not the gate.
 
 After a change, rebuild using [build instructions](build.md) and run `verify` again. Each `verify` loads a fresh page, which fetches the extension from disk, so the server does not need restarting. `verify` drives only the server its own record started: a record whose pid is another process by now is refused with `down` then `up`, so a report never describes another worktree's workbench under this worktree's build.
 
+## 4. Time an edit to its diagnostics
+
+`diagnostics` types an edit into the served workbench and reports how long the language server takes to send the file's diagnostics, the figures the web editor's `diagnostics` takes (read [diagnostics after an edit](../../drive-web-editor/references/performance.md#diagnostics-after-an-edit) for each figure and the options it shares). It measures the folder `up` serves, so serve the project first:
+
+```bash
+node .agents/skills/drive-vscode-web/driver.mjs up --project <folder>
+node .agents/skills/drive-vscode-web/driver.mjs diagnostics --project <folder> --file Scripts/ui.sd --line 303 --word 100% --options 90%,80%
+node .agents/skills/drive-vscode-web/driver.mjs diagnostics --line 6515 --word important --options urgent,pressing,vital
+```
+
+For the fixture, write it with `node scripts/bench/preview-fixture.mjs <dir>`, serve it with `up --project <dir>`, and pass the target line it prints: `diagnostics --line 2418 --word concerned`. `--project` is a check: the run is refused unless the server serves that folder. `--file` is a path inside the folder, opened by expanding its folders in the Explorer (Quick Open finds no files in the served workbench). The command waits for the file's diagnostics to settle by the rule `verify` uses, for up to 300 s, since a large project's first compile takes a minute or more.
+
+Each sample puts the caret after the word with Go to Line, selects it with Shift+Left until the status bar reads `(<n> selected)`, waits for the language server to go quiet, and types the option with real key presses. The status bar's problem counter, which `verify` reads once a second, cannot time this: the run reads the language server's worker instead. The browser is launched with a remote debugging port, the worker titled `ExtensionHostWorker -> sparkdown-language-server.js` is attached over the Chrome DevTools Protocol, and the same wrapper the web editor's command installs stamps each message on the worker's clock, at 0.1 ms resolution. The keydown is read in the workbench page. `clock` reports the resolution and how far the worker's clock fell outside the page's readings around it; the language server runs under the extension host's origin, which can put the two clocks in different renderer processes, and `skewMs` is the check that they agree.
+
+The report is the web editor's, with `serverWorker` naming the worker it read and `initial` the status bar's reading when the opened file had settled. Edits are not saved: the file on disk is unchanged, and the run types the word back so `restoredMatches` can say the editor's line reads as on disk. The served workbench is the browser build of the extension; a desktop host is not measured.
+
 ---
