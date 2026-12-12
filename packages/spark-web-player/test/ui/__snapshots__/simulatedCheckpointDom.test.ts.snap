@@ -3476,7 +3476,7 @@ spark-web-player #game .textstream_end {
                         },
                       ],
                       "class": "continue_indicator",
-                      "style": "opacity: 1; animation-play-state: paused;",
+                      "style": "opacity: 1; animation-play-state: running;",
                       "tag": "div",
                     },
                   ],
