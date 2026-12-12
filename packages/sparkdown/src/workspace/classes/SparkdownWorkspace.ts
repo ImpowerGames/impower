@@ -1033,6 +1033,7 @@ export abstract class SparkdownWorkspace {
       !force &&
       !anyDocChanged &&
       state.program &&
+      this._programStates.get(state.program.uri)?.program === state.program &&
       this._compiledFilesRevisions.get(state.program.uri) === this._filesRevision &&
       this.scriptsCurrent(state.program.scripts)
     ) {

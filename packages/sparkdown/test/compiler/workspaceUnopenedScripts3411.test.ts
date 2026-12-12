@@ -14,6 +14,8 @@ const EXTRA = "file://proj/extra.sd";
 const STORY = "file://proj/story.sd";
 const OTHER_MAIN = "file://other/main.sd";
 const AVA = "file://proj/ava.png";
+const SUB_MAIN = "file://proj/sub/main.sd";
+const SUB_SCENE = "file://proj/sub/scene.sd";
 
 const script = (uri: string, name: string, text: string, version: number): File =>
   ({ uri, name, type: "script", ext: "sd", text, version, languageId: "sparkdown" }) as File;
@@ -243,6 +245,26 @@ describe("a project whose other scripts were loaded but never opened", () => {
     expect(after).not.toBe(first);
     expect(errorsIn(after, MAIN)).toBeGreaterThan(0);
   });
+
+  for (const [name, root, scene, errors] of [
+    ["gains a scene from its new story", "scene root_start\n  Hi.\nend\n", "scene sub_scene\n  -> sub_start\nend\n", 0],
+    ["loses a scene of its old story", "scene root_only\n  Hi.\nend\n", "scene sub_scene\n  -> root_only\nend\n", 1],
+  ] as const) {
+    it(`compiles a script that leaves its story for a new one in its folder, where it ${name}`, async () => {
+      const workspace = new TestWorkspace([script(MAIN, "main", root, 1), script(SUB_SCENE, "scene", scene, 0)], [{ uri: MAIN, version: 1 }]);
+      const first = await workspace.compile(MAIN, false);
+      expect(Object.keys(first?.scripts ?? {})).toEqual(expect.arrayContaining([MAIN, SUB_SCENE]));
+      workspace.disk.set(SUB_MAIN, { text: "scene sub_start\n  -> sub_scene\nend\n", version: 0 });
+      await workspace.createFile(SUB_MAIN);
+      await vi.advanceTimersByTimeAsync(1000);
+      const story = await workspace.compile(MAIN, false);
+      expect(Object.keys(story?.scripts ?? {})).not.toContain(SUB_SCENE);
+      const moved = await workspace.compile(SUB_SCENE, false);
+      expect(moved).not.toBe(first);
+      expect(moved?.uri).toBe(SUB_MAIN);
+      expect(Math.min(errorsIn(moved, SUB_SCENE), 1)).toBe(errors);
+    });
+  }
 
   it("compiles again after a keystroke in the open script", async () => {
     const workspace = story("scene start\n  Hello.\nend\n", "scene next_scene\n  Hi.\nend\n");

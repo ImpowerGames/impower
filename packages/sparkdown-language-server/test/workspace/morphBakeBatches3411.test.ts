@@ -448,6 +448,22 @@ end`;
     expect(codes(publishes(KIT).at(-1))).not.toContain("morph-source-unreadable");
   }, 60_000);
 
+  it("cancels the bakes of a deleted story, recording nothing for them", async () => {
+    const { workspace, recorded, state, open } = setup([
+      [SCRIPT_A, {}],
+      [BLOCKER, { uri: BLOCKER, text: CLEAN }],
+    ]);
+    const program = compileProgram(SCRIPT_A, `${BLINK}\n[[blocker]]\n`, [{ uri: BLOCKER, name: "blocker", svg: CLEAN }], true);
+    const key = program.morphs.variants.blocker[0].key;
+    workspace.onCompiledTextDocument({ textDocument: { uri: SCRIPT_A }, program });
+    await until(() => state.blockerStarted);
+    workspace.onDeletedFile({ uri: SCRIPT_A, name: "a", ext: "sd", type: "script" });
+    open();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(state.bakes).toBe(1);
+    expect(recorded(key)).toBeUndefined();
+  }, 60_000);
+
   it("cancels a bake a newer compile no longer shows, recording nothing for it", async () => {
     const { workspace, recorded, state, open } = setup([
       [MAIN, {}],
