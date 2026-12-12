@@ -216,8 +216,19 @@ const STRUCTURAL = /[+~]|:(first-child|last-child|only-child|nth-child|nth-last-
 interface StagedPlace {
   parent: Element;
   next: Element | null;
-  create: { type?: string; name?: string; attributes?: Record<string, string | null> };
+  root: string;
 }
+
+interface StagedShape {
+  type: string;
+  name: string;
+  attributes: Record<string, string>;
+  children: string[];
+}
+
+const PSEUDO_ELEMENT = /::?(before|after|marker|placeholder|selection|backdrop|first-line|first-letter|file-selector-button|-webkit-[a-z-]+|-moz-[a-z-]+)(\([^)]*\))?/g;
+
+const STRUCTURAL_SELECTORS = new WeakMap<CSSStyleSheet, string[]>();
 
 const HALTS_DRAWING_AHEAD = new Set([
   "ui/beat",
@@ -1220,7 +1231,7 @@ export default class UIManager extends Manager {
       laidOut(node);
     const hold = (records: MutationRecord[]) => {
       if (!holdsBottom()) {
-        if (follow.pinned && records.some((record) => record.type === "childList")) {
+        if (follow.pinned && records.some((record) => record.type === "childList" || record.attributeName === STAGED_ATTRIBUTE)) {
           toEnd();
         }
         return;
@@ -1359,7 +1370,7 @@ export default class UIManager extends Manager {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: [STREAM_RESERVED_ATTRIBUTE, STREAM_STACK_ATTRIBUTE, "style", "class"],
+        attributeFilter: [STREAM_RESERVED_ATTRIBUTE, STREAM_STACK_ATTRIBUTE, STAGED_ATTRIBUTE, "style", "class"],
       });
     }
   }
@@ -1538,7 +1549,7 @@ export default class UIManager extends Manager {
     }
     const initial = [...fresh.initial].filter((el) => el.isConnected);
     if (initial.length > 0) {
-      const settle = this._presence.enterInitial(initial);
+      const settle = this._presence.enterInitial(initial, true);
       for (const el of initial) {
         el.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       }
@@ -1548,7 +1559,14 @@ export default class UIManager extends Manager {
 
   protected deferredPresence(element: HTMLElement, attributes: Record<string, string | null> | null | undefined): boolean {
     const fresh = this._fresh;
-    if (!fresh?.made.has(element) || !attributes || !(PRESENCE_ATTRIBUTE in attributes)) {
+    if (!fresh?.made.has(element)) {
+      return false;
+    }
+    if (attributes === null) {
+      fresh.initial.delete(element);
+      return false;
+    }
+    if (!attributes || !(PRESENCE_ATTRIBUTE in attributes)) {
       return false;
     }
     if (attributes[PRESENCE_ATTRIBUTE] === "initial") {
@@ -1635,6 +1653,24 @@ export default class UIManager extends Manager {
     }
     const gone = (node: Element | null | undefined) => !!node && [...doomed].some((d) => d === node || d.contains(node));
     const places: StagedPlace[] = [];
+    const shapes = new Map<string, StagedShape>();
+    const shape = (id: string, attributes: Record<string, string | null> | null | undefined) => {
+      const target = shapes.get(id);
+      if (!target) {
+        return;
+      }
+      if (attributes === null) {
+        target.attributes = {};
+        return;
+      }
+      for (const [name, value] of Object.entries(attributes ?? {})) {
+        if (value == null) {
+          delete target.attributes[name];
+        } else {
+          target.attributes[name] = String(value);
+        }
+      }
+    };
     const freeze = (id: unknown) => {
       if (typeof id === "string" && made.has(id)) {
         frozen.add(made.get(id)!);
@@ -1649,6 +1685,9 @@ export default class UIManager extends Manager {
         if (id && !made.has(id) && !late.has(id) && !peek(id)) {
           if (open(p.parent)) {
             made.set(id, made.get(p.parent)!);
+            shapes.set(id, { type: String(p.type || "div"), name: p.name ?? "", attributes: {}, children: [] });
+            shape(id, p.attributes);
+            shapes.get(p.parent)?.children.push(id);
             staged.add(op);
             continue;
           }
@@ -1665,7 +1704,9 @@ export default class UIManager extends Manager {
                   ? cursor.nextElementSibling
                   : null
                 : parent.firstElementChild;
-            places.push({ parent, next, create: p });
+            places.push({ parent, next, root: id });
+            shapes.set(id, { type: String(p.type || "div"), name: p.name ?? "", attributes: {}, children: [] });
+            shape(id, p.attributes);
             made.set(id, id);
             roots.set(op, new Set(doomed));
             staged.add(op);
@@ -1679,6 +1720,9 @@ export default class UIManager extends Manager {
       }
       if (UpdateElementMessage.type.isRequest(msg)) {
         if (open(p.element)) {
+          if (p.attributes !== undefined) {
+            shape(p.element, p.attributes);
+          }
           staged.add(op);
         } else {
           freeze(p.element);
@@ -1690,7 +1734,12 @@ export default class UIManager extends Manager {
         if (!elements) {
           return undefined;
         }
-        if (WriteTextMessage.type.isRequest(msg) && elements.length > 0 && elements.every(open)) {
+        if (
+          WriteTextMessage.type.isRequest(msg) &&
+          (p.instant || p.held || typeof p.time === "number") &&
+          elements.length > 0 &&
+          elements.every(open)
+        ) {
           staged.add(op);
         } else {
           elements.forEach(freeze);
@@ -1713,7 +1762,7 @@ export default class UIManager extends Manager {
         freeze(effect.element);
       }
     }
-    return roots.size > 0 && !this.structuralRisk(places) ? { staged, roots } : undefined;
+    return roots.size > 0 && !this.structuralRisk(places, shapes) ? { staged, roots } : undefined;
   }
 
   protected placeStaged(create: RequestMessage, doomed: Set<Element>, staged: StagedSwap): void {
@@ -1770,71 +1819,89 @@ export default class UIManager extends Manager {
     (doc.head ?? doc.documentElement).appendChild(sheet);
   }
 
-  protected structuralRisk(places: readonly StagedPlace[]): boolean {
+  protected structuralSelectors(doc: Document): string[] {
+    const selectors: string[] = [];
+    for (const sheet of Array.from(doc.styleSheets)) {
+      if ((sheet.ownerNode as Element | null)?.id === STAGED_ATTRIBUTE) {
+        continue;
+      }
+      let found = STRUCTURAL_SELECTORS.get(sheet);
+      if (!found) {
+        const collected: string[] = [];
+        const visit = (rules: CSSRuleList, parent?: string) => {
+          for (const rule of Array.from(rules)) {
+            const own = (rule as CSSStyleRule).selectorText;
+            const selector =
+              typeof own === "string" && parent
+                ? own.includes("&")
+                  ? own.split("&").join(`:is(${parent})`)
+                  : `:is(${parent}) :is(${own})`
+                : own;
+            if (typeof selector === "string" && STRUCTURAL.test(selector)) {
+              collected.push(selector.replace(PSEUDO_ELEMENT, "").trim() || "*");
+            }
+            const nested = (rule as CSSGroupingRule).cssRules;
+            if (nested) {
+              visit(nested, typeof selector === "string" ? selector : parent);
+            }
+          }
+        };
+        visit(sheet.cssRules);
+        found = collected;
+        STRUCTURAL_SELECTORS.set(sheet, found);
+      }
+      selectors.push(...found);
+    }
+    return [...new Set(selectors)];
+  }
+
+  protected structuralRisk(places: readonly StagedPlace[], shapes: ReadonlyMap<string, StagedShape>): boolean {
     const overlay = this.app.overlay;
     const doc = overlay?.ownerDocument;
     if (!overlay || !doc) {
       return true;
     }
-    const selectors: string[] = [];
-    const visit = (rules: CSSRuleList, parent?: string) => {
-      for (const rule of Array.from(rules)) {
-        const own = (rule as CSSStyleRule).selectorText;
-        const selector =
-          typeof own === "string" && parent
-            ? own.includes("&")
-              ? own.split("&").join(`:is(${parent})`)
-              : `:is(${parent}) :is(${own})`
-            : own;
-        if (typeof selector === "string" && STRUCTURAL.test(selector)) {
-          selectors.push(selector);
-        }
-        const nested = (rule as CSSGroupingRule).cssRules;
-        if (nested) {
-          visit(nested, typeof selector === "string" ? selector : parent);
-        }
-      }
-    };
-    try {
-      for (const sheet of Array.from(doc.styleSheets)) {
-        if ((sheet.ownerNode as Element | null)?.id !== STAGED_ATTRIBUTE) {
-          visit(sheet.cssRules);
-        }
-      }
-    } catch {
-      return true;
-    }
-    if (selectors.length === 0) {
-      return false;
-    }
-    const touched = new Set<Element>();
-    for (const { parent } of places) {
-      for (const child of Array.from(parent.children)) {
-        touched.add(child);
-      }
-      for (let node: Element | null = parent; node; node = node === overlay ? null : node.parentElement) {
-        touched.add(node);
-      }
-    }
-    const elements = [...touched];
-    const matched = () => selectors.map((selector) => elements.filter((el) => el.matches(selector)));
     const probes: Element[] = [];
     try {
+      const selectors = this.structuralSelectors(doc);
+      if (selectors.length === 0) {
+        return false;
+      }
+      const matched = () =>
+        selectors.map((selector) => {
+          const found = new Set<Element>(Array.from(overlay.querySelectorAll(selector)));
+          if (overlay.matches(selector)) {
+            found.add(overlay);
+          }
+          return found;
+        });
       const before = matched();
-      for (const { parent, next, create } of places) {
-        const probe = doc.createElement(String(create.type || "div"));
-        probe.className = create.name ?? "";
-        for (const [name, value] of Object.entries(create.attributes ?? {})) {
-          if (value != null && name !== "id") {
-            probe.setAttribute(name, String(value));
+      const build = (id: string): Element => {
+        const model = shapes.get(id)!;
+        const el = doc.createElement(model.type);
+        el.className = model.name;
+        for (const [name, value] of Object.entries(model.attributes)) {
+          if (name !== "id") {
+            el.setAttribute(name, value);
           }
         }
+        for (const child of model.children) {
+          el.appendChild(build(child));
+        }
+        return el;
+      };
+      for (const { parent, next, root } of places) {
+        const probe = build(root);
         probe.setAttribute(STAGED_ATTRIBUTE, "");
         parent.insertBefore(probe, next);
         probes.push(probe);
       }
       const after = matched();
-      return before.some((els, i) => els.length !== after[i]!.length || els.some((el, j) => el !== after[i]![j]));
+      const probed = (el: Element) => probes.some((probe) => probe === el || probe.contains(el));
+      return before.some((found, i) => {
+        const now = [...after[i]!].filter((el) => !probed(el));
+        return now.length !== found.size || now.some((el) => !found.has(el));
+      });
     } catch {
       return true;
     } finally {

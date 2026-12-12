@@ -195,10 +195,18 @@ export default class PresencePlayer {
     }
   }
 
-  enterInitial(elements: readonly Element[]): () => void {
-    const befores = elements.map(
-      (element) => [element, playStates(this.animations(element))] as const,
-    );
+  enterInitial(elements: readonly Element[], held = false): () => void {
+    const befores = elements.map((element) => {
+      const before = playStates(this.animations(element));
+      if (held) {
+        for (const [animation, state] of before) {
+          if (state === "paused") {
+            before.set(animation, "running");
+          }
+        }
+      }
+      return [element, before] as const;
+    });
     for (const [element, before] of befores) {
       this._before.set(element, before);
       this.end(element);
@@ -217,16 +225,7 @@ export default class PresencePlayer {
   change(element: Element, presence: string | null): () => void {
     this._before.delete(element);
     if (presence === "initial") {
-      const before = playStates(this.animations(element));
-      this._before.set(element, before);
-      this.end(element);
-      return () => {
-        for (const animation of this.animations(element)) {
-          if (!before.has(animation) && "transitionProperty" in animation) {
-            animation.finish();
-          }
-        }
-      };
+      return this.enterInitial([element]);
     }
     if (presence != null) {
       this.end(element);

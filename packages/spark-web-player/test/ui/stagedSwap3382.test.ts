@@ -161,6 +161,9 @@ test("with `carry = 1` the carried bubble stays in place through the leave and t
   await tick(h);
   expect(shown(h)).toBe("three");
   expect(bubbles(h)).toEqual(["one", "two"]);
+  const staged = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).filter((el) => !leaving.includes(el));
+  expect(staged.map((el) => el.textContent)).toEqual(["reply", "three"]);
+  expect(staged.some((el) => visible(h, el))).toBe(false);
   finishHides();
   await tick(h);
   expect(bubbles(h)).toEqual(["two", "reply", "three"]);
@@ -231,4 +234,39 @@ test("an animation a written bubble's @initial starts carries through its arriva
   expect(bubbles(h)).toEqual(["reply", "three"]);
   expect(carried).toContain(reply);
   expect(carried.every((el) => staged.includes(el as HTMLElement))).toBe(true);
+});
+
+test("a base animation the staging holds does not hold a written bubble's arrival once it is revealed", async () => {
+  const { h, leaving, finishHides } = await atSend();
+  const win = h.overlay.ownerDocument.defaultView as any;
+  const glows = new Map<Element, any>();
+  const base = win.Element.prototype.getAnimations;
+  win.Element.prototype.getAnimations = function (this: Element, options?: unknown) {
+    const list = base.call(this, options);
+    if (!this.classList.contains("bubble") || leaving.includes(this as HTMLElement)) {
+      return list;
+    }
+    if (!glows.has(this)) {
+      const glow = new FakeTransition(this, "opacity", 100_000) as any;
+      delete glow.transitionProperty;
+      glow.animationName = "glow";
+      const el = this;
+      Object.defineProperty(glow, "playState", {
+        get: () => (win.getComputedStyle(el).animationPlayState === "paused" ? "paused" : "running"),
+        set: () => undefined,
+      });
+      glows.set(this, glow);
+    }
+    return [...list, glows.get(this)];
+  };
+  h.game.clickedToContinue();
+  await tick(h);
+  const reply = Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).find((el) => !leaving.includes(el) && el.textContent === "reply");
+  expect(reply?.getAttribute(PRESENCE)).toBe("initial");
+  expect(glows.get(reply!)?.playState).toBe("paused");
+  finishHides();
+  await tick(h);
+  expect(bubbles(h)).toEqual(["reply", "three"]);
+  expect(glows.get(reply!)?.playState).toBe("running");
+  expect(reply!.hasAttribute(PRESENCE)).toBe(false);
 });

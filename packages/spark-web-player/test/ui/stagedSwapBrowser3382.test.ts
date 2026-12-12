@@ -88,4 +88,14 @@ describe("in Chromium, a send in a `clear = run` stream (I-3382)", () => {
     expect(staged.added).toEqual([]);
     expect(await shownAfter(page)).toEqual(["reply", "three"]);
   }, 180_000);
+
+  test("does not write the next page early when an `@last` style reaches into the last leaving bubble", async () => {
+    page = await open(PHONE("  @last { > text { color = rgb(255, 0, 0) } }"));
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.leaving.every((presence) => presence === "hide")).toBe(true);
+    expect(staged.lastIsLast).toBe(true);
+    expect(staged.added).toEqual([]);
+    expect(await shownAfter(page)).toEqual(["reply", "three"]);
+  }, 180_000);
 });
