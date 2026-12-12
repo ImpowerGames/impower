@@ -183,6 +183,7 @@ import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer
 import { getImageOwner } from "@impower/sparkdown/src/compiler/utils/getImageOwner";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/utils/collectLayerNames";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
 import {
@@ -12773,7 +12774,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         let layers = this._layers.get(sparkle);
         if (!layers) {
-          layers = collectLayerNames({ context: $.context, sparkle });
+          layers = collectLayerNames(finishedProgramView({ context: $.context, sparkle }));
           this._layers.set(sparkle, layers);
         }
         return !layers.has(target);

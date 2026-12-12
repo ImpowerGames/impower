@@ -33,6 +33,15 @@ const IMPOWER_UI_SRC_SYNTAX = importFormSyntax(
   "Import impower-ui through its package entries (@impower/impower-ui/components, /layout and the rest of packages/impower-ui/package.json exports), never by relative path into packages/impower-ui/src.",
 );
 
+const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
+
+const VALIDATOR_BOUNDARY_EXCEPTIONS = ["packages/sparkdown/src/compiler/validators/OpaquePass.ts"];
+
+const VALIDATOR_SYNTAX = importFormSyntax(
+  "/^@lezer\\/common(\\/.*)?$|(^|\\/)(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry)(\\.[cm]?[jt]s)?$/",
+  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, the document registry nor @lezer/common there. An OpaquePass file is the listed exception.",
+);
+
 const HOST_FREE_FILES = ["packages/spark-debug-adapter/**"];
 
 const NODE_BUILTINS = builtinModules.filter((name) => /^[a-z][a-z0-9_]*$/.test(name));
@@ -98,6 +107,13 @@ export default [
     files: HOST_FREE_FILES,
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...HOST_FREE_SYNTAX],
+    },
+  },
+  {
+    files: VALIDATOR_FILES,
+    ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
     },
   },
   {

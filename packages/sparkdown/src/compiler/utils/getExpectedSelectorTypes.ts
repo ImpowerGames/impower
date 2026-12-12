@@ -1,74 +1,84 @@
 import type { SparkDeclaration } from "../types/SparkDeclaration";
-import type { SparkProgram } from "../types/SparkProgram";
-import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
+import type { ProjectReadView } from "../validators/contracts";
+import { CONFIGURED_DEFINITIONS } from "../validators/inputTables";
 import { readProperty } from "./readProperty";
 
-export const getExpectedSelectorTypes = (
-  program: SparkProgram,
+export interface DeclaredProperty {
+  type: string;
+  name: string;
+  property: string;
+}
+
+export const declaredPropertyOf = (
   declaration: SparkDeclaration | undefined,
-  config?: SparkdownCompilerConfig,
-) => {
-  const structType = declaration?.type;
-  const structName = declaration?.name;
-  const structProperty = declaration?.property;
-  if (structType && structProperty) {
-    const expectedSelectorTypes = new Set<string>();
-    const propertyPath = program.context?.[structType]?.["$default"]?.[
-      "$recursive"
-    ]
-      ? structProperty.split(".").at(-1) || ""
-      : structProperty;
-    const trimmedPropertyPath = propertyPath.startsWith(".")
-      ? propertyPath.slice(1)
-      : propertyPath;
-    const expectedPropertyPath = trimmedPropertyPath
-      .split(".")
-      .map((x) => (!Number.isNaN(Number(x)) ? 0 : x))
-      .join(".");
-    const expectedPropertyValue = readProperty(
-      expectedPropertyPath,
-      program.context?.[structType]?.["$default"],
-      program.context?.[structType]?.[`$optional:${structName}`],
-      program.context?.[structType]?.["$optional"],
-      config?.definitions?.optionals?.[structType]?.["$optional"],
-    );
-    if (
-      expectedPropertyValue &&
-      typeof expectedPropertyValue === "object" &&
-      "$type" in expectedPropertyValue &&
-      typeof expectedPropertyValue.$type === "string"
-    ) {
-      expectedSelectorTypes.add(expectedPropertyValue.$type);
-    }
-    const schemaPropertyValueArrays = [
-      readProperty(
-        expectedPropertyPath,
-        program.context?.[structType]?.[`$schema:${structName}`],
-      ),
-      readProperty(
-        expectedPropertyPath,
-        program.context?.[structType]?.["$schema"],
-      ),
-      readProperty(
-        expectedPropertyPath,
-        config?.definitions?.schemas?.[structType]?.["$schema"],
-      ),
-    ];
-    for (const schemaPropertyValueArray of schemaPropertyValueArrays) {
-      if (Array.isArray(schemaPropertyValueArray)) {
-        for (const optionValue of schemaPropertyValueArray) {
-          if (
-            optionValue &&
-            typeof optionValue === "object" &&
-            "$type" in optionValue &&
-            typeof optionValue.$type === "string"
-          ) {
-            expectedSelectorTypes.add(optionValue.$type);
-          }
+): DeclaredProperty | undefined =>
+  declaration?.type && declaration.property
+    ? { type: declaration.type, name: declaration.name, property: declaration.property }
+    : undefined;
+
+export const expectedPropertyPath = (
+  read: ProjectReadView,
+  { type, property }: DeclaredProperty,
+  recursiveWhen: (recursive: unknown) => boolean,
+): string => {
+  const recursive = (read.entry(type, "$default") as any)?.["$recursive"];
+  const propertyPath = recursiveWhen(recursive) ? property.split(".").at(-1) || "" : property;
+  const trimmedPropertyPath = propertyPath.startsWith(".") ? propertyPath.slice(1) : propertyPath;
+  return trimmedPropertyPath
+    .split(".")
+    .map((x) => (!Number.isNaN(Number(x)) ? 0 : x))
+    .join(".");
+};
+
+export const schemaOptionsAt = (read: ProjectReadView, declared: DeclaredProperty, path: string): unknown[] => [
+  readProperty(path, read.entry(declared.type, `$schema:${declared.name}`)),
+  readProperty(path, read.entry(declared.type, "$schema")),
+  readProperty(path, read.get(CONFIGURED_DEFINITIONS, "schemas")?.[declared.type]?.["$schema"]),
+];
+
+export const optionalValueAt = (read: ProjectReadView, declared: DeclaredProperty, path: string): unknown =>
+  readProperty(
+    path,
+    read.entry(declared.type, "$default"),
+    read.entry(declared.type, `$optional:${declared.name}`),
+    read.entry(declared.type, "$optional"),
+    read.get(CONFIGURED_DEFINITIONS, "optionals")?.[declared.type]?.["$optional"],
+  );
+
+const truthy = (value: unknown) => Boolean(value);
+
+export const getExpectedSelectorTypes = (
+  read: ProjectReadView,
+  declaration: SparkDeclaration | undefined,
+): string[] => {
+  const declared = declaredPropertyOf(declaration);
+  if (!declared) {
+    return [];
+  }
+  const expectedSelectorTypes = new Set<string>();
+  const path = expectedPropertyPath(read, declared, truthy);
+  const expectedPropertyValue = optionalValueAt(read, declared, path);
+  if (
+    expectedPropertyValue &&
+    typeof expectedPropertyValue === "object" &&
+    "$type" in expectedPropertyValue &&
+    typeof expectedPropertyValue.$type === "string"
+  ) {
+    expectedSelectorTypes.add(expectedPropertyValue.$type);
+  }
+  for (const schemaPropertyValueArray of schemaOptionsAt(read, declared, path)) {
+    if (Array.isArray(schemaPropertyValueArray)) {
+      for (const optionValue of schemaPropertyValueArray) {
+        if (
+          optionValue &&
+          typeof optionValue === "object" &&
+          "$type" in optionValue &&
+          typeof optionValue.$type === "string"
+        ) {
+          expectedSelectorTypes.add(optionValue.$type);
         }
       }
     }
-    return Array.from(expectedSelectorTypes);
   }
-  return [];
+  return Array.from(expectedSelectorTypes);
 };

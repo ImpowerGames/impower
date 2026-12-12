@@ -1,0 +1,82 @@
+import type {
+  DiagnosticRelatedInformation,
+  DiagnosticSeverity,
+  DiagnosticTag,
+  MarkupContent,
+} from "../types/SparkDiagnostic";
+
+export interface ProjectReadView {
+  has(type: string, name: string): boolean;
+  entry(type: string, name: string): unknown;
+  names(type: string): readonly string[];
+  types(): readonly string[];
+  get<Key, Value>(table: Table<Key, Value>, key: Key): Value;
+}
+
+export interface DerivedTable<Key, Value> {
+  name: string;
+  compute(key: Key, read: ProjectReadView): Value;
+  equal?(a: Value, b: Value): boolean;
+}
+
+export interface ProjectInputs {
+  functionLocations?: Readonly<Record<string, unknown>>;
+  sceneLocations?: Readonly<Record<string, unknown>>;
+  knotLocations?: Readonly<Record<string, unknown>>;
+  sparkle?: object;
+  definitions?: object;
+  declaredParentTypes?: ReadonlySet<string>;
+  context?: object;
+}
+
+export interface InputTable<Key, Value> {
+  name: string;
+  input(key: Key, inputs: ProjectInputs): Value;
+  equal?(a: Value, b: Value): boolean;
+}
+
+export type Table<Key, Value> = DerivedTable<Key, Value> | InputTable<Key, Value>;
+
+export const isInputTable = <Key, Value>(table: Table<Key, Value>): table is InputTable<Key, Value> =>
+  "input" in table;
+
+export type Outcome =
+  | {
+      kind: "diagnostic";
+      from: number;
+      to: number;
+      code: string;
+      severity: DiagnosticSeverity;
+      message: string | MarkupContent;
+      supersedes?: readonly string[];
+      suppressedBy?: readonly string[];
+      relatedInformation?: DiagnosticRelatedInformation[];
+      tags?: DiagnosticTag[];
+      data?: unknown;
+    }
+  | { kind: "suppress"; from: number; to: number; code: string }
+  | { kind: "color"; from: number; to: number };
+
+export interface AnnotationItem<Value> {
+  from: number;
+  to: number;
+  value: Value;
+}
+
+export interface NodeView {
+  readonly name: string;
+  readonly from: number;
+  readonly to: number;
+  readonly parent: NodeView | null;
+  children(): readonly NodeView[];
+  text(): string;
+}
+
+export type ItemSource = { nodes: readonly string[] } | { annotations: string };
+
+export interface StatementValidator<Item, Fact = never> {
+  name: string;
+  items: ItemSource;
+  suppresses?: readonly string[];
+  check(item: Item, read: ProjectReadView, emit: (key: string, fact: Fact) => void): Outcome[];
+}

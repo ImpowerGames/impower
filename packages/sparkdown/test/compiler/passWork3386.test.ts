@@ -60,11 +60,11 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   populateStyleImages: { "story word": 179, "unread definition": 178, "scene heading": 178, function: 178 },
   morphSources: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052 },
   validateSyntax: { "story word": 1, "unread definition": 1, "scene heading": 1, function: 1 },
-  "validateReferences:declaredParentTypes": { "story word": 26, "unread definition": 26, "scene heading": 26, function: 26 },
-  validateReferences: { "unread definition": 518, "scene heading": 519, function: 519 },
+  declaredParentTypes: { "unread definition": 1, "scene heading": 1, function: 1 },
+  resolvedSelector: { "unread definition": 308 },
+  imageOwner: { "unread definition": 307 },
+  structLayerNames: { "unread definition": 14 },
   closeMatch: { "story word": 4, "unread definition": 20, "scene heading": 20, function: 20 },
-  collectLayerNames: { "unread definition": 71, "scene heading": 71, function: 71 },
-  picturedCharacters: { "unread definition": 334, "scene heading": 334, function: 334 },
   validateDefineKinds: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052 },
   "validateImageAttributes:vocabularies": { "story word": 25, "unread definition": 24, "scene heading": 24, function: 24 },
   validateImageAttributes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052 },
@@ -104,7 +104,8 @@ const COUNTED_PASSES = [
   "populateStyleImages",
   "populateMorphChannel",
   "validateSyntax",
-  "validateReferences",
+  "references",
+  "declaredParentTypes",
   "validateDefineKinds",
   "validateImageAttributes",
   "validateMorphs",
@@ -217,7 +218,7 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
         expect.stringContaining("No layout element is named `clok`"),
       ]),
     );
-    expect(compiler.validationWorkStats["validateReferences"]!.evaluatedIn[DEFINITIONS]).toBeGreaterThan(0);
+    expect(compiler.validationWorkStats["references"]!.evaluatedIn[DEFINITIONS]).toBeGreaterThan(0);
   });
 
   test.each(Object.keys(EDITS) as EditName[])("after %s, no pass does more work on untouched rows than its ceiling", (name) => {
@@ -232,7 +233,7 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
       const untouched = untouchedRows(work, edit);
       const ceiling = CEILINGS[pass]?.[name] ?? 0;
       if (untouched > ceiling) {
-        over.push(`${pass} evaluated ${untouched} untouched ${work.unit} (ceiling ${ceiling})`);
+        over.push(`${pass} evaluated ${untouched} untouched ${work.unit} (ceiling ${ceiling}) in ${JSON.stringify(work.evaluatedIn)}`);
       }
     }
     expect(over).toEqual([]);
@@ -244,15 +245,19 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     expect(Object.keys(CEILINGS).filter((pass) => !reported.includes(pass))).toEqual([]);
   });
 
-  test("a close match served from the compile's memo counts the distance computations it saved as reused", () => {
+  test("a close match several references ask for is computed once a compile, and kept by the next one", () => {
     const lines = Array.from({ length: 5 }, () => "  [[show backdrop backdrp]]");
     const text = `define backdrop as image with\nend\n\ndefine backyard as image with\nend\n\nscene start\n${lines.join("\n")}\nend\n`;
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] as never });
     quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
-    const work = compiler.validationWorkStats["closeMatch"]!;
-    expect(work.evaluated).toBeGreaterThan(1);
-    expect(work.reused).toBe(work.evaluated * 4);
+    expect(compiler.validationWorkStats["nameCloseMatch"]).toMatchObject({ unit: "keys", evaluated: 1, reused: 0 });
+    compiler.updateDocument({
+      textDocument: { uri: MAIN, version: 2 },
+      contentChanges: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, text: "\n" }],
+    } as never);
+    quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+    expect(compiler.validationWorkStats["nameCloseMatch"]).toMatchObject({ evaluated: 0 });
   });
 
   test("a preview compile leaves the reading of the last compile in place", () => {

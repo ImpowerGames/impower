@@ -46,7 +46,7 @@ import { memoGatherOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Me
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { DebugMetadata } from "../runtime/DebugMetadata";
-import type { SourceMetadata } from "../runtime/Error";
+import type { DiagnosticDetail, SourceMetadata } from "../runtime/Error";
 import { structDefinitionTable } from "../runtime/StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import { NUMBERED_SYNTHETIC_NAME } from "./ProgramSymbols";
@@ -113,6 +113,7 @@ type ResolutionEvent =
       isWarning: boolean;
       position: DebugMetadata | null;
       copy: boolean;
+      detail?: DiagnosticDetail | null;
     }
   | { kind: "declare"; declaration: VariableAssignment }
   | { kind: "external"; declaration: ExternalDeclaration }
@@ -344,7 +345,7 @@ export class ProgramResolver {
   >();
 
   protected _story!: Story;
-  protected _buffer: { message: string; type: ErrorType; metadata: SourceMetadata | null }[] = [];
+  protected _buffer: { message: string; type: ErrorType; metadata: SourceMetadata | null; detail?: DiagnosticDetail | null }[] = [];
   protected _recording: {
     unit: Unit | null;
     record: UnitRecord | null;
@@ -441,6 +442,7 @@ export class ProgramResolver {
       message: string,
       type: ErrorType,
       metadata: SourceMetadata | null,
+      detail?: DiagnosticDetail | null,
     ) => void,
   ): ProgramStoryTables {
     this._compile += 1;
@@ -622,8 +624,8 @@ export class ProgramResolver {
       }
     };
     try {
-      story.BeginResolution((message, type, metadata) =>
-        this.reported(message, type, metadata),
+      story.BeginResolution((message, type, metadata, detail) =>
+        this.reported(message, type, metadata, detail),
       );
 
       const consts: ConstantDeclaration[] = [];
@@ -776,8 +778,8 @@ export class ProgramResolver {
     this._tallies = new Map();
     this._frames = [];
 
-    for (const { message, type, metadata } of this._buffer) {
-      onDiagnostic(message, type, metadata);
+    for (const { message, type, metadata, detail } of this._buffer) {
+      onDiagnostic(message, type, metadata, detail);
     }
     this._buffer = [];
     if (ProgramResolver.verifyFacts) {
@@ -1586,8 +1588,9 @@ export class ProgramResolver {
     message: string,
     type: ErrorType,
     metadata: SourceMetadata | null,
+    detail?: DiagnosticDetail | null,
   ): void {
-    this._buffer.push({ message, type, metadata });
+    this._buffer.push({ message, type, metadata, detail });
     for (const frame of this._frames) {
       const { tally } = frame;
       const { line, endLine } = tally.candidate;
@@ -1606,6 +1609,7 @@ export class ProgramResolver {
         endLine: metadata.endLineNumber - line,
         startCharacter: metadata.startCharacterNumber,
         endCharacter: metadata.endCharacterNumber,
+        ...(detail ? { detail } : {}),
       });
     }
   }
@@ -1806,7 +1810,7 @@ export class ProgramResolver {
       position.endLineNumber = (at?.startLineNumber ?? 0) + report.endLine;
       position.startCharacterNumber = report.startCharacter;
       position.endCharacterNumber = report.endCharacter;
-      statement.Error(report.message, position, report.type === ErrorType.Warning);
+      statement.Error(report.message, position, report.type === ErrorType.Warning, statement, report.detail ?? undefined);
     }
     if (phase === "generate" && entry.owner) {
       for (const held of statement.content) {
@@ -1836,6 +1840,7 @@ export class ProgramResolver {
     isWarning: boolean,
     position: DebugMetadata | null,
     emitted: boolean,
+    detail?: DiagnosticDetail | null,
   ): void {
     const recording = this._recording;
     if (!recording || recording.suppress > 0) {
@@ -1860,7 +1865,7 @@ export class ProgramResolver {
       !!position &&
       this._copies.has(position) &&
       !(source instanceof ParsedObject);
-    recording.events.push({ kind: "diagnostic", raiser, message, source, isWarning, position, copy });
+    recording.events.push({ kind: "diagnostic", raiser, message, source, isWarning, position, copy, detail });
     if (position && !this._copies.has(position)) {
       this.dependOn(position);
     }
@@ -1900,9 +1905,11 @@ export class ProgramResolver {
           event.message,
           source,
           event.isWarning,
+          raiser,
+          event.detail ?? undefined,
         );
       } else {
-        story.Error(event.message, source, event.isWarning, raiser ?? undefined);
+        story.Error(event.message, source, event.isWarning, raiser ?? undefined, event.detail ?? undefined);
       }
     } finally {
       this._recording = recording;
@@ -1957,8 +1964,8 @@ export class ProgramResolver {
     external: (declaration, register) => this.event({ kind: "external", declaration: declaration as ExternalDeclaration }, register),
     autoGlobal: (assignment, register) => this.event({ kind: "autoGlobal", assignment: assignment as VariableAssignment }, register),
     builtinDivert: (entry, register) => this.event({ kind: "builtinDivert", entry: entry as Story["builtinGlobalDiverts"][number] }, register),
-    diagnostic: (raiser, message, source, isWarning, position, emitted) =>
-      this.raised(raiser, message, source, isWarning, position, emitted),
+    diagnostic: (raiser, message, source, isWarning, position, emitted, detail) =>
+      this.raised(raiser, message, source, isWarning, position, emitted, detail),
     declaredLocals: (obj) => this._locals.get(obj),
     unplaced: (obj) => this._unplaced.get(obj),
     left: (obj, generated) => {

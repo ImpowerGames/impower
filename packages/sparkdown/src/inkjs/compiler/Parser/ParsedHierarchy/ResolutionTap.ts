@@ -1,4 +1,5 @@
 import type { DebugMetadata } from "../../../../runtime/DebugMetadata";
+import type { DiagnosticDetail } from "../../../../runtime/Error";
 import type { ParsedObject } from "./Object";
 
 /**
@@ -84,6 +85,7 @@ export interface ResolutionTap {
     isWarning: boolean,
     position: DebugMetadata | null,
     emitted: boolean,
+    detail?: DiagnosticDetail | null,
   ): void;
 }
 
