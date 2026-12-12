@@ -1,5 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+
+const NAMED = `setmetatable({ name = "Ada" }, { __tostring = function(t) return "Hero " .. t.name end })`;
 
 const run = async (store: string, expr: string) => {
   const h = createHarness(
@@ -34,54 +36,50 @@ end
   return { h, layout: spans.at(-1), story: written.join("").trim() };
 };
 
-describe("a layout that interpolates a table shows the text a story line shows", () => {
-  for (const [label, store, expected] of [
-    ["a table", `store hero = { name = "Ada" }`, "{name = Ada}"],
-    [
-      "a nested table",
-      `store hero = { name = "Ada", stats = { hp = 3, alive = true } }`,
-      "{name = Ada, stats = {hp = 3, alive = true}}",
-    ],
-    ["an empty table", `store hero = {}`, "{}"],
+const clicked = async (source: string, read: (m: any) => unknown) => {
+  const h = createHarness(source, 0, { reactive: true });
+  await h.ready;
+  const buttonId = h.observedElementIds().at(-1);
+  expect(buttonId).toBeTruthy();
+  h.reset();
+  const report = vi.spyOn(h.game, "reportDiagnostics");
+  h.emitEvent("click", buttonId!);
+  await flushMicrotasks(10);
+  const updated = h
+    .snapshotFiltered("ui/update")
+    .map(read)
+    .filter((t: unknown): t is string => typeof t === "string");
+  const reported = report.mock.calls.flatMap(([diagnostics]) => diagnostics.map((d) => d.message));
+  return { h, updated, reported };
+};
+
+describe("a layout that interpolates a value shows the text a story line shows (I-3417)", () => {
+  test("a plain table shows its identity", async () => {
+    const { layout, story } = await run(`store hero = { name = "Ada" }`, "hero");
+    expect(story).toMatch(/^table: 0x[0-9a-f]{8}$/);
+    expect(layout).toBe(`shown: ${story}`);
+  });
+
+  for (const [label, store, expr, expected] of [
+    ["a table with __tostring", `store hero = ${NAMED}`, "hero", "Hero Ada"],
+    ["nil", `store hero = {}`, "hero.missing", "nil"],
+    ["a boolean", `store hero = { alive = true }`, "hero.alive", "true"],
+    ["a whole float", `store hero = { hp = 10 / 2 }`, "hero.hp", "5"],
+    ["a function", `function greet()\n  return "hi"\nend`, "greet", "function: greet"],
   ] as const) {
     test(label, async () => {
-      const { layout, story } = await run(store, "hero");
+      const { layout, story } = await run(store, expr);
       expect(story).toBe(expected);
       expect(layout).toBe(`shown: ${expected}`);
     });
   }
-
-  test("a function shows as function, alone and inside a table", async () => {
-    const h = createHarness(
-      `function greet()
-  return "hi"
-end
-store hero = { name = "Ada", greet = greet }
-
-layout main {
-  text "shown: {hero}"
-  text "alone: {greet}"
-}
-`,
-      0,
-      { reactive: true },
-    );
-    await h.ready;
-    const texts = flattenMessages(h.messages)
-      .map((m: any) => m.params?.content?.text)
-      .filter((t: unknown): t is string => typeof t === "string");
-    expect(texts.filter((t) => t.startsWith("shown: ")).at(-1)).toBe(
-      "shown: {name = Ada, greet = function}",
-    );
-    expect(texts.filter((t) => t.startsWith("alone: ")).at(-1)).toBe("alone: function");
-  });
 
   test("an attribute bound to a table or a function shows the same text", async () => {
     const h = createHarness(
       `function greet()
   return "hi"
 end
-store hero = { name = "Ada", greet = greet }
+store hero = ${NAMED}
 
 layout main {
   text "a" #aria-label={hero}
@@ -95,69 +93,47 @@ layout main {
     const labels = flattenMessages(h.messages)
       .map((m: any) => m.params?.attributes?.["aria-label"])
       .filter((t: unknown) => typeof t === "string");
-    expect(labels).toContain("{name = Ada, greet = function}");
-    expect(labels).toContain("function");
+    expect(labels).toContain("Hero Ada");
+    expect(labels).toContain("function: greet");
   });
 
-  test("a change inside a table updates an attribute bound to it", async () => {
-    const h = createHarness(
-      `store hero = { stats = { hp = 3 } }
-function hurt()
-  hero.stats.hp = 2
+  test("a change __tostring reads updates an attribute bound to the table", async () => {
+    const { updated } = await clicked(
+      `store hero = ${NAMED}
+function rename()
+  hero.name = "Bea"
 end
 
 layout main {
   text "a" #aria-label={hero}
-  button "Hurt" @click=hurt
+  button "Rename" @click=rename
 }
 `,
-      0,
-      { reactive: true },
+      (m) => m.params?.attributes?.["aria-label"],
     );
-    await h.ready;
-    const buttonId = h.observedElementIds()[0];
-    expect(buttonId).toBeTruthy();
-    h.reset();
-    h.emitEvent("click", buttonId!);
-    await flushMicrotasks(10);
-    const updated = h
-      .snapshotFiltered("ui/update")
-      .map((m: any) => m.params?.attributes?.["aria-label"])
-      .filter((t: unknown) => typeof t === "string");
-    expect(updated.at(-1)).toBe("{stats = {hp = 2}}");
+    expect(updated.at(-1)).toBe("Hero Bea");
   });
 
-  test("a table that contains itself shows its inner reference as {...}", async () => {
-    const h = createHarness(
-      `store hero = { name = "Ada" }
-function link()
-  hero.self = hero
+  test("a change __tostring reads updates the layout text", async () => {
+    const { updated } = await clicked(
+      `store hero = ${NAMED}
+function rename()
+  hero.name = "Bea"
 end
 
 layout main {
   text "shown: {hero}"
-  button "Link" @click=link
+  button "Rename" @click=rename
 }
 `,
-      0,
-      { reactive: true },
+      (m) => m.params?.content?.text,
     );
-    await h.ready;
-    const buttonId = h.observedElementIds()[0];
-    expect(buttonId).toBeTruthy();
-    h.reset();
-    h.emitEvent("click", buttonId!);
-    await flushMicrotasks(10);
-    const updated = h
-      .snapshotFiltered("ui/update")
-      .map((m: any) => m.params?.content?.text)
-      .filter((t: unknown) => typeof t === "string" && t.startsWith("shown: "));
-    expect(updated.at(-1)).toBe("shown: {name = Ada, self = {...}}");
+    expect(updated.filter((t) => t.startsWith("shown: ")).at(-1)).toBe("shown: Hero Bea");
   });
 
-  test("a label-defaulted option value tracks a table in mixed content", async () => {
+  test("a label-defaulted option value tracks a table with __tostring in mixed content", async () => {
     const h = createHarness(
-      `store hero = { name = "Ada" }
+      `store hero = ${NAMED}
 store choice = ""
 function rename()
   hero.name = "Bea"
@@ -177,7 +153,7 @@ layout form {
     const created = h
       .snapshotFiltered("ui/create")
       .find((m: any) => m.params?.type === "option") as any;
-    expect(created?.params?.attributes?.value).toBe("Hero: {name = Ada}");
+    expect(created?.params?.attributes?.value).toBe("Hero: Hero Ada");
     const buttonId = h.observedElementIds().at(-1);
     expect(buttonId).toBeTruthy();
     h.reset();
@@ -185,35 +161,43 @@ layout form {
     await flushMicrotasks(10);
     const valueUpdate = h
       .snapshotFiltered("ui/update")
-      .find((m: any) => m.params?.attributes?.value === "Hero: {name = Bea}");
+      .find((m: any) => m.params?.attributes?.value === "Hero: Hero Bea");
     expect(valueUpdate).toBeTruthy();
   });
 
-  test("a change inside the table updates the layout text", async () => {
-    const h = createHarness(
-      `store hero = { stats = { hp = 3 } }
-function hurt()
-  hero.stats.hp = 2
+  test("a __tostring that returns no string reports the error and shows nothing for the value", async () => {
+    const { updated, reported } = await clicked(
+      `store hero = { name = "Ada" }
+function spoil()
+  hero = setmetatable({}, { __tostring = function() return {} end })
 end
 
 layout main {
   text "shown: {hero}"
-  button "Hurt" @click=hurt
+  button "Spoil" @click=spoil
+}
+`,
+      (m) => m.params?.content?.text,
+    );
+    expect(updated.filter((t) => t.startsWith("shown")).at(-1)?.trim()).toBe("shown:");
+    expect(reported.join("\n")).toContain("'__tostring' must return a string");
+  });
+
+  test("a binding that fails shows nothing", async () => {
+    const h = createHarness(
+      `store hero = {}
+
+layout main {
+  text "shown: {hero.a.b}"
 }
 `,
       0,
       { reactive: true },
     );
     await h.ready;
-    const buttonId = h.observedElementIds()[0];
-    expect(buttonId).toBeTruthy();
-    h.reset();
-    h.emitEvent("click", buttonId!);
-    await flushMicrotasks(10);
-    const updated = h
-      .snapshotFiltered("ui/update")
+    const texts = flattenMessages(h.messages)
       .map((m: any) => m.params?.content?.text)
-      .filter((t: unknown) => typeof t === "string" && t.startsWith("shown: "));
-    expect(updated.at(-1)).toBe("shown: {stats = {hp = 2}}");
+      .filter((t: unknown): t is string => typeof t === "string" && t.startsWith("shown"));
+    expect(texts.at(-1)?.trim()).toBe("shown:");
   });
 });

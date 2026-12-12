@@ -30,6 +30,7 @@ import { MorphStillMessage, type MorphStillParams } from "./messages/MorphStillM
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import type { MorphRecipe, MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
+import { luauNumberToString } from "@impower/sparkdown/src/runtime/StdLib";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
@@ -7161,29 +7162,43 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return text;
   }
 
-  protected textOf(value: unknown, within: ReadonlySet<number> = new Set()): string {
-    if (value == null) {
+  protected textOf(value: unknown): string {
+    if (value === undefined) {
       return "";
+    }
+    if (value === null) {
+      return "nil";
+    }
+    if (typeof value === "number") {
+      return luauNumberToString(value);
     }
     if (!isStoryRef(value)) {
       return String(value);
     }
-    if (value.kind === "function") {
-      return "function";
+    let written: ReturnType<Game["vm"]["textTracked"]>;
+    try {
+      written = this._game.vm.textTracked(value);
+    } catch (e) {
+      this.noteFailedBinding();
+      this.reportRuntimeError("Error writing a value as text", e);
+      return "";
     }
-    if (within.has(value.table)) {
-      return "{...}";
+    if (written.ok) {
+      this.noteReads(written.reads);
+      this.noteCall(written);
+      return written.text;
     }
-    const entries = this._game.vm.entries(value.table);
-    if (!entries) {
-      return "{}";
+    this.noteFailedBinding();
+    const failure = written.failure;
+    if (failure.kind === "raised") {
+      this.noteReads(failure.reads);
+      this.noteCall(failure);
+    } else if (failure.kind === "paused") {
+      this.reportRuntimeError("Error writing a value as text", "the story is paused inside a line");
+    } else {
+      this.reportRuntimeError("Error writing a value as text", "the value is no longer held by the story");
     }
-    this.noteReads({ globals: [], tables: [value.table] });
-    const inside = new Set(within).add(value.table);
-    const parts = entries.map(
-      (entry) => `${entry.key} = ${this.textOf(resultOf(entry.value), inside)}`,
-    );
-    return `{${parts.join(", ")}}`;
+    return "";
   }
 
   refreshLayouts(): void {
