@@ -764,15 +764,20 @@ export class VariablesState extends VariablesStateAccessor<
       return varPointer;
     }
     let contextIndex = varPointer.contextIndex;
+    let cell: VariablePointerValue | null = varPointer;
 
-    if (contextIndex == -1)
+    if (contextIndex == -1) {
       contextIndex = this.GetContextIndexOfVariableNamed(
         varPointer.variableName,
       );
+      cell = null;
+    }
 
     let valueOfVariablePointedTo = this.GetRawVariableWithName(
       varPointer.variableName,
       contextIndex,
+      varPointer.scopeIndex,
+      cell,
     );
 
     let doubleRedirectionPointer = asOrNull(
