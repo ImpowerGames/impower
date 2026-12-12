@@ -17,6 +17,7 @@ import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSourc
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
+import { configDeclarationAt, configKindAt, defineBlockPathAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -223,10 +224,14 @@ const getStyleValueHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const value = stack.find((node) => node.name === "StylingValue");
   const property = stack.find((node) => node.name === "LuauStructBlockProperty");
-  if (!value || !property) {
+  const defineKey =
+    !value && stack.some((node) => node.name === "LuauDefine") && configKindAt(stack, (from, to) => document.read(from, to)) === "style"
+      ? /(?:^|[{,;])\s*([\w]+)\s*=\s*"[^"]*$/.exec(line.slice(0, start))?.[1]
+      : undefined;
+  if ((!value || !property) && !defineKey) {
     return null;
   }
-  const key = /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property.from, value.from))?.[1];
+  const key = defineKey ?? /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property!.from, value!.from))?.[1];
   const description = key ? getStyleValueDescription(key, word) : undefined;
   if (!description) {
     return null;
@@ -296,14 +301,9 @@ const getMorphFieldHover = (
   position: Position,
 ): Hover | null => {
   const offset = document.offsetAt(position);
-  let inMorph = false;
-  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauMorph") {
-      inMorph = true;
-      break;
-    }
-  }
-  if (!inMorph) {
+  const read = (from: number, to: number) => document.read(from, to);
+  const morph = configDeclarationAt(getStack<SparkdownNodeName>(tree, offset, -1), read);
+  if (morph?.kind !== "morph") {
     return null;
   }
   const line = document.getLineText(position.line);
@@ -316,8 +316,7 @@ const getMorphFieldHover = (
   if (!name || !/^[ \t]*(=|\{)/.test(line.slice(end))) {
     return null;
   }
-  const read = (from: number, to: number) => document.read(from, to);
-  const path = braceBlockPathAt(tree, offset, read)?.path ?? [];
+  const path = morph.node.name === "LuauDefine" ? defineBlockPathAt(tree, offset, read) : (braceBlockPathAt(tree, offset, read)?.path ?? []);
   if (path[0] === "layers" && path.length === 1) {
     return null;
   }

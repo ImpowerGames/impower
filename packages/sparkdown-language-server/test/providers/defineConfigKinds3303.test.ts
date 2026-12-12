@@ -1,0 +1,143 @@
+// @vitest-environment node
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { describe, expect, it } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
+import { accept, completeAt } from "./braceCompletionHarness";
+
+const MAIN = "file:///proj/main.sd";
+
+const PROJECT = `define style.card {
+  __accent = "red"
+  border_color = "var(__accent)"
+}
+
+layout main {
+  column.card #__gutter=20px {
+    text "Score"
+  }
+}
+`;
+
+const compile = (text: string) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 }] as never,
+  });
+  return compiler.compile({ textDocument: { uri: MAIN } }).program!;
+};
+
+const program = compile(PROJECT);
+
+const labels = (source: string) => completeAt(source, program).map((item) => String(item.label));
+
+const itemAt = (source: string, label: string) => {
+  const items = completeAt(source, program);
+  const item = items.find((i) => String(i.label) === label);
+  expect(item, `${label} in ${items.map((i) => i.label).join(", ")}`).toBeDefined();
+  return item!;
+};
+
+const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => {
+  const documents = new SparkdownDocumentRegistry(["references"]);
+  documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
+  const document = documents.get(MAIN)!;
+  const index = text.indexOf(needle);
+  expect(index).toBeGreaterThanOrEqual(0);
+  const hover = await getHover(
+    document,
+    documents.tree(MAIN),
+    documents.annotations(MAIN),
+    compile(text),
+    undefined,
+    document.positionAt(index + offsetInNeedle),
+  );
+  return (hover?.contents as { value: string } | undefined)?.value ?? "";
+};
+
+describe("property names complete inside `define style.NAME { … }` (I-3303)", () => {
+  it("a body line offers the property names a style body offers", () => {
+    const keyword = labels("style card {\n  |\n}\n");
+    expect(keyword).toContain("text_align");
+    const define = labels("define style.card {\n  |\n}\n");
+    expect(define).toEqual(expect.arrayContaining(keyword.filter((label) => !label.startsWith("@"))));
+  });
+
+  it("a nested block offers the property names of that block", () => {
+    expect(labels("define style.card {\n  (> text) {\n    |\n  }\n}\n")).toContain("text_align");
+  });
+
+  it("a property name in `define animation.NAME` offers the animation's fields", () => {
+    expect(labels("define animation.fade {\n  tim|\n}\n")).toContain("timing");
+  });
+});
+
+describe("value completion inside `define style.NAME { … }` inserts quoted values (I-3303)", () => {
+  it("after `text_align = ` a value is inserted in quotes", () => {
+    const source = "define style.card {\n  text_align = |\n}\n";
+    const { text } = accept(source, itemAt(source, "center"));
+    expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
+  });
+
+  it("inside the quotes a value completes without adding quotes", () => {
+    const source = 'define style.card {\n  text_align = "c|"\n}\n';
+    const { text } = accept(source, itemAt(source, "center"));
+    expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
+  });
+
+  it("inside a nested block a value is inserted in quotes", () => {
+    const source = "define style.card {\n  (@hovered) { text_align = | }\n}\n";
+    const { text } = accept(source, itemAt(source, "center"));
+    expect(text).toBe('define style.card {\n  (@hovered) { text_align = "center" }\n}\n');
+  });
+});
+
+describe("selector parts complete inside a parenthesised key (I-3303)", () => {
+  it("`(#` offers the props a `#` key offers in a style body", () => {
+    const keyword = labels("style card {\n  #|\n}\n");
+    expect(keyword.length).toBeGreaterThan(0);
+    expect(labels("define style.card {\n  (#|\n}\n")).toEqual(expect.arrayContaining(keyword));
+  });
+
+  it("`(@` offers the states an `@` key offers in a style body", () => {
+    const keyword = labels("style card {\n  @|\n}\n");
+    expect(keyword.length).toBeGreaterThan(0);
+    expect(labels("define style.card {\n  (@|\n}\n")).toEqual(expect.arrayContaining(keyword));
+  });
+
+  it("a state chosen inside `(` is inserted without a block, since the key's `{` follows its `)`", () => {
+    const source = "define style.card {\n  (@ent|\n}\n";
+    const item = completeAt(source, program).find((i) => String(i.label).startsWith("@enter"));
+    expect(item).toBeDefined();
+    const { text } = accept(source, item!);
+    expect(text).toBe(`define style.card {\n  (${String(item!.label)}\n}\n`);
+  });
+});
+
+const CUSTOM = ["__accent", "__gutter", "__theme_color_sky_40"];
+
+describe("custom property names complete and hover inside `define style.NAME { … }` (I-3303)", () => {
+  it("at the start of a key", () => {
+    const found = labels("define style.panel {\n  __|\n}\n");
+    expect(found).toEqual(expect.arrayContaining(CUSTOM));
+    expect(found.every((label) => label.startsWith("__"))).toBe(true);
+  });
+
+  it("after a comma between fields", () => {
+    expect(labels('define style.panel {\n  opacity = "1", __|\n}\n')).toEqual(expect.arrayContaining(CUSTOM));
+  });
+
+  it("inside `var(` in a quoted value", () => {
+    const found = labels('define style.panel {\n  background_color = "var(__|)"\n}\n');
+    expect(found).toEqual(expect.arrayContaining(CUSTOM));
+    expect(found.every((label) => label.startsWith("__"))).toBe(true);
+  });
+
+  it("hover on a custom property key names its CSS variable", async () => {
+    expect(await hoverAt(PROJECT, "__accent =", 3)).toContain("`--accent`");
+  });
+
+  it("hover on `var(__name)` in a quoted value names its CSS variable", async () => {
+    expect(await hoverAt(PROJECT, "var(__accent)", 6)).toContain("`--accent`");
+  });
+});

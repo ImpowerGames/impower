@@ -468,12 +468,13 @@ describe("a define's structure errors state the form", () => {
   });
 
   it.each([
-    ["style", "A style is declared with its own keyword: `style NAME { … }`."],
-    ["animation", "An animation is declared with its own keyword: `animation NAME { … }`."],
+    ["layout", "A layout is declared with its own keyword: `layout NAME { … }`."],
+    ["component", "A component is declared with its own keyword: `component NAME { … }`."],
+    ["screen", "A screen is declared with its own keyword: `screen NAME { … }`."],
   ])("`define %s.NAME { … }` names the kind's own keyword", (kind, message) => {
     const { errors } = compiled(`define ${kind}.box {`, "  color = 1", "}");
     expect(errors).toHaveLength(1);
-    expect(errors[0]!.message).toContain(message);
+    expect(errors[0]!.message).toBe(message);
   });
 
   it("a block field whose value fails on the next line reports it once, with no separator error", () => {
@@ -499,9 +500,11 @@ describe("a define's structure errors state the form", () => {
   });
 
   it.each([
-    ["an `as` parent", 'define character.X as style { name = "X" }', "A style is declared with its own keyword"],
-    ["a kind", 'define style.box as character { name = "X" }', "A style is declared with its own keyword"],
-  ])("a kind with its own keyword as %s reports that keyword once", (_label, line, message) => {
+    ["an `as` parent", 'define character.X as layout { name = "X" }', "A layout is declared with its own keyword"],
+    ["a kind", 'define layout.box as character { name = "X" }', "A layout is declared with its own keyword"],
+    ["an `as` parent of another kind", 'define character.X as style { name = "X" }', "`style` is not a kind of `character`"],
+    ["the kind of a parent of another kind", 'define style.box as character { opacity = "1" }', "No style is named `character`"],
+  ])("a tree kind, or a parent of another kind, as %s reports one error", (_label, line, message) => {
     const { errors } = compiled(line);
     expect(errors).toHaveLength(1);
     expect(errors[0]!.message).toContain(message);

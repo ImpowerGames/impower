@@ -3,7 +3,8 @@ import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkPr
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { readStylePictureProp } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
+import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -56,9 +57,10 @@ export interface StylePictureTyping {
 }
 
 export const stylePictureTypingAt = (
-  leftStack: { name: string }[],
+  leftStack: readonly SyntaxNode[],
   lineBeforeCursor: string,
   cursor: number,
+  read: (from: number, to: number) => string,
 ): StylePictureTyping | undefined => {
   const match = VALUE_BEFORE.exec(lineBeforeCursor);
   if (!match) {
@@ -67,8 +69,9 @@ export const stylePictureTypingAt = (
   const inline = match[1] === "#";
   const inside = inline
     ? leftStack.some((node) => node.name === "LuauLayout" || node.name === "LuauScreen" || node.name === "LuauComponent")
-    : leftStack.some((node) => node.name === "LuauStyle");
-  if (!inside || leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
+    : configKindAt(leftStack, read) === "style";
+  const define = !inline && leftStack.some((node) => node.name === "LuauDefine");
+  if (!inside || (!define && leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name)))) {
     return undefined;
   }
   const typed = match[2]!;

@@ -1,4 +1,5 @@
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import {
   ARIA_ATTRIBUTE_ALIASES,
@@ -145,8 +146,8 @@ export const getSelectorAttributeHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   if (
-    !stack.some((node) => node.name === "LuauStyle") ||
-    !stack.some((node) => node.name === "LuauStructBlockKey")
+    configKindAt(stack, (from, to) => document.read(from, to)) !== "style" ||
+    !stack.some((node) => node.name === "LuauStructBlockKey" || node.name === "LuauDefineParenKeyText")
   ) {
     return null;
   }

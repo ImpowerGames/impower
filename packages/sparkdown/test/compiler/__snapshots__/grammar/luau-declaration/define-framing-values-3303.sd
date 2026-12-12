@@ -1,0 +1,5 @@
+define framing.sofa {
+  x = "60%"
+  y = top
+  zoom = 1.2
+}

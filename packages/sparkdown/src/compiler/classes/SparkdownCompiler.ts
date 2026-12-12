@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
+import { configDefineKind, defineKindNode, defineParentNode, headerTypeNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -5726,7 +5726,7 @@ export class SparkdownCompiler {
         tree,
       });
       parts.push(`U${scriptUri}`);
-      for (const node of findMorphNodes(tree)) {
+      for (const node of findMorphNodes(tree, (from, to) => doc.read(from, to))) {
         const start = doc.positionAt(node.from);
         const shape: string[] = [];
         const cursor = node.cursor();
@@ -6225,13 +6225,16 @@ export class SparkdownCompiler {
     };
     for (const check of checks) {
       if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
-      if (reaches(check.parent, check.kind) !== false) continue;
+      const config = isConfigDefineKind(check.kind);
+      if (config ? Object.hasOwn(context[check.kind] ?? {}, check.parent) : reaches(check.parent, check.kind) !== false) continue;
       const doc = this.documents.get(check.uri);
       if (!doc) continue;
       ((program.diagnostics ??= {})[check.uri] ??= []).push({
         range: doc.range(check.from, check.to),
         severity: DiagnosticSeverity.Error,
-        message: `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
+        message: config
+          ? `No ${check.kind} is named \`${check.parent}\`. The \`as\` parent of \`define ${check.kind}.NAME as PARENT { … }\` is declared as \`define ${check.kind}.PARENT { … }\`.`
+          : `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
         source: LANGUAGE_NAME,
       });
     }
@@ -6247,7 +6250,10 @@ export class SparkdownCompiler {
       if (!doc || !tree) continue;
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStream") {
+          if (node.name === "LuauDefine" && configDefineKind(node.node, (from, to) => doc.read(from, to)) !== "stream") {
+            return false;
+          }
+          if (node.name !== "LuauStream" && node.name !== "LuauDefine") {
             return undefined;
           }
           const nameNode = getDescendent("LuauDefineName", node.node);

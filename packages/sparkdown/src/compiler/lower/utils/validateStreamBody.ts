@@ -43,27 +43,27 @@ export function validateStreamBody(
   for (const [key, value] of Object.entries(body)) {
     if (!STREAM_FIELDS.has(key)) {
       report(
-        `\`${key}\` is not a stream setting. A stream sets \`advance\`, \`pause\`, \`clear\`, \`carry\` and \`stack\`.\n> e.g. \`stream phone { advance = auto; pause = 0.6s }\``,
+        `\`${key}\` is not a stream setting. A stream sets \`advance\`, \`pause\`, \`clear\`, \`carry\` and \`stack\`.\n> e.g. \`define stream.phone { advance = "auto", pause = "0.6s" }\``,
         source?.keys.get(key),
       );
     } else if (key === "advance") {
       if (typeof value !== "string" || !STREAM_ADVANCES.has(value)) {
         report(
-          "`advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `advance = auto`",
+          "`advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `advance = \"auto\"`",
           valueSpan(key),
         );
       }
     } else if (key === "clear") {
       if (typeof value !== "string" || !STREAM_CLEARS.has(value)) {
         report(
-          "`clear` should be `never`, where entries stay until `[[clear NAME]]`, or `run`, where the entries of earlier runs leave when a new run starts\n> e.g. `clear = run`",
+          "`clear` should be `never`, where entries stay until `[[clear NAME]]`, or `run`, where the entries of earlier runs leave when a new run starts\n> e.g. `clear = \"run\"`",
           valueSpan(key),
         );
       }
     } else if (key === "stack") {
       if (typeof value !== "string" || !STREAM_STACKS.has(value)) {
         report(
-          "`stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `stack = bottom`",
+          "`stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `stack = \"bottom\"`",
           valueSpan(key),
           ErrorType.Warning,
         );
@@ -77,7 +77,7 @@ export function validateStreamBody(
       }
     } else if (!isTime(value)) {
       report(
-        "`pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `pause = 0.6s`, `pause = 600ms`",
+        "`pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `pause = \"0.6s\"`, `pause = \"600ms\"`",
         valueSpan(key),
       );
     }

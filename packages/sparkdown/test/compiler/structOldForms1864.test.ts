@@ -32,8 +32,12 @@ const SCENE = "\nscene start\n  Hi.\nend\n";
 const braceForm = (keyword: string) =>
   `${keyword === "animation" ? "An" : "A"} ${keyword} body goes in braces: \`${keyword} NAME { … }\`.`;
 
+const TREE_KINDS = new Set(["layout", "component", "screen"]);
+
 const keywordForm = (type: string) =>
-  `${type === "animation" ? "An" : "A"} ${type} is declared with its own keyword: \`${type} NAME { … }\`. \`define\` bodies are Luau and cannot hold style values.`;
+  TREE_KINDS.has(type)
+    ? `A ${type} is declared with its own keyword: \`${type} NAME { … }\`.`
+    : `${type === "animation" ? "An" : "A"} ${type} is declared as \`define ${type}.NAME { … }\`.`;
 
 describe("a struct keyword written with `with … end` reports the brace form on its header", () => {
   const CASES: [string, string][] = [
@@ -79,7 +83,7 @@ describe("a struct keyword written with `with … end` reports the brace form on
   });
 });
 
-describe("`define … as` a struct type reports the keyword form on its parent", () => {
+describe("`define … as` a struct type reports how that kind is declared on its parent", () => {
   for (const [type, source] of [
     ["style", 'define panel as style with\n  color = "red"\nend\n'],
     ["animation", "define flip as animation with\n  timing = { duration = 0.2 }\nend\n"],

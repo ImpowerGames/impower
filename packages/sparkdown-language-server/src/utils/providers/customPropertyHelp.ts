@@ -2,7 +2,8 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
+import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -28,6 +29,8 @@ const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_]*)$/u;
 
 const KEY_BEFORE = /(?:^|[{;])\s*(_[\p{L}\p{N}_]*)$/u;
 
+const DEFINE_KEY_BEFORE = /(?:^|[{;,])\s*(_[\p{L}\p{N}_]*)$/u;
+
 const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_]*)?$/u;
 
 const insideQuotes = (text: string) => {
@@ -51,7 +54,14 @@ const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_-]*)(?=\s*(?:[,)]|$))/gu;
 
 const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
-const VALUE_HOSTS = new Set(["LuauStyle", "LuauTheme", "LuauAnimation", "LuauSparklePropAttribute"]);
+const VALUE_HOST_KINDS: ReadonlySet<string> = new Set(["style", "theme", "animation"]);
+
+type Read = (from: number, to: number) => string;
+
+const valueHost = (stack: readonly SyntaxNode[], read: Read) =>
+  stack.some((node) => node.name === "LuauSparklePropAttribute") || VALUE_HOST_KINDS.has(configKindAt(stack, read) ?? "");
+
+const inDefine = (stack: readonly SyntaxNode[]) => stack.some((node) => node.name === "LuauDefine");
 
 const VALUE_CONTEXT = /Closure|Interpolat|CallArguments|Parens|Expression|String/;
 
@@ -191,9 +201,10 @@ const getCustomPropertyNames = (program: SparkProgram | undefined): CustomProper
 type Typing = { typed: string; start: number };
 
 export const customPropertyTypingAt = (
-  leftStack: { name: string }[],
+  leftStack: readonly SyntaxNode[],
   lineBeforeCursor: string,
   cursor: number,
+  read: Read,
 ): Typing | undefined => {
   if (leftStack.some((node) => node.name.includes("Comment"))) {
     return undefined;
@@ -201,15 +212,20 @@ export const customPropertyTypingAt = (
   const at = (typed: string) => ({ typed, start: cursor - typed.length });
   const inValue = leftStack.some((node) => VALUE_CONTEXT.test(node.name));
   const variable = VAR_BEFORE.exec(lineBeforeCursor);
-  if (variable && leftStack.some((node) => VALUE_HOSTS.has(node.name)) && !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
+  const define = inDefine(leftStack);
+  if (
+    variable &&
+    valueHost(leftStack, read) &&
+    (define ? insideQuotes(lineBeforeCursor) : !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name)))
+  ) {
     return at(variable[1] ?? "");
   }
   const prop = PROP_BEFORE.exec(lineBeforeCursor);
   if (prop && leftStack.some((node) => SPARKLE_BODIES.has(node.name)) && !inValue) {
     return at(prop[1]!);
   }
-  const key = KEY_BEFORE.exec(lineBeforeCursor);
-  if (key && leftStack.some((node) => node.name === "LuauStyle") && !insideQuotes(lineBeforeCursor.slice(0, key.index))) {
+  const key = (define ? DEFINE_KEY_BEFORE : KEY_BEFORE).exec(lineBeforeCursor);
+  if (key && configKindAt(leftStack, read) === "style" && !insideQuotes(lineBeforeCursor.slice(0, key.index))) {
     return at(key[1]!);
   }
   return undefined;
@@ -262,10 +278,11 @@ export const getCustomPropertyCompletions = (
   return items;
 };
 
-const NAME_HOSTS: Record<string, (stack: { name: string }[]) => boolean> = {
+const NAME_HOSTS: Record<string, (stack: readonly SyntaxNode[], read: Read) => boolean> = {
   StyleAttributeName: (stack) =>
     stack.some((node) => node.name === "LuauSparklePropAttribute") && stack.some((node) => SPARKLE_BODIES.has(node.name)),
-  DeclarationScalarPropertyKey: (stack) => stack.some((node) => node.name === "LuauStyle"),
+  DeclarationScalarPropertyKey: (stack, read) => configKindAt(stack, read) === "style",
+  LuauVariableName: (stack, read) => inDefine(stack) && configKindAt(stack, read) === "style",
 };
 
 export const getCustomPropertyHover = (
@@ -280,10 +297,11 @@ export const getCustomPropertyHover = (
     return null;
   }
   let span: { from: number; to: number } | undefined;
+  const read: Read = (from, to) => document.read(from, to);
   const nameNode = stack.find((node) => Object.hasOwn(NAME_HOSTS, node.name));
-  if (nameNode && NAME_HOSTS[nameNode.name]!(stack) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
+  if (nameNode && NAME_HOSTS[nameNode.name]!(stack, read) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
     span = { from: nameNode.from, to: nameNode.to };
-  } else if (stack.some((node) => VALUE_HOSTS.has(node.name))) {
+  } else if (valueHost(stack, read)) {
     const lineStart = document.offsetAt({ line: position.line, character: 0 });
     const line = document.getLineText(position.line);
     for (const match of line.matchAll(VAR_NAMES)) {
