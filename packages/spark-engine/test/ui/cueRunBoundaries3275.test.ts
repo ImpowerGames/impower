@@ -198,6 +198,36 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     }
   });
 
+  test("a beat holding only a wait carries the box on with its speaker", async () => {
+    const beats = await play(`scene start\n  ADA: First. .. >\n  .. <wait>\nend\n`, 2);
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["First.", "First."]);
+    expect(text(beats[1], "action")).toBe("");
+    expect(beats[1]?.speaker?.name).toBe("ADA");
+  });
+
+  test("a tag an author writes is never read as the end of what a carried box has shown", async () => {
+    const harness = createHarness(
+      `${DEFINITIONS}\n\nscene start\n  ADA: A <\u0000shown>[[show illustration picture]] B .. >\n  .. C\nend\n`,
+    );
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    const notice = vi.spyOn((harness.game.module as any).assets, "notice");
+    harness.jumpToFlow("start");
+    const first = harness.nextBeat();
+    const second = harness.nextBeat();
+    expect(images(first)).toEqual(["picture"]);
+    expect(images(second)).toEqual([]);
+    expect(notice.mock.calls.filter(([kind]) => kind === "image")).toHaveLength(1);
+    const events = second?.text?.["dialogue"] ?? [];
+    expect(second?.extended?.["dialogue"]).toBeLessThan(events.length);
+    expect(
+      events
+        .slice(second?.extended?.["dialogue"] ?? 0)
+        .map((event) => event.text ?? "")
+        .join(""),
+    ).toBe("C");
+  });
+
   test("a tag opened before a box carries on still styles the words after the break, as on the glued line", async () => {
     const bold = (beat: Instructions | undefined) =>
       (beat?.text?.["dialogue"] ?? [])

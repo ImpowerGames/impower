@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource, type CorpusStory } from "../runtime/runtimeRecordingHarness";
 import { ObjectValue } from "../../src/runtime/Value";
 import { RunMark } from "../../src/runtime/RunsValue";
 import { plainText, type DisplayRun } from "../../src/display/displayRuns";
@@ -85,6 +86,13 @@ end
   });
 });
 
+function loadStored(story: CorpusStory, name: string, save: string): void {
+  const record = story.perform({ op: "loadSave", save: story.store(name, save) });
+  if (!record.ok) {
+    throw new Error(`The save could not be loaded: ${record.failure.message}`);
+  }
+}
+
 describe("a save made now", () => {
   test.each([
     ["a styled value", `store x = "first"\nscene start\n  queue\n  | A *{x}*\n    B **{x}**\n  | Other.\n  end\n  Next.\n  done\nend\n`],
@@ -168,21 +176,18 @@ describe("a save made now", () => {
     expect(loaded.currentRuns).toEqual(story.currentRuns);
   });
 
-  test("with a styled choice on screen keeps the choice's runs", () => {
-    const compiled = compile(
-      `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`,
-    );
-    const story = testStory(compiled);
-    story.keepBeatSnapshots = true;
+  test("with a styled choice on screen keeps the choice's runs", (context) => {
+    const source = `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`;
+    const { story } = makeRuntimeStoryFromSource(source, context);
     story.ContinueMaximally();
     const runs = story.currentChoices.map((choice) => choice.runs);
-    expect(styleRuns(runs[0]!)).toEqual([
+    expect(styleRuns(runs[0] as readonly DisplayRun[])).toEqual([
       { text: "Go", marks: ["*"] },
       { text: " " },
       { text: "now", marks: ["**"] },
     ]);
-    const loaded = testStory(compiled);
-    loaded.loadSave(story.toSave());
+    const { story: loaded } = makeRuntimeStoryFromSource(source, context);
+    loadStored(loaded, "menu", story.state.ToJson());
     while (loaded.canContinue) loaded.Continue();
     expect(loaded.currentChoices.map((choice) => choice.runs)).toEqual(runs);
     expect(loaded.currentChoices.map((choice) => choice.text)).toEqual(["Go now"]);

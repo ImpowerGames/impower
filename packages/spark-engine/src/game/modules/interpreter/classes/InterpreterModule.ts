@@ -90,7 +90,7 @@ type Cell =
 
 const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
 
-const SHOWN_END = "\u0000shown";
+const SHOWN_END: CompiledTag = { name: "" };
 
 const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
   const last = runs.at(-1);
@@ -481,7 +481,7 @@ export class InterpreterModule extends Module<
       variant: typedBy?.variant,
       spoken: true,
     };
-    const continues = Boolean(box && this.plainText(boxContent));
+    const continues = Boolean(box && this.parse(boxContent, boxTarget, { ...boxOptions, playsDirectives: false }).text);
     const carries = Boolean(
       box &&
         (continues ||
@@ -1179,7 +1179,7 @@ export class InterpreterModule extends Module<
 
       const actOnTag = (tag: CompiledTag | undefined) => {
         if (!tag) return;
-        if (tag.name === SHOWN_END) {
+        if (tag === SHOWN_END) {
           closeShown();
           return;
         }
@@ -1577,7 +1577,7 @@ export class InterpreterModule extends Module<
     };
 
     const runs: readonly DisplayRun[] = options?.shown
-      ? [...options.shown, { kind: "tag", tag: { name: SHOWN_END } }, ...(content ?? [])]
+      ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
     const lines = splitRunLines(trimRuns(runs));
     for (let l = 0; l < lines.length; l += 1) {
