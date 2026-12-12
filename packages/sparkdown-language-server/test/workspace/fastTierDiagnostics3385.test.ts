@@ -370,4 +370,156 @@ describe("the project baseline of an open script follows its own session, progra
     expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
     workspace.open();
   }, 60_000);
+
+  it("keeps the compiled project diagnostics of a script closed and reopened with the same text, from its first edit", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(true);
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(MAIN)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+  }, 60_000);
+
+  it("keeps the compiled project diagnostics of a script the client listed without a version, once opened with that text", async () => {
+    vi.stubGlobal("self", globalThis);
+    const workspace = new HeldWorkspace(silentConnection);
+    const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
+    vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
+    const mainText = "scene start\n  Hello.\n  -> next\nend\n";
+    const otherText = MISSING.replace("start", "next");
+    await quietly(() =>
+      workspace.initialize({
+        rootUri: "file:///project",
+        capabilities: {},
+        initializationOptions: {
+          settings: { scriptFiles: "**/*.sd" },
+          uri: MAIN,
+          workspace: "file:///project",
+          files: [
+            { uri: MAIN, text: mainText, src: MAIN, version: 1, languageId: "sparkdown" },
+            { uri: OTHER, text: otherText, src: OTHER, version: null, languageId: null },
+          ],
+        },
+      } as never),
+    );
+    const latest = (uri: string) =>
+      sent.mock.calls
+        .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as Published).uri === uri)
+        .map(([, params]) => params as Published)
+        .at(-1);
+    await vi.waitFor(() => expect(shows(latest(OTHER)?.diagnostics ?? [], "missing_a")).toBe(true), { timeout: 20_000 });
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: otherText } }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    workspace.hold();
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(OTHER)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+  }, 60_000);
+
+  it("leaves an open script alone once an entry that stopped holding it compiles again or is deleted", async () => {
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") });
+    workspace.hold();
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 2 }, files: {}, diagnostics: {} } });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    const fast = vi.spyOn(workspace as any, "publishFastTier");
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 3 }, files: {}, diagnostics: {} } });
+    expect(fast.mock.calls.filter(([uri]) => uri === OTHER)).toEqual([]);
+    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    const after = latest(OTHER)!.diagnostics.map(described);
+    workspace.open();
+    expect(after.some((d) => UNCLOSED.test(d))).toBe(true);
+  }, 60_000);
+
+  it("keeps the shape diagnostics of an open script without a baseline when the entry that last published it is deleted", async () => {
+    const { workspace, published, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: "scene next\n  Changed.\nend\n" } }));
+    await edit(workspace, OTHER, 2, point(1, 10), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    const count = published(OTHER).length;
+    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    const sent = published(OTHER).slice(count);
+    workspace.open();
+    expect(sent.every((p) => p.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message))))).toBe(true);
+    expect(latest(OTHER)!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+  }, 60_000);
+
+  it("sends one publish, without an empty one first, for an open script whose baseline a deleted entry gave", async () => {
+    const { workspace, published, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") });
+    workspace.hold();
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    const count = published(OTHER).length;
+    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    const sent = published(OTHER).slice(count);
+    workspace.open();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.diagnostics.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(shows(sent[0]!.diagnostics, "missing_a")).toBe(false);
+  }, 60_000);
+
+  it("does not adopt, for a script opened after its entry was deleted, that entry's last compile", async () => {
+    const otherText = MISSING.replace("start", "next");
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: otherText }, [MAIN], 0);
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    (workspace as any).markProjectLoaded();
+    await quietly(() => workspace.deleteFile(MAIN));
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: otherText } }));
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(OTHER)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.some((d) => /missing_a/.test(d))).toBe(false);
+  }, 60_000);
+
+  it("keeps an open script's baseline when another entry's run reports, and clears the runtime diagnostics of the earlier run", async () => {
+    const ELSEWHERE = "file:///elsewhere/main.sd";
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") });
+    workspace.onCompiledTextDocument({ textDocument: { uri: ELSEWHERE }, program: { uri: ELSEWHERE, scripts: { [ELSEWHERE]: 1 }, files: {}, diagnostics: {} } });
+    workspace.reportRuntimeDiagnostics({
+      program: { uri: MAIN, scripts: { [MAIN]: 1, [OTHER]: 1 } },
+      diagnostics: { [OTHER]: [{ range: point(2, 2), severity: 1, message: "runtime boom" }] },
+    } as never);
+    expect(shows(latest(OTHER)!.diagnostics, "runtime boom")).toBe(true);
+    workspace.hold();
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    expect(shows(latest(OTHER)!.diagnostics, "runtime boom")).toBe(true);
+    workspace.reportRuntimeDiagnostics({ program: { uri: ELSEWHERE, scripts: { [ELSEWHERE]: 1 } }, diagnostics: {} } as never);
+    const after = latest(OTHER)!.diagnostics.map(described);
+    workspace.open();
+    expect(after.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(after.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+    expect(after.some((d) => /runtime boom/.test(d))).toBe(false);
+  }, 60_000);
+
+  it("computes and sends nothing for a project result it does not adopt", async () => {
+    const { workspace, published, latest } = await start({ [MAIN]: MISSING });
+    await edit(workspace, MAIN, 2, point(1, 8), "!");
+    await vi.waitFor(() => expect((workspace as any).projectBaselines.get(MAIN)?.compiledVersion).toBe(2), { timeout: 20_000 });
+    expect(latest(MAIN)?.version).toBe(2);
+    const count = published(MAIN).length;
+    const fast = vi.spyOn(workspace as any, "publishFastTier");
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 1 }, files: {}, diagnostics: {} } as never });
+    expect(fast).not.toHaveBeenCalled();
+    expect(published(MAIN)).toHaveLength(count);
+  }, 60_000);
 });
