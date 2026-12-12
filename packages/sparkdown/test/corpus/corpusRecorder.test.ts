@@ -537,7 +537,18 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(
       story.edit(project("external price(item)", "scene start", '  It costs {price("lamp")}.', "  Again.", "end")),
     ).toMatchObject({ ok: true });
-    expect(story.perform({ op: "run" })).toMatchObject({ stop: { kind: "beat", beat: { text: "It costs 15.\n" } } });
+    expect(story.perform({ op: "run" })).toMatchObject({
+      stop: {
+        kind: "beat",
+        beat: {
+          runs: [
+            { kind: "text", text: "It costs " },
+            { kind: "value", text: "15" },
+            { kind: "text", text: ".\n" },
+          ],
+        },
+      },
+    });
   });
 
   test("a test that gives its external half of a surrogate pair", (context) => {
