@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local ok, e = pcall(string.rep)
+assert(not ok, "pcall(string.rep) succeeded")
+assert(e == "missing argument #1 to 'rep' (string expected)", e)
+local ok2, e2 = pcall(function() return string.rep() end)
+assert(not ok2, "the wrapped call succeeded")
+assert(string.find(e2, "missing argument #1 to 'rep' (string expected)", 1, true), e2)
+
+
+end

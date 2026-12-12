@@ -10,6 +10,7 @@ export interface StdLibSignature {
   pure?: true | PureStdLibType[];
   validatesArgs?: true;
   deprecated?: string;
+  params?: string[];
 }
 
 interface StdLibSignatureSource {
@@ -18,6 +19,7 @@ interface StdLibSignatureSource {
   pure?: true | PureStdLibType[];
   validatesArgs?: true;
   deprecated?: string;
+  params?: string[];
 }
 
 interface InkAliasSource {
@@ -124,6 +126,13 @@ export function isPureNumberStdLibOp(name: string): boolean {
   if (!signature) return false;
   const types = pureStdLibTypes(signature);
   return !!types && types.length === 1 && types[0] === "number";
+}
+
+export function missingStdLibArgMessage(name: string, index: number): string {
+  const expected = lookupStdLibSignature(name)?.params?.[index - 1];
+  if (expected === "any") return `missing argument #${index}`;
+  const message = `missing argument #${index} to '${name.slice(name.lastIndexOf(".") + 1)}'`;
+  return expected ? `${message} (${expected} expected)` : message;
 }
 
 export function stdLibRequiredArgs(signature: StdLibSignature): number {

@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local ok, e = pcall(math.floor)
+assert(not ok, "pcall(math.floor) succeeded")
+assert(e == "missing argument #1 to 'floor' (number expected)", e)
+local ok2, e2 = pcall(function() return math.floor() end)
+assert(not ok2, "the wrapped call succeeded")
+assert(string.find(e2, "missing argument #1 to 'floor' (number expected)", 1, true), e2)
+
+
+end

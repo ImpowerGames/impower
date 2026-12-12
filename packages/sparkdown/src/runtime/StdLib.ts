@@ -30,6 +30,7 @@ import {
 } from "./LuaPatterns";
 import {
   STDLIB_SIGNATURES,
+  missingStdLibArgMessage,
   pureStdLibTypes,
   stdLibRequiredArgs,
   type PureStdLibType,
@@ -138,7 +139,7 @@ function requireStdLibArg(
     v instanceof Void ||
     (v instanceof MultiValue && v.values.length === 0);
   if (missing) {
-    story.Error(`missing argument #${index} to '${name}'`);
+    story.Error(missingStdLibArgMessage(name, index));
   }
 }
 
@@ -1226,14 +1227,14 @@ function formatLuaString(story: any, fmt: string, args: any[]): string {
     if (fmt.charAt(i) === "*") {
       i++;
       if (argIdx >= args.length) {
-        story.Error(`string.format: missing argument #${argIdx + 2}`);
+        story.Error(`missing argument #${argIdx + 2}`);
         return out;
       }
       out += luauAnyToDisplayString(story, args[argIdx++]);
       continue;
     }
     if (argIdx >= args.length) {
-      story.Error(`string.format: missing argument #${argIdx + 2}`);
+      story.Error(`missing argument #${argIdx + 2}`);
       return out;
     }
     const flagsStart = i;
@@ -2539,7 +2540,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
   getmetatable: (story, args) => {
     if (args.length === 0) {
-      story.Error("missing argument #1 to 'getmetatable'");
+      story.Error(missingStdLibArgMessage("getmetatable", 1));
       return;
     }
     const t = args[0];

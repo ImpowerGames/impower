@@ -288,7 +288,7 @@ assert(err == "repro.luau:3: attempt to index nil with 'y'", err)`);
   test("a stdlib argument error has no position", (context) => {
     passes(`local ok, err = pcall(function() return math.abs() end)
 assert(not ok)
-assert(err == "missing argument #1 to 'abs'", err)
+assert(err == "missing argument #1 to 'abs' (number expected)", err)
 local ok2, err2 = pcall(function() return math.floor("x") end)
 assert(not ok2)
 assert(err2 == "invalid argument #1 to 'floor' (number expected, got string)", err2)`, context);

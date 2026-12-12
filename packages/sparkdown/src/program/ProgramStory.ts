@@ -6,6 +6,7 @@ import { NativeFunctionCall } from "../runtime/NativeFunctionCall";
 import { PROGRESS_STEPS, VmContext } from "../runtime/VmContext";
 import { InkObject } from "../runtime/Object";
 import { stdLibMarkerName } from "../runtime/StdLibMarker";
+import { missingStdLibArgMessage } from "../runtime/StdLibSignatures";
 import { cleanOutputWhitespace } from "../runtime/outputWhitespace";
 import { PushPopType } from "../runtime/PushPop";
 import type { Simulator } from "../runtime/Simulator";
@@ -3268,9 +3269,7 @@ export class ProgramStory implements StoryEngine {
       ? 0
       : firstMissingStdLibArg(entry, args);
     if (missing) {
-      this.Error(
-        `missing argument #${missing} to '${name.slice(name.lastIndexOf(".") + 1)}'`,
-      );
+      this.Error(missingStdLibArgMessage(name, missing));
     }
     const result = entry.fn(this, args);
     if (discard) {

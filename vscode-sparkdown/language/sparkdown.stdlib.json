@@ -7,119 +7,207 @@
   "functions": {
     "math.abs": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.acos": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.asin": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.atan": {
       "arity": "variadic",
       "minArgs": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.atan2": {
       "arity": 2,
       "pure": true,
+      "params": [
+        "number",
+        "number"
+      ],
       "deprecated": "`math.atan2(y, x)` is deprecated in Luau. Use the 2-arg form `math.atan(y, x)` instead."
     },
     "math.ceil": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.cos": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.cosh": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.deg": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.exp": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.floor": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.fmod": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "math.ldexp": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "math.modf": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "number"
+      ]
     },
     "math.frexp": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "number"
+      ]
     },
     "math.log": {
       "arity": "variadic",
       "minArgs": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.log10": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.max": {
       "arity": "variadic",
       "minArgs": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.min": {
       "arity": "variadic",
       "minArgs": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.pow": {
       "arity": 2,
       "pure": true,
+      "params": [
+        "number",
+        "number"
+      ],
       "deprecated": "`math.pow(a, b)` is deprecated in Luau. Use the `^` exponentiation operator instead (`a ^ b`)."
     },
     "math.rad": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.round": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.sign": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.sin": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.sinh": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.sqrt": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.tan": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.tanh": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "plural.category": {
       "arity": 1
@@ -129,7 +217,10 @@
     },
     "math.randomseed": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "number"
+      ]
     },
     "count.choices": {
       "arity": 0
@@ -139,55 +230,100 @@
     },
     "math.clamp": {
       "arity": 3,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number",
+        "number"
+      ]
     },
     "math.map": {
       "arity": 5,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number",
+        "number",
+        "number",
+        "number"
+      ]
     },
     "math.noise": {
       "arity": "variadic",
       "minArgs": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.isnan": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.isinf": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.isfinite": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "math.lerp": {
       "arity": 3,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number",
+        "number"
+      ]
     },
     "math.ult": {
       "arity": 2,
       "pure": true
     },
     "tostring": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "any"
+      ]
     },
     "tonumber": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "any"
+      ]
     },
     "type": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "any"
+      ]
     },
     "typeof": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "any"
+      ]
     },
     "error": {
       "arity": 1,
       "validatesArgs": true
     },
     "rawequal": {
-      "arity": 2
+      "arity": 2,
+      "params": [
+        "any",
+        "any"
+      ]
     },
     "rawlen": {
       "arity": 1,
@@ -206,17 +342,27 @@
       "arity": "variadic"
     },
     "setmetatable": {
-      "arity": 2
+      "arity": 2,
+      "params": [
+        "table",
+        "nil or table"
+      ]
     },
     "getmetatable": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "any"
+      ]
     },
     "newproxy": {
       "arity": "variadic"
     },
     "loadstring": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "require": {
       "arity": "variadic",
@@ -237,29 +383,44 @@
     },
     "coroutine.create": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "function"
+      ]
     },
     "coroutine.close": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "thread"
+      ]
     },
     "coroutine.isyieldable": {
       "arity": "variadic"
     },
     "coroutine.resume": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "thread"
+      ]
     },
     "coroutine.running": {
       "arity": "variadic"
     },
     "coroutine.status": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "thread"
+      ]
     },
     "coroutine.wrap": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "function"
+      ]
     },
     "coroutine.yield": {
       "arity": "variadic"
@@ -281,27 +442,47 @@
     },
     "buffer.create": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "number"
+      ]
     },
     "buffer.fromstring": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "buffer.tostring": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "buffer"
+      ]
     },
     "buffer.len": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "buffer"
+      ]
     },
     "vector.create": {
       "arity": "variadic",
-      "minArgs": 3
+      "minArgs": 3,
+      "params": [
+        "number",
+        "number",
+        "number"
+      ]
     },
     "pcall": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "any"
+      ]
     },
     "xpcall": {
       "arity": "variadic",
@@ -309,13 +490,25 @@
     },
     "select": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "number"
+      ]
     },
     "rawget": {
-      "arity": 2
+      "arity": 2,
+      "params": [
+        "table",
+        "any"
+      ]
     },
     "rawset": {
-      "arity": 3
+      "arity": 3,
+      "params": [
+        "table",
+        "any",
+        "any"
+      ]
     },
     "string.char": {
       "arity": "variadic",
@@ -323,50 +516,95 @@
     },
     "string.byte": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.len": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.upper": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.lower": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.reverse": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.rep": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "string",
+        "number"
+      ]
     },
     "string.sub": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.find": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "string",
+        "string"
+      ]
     },
     "string.match": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "string",
+        "string"
+      ]
     },
     "string.gsub": {
       "arity": "variadic",
-      "minArgs": 3
+      "minArgs": 3,
+      "params": [
+        "string",
+        "string",
+        "string/function/table"
+      ]
     },
     "string.gmatch": {
-      "arity": 2
+      "arity": 2,
+      "params": [
+        "string",
+        "string"
+      ]
     },
     "string.format": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.split": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.contains": {
       "arity": 2,
@@ -406,42 +644,76 @@
     },
     "string.pack": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "string.unpack": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "string",
+        "string"
+      ]
     },
     "string.packsize": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "string"
+      ]
     },
     "bit32.bnot": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "bit32.lshift": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "bit32.rshift": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "bit32.arshift": {
       "arity": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "bit32.byteswap": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "bit32.countlz": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "bit32.countrz": {
       "arity": 1,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number"
+      ]
     },
     "bit32.lrotate": {
       "arity": 2,
@@ -470,44 +742,80 @@
     "bit32.extract": {
       "arity": "variadic",
       "minArgs": 2,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number"
+      ]
     },
     "bit32.replace": {
       "arity": "variadic",
       "minArgs": 3,
-      "pure": true
+      "pure": true,
+      "params": [
+        "number",
+        "number",
+        "number"
+      ]
     },
     "table.getn": {
       "arity": 1,
+      "params": [
+        "table"
+      ],
       "deprecated": "`table.getn(t)` is deprecated in Luau. Use the length operator `#t` instead."
     },
     "table.maxn": {
       "arity": 1,
+      "params": [
+        "table"
+      ],
       "deprecated": "`table.maxn(t)` is deprecated in Luau. If you need to scan sparse integer keys, write the loop explicitly with `pairs`."
     },
     "table.concat": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "table"
+      ]
     },
     "table.find": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "table",
+        "any"
+      ]
     },
     "table.foreach": {
       "arity": 2,
+      "params": [
+        "table",
+        "function"
+      ],
       "deprecated": "`table.foreach` is deprecated in Luau. Use `for k, v in pairs(t) do … end`."
     },
     "table.foreachi": {
       "arity": 2,
+      "params": [
+        "table",
+        "function"
+      ],
       "deprecated": "`table.foreachi` is deprecated in Luau. Use `for i, v in ipairs(t) do … end`."
     },
     "table.insert": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "table"
+      ]
     },
     "table.remove": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "table"
+      ]
     },
     "table.sort": {
       "arity": "variadic",
@@ -518,11 +826,17 @@
       "validatesArgs": true
     },
     "table.clone": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "table"
+      ]
     },
     "table.create": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "number"
+      ]
     },
     "table.pack": {
       "arity": "variadic"
@@ -531,23 +845,38 @@
       "arity": "variadic"
     },
     "table.freeze": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "table"
+      ]
     },
     "table.isfrozen": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "table"
+      ]
     },
     "table.unpack": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "table"
+      ]
     },
     "unpack": {
       "arity": "variadic",
       "minArgs": 1,
+      "params": [
+        "table"
+      ],
       "deprecated": "The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead."
     },
     "next": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "table"
+      ]
     },
     "__new": {
       "arity": "variadic"
@@ -562,10 +891,16 @@
       "arity": 3
     },
     "pairs": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "table"
+      ]
     },
     "ipairs": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "table"
+      ]
     },
     "instances": {
       "arity": 1
@@ -594,18 +929,31 @@
     },
     "utf8.codepoint": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "utf8.len": {
       "arity": "variadic",
-      "minArgs": 1
+      "minArgs": 1,
+      "params": [
+        "string"
+      ]
     },
     "utf8.offset": {
       "arity": "variadic",
-      "minArgs": 2
+      "minArgs": 2,
+      "params": [
+        "string",
+        "number"
+      ]
     },
     "utf8.codes": {
-      "arity": 1
+      "arity": 1,
+      "params": [
+        "string"
+      ]
     },
     "utf8.nfcnormalize": {
       "arity": 1

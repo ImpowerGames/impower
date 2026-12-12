@@ -99,15 +99,15 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
   });
 
   test("restates an error message as Luau raises it", () => {
-    const recorded = played("string.rep()");
+    const recorded = played("utf8.char('x')");
     const verdict = checkAgainstLuau(recorded, vm);
     expect(verdict).toMatchObject({
       kind: "differs",
       step: 3,
       difference: {
         field: "diagnostics[0].message",
-        expected: "missing argument #1 to 'rep' (string expected)",
-        actual: "missing argument #1 to 'rep'",
+        expected: "invalid argument #1 to 'char' (number expected, got string)",
+        actual: "utf8.char: number expected",
       },
     });
     if (verdict.kind !== "differs") return;

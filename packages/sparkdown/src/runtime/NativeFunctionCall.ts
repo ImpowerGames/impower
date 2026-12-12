@@ -27,6 +27,7 @@ import {
 import {
   VARIADIC_ARITY,
   isPureNumberStdLibOp,
+  missingStdLibArgMessage,
   stdLibRequiredArgs,
 } from "./StdLibSignatures";
 import { asOrThrows } from "./TypeAssertion";
@@ -224,13 +225,13 @@ export class NativeFunctionCall extends InkObject {
         ? this.name.slice(this.name.lastIndexOf(".") + 1)
         : this.name;
       if (parameters.length === 0 && this.numberOfParameters >= 1) {
-        throw new StoryException(`missing argument #1 to '${shortName}'`);
+        throw new StoryException(missingStdLibArgMessage(this.name, 1));
       }
       if (this._numberOfParameters === VARIADIC_ARITY) {
         const entry = lookupAnyStdLib(this.name);
         if (entry && parameters.length < stdLibRequiredArgs(entry)) {
           throw new StoryException(
-            `missing argument #${parameters.length + 1} to '${shortName}'`,
+            missingStdLibArgMessage(this.name, parameters.length + 1),
           );
         }
       }
@@ -239,7 +240,7 @@ export class NativeFunctionCall extends InkObject {
         if (p instanceof MultiValue) {
           if (p.values.length === 0) {
             throw new StoryException(
-              `missing argument #${i + 1} to '${shortName}'`,
+              missingStdLibArgMessage(this.name, i + 1),
             );
           }
           p = p.values[0]!;
@@ -247,7 +248,7 @@ export class NativeFunctionCall extends InkObject {
         }
         if (p instanceof Void) {
           throw new StoryException(
-            `missing argument #${i + 1} to '${shortName}'`,
+            missingStdLibArgMessage(this.name, i + 1),
           );
         }
         if (p instanceof IntValue || p instanceof FloatValue) continue;
