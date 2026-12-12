@@ -1,8 +1,8 @@
 {
   "area": "format-stostring-854",
-  "layer": "story",
+  "layer": "luau",
   "recordedFrom": {
     "file": "packages/sparkdown/test/luau-conformance/FormatSTostring854.test.ts",
-    "test": "string.format `%s` and `__tostring` > the ticket's story prints the metamethod's result"
+    "test": "string.format `%s` and `__tostring` > a `__tostring` that returns no string is never called"
   }
 }

@@ -1,0 +1,8 @@
+{
+  "area": "format-stostring-854",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FormatSTostring854.test.ts",
+    "test": "string.format `%s` and `__tostring` > `%s` takes a string or a number and raises for any other value"
+  }
+}
