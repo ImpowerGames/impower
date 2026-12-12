@@ -2,4 +2,4 @@
 {"op":"loadSave","ok":true,"report":{"beat":2,"beats":3,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}
 {"op":"start","ok":true}
 {"op":"standing","status":"ready","untouched":false,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Selection two.\n","styledText":"Selection two.\n","tags":[],"display":[{"target":"action","text":"Selection two."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:3","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Selection "},{"kind":"value","text":"two"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Selection "},{"kind":"value","text":"two"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:3","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

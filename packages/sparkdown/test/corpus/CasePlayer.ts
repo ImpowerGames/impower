@@ -21,6 +21,7 @@ import type {
   Standing,
   StartTarget,
   Stop,
+  Value,
   ValueRef,
   VariableScope,
   Verdict,
@@ -40,6 +41,7 @@ import type {
   DiagnosticRecord,
   Files,
   MenuRecord,
+  Plain,
   Position,
   RecordOf,
   SavedFrameRecord,
@@ -735,8 +737,7 @@ export class CasePlayer {
         (choice: Choice): ChoiceRecord => ({
           index: choice.index,
           address: this.decision(choice.address),
-          text: choice.text,
-          styledText: choice.styledText,
+          runs: runsRecordOf(choice.runs),
           tags: [...choice.tags],
         }),
       ),
@@ -777,9 +778,10 @@ export class CasePlayer {
   }
 }
 
+const runsRecordOf = (runs: Beat["runs"]): readonly Plain[] => runs.map((run) => toPlain(run as unknown as Value));
+
 const beatRecordOf = (beat: Beat): BeatRecord => ({
-  text: beat.text,
-  styledText: beat.styledText,
+  runs: runsRecordOf(beat.runs),
   tags: [...beat.tags],
   display: beat.display.map(toPlain),
 });

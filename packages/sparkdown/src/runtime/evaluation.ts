@@ -23,6 +23,7 @@ import {
 } from "./StdLibMarker";
 import { oneValue, spreadCallArgs } from "./CallArgs";
 import { Tag } from "./Tag";
+import { RunMark, RunsValue, runsOf } from "./RunsValue";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import {
   BUILTIN_ITER_TAG,
@@ -1455,6 +1456,22 @@ export function captureTag(
   state.PushEvaluationStack(new Tag(clean(sb.toString())));
 }
 
+export function captureRuns(state: any): RunsValue {
+  let consumed = 0;
+  for (let i = state.outputStream.length - 1; i >= 0; --i) {
+    consumed++;
+    const obj = state.outputStream[i];
+    if (obj instanceof ControlCommand && obj.commandType == ControlCommand.CommandType.BeginString) break;
+  }
+  const start = state.outputStream.length - consumed;
+  const captured: InkObject[] = state.outputStream.slice(start + 1);
+  state.PopFromOutputStream(consumed);
+  for (const obj of captured) {
+    if (obj instanceof Tag) state.PushToOutputStream(obj);
+  }
+  return new RunsValue(runsOf(captured.filter((obj) => !(obj instanceof Tag))));
+}
+
 export function captureString(state: any): StringValue {
   let contentStackForString: InkObject[] = [];
   let contentToRetain: InkObject[] = [];
@@ -1477,6 +1494,8 @@ export function captureString(state: any): StringValue {
     }
     if (obj instanceof StringValue) {
       contentStackForString.push(obj);
+    } else if (obj instanceof RunMark && obj.mark.kind === "raw") {
+      contentStackForString.push(new StringValue(obj.mark.text));
     }
   }
 

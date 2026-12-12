@@ -1012,7 +1012,7 @@ describe.each(["system", "dark"])("[[clear textstream]] starts a fresh page (#19
     h.game.start();
     h.tapTo("Three.");
     expect(h.page().map(describeEntry)).toEqual(["action One.", "action Two.", "action Three."]);
-    h.tapTo("[[clear textstream]] Fresh.");
+    h.tapTo("Fresh.");
     expect(h.page().map(describeEntry)).toEqual(["action Fresh."]);
     const saved = h.game.saveHere();
     expect(saved).not.toBeNull();
@@ -1027,7 +1027,7 @@ describe.each(["system", "dark"])("[[clear textstream]] starts a fresh page (#19
   test("a checkpoint after the clear restores the cleared page", () => {
     const h = play(CLEARING);
     h.game.start();
-    h.tapTo("[[clear textstream]] Fresh.");
+    h.tapTo("Fresh.");
     const checkpointAt = h.game.checkpoints.length - 1;
     h.tapTo("After.");
     expect(h.game.restoreCheckpoint(checkpointAt)).toBe(true);
@@ -1051,7 +1051,7 @@ describe.each(["system", "dark"])("[[clear textstream]] starts a fresh page (#19
   test("clearing another layout leaves the page and opens nothing", () => {
     const h = play(`${OPEN_TEXTSTREAM}\nscene start\n  One.\n  [[clear textbox]] Two.\nend\n`);
     h.game.start();
-    h.tapTo("[[clear textbox]] Two.");
+    h.tapTo("Two.");
     expect(h.page().map(describeEntry)).toEqual(["action One.", "action Two."]);
     expect(h.game.module.ui.openedLayoutsAfter([])).not.toContain("textbox");
   });

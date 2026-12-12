@@ -1,5 +1,5 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"First.\n","styledText":"First.\n","tags":[],"display":[{"target":"action","text":"First."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:21:1","previous":"main.sd:20:1","restsAfter":"main.sd:20:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"First.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"First."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:21:1","previous":"main.sd:20:1","restsAfter":"main.sd:20:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"run","stop":{"kind":"breakpoint"},"standing":{"status":"paused","untouched":false,"at":"main.sd:6:3","previous":"main.sd:6:3","restsAfter":null,"callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0,"breaks":[{"kind":"address","address":"main.sd:6:3"}]}
 {"op":"threads","threads":[{"current":true}]}
 {"op":"frames","frames":[{"kind":"tunnel","name":"start","scope":"start","address":"main.sd:21:1"},{"kind":"function","name":"hurt","scope":"hurt","address":"main.sd:6:3"}]}

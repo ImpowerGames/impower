@@ -4,13 +4,13 @@ import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/Sp
 import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
 import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
 import {
-  SCAN_OPEN,
-  hasStyleCodes,
-  isStyleCode,
-  stripStyleCodes,
-  trimStyled,
-  trimStyledBounds,
-} from "../../../sparkdown/src/display/displayStyle";
+  isTextRun,
+  joinRuns,
+  plainText,
+  splitRunLines,
+  trimRuns,
+  type DisplayRun,
+} from "../../../sparkdown/src/display/displayRuns";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 import { MetadataTokenType } from "../types/ScreenplayTokenType";
@@ -28,6 +28,7 @@ import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
 import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
+import { styledLength, textRuns, trimmedCounts } from "../utils/styledRuns";
 import { isRootFunctionName } from "../utils/rootFunctionName";
 
 const COMPILER_FIELDS = new Set(["typecheck"]);
@@ -56,13 +57,13 @@ type Positions = readonly number[] | JoinedPositions;
 
 interface Reading {
   text: string;
-  styled: string;
+  styled: DisplayRun[];
   at?: Positions;
 }
 
-const NO_TEXT: Reading = { text: "", styled: "" };
+const NO_TEXT: Reading = { text: "", styled: [] };
 
-const NEWLINE: Reading = { text: "\n", styled: "\n" };
+const NEWLINE: Reading = { text: "\n", styled: textRuns("\n") };
 
 const isFlat = (positions: Positions): positions is readonly number[] => Array.isArray(positions);
 
@@ -88,78 +89,69 @@ const withoutLast = (positions: Positions): Positions => {
   return { parts: [...parts, withoutLast(last)], length: positions.length - 1 };
 };
 
-const placedOf = (reading: { styled: string; at?: Positions }): Positions =>
-  reading.at ?? new Array<number>(reading.styled.length).fill(UNPLACED);
+const placedOf = (reading: { styled: readonly DisplayRun[]; at?: Positions }): Positions =>
+  reading.at ?? new Array<number>(styledLength(reading.styled)).fill(UNPLACED);
 
 const join = (...parts: Reading[]): Reading => {
   let text = "";
-  let styled = "";
   for (const part of parts) {
     text += part.text;
-    styled += part.styled;
   }
+  const styled = joinRuns(...parts.map((part) => part.styled));
   return parts.some((part) => part.at)
-    ? { text, styled, at: { parts: parts.map(placedOf), length: styled.length } }
+    ? { text, styled, at: { parts: parts.map(placedOf), length: styledLength(styled) } }
     : { text, styled };
 };
 
-const printsNothing = (line: string) => !line.includes(SCAN_OPEN) && stripStyleCodes(line).trim() === "";
+const printsNothing = (line: readonly DisplayRun[]) =>
+  !line.some((run) => run.kind === "value") && plainText(line).trim() === "";
 
-const withoutUnprintedCodes = (styled: string, at: number[] | undefined): { styled: string; at?: number[] } => {
-  const lines = styled.split("\n");
-  if (!lines.some((line) => hasStyleCodes(line) && printsNothing(line))) return at ? { styled, at } : { styled };
-  let kept = "";
-  const keptAt: number[] = [];
-  let index = 0;
-  lines.forEach((line, number) => {
-    const drop = printsNothing(line);
-    const end = index + line.length + (number < lines.length - 1 ? 1 : 0);
-    for (; index < end; index++) {
-      if (drop && isStyleCode(styled[index]!)) continue;
-      kept += styled[index]!;
-      if (at) keptAt.push(at[index]!);
-    }
-  });
-  return at ? { styled: kept, at: keptAt } : { styled: kept };
+const withoutUnprintedCodes = (
+  styled: DisplayRun[],
+  at: number[] | undefined,
+): { styled: DisplayRun[]; at?: number[] } => {
+  const lines = splitRunLines(styled);
+  if (!lines.some((line) => line.some((run) => !isTextRun(run)) && printsNothing(line))) {
+    return at ? { styled, at } : { styled };
+  }
+  const kept = joinRuns(
+    ...lines.map((line, number) => [
+      ...(printsNothing(line) ? line.filter(isTextRun) : line),
+      ...(number < lines.length - 1 ? textRuns("\n") : []),
+    ]),
+  );
+  return at ? { styled: kept, at } : { styled: kept };
 };
 
 const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & { at?: number[] } =>
   reading.at ? { ...reading, at: flatten(reading.at) } : (reading as Omit<T, "at">);
 
-const plain = (text: string): Reading => ({ text, styled: text });
+const plain = (text: string): Reading => ({ text, styled: textRuns(text) });
 
 const trimReading = (
-  reading: { styled: string; at?: Positions },
+  reading: { styled: DisplayRun[]; at?: Positions },
   options: { start?: boolean; end?: boolean } = {},
-): { styled: string; at?: number[] } => {
-  const styled = trimStyled(reading.styled, options);
+): { styled: DisplayRun[]; at?: number[] } => {
+  const styled = trimRuns(reading.styled, options);
   if (!reading.at) return { styled };
   const placed = flatten(reading.at);
-  const written = reading.styled;
-  const { from, to } = trimStyledBounds(written, options);
-  const at: number[] = [];
-  for (let index = 0; index < from; index++) if (isStyleCode(written[index]!)) at.push(placed[index]!);
-  for (let index = from; index < to; index++) at.push(placed[index]!);
-  for (let index = to; index < written.length; index++) if (isStyleCode(written[index]!)) at.push(placed[index]!);
-  return { styled, at };
+  const { lead, trail } = trimmedCounts(reading.styled, options);
+  return { styled, at: placed.slice(lead, placed.length - trail) };
 };
 
-const trimAcrossCodes = (reading: { styled: string; at?: number[] }): { styled: string; at?: number[] } => {
-  const written = reading.styled;
-  const printed = (character: string) => !isStyleCode(character) && !/\s/.test(character);
-  let from = 0;
-  let to = written.length;
-  while (from < to && !printed(written[from]!)) from++;
-  while (to > from && !printed(written[to - 1]!)) to--;
-  let styled = "";
-  const at: number[] = [];
-  for (let index = 0; index < written.length; index++) {
-    const kept = (index >= from && index < to) || isStyleCode(written[index]!);
-    if (!kept) continue;
-    styled += written[index]!;
-    if (reading.at) at.push(reading.at[index]!);
+const trimAcrossCodes = (reading: { styled: DisplayRun[]; at?: number[] }): { styled: DisplayRun[]; at?: number[] } =>
+  trimReading(reading);
+
+const withoutLastNewline = (runs: readonly DisplayRun[]): DisplayRun[] => {
+  const out = [...runs];
+  const last = out.findLastIndex(isTextRun);
+  const run = out[last];
+  if (run && isTextRun(run)) {
+    const text = run.text.slice(0, -1);
+    if (text) out[last] = { kind: run.kind, text };
+    else out.splice(last, 1);
   }
-  return reading.at ? { styled, at } : { styled };
+  return out;
 };
 
 const isTextUnprinted = (child: SyntaxNode) => TEXT_UNPRINTED.has(child.name);
@@ -265,9 +257,10 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     };
     const withoutEndNewline = (lines: Reading): Reading => {
       const text = lines.text.replace(/\n$/, "");
-      const styled = lines.styled.replace(/\n$/, "");
+      const ends = plainText(lines.styled).endsWith("\n");
+      const styled = ends ? withoutLastNewline(lines.styled) : lines.styled;
       if (!lines.at) return { text, styled };
-      return { text, styled, at: styled.length < lines.styled.length ? withoutLast(lines.at) : lines.at };
+      return { text, styled, at: ends ? withoutLast(lines.at) : lines.at };
     };
     const appendLine = (lines: Reading, node: SyntaxNode, line: Reading): Reading =>
       continuesAfterComment(node)
@@ -296,7 +289,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       };
     };
     const inserted = (text: string, anchor: number): Reading =>
-      positions ? { text, styled: text, at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
+      positions ? { text, styled: textRuns(text), at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
     const printedLineStartOf = (at: number): number => {
       let start = script.lastIndexOf("\n", at - 1) + 1;
       for (let comment: SyntaxNode | null = tree.resolveInner(start, 1); comment; comment = comment.parent) {
@@ -355,11 +348,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     };
 
     const appendReading = (token: ScreenplayToken, reading: Reading) => {
-      const before = token.styled ?? "";
+      const before = token.styled ?? [];
       token.text = `${token.text ?? ""}${reading.text}`;
-      token.styled = `${before}${reading.styled}`;
+      token.styled = joinRuns(before, reading.styled);
       if (token.at || reading.at) {
-        const at = token.at ?? new Array<number>(before.length).fill(UNPLACED);
+        const at = token.at ?? new Array<number>(styledLength(before)).fill(UNPLACED);
         for (const position of flatten(placedOf(reading))) at.push(position);
         token.at = at;
       }

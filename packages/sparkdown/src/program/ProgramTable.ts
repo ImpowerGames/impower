@@ -1,3 +1,5 @@
+import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
+
 export interface ProgramTable {
   strings: string[];
   stringIds: Map<string, number>;
@@ -7,6 +9,10 @@ export interface ProgramTable {
   numberIds: Map<number, number>;
   symbols: string[];
   symbolIds: Map<string, number>;
+  tags: CompiledTag[];
+  tagIds: Map<string, number>;
+  directives: CarriedDirective[];
+  directiveIds: Map<string, number>;
   countIds: number[];
   counted: number;
   generation: number;
@@ -16,6 +22,8 @@ export interface ProgramTableExtent {
   readonly strings: number;
   readonly numbers: number;
   readonly symbols: number;
+  readonly tags: number;
+  readonly directives: number;
 }
 
 export interface ProgramTableSnapshot extends ProgramTable {
@@ -31,6 +39,10 @@ export const createProgramTable = (): ProgramTable => ({
   numberIds: new Map(),
   symbols: [],
   symbolIds: new Map(),
+  tags: [],
+  tagIds: new Map(),
+  directives: [],
+  directiveIds: new Map(),
   countIds: [],
   counted: 0,
   generation: 0,
@@ -60,6 +72,10 @@ export const reseedProgramTable = (
   table.numberIds = new Map();
   table.symbols = [];
   table.symbolIds = new Map();
+  table.tags = [];
+  table.tagIds = new Map();
+  table.directives = [];
+  table.directiveIds = new Map();
   table.countIds = [];
   table.counted = 0;
   const kept = [...new Set(keep.symbols ?? [])]

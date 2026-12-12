@@ -39,6 +39,7 @@ import type {
   VmValues,
   VmWriteTracking,
 } from "../../src/vm";
+import { plainText } from "../../src/display/displayRuns";
 
 const fixedHost = (
   lines: string[],
@@ -229,7 +230,7 @@ const saveAndLoad = (vm: VmSaves, gameVersion: string): string | null => {
   }
   const raised = loaded.diagnostics.map((diagnostic) => diagnostic.message);
   const retaken = loaded.chose
-    ? [`took ${loaded.chose.choices[loaded.chose.index]?.text ?? ""}`]
+    ? [`took ${plainText(loaded.chose.choices[loaded.chose.index]?.runs ?? [])}`]
     : [];
   return loaded.report.exact && raised.length === 0 && retaken.length === 0
     ? null
@@ -869,7 +870,7 @@ const INVENTORY: Record<string, readonly string[]> = {
     "stateIsPristine",
     "stepCount",
     "stepLimit",
-    "currentStyledText",
+    "currentRuns",
     "currentDisplayInstructions",
     "currentChoices",
     "processEscapes",

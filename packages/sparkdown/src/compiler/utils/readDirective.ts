@@ -203,6 +203,87 @@ export function readDirective(
   return reading;
 }
 
+interface DirectiveNode {
+  name: string;
+  from: number;
+  to: number;
+  firstChild: DirectiveNode | null;
+  nextSibling: DirectiveNode | null;
+}
+
+const DIRECTIVE_WORD_NODES: ReadonlySet<string> = new Set([
+  "AssetCommandControl",
+  "AssetCommandTarget",
+  "AssetCommandName",
+  "AssetCommandNoneName",
+  "AssetCommandClauseKeyword",
+  "AssetCommandClauseValue",
+]);
+
+export function readDirectiveNode(
+  node: DirectiveNode,
+  read: (from: number, to: number) => string,
+): DirectiveReading | undefined {
+  const bracket = Object.hasOwn(DIRECTIVE_NODE_BRACKETS, node.name) ? DIRECTIVE_NODE_BRACKETS[node.name] : undefined;
+  if (!bracket) return undefined;
+  const found: { kind: string; word: DirectiveWord }[] = [];
+  const visit = (parent: DirectiveNode) => {
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (DIRECTIVE_WORD_NODES.has(child.name)) {
+        const names = child.name === "AssetCommandName" || child.name === "AssetCommandNoneName";
+        const text = read(child.from, child.to).replace(names ? /[+ \t]+$/ : /[ \t]+$/, "");
+        found.push({ kind: child.name, word: { text, from: child.from, to: child.from + text.length } });
+      } else if (child.name !== "Annotation") {
+        visit(child);
+      }
+    }
+  };
+  visit(node);
+  const words = found.map((entry) => entry.word);
+  const control = found.find((entry) => entry.kind === "AssetCommandControl")?.word;
+  const kind: DirectiveKind =
+    bracket === "audio"
+      ? "audio"
+      : !control
+        ? "image"
+        : DIRECTIVE_LOAD_WORDS.includes(control.text)
+          ? "load"
+          : isLayoutVerb(control.text)
+            ? "layout"
+            : DIRECTIVE_MOVIE_WORDS.includes(control.text)
+              ? "cutscene"
+              : "image";
+  const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
+  if (control) reading.control = control;
+  const target = found.find((entry) => entry.kind === "AssetCommandTarget")?.word;
+  if (target) reading.target = target;
+  reading.names = found
+    .filter((entry) => entry.kind === "AssetCommandName" || entry.kind === "AssetCommandNoneName")
+    .map((entry) => entry.word);
+  const clauseWords = found
+    .filter((entry) => entry.kind === "AssetCommandClauseKeyword" || entry.kind === "AssetCommandClauseValue")
+    .map((entry) => entry.word);
+  const navigates = kind === "layout" && control?.text === LayoutVerb.navigate;
+  const controlAt = found.findIndex((entry) => entry.kind === "AssetCommandControl");
+  const toAt = found[controlAt + 1]?.kind === "AssetCommandTarget" ? controlAt + 2 : controlAt + 1;
+  const destinationAt =
+    navigates &&
+    found[toAt]?.kind === "AssetCommandClauseKeyword" &&
+    found[toAt]!.word.text === "to" &&
+    found[toAt + 1]?.kind === "AssetCommandClauseValue"
+      ? toAt
+      : -1;
+  if (destinationAt >= 0) {
+    reading.destination = found[destinationAt + 1]!.word;
+    const skipped = new Set([found[destinationAt]!.word, reading.destination]);
+    reading.clauses = parseDirectiveClauses(clauseWords.filter((word) => !skipped.has(word)));
+  } else {
+    reading.clauses = parseDirectiveClauses(clauseWords);
+  }
+  reading.values = directiveClauseValues(reading.clauses);
+  return reading;
+}
+
 export interface SourceDirective extends DirectiveReading {
   from: number;
   to: number;

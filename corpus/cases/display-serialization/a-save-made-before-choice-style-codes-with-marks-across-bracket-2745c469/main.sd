@@ -1,8 +1,0 @@
-scene start
-  The gate.
-  choose
-    + Cross *far [away] now* x
-      Crossed.
-      done
-  end
-end

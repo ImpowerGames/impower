@@ -1,3 +1,4 @@
+import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
 import { byteStringText } from "./luauBytes";
 import type { PackedString } from "./packedProgram";
 import type { ProgramTableExtent, ProgramTableSnapshot } from "./ProgramTable";
@@ -6,6 +7,8 @@ export interface TableGrowth {
   readonly strings: readonly PackedString[];
   readonly numbers: readonly number[];
   readonly symbols: readonly string[];
+  readonly tags: readonly CompiledTag[];
+  readonly directives: readonly CarriedDirective[];
   readonly countIds: readonly number[];
 }
 
@@ -19,6 +22,10 @@ type TableLists = Pick<
   | "numberIds"
   | "symbols"
   | "symbolIds"
+  | "tags"
+  | "tagIds"
+  | "directives"
+  | "directiveIds"
   | "countIds"
 >;
 
@@ -31,6 +38,10 @@ const emptyLists = (): TableLists => ({
   numberIds: new Map(),
   symbols: [],
   symbolIds: new Map(),
+  tags: [],
+  tagIds: new Map(),
+  directives: [],
+  directiveIds: new Map(),
   countIds: [],
 });
 
@@ -42,6 +53,8 @@ const copiedLists = (table: ProgramTableSnapshot): TableLists => ({
   ),
   numbers: table.numbers.slice(0, table.extent.numbers),
   symbols: table.symbols.slice(0, table.extent.symbols),
+  tags: table.tags.slice(0, table.extent.tags),
+  directives: table.directives.slice(0, table.extent.directives),
   countIds: table.countIds.slice(0, table.extent.symbols),
 });
 
@@ -89,6 +102,15 @@ const firstStringIds = (lists: TableLists, from: number): void => {
   }
 };
 
+const firstJsonIds = <T>(items: readonly T[], from: number, ids: Map<string, number>): void => {
+  for (let id = from; id < items.length; id += 1) {
+    const key = JSON.stringify(items[id]);
+    if (!ids.has(key)) {
+      ids.set(key, id);
+    }
+  }
+};
+
 const notNegativeZero = (value: number): boolean => !Object.is(value, -0);
 
 export class LoadedTable implements ProgramTableSnapshot {
@@ -100,6 +122,10 @@ export class LoadedTable implements ProgramTableSnapshot {
   readonly numberIds: Map<number, number>;
   readonly symbols: string[];
   readonly symbolIds: Map<string, number>;
+  readonly tags: CompiledTag[];
+  readonly tagIds: Map<string, number>;
+  readonly directives: CarriedDirective[];
+  readonly directiveIds: Map<string, number>;
   readonly countIds: number[];
   readonly extent: ProgramTableExtent;
 
@@ -116,11 +142,17 @@ export class LoadedTable implements ProgramTableSnapshot {
     this.numberIds = lists.numberIds;
     this.symbols = lists.symbols;
     this.symbolIds = lists.symbolIds;
+    this.tags = lists.tags;
+    this.tagIds = lists.tagIds;
+    this.directives = lists.directives;
+    this.directiveIds = lists.directiveIds;
     this.countIds = lists.countIds;
     this.extent = {
       strings: lists.strings.length,
       numbers: lists.numbers.length,
       symbols: lists.symbols.length,
+      tags: lists.tags.length,
+      directives: lists.directives.length,
     };
   }
 
@@ -136,6 +168,8 @@ export class LoadedTable implements ProgramTableSnapshot {
     extendStrings(lists, growth.strings);
     extend(lists.numbers, growth.numbers);
     extend(lists.symbols, growth.symbols);
+    extend(lists.tags, growth.tags);
+    extend(lists.directives, growth.directives);
     extend(lists.countIds, growth.countIds);
     firstStringIds(lists, appends ? extent.strings : 0);
     firstIds(
@@ -145,6 +179,8 @@ export class LoadedTable implements ProgramTableSnapshot {
       notNegativeZero,
     );
     firstIds(lists.symbols, appends ? extent.symbols : 0, lists.symbolIds);
+    firstJsonIds(lists.tags, appends ? extent.tags : 0, lists.tagIds);
+    firstJsonIds(lists.directives, appends ? extent.directives : 0, lists.directiveIds);
     return new LoadedTable(lists, counted, generation);
   }
 
@@ -152,7 +188,9 @@ export class LoadedTable implements ProgramTableSnapshot {
     return (
       this.strings.length === this.extent.strings &&
       this.numbers.length === this.extent.numbers &&
-      this.symbols.length === this.extent.symbols
+      this.symbols.length === this.extent.symbols &&
+      this.tags.length === this.extent.tags &&
+      this.directives.length === this.extent.directives
     );
   }
 }

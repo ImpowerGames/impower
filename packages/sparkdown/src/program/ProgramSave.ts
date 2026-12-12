@@ -31,7 +31,6 @@ import {
 } from "./ProgramSymbols";
 import {
   blockStackOf,
-  equalsInSavedValues,
   type PlacedPositional,
   type PlacedThread,
   type PositionCopy,
@@ -530,7 +529,7 @@ class FormWriter {
     if (choice >= 0) {
       return { ch: [this.partList(chunk, "choices"), "choices", choice] };
     }
-    const { written, unwritten } = writtenOffset(chunk, this.root.table.strings, offset);
+    const { written, unwritten } = writtenOffset(chunk, offset);
     return unwritten > 0 ? [written, layoutOf(chunk), unwritten] : [written, layoutOf(chunk)];
   }
 
@@ -1106,10 +1105,10 @@ class FormPlacer {
       position = { sequence, entry, offset: codeWords(chunk) };
     } else if (Array.isArray(a)) {
       const [written, layout, unwritten = 0] = a;
-      const offset = codeOffset(chunk, this.root.table.strings, { written, unwritten });
+      const offset = codeOffset(chunk, { written, unwritten });
       if (
         layoutOf(chunk) === layout &&
-        written <= writtenOffset(chunk, this.root.table.strings, codeWords(chunk)).written
+        written <= writtenOffset(chunk, codeWords(chunk)).written
       ) {
         position = { sequence, entry, offset };
       } else {
@@ -1994,7 +1993,6 @@ class SaveReader {
       const beat = beats[j]!;
       const plan = plans[j] ?? this.planBeat(beat);
       this.renameFlows(beat);
-      equalsInSavedValues(beat);
       const codec = this.codecOf(plan);
       const head = () => {
         if (plan.placed) {

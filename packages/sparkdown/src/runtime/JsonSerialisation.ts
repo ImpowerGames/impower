@@ -17,6 +17,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { Void } from "./Void";
 import { Tag } from "./Tag";
+import { RunMark, RunsValue, VALUE_CLOSE, VALUE_OPEN } from "./RunsValue";
 import { InkObject } from "./Object";
 import { asOrNull } from "./TypeAssertion";
 import { throwNullException } from "./NullException";
@@ -487,6 +488,20 @@ export class JsonSerialisation {
       return;
     }
 
+    if (obj instanceof RunsValue) {
+      writer.WriteObjectStart();
+      writer.WriteProperty("^runs", JSON.stringify(obj.runs));
+      writer.WriteObjectEnd();
+      return;
+    }
+
+    if (obj instanceof RunMark) {
+      writer.WriteObjectStart();
+      writer.WriteProperty("^run", JSON.stringify(obj.mark));
+      writer.WriteObjectEnd();
+      return;
+    }
+
     let multiVal = asOrNull(obj, MultiValue);
     if (multiVal) {
       writer.WriteObjectStart();
@@ -705,6 +720,15 @@ export class JsonSerialisation {
     if (typeof token === "object" && !Array.isArray(token)) {
       let obj = token as Record<string, any>;
       let propValue;
+
+      if (typeof obj["^runs"] === "string") {
+        return new RunsValue(JSON.parse(obj["^runs"]));
+      }
+
+      if (typeof obj["^run"] === "string") {
+        const mark = JSON.parse(obj["^run"]);
+        return mark.kind === "valueOpen" ? VALUE_OPEN : mark.kind === "valueClose" ? VALUE_CLOSE : new RunMark(mark);
+      }
 
       if (typeof obj["^symsave"] === "string") {
         if (!this._loadSessionSymbolDecoder) {

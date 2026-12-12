@@ -1,7 +1,8 @@
 import { type SyntaxNode } from "@lezer/common";
-import { SPAN_CLOSE, spanOpen, tagCode } from "../../../display/displayStyle";
+import { carryDirective, compileTag, type DisplayRun } from "../../../display/displayRuns";
 import { markTags } from "../../../display/shorthandTags";
 import { nodeNameSet } from "../../utils/nodeNameSet";
+import { readDirectiveNode } from "../../utils/readDirective";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { LowerContext } from "../context";
 
@@ -35,24 +36,20 @@ const RAW_SPANS: ReadonlySet<string> = nodeNameSet([
   "ChoiceInnerRaw",
 ]);
 
-const spanCodes = (mark: string): { open: string; close: string } => {
-  const tags = markTags(mark);
-  return tags
-    ? { open: tagCode(tags.open), close: tagCode(tags.close) }
-    : { open: spanOpen(mark), close: SPAN_CLOSE };
-};
+const DIRECTIVE_NODES: ReadonlySet<string> = new Set(["ImageCommand", "AudioCommand"]);
 
-const LITERAL_BRACKETS: ReadonlySet<string> = new Set(["(", "["]);
+export type RunPiece = string | DisplayRun;
 
-export interface SpanCode {
+export interface RunCode {
   at: number;
-  code: string;
+  run: DisplayRun;
   closes: boolean;
   depth: number;
+  textFrom?: number;
 }
 
-export interface DisplaySpans {
-  codes: SpanCode[];
+export interface DisplayRunCodes {
+  codes: RunCode[];
   marks: { from: number; to: number }[];
 }
 
@@ -83,76 +80,87 @@ export function spanTags(node: SyntaxNode, ctx: SourceReader): { open: string; c
   return begin ? markTags(ctx.read(begin.from, begin.to)) : undefined;
 }
 
-export function collectDisplaySpans(
+export function directiveRun(node: SyntaxNode, ctx: SourceReader): DisplayRun | undefined {
+  const reading = readDirectiveNode(node, (from, to) => ctx.read(from, to));
+  return reading ? { kind: "directive", directive: carryDirective(reading) } : undefined;
+}
+
+const DIRECTIVE_END_MARKS: ReadonlySet<string> = new Set(["ImageEndMark", "AudioEndMark"]);
+
+const directiveEnd = (node: SyntaxNode): number => {
+  let end = node.to;
+  const cursor = node.cursor();
+  while (cursor.next() && cursor.from < node.to) {
+    if (DIRECTIVE_END_MARKS.has(cursor.name)) end = cursor.to;
+  }
+  return end;
+};
+
+export function collectDisplayRuns(
   root: SyntaxNode,
   from: number,
   to: number,
   ctx: SourceReader,
   isOpaque: (node: SyntaxNode) => boolean = () => false,
-  escapeLiteralOpeners = false,
-): DisplaySpans {
-  const codes: SpanCode[] = [];
+): DisplayRunCodes {
+  const codes: RunCode[] = [];
   const marks: { from: number; to: number }[] = [];
   const hide = (start: number, end: number) => {
     const clipped = { from: Math.max(start, from), to: Math.min(end, to) };
     if (clipped.from < clipped.to) marks.push(clipped);
   };
-  const visit = (node: SyntaxNode, depth: number, raw: boolean): void => {
+  const visit = (node: SyntaxNode, depth: number): void => {
     if (node.to <= from || node.from >= to) return;
     if (node !== root && isOpaque(node)) return;
-    if (
-      escapeLiteralOpeners &&
-      !raw &&
-      node.name === "Punctuation" &&
-      node.from >= from &&
-      // value-level: the one character a Punctuation node holds
-      LITERAL_BRACKETS.has(ctx.read(node.from, node.to))
-    ) {
-      codes.push({ at: node.from, code: "\\", closes: false, depth });
-      return;
-    }
-    if (node.name === "LiteralDirectiveOpener") {
-      if (!escapeLiteralOpeners) return;
-      for (let at = Math.max(node.from, from); at < Math.min(node.to, to); at += 1) {
-        codes.push({ at, code: "\\", closes: false, depth });
-      }
+    if (DIRECTIVE_NODES.has(node.name) && node.from >= from && node.to <= to) {
+      hide(node.from, directiveEnd(node));
+      const run = directiveRun(node, ctx);
+      if (run) codes.push({ at: node.from, run, closes: false, depth });
       return;
     }
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);
-      codes.push({
-        at: node.from,
-        code: tagCode(ctx.read(node.from + 1, node.to - 1)),
-        closes: false,
-        depth,
-      });
+      const content = ctx.read(node.from + 1, node.to - 1);
+      const tag = compileTag(content) ?? { name: content };
+      codes.push({ at: node.from, run: { kind: "tag", tag }, closes: false, depth });
       return;
     }
-    let childDepth = depth;
     if (SPAN_NODES.has(node.name)) {
       const begin = spanMark(node, "SpanOpenMark");
       const end = spanMark(node, "SpanCloseMark");
       if (begin) {
-        hide(node.from, begin.to);
-        if (end) hide(end.from, node.to);
         const contentFrom = Math.max(begin.to, from);
         const contentTo = Math.min(end?.from ?? node.to, to);
-        const { open, close } = spanCodes(ctx.read(begin.from, begin.to));
-        if (contentFrom < contentTo) {
-          codes.push({ at: contentFrom, code: open, closes: false, depth });
-          codes.push({ at: contentTo, code: close, closes: true, depth });
-          childDepth = depth + 1;
+        if (RAW_SPANS.has(node.name)) {
+          hide(node.from, node.to);
+          if (contentFrom < contentTo) {
+            codes.push({
+              at: Math.max(node.from, from),
+              run: { kind: "raw", text: ctx.read(contentFrom, contentTo) },
+              closes: false,
+              depth,
+              textFrom: contentFrom,
+            });
+          }
+          return;
+        }
+        hide(node.from, begin.to);
+        if (end) hide(end.from, node.to);
+        const tags = markTags(ctx.read(begin.from, begin.to));
+        const open = tags && compileTag(tags.open);
+        const close = tags && compileTag(tags.close);
+        if (open && close && contentFrom < contentTo) {
+          codes.push({ at: contentFrom, run: { kind: "tag", tag: open }, closes: false, depth });
+          codes.push({ at: contentTo, run: { kind: "tag", tag: close }, closes: true, depth });
+          depth += 1;
         }
       }
     }
-    const childRaw = raw || RAW_SPANS.has(node.name);
-    let child = node.firstChild;
-    while (child) {
-      visit(child, childDepth, childRaw);
-      child = child.nextSibling;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      visit(child, depth);
     }
   };
-  visit(root, 0, RAW_SPANS.has(root.name));
+  visit(root, 0);
   codes.sort((a, b) =>
     a.at !== b.at
       ? a.at - b.at
@@ -168,28 +176,42 @@ export function collectDisplaySpans(
   return { codes, marks };
 }
 
-export interface StyledCursor {
+export interface RunCursor {
   code: number;
   mark: number;
 }
 
-export function writeStyledRange(
-  { codes, marks }: DisplaySpans,
+export function appendPiece(pieces: RunPiece[], piece: RunPiece): void {
+  if (typeof piece === "string") {
+    if (!piece) return;
+    const last = pieces.length - 1;
+    if (typeof pieces[last] === "string") {
+      pieces[last] += piece;
+      return;
+    }
+  }
+  pieces.push(piece);
+}
+
+export function writeRunRange(
+  { codes, marks }: DisplayRunCodes,
   from: number,
   to: number,
   ctx: SourceReader,
-  cursor: StyledCursor = { code: 0, mark: 0 },
+  cursor: RunCursor = { code: 0, mark: 0 },
   positions?: number[],
-): string {
-  let out = "";
+): RunPiece[] {
+  const pieces: RunPiece[] = [];
   let pos = from;
-  const writeCode = (code: string) => {
-    out += code;
-    for (let index = 0; positions && index < code.length; index++) positions.push(-1);
+  const writeCode = (code: RunCode) => {
+    pieces.push(code.run);
+    if (positions && code.run.kind === "raw") {
+      for (let index = 0; index < code.run.text.length; index++) positions.push((code.textFrom ?? -1) + index);
+    }
   };
   while (pos < to) {
     while (cursor.code < codes.length && codes[cursor.code]!.at <= pos) {
-      writeCode(codes[cursor.code++]!.code);
+      writeCode(codes[cursor.code++]!);
     }
     while (cursor.mark < marks.length && marks[cursor.mark]!.to <= pos) {
       cursor.mark++;
@@ -199,27 +221,22 @@ export function writeStyledRange(
       pos = hidden.to;
       continue;
     }
-    const next = Math.min(
-      to,
-      codes[cursor.code]?.at ?? to,
-      hidden?.from ?? to,
-    );
-    out += ctx.read(pos, next);
+    const next = Math.min(to, codes[cursor.code]?.at ?? to, hidden?.from ?? to);
+    appendPiece(pieces, ctx.read(pos, next));
     for (let index = pos; positions && index < next; index++) positions.push(index);
     pos = next;
   }
   while (cursor.code < codes.length && codes[cursor.code]!.at <= to) {
-    writeCode(codes[cursor.code++]!.code);
+    writeCode(codes[cursor.code++]!);
   }
-  return out;
+  return pieces;
 }
 
-export function readStyledSource(
+export function readDisplayRuns(
   root: SyntaxNode,
   from: number,
   to: number,
   ctx: SourceReader,
-  escapeLiteralOpeners = false,
-): string {
-  return writeStyledRange(collectDisplaySpans(root, from, to, ctx, undefined, escapeLiteralOpeners), from, to, ctx);
+): RunPiece[] {
+  return writeRunRange(collectDisplayRuns(root, from, to, ctx), from, to, ctx);
 }

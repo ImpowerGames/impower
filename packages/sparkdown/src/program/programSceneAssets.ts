@@ -3,8 +3,8 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives } from "../compiler/utils/scanAssetDirectives";
-import { CALL_TUNNEL, Op, flagsOf, opOf } from "./ProgramInstructions";
+import { scanAssetDirectives, scanCarriedDirective } from "../compiler/utils/scanAssetDirectives";
+import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
 import {
@@ -16,7 +16,7 @@ import {
   type ProgramChunk,
 } from "./ProgramChunk";
 
-const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
+const mergeBeat = (into: SceneBeat, from: SceneBeat, repeats: boolean): void => {
   for (const key of ["image", "audio", "layouts", "loads"] as const) {
     const names = from[key];
     if (!names) {
@@ -24,7 +24,7 @@ const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
     }
     const merged = [...(into[key] ?? [])];
     for (const name of names) {
-      if (!merged.includes(name)) {
+      if (repeats || !merged.includes(name)) {
         merged.push(name);
       }
     }
@@ -41,6 +41,7 @@ export const captureProgramAssets = (
   const captures = new Map<string, SceneAssetCapture>();
   const strings = root.table.strings;
   const symbols = root.table.symbols;
+  const directives = root.table.directives;
   const flowOfName = (name: string | undefined): string | undefined => {
     if (name === undefined) {
       return undefined;
@@ -48,6 +49,23 @@ export const captureProgramAssets = (
     return name.split(".")[0] || undefined;
   };
   const scopes: [number, number][] = [];
+  const placeBeat = (
+    capture: SceneAssetCapture,
+    address: number,
+    scanned: SceneBeat | undefined,
+    repeats: boolean,
+  ) => {
+    if (!scanned) return;
+    if (scopes.length > 0) {
+      scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
+    }
+    const index = capture.beats.indexOf(scanned);
+    const before = capture.beats[index - 1];
+    if (before?.address === address) {
+      capture.beats.splice(index, 1);
+      mergeBeat(before, scanned, repeats);
+    }
+  };
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
     const words = codeWords(chunk);
@@ -65,30 +83,40 @@ export const captureProgramAssets = (
       }
     };
     let beat = -1;
+    let directed = false;
+    let firstSegment = true;
     for (let offset = 0; offset < words; offset += 2) {
       const word0 = chunk[HEADER_WORDS + offset]!;
       const arg = chunk[HEADER_WORDS + offset + 1]!;
       switch (opOf(word0)) {
         case Op.LineStart:
           beat = offset;
+          directed = false;
+          firstSegment = true;
           break;
         case Op.EnterBlock:
           visitBody(arg);
           break;
-        case Op.Str:
-        case Op.Text: {
-          const text = strings[arg];
+        case Op.EndString:
+          if (directed) firstSegment = false;
+          break;
+        case Op.Str: {
+          const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            const before = capture.beats.at(-1);
-            const scanned = scanAssetDirectives(text, address, capture);
-            if (scanned && scopes.length > 0) {
-              scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
-            }
-            if (scanned && before?.address === address) {
-              capture.beats.pop();
-              mergeBeat(before, scanned);
-            }
+            placeBeat(capture, address, scanAssetDirectives(text, address, capture), false);
+          }
+          break;
+        }
+        case Op.Run: {
+          const kind = auxOf(word0);
+          const directive = kind === RunKind.Directive ? directives[arg] : undefined;
+          if (directive) {
+            const address = addressOf(id, beat >= 0 ? beat : offset);
+            placeBeat(capture, address, scanCarriedDirective(directive, address, capture), firstSegment);
+            directed = true;
+          } else if (kind === RunKind.ValueOpen && directed) {
+            firstSegment = false;
           }
           break;
         }

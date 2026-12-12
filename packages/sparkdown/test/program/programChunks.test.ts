@@ -38,9 +38,9 @@ describe("the writer", () => {
       'Str "target"',
       'Str "action"',
       'Str "text"',
-      'Str "Hello there."',
+      'Str "Hello there." runs',
       "MakeTable 2",
-      "CallStd display/1 flags 5",
+      "CallStd display/1 flags 1",
       "Done",
     ]);
   });
@@ -50,12 +50,14 @@ describe("the writer", () => {
       "LineStart",
       'Str "target"',
       'Str "dialogue"',
-      'Str "character"',
-      'Str "BOB"',
+      'Str "cue"',
+      'Str "name"',
+      'Str "BOB" runs',
+      "MakeTable 1",
       'Str "text"',
-      'Str "Hi."',
+      'Str "Hi." runs',
       "MakeTable 3",
-      "CallStd display/1 flags 5",
+      "CallStd display/1 flags 1",
       "Done",
     ]);
   });
@@ -63,8 +65,8 @@ describe("the writer", () => {
   it("marks a trailing glue open and gives its continuation no line start", () => {
     const lines = listing("You see a ..\n.. red door.\n");
     expect(lines.filter((line) => line.startsWith("CallStd"))).toEqual([
-      "CallStd display/1 flags 7",
-      "CallStd display/1 flags 5",
+      "CallStd display/1 flags 3",
+      "CallStd display/1 flags 1",
     ]);
     expect(lines.filter((line) => line === "LineStart")).toHaveLength(1);
   });
@@ -95,6 +97,8 @@ describe("the writer", () => {
   });
 });
 
+const textRuns = (text: string) => [{ kind: "text", text }];
+
 type Shown = string | { text: string; tags?: string[]; tables?: [string, unknown][][] };
 
 const unjoined = (line: number) =>
@@ -104,9 +108,12 @@ const SHOWS: Record<string, [string, Shown[], string[]?]> = {
   "action and dialogue": [
     inStart("Hello there.\nBOB: Hi.\nThe end.\n"),
     [
-      { text: "Hello there.", tables: [[["target", "action"], ["text", "Hello there."]]] },
-      { text: "Hi.", tables: [[["target", "dialogue"], ["character", "BOB"], ["text", "Hi."]]] },
-      { text: "The end.", tables: [[["target", "action"], ["text", "The end."]]] },
+      { text: "Hello there.", tables: [[["target", "action"], ["text", textRuns("Hello there.")]]] },
+      {
+        text: "Hi.",
+        tables: [[["target", "dialogue"], ["cue", [["name", textRuns("BOB")]]], ["text", textRuns("Hi.")]]],
+      },
+      { text: "The end.", tables: [[["target", "action"], ["text", textRuns("The end.")]]] },
     ],
   ],
   "a trailing-glue chain": [inStart("Some ..\n.. content ..\n.. with glue.\ndone\n"), ["Some content with glue."]],

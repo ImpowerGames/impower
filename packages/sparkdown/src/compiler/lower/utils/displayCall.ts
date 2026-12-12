@@ -14,9 +14,10 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { SCAN_CLOSE, SCAN_OPEN } from "../../../display/displayStyle";
+import type { DisplayCue } from "../../../display/displayRuns";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "./debugMetadata";
+import { pieceObjects, RunObject, RunsExpression, valueObjects } from "./runObjects";
 
 export class ContinuationGroup extends Text {
   override get isCompilerNamed(): boolean {
@@ -24,9 +25,25 @@ export class ContinuationGroup extends Text {
   }
 }
 
+export function cueExpression(cue: DisplayCue): ObjectExpression {
+  const entries = [new ObjectExpressionEntry("name", new RunsExpression(pieceObjects(cue.name)))];
+  if (cue.speaker) {
+    entries.push(new ObjectExpressionEntry("speaker", new StringExpression([new Text(cue.speaker)])));
+  }
+  if (cue.parenthetical) {
+    entries.push(
+      new ObjectExpressionEntry("parenthetical", new RunsExpression(pieceObjects(cue.parenthetical))),
+    );
+  }
+  if (cue.variant) {
+    entries.push(new ObjectExpressionEntry("variant", new StringExpression([new Text(cue.variant)])));
+  }
+  return new ObjectExpression(entries);
+}
+
 export function buildDisplayCall(
   target: string | undefined,
-  character: string | undefined,
+  cue: DisplayCue | undefined,
   body: ParsedObject[],
   range: { from: number; to: number } | null,
   ctx: LowerContext,
@@ -44,11 +61,11 @@ export function buildDisplayCall(
     routesIfShown?: boolean;
   } = {},
 ): FunctionCall {
-  const entries = speakerEntries(target, character);
+  const entries = speakerEntries(target, cue);
   entries.push(
     new ObjectExpressionEntry(
       "text",
-      new StringExpression(displayText(body)),
+      new RunsExpression(displayText(body)),
     ),
   );
   for (const flag of [
@@ -77,7 +94,7 @@ export function buildDisplayCall(
 
 function speakerEntries(
   target: string | undefined,
-  character: string | undefined,
+  cue: DisplayCue | undefined,
 ): ObjectExpressionEntry[] {
   const entries: ObjectExpressionEntry[] = [];
   if (target) {
@@ -88,25 +105,29 @@ function speakerEntries(
       ),
     );
   }
-  if (character) {
-    entries.push(
-      new ObjectExpressionEntry(
-        "character",
-        new StringExpression([new Text(character)]),
-      ),
-    );
+  if (cue) {
+    entries.push(new ObjectExpressionEntry("cue", cueExpression(cue)));
   }
   return entries;
 }
 
+const AUTHORED_ALTERNATORS = new WeakSet<ParsedObject>();
+
+export function authoredAlternator<T extends ParsedObject>(objects: T[]): T[] {
+  for (const obj of objects) AUTHORED_ALTERNATORS.add(obj);
+  return objects;
+}
+
 export function displayText(body: ParsedObject[]): ParsedObject[] {
   return body.flatMap((obj) =>
+    AUTHORED_ALTERNATORS.has(obj) ||
     obj instanceof Text ||
+    obj instanceof RunObject ||
     obj instanceof Tag ||
     obj instanceof LegacyTag ||
     obj instanceof ChoiceStartEcho
       ? [obj]
-      : [new Text(SCAN_OPEN), obj, new Text(SCAN_CLOSE)],
+      : valueObjects(obj),
   );
 }
 
@@ -115,7 +136,7 @@ export function buildOrderedDisplayCall(
   ctx: LowerContext,
   options: {
     target?: string;
-    character?: string;
+    cue?: DisplayCue;
     open?: boolean;
     onward?: boolean;
     routesIfShown?: boolean;
@@ -127,7 +148,7 @@ export function buildOrderedDisplayCall(
   for (const obj of words) {
     if (obj instanceof Tag) {
       if (obj.isStart) {
-        if (run.length > 0) parts.push(new StringExpression(run));
+        if (run.length > 0) parts.push(new RunsExpression(run));
         run = [];
         tag = [];
       } else if (tag) {
@@ -144,9 +165,9 @@ export function buildOrderedDisplayCall(
       run.push(...displayText([obj]));
     }
   }
-  if (run.length > 0) parts.push(new StringExpression(run));
+  if (run.length > 0) parts.push(new RunsExpression(run));
   const entries = [
-    ...speakerEntries(options.target, options.character),
+    ...speakerEntries(options.target, options.cue),
     new ObjectExpressionEntry(
       "parts",
       new ObjectExpression(
@@ -254,7 +275,6 @@ function finishCall(
     new ObjectExpression(entries),
   ]);
   call.shouldPopReturnedValue = true;
-  call.carriesStyleCodes = true;
   if (range) stampDebugMetadata([call], range.from, range.to, ctx);
   return call;
 }

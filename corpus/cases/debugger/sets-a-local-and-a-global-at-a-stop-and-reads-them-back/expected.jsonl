@@ -1,5 +1,5 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"First.\n","styledText":"First.\n","tags":[],"display":[{"target":"action","text":"First."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:21:1","previous":"main.sd:20:1","restsAfter":"main.sd:20:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"First.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"First."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:21:1","previous":"main.sd:20:1","restsAfter":"main.sd:20:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"run","stop":{"kind":"breakpoint"},"standing":{"status":"paused","untouched":false,"at":"main.sd:7:3","previous":"main.sd:7:3","restsAfter":null,"callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0,"breaks":[{"kind":"address","address":"main.sd:7:3"}]}
 {"op":"threads","threads":[{"current":true}]}
 {"op":"frames","frames":[{"kind":"tunnel","name":"start","scope":"start","address":"main.sd:21:1"},{"kind":"function","name":"hurt","scope":"hurt","address":"main.sd:7:3"}]}
@@ -8,5 +8,5 @@
 {"op":"setVariable","ok":true}
 {"op":"setVariable","ok":true}
 {"op":"variables","variables":[{"name":"amount","value":{"kind":"value","value":25}},{"name":"left","value":{"kind":"value","value":10}}]}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Hurt 10.\n","styledText":"Hurt 10.\n","tags":[],"display":[{"target":"action","text":"Hurt 10."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:23:1","previous":"main.sd:22:1","restsAfter":"main.sd:22:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Hurt "},{"kind":"value","text":"10"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Hurt "},{"kind":"value","text":"10"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:23:1","previous":"main.sd:22:1","restsAfter":"main.sd:22:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"global","ok":true,"value":7}

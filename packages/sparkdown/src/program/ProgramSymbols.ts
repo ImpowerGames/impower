@@ -1,3 +1,4 @@
+import { deepFreeze, type CarriedDirective, type CompiledTag } from "../display/displayRuns";
 import { byteStringText, isAscii } from "./luauBytes";
 import type { ProgramTable, ProgramTableSnapshot } from "./ProgramTable";
 
@@ -65,6 +66,8 @@ export const snapshotTable = (table: ProgramTable): ProgramTableSnapshot => ({
     strings: table.strings.length,
     numbers: table.numbers.length,
     symbols: table.symbols.length,
+    tags: table.tags.length,
+    directives: table.directives.length,
   },
 });
 
@@ -102,6 +105,28 @@ export const internString = (table: ProgramTable, text: string): number => {
     id = table.strings.length;
     table.strings.push(text);
     table.stringIds.set(text, id);
+  }
+  return id;
+};
+
+export const internTag = (table: ProgramTable, tag: CompiledTag): number => {
+  const key = JSON.stringify(tag);
+  let id = table.tagIds.get(key);
+  if (id === undefined) {
+    id = table.tags.length;
+    table.tags.push(deepFreeze(tag));
+    table.tagIds.set(key, id);
+  }
+  return id;
+};
+
+export const internDirective = (table: ProgramTable, directive: CarriedDirective): number => {
+  const key = JSON.stringify(directive);
+  let id = table.directiveIds.get(key);
+  if (id === undefined) {
+    id = table.directives.length;
+    table.directives.push(deepFreeze(directive));
+    table.directiveIds.set(key, id);
   }
   return id;
 };

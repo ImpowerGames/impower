@@ -48,8 +48,7 @@ import {
 } from "../../utils/readDirective";
 import { CHARACTER_ALIAS_ID } from "../../utils/characterAliasOwners";
 import { cueNameSpellings } from "../../utils/cueCharacter";
-import { readCue } from "../../utils/readCue";
-import { readCueSource } from "../../lower/utils/cueSource";
+import { readCueNode } from "../../lower/utils/cueSource";
 import { processLuauEscapes } from "../../utils/stringLiteralValue";
 
 export interface Reference {
@@ -1140,8 +1139,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         return annotations;
       }
       const written = this.read(nodeRef.from, nodeRef.to);
-      const compiled = cue && readCueSource(cue, { read: (from, to) => this.read(from, to) });
-      const spellings = compiled ? cueNameSpellings(readCue(compiled).name.text) : [written];
+      const compiled = cue && readCueNode(cue, { read: (from: number, to: number) => this.read(from, to) });
+      const spellings = compiled ? cueNameSpellings(compiled.name) : [written];
       annotations.push(
         SparkdownAnnotation.mark<Reference>({
           symbolIds: spellings.flatMap((name) => [

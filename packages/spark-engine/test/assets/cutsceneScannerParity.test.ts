@@ -1,6 +1,8 @@
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createSceneAssetCapture } from "@impower/sparkdown/src/compiler/types/SceneAssets";
-import { scanAssetDirectives } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
+import { scanAssetDirectives, scanCarriedDirective } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
+import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
+import { carryDirective } from "@impower/sparkdown/src/display/displayRuns";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "../ui/harness/uiTestHarness";
 
@@ -17,6 +19,13 @@ const ASSETS: File[] = [
 const scanned = (body: string): string[] => {
   const capture = createSceneAssetCapture();
   return scanAssetDirectives(`[[${body}]]`, 0, capture)?.image ?? [];
+};
+
+const carried = (body: string) => carryDirective(readDirective("image", body));
+
+const scannedCarried = (body: string): string[] => {
+  const capture = createSceneAssetCapture();
+  return scanCarriedDirective(carried(body), 0, capture)?.image ?? [];
 };
 
 const interpreter = async () => {
@@ -41,20 +50,21 @@ const CUTSCENES = [
 describe("the scanner and the interpreter agree on a cutscene's video", () => {
   for (const body of CUTSCENES) {
     it(`[[${body}]]`, async () => {
-      const chunk = (await interpreter()).createCutsceneChunk(body);
+      const chunk = (await interpreter()).createCutsceneChunk(carried(body));
       expect(chunk.tag).toBe("cutscene");
       expect(chunk.target).toBeTruthy();
       expect(scanned(body)).toEqual([chunk.target]);
+      expect(scannedCarried(body)).toEqual([chunk.target]);
     });
   }
 
   it("names no layer, as the generic asset chunk would read one", async () => {
     const runtime = await interpreter();
     expect(
-      runtime.createAssetChunk("play intro", "cutscene", "play", ""),
+      runtime.createAssetChunk(carried("play intro"), "cutscene", "play", ""),
     ).toMatchObject({ control: "play", target: "intro", assets: [] });
     expect(scanned("show portrait intro")).toEqual(
-      runtime.createAssetChunk("show portrait intro", "image", "show", "")
+      runtime.createAssetChunk(carried("show portrait intro"), "image", "show", "")
         .assets,
     );
   });

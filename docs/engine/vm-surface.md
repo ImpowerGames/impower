@@ -13,7 +13,7 @@ The declarations are in `packages/sparkdown/src/vm`, one file per group of this 
 - Story: what a VM holds for its program: where it stands, its call stack, globals, tables, visit counts, turn count, random seed and the output of the line it is writing.
 - Turn: the story counts its turns, and the script reads the count and how many turns ago a scene was last visited. A turn begins each time `start` places the story and each time a choice of a menu is taken, by `choose` or by a menu verdict. A jump the script makes begins none, and neither does a choice the story takes by itself with no menu showing. A story run from where construction or `reset` left it has begun none.
 - Beginning: where a story stands when nothing has placed it, the top of the scene named `start`. A program with no such scene has no beginning. Neither has a program compiled from a Luau script, whatever scenes it holds, and none of that program's declarations run.
-- Line and beat: a line is what the story writes up to a line end. A beat is what one finished line shows: its text, styled text, tags and display tables.
+- Line and beat: a line is what the story writes up to a line end. A beat is what one finished line shows: its runs, tags and display tables.
 - Menu: the choices showing while the story waits for one to be taken.
 - Decision site: a conditional jump or a choice that the compiler marked as a decision. Its address names it.
 - Snapshot: a capture of the story, whole (a keyframe) or as what changed since the snapshot before it (a delta). A snapshot id names one.
@@ -108,6 +108,12 @@ A table id or function id is good, which is to say it names its table or functio
 - While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows, and holds first what it passes to more than one call.
 
 Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
+
+### DisplayRun and DisplayCue
+
+A `DisplayRun` is one piece of what a line shows, and plain data. `{ kind: "text", text }` is text the script wrote, `{ kind: "raw", text }` text a raw span wrote, kept as written, and `{ kind: "value", text }` the text of a value the story computed, such as an interpolation or what `print` wrote, which the player still reads for marks, tags and directives. `{ kind: "tag", tag }` is a `CompiledTag`: `name`, `closes` when it closes, `argument` as written, `level` for a stress or effect tag, `value` for `speed`, `pitch` and `wait`, and `look`, the style keys a look tag adds. `{ kind: "directive", directive }` is a `CarriedDirective`: `kind` (`image`, `layout`, `load`, `cutscene` or `audio`), `control`, `target`, `assets`, `clauses` (each clause's value, `after` and `over` in seconds, `to` a number but an image's framing name) and `with`, each named effect and its own clauses. Runs carry no codes in their text: a character a script writes is text, whatever it is. `plainText` (`display/displayRuns.ts`) is a list's visible text: its text, raw and value runs joined, without tags and directives.
+
+A display table's `cue` is a `DisplayCue`: `name` and `parenthetical` are run lists, so a directive or tag written in a cue plays where it stands, `speaker` is the name after `as`, and `variant` the position.
 
 ### Literal
 
@@ -239,7 +245,7 @@ The result's `stop` is one of:
 
 An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when the story was `stopped` already when the run began, so that the run ended nothing. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
 
-A `beat` is `text`, the line as plain text; `styledText`, the line with its style and tag codes; `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order. A caller that shows beats passes over one with no text and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `text`, `styledText` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
+A `beat` is `runs`, the line as a list of `DisplayRun`s ([DisplayRun](#displayrun-and-displaycue)); `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order, each table's `text` a list of runs. A caller that shows beats passes over one with no runs and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `runs` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
 
 One instruction can meet several of these at once, and the stop is then the first that applies in this order: `ended`, `choices` or `chose`, `beat`, `breakpoint`, `depthLimit`, `stepLimit`. `breaks` lists what was hit whichever stop is reported, so a breakpoint on the instruction that ends a line is not lost. `left` and `decision` are met before an instruction, not after one. They are looked at only when the instruction before it stopped nothing, and `left` comes first. Under `stopAtBeats: false`, a `breakpoint`, `depthLimit` or `stepLimit` stop after an instruction that finished a line leaves the story `ready`, since it stands between two lines.
 
@@ -862,7 +868,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Decision:** a run with `stopAtBeats: false` does not stop when a line finishes, and the route planner's search runs pass it. The game's playback keeps the default, and so does `runAhead`, which reads each beat to tell whether a player would see it. A search run executes at most 16,385 instructions, so the planner checks its step budget and its clock between runs at least that often, and a run's `executed` list stays that short, however large the budget.
 
-**Reason:** a `beat` stop builds the line's plain text, styled text and tags and a copy of each display table, and a search reads none of them. Stopping at every line, a search of the benchmark fixture's 6061-step route made 759 runs and took about twice the time it took before the planner ran on this surface; going on past lines, it makes 3 runs and takes the time it took before.
+**Reason:** a `beat` stop builds the line's runs and tags and a copy of each display table, and a search reads none of them. Stopping at every line, a search of the benchmark fixture's 6061-step route made 759 runs and took about twice the time it took before the planner ran on this surface; going on past lines, it makes 3 runs and takes the time it took before.
 
 **Alternative:** building a beat only when the caller reads it. A display table cannot be copied late: `display(t)` can hand over a table the script goes on writing, and the next run clears the line's output, so a late copy would read other values.
 
@@ -892,7 +898,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `stateIsPristine` | `Standing.untouched`, and `reseed` and `start` with a preset, which keep an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
-| `currentStyledText` | `Beat.styledText`. |
+| `currentRuns` | `Beat.runs`. |
 | `currentDisplayInstructions` | `Beat.display`. |
 | `currentChoices` | `choices` of a `choices` or `chose` stop. |
 | `processEscapes` | `VmOptions.processEscapes`. |
@@ -965,7 +971,7 @@ None is on the surface, as I-3011 settles.
 | Member | Goes to |
 | --- | --- |
 | `ResetErrors` | No counterpart: diagnostics belong to the result of the operation that raised them. |
-| `currentText` | `Beat.text`, for the tests and benches that read it. |
+| `currentText` | The plain text of `Beat.runs` (`plainText`), for the tests and benches that read it. |
 | `currentTags` | `Beat.tags`, for the tests and benches that read it. |
 | `CallLuauFunction` | No counterpart: the standard library calls it inside the VM. |
 | `CallLuauFunctionProtected` | No counterpart: the standard library calls it inside the VM. |

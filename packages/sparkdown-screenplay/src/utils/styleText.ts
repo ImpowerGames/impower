@@ -1,10 +1,4 @@
-import {
-  SCAN_CLOSE,
-  SCAN_OPEN,
-  isStyleCode,
-  readSpanOpen,
-  readTagCode,
-} from "../../../sparkdown/src/display/displayStyle";
+import type { DisplayRun } from "../../../sparkdown/src/display/displayRuns";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { FormattedText } from "../types/FormattedText";
 import { TextOptions } from "../types/TextOptions";
@@ -23,7 +17,7 @@ const PRINTED_TAGS: Readonly<Record<string, (argument: string | undefined) => Pr
 
 export const isPrintedTag = (content: string): boolean => {
   const tag = readStoryTag(content);
-  return tag.known && tag.name in PRINTED_TAGS;
+  return tag.known && Object.hasOwn(PRINTED_TAGS, tag.name);
 };
 
 const styleTemplate = (
@@ -55,51 +49,46 @@ const styleTemplate = (
 };
 
 export const styleText = (
-  text: string,
+  runs: readonly DisplayRun[],
   overrides?: TextOptions,
   at?: number[],
 ): FormattedText[] => {
   const textChunks: FormattedText[] = [];
   const looks: { name: string; look: PrintedLook | undefined }[] = [];
-  let source = 0;
-  const chars = text.replace("\t", "    ");
-  const tab = text.indexOf("\t");
-  const placed =
-    at && tab >= 0 ? [...at.slice(0, tab), ...new Array<number>(4).fill(at[tab]!), ...at.slice(tab + 1)] : at;
   let template: Omit<FormattedText, "text"> | undefined;
-  for (let i = 0; i < chars.length; ) {
-    const code = readTagCode(chars, i);
-    if (code) {
-      const tag = readStoryTag(code.content);
-      if (tag.known && tag.name in PRINTED_TAGS) {
+  let index = 0;
+  let tabbed = false;
+  let source: boolean | undefined;
+  for (const run of runs) {
+    if (run.kind === "tag") {
+      const tag = run.tag;
+      if (Object.hasOwn(PRINTED_TAGS, tag.name)) {
         if (tag.closes) {
-          const index = looks.findLastIndex((entry) => entry.name === tag.name);
-          if (index >= 0) looks.splice(index, 1);
+          const open = looks.findLastIndex((entry) => entry.name === tag.name);
+          if (open >= 0) looks.splice(open, 1);
         } else {
           looks.push({ name: tag.name, look: PRINTED_TAGS[tag.name]!(tag.argument) });
         }
         template = undefined;
       }
-      i = code.next;
       continue;
     }
-    const opened = readSpanOpen(chars, i);
-    if (opened) {
-      i = opened.next;
-      continue;
+    if (run.kind === "directive") continue;
+    const fromSource = run.kind === "value";
+    if (fromSource !== source) {
+      source = fromSource;
+      template = undefined;
     }
-    const char = chars[i]!;
-    const position = placed?.[i];
-    i += 1;
-    if (char === SCAN_OPEN) {
-      source += 1;
-      template = undefined;
-    } else if (char === SCAN_CLOSE) {
-      source = Math.max(0, source - 1);
-      template = undefined;
-    } else if (!isStyleCode(char)) {
-      template ??= styleTemplate(looks, source > 0, overrides);
-      textChunks.push(position === undefined ? { text: char, ...template } : { text: char, ...template, at: [position] });
+    for (let unit = 0; unit < run.text.length; unit += 1) {
+      const char = run.text[unit]!;
+      const position = at?.[index];
+      index += 1;
+      const shown = char === "\t" && !tabbed ? "    " : char;
+      if (char === "\t") tabbed = true;
+      for (const piece of shown) {
+        template ??= styleTemplate(looks, fromSource, overrides);
+        textChunks.push(position === undefined ? { text: piece, ...template } : { text: piece, ...template, at: [position] });
+      }
     }
   }
   return textChunks;

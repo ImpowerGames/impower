@@ -1,5 +1,10 @@
-import { shorthandText, writtenText } from "../../display/displayStyle";
-import { readCue } from "./readCue";
+import {
+  shorthandRuns,
+  withoutDirectives,
+  writtenRuns,
+  type DisplayCue,
+  type DisplayRun,
+} from "../../display/displayRuns";
 
 export type CharacterNames = Record<string, string>;
 
@@ -31,18 +36,17 @@ export const characterNames = (
 export const cueCharacter = (
   context: Record<string, any> | undefined,
   names: CharacterNames,
-  cue: string,
+  cue: DisplayCue,
 ): string | undefined => {
   const characters = context?.["character"];
   const own = (key: string) =>
     characters && Object.hasOwn(characters, key) && characters[key]
       ? key
       : undefined;
-  const reading = readCue(cue);
-  if (reading.speaker) {
-    return own(reading.speaker.text);
+  if (cue.speaker) {
+    return own(cue.speaker);
   }
-  const spellings = cueNameSpellings(reading.name.text);
+  const spellings = cueNameSpellings(cue.name);
   const firstOf = (find: (spelling: string) => string | undefined) => {
     for (const spelling of spellings) {
       const found = find(spelling);
@@ -57,6 +61,7 @@ export const cueCharacter = (
   return firstOf(own) ?? firstOf(named) ?? firstOf((spelling) => own(names[spelling] || ""));
 };
 
-export const cueNameSpellings = (name: string): string[] => [
-  ...new Set([writtenText(name), shorthandText(name)]),
-];
+export const cueNameSpellings = (name: readonly DisplayRun[]): string[] => {
+  const shown = withoutDirectives(name);
+  return [...new Set([writtenRuns(shown).trim(), shorthandRuns(shown).trim()])];
+};

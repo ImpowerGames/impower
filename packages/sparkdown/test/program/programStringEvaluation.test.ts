@@ -9,7 +9,7 @@ const newState = () =>
   new ProgramStoryState(
     null as never,
     null as never,
-    (text) => text,
+    (runs) => [...runs],
     () => {},
     CallStack.ForProgram(),
   );

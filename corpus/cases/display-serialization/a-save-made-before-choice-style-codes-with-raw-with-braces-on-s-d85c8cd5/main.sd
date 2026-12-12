@@ -1,9 +1,0 @@
-store x = "plain"
-scene start
-  The gate.
-  choose
-    + Go `far {x} away` now
-      Gone.
-      done
-  end
-end

@@ -13,7 +13,9 @@ const rowsOf = (source: string) =>
 const styledOf = (source: string, needle: string) => {
   const parser = new ScreenplayParser();
   const row = parser.parse(source).find((token) => token.text?.includes(needle));
-  return row?.styled;
+  return row?.styled
+    ?.map((run) => (run.kind === "value" ? `{source:${run.text}}` : "text" in run ? run.text : ""))
+    .join("");
 };
 
 describe("a {...} piece at the start of a line", () => {

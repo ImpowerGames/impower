@@ -1,9 +1,9 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"trackChanges"}
 {"op":"variables","variables":[{"name":"gold","value":{"kind":"value","value":1}},{"name":"bag","value":{"kind":"table","table":"globals-1"}},{"name":"label","value":{"kind":"value","value":"purse"}}]}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Gold 2.\n","styledText":"Gold 2.\n","tags":[],"display":[{"target":"action","text":"Gold 2."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:16:1","previous":"main.sd:15:1","restsAfter":"main.sd:15:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Gold "},{"kind":"value","text":"2"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Gold "},{"kind":"value","text":"2"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:16:1","previous":"main.sd:15:1","restsAfter":"main.sd:15:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"takeChanges","globals":["gold"],"tables":[],"otherTables":0}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Coins 10.\n","styledText":"Coins 10.\n","tags":[],"display":[{"target":"action","text":"Coins 10."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:18:3","previous":"main.sd:17:1","restsAfter":"main.sd:17:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Coins "},{"kind":"value","text":"10"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Coins "},{"kind":"value","text":"10"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:18:3","previous":"main.sd:17:1","restsAfter":"main.sd:17:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"setGlobal","ok":true}
 {"op":"takeChanges","globals":["label"],"tables":["globals-1"],"otherTables":0}
 {"op":"takeChanges","globals":[],"tables":[],"otherTables":0}

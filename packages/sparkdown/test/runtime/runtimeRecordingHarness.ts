@@ -12,8 +12,12 @@ export {
   collectDiagnosticsFromFile,
   continueBeats,
   continueShowedSomething,
+  continueShown,
+  cueText,
+  directiveText,
   displayRouting,
   runToEnd,
+  shownRuns,
 } from "./runtimeTestHarness";
 export type { RecordingContext } from "../corpus/recordedStory";
 export type { CorpusStory } from "../corpus/CorpusStory";

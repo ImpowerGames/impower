@@ -95,7 +95,7 @@ describe("running ahead from a line answers how the run ends", () => {
           throw new Error("ran on past the step limit");
         }
         return {
-          stop: { kind: "beat", beat: { text: "", styledText: "", tags: [], display: [] } },
+          stop: { kind: "beat", beat: { runs: [], tags: [], display: [] } },
           standing: { previous: null },
           steps: Math.min(10, options.steps ?? 10),
           diagnostics: [],

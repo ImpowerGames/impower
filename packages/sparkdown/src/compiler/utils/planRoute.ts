@@ -1,3 +1,4 @@
+import { plainText } from "../../display/displayRuns";
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import type {
   Beat,
@@ -1344,7 +1345,7 @@ const runUntilDecisionOrBranch = (
         terminal = true;
         break;
       }
-      const options = stop.choices.map((c) => c.text);
+      const options = stop.choices.map((c) => plainText(c.runs));
       const sources = stop.choices.map((c) => String(c.address));
       const at = mark();
       const forkChoice = (selected: number, leftAt = left, met = metPins) => {
@@ -1590,7 +1591,7 @@ export const runAhead = (vm: Vm, options: RunAheadOptions = {}): RunAhead => {
       ? { kind: "error", message: firstError.message, at: firstError.address }
       : null;
   const shows = (beat: Beat | null): boolean =>
-    beat !== null && (beat.text !== "" || beat.display.length > 0);
+    beat !== null && (beat.runs.length > 0 || beat.display.length > 0);
   for (;;) {
     if (spent >= maxSteps) {
       return { kind: "unknown" };

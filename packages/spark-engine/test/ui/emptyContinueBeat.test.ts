@@ -4,6 +4,7 @@ import type { ValueMap } from "@impower/sparkdown/src/vm";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "./harness/uiTestHarness";
 import { requireChunks } from "../harness/compileProgram";
+import { runsOf } from "../harness/markedRuns";
 
 const DEFS = `define HERO as character with
   name = "HERO"
@@ -36,9 +37,14 @@ layout main {
 }
 `;
 
-const table = (fields: Record<string, string | boolean>): ValueMap => ({
-  ...fields,
-});
+const table = (fields: Record<string, string | boolean>): ValueMap => {
+  const { character, text, ...rest } = fields;
+  return {
+    ...rest,
+    ...(typeof character === "string" ? { cue: { name: runsOf(character) as unknown as ValueMap[] } } : {}),
+    ...(typeof text === "string" ? { text: runsOf(text) as unknown as ValueMap[] } : {}),
+  };
+};
 
 const cue = (beat: any): string =>
   ((beat?.text?.character_name ?? []) as any[])
@@ -61,10 +67,10 @@ describe("a beat of choices alone", () => {
         }),
       ],
       [],
-      "A",
+      runsOf("A"),
     );
     interpreter.flush();
-    interpreter.queue(between, between.length ? [] : ["One"], between.length ? "Aside." : "");
+    interpreter.queue(between, between.length ? [] : [runsOf("One")], runsOf(between.length ? "Aside." : ""));
     interpreter.flush();
     interpreter.queue(
       [
@@ -77,7 +83,7 @@ describe("a beat of choices alone", () => {
         }),
       ],
       [],
-      "B",
+      runsOf("B"),
     );
     return cue(interpreter.flush());
   };

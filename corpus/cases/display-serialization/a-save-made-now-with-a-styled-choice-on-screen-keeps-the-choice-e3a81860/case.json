@@ -1,8 +1,0 @@
-{
-  "area": "display-serialization",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/display-transport/displaySerialization.test.ts",
-    "test": "a save made before style codes, by the runtime of that time > a save made now with a styled choice on screen keeps the choice's styling"
-  }
-}

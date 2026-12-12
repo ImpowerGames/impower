@@ -1,13 +1,14 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
-  type SpanCode,
-  collectDisplaySpans,
+  type RunCode,
+  collectDisplayRuns,
   spanTags,
-  writeStyledRange,
+  writeRunRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
-import { SCAN_CLOSE, SCAN_OPEN, readTagCode, tagCode } from "../../../sparkdown/src/display/displayStyle";
+import { appendRun, compileTag, type CompiledTag, type DisplayRun } from "../../../sparkdown/src/display/displayRuns";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
+import { styledLength } from "./styledRuns";
 
 export const SHOWN_AS_SOURCE: ReadonlySet<string> = new Set(["LuauInterpolatedStringExpression", "Divert"]);
 
@@ -16,7 +17,7 @@ const UNPRINTED = new Set(["ImageCommand", "AudioCommand", "TextCommand"]);
 const ESCAPE_MARKS = new Set(["Escape_c1", "Escape_c3", "Escape_c5"]);
 
 export interface StyledReading {
-  styled: string;
+  styled: DisplayRun[];
   at?: number[];
 }
 
@@ -33,31 +34,31 @@ const applyTag = (open: OpenTag[], content: string): OpenTag[] => {
   return index >= 0 ? open.filter((_, at) => at !== index) : open;
 };
 
-const restoringCodes = (open: readonly OpenTag[], restored: readonly OpenTag[]): string[] => [
+const tagContent = (tag: CompiledTag): string =>
+  tag.closes ? `/${tag.name}` : tag.argument !== undefined ? `${tag.name}=${tag.argument}` : tag.name;
+
+const tagRun = (content: string): DisplayRun[] => {
+  const tag = compileTag(content);
+  return tag ? [{ kind: "tag", tag }] : [];
+};
+
+const restoringRuns = (open: readonly OpenTag[], restored: readonly OpenTag[]): DisplayRun[] => [
   ...open
     .filter((entry) => !restored.includes(entry))
     .reverse()
-    .map((entry) => tagCode(`/${entry.name}`)),
-  ...restored.filter((entry) => !open.includes(entry)).map((entry) => tagCode(entry.content)),
+    .flatMap((entry) => tagRun(`/${entry.name}`)),
+  ...restored.filter((entry) => !open.includes(entry)).flatMap((entry) => tagRun(entry.content)),
 ];
 
 export const withTagsRestored = (reading: StyledReading, before: readonly OpenTag[]): StyledReading => {
   let open = [...before];
   const start = open;
-  for (let i = 0; i < reading.styled.length; ) {
-    const code = readTagCode(reading.styled, i);
-    if (!code) {
-      i += 1;
-      continue;
-    }
-    i = code.next;
-    open = applyTag(open, code.content);
+  for (const run of reading.styled) {
+    if (run.kind === "tag") open = applyTag(open, tagContent(run.tag));
   }
-  const codes = restoringCodes(open, start).join("");
-  if (!codes) return reading;
-  return reading.at
-    ? { styled: reading.styled + codes, at: [...reading.at, ...new Array<number>(codes.length).fill(-1)] }
-    : { styled: reading.styled + codes };
+  const runs = restoringRuns(open, start);
+  if (runs.length === 0) return reading;
+  return { ...reading, styled: [...reading.styled, ...runs] };
 };
 
 const LINE_ENDS = new Set(["Break", "Carry", "Chain"]);
@@ -113,10 +114,10 @@ const suppressionRestores = (
   range: { from: number; to: number },
   read: (from: number, to: number) => string,
   hidden: (child: SyntaxNode) => boolean,
-): SpanCode[] => {
-  const restores: SpanCode[] = [];
+): RunCode[] => {
+  const restores: RunCode[] = [];
   walkOpenTags(node, range, read, hidden, (at, open, before) => {
-    for (const code of restoringCodes(open, before)) restores.push({ at, code, closes: true, depth: -1 });
+    for (const run of restoringRuns(open, before)) restores.push({ at, run, closes: true, depth: -1 });
   });
   return restores;
 };
@@ -134,7 +135,7 @@ export const readStyled = (
     skipped(child) || UNPRINTED.has(child.name) || ESCAPE_MARKS.has(child.name);
   const printedTag = (child: SyntaxNode) =>
     child.name === "TextCommand" && isPrintedTag(read(child.from + 1, child.to - 1));
-  const spans = collectDisplaySpans(
+  const spans = collectDisplayRuns(
     node,
     range.from,
     range.to,
@@ -165,23 +166,24 @@ export const readStyled = (
   visit(node);
   spans.marks.sort((a, b) => a.from - b.from);
   const cursor = { code: 0, mark: 0 };
-  const at = positions ? [] as number[] : undefined;
-  let out = "";
+  const at = positions ? ([] as number[]) : undefined;
+  const styled: DisplayRun[] = [];
+  const write = (from: number, to: number, kind: "text" | "value") => {
+    for (const piece of writeRunRange(spans, from, to, ctx, cursor, at)) {
+      appendRun(styled, typeof piece === "string" ? { kind, text: piece } : piece);
+    }
+  };
   let pos = range.from;
   for (const cut of cuts) {
-    out += writeStyledRange(spans, pos, cut.from, ctx, cursor, at);
+    write(pos, cut.from, "text");
     if (cut.text) {
-      out += cut.text.styled;
-      at?.push(...(cut.text.at ?? new Array<number>(cut.text.styled.length).fill(-1)));
+      for (const run of cut.text.styled) appendRun(styled, run);
+      at?.push(...(cut.text.at ?? new Array<number>(styledLength(cut.text.styled)).fill(-1)));
     } else {
-      out += SCAN_OPEN;
-      at?.push(-1);
-      out += writeStyledRange(spans, cut.from, cut.to, ctx, cursor, at);
-      out += SCAN_CLOSE;
-      at?.push(-1);
+      write(cut.from, cut.to, "value");
     }
     pos = cut.to;
   }
-  out += writeStyledRange(spans, pos, range.to, ctx, cursor, at);
-  return at ? { styled: out, at } : { styled: out };
+  write(pos, range.to, "text");
+  return at ? { styled, at } : { styled };
 };

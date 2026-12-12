@@ -1,10 +1,4 @@
-import {
-  SCAN_CLOSE,
-  SCAN_OPEN,
-  SPAN_CLOSE,
-  readSpanOpen,
-  readTagCode,
-} from "../../src/display/displayStyle";
+import type { CompiledTag, DisplayRun } from "../../src/display/displayRuns";
 import { tagMarks } from "../../src/display/shorthandTags";
 
 export interface StyleRun {
@@ -13,49 +7,50 @@ export interface StyleRun {
   value?: true;
 }
 
-export function styleRuns(text: string): StyleRun[] {
-  const runs: StyleRun[] = [];
+const contentOf = (tag: CompiledTag): string =>
+  tag.argument !== undefined ? `${tag.name}=${tag.argument}` : tag.name;
+
+export function styleRuns(runs: readonly DisplayRun[]): StyleRun[] {
+  const out: StyleRun[] = [];
   const marks: { mark: string; tag?: string }[] = [];
-  let value = false;
   let current: StyleRun | null = null;
-  for (let i = 0; i < text.length; ) {
-    const char = text[i]!;
-    const tag = readTagCode(text, i);
-    const shorthand = tag && tagMarks(tag.content);
-    const closed = tag?.content.startsWith("/")
-      ? marks.findLastIndex((entry) => entry.tag === tag.content.slice(1))
-      : -1;
-    if (tag && (shorthand || closed >= 0)) {
-      if (shorthand) marks.push({ mark: shorthand.marks, tag: shorthand.tag });
-      else marks.splice(closed, 1);
-      current = null;
-      i = tag.next;
-      continue;
-    }
-    const opened = readSpanOpen(text, i);
-    if (opened) {
-      marks.push({ mark: opened.mark });
-      current = null;
-      i = opened.next;
-      continue;
-    }
-    i++;
-    if (char === SCAN_OPEN || char === SCAN_CLOSE) {
-      value = char === SCAN_OPEN;
-      current = null;
-    } else if (char === SPAN_CLOSE) {
-      const span = marks.findLastIndex((entry) => entry.tag === undefined);
-      if (span >= 0) marks.splice(span, 1);
-      current = null;
-    } else {
-      if (!current) {
+  const write = (text: string, value: boolean, extra?: string) => {
+    for (const char of text) {
+      if (!current || Boolean(current.value) !== value) {
         current = { text: "" };
-        if (marks.length > 0) current.marks = marks.map((entry) => entry.mark);
+        const shown = [...marks.map((entry) => entry.mark), ...(extra ? [extra] : [])];
+        if (shown.length > 0) current.marks = shown;
         if (value) current.value = true;
-        runs.push(current);
+        out.push(current);
       }
       current.text += char;
     }
+  };
+  for (const run of runs) {
+    if (run.kind === "tag") {
+      if (run.tag.closes) {
+        const closed = marks.findLastIndex((entry) => entry.tag === run.tag.name);
+        if (closed >= 0) {
+          marks.splice(closed, 1);
+          current = null;
+        }
+        continue;
+      }
+      const shorthand = tagMarks(contentOf(run.tag));
+      if (shorthand) {
+        marks.push({ mark: shorthand.marks, tag: shorthand.tag });
+        current = null;
+      }
+      continue;
+    }
+    if (run.kind === "directive") continue;
+    if (run.kind === "raw") {
+      current = null;
+      write(run.text, false, "`");
+      current = null;
+      continue;
+    }
+    write(run.text, run.kind === "value");
   }
-  return runs;
+  return out;
 }

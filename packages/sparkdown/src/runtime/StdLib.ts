@@ -5,8 +5,9 @@ import { StepLimitExceeded, StoryException } from "./StoryException";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
-import { scanned, stripStyleCodes } from "../display/displayStyle";
-import { scannedTable } from "./displayTables";
+import { withValueText } from "./displayTables";
+import { RunsValue } from "./RunsValue";
+import { appendRun, type DisplayRun } from "../display/displayRuns";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   ObjectValue,
@@ -2103,14 +2104,16 @@ function mergeIntoRootTable(
 function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
   const parts = table.get("parts");
   if (!(parts instanceof ObjectValue) || !parts.value) return false;
-  let text = "";
+  const runs: DisplayRun[] = [];
   const tags = new Map<string, AbstractValue>();
   const ordered = [...parts.value.entries()].sort(
     ([a], [b]) => Number(a) - Number(b),
   );
   for (const [, part] of ordered) {
-    if (part instanceof StringValue) {
-      text += part.value ?? "";
+    if (part instanceof RunsValue) {
+      for (const run of part.runs) appendRun(runs, run);
+    } else if (part instanceof StringValue) {
+      appendRun(runs, { kind: "value", text: part.value ?? "" });
     } else if (part instanceof ObjectValue) {
       const tag = part.value?.get("tag");
       if (tag instanceof StringValue) {
@@ -2118,7 +2121,7 @@ function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
       }
     }
   }
-  table.set("text", new StringValue(text));
+  table.set("text", new RunsValue(runs));
   if (tags.size > 0) {
     table.set("tags", new ObjectValue(tags));
   }
@@ -2425,12 +2428,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       .map((a) => luauAnyToDisplayString(story, a))
       .join(" ");
     if (story.state.inStringEvaluation) {
-      story.state.PushToOutputStream(new StringValue(stripStyleCodes(text)));
+      story.state.PushToOutputStream(new StringValue(text));
       return;
     }
     const table = new ObjectValue(
       new Map<string, AbstractValue>([
-        ["text", new StringValue(text ? scanned(text) : text)],
+        ["text", new RunsValue(text ? [{ kind: "value", text }] : [])],
       ]),
     );
     story.state.PushToOutputStream(table);
@@ -2479,9 +2482,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       }
     }
     if (payload) {
-      story.state.PushToOutputStream(
-        story.stdCallStyled ? payload : scannedTable(payload),
-      );
+      story.state.PushToOutputStream(withValueText(payload));
     }
     if (flag("open")) return;
     if (flag("glue")) {

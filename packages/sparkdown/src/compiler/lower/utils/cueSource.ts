@@ -1,29 +1,46 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { type SyntaxNode } from "@lezer/common";
-import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
+import { joinRuns, trimRuns, type DisplayCue, type DisplayRun } from "../../../display/displayRuns";
+import { cueVariant } from "../../utils/readCue";
 import type { LowerContext } from "../context";
-import { readStyledSource } from "./displaySpans";
+import { readDisplayRuns, type RunPiece } from "./displaySpans";
 
-const CUE_PARTS: readonly SparkdownNodeName[] = [
-  "DialogueCharacterPosition",
-  "DialogueCharacterParenthetical",
-  "DialogueCharacterSpeaker",
-  "DialogueCharacterName",
-  "DialogueCharacterDirectives",
-];
+type SourceReader = Pick<LowerContext, "read">;
 
-export function readCueSource(
-  node: SyntaxNode,
-  ctx: Pick<LowerContext, "read">,
-): string | null {
-  const cue = getDescendent("DialogueCharacter", node);
-  const head =
-    cue &&
-    (getDescendent("DialogueCharacterDirectives", cue) ??
-      getDescendent("DialogueCharacterName", cue));
-  if (!cue || !head) return null;
-  const to = Math.max(
-    ...CUE_PARTS.map((part) => getDescendent(part, cue)?.to ?? head.to),
+export function piecesToRuns(pieces: readonly RunPiece[]): DisplayRun[] {
+  return joinRuns(
+    pieces.map((piece): DisplayRun => (typeof piece === "string" ? { kind: "text", text: piece } : piece)),
   );
-  return readStyledSource(cue, head.from, to, ctx).trim();
+}
+
+const nodeRuns = (node: SyntaxNode, ctx: SourceReader): DisplayRun[] =>
+  piecesToRuns(readDisplayRuns(node, node.from, node.to, ctx));
+
+export function readCueNode(
+  node: SyntaxNode,
+  ctx: SourceReader,
+): DisplayCue | null {
+  const cue = getDescendent("DialogueCharacter", node);
+  if (!cue) return null;
+  const name = getDescendent("DialogueCharacterName", cue);
+  const directives = getDescendents("DialogueCharacterDirectives", cue).filter((found) => found.to <= cue.to);
+  const speaker = getDescendent("DialogueCharacterSpeaker", cue);
+  const parenthetical = getDescendent("DialogueCharacterParenthetical", cue);
+  const position = getDescendent("DialogueCharacterPositionContent", cue);
+  const variant = position ? cueVariant(ctx.read(position.from, position.to)) : undefined;
+  const parentheticalRuns = parenthetical ? trimRuns(nodeRuns(parenthetical, ctx), { throughDirectives: true }) : [];
+  const speakerName = speaker ? ctx.read(speaker.from, speaker.to).trim() : "";
+  return {
+    name: trimRuns(
+      joinRuns(
+        ...directives.map((found) => nodeRuns(found, ctx).filter((run) => run.kind !== "text" || run.text.trim())),
+        name ? nodeRuns(name, ctx) : [],
+      ),
+      { throughDirectives: true },
+    ),
+    ...(speakerName ? { speaker: speakerName } : {}),
+    ...(parentheticalRuns.length > 0 ? { parenthetical: parentheticalRuns } : {}),
+    ...(variant ? { variant } : {}),
+  };
 }

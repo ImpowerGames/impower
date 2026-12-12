@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
+import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -85,13 +86,18 @@ const choiceStory = (text: string, context: RecordingContext) => {
 
 const choiceTextOf = (text: string, context: RecordingContext): string =>
   choiceStory(text, context)
-    .currentChoices.map((choice: { text: string }) => choice.text)
+    .currentChoices.map((choice) => writtenRuns(choice.runs as unknown as DisplayRun[]))
     .join("|");
 
 const chosenOutputOf = (text: string, context: RecordingContext): string => {
   const story = choiceStory(text, context);
   story.ChooseChoiceIndex(0);
-  return story.ContinueMaximally();
+  let out = "";
+  while (story.canContinue) {
+    story.Continue();
+    out += writtenRuns(story.currentRuns);
+  }
+  return out;
 };
 
 const SUPPRESSION_BRACKET = "punctuation.definition.template-expression.begin.choice.suppression.sd";
@@ -196,12 +202,12 @@ describe("a backtick run is raw only where a run of its own length closes it", (
     const ticks = "`".repeat(n);
     const closes = `Go [${ticks}a -> next ] b${ticks}] now`;
     expect(await opensSuppressionAt(closes, 3)).toEqual({ tree: true, vscode: true });
-    expect(choiceTextOf(closes, context)).toBe(`Go ${ticks}a -> next ] b${ticks}`);
+    expect(choiceTextOf(closes, context)).toBe("Go `a -> next ] b`");
     expect(chosenOutputOf(closes, context)).toBe("Go now\nBody.\n");
     const holds = `Go [${ticks}a ] b${ticks} now`;
     expect(await opensSuppressionAt(holds, 3)).toEqual({ tree: false, vscode: false });
-    expect(choiceTextOf(holds, context)).toBe(holds);
-    expect(chosenOutputOf(holds, context)).toBe(`${holds}\nBody.\n`);
+    expect(choiceTextOf(holds, context)).toBe("Go [`a ] b` now");
+    expect(chosenOutputOf(holds, context)).toBe("Go [`a ] b` now\nBody.\n");
   });
 
   test.for([1, 2, 3, 4, 5])("past an unclosed brace a run of %i backticks is text to the suppression's colour, as to its text", async (n, context) => {

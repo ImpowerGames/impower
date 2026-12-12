@@ -285,13 +285,14 @@ describe("a case that loads a stored save", () => {
     expect(shipped).toHaveLength(3);
   });
 
-  const withFirstBeatAfterLoad = (recorded: CorpusCase, text: string): { changed: CorpusCase; step: number } => {
+  const withFirstBeatAfterLoad = (recorded: CorpusCase): { changed: CorpusCase; step: number; shown: string } => {
     const loaded = recorded.steps.findIndex((step) => step.op === "loadSave");
     const run = recorded.steps.findIndex((step, index) => index > loaded && step.op === "run");
     const expected = JSON.parse(JSON.stringify(recorded.expected)) as StepRecord[];
-    const record = expected[run] as { stop: { beat: { text: string } } };
-    record.stop.beat.text = text;
-    return { changed: { ...recorded, expected }, step: run + 1 };
+    const record = expected[run] as unknown as { stop: { beat: { runs: { text: string }[] } } };
+    const shown = record.stop.beat.runs[0]!.text;
+    record.stop.beat.runs[0]!.text = `${shown}!`;
+    return { changed: { ...recorded, expected }, step: run + 1, shown };
   };
 
   for (const ref of shipped) {
@@ -299,9 +300,9 @@ describe("a case that loads a stored save", () => {
       const recorded = readCase(CORPUS_ROOT, ref);
       expect(recorded.saves?.size).toBe(1);
       replayCase(recorded);
-      const { changed, step } = withFirstBeatAfterLoad(recorded, "Bumped 13.\n");
+      const { changed, step, shown } = withFirstBeatAfterLoad(recorded);
       expect(() => replayCase(changed)).toThrow(
-        `differs at step ${step} (run), field stop.beat.text: the case expects ${JSON.stringify("Bumped 13.\n")}, and the VM gave ${JSON.stringify("Bumped 12.\n")}.`,
+        `differs at step ${step} (run), field stop.beat.runs[0].text: the case expects ${JSON.stringify(`${shown}!`)}, and the VM gave ${JSON.stringify(shown)}.`,
       );
     });
   }

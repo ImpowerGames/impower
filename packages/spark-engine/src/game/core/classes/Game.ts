@@ -1,3 +1,4 @@
+import { plainText, type DisplayRun } from "@impower/sparkdown/src/display/displayRuns";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -1264,11 +1265,11 @@ export class Game<T extends M = {}> {
   }
 
   protected noteChoiceTaken(
-    menu: readonly Pick<Choice, "text" | "address">[],
+    menu: readonly Pick<Choice, "runs" | "address">[],
     index: number,
   ): void {
     this._runtimeState.recordChoice(
-      menu.map((choice) => choice.text),
+      menu.map((choice) => plainText(choice.runs)),
       index,
     );
     this.module.ui.page.choose(index);
@@ -2892,7 +2893,7 @@ export class Game<T extends M = {}> {
         ? this.getDocumentLocation(this._executingLocation)
         : null,
       choices: menu.map((c) =>
-        this.module.interpreter.plainText(c.styledText),
+        this.module.interpreter.plainText(c.runs),
       ),
       chosen: beat.chosen ?? null,
       textRevealed: true,
@@ -3866,8 +3867,8 @@ export class Game<T extends M = {}> {
             : undefined;
           this.module.interpreter.queue(
             shown.display,
-            shown.choices.map((choice) => choice.styledText),
-            shown.styledText,
+            shown.choices.map((choice) => choice.runs),
+            shown.runs,
             location,
           );
           if (screenLine) {
@@ -3950,7 +3951,7 @@ export class Game<T extends M = {}> {
   protected static shownBy(stop: Stop): {
     display: readonly Value[];
     choices: readonly Choice[];
-    styledText: string;
+    runs: readonly DisplayRun[];
   } | null {
     const beat =
       stop.kind === "beat"
@@ -3962,13 +3963,13 @@ export class Game<T extends M = {}> {
             : null;
     const choices =
       stop.kind === "choices" || stop.kind === "chose" ? stop.choices : [];
-    if (!beat?.text && !beat?.display.length && choices.length === 0) {
+    if (!beat?.runs.length && !beat?.display.length && choices.length === 0) {
       return null;
     }
     return {
       display: beat?.display ?? [],
       choices: stop.kind === "chose" ? [] : choices,
-      styledText: beat?.styledText ?? "",
+      runs: beat?.runs ?? [],
     };
   }
 
@@ -4261,7 +4262,7 @@ export class Game<T extends M = {}> {
       made = {
         checkpoint: beat.checkpoint,
         text: this.module.interpreter
-          .plainText(menu[index]?.styledText ?? "")
+          .plainText(menu[index]?.runs ?? [])
           .trim(),
       };
       if (this._run.behindLatest) {

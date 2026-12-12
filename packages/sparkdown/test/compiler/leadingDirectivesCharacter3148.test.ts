@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
 import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharacter";
-import { readCue } from "../../src/compiler/utils/readCue";
+import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
+import type { DisplayCue } from "../../src/display/displayRuns";
 import { compileScript, MAIN_URI } from "../program/programHarness";
 
 const DEFS = `define ada as character with
@@ -34,10 +35,14 @@ end
   const lineFrom = source.split("\n").slice(0, lineIndex).join("\n").length + 1;
   const lineTo = lineFrom + line.length + 2;
   const cue: Record<string, string> = {};
+  let read: DisplayCue | null = null;
   createSparkdownParser()
     .parse(source)
     .iterate({
       enter: (node) => {
+        if (node.name === "InlineDialogue" && node.from === lineFrom) {
+          read = readCueNode(node.node, { read: (from, to) => source.slice(from, to) });
+        }
         if (node.from < lineFrom || node.to > lineTo) return undefined;
         if (node.name === "DialogueCharacterDirectives" || node.name === "DialogueCharacterName") {
           cue[node.name] = source.slice(node.from, node.to);
@@ -46,7 +51,7 @@ end
         return undefined;
       },
     });
-  return { program, messages, cue };
+  return { program, messages, cue, read: read as DisplayCue | null };
 }
 
 const warnings = (messages: { message: string }[]) =>
@@ -69,11 +74,11 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`[[show illustration a # note\\: later]] ADA`, "[[show illustration a # note\\: later]]", "ADA"],
     [`[[Draft ${LEAD} ADA`, `[[Draft ${LEAD}`, "ADA"],
   ])("`%s` reads its directives apart from the name and resolves ada with no warning", (line, directives, name) => {
-    const { program, messages, cue } = compileLine(line);
+    const { program, messages, cue, read } = compileLine(line);
     expect(cue).toEqual({ DialogueCharacterDirectives: directives, DialogueCharacterName: name });
     expect(warnings(messages)).toEqual([]);
     const context = (program as any).context;
-    expect(cueCharacter(context, characterNames(context), line)).toBe("ada");
+    expect(cueCharacter(context, characterNames(context), read!)).toBe("ada");
   });
 
   test.each([
@@ -90,7 +95,6 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     [`${TWO} BOB`, "BOB", { DialogueCharacterDirectives: TWO }],
     [`[show illustration a] ADA`, "[show illustration a] ADA", {}],
     [`[[show illustration a] ADA`, "[[show illustration a] ADA", {}],
-    [`ADA ${LEAD}`, `ADA ${LEAD}`, {}],
     [`[[show illustration a # note: later]] ADA`, "[[show illustration a", {}],
     [`((stop music # note: later)) ADA`, "((stop music", {}],
     [`((stop music # wait) here)) ADA`, "((stop music", {}],
@@ -99,6 +103,15 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     const { messages, cue } = compileLine(line);
     expect(cue).toEqual({ ...directives, DialogueCharacterName: name });
     expect(warnings(messages)).toEqual([`Cannot find character named \`${name}\``]);
+  });
+
+  test("`ADA [[show illustration a]]` carries the directive after the name as a run and resolves ada with no warning", () => {
+    const { program, messages, cue, read } = compileLine(`ADA ${LEAD}`);
+    expect(cue).toEqual({ DialogueCharacterName: `ADA ${LEAD}` });
+    expect(warnings(messages)).toEqual([]);
+    expect(read!.name.map((run) => run.kind)).toEqual(["text", "directive"]);
+    const context = (program as any).context;
+    expect(cueCharacter(context, characterNames(context), read!)).toBe("ada");
   });
 
   test("a directive in the body does not close an unclosed bracket in the cue", () => {
@@ -193,7 +206,6 @@ describe("a dialogue line that starts with directives keeps its character (#3148
     const parser = createSparkdownParser();
     parser.parse("scene start\n  ADA: warm.\nend\n");
     const started = performance.now();
-    expect(readCue(cue).name.text).toBe(cue);
     const source = `scene start\n  ${cue}: Hello.\nend\n`;
     const names: string[] = [];
     parser
@@ -205,31 +217,6 @@ describe("a dialogue line that starts with directives keeps its character (#3148
       });
     expect(names).toEqual([cue]);
     expect(performance.now() - started).toBeLessThan(5000);
-  });
-
-  test.each([
-    [`${TWO} ADA [angry]`, { directives: TWO, name: "ADA", variant: "angry" }],
-    [`${LEAD} ??? as ada (O.S.)`, { directives: LEAD, name: "???", as: "as", speaker: "ada", parenthetical: "(O.S.)" }],
-    [`((stop music # wait) here)) ADA`, { name: "((stop music" }],
-    [`[[Draft ${LEAD} ADA`, { directives: `[[Draft ${LEAD}`, name: "ADA" }],
-    [`${LEAD} [Ada] Lovelace`, { directives: LEAD, name: "[Ada] Lovelace" }],
-    [`${LEAD} as ada`, { directives: LEAD, name: "", as: "as", speaker: "ada" }],
-    [`${LEAD} (O.S.)`, { directives: LEAD, name: "", parenthetical: "(O.S.)" }],
-    [`${LEAD} [angry]`, { directives: LEAD, name: "", variant: "angry" }],
-    [`${LEAD}`, { directives: LEAD, name: "" }],
-    [`ADA ${LEAD}`, { name: `ADA ${LEAD}` }],
-    [`[[show illustration a] ADA`, { name: "[[show illustration a] ADA" }],
-    [`[[show illustration a # x\\]]] ADA`, { directives: "[[show illustration a # x\\]]", name: "] ADA" }],
-    [`[[open hud # note:# later]] ADA`, { name: "[[open hud" }],
-  ])("readCue reads `%s` as the grammar does", (cue, expected) => {
-    const reading = readCue(cue);
-    const parts = Object.fromEntries(
-      Object.entries(reading).map(([key, part]) => {
-        expect(cue.slice(part.from, part.to)).toBe(part.text);
-        return [key, part.text];
-      }),
-    );
-    expect(parts).toEqual(expected);
   });
 
   test.each([
