@@ -1,4 +1,4 @@
-import type { InputTable, ProjectInputs } from "./contracts";
+import type { InputTable } from "./contracts";
 
 const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
@@ -22,7 +22,7 @@ export type SparkleKind = "layouts" | "screens" | "components";
 
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",
-  input: (kind, inputs) => Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {}).sort(),
+  input: (kind, inputs) => Object.freeze(Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {}).sort()),
   equal: sameStrings,
 };
 
@@ -46,7 +46,7 @@ export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
 
 export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
   name: "definitionOrder",
-  input: (type, inputs) => Object.keys((own(inputs.context, type) as object | undefined) ?? {}),
+  input: (type, inputs) => Object.freeze(Object.keys((own(inputs.context, type) as object | undefined) ?? {})),
   equal: sameStrings,
 };
 
@@ -54,17 +54,3 @@ export const CONTEXT_TYPE: InputTable<string, boolean> = {
   name: "contextType",
   input: (type, inputs) => own(inputs.context, type) !== undefined,
 };
-
-export const INPUT_TABLES: readonly InputTable<any, any>[] = [
-  CONTEXT_TYPE,
-  DEFINITION_ORDER,
-  FUNCTION_LOCATIONS,
-  SCENE_LOCATIONS,
-  KNOT_LOCATIONS,
-  SPARKLE_NAMES,
-  SPARKLE_TREE,
-  CONFIGURED_DEFINITIONS,
-  DECLARED_PARENT_TYPE,
-];
-
-export type { ProjectInputs };

@@ -138,18 +138,26 @@ describe("the reference validator's statements and items (#3387)", () => {
     expect(diagnostics(program)).toEqual(coldDiagnostics(after));
   });
 
-  it("evaluates the reference an edit changes, and keeps the others of its statement", () => {
-    const text = screenplay();
+  it("evaluates only the statement that holds the reference an edit changes", () => {
+    const buttons = Array.from({ length: 6 }, (_, i) => `    button "Go ${i}" @click=go_${i}`);
+    const text = `function go_0()\nend\n\nlayout hud {\n  column {\n${buttons.join("\n")}\n  }\n}\n\nscene start\n  Hello.\nend\n`;
     const compiler = compilerFor(text);
     compile(compiler);
-    const after = edit(compiler, text, "late_3", "mia", 2);
+    const handlers = (program: ReturnType<typeof compile>) => diagnostics(program).filter((d) => d.includes("for this handler")).length;
+    const evaluatedItems = () =>
+      compiler.validationRunner.evaluations.filter((e) => e.kind === "validator" && e.validator.name === "references").length;
+    const after = edit(compiler, text, "@click=go_3", "@click=go_0", 2);
     const program = compile(compiler);
-    expect(missing(program, "late_3")).toBe(0);
+    expect(handlers(program)).toBe(4);
+    expect(work(compiler)).toMatchObject({ evaluated: 1, evaluatedIn: { [URI]: 1 } });
+    expect(work(compiler).reused).toBeGreaterThan(0);
+    expect(evaluatedItems()).toBeGreaterThanOrEqual(buttons.length);
     expect(diagnostics(program)).toEqual(coldDiagnostics(after));
 
-    const restored = edit(compiler, after, "[[show backdrop mia]]\n  -> scene_4", "[[show backdrop late_3]]\n  -> scene_4", 3);
+    const restored = edit(compiler, after, '"Go 3" @click=go_0', '"Go 3" @click=go_3', 3);
     const again = compile(compiler);
-    expect(missing(again, "late_3")).toBe(1);
+    expect(handlers(again)).toBe(5);
+    expect(work(compiler).evaluated).toBe(1);
     expect(diagnostics(again)).toEqual(coldDiagnostics(restored));
   });
 
@@ -248,11 +256,16 @@ describe("the reference validator's statements and items (#3387)", () => {
   });
 
   it("follows a change to the configured definitions, as a cold compile does", () => {
-    const text = screenplay();
+    const text = `const mia = 1\n\n${screenplay()}`;
     const compiler = compilerFor(text);
-    compile(compiler);
+    const before = compile(compiler);
+    const conflicts = (program: ReturnType<typeof compile>) =>
+      diagnostics(program).filter((d) => d.includes("Conflicts with builtin type `mia`")).length;
+    expect(conflicts(before)).toBe(0);
     compiler.configure({ definitions: { builtins: { mia: {} } } } as never);
     const program = compile(compiler);
+    expect(conflicts(program)).toBe(1);
+    expect(work(compiler).evaluated).toBeGreaterThan(0);
     const cold = compilerFor(text);
     cold.configure({ definitions: { builtins: { mia: {} } } } as never);
     expect(diagnostics(program)).toEqual(diagnostics(compile(cold)));

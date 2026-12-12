@@ -30,9 +30,6 @@ export const rangesMeet = (a: Range, b: Range): boolean => before(a.start, b.end
 export const rangeCovers = (outer: Range, inner: Range): boolean =>
   before(outer.start, inner.start) && before(inner.end, outer.end);
 
-const replaceable = (d: SparkDiagnostic, codes: readonly string[] | undefined, range: Range) =>
-  d.origin !== FAST_TIER_ORIGIN && typeof d.code === "string" && !!codes?.includes(d.code) && rangesMeet(d.range, range);
-
 const diagnosticOf = (
   { uri, range, validator, outcome }: ReconciledOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> },
 ): SparkDiagnostic => ({
@@ -73,22 +70,23 @@ export function reconcileDiagnostics(
     const raised = placed.filter(
       (p): p is ReconciledOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> } => p.outcome.kind === "diagnostic",
     );
-    const kept = (diagnostics[uri] ?? []).filter(
-      (d) =>
-        !suppress.some((p) => replaceable(d, [(p.outcome as { code: string }).code], p.range)) &&
-        !raised.some((p) => replaceable(d, p.outcome.supersedes, p.range)),
-    );
-    const accepted: SparkDiagnostic[] = [];
+    const earlier = diagnostics[uri] ?? [];
+    const surviving: typeof raised = [];
     for (const p of raised) {
       const yielding = p.outcome.suppressedBy;
-      if (
-        yielding &&
-        [...kept, ...accepted].some((d) => typeof d.code === "string" && yielding.includes(d.code) && rangeCovers(d.range, p.range))
-      ) {
+      const covered = (code: unknown, range: Range) =>
+        typeof code === "string" && !!yielding?.includes(code) && rangeCovers(range, p.range);
+      if (earlier.some((d) => covered(d.code, d.range)) || surviving.some((q) => covered(q.outcome.code, q.range))) {
         continue;
       }
-      accepted.push(diagnosticOf(p));
+      surviving.push(p);
     }
+    const removes = (code: unknown, range: Range, self?: ReconciledOutcome) =>
+      typeof code === "string" &&
+      (suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range)) ||
+        surviving.some((p) => p !== self && !!p.outcome.supersedes?.includes(code) && rangesMeet(range, p.range)));
+    const kept = earlier.filter((d) => d.origin === FAST_TIER_ORIGIN || !removes(d.code, d.range));
+    const accepted = surviving.filter((p) => !removes(p.outcome.code, p.range, p)).map(diagnosticOf);
     for (const p of placed) {
       if (p.outcome.kind === "color") (colors[uri] ??= []).push(p.range);
     }

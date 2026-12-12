@@ -239,6 +239,7 @@ class StatementNodeView implements NodeView {
     protected readonly node: SyntaxNode,
     protected readonly statement: SyntaxNode,
     protected readonly document: ValidatedDocument,
+    protected readonly depth: number,
     parent?: NodeView | null,
   ) {
     this.name = node.name;
@@ -249,13 +250,8 @@ class StatementNodeView implements NodeView {
 
   get parent(): NodeView | null {
     if (this._parent === undefined) {
-      const above = this.node.parent;
-      this._parent =
-        this.node.from === this.statement.from && this.node.to === this.statement.to && this.node.name === this.statement.name
-          ? null
-          : above
-            ? new StatementNodeView(above, this.statement, this.document)
-            : null;
+      const above = this.depth > 0 ? this.node.parent : null;
+      this._parent = above ? new StatementNodeView(above, this.statement, this.document, this.depth - 1) : null;
     }
     return this._parent;
   }
@@ -263,7 +259,7 @@ class StatementNodeView implements NodeView {
   children(): readonly NodeView[] {
     const children: NodeView[] = [];
     for (let child = this.node.firstChild; child; child = child.nextSibling) {
-      children.push(new StatementNodeView(child, this.statement, this.document, this));
+      children.push(new StatementNodeView(child, this.statement, this.document, this.depth + 1, this));
     }
     return children;
   }
@@ -281,13 +277,14 @@ class Session {
   compareMs = 0;
   comparedReads = 0;
   compareDepth = 0;
+  protected _inputs?: ProjectInputs;
 
   constructor(
     readonly runner: ProjectValidationRunner,
     readonly revision: number,
     readonly commit: boolean,
     readonly context: Context | undefined,
-    readonly inputs: ProjectInputs,
+    readonly readInputs: () => ProjectInputs,
     readonly canonical: Layer,
     readonly overlay: Layer | undefined,
   ) {}
@@ -442,13 +439,10 @@ class Session {
   }
 
   protected inputValue<Key, Value>(table: InputTable<Key, Value>, key: Key, id: string, entry: TableEntry | undefined): Value {
-    let value = table.input(key, this.inputs);
+    const value = table.input(key, (this._inputs ??= this.readInputs()));
     if (entry && (entry.value === value || table.equal?.(entry.value as Value, value))) {
       this.markVerified(entry);
       return entry.value as Value;
-    }
-    if (Array.isArray(value)) {
-      value = Object.freeze(value) as Value;
     }
     const next: TableEntry = { value, reads: null, verifiedAt: -1 };
     this.markVerified(next);
@@ -489,6 +483,7 @@ export class ProjectValidationRunner {
   run(plan: ValidationRun): void {
     const summary: RunSummary = { passes: [], compare: { ms: 0, reads: 0 } };
     this.evaluations = [];
+    let validated = false;
     const timed = (name: string, run: () => { evaluated: number; reused: number }) => {
       const started = now();
       const counts = run();
@@ -506,7 +501,7 @@ export class ProjectValidationRunner {
       this._revision,
       plan.commit,
       plan.context(),
-      plan.inputs(),
+      plan.inputs,
       this._canonical,
       plan.commit ? undefined : { tables: new Map(), names: new Map() },
     );
@@ -545,6 +540,7 @@ export class ProjectValidationRunner {
           profile("start", plan.profilerId, phase, plan.program.uri);
           const started = now();
           const counts = this.runValidators(session, group, found, placed);
+          validated = true;
           const ms = (now() - started) / group.length;
           profile("end", plan.profilerId, phase, plan.program.uri);
           for (const validator of group) summary.passes.push({ name: validator.name, ...counts.get(validator)!, ms });
@@ -554,8 +550,19 @@ export class ProjectValidationRunner {
         }
       }
     }
+    if (validated) {
+      this.sweep();
+    }
     summary.compare = { ms: session.compareMs, reads: session.comparedReads };
     this.lastRun = summary;
+  }
+
+  protected sweep(): void {
+    for (const byKey of this._canonical.tables.values()) {
+      for (const [id, entry] of byKey) {
+        if (entry.verifiedAt !== this._revision) byKey.delete(id);
+      }
+    }
   }
 
   snapshot(): ReadonlyMap<string, readonly unknown[]> {
@@ -815,7 +822,7 @@ export class ProjectValidationRunner {
       for (;;) {
         const targets = byName.get(cursor.name);
         if (targets) {
-          const view = new StatementNodeView(cursor.node, statement, document);
+          const view = new StatementNodeView(cursor.node, statement, document, depth);
           for (const target of targets) {
             const entry = this.evaluate(session, target.state.validator, view, 0, view.to - view.from);
             target.outcomes.push(...entry.outcomes);

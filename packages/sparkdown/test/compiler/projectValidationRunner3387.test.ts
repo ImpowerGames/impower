@@ -19,6 +19,7 @@ import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import type {
   AnnotationItem,
   DerivedTable,
+  InputTable,
   NodeView,
   Outcome,
   StatementValidator,
@@ -462,5 +463,79 @@ describe("ProjectValidationRunner over statements lezer keeps in a buffer (#3387
       "2 Empty 2-2",
       "3 Empty 0-0",
     ]);
+  });
+});
+
+describe("ProjectValidationRunner's views, inputs and cache size (#3387)", () => {
+  test("a node's parent is the node above it inside the statement, even one with the same name and span", () => {
+    const outer = new Tree(STATEMENT, [new Tree(STATEMENT, [], [], 4)], [0], 4);
+    const tree = new Tree(SCRIPT, [outer], [0], 4);
+    const parents: (string | null)[] = [];
+    const statements: StatementValidator<NodeView> = {
+      name: "statements",
+      items: { nodes: ["Statement"] },
+      check: (node, read) => {
+        read.types();
+        parents.push(node.parent ? `${node.parent.name} ${node.parent.from}-${node.parent.to} above ${node.parent.parent}` : null);
+        return [];
+      },
+    };
+    runOn(
+      new ProjectValidationRunner(),
+      {
+        uris: [URI],
+        document: () => ({ read: () => "text", range: (from, to) => ({ start: { line: 0, character: from }, end: { line: 0, character: to } }) }),
+        tree: () => tree,
+        annotations: () => undefined,
+      },
+      {},
+      [statements],
+    );
+    expect(parents).toEqual([null, "Statement 0-4 above null"]);
+  });
+
+  test("leaves the arrays an input table hands it as their owner made them", () => {
+    const owned = [1, 2, 3, 4, 5];
+    const LOCATION: InputTable<string, number[] | undefined> = { name: "location", input: (key) => (key === "go_on" ? owned : undefined) };
+    const reader: StatementValidator<AnnotationItem<Ref>> = {
+      name: "reader",
+      items: { annotations: "references" },
+      check: (_item, read) => {
+        read.get(LOCATION, "go_on");
+        return [];
+      },
+    };
+    for (const strict of [false, true]) {
+      run(new ProjectValidationRunner({ strict }), [statement("show bg", { bg: { name: "bg" } })], {}, { validators: [reader] });
+      expect(Object.isFrozen(owned)).toBe(false);
+    }
+  });
+
+  test("reads the project's inputs only when a table asks for one", () => {
+    let reads = 0;
+    const runner = new ProjectValidationRunner();
+    runner.run({
+      program: program(),
+      commit: false,
+      fill: [],
+      check: [],
+      scripts: () => scriptsOf([]),
+      context: () => ({}),
+      inputs: () => {
+        reads += 1;
+        return {};
+      },
+    });
+    expect(reads).toBe(0);
+  });
+
+  test("drops a table value no result read in the last compile that ran validators", () => {
+    const runner = new ProjectValidationRunner();
+    const context = { character: { raffles: { aliases: ["STRANGER", "VISITOR"] } } };
+    run(runner, [statement("STRANGER: Hi.", { STRANGER: { name: "STRANGER", alias: "STRANGER" } })], context);
+    const kept = (snapshot: ReadonlyMap<string, readonly unknown[]>) => [...snapshot.keys()].filter((key) => key.startsWith("table\u0000testAliasOwners"));
+    expect(kept(runner.snapshot())).toEqual(["table\u0000testAliasOwners\u0000STRANGER"]);
+    run(runner, [statement("VISITOR: Hi.", { VISITOR: { name: "VISITOR", alias: "VISITOR" } })], context);
+    expect(kept(runner.snapshot())).toEqual(["table\u0000testAliasOwners\u0000VISITOR"]);
   });
 });

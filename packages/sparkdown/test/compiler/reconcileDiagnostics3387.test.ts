@@ -195,3 +195,29 @@ describe("the diagnostics reconciliation hands out (#3387)", () => {
     expect(second.data).toEqual({ closeMatch: { name: "bx", match: "box" } });
   });
 });
+
+describe("the order of the reconciliation rules (#3387)", () => {
+  test("an outcome that an earlier diagnostic suppresses supersedes nothing", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      { [URI]: [existing("SyntaxError", range(0, 10), "parse", DiagnosticSeverity.Error), existing("lowering-warn", range(2, 6), "parse")] },
+      [placed(range(2, 6), raised("replacement", { supersedes: ["lowering-warn"], suppressedBy: ["SyntaxError"] }))],
+    );
+    expect(codes(diagnostics[URI])).toEqual(["SyntaxError@0 parse", "lowering-warn@2 parse"]);
+  });
+
+  test("suppress and supersedes reach another validator's outcomes as well as the existing diagnostics", () => {
+    const other = (at: Range, outcome: Unplaced): PlacedOutcome => ({ ...placed(at, outcome), validator: "other" });
+    const { diagnostics } = reconcileDiagnostics({}, [
+      placed(range(2, 6), raised("code-a")),
+      placed(range(10, 14), raised("code-x")),
+      other(range(2, 6), { kind: "suppress", code: "code-a" }),
+      other(range(10, 14), raised("code-y", { supersedes: ["code-x"] })),
+    ]);
+    expect(codes(diagnostics[URI])).toEqual(["code-y@10 other"]);
+  });
+
+  test("an outcome does not supersede itself", () => {
+    const { diagnostics } = reconcileDiagnostics({}, [placed(range(2, 6), raised("code-a", { supersedes: ["code-a"] }))]);
+    expect(codes(diagnostics[URI])).toEqual(["code-a@2 references"]);
+  });
+});
