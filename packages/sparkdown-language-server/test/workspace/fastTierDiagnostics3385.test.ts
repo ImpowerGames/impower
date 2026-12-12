@@ -889,3 +889,127 @@ describe("the project baseline of an open script follows its own session, progra
     expect(floor).toBeGreaterThanOrEqual(2);
   }, 60_000);
 });
+
+describe("a file deleted and created or opened again keeps its compiles (I-3425)", () => {
+  const MISSING = "scene start\n  Hello.\n  [[show missing_a]]\nend\n";
+  const ENTRY = "scene start\n  Hello.\n  -> next\nend\n";
+  const IMAGE_A = "file:///project/a/hero.png";
+  const IMAGE_B = "file:///project/b/hero.png";
+  const shows = (diagnostics: Published["diagnostics"] | undefined, name: string) =>
+    (diagnostics ?? []).some((d) => new RegExp(name).test(messageOf(d.message)));
+
+  async function begin(texts: Record<string, string>, images: string[] = [], opened: string[] = Object.keys(texts)) {
+    vi.stubGlobal("self", globalThis);
+    const workspace = new TestWorkspace(silentConnection);
+    const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
+    vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
+    workspace.loadConfiguration({ scriptFiles: "**/*.sd", imageFiles: "**/*.png" });
+    const scripts = files(texts, 0);
+    const pictures = images.map((uri) => ({ uri, type: "image", name: "hero", ext: "png", src: uri }));
+    const all = [...scripts, ...pictures];
+    await quietly(() => workspace.loadCompiler({ files: all, workspace: "file:///project" } as never));
+    for (const file of all) (workspace as any)._watchedFiles.set(file.uri, file);
+    workspace.loadDocuments({ files: scripts.map((file) => ({ ...file })) });
+    (workspace as any).markProjectLoaded();
+    const latest = (uri: string) =>
+      sent.mock.calls
+        .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as Published).uri === uri)
+        .map(([, params]) => params as Published)
+        .at(-1);
+    for (const uri of opened) {
+      await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text: texts[uri]! } }));
+    }
+    await quietly(() => workspace.compile(MAIN, true));
+    return { workspace, latest };
+  }
+
+  const readsFromDisk = (workspace: TestWorkspace, text: () => Promise<string>) =>
+    Object.assign(workspace, {
+      getFileText: text,
+      getFileSrc: async (uri: string) => uri,
+      getFileVersion: async () => 0,
+      getFileLanguageId: async () => "sparkdown",
+    });
+
+  it("compiles a closed entry deleted and created again without waiting for the deletion", async () => {
+    const { workspace, latest } = await begin({ [MAIN]: MISSING }, [], []);
+    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
+    readsFromDisk(workspace, async () => MISSING);
+    await quietly(() => Promise.all([workspace.deleteFile(MAIN), workspace.createFile(MAIN)]));
+    expect(await quietly(() => workspace.compile(MAIN, true))).toBeDefined();
+    expect((workspace as any).compiledProgram(MAIN)).toBeDefined();
+    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("compiles an open entry deleted and created again without waiting for the deletion", async () => {
+    const { workspace, latest } = await begin({ [MAIN]: MISSING }, [], [MAIN]);
+    readsFromDisk(workspace, async () => MISSING);
+    await quietly(() => Promise.all([workspace.deleteFile(MAIN), workspace.createFile(MAIN)]));
+    expect(await quietly(() => workspace.compile(MAIN, true))).toBeDefined();
+    expect((workspace as any).compiledProgram(MAIN)).toBeDefined();
+    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("gives a closed script deleted and created again without waiting a program and its problems", async () => {
+    const otherText = MISSING.replace("start", "next");
+    const { workspace, latest } = await begin({ [MAIN]: ENTRY, [OTHER]: otherText }, [], [MAIN]);
+    expect(shows(latest(OTHER)?.diagnostics, "missing_a")).toBe(true);
+    readsFromDisk(workspace, async () => otherText);
+    await quietly(() => Promise.all([workspace.deleteFile(OTHER), workspace.createFile(OTHER)]));
+    await quietly(() => workspace.compile(MAIN, true));
+    expect(workspace.program(OTHER)).toBeDefined();
+    expect(shows(latest(OTHER)?.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("publishes the problems of an image deleted and created again", async () => {
+    const { workspace, latest } = await begin({ [MAIN]: "scene start\n  Hello.\nend\n" }, [IMAGE_A, IMAGE_B], [MAIN]);
+    expect(shows(latest(IMAGE_B)?.diagnostics, "Asset name collision")).toBe(true);
+    await quietly(() => workspace.deleteFile(IMAGE_B));
+    expect(shows(latest(IMAGE_B)?.diagnostics, "Asset name collision")).toBe(false);
+    Object.assign(workspace, {
+      getFileSrc: async (uri: string) => uri,
+      getFileVersion: async () => 0,
+      getFileLanguageId: async () => "",
+    });
+    await quietly(() => workspace.createFile(IMAGE_B));
+    await quietly(() => workspace.compile(MAIN, true));
+    expect(shows(latest(IMAGE_B)?.diagnostics, "Asset name collision")).toBe(true);
+  }, 60_000);
+
+  it("compiles a deleted entry opened again while the file created at its uri is still being read", async () => {
+    const { workspace, latest } = await begin({ [MAIN]: MISSING }, [], [MAIN]);
+    await quietly(() => workspace.deleteFile(MAIN));
+    let read = () => {};
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    readsFromDisk(workspace, async () => {
+      await reading;
+      return MISSING;
+    });
+    const creating = quietly(() => workspace.createFile(MAIN));
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
+    const program = await quietly(() => workspace.compile(MAIN, true));
+    read();
+    await creating;
+    expect(program).toBeDefined();
+    expect(shows(latest(MAIN)?.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("compiles an entry created again after a deletion while a later change to it is being read", async () => {
+    const { workspace } = await begin({ [MAIN]: MISSING }, [], []);
+    readsFromDisk(workspace, async () => MISSING);
+    await quietly(() => workspace.deleteFile(MAIN));
+    await quietly(() => workspace.createFile(MAIN));
+    expect(await quietly(() => workspace.compile(MAIN, true))).toBeDefined();
+    let read = () => {};
+    const reading = new Promise<void>((resolve) => (read = resolve));
+    readsFromDisk(workspace, async () => {
+      await reading;
+      return MISSING;
+    });
+    const changing = quietly(() => workspace.changeFile(MAIN));
+    const program = await quietly(() => workspace.compile(MAIN, true));
+    read();
+    await changing;
+    expect(program).toBeDefined();
+  }, 60_000);
+});
