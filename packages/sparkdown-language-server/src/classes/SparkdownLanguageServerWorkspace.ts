@@ -366,9 +366,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     };
     contentChanges: SparkdownDocumentContentChangeEvent[];
   }) {
-    this._documents.update(params);
+    const applied = this._documents.update(params);
     this.scheduleLuauDocument(params.textDocument.uri);
-    this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
+    if (applied) {
+      this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
+    }
   }
 
   override onCloseTextDocument(params: { textDocument: { uri: string } }) {
@@ -680,6 +682,17 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
   }
 
+  protected _programSources?: WeakMap<SparkProgram, Record<string, number>>;
+
+  protected get programSources(): WeakMap<SparkProgram, Record<string, number>> {
+    return (this._programSources ??= new WeakMap());
+  }
+
+  protected compiledFromCurrentSource(program: SparkProgram, uri: string): boolean {
+    const sources = this.programSources.get(program);
+    return !sources || sources[uri] === this.sourceGeneration(uri);
+  }
+
   protected cancelFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.delete(uri);
@@ -713,11 +726,19 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     );
   }
 
-  protected adoptProjectResult(uri: string, program: SparkProgram, owner: string | undefined, compiledVersion: number) {
+  protected adoptProjectResult(uri: string, program: SparkProgram, owner: string | undefined, compiledVersion: number): boolean {
     const log = this.fastTierEdits.get(uri);
     const current = this.projectBaselines.get(uri);
-    if (!log || compiledVersion < log.floor || (current && current.compiledVersion > compiledVersion)) {
-      return;
+    const version = this._documents.get(uri)?.version;
+    if (
+      !log ||
+      version === undefined ||
+      compiledVersion < log.floor ||
+      compiledVersion > version ||
+      (current && current.compiledVersion > compiledVersion) ||
+      !this.compiledFromCurrentSource(program, uri)
+    ) {
+      return false;
     }
     let compiled = [
       ...(program.diagnostics?.[uri] ?? []).filter((d) => d.origin !== FAST_TIER_ORIGIN),
@@ -736,17 +757,25 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       program,
       owner,
       compiledVersion,
-      version: this._documentVersions.get(uri) ?? compiledVersion,
+      version,
       compiled,
       runtime,
     });
+    return true;
   }
 
   protected publishProgramDiagnostics(uri: string, program: SparkProgram, owner: string | undefined) {
-    const compiledVersion = program.scripts?.[uri];
-    if (compiledVersion !== undefined && this.tracksFastTier(uri)) {
-      this.adoptProjectResult(uri, program, owner, compiledVersion);
-      if (compiledVersion !== this._documentVersions.get(uri)) {
+    if (this.tracksFastTier(uri)) {
+      const compiledVersion = program.scripts?.[uri];
+      if (compiledVersion === undefined) {
+        if (this.projectBaselines.get(uri)?.owner === owner) {
+          this.projectBaselines.delete(uri);
+        }
+        this.publishFastTier(uri);
+        return;
+      }
+      const adopted = this.adoptProjectResult(uri, program, owner, compiledVersion);
+      if (!adopted || compiledVersion !== this._documentVersions.get(uri)) {
         this.publishFastTier(uri);
         return;
       }
@@ -1025,7 +1054,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   override onCompiledTextDocument(params: {
     textDocument?: { uri: string };
     program: any;
+    sources?: Record<string, number>;
   }): void {
+    if (params.sources) {
+      this.programSources.set(params.program, params.sources);
+    }
     this.attachLazyImageData(params.program);
     const owner = params.program.uri ?? params.textDocument?.uri;
     if (owner) {
@@ -1164,6 +1197,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       });
       this._lastPublishedDiagnostics.delete(uri);
       this.forgetWrittenMessages(uri, "push");
+    }
+    for (const [uri, baseline] of [...this.projectBaselines]) {
+      if (baseline.owner !== file.uri) continue;
+      this.projectBaselines.delete(uri);
+      this.publishFastTier(uri);
     }
   }
 

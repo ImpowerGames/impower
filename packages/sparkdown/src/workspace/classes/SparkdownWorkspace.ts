@@ -1182,6 +1182,7 @@ export abstract class SparkdownWorkspace {
     this.onCompiledTextDocument({
       textDocument: { uri },
       program: result.program,
+      ...(notificationParams.sources ? { sources: notificationParams.sources } : {}),
     });
   }
 
@@ -1692,6 +1693,7 @@ export abstract class SparkdownWorkspace {
   onCompiledTextDocument(_params: {
     textDocument: { uri: string };
     program: SparkProgram;
+    sources?: Record<string, number>;
   }) {}
 
   onDeletedFile(_file: File) {}

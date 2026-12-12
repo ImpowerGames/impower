@@ -233,3 +233,109 @@ describe("the edited file's shape diagnostics are published from the language se
     expect(latest(OTHER)!.version).toBe(3);
   }, 90_000);
 });
+
+describe("the project baseline of an open script follows its own session, program and edits (I-3385)", () => {
+  const MISSING = "scene start\n  Hello.\n  [[show missing_a]]\nend\n";
+  const shows = (diagnostics: Published["diagnostics"], name: string) => diagnostics.some((d) => new RegExp(name).test(messageOf(d.message)));
+
+  it("does not adopt a compile from before the script was closed and reopened", async () => {
+    const CLEAN = "scene start\n  Hello.\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: CLEAN });
+    workspace.stash = [];
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  [[show missing_stale]]");
+    await edit(workspace, MAIN, 3, point(1, 8), "!");
+    await vi.waitFor(() => expect(workspace.stash!.some((p) => p.scripts[MAIN] === 3)).toBe(true), { timeout: 20_000 });
+    const closed = workspace.stash!.find((p) => p.scripts[MAIN] === 3)!;
+    workspace.stash = undefined;
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: CLEAN } }));
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: closed });
+    expect(shows(latest(MAIN)!.diagnostics, "missing_stale")).toBe(false);
+    workspace.open();
+    await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, { [MAIN]: CLEAN }, MAIN)), { timeout: 20_000 });
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 2), "Oh ");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    expect(shows(latest(MAIN)!.diagnostics, "missing_stale")).toBe(false);
+    workspace.open();
+  }, 60_000);
+
+  it("does not adopt, on reopening, the compile of the text the script held before it was closed", async () => {
+    const CLEAN = "scene start\n  Hello.\n  World.\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(true);
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    workspace.onChangedFile({ uri: MAIN, name: "main", ext: "sd", type: "script", text: CLEAN, version: 0, languageId: "sparkdown" });
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: CLEAN } }));
+    await edit(workspace, MAIN, 2, point(1, 2), "Oh ");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(false);
+    workspace.open();
+  }, 60_000);
+
+  it("keeps an open script's fast tier and baseline when another entry compiles", async () => {
+    const ELSEWHERE = "file:///elsewhere/main.sd";
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const before = latest(MAIN)!.diagnostics.map(described).sort();
+    expect(before.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(before.some((d) => /missing_a/.test(d))).toBe(true);
+    workspace.onCompiledTextDocument({
+      textDocument: { uri: ELSEWHERE },
+      program: { uri: ELSEWHERE, scripts: { [ELSEWHERE]: 1 }, files: {}, diagnostics: {} },
+    });
+    expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(before);
+    workspace.open();
+  }, 60_000);
+
+  it("drops the baseline an entry gave a script once the entry's program no longer holds it", async () => {
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\nend\n", [OTHER]: MISSING.replace("start", "next") });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    workspace.hold();
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 1 }, files: {}, diagnostics: {} } });
+    const after = latest(OTHER)!.diagnostics.map(described);
+    expect(after.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(after.some((d) => /missing_a/.test(d))).toBe(false);
+    workspace.open();
+  }, 60_000);
+
+  it("leaves the project diagnostics in place for a change with no content", async () => {
+    const { workspace, published } = await start({ [MAIN]: MISSING });
+    const count = published(MAIN).length;
+    workspace.hold();
+    await quietly(() => workspace.changeTextDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [] }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(published(MAIN).slice(count).every((p) => shows(p.diagnostics, "missing_a"))).toBe(true);
+    workspace.open();
+    await vi.waitFor(() => expect(published(MAIN).at(-1)?.version).toBe(2), { timeout: 20_000 });
+    expect(shows(published(MAIN).at(-1)!.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("moves the project diagnostics once for a change sent twice with one version", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    workspace.hold();
+    const change = { textDocument: { uri: MAIN, version: 2 }, contentChanges: [{ range: point(1, 8), text: "\n  Added." }] };
+    await quietly(() => workspace.changeTextDocument(change));
+    await quietly(() => workspace.changeTextDocument(change));
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    expect(latest(MAIN)!.diagnostics.map(described).filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+    workspace.open();
+  }, 60_000);
+
+  it("drops the baselines a deleted entry gave the scripts it held", async () => {
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: MISSING.replace("start", "next") });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    workspace.hold();
+    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    await edit(workspace, OTHER, 2, point(1, 2), "Now ");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    workspace.open();
+  }, 60_000);
+});
