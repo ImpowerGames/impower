@@ -6,6 +6,7 @@ export const closeMatchDistance = (name: string): number =>
 export const closeMatch = (
   name: string,
   candidates: Iterable<string>,
+  measured?: () => void,
 ): string | undefined => {
   const bound = closeMatchDistance(name);
   const matches = new Set<string>();
@@ -14,7 +15,7 @@ export const closeMatch = (
       candidate !== name &&
       !candidate.startsWith("$") &&
       Math.abs(candidate.length - name.length) <= bound &&
-      editDistance(name, candidate) <= bound
+      (measured?.(), editDistance(name, candidate) <= bound)
     ) {
       matches.add(candidate);
     }
@@ -30,8 +31,9 @@ export interface CloseMatchData {
 export const closeMatchData = (
   name: string,
   candidates: Iterable<string>,
+  measured?: () => void,
 ): CloseMatchData | undefined => {
-  const match = closeMatch(name, candidates);
+  const match = closeMatch(name, candidates, measured);
   return match === undefined
     ? undefined
     : { closeMatch: { name, match }, expect: name };

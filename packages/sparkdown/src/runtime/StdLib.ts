@@ -1275,6 +1275,15 @@ function formatLuaString(story: any, fmt: string, args: any[]): string {
       story.Error(`string.format: invalid option '%${type}' to 'format'`);
       return out;
     }
+    if (type === "s") {
+      const argType = luauTypeOf(args[argIdx]);
+      if (argType !== "string" && argType !== "number") {
+        story.Error(
+          `invalid argument #${argIdx + 2} to 'format' (string expected, got ${argType})`,
+        );
+        return out;
+      }
+    }
     const arg =
       type === "s"
         ? luauAnyToDisplayString(story, args[argIdx++])
@@ -2668,7 +2677,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const handlerResult = story.CallLuauFunctionProtected(msgh, [err]);
     const handled = handlerResult.ok
       ? oneValue(handlerResult.values[0] ?? new NullValue())
-      : err;
+      : new StringValue("error in error handling");
     return new MultiValue([new BoolValue(false), handled]);
   },
 

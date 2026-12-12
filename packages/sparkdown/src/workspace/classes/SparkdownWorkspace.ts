@@ -1023,15 +1023,13 @@ export abstract class SparkdownWorkspace {
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
       const state = this.getProgramState(documentUri);
-      if (
-        state.compiledDocumentVersion !==
-        this._documentVersions.get(documentUri)
-      ) {
+      const current = this._documentVersions.get(documentUri);
+      if (current != null && state.compiledDocumentVersion !== current) {
         anyDocChanged = true;
       }
     }
     const state = this.getProgramState(uri);
-    if (!force && !anyDocChanged && state.program && this.scriptsCurrent(state.program.scripts)) {
+    if (!force && !anyDocChanged && state.program && this.programCurrent(state.program)) {
       const nextCompiledCallbacks = this._onNextCompiled.get(uri);
       if (nextCompiledCallbacks) {
         this._onNextCompiled.delete(uri);
@@ -1052,7 +1050,7 @@ export abstract class SparkdownWorkspace {
           this._onNextCompiled.set(uri, nextCompiledCallbacks);
         },
       );
-      return program && !this.scriptsCurrent(program.scripts)
+      return program && !this.programCurrent(program)
         ? this.compile(uri, false)
         : program;
     }
@@ -1144,6 +1142,14 @@ export abstract class SparkdownWorkspace {
         this.runChangeCompiles();
       }
     }
+  }
+
+  protected programCurrent(program: SparkProgram): boolean {
+    return (
+      this._programStates.get(program.uri)?.program === program &&
+      this._compiledFilesRevisions.get(program.uri) === this._filesRevision &&
+      this.scriptsCurrent(program.scripts)
+    );
   }
 
   protected scriptsCurrent(scripts: SparkProgram["scripts"] = {}): boolean {
