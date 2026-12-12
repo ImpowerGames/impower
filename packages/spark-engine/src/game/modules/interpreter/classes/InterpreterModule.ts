@@ -91,19 +91,10 @@ type Cell =
 const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
 
 const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
-  const out = [...runs];
-  for (let i = out.length - 1; i >= 0; i -= 1) {
-    const run = out[i]!;
-    if (run.kind === "tag") continue;
-    if (run.kind !== "text" && run.kind !== "value") break;
-    const text = run.text.replace(/[\r\n]+$/, "");
-    if (text) {
-      out[i] = { kind: run.kind, text };
-      break;
-    }
-    out.splice(i, 1);
-  }
-  return out;
+  const last = runs.at(-1);
+  if (last?.kind !== "text" || !last.text.endsWith("\n")) return [...runs];
+  const text = last.text.replace(/\r?\n$/, "");
+  return text ? [...runs.slice(0, -1), { kind: "text", text }] : runs.slice(0, -1);
 };
 
 
@@ -496,6 +487,7 @@ export class InterpreterModule extends Module<
       box &&
         (boxInstructions?.text ||
           pause ||
+          extend ||
           lifted ||
           (box.cue && speaks)),
     );
@@ -622,6 +614,7 @@ export class InterpreterModule extends Module<
         const untrimmed = boxInstructions
           ? this.parse(withoutLineEnd(boxContent), boxTarget, {
               ...boxOptions,
+              keepsLeadingSpace: carries,
               keepsTrailingSpace: true,
               playsDirectives: false,
             })
@@ -1052,7 +1045,7 @@ export class InterpreterModule extends Module<
 
   plainText(content: readonly DisplayRun[]): string {
     const target = "plain";
-    const instructions = this.parse(content, target, { choice: true });
+    const instructions = this.parse(content, target, { choice: true, playsDirectives: false });
     return (instructions.text?.[target] ?? [])
       .map((event) => event.text ?? "")
       .join("");
@@ -1586,9 +1579,11 @@ export class InterpreterModule extends Module<
       return linePhrases;
     };
 
-    const lines = splitRunLines(trimRuns(content ?? [], { end: !options?.keepsTrailingSpace }));
+    const lines = splitRunLines(
+      trimRuns(content ?? [], { start: !options?.keepsLeadingSpace, end: !options?.keepsTrailingSpace }),
+    );
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimRuns(lines[l]!, { end: false });
+      const line = trimRuns(lines[l]!, { start: l > 0 || !options?.keepsLeadingSpace, end: false });
       resetTags();
       if (this.parentheticalText(line) !== undefined) {
         alignModifier = "center";

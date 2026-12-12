@@ -139,10 +139,53 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     ["a glued line holding only a tag", "", "First. ..\n  .. <wait=0>.."],
     ["a glued line holding only an empty value", 'store empty = ""', "First. ..\n  .. {empty}.."],
     ["a value ending in a directive and a space", 'store shown = "[[show illustration picture]] "', "First. {shown}.."],
+    ["a written line break", "", "First.\\ .."],
+    ["a space and a written line break", "", "First. \\ .."],
+    ["a value holding a line break", 'store nl = "\\n"', "First.{nl}.."],
+    ["a value holding two line breaks", 'store nl = "\\n\\n"', "First.{nl}.."],
+    ["a value ending in a line break", 'store line = "First.\\n"', "{line}.."],
+    ["a value ending in a line break, and a line break tag", 'store line = "First.\\n"', "{line}<br>.."],
+    ["a value ending in a line break, and a tag", 'store line = "First.\\n"', "{line}<wait=0>.."],
   ])("a box carried on after %s shows the words the glued line shows", async (_label, prelude, line) => {
     const [glued] = await play(`${prelude}\nscene start\n  ADA: ${line}\n  .. second.\nend\n`, 1);
     const carried = await play(`${prelude}\nscene start\n  ADA: ${line} >\n  .. second.\nend\n`, 2);
     expect(text(carried[1], "dialogue")).toBe(text(glued, "dialogue"));
+  });
+
+  test.each([
+    ["a value holding a space", 'store sp = " "', "First..", "{sp}", ">"],
+    ["a tag and a space", "", "First..", "<wait=0> ", ">"],
+    ["a directive, carried on without a pause", "", "First. ..", "[[show illustration picture]] ", ">>"],
+    ["an empty value, carried on without a pause", 'store empty = ""', "First. ..", "{empty}", ">>"],
+    ["a value holding a space, carried on without a pause", 'store sp = " "', "First..", "{sp}", ">>"],
+    ["a tag and a space, carried on without a pause", "", "First..", "<wait=0> ", ">>"],
+  ])("a box carried on through a beat holding only %s shows the words and speaker the glued line shows", async (_label, prelude, first, middle, mark) => {
+    const [glued] = await play(`${prelude}\nscene start\n  ADA: ${first}\n  .. ${middle}..\n  .. third.\nend\n`, 1);
+    const carried = await play(`${prelude}\nscene start\n  ADA: ${first} >\n  .. ${middle}.. ${mark}\n  .. third.\nend\n`, 3);
+    const last = carried.findLast((beat) => beat?.text);
+    expect(text(last, "dialogue")).toBe(text(glued, "dialogue"));
+    expect(text(last, "action")).toBe("");
+    expect(last?.speaker).toEqual(glued?.speaker);
+  });
+
+  test("a choice whose value holds a directive notices its picture once on the menu and once on its echo", async () => {
+    const harness = createHarness(
+      `${DEFINITIONS}\n\nstore pic = "[[show illustration picture]] "\n\nscene start\n  choose\n    * ADA: {pic}Pick the lock\n  end\n  done\nend\n`,
+    );
+    await harness.ready;
+    expect(harness.errors).toEqual([]);
+    const notice = vi.spyOn((harness.game.module as any).assets, "notice");
+    const pictures = () =>
+      notice.mock.calls.filter(([kind, names]) => kind === "image" && (names as string[]).includes("picture")).length;
+    harness.jumpToFlow("start");
+    expect(harness.nextBeat()?.choices).toHaveLength(1);
+    const atMenu = pictures();
+    expect(atMenu).toBe(1);
+    harness.game.story.ChooseChoiceIndex(0);
+    await new Promise((resolve) => setImmediate(resolve));
+    const echo = harness.nextBeat();
+    expect(echo?.speaker?.name).toBe("ADA");
+    expect(pictures() - atMenu).toBe(1);
   });
 
   test("a box carried on after a directive notices its picture as often as the glued line does", async () => {
