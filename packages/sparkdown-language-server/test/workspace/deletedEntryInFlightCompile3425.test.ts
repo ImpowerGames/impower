@@ -44,12 +44,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("discards a compile of an entry script deleted while the compile ran, and publishes none of its diagnostics", async () => {
+const texts = {
+  [MAIN]: "scene start\n  Hello.\n  -> next\nend\n",
+  [OTHER]: "scene next\n  Hello.\n  [[show missing_a]]\nend\n",
+};
+
+async function start() {
   vi.stubGlobal("self", globalThis);
-  const texts = {
-    [MAIN]: "scene start\n  Hello.\n  -> next\nend\n",
-    [OTHER]: "scene next\n  Hello.\n  [[show missing_a]]\nend\n",
-  };
   const workspace = new HeldWorkspace(silentConnection);
   const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
   vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
@@ -67,7 +68,11 @@ it("discards a compile of an entry script deleted while the compile ran, and pub
     await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
   }
   await vi.waitFor(() => expect(shows(OTHER)).toBe(true), { timeout: 20_000 });
+  return { workspace, latest, shows };
+}
 
+it("discards a compile of an entry script deleted while the compile ran, and publishes none of its diagnostics", async () => {
+  const { workspace, latest, shows } = await start();
   workspace.hold();
   const delivered = new Promise<void>((resolve) => {
     const original = workspace.onCompiledTextDocument.bind(workspace);
@@ -85,4 +90,13 @@ it("discards a compile of an entry script deleted while the compile ran, and pub
   await delivered;
   expect(latest(OTHER)?.diagnostics ?? []).toEqual([]);
   expect((workspace as any)._entryPrograms.has(MAIN)).toBe(false);
+}, 60_000);
+
+it("publishes a deleted entry script's diagnostics again once it is reopened without a creation notice", async () => {
+  const { workspace, shows } = await start();
+  workspace.onDeletedFile(file(MAIN, texts[MAIN]) as never);
+  expect(shows(OTHER)).toBe(false);
+  await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 3, text: texts[MAIN] } }));
+  await vi.waitFor(() => expect(shows(OTHER)).toBe(true), { timeout: 20_000 });
+  expect((workspace as any)._entryPrograms.has(MAIN)).toBe(true);
 }, 60_000);

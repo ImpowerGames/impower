@@ -375,6 +375,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     };
   }) {
     const uri = params.textDocument.uri;
+    this._deletedEntries.delete(uri);
     const previous = this._documents.get(uri);
     const kept: ScriptText | undefined =
       previous !== undefined && previous.getText() === params.textDocument.text.replace(/\r\n|\r/g, "\n")
