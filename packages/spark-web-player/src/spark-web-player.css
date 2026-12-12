@@ -718,6 +718,7 @@ spark-web-player :is(.synth-field, .synth-record) :disabled {
 spark-web-player .synth-records {
   --record-index-width: 1.75rem;
   --record-action-width: 1.75rem;
+  container-type: inline-size;
   max-width: 29rem;
   margin-top: 0.5rem;
   padding-top: 0.25rem;
@@ -826,13 +827,42 @@ spark-web-player .synth-record[data-active] {
   background: var(--tint, ButtonFace);
 }
 
-spark-web-player .synth-record .synth-number {
+spark-web-player .synth-record :is(.synth-number, select) {
   width: 100%;
+}
+
+spark-web-player .synth-record select[data-inherited] {
+  color: var(--muted, GrayText);
 }
 
 spark-web-player .synth-record-note {
   grid-column: 1 / -1;
   padding-inline-start: var(--record-index-width);
+}
+
+spark-web-player .synth-record-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+}
+
+@container (max-width: 26rem) {
+  spark-web-player .synth-records[data-wrap="2"] .synth-record {
+    grid-template-columns: var(--record-index-width) repeat(2, minmax(0, 1fr)) var(--record-actions-width);
+    row-gap: 0.125rem;
+  }
+
+  spark-web-player .synth-records[data-wrap="2"] .synth-record > [data-column="2"] {
+    grid-area: 2 / 2;
+  }
+
+  spark-web-player .synth-records[data-wrap="2"] .synth-record > [data-column="3"] {
+    grid-area: 2 / 3;
+  }
+
+  spark-web-player .synth-records[data-wrap="2"] .synth-record > [data-actions] {
+    grid-area: 1 / 4;
+  }
 }
 
 spark-web-player .synth-icon {
