@@ -1,12 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { FakeVscode } from "./fakeVscode";
 
-const state = vi.hoisted(() => ({ vscode: null as unknown as FakeVscode, watchers: [] as unknown[] }));
+const state = vi.hoisted(() => ({
+  vscode: null as unknown as FakeVscode,
+  watchers: [] as unknown[],
+  debug: { activeDebugSession: undefined as unknown },
+}));
 
 vi.mock("vscode", async () => {
   const { fakeVscode } = await import("./fakeVscode");
   state.vscode = fakeVscode();
-  return { ...state.vscode, ViewColumn: { Two: 2 }, debug: { activeDebugSession: undefined } };
+  return { ...state.vscode, ViewColumn: { Two: 2 }, debug: state.debug };
 });
 vi.mock("../src/utils/getWorkspaceFiles", () => ({
   getWorkspaceFiles: async () => [],
@@ -26,6 +30,10 @@ const load = async () => {
 };
 
 describe("the Game Preview panel", () => {
+  beforeAll(async () => {
+    await import("../src/managers/SparkdownPreviewGamePanelManager");
+  }, 120_000);
+
   it("announces the project's open scripts with the editor's text and version", async () => {
     const { manager, posted, document } = await load();
     manager.notifyOpenedTextDocument(
@@ -468,6 +476,45 @@ describe("the Game Preview panel", () => {
       state.watchers = [];
       configuration.mockRestore();
       state.vscode.workspace.textDocuments = [];
+      state.vscode.window.activeTextEditor = undefined;
+    }
+  });
+
+  it("keeps the stopped preview's synth inspector during a debug session with no game running", async () => {
+    const { manager, posted, document } = await load();
+    const { editor, Position, Selection } = await import("./fakeVscode");
+    const uri = "file:///project/coin.sd";
+    const source = document(uri, "scene start\n  The coin glints.\nend\ndefine coin as synth with\n  shape = \"triangle\"\nend\n", 1);
+    const header = new Position(3, 8);
+    const next = editor(source, [new Selection(header, header)]);
+    state.debug.activeDebugSession = { id: "spark-game" };
+    state.vscode.window.activeTextEditor = next;
+    try {
+      manager._connected = true;
+      manager._panel.visible = true;
+      manager._panel.reveal = vi.fn();
+      manager.notifyDefinitionPreview();
+      expect(posted.findLast((m) => m.method === "preview/configureInspector")?.params).toMatchObject({
+        visible: true, caret: { uri, line: 3, character: 8 },
+      });
+      posted.length = 0;
+      await manager.notifyChangedActiveEditor(next);
+      expect(posted).toContainEqual(expect.objectContaining({
+        method: "textDocument/didSelect",
+        params: expect.objectContaining({ textDocument: { uri }, caret: { line: 3, character: 8 } }),
+      }));
+      posted.length = 0;
+      await manager.showPanel({}, source, { type: "synth", uri, line: 3 });
+      expect(manager._panel.reveal).toHaveBeenCalledWith(2, true);
+      expect(posted.filter((m) => m.method === "preview/editDefinition").map((m) => m.params))
+        .toEqual([{ type: "synth", uri, line: 3, sourceVersion: 1 }]);
+      posted.length = 0;
+      manager._gameRunning = true;
+      await manager.showPanel({}, source, { type: "synth", uri, line: 3 });
+      await manager.notifyChangedActiveEditor(next);
+      expect(posted).toEqual([]);
+    } finally {
+      state.debug.activeDebugSession = undefined;
       state.vscode.window.activeTextEditor = undefined;
     }
   });
