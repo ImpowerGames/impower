@@ -228,7 +228,10 @@ import {
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap, type StyleImageParams } from "./messages/StyleImageMessage";
-import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
+import {
+  collectStylePictures,
+  type StyleImageConditions,
+} from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
 import {
   matchesStyleSubject,
   parseStyleSubject,
@@ -2268,6 +2271,49 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     if (this._root) {
       visit(this._root);
+    }
+    return found;
+  }
+
+  protected _stylePictureSubjects?: { styles: unknown; subjects: { subject: StyleSubject; pictures: string[] }[] };
+
+  protected stylePictureSubjects(): { subject: StyleSubject; pictures: string[] }[] {
+    const styles = this.context?.style as Record<string, unknown> | undefined;
+    const cached = this._stylePictureSubjects;
+    if (cached && cached.styles === styles) {
+      return cached.subjects;
+    }
+    const subjects = Object.entries(collectStylePictures(styles)).map(([key, pictures]) => ({
+      subject: parseStyleSubject(key),
+      pictures,
+    }));
+    this._stylePictureSubjects = { styles, subjects };
+    return subjects;
+  }
+
+  stylePictures(): { target: string; picture: string }[] {
+    const subjects = this.stylePictureSubjects();
+    if (subjects.length === 0) {
+      return [];
+    }
+    const found: { target: string; picture: string }[] = [];
+    const seen = new Set<string>();
+    for (const element of this.styleImageElements()) {
+      const target = this.styleImageTarget(element);
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      const showing = shows ? this.image.shownIn(shows)?.assets.join(" ") : undefined;
+      for (const { subject, pictures } of subjects) {
+        if (!matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE)) {
+          continue;
+        }
+        for (const picture of pictures) {
+          const key = `${target}\n${picture}`;
+          if (picture !== showing && !seen.has(key)) {
+            seen.add(key);
+            found.push({ target, picture });
+          }
+        }
+      }
     }
     return found;
   }
@@ -9175,7 +9221,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
-  protected isSlotElement(el: Element): boolean {
+  isSlotElement(el: Element): boolean {
     const path = this.elementPath(el);
     return path === undefined || this._slotPaths.has(path);
   }

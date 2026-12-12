@@ -41,7 +41,8 @@ export type FieldSources = Record<string, FieldSource>;
 export type FieldOperation =
   | { kind: "set"; path: readonly string[]; value: FieldSetValue; step?: number }
   | { kind: "insert"; path: readonly string[]; index: number; value: FieldSetValue }
-  | { kind: "reset"; path: readonly string[] };
+  | { kind: "reset"; path: readonly string[] }
+  | { kind: "move"; path: readonly string[]; from: number; to: number };
 
 export interface DefinitionTextEdit {
   range: Range;
@@ -546,7 +547,7 @@ function planSet(document: SparkdownDocument, body: Body, op: Extract<FieldOpera
     }
     if (remaining.length === 0) {
       if (isList(op.value) && isContainer(entry.value) && (entry.value.kind === "list" || !entry.value.entries.length)) {
-        const expression = firstExpression(entry.value.entries);
+        const expression = op.value.length ? firstExpression(entry.value.entries) : undefined;
         if (expression) return calculated(document, [...op.path, ...expression.path], expression.entry);
         const current = document.read(entry.valueFrom, entry.valueTo);
         const indent = indentAt(text, entry.from);
@@ -592,6 +593,49 @@ function planInsert(document: SparkdownDocument, body: Body, op: Extract<FieldOp
   return insertItem(document.getText(), { entries: list.entries, open: list.open, close: list.close, list: true }, index, valueText(op.value));
 }
 
+function planMove(document: SparkdownDocument, body: Body, op: Extract<FieldOperation, { kind: "move" }>, noun: string): Change[] | string {
+  const text = document.getText();
+  let entries = body.entries;
+  let found: Entry | undefined;
+  for (let depth = 0; depth < op.path.length; depth++) {
+    found = entries[lastIndexOfKey(entries, op.path[depth]!)];
+    if (!found) return `${describe(op.path)} is not written in this ${noun}.`;
+    if (!isContainer(found.value)) return calculated(document, op.path.slice(0, depth + 1), found);
+    entries = found.value.entries;
+  }
+  const list = found?.value;
+  if (!list || !isContainer(list) || list.kind !== "list") return `${describe(op.path)} is not a list.`;
+  const items = list.entries;
+  const outside = [op.from, op.to].find((index) => !Number.isInteger(index) || index < 0 || index >= items.length);
+  if (outside !== undefined) return `${describe(op.path)} has no record ${outside + 1}.`;
+  if (op.from === op.to) return [];
+  const order = items.map((_, index) => index);
+  order.splice(op.to, 0, ...order.splice(op.from, 1));
+  const low = Math.min(op.from, op.to);
+  const high = Math.max(op.from, op.to);
+  const slots = items.map((item, index) => {
+    const limit = items[index + 1]?.from ?? list.close;
+    const separator = separatorAfter(text, item.to, limit);
+    const from = separator === undefined ? item.to : separator + 1;
+    const to = afterTrailingComments(text, from, limit);
+    const eol = lineEnd(text, to);
+    const endsLine = eol < limit && /^[ \t\r]*$/.test(text.slice(to, eol));
+    return { from, to, endsLine, comment: text.slice(from, to) };
+  });
+  const carryComments = slots.slice(low, high + 1).every((slot) => slot.endsLine);
+  const changes: Change[] = [];
+  for (let index = low; index <= high; index++) {
+    const source = order[index]!;
+    if (source === index) continue;
+    const item = items[index]!;
+    changes.push({ from: item.from, to: item.to, insert: text.slice(items[source]!.from, items[source]!.to) });
+    if (carryComments && slots[source]!.comment !== slots[index]!.comment) {
+      changes.push({ from: slots[index]!.from, to: slots[index]!.to, insert: slots[source]!.comment });
+    }
+  }
+  return changes;
+}
+
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
@@ -601,21 +645,24 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   }
   let entries = body.entries;
   let close: number | undefined = body.close;
-  const chain: { entries: Entry[]; key: string; close?: number }[] = [];
+  let list = false;
+  const chain: { entries: Entry[]; key: string; close?: number; list: boolean }[] = [];
   for (let depth = 0; depth < path.length; depth++) {
     const key = path[depth]!;
     const index = lastIndexOfKey(entries, key);
     if (index < 0) return [];
-    chain.push({ entries, key, close });
+    chain.push({ entries, key, close, list });
     const entry = entries[index]!;
     if (depth === path.length - 1) break;
     if (!isContainer(entry.value)) return calculated(document, path.slice(0, depth + 1), entry);
     entries = entry.value.entries;
     close = entry.value.close;
+    list = entry.value.kind === "list";
   }
   let level = chain.length - 1;
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
+    if (parent.list) break;
     if (parent.close === undefined && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
     if (!isContainer(table)) break;
@@ -626,6 +673,13 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
     level -= 1;
   }
   const { entries: siblings, key, close: scope } = chain[level]!;
+  const parent = chain[level - 1];
+  if (parent?.list && siblings.every((entry) => entry.key === key)) {
+    const record = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
+    if (isContainer(record) && !commentsIn(text, record.open + 1, record.close).length) {
+      return [{ from: record.open, to: record.close + 1, insert: "{}" }];
+    }
+  }
   return siblings.flatMap((entry, index) => (entry.key === key ? removeEntry(text, siblings, index, scope) : []));
 }
 
@@ -634,6 +688,7 @@ function planOne(document: SparkdownDocument, define: SyntaxNode, op: FieldOpera
   const body = readBody(document, define);
   const planned = op.kind === "set" ? planSet(document, body, op)
     : op.kind === "insert" ? planInsert(document, body, op, noun)
+    : op.kind === "move" ? planMove(document, body, op, noun)
     : planReset(document, body, op.path);
   if (typeof planned === "string") return planned;
   const changes = (Array.isArray(planned) ? planned : [planned])

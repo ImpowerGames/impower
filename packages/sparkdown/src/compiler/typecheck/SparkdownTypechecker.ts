@@ -1,4 +1,4 @@
-import type { SyntaxNode, Tree } from "@lezer/common";
+import type { Tree } from "@lezer/common";
 import { registerBuiltinGlobals } from "./BuiltinDefinitions";
 import { cloneTypeFun, TypeCloner } from "./Clone";
 import { errorToString, UnknownSymbolContext } from "./Error";
@@ -17,11 +17,7 @@ import {
   type LuauUnit,
   type LuauUnitCheck,
 } from "./LuauDocumentChecker";
-import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
-import { cutIslands } from "../utils/storyIslands";
-import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { withMessageLines } from "./messageLines";
-import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { Mode } from "./Module";
 import { Scope } from "./Scope";
 import { follow, persist, TypeArena, TypeFun } from "./Type";
@@ -32,13 +28,7 @@ export interface TypecheckDiagnostic {
   code: string;
   message: string;
   unknownGlobal?: string;
-  syntax?: boolean;
-  ofString?: true;
 }
-
-const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
-
-const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|repeat|function|else|elseif)' at [^)]*\), got /;
 
 function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
@@ -106,76 +96,12 @@ export class SparkdownTypechecker {
     const diagnostics: TypecheckDiagnostic[] = [];
     const checks: LuauUnitCheck[] = [];
     this.documentChecks.set(uri, checks);
-    let lineStarts: number[] | undefined;
-    const lineStartsOf = () => {
-      if (!lineStarts) {
-        lineStarts = [0];
-        for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) lineStarts.push(i + 1);
-      }
-      return lineStarts;
-    };
-    const offsetOf = (position: { line: number; character: number }) =>
-      (lineStartsOf()[position.line] ?? text.length) + position.character;
-    const isSparkdownSyntax = (position: { line: number; character: number }) => {
-      const offset = offsetOf(position) - 1;
-      for (let node: SyntaxNode | null = tree.resolveInner(Math.max(offset, 0), 1); node; node = node.parent) {
-        if (SPARKDOWN_SYNTAX.has(node.name)) return true;
-      }
-      return false;
-    };
-    const read = (from: number, to: number) => text.slice(from, to);
-    const topLevelAt = (position: { line: number; character: number }) => {
-      let node = tree.resolveInner(offsetOf(position), 1);
-      while (node.parent?.parent) node = node.parent;
-      return node.from;
-    };
-    const inFunction = (position: { line: number; character: number }) =>
-      luauReadingReportsAllAt(tree.resolveInner(offsetOf(position), -1), read);
-    let cutIslandRanges: readonly { from: number; to: number }[] | undefined;
-    const inCutIsland = (position: { line: number; character: number }) => {
-      const at = offsetOf(position);
-      return (cutIslandRanges ??= cutIslands(tree, text)).some((island) => at >= island.from && at <= island.to);
-    };
-    const inBacktickString = (position: { line: number; character: number }) => {
-      for (let n: SyntaxNode | null = tree.resolveInner(offsetOf(position), 1); n; n = n.parent) {
-        if (isExplicitRuleName(n.name, "LuauInterpolatedString")) return true;
-      }
-      return false;
-    };
-    const inStoryStore = (position: { line: number; character: number }) => {
-      const offset = offsetOf(position);
-      if (storyStoreOf(tree.resolveInner(offset, 1), read)) return true;
-      const atLineEnd = offset >= text.length || text[offset] === "\n" || text[offset] === "\r";
-      return atLineEnd && !!storyStoreOf(tree.resolveInner(offset, -1), read);
-    };
     const reported = new Set<string>();
-    const report = (entry: CachedUnit, unit: LuauUnit, pureLuau: boolean) => {
+    const report = (entry: CachedUnit, unit: LuauUnit) => {
       checks.push(entry.check);
-      const parseErrors = entry.check.sourceModule.parseErrors;
+      const parseErrors = new Set(entry.check.sourceModule.parseErrors);
       for (const error of entry.check.errors) {
-        const parseError = parseErrors.indexOf(error);
-        if (parseError >= 0) {
-          const syntaxError = entry.check.unit.errors[parseError];
-          if (syntaxError?.sparkdown) continue;
-          const message = error.data.kind === "SyntaxError" ? error.data.message : "";
-          const start = documentPosition(unit, error.location.begin);
-          const end = syntaxErrorEnd(start, documentPosition(unit, error.location.end), message, () => lineStartsOf().length);
-          if (isSparkdownSyntax(end)) continue;
-          const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
-          const stoppedAt = syntaxError?.pastChunkEnd;
-          if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
-          if (!inPureLuau) {
-            if (inStoryStore(start)) continue;
-            if (!syntaxError?.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-            const owned = syntaxError?.malformed || syntaxError?.unread || syntaxError?.ofString || inBacktickString(start);
-            if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
-          }
-          const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
-          if (reported.has(key)) continue;
-          reported.add(key);
-          diagnostics.push({ start, end, code: "SyntaxError", message: inDocumentLines(unit, message), syntax: true, ...(syntaxError?.ofString ? { ofString: true as const } : {}) });
-          continue;
-        }
+        if (parseErrors.has(error)) continue;
         const diagnostic: TypecheckDiagnostic = {
           start: documentPosition(unit, error.location.begin),
           end: documentPosition(unit, error.location.end),
@@ -195,7 +121,7 @@ export class SparkdownTypechecker {
     const fileUnit = isLuauFile(uri) ? luauFileUnit(text, tree) : runFileUnit(uri, text, tree);
     if (fileUnit) {
       const entry = this.checkUnit(uri, fileUnit, mode, program.scope, program.key, false);
-      report(entry, fileUnit, true);
+      report(entry, fileUnit);
       for (const warning of lintComments(entry.check.sourceModule.hotcomments)) {
         diagnostics.push({
           start: documentPosition(fileUnit, warning.location.begin),
@@ -209,10 +135,10 @@ export class SparkdownTypechecker {
 
     const units = sparkdownUnits(tree, text);
     const prelude = this.checkUnit(uri, units.prelude, mode, program.scope, program.key, true);
-    report(prelude, units.prelude, false);
+    report(prelude, units.prelude);
     const exports = prelude.exports!;
     for (const flow of units.flows) {
-      report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow, false);
+      report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
     }
     return diagnostics;
   }

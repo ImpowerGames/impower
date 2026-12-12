@@ -496,7 +496,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "display": null,
       "opacity": "1",
       "transition": "none",
@@ -1363,7 +1363,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "display": null,
       "opacity": "1",
       "transition": "none",
@@ -1826,7 +1826,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "display": null,
       "opacity": "1",
       "transition": "none",
@@ -1953,7 +1953,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "opacity": "1",
       "transition": null,
     },
@@ -2046,7 +2046,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "display": null,
       "opacity": "1",
       "transition": "none",
@@ -2174,7 +2174,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "opacity": "1",
       "transition": null,
     },
@@ -2261,7 +2261,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "display": null,
       "opacity": "1",
       "transition": "none",
@@ -2350,7 +2350,7 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
     "ui.style.updateWaiting",
     "continue_indicator",
     {
-      "animation-play-state": "paused",
+      "animation-play-state": "running",
       "opacity": "1",
       "transition": null,
     },
