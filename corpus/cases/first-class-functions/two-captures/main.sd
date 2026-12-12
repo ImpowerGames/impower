@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local a = 3
+local b = 4
+local f = function() return a * b end
+host_record(f())
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 12 then
+  end
+  return 12
+end

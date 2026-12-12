@@ -1,0 +1,14 @@
+scene start
+  -> s.b
+end
+scene s
+  branch b
+    & local y = "outer"
+    while true do
+      local y = "inner"
+      break
+    end
+    y is {y}.
+    fin
+  end
+end

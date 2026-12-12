@@ -1,0 +1,8 @@
+{
+  "area": "ternary-expression",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TernaryExpression.test.ts",
+    "test": "if expression across lines > a line that begins with and or or in the condition, an arm and after the else value"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "variadic-native-empty-last",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicNativeEmptyLast.test.ts",
+    "test": "variadic pure builtin with a no-value last argument > (function() local f = math.max; return f(2, g0()) end)()"
+  }
+}

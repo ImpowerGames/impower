@@ -1,0 +1,20 @@
+
+scene start
+  & run()
+  done
+end
+
+function multi()
+return 100, 200, 300
+end
+
+function run()
+-- select's tail-args see the spread MultiValue: 4 trailing args.
+host_record(select("#", "a", multi()))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 4 then
+  end
+  return 4
+end

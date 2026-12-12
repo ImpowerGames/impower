@@ -35,6 +35,9 @@ describe("the name under the caret", () => {
     expect(kindOfDefinition("file://local/main.sd", "scene the_rumour")).toBe("scene");
     expect(kindOfDefinition("file://local/main.sd", "  branch notebook")).toBe("branch");
     expect(kindOfDefinition("file://local/main.sd", "define imani as character with")).toBe("character");
+    expect(kindOfDefinition("file://local/main.sd", "define character.imani {")).toBe("character");
+    expect(kindOfDefinition("file://local/main.sd", "define character.O as companion {")).toBe("character");
+    expect(kindOfDefinition("file://local/main.sd", "define filtered_image.night {")).toBe("define");
     expect(kindOfDefinition("file://local/main.sd", "define night as filtered_image with")).toBe("define");
     expect(kindOfDefinition("file://local/main.sd", "store score = 0")).toBe("variable");
     expect(kindOfDefinition("file://local/main.sd", "global chapter = 1")).toBe("variable");

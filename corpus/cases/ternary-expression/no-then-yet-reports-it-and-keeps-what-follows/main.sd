@@ -1,0 +1,12 @@
+function f()
+  local y = if true
+  return y
+end
+function g()
+  return 6
+end
+scene start
+  The door is open.
+  Sum {g()}.
+  You walk through it.
+end

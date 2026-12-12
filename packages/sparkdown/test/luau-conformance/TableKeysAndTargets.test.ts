@@ -1,31 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("identity-based table keys", () => {
-  test("self-referential and chained table keys", () => {
+  test("self-referential and chained table keys", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -58,12 +39,12 @@ m[t2] = 2
 host_record(m[t1])
 host_record(m[t2])
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, 1, 2]);
   });
 
-  test("stdlib builtins as keys and equality by tag", () => {
+  test("stdlib builtins as keys and equality by tag", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -80,14 +61,14 @@ local f = print
 host_record(f == print)
 host_record(print == assert)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, false]);
   });
 });
 
 describe("call-rooted assignment targets", () => {
-  test("f(a)[k] = v in single and multi-target assignments", () => {
+  test("f(a)[k] = v in single and multi-target assignments", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -107,14 +88,14 @@ host_record(a[2])
 host_record(b)
 host_record(c)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([4, 7, 10, 4, 5]);
   });
 });
 
 describe("semicolon statement separators", () => {
-  test("one-line local; for; return parses as three statements", () => {
+  test("one-line local; for; return parses as three statements", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -129,7 +110,7 @@ host_record(r1)
 host_record(r2)
 host_record(r3)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 2, 3]);
   });

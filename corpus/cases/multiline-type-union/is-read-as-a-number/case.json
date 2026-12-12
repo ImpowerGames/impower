@@ -1,0 +1,8 @@
+{
+  "area": "multiline-type-union",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultilineTypeUnion.test.ts",
+    "test": "a value on an unindented line after a trailing comma > is read as a number"
+  }
+}

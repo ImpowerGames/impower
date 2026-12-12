@@ -1,0 +1,8 @@
+scene start
+  local x: number
+
+  Hello {f()}.
+end
+function f()
+  return 5
+end

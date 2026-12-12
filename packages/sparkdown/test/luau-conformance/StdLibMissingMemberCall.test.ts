@@ -414,38 +414,38 @@ describe("calling a missing stdlib member with a colon", () => {
     expect(diagnoseWithLints(inScene('& print(table:concat({"a"}))'))).toEqual([]);
   });
 
-  test("the call fails at run time and pcall catches it", () => {
+  test("the call fails at run time and pcall catches it", (context) => {
     const r = runConformanceSource(`local ok = pcall(function() return table:nogetn() end)
-assert(ok == false, "table:nogetn() succeeded")`);
+assert(ok == false, "table:nogetn() succeeded")`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("a local that shadows a library receives itself as self", () => {
+  test("a local that shadows a library receives itself as self", (context) => {
     const r = runConformanceSource(`local table = { tag = 7, nogetn = function(self, n) return self.tag + n end }
-assert(table:nogetn(1) == 8, "got " .. tostring(table:nogetn(1)))`);
+assert(table:nogetn(1) == 8, "got " .. tostring(table:nogetn(1)))`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("the receiver is evaluated once, before the arguments", () => {
+  test("the receiver is evaluated once, before the arguments", (context) => {
     const r = runConformanceSource(`local table = { tag = 1, nogetn = function(self, _) return self.tag end }
 local replace = function()
   table = { tag = 2, nogetn = function(self, _) return 99 end }
   return 0
 end
 local got = table:nogetn(replace())
-assert(got == 1, "got " .. tostring(got))`);
+assert(got == 1, "got " .. tostring(got))`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("a local that shadows a library keeps its builtin methods", () => {
+  test("a local that shadows a library keeps its builtin methods", (context) => {
     const r = runConformanceSource(`local table = { "a", "b", "c" }
 assert(table:len() == 3, "len got " .. tostring(table:len()))
 assert(table:at(1) == "a", "at got " .. tostring(table:at(1)))
 local string = "ab"
-assert(string:padstart(4, "-") == "--ab", "padstart got " .. tostring(string:padstart(4, "-")))`);
+assert(string:padstart(4, "-") == "--ab", "padstart got " .. tostring(string:padstart(4, "-")))`, context, "story");
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
@@ -462,36 +462,36 @@ assert(string:padstart(4, "-") == "--ab", "padstart got " .. tostring(string:pad
 });
 
 describe("at run time", () => {
-  test("the call fails and pcall catches it", () => {
+  test("the call fails and pcall catches it", (context) => {
     const r = runConformanceSource(`local ok = pcall(function() return table.nogetn() end)
 assert(ok == false, "table.nogetn() succeeded")
 local okMath = pcall(function() return math.nosuch(1) end)
 assert(okMath == false, "math.nosuch(1) succeeded")
 local okPi = pcall(function() return math.pi() end)
-assert(okPi == false, "math.pi() succeeded")`);
+assert(okPi == false, "math.pi() succeeded")`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("a local that shadows a library calls its own member named like a constant", () => {
+  test("a local that shadows a library calls its own member named like a constant", (context) => {
     const r = runConformanceSource(`local math = { pi = function() return 1 end }
-assert(math.pi() == 1, "got " .. tostring(math.pi()))`);
+assert(math.pi() == 1, "got " .. tostring(math.pi()))`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("before a local that shadows a library, the name is the library", () => {
+  test("before a local that shadows a library, the name is the library", (context) => {
     const r = runConformanceSource(`assert(table.nogetn == nil, "read the local early")
 assert(table.concat({"a"}) == "a", "table.concat missing")
 local table = { nogetn = function() return 1 end }
-assert(table.nogetn() == 1, "got " .. tostring(table.nogetn()))`);
+assert(table.nogetn() == 1, "got " .. tostring(table.nogetn()))`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("a local that shadows a library still calls its own member", () => {
+  test("a local that shadows a library still calls its own member", (context) => {
     const r = runConformanceSource(`local table = { nogetn = function() return 1 end }
-assert(table.nogetn() == 1, "got " .. tostring(table.nogetn()))`);
+assert(table.nogetn() == 1, "got " .. tostring(table.nogetn()))`, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

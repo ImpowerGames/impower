@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("local declarations can shadow built-in stdlib names", () => {
-  test("local unpack = table.unpack does not error at compile time", () => {
+  test("local unpack = table.unpack does not error at compile time", (context) => {
     const { errors } = compileAndCapture(`scene start
   & run()
   done
@@ -49,7 +30,7 @@ local unpack = table.unpack
 host_record(1)
 end
 external host_record(v)
-`);
+`, context);
     const fatal = errors.filter(
       (e) =>
         !e.includes("Variable not found") &&
@@ -58,7 +39,7 @@ external host_record(v)
     expect(fatal).toEqual([]);
   });
 
-  test("local count can be reassigned from inside a closure body", () => {
+  test("local count can be reassigned from inside a closure body", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -74,12 +55,12 @@ inc()
 inc()
 host_record(count)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3]);
   });
 
-  test("function parameter can shadow a stdlib name", () => {
+  test("function parameter can shadow a stdlib name", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -93,7 +74,7 @@ function f(print)
 end
 f(42)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([42]);
   });

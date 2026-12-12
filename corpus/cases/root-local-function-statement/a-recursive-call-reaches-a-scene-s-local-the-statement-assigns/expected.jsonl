@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Got replacement.\n","styledText":"Got replacement.\n","tags":[],"display":[{"target":"action","text":"Got replacement."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:11:1","previous":"main.sd:10:1","restsAfter":"main.sd:10:1","callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:5:7","value":false},{"site":"main.sd:5:7","value":false},{"site":"main.sd:5:7","value":true}],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:11:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:11:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

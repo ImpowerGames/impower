@@ -1,0 +1,5 @@
+store w = "overworld"
+scene start
+  load {w} underworld
+  done
+end

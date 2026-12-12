@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -41,7 +22,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("anonymous function literals", () => {
-  test("local f = function(x) return x * 2 end", () => {
+  test("local f = function(x) return x * 2 end", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -52,12 +33,12 @@ function run()
 local f = function(x) return x * 2 end
 host_record(f(5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10]);
   });
 
-  test("pass anonymous fn as call arg", () => {
+  test("pass anonymous fn as call arg", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -71,12 +52,12 @@ end
 function run()
 host_record(call_with_5(function(x) return x * 3 end))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("anonymous fn returning multi-value composes with multi-target", () => {
+  test("anonymous fn returning multi-value composes with multi-target", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -90,12 +71,12 @@ host_record(a)
 host_record(b)
 host_record(c)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 2, 3]);
   });
 
-  test("named knot called via stored value (existing -> divert literal)", () => {
+  test("named knot called via stored value (existing -> divert literal)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -110,12 +91,12 @@ function run()
 local f = -> double
 host_record(f(5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10]);
   });
 
-  test("anonymous fn with two parameters", () => {
+  test("anonymous fn with two parameters", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -126,12 +107,12 @@ function run()
 local add = function(a, b) return a + b end
 host_record(add(7, 8))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("multiple anonymous fns in same scope get unique names", () => {
+  test("multiple anonymous fns in same scope get unique names", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -144,14 +125,14 @@ local tripler = function(x) return x * 3 end
 host_record(doubler(5))
 host_record(tripler(5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10, 15]);
   });
 });
 
 describe("bare knot names as values", () => {
-  test("local f = double — bare function-knot reference works as value", () => {
+  test("local f = double — bare function-knot reference works as value", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -166,12 +147,12 @@ function run()
 local f = double
 host_record(f(5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10]);
   });
 
-  test("pass bare knot name as a function argument", () => {
+  test("pass bare knot name as a function argument", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -189,12 +170,12 @@ end
 function run()
 host_record(call_it(double, 5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10]);
   });
 
-  test("multiple bare knot references in scope", () => {
+  test("multiple bare knot references in scope", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -221,14 +202,14 @@ function run()
 host_record(pick(1, 5))
 host_record(pick(0, 5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([10, 15]);
   });
 });
 
 describe("closures (capture-by-value)", () => {
-  test("simple capture: function() return n + 1 end", () => {
+  test("simple capture: function() return n + 1 end", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -240,12 +221,12 @@ local n = 10
 local f = function() return n + 1 end
 host_record(f())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([11]);
   });
 
-  test("closure with user arg AND captured upval", () => {
+  test("closure with user arg AND captured upval", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -257,12 +238,12 @@ local n = 10
 local f = function(x) return n + x end
 host_record(f(5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([15]);
   });
 
-  test("two captures", () => {
+  test("two captures", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -275,12 +256,12 @@ local b = 4
 local f = function() return a * b end
 host_record(f())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([12]);
   });
 
-  test("live capture: closure sees outer mutations", () => {
+  test("live capture: closure sees outer mutations", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -293,12 +274,12 @@ local f = function() return n end
 n = 100
 host_record(f())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([100]);
   });
 
-  test("only locally-bound names ARE bound (params + locals don't capture)", () => {
+  test("only locally-bound names ARE bound (params + locals don't capture)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -312,14 +293,14 @@ return y * 2
 end
 host_record(f(5))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([12]);
   });
 });
 
 describe("true lexical closures (open/close upvalues)", () => {
-  test("closure mutation propagates to outer scope", () => {
+  test("closure mutation propagates to outer scope", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -336,12 +317,12 @@ incr()
 incr()
 host_record(n)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3]);
   });
 
-  test("two closures sharing the same upval see each other's writes", () => {
+  test("two closures sharing the same upval see each other's writes", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -360,12 +341,12 @@ incr()
 incr()
 host_record(read())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([2]);
   });
 
-  test("closure outlives its lexical parent (close-on-pop)", () => {
+  test("closure outlives its lexical parent (close-on-pop)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & driver()
@@ -387,12 +368,12 @@ return total
 end
 return f
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([3]);
   });
 
-  test("two closures share state via closed upval (table-routed)", () => {
+  test("two closures share state via closed upval (table-routed)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & driver()
@@ -418,14 +399,14 @@ return n
 end
 return { bump = bump, peek = peek }
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([2]);
   });
 });
 
 describe("nested named function definitions", () => {
-  test("function defined inside another function is callable from its body", () => {
+  test("function defined inside another function is callable from its body", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -438,12 +419,12 @@ return 42
 end
 host_record(helper())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([42]);
   });
 
-  test("nested function takes args and returns a computed value", () => {
+  test("nested function takes args and returns a computed value", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -456,12 +437,12 @@ return n * 2
 end
 host_record(double(7))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([14]);
   });
 
-  test("nested function with the same name in two different functions does not collide", () => {
+  test("nested function with the same name in two different functions does not collide", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & a()
@@ -482,12 +463,12 @@ return 2
 end
 host_record(helper())
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 2]);
   });
 
-  test("three-level nesting: function inside function inside function", () => {
+  test("three-level nesting: function inside function inside function", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & outer()
@@ -503,7 +484,7 @@ host_record(inner())
 end
 middle()
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([99]);
   });

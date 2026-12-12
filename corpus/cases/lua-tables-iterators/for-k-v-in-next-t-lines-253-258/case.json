@@ -1,0 +1,8 @@
+{
+  "area": "lua-tables-iterators",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTablesIterators.test.ts",
+    "test": "iterator protocol > for k,v in next, t (lines 253-258)"
+  }
+}

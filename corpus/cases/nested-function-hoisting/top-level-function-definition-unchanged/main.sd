@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function inner(n) return n * 3 end
+assert(inner(4) == 12, "got " .. tostring(inner(4)))
+
+end

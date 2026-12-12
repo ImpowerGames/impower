@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("pcall — success path", () => {
-  test("returns (true, ...returns) when the call succeeds", () => {
+  test("returns (true, ...returns) when the call succeeds", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -50,12 +31,12 @@ local ok, result = pcall(function() return 42 end)
 host_record(ok)
 host_record(result)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, 42]);
   });
 
-  test("passes args through to the callee", () => {
+  test("passes args through to the callee", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -67,12 +48,12 @@ local ok, sum = pcall(function(a, b) return a + b end, 10, 32)
 host_record(ok)
 host_record(sum)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, 42]);
   });
 
-  test("accepts bare-named function targets", () => {
+  test("accepts bare-named function targets", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -88,14 +69,14 @@ local ok, v = pcall(double, 21)
 host_record(ok)
 host_record(v)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, 42]);
   });
 });
 
 describe("pcall — failure path", () => {
-  test("traps a story.Error and returns (false, msg)", () => {
+  test("traps a story.Error and returns (false, msg)", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -110,12 +91,12 @@ end)
 host_record(ok)
 host_record(string.contains(err, "expected failure"))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([false, true]);
   });
 
-  test("does not surface trapped errors to the host", () => {
+  test("does not surface trapped errors to the host", (context) => {
     const { errors } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -125,11 +106,11 @@ end
 function run()
 pcall(function() assert(false, "should be swallowed") end)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
   });
 
-  test("execution continues after a trapped error", () => {
+  test("execution continues after a trapped error", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -140,14 +121,14 @@ function run()
 pcall(function() assert(false, "boom") end)
 host_record("after pcall")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["after pcall"]);
   });
 });
 
 describe("xpcall — message handler", () => {
-  test("calls msgh with the error and returns (false, msgh(err))", () => {
+  test("calls msgh with the error and returns (false, msgh(err))", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -163,12 +144,12 @@ host_record(ok)
 host_record(string.contains(msg, "wrapped:"))
 host_record(string.contains(msg, "raw error"))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([false, true, true]);
   });
 
-  test("success path bypasses the handler", () => {
+  test("success path bypasses the handler", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 scene start
   & run()
@@ -183,7 +164,7 @@ function(e) return "should-not-see-this" end
 host_record(ok)
 host_record(result)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, "ok"]);
   });

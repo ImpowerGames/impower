@@ -1,0 +1,7 @@
+scene start
+  choose
+    * Note: the door is open
+  end
+  Done.
+  done
+end

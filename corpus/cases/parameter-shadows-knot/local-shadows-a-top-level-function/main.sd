@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function helper() return 1 end
+function f() local helper = 99 return helper end
+assert(f() == 99, "got " .. tostring(f()))
+
+end

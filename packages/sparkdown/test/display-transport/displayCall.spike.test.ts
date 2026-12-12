@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
 import { ObjectValue } from "../../src/runtime/Value";
 
 function compile(source: string) {
@@ -29,7 +30,14 @@ function compile(source: string) {
   return { story, errors };
 }
 
-function field(obj: ObjectValue, key: string): unknown {
+function recorded(context: RecordingContext, source: string) {
+  const { story } = makeRuntimeStoryFromSource(source, context);
+  const errors: string[] = [];
+  story.onError = (m: string) => errors.push(m);
+  return { story, errors };
+}
+
+function field(obj: { readonly value?: { get(key: string): unknown } | null }, key: string): unknown {
   return (obj.value?.get(key) as { value?: unknown } | undefined)?.value;
 }
 
@@ -53,8 +61,8 @@ end
     expect(field(table, "body")).toBe("Hi.");
   });
 
-  test("{interp} holes are evaluated to LIVE values at call time", () => {
-    const { story, errors } = compile(`store score = 5
+  test("{interp} holes are evaluated to LIVE values at call time", (context) => {
+    const { story, errors } = recorded(context, `store score = 5
 scene start
   & display({ kind = "text", value = score })
   done
@@ -68,8 +76,8 @@ end
     expect(field(instructions[0]!, "value")).toBe(5);
   });
 
-  test("the beat closes (Continue completes) at the display call", () => {
-    const { story, errors } = compile(`scene start
+  test("the beat closes (Continue completes) at the display call", (context) => {
+    const { story, errors } = recorded(context, `scene start
   & display({ body = "first" })
   & display({ body = "second" })
   done

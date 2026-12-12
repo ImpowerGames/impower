@@ -8,17 +8,20 @@ sparkdown [0..72]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   └─ LuauDefine_begin_c7 [7..18]
- │   │       └─ LuauDefineNameAndInheritance [7..18]
- │   │           ├─ LuauDefineNameAndInheritance_begin [7..13]
- │   │           │   └─ LuauDefineNameAndInheritance_begin_c1 [7..13]
- │   │           │       └─ LuauDefineName [7..13]: "Person"
- │   │           └─ LuauDefineNameAndInheritance_end [13..18]
- │   │               ├─ LuauDefineNameAndInheritance_end_c1 [13..14]
- │   │               │   └─ LuauDefineNameAndInheritance_end_c1 [13..14]
- │   │               │       └─ OptionalWhitespace [13..14]: " "
- │   │               └─ LuauDefineNameAndInheritance_end_c2 [14..18]
- │   │                   └─ LuauWithKeyword [14..18]: "with"
+ │   │   ├─ LuauDefine_begin_c7 [7..18]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..18]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..13]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..13]
+ │   │   │       │       └─ LuauDefineName [7..13]: "Person"
+ │   │   │       └─ LuauDefineNameAndInheritance_end [13..18]
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 [13..14]
+ │   │   │           │   └─ LuauDefineNameAndInheritance_end_c1 [13..14]
+ │   │   │           │       └─ OptionalWhitespace [13..14]: " "
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 [14..18]
+ │   │   │               └─ LuauWithKeyword [14..18]: "with"
+ │   │   ├─ LuauDefine_begin_c10 18
+ │   │   ├─ LuauDefine_begin_c11 18
+ │   │   └─ LuauDefine_begin_c13 18
  │   ├─ LuauDefine_content [18..68]
  │   │   ├─ Newline [18..19]: "\n"
  │   │   ├─ LuauPropertyDefinition [19..29]

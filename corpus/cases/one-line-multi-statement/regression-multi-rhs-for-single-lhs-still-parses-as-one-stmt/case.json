@@ -1,0 +1,8 @@
+{
+  "area": "one-line-multi-statement",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/OneLineMultiStatement.test.ts",
+    "test": "one-line multi-statement function bodies > regression: multi-RHS for single LHS still parses as one stmt"
+  }
+}

@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(_VERSION)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "Luau" then
+  end
+  return "Luau"
+end

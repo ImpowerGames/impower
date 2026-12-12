@@ -1,0 +1,10 @@
+function run()
+  function foo(...) return 2 end
+  local before = foo()
+  local a
+  a, foo = 1, function() return 100 end
+  return before + foo()
+end
+scene start
+  Got {run()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "method-call-chain",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MethodCallChain.test.ts",
+    "test": "method-call chain followed by property access > a:m()[i] indexer-after-method — no desync of trailing code"
+  }
+}

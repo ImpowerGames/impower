@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("nested-function siblings capture each other as upvalues", () => {
-  test("function checkmessage() calls function doit() declared earlier in the same scope", () => {
+  test("function checkmessage() calls function doit() declared earlier in the same scope", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -55,12 +36,12 @@ function checkmessage(prog)
 end
 host_record(checkmessage(41))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([42]);
   });
 
-  test("external declarations are NOT wrongly captured as upvals", () => {
+  test("external declarations are NOT wrongly captured as upvals", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -74,12 +55,12 @@ function inner()
 end
 inner()
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([99]);
   });
 
-  test("stdlib calls inside nested function bodies stay routed to stdlib", () => {
+  test("stdlib calls inside nested function bodies stay routed to stdlib", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -93,7 +74,7 @@ function inner(s)
 end
 host_record(inner(42))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["42"]);
   });

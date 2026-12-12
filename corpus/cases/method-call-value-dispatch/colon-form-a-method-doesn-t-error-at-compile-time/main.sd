@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = { mul = function(self, n) return n end }
+local r = a:mul(42)
+
+end

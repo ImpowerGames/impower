@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
+import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { applyUpstreamPatches } from "../luau-conformance/upstreamPatches";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

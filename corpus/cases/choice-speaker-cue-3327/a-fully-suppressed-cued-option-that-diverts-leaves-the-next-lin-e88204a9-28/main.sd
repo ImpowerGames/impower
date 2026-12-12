@@ -1,0 +1,10 @@
+scene start
+  choose
+    * [Say nothing] [[show bg]] -> next
+  end
+end
+
+scene next
+  The door stays locked.
+  done
+end

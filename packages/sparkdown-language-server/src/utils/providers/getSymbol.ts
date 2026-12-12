@@ -3,6 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { defineTypeNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -25,13 +26,23 @@ const findCharacterNameValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition) {
+  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
     return undefined;
   }
-  const propertyNameNode = getDescendent("LuauVariableName", propertyDefinition);
+  const keyNode = propertyKeyNode(propertyDefinition.node);
+  if (keyNode && keyNode.name !== "LuauVariableName") {
+    return undefined;
+  }
+  const assignmentBegin = keyNode
+    ? null
+    : getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], propertyDefinition.node);
+  const propertyNameNode = keyNode ?? (assignmentBegin ? getDescendent("LuauVariableName", assignmentBegin) : null);
   const propertyName = propertyNameNode
     ? document.read(propertyNameNode.from, propertyNameNode.to).trim()
     : "";
+  if (keyNode && propertyName !== "aliases") {
+    return undefined;
+  }
   if (
     propertyName !== "aliases" &&
     (propertyName !== "name" ||
@@ -43,7 +54,7 @@ const findCharacterNameValue = (
   if (!defineNode) {
     return undefined;
   }
-  const parentNode = getDescendent("LuauDefineParentName", defineNode);
+  const parentNode = defineTypeNode(defineNode.node);
   if (
     !parentNode ||
     document.read(parentNode.from, parentNode.to).trim() !== "character"
@@ -87,6 +98,7 @@ export const getSymbol = (
         n.name === "DivertPartName" ||
         n.name === "LuauDefineName" ||
         n.name === "LuauDefineParentName" ||
+        n.name === "LuauDefineKindName" ||
         n.name === "StylingDeclarationScalarPropertyName" ||
         n.name === "DeclarationScalarPropertyKey" ||
         n.name === "BuiltinComponentName" ||

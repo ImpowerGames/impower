@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { scanned } from "../../src/display/displayStyle";
-import { wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
+import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { loadOfficialLuauVm, type LuauVm } from "../luau-conformance/officialLuauVm";
 import { listCases, readCase, readExemptions } from "./caseFiles";
 import { MAIN_FILE, type CorpusCase, type Layer, type Step, type StepRecord } from "./caseFormat";

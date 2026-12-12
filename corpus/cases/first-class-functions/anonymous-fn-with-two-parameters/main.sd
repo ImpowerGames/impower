@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local add = function(a, b) return a + b end
+host_record(add(7, 8))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 15 then
+  end
+  return 15
+end

@@ -1,0 +1,9 @@
+scene start
+  Value {f(true)} {f(false)}.
+end
+function f(c)
+  local y = if c
+    then -1
+    else if not c then 2 else 3
+  return y
+end

@@ -1,0 +1,25 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function empty_iter()
+return function()
+local done = true
+end
+end
+
+function run()
+for n in empty_iter() do
+host_record(n)
+end
+host_record(99)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 99 then
+  end
+  return 99
+end

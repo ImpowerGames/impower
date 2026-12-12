@@ -1,0 +1,4 @@
+scene start
+  local a = 1 --[[c]] local function g() return a end
+  Got {tostring(g())}.
+end

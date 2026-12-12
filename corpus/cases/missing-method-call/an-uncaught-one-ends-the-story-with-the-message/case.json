@@ -1,0 +1,8 @@
+{
+  "area": "missing-method-call",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MissingMethodCall.test.ts",
+    "test": "a colon call of a missing method > an uncaught one ends the story with the message"
+  }
+}

@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, b = math.sqrt(4), math.sqrt(9)
+  return a + b
+end

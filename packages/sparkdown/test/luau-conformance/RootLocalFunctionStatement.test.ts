@@ -1,14 +1,17 @@
 import { describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
+import type { RecordingContext } from "../corpus/recordedStory";
 import {
   MAIN_URI,
   compileScript,
   errorsOf,
   programCompiler,
   programSession,
+  recordedScript,
   storyBeats,
 } from "../program/programHarness";
+import type { PlayedStory } from "../program/storyRun";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -21,10 +24,12 @@ const quiet = <T>(run: () => T): T => {
   }
 };
 
-const shown = (root: ProgramRoot) => {
-  const { beats, errors } = storyBeats(new ProgramStory(root));
+const played = (story: PlayedStory) => {
+  const { beats, errors } = storyBeats(story);
   return { texts: beats.map((b) => b.text.trim()), errors };
 };
+
+const shown = (root: ProgramRoot) => played(new ProgramStory(root));
 
 const run = (lines: string[]) =>
   quiet(() => {
@@ -33,14 +38,22 @@ const run = (lines: string[]) =>
     return shown(program.chunks!);
   });
 
+const play = (lines: string[], context: RecordingContext) =>
+  quiet(() => {
+    const source = [...lines, ""].join("\n");
+    const { program } = compileScript(source);
+    expect(errorsOf(program)).toEqual([]);
+    return played(recordedScript(source, context));
+  });
+
 const got = (...texts: string[]) => ({ texts, errors: [] });
 
 const inScene = (lines: string[]) => ["scene start", ...lines.map((line) => `  ${line}`), "end"];
 
 describe("a function statement in a scene's local function naming the scene's local", () => {
-  test("assigns the local", () => {
+  test("assigns the local", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change()",
@@ -49,13 +62,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("assigns a local holding a value", () => {
+  test("assigns a local holding a value", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local g = 1",
           "local function change()",
@@ -64,13 +78,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("assigns the local from a block inside the function", () => {
+  test("assigns the local from a block inside the function", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change()",
@@ -81,13 +96,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("assigns the local from an if inside the function", () => {
+  test("assigns the local from an if inside the function", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change(x)",
@@ -100,13 +116,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change(true)",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Before 1.", "Got 3."));
   });
 
-  test("assigns the local from a local function inside the function", () => {
+  test("assigns the local from a local function inside the function", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change()",
@@ -118,13 +135,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("a variadic definition assigns the local", () => {
+  test("a variadic definition assigns the local", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change()",
@@ -133,13 +151,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {g()} {g(1, 2)}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3 5."));
   });
 
-  test("the defining function, other functions and closures see the new value", () => {
+  test("the defining function, other functions and closures see the new value", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local f = function() return g() end",
@@ -152,13 +171,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "end",
           "Got {change()} {get()} {f()} {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3 3 3 3."));
   });
 
-  test("a definition that calls itself reads the local", () => {
+  test("a definition that calls itself reads the local", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change()",
@@ -167,13 +187,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {g(3)}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("assigns the declaration in scope of a name declared twice", () => {
+  test("assigns the declaration in scope of a name declared twice", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local g = 1",
           "local function first() return g end",
@@ -184,13 +205,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& change()",
           "Got {first()} {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 1 3."));
   });
 
-  test("a method of a define written in a local function assigns the local", () => {
+  test("a method of a define written in a local function assigns the local", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local g = 1",
           "local function install()",
@@ -204,13 +226,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& thing.m()",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("a closure assigns the local", () => {
+  test("a closure assigns the local", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local g = 1",
           "local h = function()",
@@ -219,13 +242,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "& h()",
           "Got {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3."));
   });
 
-  test("a parameter of the function of that name is assigned instead", () => {
+  test("a parameter of the function of that name is assigned instead", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change(g)",
@@ -234,13 +258,14 @@ describe("a function statement in a scene's local function naming the scene's lo
           "end",
           "Got {change(nil)} {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3 1."));
   });
 
-  test("a local of the function of that name is assigned instead", () => {
+  test("a local of the function of that name is assigned instead", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local function g() return 1 end",
           "local function change()",
@@ -250,57 +275,63 @@ describe("a function statement in a scene's local function naming the scene's lo
           "end",
           "Got {change()} {g()}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got 3 1."));
   });
 });
 
 describe("a function statement in a top-level function naming a global", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a top-level function", "function g() return 1 end"],
     ["a store", "store g = 1"],
     ["an & store", "& store g = 1"],
-  ])("assigns %s", (_, decl) => {
+  ])("assigns %s", ([_, decl], context) => {
     expect(
-      run([decl, "function change()", "  function g() return 3 end", "end", ...inScene(["& change()", "Got {g()}."])]),
+      play([decl, "function change()", "  function g() return 3 end", "end", ...inScene(["& change()", "Got {g()}."])], context),
     ).toEqual(got("Got 3."));
   });
 
-  test("assigns a store declared in another script", () => {
-    const { program } = quiet(() =>
-      programCompiler({
-        [MAIN_URI]: ["function change()", "  function g() return 3 end", "end", ...inScene(["& change()", "Got {g()}."]), ""].join("\n"),
-        "inmemory:///other.sd": ["store g = 1", ""].join("\n"),
-      }).compile(),
-    );
+  test("assigns a store declared in another script", (context) => {
+    const files = {
+      [MAIN_URI]: ["function change()", "  function g() return 3 end", "end", ...inScene(["& change()", "Got {g()}."]), ""].join("\n"),
+      "inmemory:///other.sd": ["store g = 1", ""].join("\n"),
+    };
+    const { program } = quiet(() => programCompiler(files).compile());
     expect(errorsOf(program)).toEqual([]);
-    expect(quiet(() => shown(program.chunks!))).toEqual(got("Got 3."));
+    expect(quiet(() => played(recordedScript(files, context)))).toEqual(got("Got 3."));
   });
 
-  test("a name the story declares nowhere becomes a global once the function runs", () => {
+  test("a name the story declares nowhere becomes a global once the function runs", (context) => {
     expect(
-      run([
-        "function change()",
-        "  function g() return 3 end",
-        "  return g()",
-        "end",
-        ...inScene(["Before {tostring(g)}.", "Got {change()} {g()}."]),
-      ]),
+      play(
+        [
+          "function change()",
+          "  function g() return 3 end",
+          "  return g()",
+          "end",
+          ...inScene(["Before {tostring(g)}.", "Got {change()} {g()}."]),
+        ],
+        context,
+      ),
     ).toEqual(got("Before nil.", "Got 3 3."));
   });
 
-  test("a name declared nowhere, defined in a nested function, is the same global", () => {
+  test("a name declared nowhere, defined in a nested function, is the same global", (context) => {
     expect(
-      run([
-        "function change()",
-        "  local function inner()",
-        "    function g() return 3 end",
-        "  end",
-        "  inner()",
-        "end",
-        "function call() return g() end",
-        ...inScene(["& change()", "Got {call()}."]),
-      ]),
+      play(
+        [
+          "function change()",
+          "  local function inner()",
+          "    function g() return 3 end",
+          "  end",
+          "  inner()",
+          "end",
+          "function call() return g() end",
+          ...inScene(["& change()", "Got {call()}."]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got 3."));
   });
 
@@ -313,49 +344,55 @@ describe("a function statement in a top-level function naming a global", () => {
 });
 
 describe("a call after a function statement named after a builtin", () => {
-  const forms = [
+  const forms: [string, string][] = [
     ["the function statement", "  function type(x) return 'replacement' end"],
     ["the assignment", "  type = function(x) return 'replacement' end"],
   ];
 
-  test.each(forms)("reaches the new function in the same function after %s", (_, def) => {
-    expect(run(["function change()", def, "  return type(1)", "end", ...inScene(["Got {change()}."])])).toEqual(
+  test.for<[string, string]>(forms)("reaches the new function in the same function after %s", ([_, def], context) => {
+    expect(play(["function change()", def, "  return type(1)", "end", ...inScene(["Got {change()}."])], context)).toEqual(
       got("Got replacement."),
     );
   });
 
-  test.each(forms)("reaches it after a block inside the function after %s", (_, def) => {
+  test.for<[string, string]>(forms)("reaches it after a block inside the function after %s", ([_, def], context) => {
     expect(
-      run(["function change()", "  do", `  ${def}`, "  end", "  return type(1)", "end", ...inScene(["Got {change()}."])]),
+      play(["function change()", "  do", `  ${def}`, "  end", "  return type(1)", "end", ...inScene(["Got {change()}."])], context),
     ).toEqual(got("Got replacement."));
   });
 
-  test.each(forms)("reaches it in a local function inside the function after %s", (_, def) => {
+  test.for<[string, string]>(forms)("reaches it in a local function inside the function after %s", ([_, def], context) => {
     expect(
-      run([
-        "function change()",
-        "  local function inner()",
-        `  ${def}`,
-        "    return type(1)",
-        "  end",
-        "  return inner()",
-        "end",
-        ...inScene(["Got {change()}."]),
-      ]),
+      play(
+        [
+          "function change()",
+          "  local function inner()",
+          `  ${def}`,
+          "    return type(1)",
+          "  end",
+          "  return inner()",
+          "end",
+          ...inScene(["Got {change()}."]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got replacement."));
   });
 
-  test.each(forms)("reaches it in a define's method after %s", (_, def) => {
+  test.for<[string, string]>(forms)("reaches it in a define's method after %s", ([_, def], context) => {
     expect(
-      run([
-        "define thing with",
-        "  function m()",
-        `  ${def}`,
-        "    return type(1)",
-        "  end",
-        "end",
-        ...inScene(["Got {thing.m()}."]),
-      ]),
+      play(
+        [
+          "define thing with",
+          "  function m()",
+          `  ${def}`,
+          "    return type(1)",
+          "  end",
+          "end",
+          ...inScene(["Got {thing.m()}."]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got replacement."));
   });
 
@@ -366,13 +403,13 @@ describe("a call after a function statement named after a builtin", () => {
     "  end",
   ];
 
-  test("a recursive call in the definition's own body reaches the new function", () => {
+  test("a recursive call in the definition's own body reaches the new function", (context) => {
     expect(
-      run(["function change()", ...recursive, "  return type(1)", "end", ...inScene(["Got {change()}."])]),
+      play(["function change()", ...recursive, "  return type(1)", "end", ...inScene(["Got {change()}."])], context),
     ).toEqual(got("Got replacement."));
   });
 
-  test("a recursive call reaches it from a block, a local function and a define's method", () => {
+  test("a recursive call reaches it from a block, a local function and a define's method", (context) => {
     const inBlock = ["function a()", "  do", ...recursive.map((l) => `  ${l}`), "  end", "  return type(1)", "end"];
     const inInner = [
       "function b()",
@@ -391,14 +428,14 @@ describe("a call after a function statement named after a builtin", () => {
       "  end",
       "end",
     ];
-    expect(run([...inBlock, ...inScene(["A {a()}."])])).toEqual(got("A replacement."));
-    expect(run([...inInner, ...inScene(["B {b()}."])])).toEqual(got("B replacement."));
-    expect(run([...inMethod, ...inScene(["M {thing.m()}."])])).toEqual(got("M replacement."));
+    expect(play([...inBlock, ...inScene(["A {a()}."])], context)).toEqual(got("A replacement."));
+    expect(play([...inInner, ...inScene(["B {b()}."])], context)).toEqual(got("B replacement."));
+    expect(play([...inMethod, ...inScene(["M {thing.m()}."])], context)).toEqual(got("M replacement."));
   });
 
-  test("a recursive call reaches a scene's local the statement assigns", () => {
+  test("a recursive call reaches a scene's local the statement assigns", (context) => {
     expect(
-      run(
+      play(
         inScene([
           "local count = 0",
           "local function change()",
@@ -410,20 +447,24 @@ describe("a call after a function statement named after a builtin", () => {
           "& change()",
           "Got {count(2)}.",
         ]),
+        context,
       ),
     ).toEqual(got("Got replacement."));
   });
 
-  test("a local of the name keeps the builtin for the global", () => {
+  test("a local of the name keeps the builtin for the global", (context) => {
     expect(
-      run([
-        "function change()",
-        "  local type = nil",
-        "  function type(x) return 'replacement' end",
-        "  return type(1)",
-        "end",
-        ...inScene(["Got {change()} {type(1)}."]),
-      ]),
+      play(
+        [
+          "function change()",
+          "  local type = nil",
+          "  function type(x) return 'replacement' end",
+          "  return type(1)",
+          "end",
+          ...inScene(["Got {change()} {type(1)}."]),
+        ],
+        context,
+      ),
     ).toEqual(got("Got replacement number."));
   });
 });

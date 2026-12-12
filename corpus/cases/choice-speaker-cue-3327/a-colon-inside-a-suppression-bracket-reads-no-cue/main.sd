@@ -1,0 +1,7 @@
+scene start
+  choose
+    * Ask about [Chapter 1: The Key] the key
+  end
+  Done.
+  done
+end

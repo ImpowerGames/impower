@@ -1,0 +1,8 @@
+{
+  "area": "timely-upvalue-closing",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TimelyUpvalueClosing.test.ts",
+    "test": "timely upvalue closing across loop iterations > generic for: each closure keeps its iteration's control var"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "self-capture-in-nested-fn",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/SelfCaptureInNestedFn.test.ts",
+    "test": "self capture in nested anonymous functions > regression: direct self.field read in colon body still works"
+  }
+}

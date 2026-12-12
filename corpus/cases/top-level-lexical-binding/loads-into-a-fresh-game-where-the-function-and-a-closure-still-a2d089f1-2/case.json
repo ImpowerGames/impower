@@ -1,0 +1,8 @@
+{
+  "area": "top-level-lexical-binding",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelLexicalBinding.test.ts",
+    "test": "a save taken after a local function wrote a local redeclared after it > loads into a fresh game, where the function and a closure still share the local"
+  }
+}

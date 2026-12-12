@@ -1,0 +1,8 @@
+{
+  "area": "mixed-type-operators",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MixedTypeOperators.test.ts",
+    "test": "mixed-type binary operators > equality of one type still compares values"
+  }
+}

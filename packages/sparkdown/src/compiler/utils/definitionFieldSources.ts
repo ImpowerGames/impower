@@ -21,6 +21,7 @@ import { isLuauName } from "./luauName";
 import { RESERVED } from "./luauReservedWords";
 import { luauNumberText, quoteLuauString } from "./luauLiteralText";
 import { readPropertyKey } from "./definitionDeclarationAt";
+import { defineBody, defineMemberContent } from "./defineParts";
 
 export type FieldValue = number | string | boolean;
 
@@ -67,6 +68,7 @@ interface Body {
   define: SyntaxNode;
   headerEnd: number;
   end?: number;
+  close?: number;
   entries: Entry[];
 }
 
@@ -138,8 +140,86 @@ function readValue(document: SparkdownDocument, expr: AstExpr, from: number, to:
   return { kind: "literal", value: literal, text };
 }
 
+function blockValue(document: SparkdownDocument, block: SyntaxNode): Value {
+  const content = block.getChild("LuauDefineBlock_content");
+  const children: SyntaxNode[] = [];
+  for (let child = content?.firstChild; child; child = child.nextSibling) {
+    if (!BLOCK_TRIVIA.has(child.name) && !child.name.endsWith("Comment")) children.push(child);
+  }
+  if (children.length > 0 && children.every((child) => child.name !== "LuauPropertyDefinition")) {
+    return listBlockValue(document, block, content!);
+  }
+  const entries: Entry[] = [];
+  for (const child of children) {
+    const entry = child.name === "LuauPropertyDefinition" ? propertyEntry(document, child) : undefined;
+    if (!entry) return { kind: "expression" };
+    entries.push(entry);
+  }
+  return { kind: "table", open: block.from, close: block.to - 1, entries };
+}
+
+function listBlockValue(document: SparkdownDocument, block: SyntaxNode, content: SyntaxNode): Value {
+  const items: { from: number; to: number; block?: SyntaxNode }[] = [];
+  let open = false;
+  for (let child = content.firstChild; child; child = child.nextSibling) {
+    if (LIST_ITEM_BREAKS.has(child.name)) {
+      open = false;
+    } else if (child.name === "LuauDefineBlock") {
+      open = false;
+      items.push({ from: child.from, to: child.to, block: child });
+    } else if (!child.name.endsWith("Comment") && !BLOCK_TRIVIA.has(child.name)) {
+      if (open) items[items.length - 1]!.to = child.to;
+      else items.push({ from: child.from, to: child.to });
+      open = true;
+    }
+  }
+  const text = document.getText();
+  const entries: Entry[] = [];
+  for (const [index, item] of items.entries()) {
+    let value: Value;
+    if (item.block) {
+      value = blockValue(document, item.block);
+    } else {
+      const { expr, errors } = readLuauExpressionAfter(item.from, text, item.to);
+      if (errors.length) return { kind: "expression" };
+      if (index === items.length - 1 && (expr instanceof AstExprCall || expr instanceof AstExprVarargs)) {
+        return { kind: "expression" };
+      }
+      value = readValue(document, expr, item.from, item.to);
+    }
+    entries.push({ key: String(index), from: item.from, to: item.to, valueFrom: item.from, valueTo: item.to, value });
+  }
+  return { kind: "list", open: block.from, close: block.to - 1, entries };
+}
+
+const BLOCK_TRIVIA = new Set([
+  "Newline",
+  "ExtraWhitespace",
+  "Whitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "LuauCommaSeparator",
+  "LuauSemicolonSeparator",
+]);
+
+const LIST_ITEM_BREAKS = new Set(["Newline", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
+
 function propertyEntry(document: SparkdownDocument, property: SyntaxNode): Entry | undefined {
   const key = readPropertyKey(document, property);
+  const blockAssignment = property.getChild("LuauPropertyDefinition_content")?.getChild("LuauDefineBlockAssignment");
+  if (blockAssignment) {
+    const block = blockAssignment.getChild("LuauDefineBlockAssignment_content")?.getChild("LuauDefineBlock");
+    if (!key || !block) return undefined;
+    const begin = property.getChild("LuauPropertyDefinition_begin");
+    return {
+      key,
+      from: begin ? begin.to : property.from,
+      to: block.to,
+      valueFrom: block.from,
+      valueTo: block.to,
+      value: blockValue(document, block),
+    };
+  }
   const assignment = findWithin(property, "LuauAssignmentOperation");
   const operator = assignment && findWithin(assignment, "LuauAssignmentOperator");
   if (!key || !assignment || !operator) return undefined;
@@ -174,17 +254,20 @@ export function defineNodeAt(tree: Tree, document: SparkdownDocument, line: numb
 }
 
 function readBody(document: SparkdownDocument, define: SyntaxNode): Body {
-  const header = define.getChild("LuauDefine_begin");
-  const content = define.getChild("LuauDefine_content");
+  const braceBody = defineBody(define);
+  const header = braceBody ? braceBody.getChild("LuauDefineBody_begin") : define.getChild("LuauDefine_begin");
+  const content = defineMemberContent(define);
   const entries: Entry[] = [];
   for (let child = content?.firstChild; child; child = child.nextSibling) {
     if (child.name !== "LuauPropertyDefinition") continue;
     const entry = propertyEntry(document, child);
     if (entry) entries.push(entry);
   }
-  const closing = define.getChild("LuauDefine_end");
-  const end = closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined;
-  return { define, headerEnd: header?.to ?? define.from, end, entries };
+  const closing = braceBody ? braceBody.getChild("LuauDefineBody_end") : define.getChild("LuauDefine_end");
+  const end = braceBody
+    ? (closing && closing.to > closing.from ? closing.from : undefined)
+    : (closing ? findWithin(closing, "LuauEndKeyword")?.from : undefined);
+  return { define, headerEnd: header?.to ?? define.from, end, close: braceBody ? end : undefined, entries };
 }
 
 function collect(document: SparkdownDocument, entries: Entry[], prefix: string, into: FieldSources) {
@@ -382,7 +465,7 @@ function afterTrailingComments(text: string, from: number, limit: number) {
   }
 }
 
-function removeEntry(text: string, entries: Entry[], index: number, close?: number): Change[] {
+function removeEntry(text: string, entries: Entry[], index: number, close?: number, keepPreviousSeparator = false): Change[] {
   const topLevel = close === undefined;
   const entry = entries[index]!;
   const next = entries[index + 1];
@@ -417,6 +500,7 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
     }
     return [{ from: entry.from, to: entry.to, insert: keptText }, { from: separator, to: separator + 1, insert: "" }];
   }
+  if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   const previous = entries[index - 1];
   if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
@@ -511,10 +595,12 @@ function planInsert(document: SparkdownDocument, body: Body, op: Extract<FieldOp
 function planReset(document: SparkdownDocument, body: Body, path: readonly string[]): Change[] | string {
   const text = document.getText();
   if (path.length === 0) {
-    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
+    const close = body.close;
+    if (close === undefined) return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index));
+    return body.entries.flatMap((_, index) => removeEntry(text, body.entries, index, close, true));
   }
   let entries = body.entries;
-  let close: number | undefined;
+  let close: number | undefined = body.close;
   const chain: { entries: Entry[]; key: string; close?: number }[] = [];
   for (let depth = 0; depth < path.length; depth++) {
     const key = path[depth]!;

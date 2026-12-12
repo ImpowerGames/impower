@@ -1,0 +1,7 @@
+scene start
+  choose
+    * [Wait] Let's just wait for help.
+  end
+  Done.
+  done
+end

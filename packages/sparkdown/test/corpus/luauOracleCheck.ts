@@ -1,4 +1,4 @@
-import { EPILOGUE, OK_MARKER_WRITTEN, PREAMBLE, wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
+import { EPILOGUE, OK_MARKER_WRITTEN, PREAMBLE, wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { SCAN_CLOSE, SCAN_OPEN } from "../../src/display/displayStyle";
 import type { LuauVm } from "../luau-conformance/officialLuauVm";
 import { MAIN_FILE, type BeatRecord, type CorpusCase, type Plain, type StepRecord } from "./caseFormat";

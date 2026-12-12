@@ -1,0 +1,5 @@
+scene start
+  & display({ target = "action", text = "" })
+  & display({ target = "action", text = "" })
+  After.
+end

@@ -1,0 +1,24 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local v = "outer"
+local i = 0
+local sum = 0
+while i < 5 do
+  i = i + 1
+  local v = i * 10
+  if v == 30 then
+    continue
+  end
+  sum = sum + v
+end
+assert(sum == 120, "sum is " .. tostring(sum))
+assert(v == "outer", "outer v replaced: " .. tostring(v))
+
+
+end

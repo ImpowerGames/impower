@@ -1,0 +1,8 @@
+{
+  "area": "first-class-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FirstClassFunctions.test.ts",
+    "test": "nested named function definitions > function defined inside another function is callable from its body"
+  }
+}

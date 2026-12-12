@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
-import { runConformanceSource } from "./conformanceTestHarness";
+import { runConformanceSourceInternally } from "./conformanceTestHarness";
 import { applyUpstreamPatches } from "./upstreamPatches";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -29,7 +29,7 @@ test(`survey: first blocker per failing fixture`, () => {
     );
     let firstError: string;
     try {
-      const r = runConformanceSource(src);
+      const r = runConformanceSourceInternally(src);
       const compileErr = r.errorMessages.find(
         (e) => !e.startsWith("RUNTIME"),
       );
@@ -52,7 +52,7 @@ test(`bisect-basic`, () => {
   const tryRange = (startLine: number, endLine: number) => {
     const slice = lines.slice(startLine - 1, endLine).join("\n");
     try {
-      const r = runConformanceSource(slice, undefined, "basic.luau");
+      const r = runConformanceSourceInternally(slice, "basic.luau");
       const compileErr = r.errorMessages.find((e) => !e.startsWith("RUNTIME"));
       const runtimeErr = r.errorMessages.find((e) => e.startsWith("RUNTIME"));
       const status = compileErr
@@ -78,7 +78,7 @@ test(`probe ${PROBE_FILE}`, () => {
       name,
       readFileSync(join(UPSTREAM_ROOT, name), "utf8"),
     );
-    const r = runConformanceSource(src, undefined, name);
+    const r = runConformanceSourceInternally(src, name);
     // eslint-disable-next-line no-console
     console.log(`[${name}] errors:`, r.errorMessages);
     // eslint-disable-next-line no-console

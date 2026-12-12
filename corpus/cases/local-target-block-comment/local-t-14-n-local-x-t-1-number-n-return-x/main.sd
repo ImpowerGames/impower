@@ -1,0 +1,8 @@
+function f()
+  local t = {14}
+  local x = t[1] :: number
+  return x
+end
+scene start
+  Value {f()}.
+end

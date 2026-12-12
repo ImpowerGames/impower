@@ -1,0 +1,8 @@
+{
+  "area": "void-and-under-args",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VoidAndUnderArgs.test.ts",
+    "test": "Void in single-value contexts coerces to nil > empty function compared to nil is true"
+  }
+}

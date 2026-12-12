@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("`local x` bare declaration (no init)", () => {
-  test("declares variable initialized to nil", () => {
+  test("declares variable initialized to nil", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -50,12 +31,12 @@ function run()
 local x
 host_record(x == nil)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true]);
   });
 
-  test("subsequent re-assignment writes to the local, not a new global", () => {
+  test("subsequent re-assignment writes to the local, not a new global", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -71,12 +52,12 @@ function inner()
 end
 inner()
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([42]);
   });
 
-  test("bare local doesn't leak to enclosing scope", () => {
+  test("bare local doesn't leak to enclosing scope", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -92,7 +73,7 @@ end
 inner()
 host_record(y == 42)
 end
-`);
+`, context);
     const realErrors = errors.filter((e) => !e.includes("Variable not found"));
     expect(realErrors).toEqual([]);
     expect(recorded).toEqual([false]);

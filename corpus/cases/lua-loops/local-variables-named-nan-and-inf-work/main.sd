@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local nan = tonumber("nan")
+assert(tostring(nan) == "nan", "got " .. tostring(nan))
+local inf = 1 / 0
+assert(inf > 0)
+assert((function() return tostring(nan) end)() == "nan")
+
+end

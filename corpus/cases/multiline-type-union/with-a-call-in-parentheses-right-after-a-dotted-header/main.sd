@@ -1,0 +1,5 @@
+store t = {}
+function t.g()(function() print(1) end)() return 5 end
+scene start
+  Value {t.g()}.
+end

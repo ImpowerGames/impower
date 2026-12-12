@@ -1,4 +1,4 @@
-import { wrapConformanceSource } from "../luau-conformance/conformanceTestHarness";
+import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";

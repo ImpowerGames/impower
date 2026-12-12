@@ -1,0 +1,8 @@
+{
+  "area": "variadic-nested-function-scoping",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicNestedFunctionScoping.test.ts",
+    "test": "a multiple assignment over a variadic function (I-1355) > a call before the multiple assignment reaches the function"
+  }
+}

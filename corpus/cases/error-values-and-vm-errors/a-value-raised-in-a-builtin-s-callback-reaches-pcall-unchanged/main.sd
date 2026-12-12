@@ -1,0 +1,23 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {}
+local ok, err = pcall(table.sort, {2, 1}, function() error(t) end)
+assert(not ok and rawequal(err, t))
+local ok2, err2 = pcall(function()
+  table.sort({2, 1}, function() error(t) end)
+end)
+assert(not ok2 and rawequal(err2, t))
+local ok3, err3 = pcall(string.gsub, "a", "a", function() error(nil) end)
+assert(not ok3 and err3 == nil)
+local ok4, err4 = xpcall(function()
+  table.sort({2, 1}, function() error(t) end)
+end, function(e) return rawequal(e, t) end)
+assert(not ok4 and err4 == true)
+
+end

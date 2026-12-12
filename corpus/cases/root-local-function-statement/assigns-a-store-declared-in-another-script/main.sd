@@ -1,0 +1,7 @@
+function change()
+  function g() return 3 end
+end
+scene start
+  & change()
+  Got {g()}.
+end

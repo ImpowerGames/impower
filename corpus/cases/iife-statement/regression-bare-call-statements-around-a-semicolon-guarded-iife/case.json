@@ -1,0 +1,8 @@
+{
+  "area": "iife-statement",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/IifeStatement.test.ts",
+    "test": "IIFE statements > regression: bare call statements around a semicolon-guarded IIFE"
+  }
+}

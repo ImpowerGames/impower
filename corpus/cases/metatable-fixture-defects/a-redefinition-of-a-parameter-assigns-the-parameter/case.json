@@ -1,0 +1,8 @@
+{
+  "area": "metatable-fixture-defects",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MetatableFixtureDefects.test.ts",
+    "test": "a function redefined in a function body with and without `...` > a redefinition of a parameter assigns the parameter"
+  }
+}

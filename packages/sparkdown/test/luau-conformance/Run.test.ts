@@ -4,6 +4,7 @@ import {
   testStory,
   withTestExternals,
 } from "../engineUnderTest";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
 function compileWithFiles(files: Array<{ uri: string; text: string }>) {
   const compiler = testCompiler();
@@ -24,8 +25,20 @@ function compileWithFiles(files: Array<{ uri: string; text: string }>) {
   return { compiler, result, ...messagesOf(result) };
 }
 
+function recordedWithFiles(
+  files: Array<{ uri: string; text: string }>,
+  context: RecordingContext,
+) {
+  const { story, program } = recordedStory(
+    new Map(files.map((f): [string, string] => [f.uri.slice("inmemory:///".length), f.text])),
+    "story",
+    context,
+  );
+  return { story, result: program, ...messagesOf(program) };
+}
+
 function messagesOf(
-  result: ReturnType<ReturnType<typeof testCompiler>["compile"]>,
+  result: Pick<ReturnType<ReturnType<typeof testCompiler>["compile"]>, "program">,
 ) {
   const errs: string[] = [];
   const warns: string[] = [];
@@ -42,12 +55,12 @@ function messagesOf(
 }
 
 describe("run statement", () => {
-  test.each([
+  test.for([
     'run "helpers"',
     'run "helpers.luau"  # tag',
     "run 'helpers'\t",
     "run helpers",
-  ])("loads a .luau file and runs its body: %s", (runLine) => {
+  ])("loads a .luau file and runs its body: %s", (runLine, context) => {
     const luau = `harness_record(42)
 `;
     const main = `external harness_record(v)
@@ -57,14 +70,13 @@ scene start
   done
 end
 `;
-    const { result, errs } = compileWithFiles([
+    const { story, result, errs } = recordedWithFiles([
       { uri: "inmemory:///main.sd", text: main },
       { uri: "inmemory:///helpers.luau", text: luau },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
     expect(result.program.chunks).toBeTruthy();
 
-    const story = testStory(result.program.chunks);
     const recorded: unknown[] = [];
     story.BindExternalFunction("harness_record", (v: unknown) => {
       recorded.push(v);
@@ -103,7 +115,18 @@ end
     return recorded;
   }
 
-  test.each([
+  function recordedRunOf(files: Array<{ uri: string; text: string }>, context: RecordingContext) {
+    const { story, errs } = recordedWithFiles(files, context);
+    const recorded: unknown[] = [];
+    story.BindExternalFunction("harness_record", (v: unknown) => {
+      recorded.push(v);
+      return v;
+    });
+    story.ContinueMaximally();
+    return { errs, recorded };
+  }
+
+  test.for([
     {
       shape: "two run lines in one script",
       helper: "inmemory:///helper.luau",
@@ -134,13 +157,13 @@ end
         },
       ],
     },
-  ])("runs one file from $shape, once per run line", ({ helper, files }) => {
-    const { result, errs } = compileWithFiles([
+  ])("runs one file from $shape, once per run line", ({ helper, files }, context) => {
+    const { errs, recorded } = recordedRunOf([
       ...files,
       { uri: helper, text: `harness_record(42)\n` },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
-    expect(recordedRun(result.program.chunks)).toEqual([42, 42]);
+    expect(recorded).toEqual([42, 42]);
   });
 
   test("runs where its line stands, in the start scene and each time a scene that holds it plays", () => {
@@ -183,33 +206,33 @@ end
     ]);
   });
 
-  test("runs a run line in a scene of a script other than main", () => {
-    const { result, errs } = compileWithFiles([
+  test("runs a run line in a scene of a script other than main", (context) => {
+    const { errs, recorded } = recordedRunOf([
       { uri: "inmemory:///main.sd", text: "external harness_record(v)\nscene start\n  -> s\nend\n" },
       {
         uri: "inmemory:///chapters/chapter.sd",
         text: 'scene s\n  run "../helpers"\n  done\nend\n',
       },
       { uri: "inmemory:///helpers.luau", text: "harness_record(7)\n" },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
-    expect(recordedRun(result.program.chunks)).toEqual([7]);
+    expect(recorded).toEqual([7]);
   });
 
-  test("runs a run line at the top level of a script with the declarations", () => {
-    const { result, errs } = compileWithFiles([
+  test("runs a run line at the top level of a script with the declarations", (context) => {
+    const { story, errs } = recordedWithFiles([
       {
         uri: "inmemory:///main.sd",
         text: `store count = 0\nrun "helper"\n\nscene start\n  Count {count}.\nend\n`,
       },
       { uri: "inmemory:///helper.luau", text: `count = count + 1\n` },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
-    expect(testStory(result.program.chunks).ContinueMaximally()).toBe("Count 1.\n");
+    expect(story.ContinueMaximally()).toBe("Count 1.\n");
   });
 
-  test("runs a run line at the top level of a script other than main with the declarations", () => {
-    const { result, errs } = compileWithFiles([
+  test("runs a run line at the top level of a script other than main with the declarations", (context) => {
+    const { story, errs } = recordedWithFiles([
       {
         uri: "inmemory:///main.sd",
         text: `store count = 0\nrun "helper"\n\nscene start\n  Count {count}.\nend\n`,
@@ -217,9 +240,9 @@ end
       { uri: "inmemory:///lib/chapter.sd", text: `run "helper"\n` },
       { uri: "inmemory:///helper.luau", text: `count = count + 1\n` },
       { uri: "inmemory:///lib/helper.luau", text: `count = count + 10\n` },
-    ]);
+    ], context);
     expect(errs).toEqual([]);
-    expect(testStory(result.program.chunks).ContinueMaximally()).toBe("Count 11.\n");
+    expect(story.ContinueMaximally()).toBe("Count 11.\n");
   });
 
   test("runs two files whose URIs share a 32-bit hash", () => {

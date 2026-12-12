@@ -9,6 +9,7 @@ import { isExplicitRuleName } from "./explicitRuleNames";
 import { nodeNameSet } from "./nodeNameSet";
 import { TRAILING_STATEMENT_NAMES } from "./trailingStatementNames";
 import { VARIABLE_DEFINITION_NAMES } from "./variableDefinitionNames";
+import { isDefineMemberContent } from "./defineParts";
 
 type Node = GrammarSyntaxNode<SparkdownNodeName>;
 
@@ -175,7 +176,7 @@ export const getLocalScope = (
   if (!definition) {
     return undefined;
   }
-  if (type === "function" && definition.parent?.name === "LuauDefine_content") {
+  if (type === "function" && isDefineMemberContent(definition.parent)) {
     return null;
   }
   const modifierRoot = type === "function"

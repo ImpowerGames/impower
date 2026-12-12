@@ -1,0 +1,23 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+define thing with
+  function get()
+    local math = 5
+    local function read() return math end
+    local function write() math = 6 end
+    local before = read()
+    write()
+    return before, math
+  end
+end
+local before, after = thing.get()
+assert(before == 5, tostring(before))
+assert(after == 6, tostring(after))
+
+end

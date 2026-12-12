@@ -1,0 +1,8 @@
+{
+  "area": "stdlib-batch-2",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/StdlibBatch2.test.ts",
+    "test": "debug.info > level 1 returns the current frame's path with `s` option"
+  }
+}

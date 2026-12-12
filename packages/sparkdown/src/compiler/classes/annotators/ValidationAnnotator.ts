@@ -51,6 +51,7 @@ import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpressi
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
 import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
 import { isPictureWithOptions, readStylePictureProp } from "../../utils/stylePictureProp";
+import { isDefineMemberContent } from "../../utils/defineParts";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_FLAG_WORDS,
@@ -477,6 +478,7 @@ const PAREN_CLOSE = nodeNameSet(["PunctuationParenClose"]);
 
 const PURE_LUAU_BODY_CONTENT = nodeNameSet([
   "LuauDefine_content",
+  "LuauDefineBody_content",
   "LuauMethodDefinition_content",
   "LuauSparkleHandlerClosure_content",
   "LuauFunctionDefinition_content",
@@ -493,7 +495,7 @@ const PURE_LUAU_BODY_CONTENT = nodeNameSet([
 ]);
 
 const ALTERNATOR_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
-const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauSparkleHandlerClosure_content"]);
+const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauSparkleHandlerClosure_content"]);
 
 function armNodeOf(node: SyntaxNode | null): SyntaxNode | null {
   while (node && !ALTERNATOR_CONTENT.has(node.parent?.name ?? "")) node = node.parent;
@@ -612,7 +614,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const statement = bodyStatementOf(node);
     if (!statement) return false;
     const top = outermostStatementOf(statement);
-    if (top.parent?.name === "LuauDefine_content" && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
+    if (isDefineMemberContent(top.parent) && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
       return UNREAD_TOKENS.has(statement.name);
     }
     const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;

@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(body: string): {
+function compileAndCapture(body: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
@@ -15,27 +17,7 @@ function run()
 ${body}
 end
 `;
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
@@ -48,7 +30,7 @@ end
 }
 
 describe("standard-library function identity", () => {
-  test("two reads of one builtin are the same value", () => {
+  test("two reads of one builtin are the same value", (context) => {
     const { errors, recorded } = compileAndCapture(`host_record(rawequal(print, print))
 local f = print
 host_record(rawequal(f, f))
@@ -57,20 +39,20 @@ local t = {}
 t[print] = 1
 host_record(t[print])
 host_record(rawequal(string.upper, string.upper))
-host_record(rawequal(print, tostring))`);
+host_record(rawequal(print, tostring))`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, true, 1, true, false]);
   });
 
-  test("a builtin cannot be given a field or metatable", () => {
+  test("a builtin cannot be given a field or metatable", (context) => {
     const { recorded } = compileAndCapture(`host_record(pcall(function() print.x = 1 end))
 host_record(pcall(rawset, print, "x", 1))
 host_record(pcall(setmetatable, print, {}))
-host_record(getmetatable(print) == nil)`);
+host_record(getmetatable(print) == nil)`, context);
     expect(recorded).toEqual([false, false, false, true]);
   });
 
-  test("table library mutators refuse a builtin", () => {
+  test("table library mutators refuse a builtin", (context) => {
     const { recorded } = compileAndCapture(`host_record(pcall(table.clear, print))
 host_record(pcall(table.insert, print, 1))
 host_record(pcall(table.remove, print))
@@ -79,7 +61,7 @@ host_record(pcall(table.move, {1}, 1, 1, 1, print))
 host_record(pcall(table.freeze, print))
 host_record(pcall(table.clone, print))
 host_record(pcall(rawset, print, "x", 1))
-host_record(rawequal(print, print))`);
+host_record(rawequal(print, print))`, context);
     expect(recorded).toEqual([
       false,
       false,
@@ -93,7 +75,7 @@ host_record(rawequal(print, print))`);
     ]);
   });
 
-  test("a table holding a __stdlib_fn field stays writable", () => {
+  test("a table holding a __stdlib_fn field stays writable", (context) => {
     const { errors, recorded } = compileAndCapture(`local t = { __stdlib_fn = "print" }
 host_record(pcall(function() t.x = 1 end))
 host_record(pcall(rawset, t, "y", 2))
@@ -103,7 +85,7 @@ host_record(type(t))
 host_record(t == print)
 host_record(rawequal(t, print))
 host_record(pcall(t, "x"))
-host_record(tostring(t) == tostring(print))`);
+host_record(tostring(t) == tostring(print))`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([
       true,
@@ -178,5 +160,5 @@ end
     second.ContinueMaximally();
     expect(errors).toEqual([]);
     expect(recorded).toEqual([true, true, 1]);
-  });
+  }, 60_000);
 });

@@ -113,14 +113,17 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
   });
 
   test.each([
-    ["define bad.name with\n  x = 1\nend\nscene start\n  Hello!\nend\n", "`define bad`"],
-    ["define bad ! with\n  x = 1\nend\nscene start\n  Hello!\nend\n", "`define bad`"],
+    ["define bad.name.more {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define bad.name"],
+    ["define bad ! {\n  x = 1\n}\nscene start\n  Hello!\nend\n", "define bad"],
+    ["define bad ! with\n  x = 1\nend\nscene start\n  Hello!\nend\n", "define bad"],
   ])("a define header %j the grammar cannot read is reported on its readable part", (text, readable) => {
-    expect(errorsOf(text)).toEqual([expect.stringMatching(new RegExp(`^0:0-0:10 .*cannot be read past ${readable}`))]);
+    expect(errorsOf(text)).toEqual([
+      expect.stringMatching(new RegExp(`^0:0-0:${readable.length} .*cannot be read past \`${readable}\``)),
+    ]);
   });
 
-  test("a closer after a define header ends the define, as `end` on its own line does", () => {
-    expect(errorsOf("define X as character end\nscene start\n  Hi.\nend\n")).toEqual([]);
+  test("a define's `}` ends the define, with the comment after it on its line", () => {
+    expect(errorsOf("define character.X { } -- note\nscene start\n  Hi.\nend\n")).toEqual([]);
   });
 });
 

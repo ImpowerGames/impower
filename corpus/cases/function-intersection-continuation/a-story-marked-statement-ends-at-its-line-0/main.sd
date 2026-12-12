@@ -1,0 +1,5 @@
+store count = 0
+scene start
+  & count += 1
+  The count is {count}.
+end

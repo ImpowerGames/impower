@@ -1,0 +1,8 @@
+{
+  "area": "optional-type-suffix",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/OptionalTypeSuffix.test.ts",
+    "test": "the code after a type ending in `?` still runs > the text after a function ending in a return type stays prose"
+  }
+}

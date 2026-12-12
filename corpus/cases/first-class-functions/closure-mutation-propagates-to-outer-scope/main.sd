@@ -1,0 +1,22 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 0
+local incr = function()
+n = n + 1
+end
+incr()
+incr()
+incr()
+host_record(n)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 3 then
+  end
+  return 3
+end

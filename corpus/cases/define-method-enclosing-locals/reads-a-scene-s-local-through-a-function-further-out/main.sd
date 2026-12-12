@@ -1,0 +1,15 @@
+scene start
+  local b = 5
+  local function outer()
+    local function inner()
+      define thing with
+        function get()
+          return b
+        end
+      end
+      return thing.get()
+    end
+    return inner()
+  end
+  Got {outer()}.
+end
