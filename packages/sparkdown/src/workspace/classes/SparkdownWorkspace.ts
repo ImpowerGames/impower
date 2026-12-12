@@ -1029,7 +1029,13 @@ export abstract class SparkdownWorkspace {
       }
     }
     const state = this.getProgramState(uri);
-    if (!force && !anyDocChanged && state.program && this.scriptsCurrent(state.program.scripts)) {
+    if (
+      !force &&
+      !anyDocChanged &&
+      state.program &&
+      this._compiledFilesRevisions.get(state.program.uri) === this._filesRevision &&
+      this.scriptsCurrent(state.program.scripts)
+    ) {
       const nextCompiledCallbacks = this._onNextCompiled.get(uri);
       if (nextCompiledCallbacks) {
         this._onNextCompiled.delete(uri);
