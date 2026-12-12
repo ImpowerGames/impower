@@ -70,11 +70,16 @@ export function HeldPlayButton({
     const onHidden = () => {
       if (document.hidden) stop();
     };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && held.current) stop();
+    };
     globalThis.addEventListener("blur", stop);
     document.addEventListener("visibilitychange", onHidden);
+    document.addEventListener("keydown", onEscape, true);
     return () => {
       globalThis.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", onHidden);
+      document.removeEventListener("keydown", onEscape, true);
     };
   }, []);
 
@@ -91,6 +96,11 @@ export function HeldPlayButton({
         if (!event.isPrimary || event.button !== 0) return;
         begin(event.pointerId);
         capturePointer(event.currentTarget, event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (held.current?.pointer !== event.pointerId) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) stop();
       }}
       onPointerUp={(event) => {
         if (held.current?.pointer === event.pointerId) stop();
