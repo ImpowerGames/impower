@@ -522,4 +522,56 @@ describe("the project baseline of an open script follows its own session, progra
     expect(fast).not.toHaveBeenCalled();
     expect(published(MAIN)).toHaveLength(count);
   }, 60_000);
+
+  it("publishes a later run's runtime diagnostics for a script closed and reopened with the same text", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    const run = (message: string) =>
+      workspace.reportRuntimeDiagnostics({
+        program: { uri: MAIN, scripts: { [MAIN]: 1 } },
+        diagnostics: { [MAIN]: [{ range: point(1, 2), severity: 1, message }] },
+      } as never);
+    run("runtime boom 1");
+    expect(shows(latest(MAIN)!.diagnostics, "runtime boom 1")).toBe(true);
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    run("runtime boom 2");
+    const shown = latest(MAIN)!;
+    expect(shown.version).toBe(1);
+    expect(shows(shown.diagnostics, "runtime boom 1")).toBe(false);
+    expect(shows(shown.diagnostics, "runtime boom 2")).toBe(true);
+    expect(shows(shown.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("publishes a run's runtime diagnostics for a script opened at another version than the one the project compiled", async () => {
+    const otherText = MISSING.replace("start", "next");
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: otherText }, [MAIN], 0);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: otherText } }));
+    workspace.reportRuntimeDiagnostics({
+      program: { uri: MAIN, scripts: { [MAIN]: 1, [OTHER]: 0 } },
+      diagnostics: { [OTHER]: [{ range: point(2, 2), severity: 1, message: "runtime on other" }] },
+    } as never);
+    const shown = latest(OTHER)!;
+    workspace.open();
+    expect(shown.version).toBe(1);
+    expect(shows(shown.diagnostics, "runtime on other")).toBe(true);
+    expect(shows(shown.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("does not adopt, for a script opened after its entry compiled without it, that entry's earlier compile", async () => {
+    const otherText = MISSING.replace("start", "next");
+    const { workspace, latest } = await start({ [MAIN]: "scene start\n  Hello.\n  -> next\nend\n", [OTHER]: otherText }, [MAIN], 0);
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: { uri: MAIN, scripts: { [MAIN]: 2 }, files: {}, diagnostics: {} } });
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: OTHER, languageId: "sparkdown", version: 1, text: otherText } }));
+    await edit(workspace, OTHER, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(OTHER)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(OTHER)!.diagnostics;
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(messageOf(d.message)))).toBe(true);
+    expect(shows(shown, "missing_a")).toBe(false);
+  }, 60_000);
 });

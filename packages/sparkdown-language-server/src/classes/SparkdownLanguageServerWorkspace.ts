@@ -711,14 +711,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     this.fastTierEdits.set(uri, { floor: version, edits: [], generation: this.sourceGeneration(uri) });
-    const program = this._programStates.get(uri)?.program;
-    if (kept && program && this.entryExists(program) && this.compiledText(program, uri, kept, reopened ? closed : undefined, reopened)) {
+    const program = this.entryProgramOf(this._programStates.get(uri)?.program);
+    if (kept && program && this.compiledText(program, uri, kept, reopened ? closed : undefined, reopened)) {
       this.takeBaseline(uri, program, program.uri ?? uri, version);
     }
   }
 
-  protected entryExists(program: SparkProgram): boolean {
-    return !program.uri || this._entryPrograms.has(program.uri);
+  protected entryProgramOf(program: SparkProgram | undefined): SparkProgram | undefined {
+    return program?.uri ? this.compiledProgram(program.uri) : program;
   }
 
   protected compiledText(
@@ -838,12 +838,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected publishProgramDiagnostics(uri: string, program: SparkProgram, owner: string | undefined) {
     if (this.tracksFastTier(uri)) {
-      const compiledVersion = program.scripts?.[uri];
+      const current = this.projectBaselines.get(uri);
+      const compiledVersion = current?.program === program ? current.compiledVersion : program.scripts?.[uri];
       if (compiledVersion === undefined) {
         if (owner === undefined) {
           return;
         }
-        const ownedBaseline = this.projectBaselines.get(uri)?.owner === owner;
+        const ownedBaseline = current?.owner === owner;
         if (ownedBaseline) {
           this.projectBaselines.delete(uri);
         }
@@ -852,7 +853,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         }
         return;
       }
-      if (!this.adoptProjectResult(uri, program, owner, compiledVersion)) {
+      if (current?.program === program) {
+        this.takeBaseline(uri, program, owner, compiledVersion);
+      } else if (!this.adoptProjectResult(uri, program, owner, compiledVersion)) {
         return;
       }
       if (compiledVersion !== this._documentVersions.get(uri)) {
