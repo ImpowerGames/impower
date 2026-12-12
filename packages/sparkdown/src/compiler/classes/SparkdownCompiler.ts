@@ -271,7 +271,7 @@ import { createProgramTable, reseedProgramTable, type ProgramTable } from "../..
 import { type SceneAssetCapture, type SceneAssets } from "../types/SceneAssets";
 import { rebaseSparkleSpans } from "../utils/rebaseSparkleSpans";
 import type { SparkDeclaration } from "../types/SparkDeclaration";
-import { DiagnosticSeverity, DiagnosticTag, type MarkupContent, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
+import { DiagnosticSeverity, DiagnosticTag, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
 import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
@@ -418,6 +418,11 @@ import {
   sceneStatementsAfterBranches,
   topLevelStatements,
 } from "../utils/declarationOnly";
+import { FAST_TIER_ORIGIN, type DiagnosticOrigin } from "../types/DiagnosticOrigin";
+import { fastTierDiagnostics, reconcileLuauSyntax, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
+import { diagnosticMarkup } from "../utils/diagnosticMarkup";
+import { LANGUAGE_NAME } from "../utils/languageName";
+import { rangeContains } from "../utils/rangeContains";
 import {
   isStartSceneMessage,
   startSceneProblems,
@@ -472,7 +477,6 @@ const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
 const BINARY_TABLE_RESEED_RATIO = 1.5;
 const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 
-const LANGUAGE_NAME = GRAMMAR_DEFINITION.name.toLowerCase();
 
 interface WrittenTarget {
   scriptUri: string;
@@ -673,15 +677,10 @@ function annotationAt(
   }
 }
 
-function diagnosticMarkup(message: string): MarkupContent {
-  return { kind: message.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: message };
-}
-
-function rangeContains(range: Range, position: { line: number; character: number }): boolean {
-  const { start, end } = range;
-  const afterStart = position.line > start.line || (position.line === start.line && position.character >= start.character);
-  const beforeEnd = position.line < end.line || (position.line === end.line && position.character <= end.character);
-  return afterStart && beforeEnd;
+function stampOrigin(program: SparkProgram, origin: DiagnosticOrigin): void {
+  for (const diagnostics of Object.values(program.diagnostics ?? {})) {
+    for (const diagnostic of diagnostics) diagnostic.origin ??= origin;
+  }
 }
 
 function rangesEqual(a: Range, b: Range): boolean {
@@ -1789,6 +1788,7 @@ export class SparkdownCompiler {
             }
           },
         );
+        stampOrigin(program, "compile-throw");
         return result;
       }
       this.relowerMemos(memoRetry, attempt > 0);
@@ -1980,6 +1980,11 @@ export class SparkdownCompiler {
     this._nextFlowRuns = new Map();
     this._censusEntries = [];
     let restoreWatch: StatementWatch | null | undefined;
+    let phase: DiagnosticOrigin = "parse";
+    const enter = (next: DiagnosticOrigin) => {
+      stampOrigin(program, phase);
+      phase = next;
+    };
 
     try {
       profile("start", this._profilerId, "ink/parse", uri);
@@ -1993,9 +1998,11 @@ export class SparkdownCompiler {
         onDiagnostic,
         story,
       );
+      enter("start-scene");
       if (story) {
         this.validateStartScene(uri, state.projectScripts ?? [], onDiagnostic);
       }
+      enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       profile("start", this._profilerId, "scopeDefineInstances", uri);
       const collectTypeNamesFor = (uris: Iterable<string>): Set<string> => {
@@ -2114,9 +2121,11 @@ export class SparkdownCompiler {
       this._namesRolledBack = [];
       watchStatements(restoreWatch ?? null);
       restoreWatch = undefined;
+      enter("unreachable-branches");
       if (reachability) {
         this.reportUnreachableBranches(reachability.unreached, onDiagnostic);
       }
+      enter("builtin-global-collisions");
       if (
         this._config.useBuiltinsPrelude !== false &&
         !this._config.seedBuiltinsIntoStory
@@ -2128,6 +2137,7 @@ export class SparkdownCompiler {
           uri,
         );
       }
+      enter("chunks");
       const chunked = this.buildProgramChunks(
         parsedStory,
         tables,
@@ -2143,7 +2153,9 @@ export class SparkdownCompiler {
       }
       this._prevCompilationIds = this._compilationIds;
       this._prevFlowRuns = this._nextFlowRuns;
+      stampOrigin(program, phase);
     } catch (e) {
+      stampOrigin(program, phase);
       compileThrew = true;
       thrown = e;
       if (restoreWatch !== undefined) {
@@ -2200,48 +2212,57 @@ export class SparkdownCompiler {
     this._memoCandidates = new Map();
     this._memoBlocks = new Set();
 
-    this.populateFiles(program);
-    this.warnSharedLuauNames(program);
-    this.populateDeclarationLocations(program);
+    const pass = (origin: DiagnosticOrigin, run: () => void) => {
+      run();
+      stampOrigin(program, origin);
+    };
+    pass("files", () => this.populateFiles(program));
+    pass("shared-luau-names", () => this.warnSharedLuauNames(program));
+    pass("declaration-locations", () => this.populateDeclarationLocations(program));
     if (!compileThrew) {
-      this.populateSceneAssets(program);
+      pass("scene-assets", () => this.populateSceneAssets(program));
     }
-    this.buildContext(state, program);
-    this.populateEngineChannels(program);
-    this.populateImageThings(program);
-    this.populateStyleImages(program);
-    this.populateMorphChannel(program);
+    pass("context", () => this.buildContext(state, program));
+    pass("engine-channels", () => this.populateEngineChannels(program));
+    pass("image-things", () => this.populateImageThings(program));
+    pass("style-images", () => this.populateStyleImages(program));
+    pass("morph-channel", () => this.populateMorphChannel(program));
     if (!this._config.skipValidation) {
-      this.validateSyntax(program);
-      this.validateReferences(program);
-      this.validateDefineKinds(program);
-      this.validateImageAttributes(program);
-      this.validateMorphs(program);
+      let fastTier = new Map<string, FastTierDiagnostics>();
+      pass(FAST_TIER_ORIGIN, () => {
+        fastTier = this.validateSyntax(program);
+      });
+      pass("references", () => this.validateReferences(program));
+      pass("define-kinds", () => this.validateDefineKinds(program));
+      pass("image-attributes", () => this.validateImageAttributes(program));
+      pass("morphs", () => this.validateMorphs(program));
       const writeTargets = this.writeTargets(program);
-      this.validateWriteTargets(program, writeTargets);
-      this.validateShowingNames(program);
-      this.validateStyleImages(program);
-      this.validateAtRuleLists(program);
-      this.validateCueVariants(program);
-      this.validateClearTargets(program);
-      this.validateStreamLayouts(program);
-      this.validateVariantLayouts(program);
-      this.validateSpeakerNames(program);
-      this.validateEntryTemplates(program, writeTargets);
-      this.validateLints(program);
-      this.validateTypes(program);
-      this.validateStores(program);
-      this.validateSynthFields(program);
+      pass("write-targets", () => this.validateWriteTargets(program, writeTargets));
+      pass("showing-names", () => this.validateShowingNames(program));
+      pass("style-image-values", () => this.validateStyleImages(program));
+      pass("at-rule-lists", () => this.validateAtRuleLists(program));
+      pass("cue-variants", () => this.validateCueVariants(program));
+      pass("clear-targets", () => this.validateClearTargets(program));
+      pass("stream-layouts", () => this.validateStreamLayouts(program));
+      pass("variant-layouts", () => this.validateVariantLayouts(program));
+      pass("speaker-names", () => this.validateSpeakerNames(program));
+      pass("entry-templates", () => this.validateEntryTemplates(program, writeTargets));
+      pass("lints", () => this.validateLints(program));
+      this.reconcileLuauSyntax(program, fastTier);
+      pass("types", () => this.validateTypes(program));
+      pass("stores", () => this.validateStores(program));
+      pass("synth-fields", () => this.validateSynthFields(program));
     }
     this._morphSources = undefined;
     if (this._unsupported) {
-      this.reportUnsupportedConstruct(this._unsupported, program, onDiagnostic);
+      const unsupported = this._unsupported;
+      pass("unsupported-construct", () => this.reportUnsupportedConstruct(unsupported, program, onDiagnostic));
       this._unsupported = undefined;
     }
-    this.reportDeclarationWarnings(this._declarationWarnings, uri, onDiagnostic);
+    pass("declaration-warnings", () => this.reportDeclarationWarnings(this._declarationWarnings, uri, onDiagnostic));
     this._declarationWarnings = [];
     if (compileThrew) {
-      this.reportCompileThrow(thrown, uri, program, onDiagnostic);
+      pass("compile-throw", () => this.reportCompileThrow(thrown, uri, program, onDiagnostic));
     }
     if (this._config.workspace !== undefined) {
       program.workspace = this._config.workspace;
@@ -5420,50 +5441,42 @@ export class SparkdownCompiler {
     return undefined;
   }
 
-  validateSyntax(program: SparkProgram) {
+  validateSyntax(program: SparkProgram): Map<string, FastTierDiagnostics> {
     const uri = program.uri;
     profile("start", this._profilerId, "validateSyntax", uri);
     const work = this._passWork.pass("validateSyntax", "marks");
-    for (const uri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(uri);
-      if (doc) {
-        const annotations = this.documents.annotations(uri);
-        const cur = annotations.validations.iter();
-        while (cur.value) {
-          evaluatedIn(work, uri);
-          const diagnostic = cur.value.type;
-          if (diagnostic.message) {
-            const range = doc.range(cur.from, cur.to);
-            if (range) {
-              const severity =
-                diagnostic.severity === "error"
-                  ? DiagnosticSeverity.Error
-                  : diagnostic.severity === "warning"
-                    ? DiagnosticSeverity.Warning
-                    : diagnostic.severity === "info"
-                      ? DiagnosticSeverity.Information
-                      : DiagnosticSeverity.Warning;
-              program.diagnostics ??= {};
-              program.diagnostics[uri] ??= [];
-              program.diagnostics[uri].push({
-                range,
-                severity,
-                message: diagnosticMarkup(diagnostic.message),
-                relatedInformation: [
-                  {
-                    location: { uri, range },
-                    message: "",
-                  },
-                ],
-                source: LANGUAGE_NAME,
-              });
-            }
-          }
-          cur.next();
-        }
+    const fastTier = new Map<string, FastTierDiagnostics>();
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      if (!doc) continue;
+      const validations = this.documents.annotations(scriptUri).validations;
+      evaluatedIn(work, scriptUri, validations.size);
+      const fast = fastTierDiagnostics(
+        scriptUri,
+        doc,
+        this.documents.tree(scriptUri),
+        validations,
+        { luau: scriptUri !== BUILTINS_PRELUDE_URI },
+      );
+      if (fast.diagnostics.length > 0) {
+        ((program.diagnostics ??= {})[scriptUri] ??= []).push(...fast.diagnostics);
       }
+      if (fast.luauSyntax.length > 0) fastTier.set(scriptUri, fast);
     }
     profile("end", this._profilerId, "validateSyntax", uri);
+    return fastTier;
+  }
+
+  reconcileLuauSyntax(program: SparkProgram, fastTier: ReadonlyMap<string, FastTierDiagnostics>) {
+    for (const [scriptUri, fast] of fastTier) {
+      const diagnostics = program.diagnostics?.[scriptUri];
+      const doc = this.documents.get(scriptUri);
+      if (!diagnostics || !doc) continue;
+      const { withheld, superseded, restored } = reconcileLuauSyntax(fast, diagnostics, doc);
+      if (withheld.size > 0 || superseded.size > 0 || restored.length > 0) {
+        program.diagnostics![scriptUri] = [...diagnostics.filter((d) => !withheld.has(d) && !superseded.has(d)), ...restored];
+      }
+    }
   }
 
   validateImageAttributes(program: SparkProgram) {
@@ -6650,45 +6663,15 @@ export class SparkdownCompiler {
         else report(scriptUri, doc.range(setting.from, setting.to), "UnknownTypecheckMode", unknownModeMessage(setting.value));
       }
       const unresolved: { name: string; range: Range }[] = [];
-      const errors: SparkDiagnostic[] = [];
       for (const d of program.diagnostics?.[scriptUri] ?? []) {
         const message = typeof d.message === "string" ? d.message : d.message.value;
         const path = /Cannot find (?:variable|item or path) named `([^`]+)`/.exec(message)?.[1];
         if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range });
-        if (
-          d.severity === DiagnosticSeverity.Error &&
-          !isPlacementMessage(message) &&
-          !isStartSceneMessage(message)
-        ) {
-          errors.push(d);
-        }
       }
-      const checked = this._typechecker.checkDocument(scriptUri, doc.read(0, doc.length), tree, mode);
-      const tokenOf = (d: { end: { line: number; character: number } }) => ({ line: d.end.line, character: Math.max(d.end.character - 1, 0) });
-      const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.message : d.message.value);
-      const meets = (e: Range, d: { start: Range["start"]; end: Range["end"] }) => {
-        if (rangeContains(e, d.start) || rangeContains(e, tokenOf(d)) || rangeContains(d, e.start)) return true;
-        const from = doc.offsetAt(e.end);
-        const to = doc.offsetAt(d.start);
-        return from <= to && /^\s*$/.test(doc.read(from, to));
-      };
-      const replaced = new Set<SparkDiagnostic>();
-      const replacing = new Set<(typeof checked)[number]>();
-      for (const d of checked) {
-        if (!d.syntax) continue;
-        for (const e of errors) {
-          if (messageOf(e) === d.message && meets(e.range, d)) {
-            replaced.add(e);
-            replacing.add(d);
-          }
-        }
-      }
-      for (const d of checked) {
+      for (const d of this._typechecker.checkDocument(scriptUri, doc.read(0, doc.length), tree, mode)) {
         if (d.unknownGlobal !== undefined && unresolved.some((u) => u.name === d.unknownGlobal && rangeContains(u.range, d.start))) continue;
-        if (d.syntax && !d.ofString && !replacing.has(d) && errors.some((e) => !replaced.has(e) && rangeContains(e.range, tokenOf(d)))) continue;
-        report(scriptUri, { start: d.start, end: d.end }, d.code, d.message, d.syntax ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning);
+        report(scriptUri, { start: d.start, end: d.end }, d.code, d.message);
       }
-      if (replaced.size > 0) program.diagnostics![scriptUri] = program.diagnostics![scriptUri]!.filter((d) => !replaced.has(d));
     }
     this._typechecker.endCompile();
     profile("end", this._profilerId, "validateTypes", uri);
