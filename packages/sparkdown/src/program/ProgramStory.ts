@@ -72,6 +72,7 @@ import {
 import {
   CALL_ARGS_UNKNOWN,
   CALL_METHOD,
+  CALL_RECEIVER_LAST,
   CALL_DISCARD,
   CALL_STYLED,
   CALL_TUNNEL,
@@ -2391,6 +2392,11 @@ export class ProgramStory implements StoryEngine {
       case Op.CallValue: {
         this.callsMade += 1;
         const count = auxOf(w0);
+        if (flags & CALL_RECEIVER_LAST) {
+          const stack: unknown[] = state.evaluationStack;
+          const receiver = stack.splice(stack.length - 2, 1)[0];
+          stack.splice(stack.length - count, 0, receiver);
+        }
         callValueAsFunction(
           this,
           count === CALL_ARGS_UNKNOWN ? -1 : count,
