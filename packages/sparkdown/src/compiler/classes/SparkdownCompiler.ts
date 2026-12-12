@@ -5147,12 +5147,14 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "populateImplicitDefs", uri);
     const resolvedImplicits = new Set<string>();
+    const work = this._passWork.pass("populateImplicitDefs", "marks");
     for (const uri of Object.keys(program.scripts)) {
       const doc = this.documents.get(uri);
       if (doc) {
         const annotations = this.documents.annotations(uri);
         const cur = annotations.implicits.iter();
         while (cur.value) {
+          evaluatedIn(work, uri);
           const text = doc.read(cur.from, cur.to).trim();
           if (!resolvedImplicits.has(text)) {
             resolvedImplicits.add(text);
@@ -6124,6 +6126,8 @@ export class SparkdownCompiler {
   }
 
   populateStyleImages(program: SparkProgram) {
+    this._passWork.pass("populateStyleImages", "keys").evaluated +=
+      Object.keys(program.context?.["style"] ?? {}).length + this.sparkleKeys(program);
     const found = collectStyleImages(program.context?.["style"]);
     const sparkle = program.sparkle;
     const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
@@ -6141,6 +6145,7 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateStyleImages", uri);
     let holders: ImageHolderEntry[] | undefined;
+    const holderWork = this._passWork.pass("imageHolders", "keys");
     this._passWork.pass("validateStyleImages", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
@@ -6159,7 +6164,7 @@ export class SparkdownCompiler {
           }
           if (!holders) {
             holders = imageHolders(program);
-            this._passWork.pass("imageHolders", "keys").evaluated += holders.length;
+            holderWork.evaluated += holders.length;
           }
           const known = holders;
           for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
@@ -6706,6 +6711,8 @@ export class SparkdownCompiler {
     const declarationWork = this._passWork.pass("validateReferences:declaredParentTypes", "marks");
     const referenceWork = this._passWork.pass("validateReferences", "statements");
     const distances = this._passWork.pass("closeMatch", "distance computations");
+    const layerWork = this._passWork.pass("collectLayerNames", "keys");
+    const picturedWork = this._passWork.pass("picturedCharacters", "keys");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = this.documents.tree(scriptUri);
@@ -6756,7 +6763,7 @@ export class SparkdownCompiler {
       }
       if (!layerNames) {
         layerNames = collectLayerNames(program);
-        this._passWork.pass("collectLayerNames", "keys").evaluated += layerNames.size;
+        layerWork.evaluated += layerNames.size;
       }
       return Boolean(name) && layerNames.has(name!);
     };
@@ -6768,7 +6775,9 @@ export class SparkdownCompiler {
       }
       if (!pictured) {
         pictured = picturedCharacters(program.context);
-        this._passWork.pass("picturedCharacters", "keys").evaluated += pictured.size;
+        for (const type of PICTURE_OWNER_TYPES) {
+          picturedWork.evaluated += Object.keys(program.context?.[type] ?? {}).length;
+        }
       }
       return pictured.has(name);
     };

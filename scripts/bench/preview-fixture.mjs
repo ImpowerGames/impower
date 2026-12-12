@@ -238,6 +238,8 @@ function surfaceScript() {
     "  & trust = trust + 1",
     "  The count stands at {trust}.",
     ...surfaceLooks(SURFACE_LOOKS).map((look) => `  [[hero_calm:${look}]]`),
+    "  [[hide hero]]",
+    "  [[hide status]]",
     "  [[clear hud]]",
     "end",
     "",
