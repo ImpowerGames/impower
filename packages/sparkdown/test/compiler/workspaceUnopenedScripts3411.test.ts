@@ -57,8 +57,9 @@ class TestWorkspace extends SparkdownWorkspace {
           const run = () => this.compiler.compile({ textDocument: { uri: params.textDocument.uri } });
           if (this.holdNextCompile) {
             this.holdNextCompile = false;
+            const result = run();
             return new Promise((resolve) => {
-              this.releaseCompile = () => resolve(run());
+              this.releaseCompile = () => resolve(result);
             });
           }
           return Promise.resolve(run());
@@ -265,6 +266,48 @@ describe("a project whose other scripts were loaded but never opened", () => {
       expect(Math.min(errorsIn(moved, SUB_SCENE), 1)).toBe(errors);
     });
   }
+
+  const inFlight = async (workspace: TestWorkspace, change: () => Promise<unknown>) => {
+    await workspace.compile(MAIN, false);
+    workspace.holdNextCompile = true;
+    const running = workspace.compile(MAIN, true);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(workspace.compiles).toBe(2);
+    await change();
+    const waiting = workspace.compile(MAIN, false);
+    workspace.releaseCompile!();
+    await running;
+    return waiting;
+  };
+
+  it("does not answer with a compile in flight that started before an unopened script changed", async () => {
+    const workspace = story("scene start\n  -> next_scene\nend\n");
+    const after = await inFlight(workspace, async () => {
+      workspace.disk.set(SCENE, { text: "scene broken\n  New.\nend\n", version: 0 });
+      await workspace.changeFile(SCENE);
+    });
+    expect(errorsIn(after, MAIN)).toBeGreaterThan(0);
+  });
+
+  it("does not answer with a compile in flight that started before a script was created", async () => {
+    const workspace = story("scene start\n  -> extra_scene\nend\n");
+    const after = await inFlight(workspace, async () => {
+      workspace.disk.set(EXTRA, { text: "scene extra_scene\n  New.\nend\n", version: 0 });
+      await workspace.createFile(EXTRA);
+    });
+    expect(Object.keys(after?.scripts ?? {})).toContain(EXTRA);
+    expect(errorsIn(after, MAIN)).toBe(0);
+  });
+
+  it("does not answer with a compile in flight that started before a script was deleted", async () => {
+    const workspace = story("scene start\n  -> next_scene\nend\n");
+    const after = await inFlight(workspace, async () => {
+      workspace.disk.delete(SCENE);
+      await workspace.deleteFile(SCENE);
+    });
+    expect(Object.keys(after?.scripts ?? {})).not.toContain(SCENE);
+    expect(errorsIn(after, MAIN)).toBeGreaterThan(0);
+  });
 
   it("compiles again after a keystroke in the open script", async () => {
     const workspace = story("scene start\n  Hello.\nend\n", "scene next_scene\n  Hi.\nend\n");
