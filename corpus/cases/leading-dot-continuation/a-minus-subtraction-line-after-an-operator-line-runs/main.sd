@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local y = 1
+    + 9
+    - 3
+  return y
+end

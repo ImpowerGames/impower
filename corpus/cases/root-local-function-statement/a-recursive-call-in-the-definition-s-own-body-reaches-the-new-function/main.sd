@@ -1,0 +1,10 @@
+function change()
+  function type(n)
+    if n == 0 then return 'replacement' end
+    return type(n - 1)
+  end
+  return type(1)
+end
+scene start
+  Got {change()}.
+end

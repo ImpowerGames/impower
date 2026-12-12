@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { n = 1 }
+  function t.bump(self) self.n = self.n + 1 end
+  (t)
+    :bump()
+  return t.n
+end

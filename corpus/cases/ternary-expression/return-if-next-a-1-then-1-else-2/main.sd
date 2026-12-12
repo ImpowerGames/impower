@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = {1}
+  return if next({a = 1}) then 1 else 2
+end

@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function pair_first(a) return a end
+local function identity(x) return x end
+local t = pair_first(identity)(5)
+assert(t == 5, "got " .. tostring(t))
+
+end

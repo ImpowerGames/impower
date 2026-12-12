@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local pos = string.match("hello world", "()")
+host_record(pos)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 1 then
+  end
+  return 1
+end

@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+for p, c in utf8.codes("") do
+host_record(p)
+end
+host_record("done")
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "done" then
+  end
+  return "done"
+end

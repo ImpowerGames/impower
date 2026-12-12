@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function f(b) local b = 99 return b end
+assert(f(1) == 99)
+
+end

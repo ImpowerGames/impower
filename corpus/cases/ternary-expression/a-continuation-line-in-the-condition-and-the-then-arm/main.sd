@@ -1,0 +1,12 @@
+scene start
+  Value {f({ok = true, a = 1})}.
+end
+function f(t)
+  local y = if t
+    .ok
+    then t
+      .a
+      + 10
+    else 2
+  return y
+end

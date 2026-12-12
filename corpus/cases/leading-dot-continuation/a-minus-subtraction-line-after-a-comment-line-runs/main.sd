@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a = 10
+  local total = a
+    -- note
+    - 3
+  return total
+end

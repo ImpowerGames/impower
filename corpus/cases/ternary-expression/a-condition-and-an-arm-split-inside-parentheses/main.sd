@@ -1,0 +1,11 @@
+scene start
+  Value {f(true, true)}.
+end
+function f(a, b)
+  local y = if (a and
+    b)
+    then (1
+      + 10)
+    else 2
+  return y
+end

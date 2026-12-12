@@ -1,0 +1,8 @@
+{
+  "area": "missing-method-call",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MissingMethodCall.test.ts",
+    "test": "calls that keep their own errors > a __namecall handler still takes the call"
+  }
+}

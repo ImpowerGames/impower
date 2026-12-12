@@ -129,12 +129,121 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
     "scripts/portraits.sd",
     CHARACTERS.flatMap((c) => EXPRESSIONS.slice(0, 4).map((e) => `define ${c.id}_${e}_gloved as filtered_image with\n  image = image.${c.id}_${e}\n  attributes = { "gloves" }\nend\n`)).join("\n"),
   );
+  files.set("scripts/definitions.sd", DEFINITIONS);
+  files.set("scripts/surface.sd", surfaceScript());
+  files.set("scripts/tally.luau", "function tally_twice(count)\n  return count * 2\nend\n");
   let seed = 1;
   for (const c of CHARACTERS) for (const e of EXPRESSIONS) files.set(`assets/${c.id}_${e}.svg`, portraitSvg(c.id, e, seed++));
   return {
     files,
     target: { line, word: "concerned", lineText, sceneLines: lines.length - header.length, thenLines: then.length },
   };
+}
+
+const keyframes = (group, from, middle) =>
+  ["  keyframes {", ...[["from", from], ["50%", middle], ["to", from]].flatMap(([at, state]) => [`    ${at} {`, `      ${group} {`, `        state = ${state}`, "      }", "    }"]), "  }"];
+
+const DEFINITIONS = [
+  "define ui as config with",
+  '  layouts_initial = { "textbox", "hud" }',
+  "end",
+  "",
+  "morph blink {",
+  "  blend = cut",
+  "  unless = mouth.open",
+  ...keyframes("eyes", "open", "closed"),
+  "}",
+  "",
+  "morph wince as blink {",
+  "  unless = mouth.teeth",
+  "}",
+  "",
+  "morph talk {",
+  "  blend = cut",
+  ...keyframes("mouth", "closed", "open"),
+  "  timing {",
+  "    trigger = speech",
+  "  }",
+  "}",
+  "",
+  "layout hud {",
+  "  clock { text }",
+  "  status { image }",
+  "  feed {",
+  "    stream {",
+  "      template.dialogue.bubble { text }",
+  "    }",
+  "  }",
+  "}",
+  "",
+  "stream hud {",
+  "  advance = auto",
+  "}",
+  "",
+  "style status {",
+  "  image = hero_calm",
+  "  @showing(hud) { image = hero_happy }",
+  "  @showing(feed) { image = hero_shy }",
+  "  @media (min-width: sm) {",
+  "    height = 50%",
+  "  }",
+  "}",
+  "",
+  "style unread_panel {",
+  "  height = 100%",
+  "}",
+  "",
+  "define rival_calm_hatted as filtered_image with",
+  "  image = image.rival_calm",
+  '  attributes = { "hat" }',
+  "end",
+  "",
+].join("\n");
+
+const LOOK_PARTS = ["gloves", "hat", "bandage", "young", "cushion"];
+const LOOK_GAZES = ["", "eyes.closed", "look.left", "look.right"];
+
+const surfaceLooks = (count) => {
+  const looks = [];
+  for (let mask = 1; mask < 1 << LOOK_PARTS.length && looks.length < count; mask++) {
+    for (const gaze of LOOK_GAZES) {
+      if (looks.length >= count) break;
+      looks.push([...LOOK_PARTS.filter((_, i) => mask & (1 << i)), ...(gaze ? [gaze] : [])].join(":"));
+    }
+  }
+  return looks;
+};
+
+const SURFACE_LOOKS = 72;
+
+function surfaceScript() {
+  return [
+    "store trust = 0",
+    "",
+    "scene SURFACE",
+    "  [[open hud]]",
+    "  @clock: 12:00",
+    "  @clok: 12:01",
+    "  HERO [whisper]:",
+    "    [[hero_calm morph talk]]",
+    "    Keep it down.",
+    "  RIVAL [bad-variant]:",
+    "    [[rival_smug morph talk]]",
+    "    Make me.",
+    "  RIVAL:",
+    "    [[rival_calm_hatted morph tlak]]",
+    "    Or do not.",
+    "  [[hero_clam]]",
+    "  [[hero_calm wait 2]]",
+    "  & trust = trust + 1",
+    "  The count stands at {trust}.",
+    ...surfaceLooks(SURFACE_LOOKS).map((look) => `  [[hero_calm:${look}]]`),
+    "  [[hide hero]]",
+    "  [[hide status]]",
+    "  [[clear hud]]",
+    "end",
+    "",
+  ].join("\n");
 }
 
 export function buildLoopFixture({ passes = 20000 } = {}) {

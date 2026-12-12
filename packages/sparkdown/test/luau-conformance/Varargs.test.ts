@@ -1,32 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { testCompiler, testStory } from "../engineUnderTest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 
-function compileAndCapture(source: string): {
+function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
   recorded: unknown[];
 } {
-  const compiler = testCompiler();
-  compiler.configure({
-    files: [
-      {
-        uri: "inmemory:///main.sd",
-        type: "script",
-        name: "main",
-        ext: "sd",
-        text: source,
-        version: 1,
-        languageId: "sparkdown",
-      },
-    ],
-  });
-  const result = compiler.compile({
-    textDocument: { uri: "inmemory:///main.sd" },
-  });
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
   const errors: string[] = [];
-  if (!result.program.chunks) {
-    return { errors: ["NO_COMPILED"], recorded: [] };
-  }
-  const story = testStory(result.program.chunks);
   const recorded: unknown[] = [];
   story.BindExternalFunction("host_record", (v: unknown) => {
     recorded.push(v);
@@ -38,7 +19,7 @@ function compileAndCapture(source: string): {
 }
 
 describe("Luau varargs", () => {
-  test("function with only `...` captures all args", () => {
+  test("function with only `...` captures all args", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -51,12 +32,12 @@ function f(...) return select("#", ...) end
 host_record(f())
 host_record(f(10, 20, 30))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([0, 3]);
   });
 
-  test("function with regular params plus `...`", () => {
+  test("function with regular params plus `...`", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -70,12 +51,12 @@ function f(a, b, ...)
 end
 host_record(f(100, 200, 1, 2, 3))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([303]);
   });
 
-  test("missing regular params bind to nil on variadic call", () => {
+  test("missing regular params bind to nil on variadic call", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -90,12 +71,12 @@ end
 host_record(f())
 host_record(f(7))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["nil", "7"]);
   });
 
-  test("select(n, ...) returns nth and following extras", () => {
+  test("select(n, ...) returns nth and following extras", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -107,12 +88,12 @@ function run()
 function f(...) return select(2, ...) end
 host_record(f(10, 20, 30))
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([20]);
   });
 
-  test("`{...}` packs varargs into a table in source order", () => {
+  test("`{...}` packs varargs into a table in source order", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -129,12 +110,12 @@ function f(...)
 end
 f("a", "b", "c")
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["a", "b", "c"]);
   });
 
-  test("`return ...` propagates all varargs via multi-target assignment", () => {
+  test("`return ...` propagates all varargs via multi-target assignment", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -149,12 +130,12 @@ host_record(a)
 host_record(b)
 host_record(c)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual([1, 2, 3]);
   });
 
-  test("`...` as last call-arg spreads into receiving stdlib", () => {
+  test("`...` as last call-arg spreads into receiving stdlib", (context) => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
 scene start
@@ -168,7 +149,7 @@ function f(...)
 end
 f(10, 20, 30)
 end
-`);
+`, context);
     expect(errors).toEqual([]);
     expect(recorded).toEqual(["10/20/30"]);
   });

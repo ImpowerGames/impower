@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+do
+  function inner(n)
+    return n * 2
+  end
+end
+assert(inner(5) == 10, "got " .. tostring(inner(5)))
+
+end

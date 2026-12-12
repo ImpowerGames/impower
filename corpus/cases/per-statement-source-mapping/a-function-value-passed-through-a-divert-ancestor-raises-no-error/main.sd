@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function noinline(x, ...) local s, r = pcall(function(y) return y end, x) return r end
+assert(noinline(42) == 42)
+
+end

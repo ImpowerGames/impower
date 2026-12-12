@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function f(...)
+  host_record(string.format("%d/%d/%d", ...))
+end
+f(10, 20, 30)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "10/20/30" then
+  end
+  return "10/20/30"
+end

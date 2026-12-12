@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f(): number
+  -- note
+  | string
+  return 5
+end

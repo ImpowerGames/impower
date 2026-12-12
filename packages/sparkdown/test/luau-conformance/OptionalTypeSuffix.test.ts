@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { checkLuau, describeDiagnostic, expectLuauSyntax } from "./typecheckTestHarness";
-import { makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 
 function nodeNamesAt(source: string, from: number, length: number): string[] {
@@ -104,7 +104,7 @@ describe("a type ending in `?` ends at the `?`", () => {
 });
 
 describe("the code after a type ending in `?` still runs", () => {
-  test.each([
+  test.for<[string, string]>([
     ["a local", `function f()\n  local v: number?\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a local and a blank line", `function f()\n  local v: number?\n\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a local with a statement on the same line", `function f()\n  local v: number? return 5\nend\nscene start\n  Value {f()}.\nend\n`],
@@ -120,34 +120,34 @@ describe("the code after a type ending in `?` still runs", () => {
     ["a single-quoted string literal return type", `function f(): 'x'\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a parenthesized return type", `function f(): (number)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a type alias", `function f()\n  type T = number?\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
-  ])("after %s", (_name, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ])("after %s", ([_name, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
   });
 
-  test.each([["type Bar = |?"], ["type Baz = ?"], ["local _v: ?number"]])(
+  test.for<[string]>([["type Bar = |?"], ["type Baz = ?"], ["local _v: ?number"]])(
     "after `%s`, which is reported, the rest of the function still runs",
-    (line) => {
-      const ctx = makeRuntimeStoryFromSource(`function f()\n  ${line}\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`);
+    ([line], context) => {
+      const ctx = makeRuntimeStoryFromSource(`function f()\n  ${line}\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`, context);
       expect(ctx.errorMessages).toContain("Expected type, got '?'");
       expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
     },
   );
 
-  test("a local declared after one with an optional type stays local", () => {
+  test("a local declared after one with an optional type stays local", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `function f()\n  local _v: number?\n  local s = 7\n  return s\nend\nscene start\n  Value {f()} {s}.\nend\n`,
+      `function f()\n  local _v: number?\n  local s = 7\n  return s\nend\nscene start\n  Value {f()} {s}.\nend\n`, context,
     );
     expect(ctx.story.ContinueMaximally()).toBe("Value 7 nil.\n");
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["a local", `scene start\n  Before.\n  -> after\nend\nfunction f()\n  local _v: number?\nend\nscene after\n  After.\nend\n`],
     ["a return type", `scene start\n  Before.\n  -> after\nend\nfunction f(): number?\nend\nscene after\n  After.\nend\n`],
     ["a type alias", `scene start\n  Before.\n  -> after\nend\nfunction f()\n  type T = number?\nend\nscene after\n  After.\nend\n`],
-  ])("the text after a function ending in %s stays prose", (_name, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ])("the text after a function ending in %s stays prose", ([_name, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Before.\nAfter.\n");
   });
@@ -171,7 +171,7 @@ describe("a space before the `?` suffix still reads as Luau", () => {
     expect(checkLuau(`\n${snippet}`).syntaxDiagnostics.map(describeDiagnostic)).toEqual([]);
   });
 
-  test.each([
+  test.for<[string, string]>([
     ["a local", `function f()\n  local v: number ? = 5\n  return v\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a local whose value follows the `?` directly", `function f()\n  local v: number ?= 5\n  return v\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a named type", `function f()\n  local v: Foo ? = 5\n  return v\nend\nscene start\n  Value {f()}.\nend\n`],
@@ -180,15 +180,15 @@ describe("a space before the `?` suffix still reads as Luau", () => {
     ["a type alias", `function f()\n  type T = number ?\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a return type", `function f(): number ?\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`],
     ["a union", `function f()\n  local v: number ? | string = 5\n  return v\nend\nscene start\n  Value {f()}.\nend\n`],
-  ])("the code after %s still runs", (_name, source) => {
-    const ctx = makeRuntimeStoryFromSource(source);
+  ])("the code after %s still runs", ([_name, source], context) => {
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Value 5.\n");
   });
 
-  test("the text after a spaced optional type in a scene stays prose", () => {
+  test("the text after a spaced optional type in a scene stays prose", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  Before.\n  local w: number ?\n  After.\nend\n`,
+      `scene start\n  Before.\n  local w: number ?\n  After.\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Before.\nAfter.\n");

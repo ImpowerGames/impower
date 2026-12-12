@@ -1,0 +1,29 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f(n)
+  local x = "f outer"
+  while true do
+    local x = "f inner " .. n
+    if n > 0 then
+      return x
+    end
+    break
+  end
+  return x
+end
+local x = "caller"
+for n = 0, 3 do
+  local got = f(n)
+  local want = n > 0 and ("f inner " .. n) or "f outer"
+  assert(got == want, "f(" .. n .. ") is " .. tostring(got))
+  assert(x == "caller", "caller x replaced: " .. tostring(x))
+end
+
+
+end

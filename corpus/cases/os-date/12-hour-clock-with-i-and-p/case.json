@@ -1,0 +1,8 @@
+{
+  "area": "os-date",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/OsDate.test.ts",
+    "test": "os.date — format strings > 12-hour clock with %I and %p"
+  }
+}

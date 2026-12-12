@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local a = setmetatable({}, { __eq = function() return false end })
+host_record(a == a)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == false then
+  end
+  return false
+end

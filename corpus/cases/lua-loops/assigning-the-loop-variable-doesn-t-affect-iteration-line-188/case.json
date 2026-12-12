@@ -1,0 +1,8 @@
+{
+  "area": "lua-loops",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaLoops.test.ts",
+    "test": "numeric for: hidden index + Luau direction semantics > assigning the loop variable doesn't affect iteration (line 188)"
+  }
+}

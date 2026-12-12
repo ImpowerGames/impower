@@ -1,0 +1,10 @@
+function change()
+  local function inner()
+    type = function(x) return 'replacement' end
+    return type(1)
+  end
+  return inner()
+end
+scene start
+  Got {change()}.
+end

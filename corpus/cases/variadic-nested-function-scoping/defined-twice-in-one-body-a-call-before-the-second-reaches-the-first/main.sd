@@ -1,0 +1,13 @@
+function run()
+  function f(a, ...)
+    return a + select("#", ...)
+  end
+  local first = f(10, 1, 2)
+  function f(a, ...)
+    return a * 100
+  end
+  return first .. " " .. f(2, 1)
+end
+scene start
+  Got {run()}.
+end

@@ -81,8 +81,8 @@ describe("synth field editing", () => {
     expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true, rate = 7, strength = 0.25 }\nend\n"));
   });
 
-  it("restores an arpeggio's tone list as a list when it is switched off and on again", async () => {
-    const arp = "define arp as synth with\n  arpeggio = { on = true, rate = 8, tones = { 1, 2 } }\nend\n";
+  it("restores an arpeggio's step records as a list when it is switched off and on again", async () => {
+    const arp = "define arp as synth with\n  arpeggio = {\n    on = true,\n    rate = 8,\n    steps = {\n      { tone = 1 },\n      { tone = 2, level = 0.5 }\n    }\n  }\nend\n";
     const { controller, state, text } = setup(story + arp);
     const target = () => state()!.target;
     await controller.select({ uri, line: 3 });
@@ -90,11 +90,11 @@ describe("synth field editing", () => {
     expect(text()).not.toContain("arpeggio");
     await controller.select({ uri, line: 3 });
     const restore = controller.restorable("arpeggio");
-    expect(restore).toEqual({ "arpeggio.rate": 8, "arpeggio.tones": [1, 2] });
+    expect(restore).toEqual({ "arpeggio.rate": 8, "arpeggio.steps": [{ tone: 1 }, { tone: 2, level: 0.5 }] });
     expect(await controller.commit(switchModulator("arpeggio", true, target().inherited, target().fields, restore))).toBe(true);
     expect(text()).toBe(story + arp);
     await controller.select({ uri, line: 3 });
-    expect(target().synth).toMatchObject({ arpeggio: { on: true, rate: 8, tones: [1, 2] } });
+    expect(target().synth).toMatchObject({ arpeggio: { on: true, rate: 8, steps: [{ tone: 1 }, { tone: 2, level: 0.5 }] } });
   });
 
   it("writes only on = false for a modulator its parent enables", async () => {

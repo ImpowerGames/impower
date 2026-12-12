@@ -1,0 +1,5 @@
+scene start
+  Before.
+  local w: number ?
+  After.
+end

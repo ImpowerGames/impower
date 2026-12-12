@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { runConformanceSource } from "./conformanceTestHarness";
 
 describe("a closure captures the outer local it reads", () => {
-  test.each([
+  test.for<[string, string]>([
     [
       "a nested function declares a local of the same name",
       "local x = 7\nlocal f = function()\n  local g = function()\n    local x = 3\n    return x\n  end\n  return x + g() - 3\nend\nassert(f() == 7)\n",
@@ -23,15 +23,15 @@ describe("a closure captures the outer local it reads", () => {
       "a loop in the body declares a variable of the same name",
       "local x = 7\nlocal f = function()\n  for x = 1, 2 do end\n  return x\nend\nassert(f() == 7)\n",
     ],
-  ])("%s", (_name, source) => {
-    const r = runConformanceSource(source);
+  ])("%s", ([_name, source], context) => {
+    const r = runConformanceSource(source, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test("a parameter of the same name is the closure's own", () => {
+  test("a parameter of the same name is the closure's own", (context) => {
     const r = runConformanceSource(
-      "local x = 7\nlocal f = function(x) return x end\nassert(f(3) == 3)\n",
+      "local x = 7\nlocal f = function(x) return x end\nassert(f(3) == 3)\n", context,
     );
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
@@ -39,7 +39,7 @@ describe("a closure captures the outer local it reads", () => {
 });
 
 describe("a function of the same name declared elsewhere is another variable", () => {
-  test.each([
+  test.for<[string, string]>([
     [
       "declared in a nested function",
       `local x = 7
@@ -100,13 +100,13 @@ local f = function()
 end
 assert(f() == 7)`,
     ],
-  ])("%s", (_name, source) => {
-    const r = runConformanceSource(source);
+  ])("%s", ([_name, source], context) => {
+    const r = runConformanceSource(source, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test.each([
+  test.for<[string, string]>([
     [
       "a local's initializer reads the outer local",
       `local x = 7
@@ -141,13 +141,13 @@ local f = make()
 assert(f() == 8)
 assert(f() == 9)`,
     ],
-  ])("%s", (_name, source) => {
-    const r = runConformanceSource(source);
+  ])("%s", ([_name, source], context) => {
+    const r = runConformanceSource(source, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
-  test.each([
+  test.for<[string, string]>([
     [
       "in the function's body",
       `local x = function() return 7 end
@@ -180,8 +180,8 @@ local f = function()
 end
 assert(f() == 9)`,
     ],
-  ])("a function statement %s binds the name", (_name, source) => {
-    const r = runConformanceSource(source);
+  ])("a function statement %s binds the name", ([_name, source], context) => {
+    const r = runConformanceSource(source, context);
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });

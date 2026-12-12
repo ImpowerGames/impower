@@ -1,0 +1,8 @@
+{
+  "area": "define-method-enclosing-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/DefineMethodEnclosingLocals.test.ts",
+    "test": "defines nested many levels in functions > compile in bounded syntax-node reads and read the outermost local"
+  }
+}

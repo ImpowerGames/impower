@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local s = string.pack("b", -1)
+host_record(string.byte(s, 1))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 255 then
+  end
+  return 255
+end

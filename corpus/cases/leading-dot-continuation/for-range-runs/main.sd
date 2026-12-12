@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { n = 3 }
+  local s = 0
+  for i = 1, t
+    .n do
+    s = s + i
+  end
+  return s
+end

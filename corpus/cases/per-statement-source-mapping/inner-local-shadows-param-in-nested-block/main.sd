@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function f(b)
+  if b == 1 then local b = 100 return b end
+  return b
+end
+assert(f(1) == 100)
+assert(f(2) == 2)
+
+end

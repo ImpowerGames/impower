@@ -15,9 +15,9 @@ describe("while loop with an empty one-line body", () => {
     expect(warnings).toHaveLength(1);
   });
 
-  test("evaluates its condition on every iteration", () => {
+  test("evaluates its condition on every iteration", (context) => {
     const r = runConformanceSource(
-      `local n = 0\nlocal function step()\n  n = n + 1\n  return n < 3\nend\nwhile step() do end\nassert(n == 3, "n is " .. tostring(n))\n`,
+      `local n = 0\nlocal function step()\n  n = n + 1\n  return n < 3\nend\nwhile step() do end\nassert(n == 3, "n is " .. tostring(n))\n`, context,
     );
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);

@@ -1,0 +1,15 @@
+function run()
+  local base = 10
+  local bar = function(n)
+    add(n)
+  end
+  function add(n, ...)
+    base = base + n
+  end
+  bar(1)
+  bar(2)
+  return base
+end
+scene start
+  Got {run()}.
+end

@@ -1,0 +1,7 @@
+store f = nil
+scene start
+  local a = 1
+  & while true do local a = 2 f = function() return a end break end
+  local a = 3
+  Got {f()}.
+end

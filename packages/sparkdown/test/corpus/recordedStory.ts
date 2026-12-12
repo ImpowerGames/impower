@@ -67,8 +67,23 @@ export class CaseRecorder {
     this._made.push({ test: context.task, story, layer });
   }
 
-  tracks(layer: Layer): boolean {
-    return this._made.some((made) => made.layer === layer);
+  needsOracle(): boolean {
+    const heldByFile = new Map<string, Map<string, string[]>>();
+    return this._made.some(({ test, story, layer }) => {
+      if (layer !== "luau" || !ranToAPass(test) || story.steps.length === 0) {
+        return false;
+      }
+      if (testUnrecordableReason(test) !== null || storyUnrecordableReason(story) !== null) {
+        return false;
+      }
+      const file = repoPathOf(test.file);
+      let held = heldByFile.get(file);
+      if (!held) {
+        held = casesRecordedFrom(this.corpusRoot, areaOfTestFile(test.file.filepath), file);
+        heldByFile.set(file, held);
+      }
+      return (held.get(titlesOf(test).join(" > ")) ?? []).length === 0;
+    });
   }
 
   finish(): RecordOutcome[] {
@@ -211,32 +226,25 @@ export const announce = (outcomes: readonly RecordOutcome[]): void => {
   }
 };
 
-export const sharedRecorder = new CaseRecorder(CORPUS_ROOT);
+export const sharedRecorder: CaseRecorder = shareRecording(() => {
+  const recorder = new CaseRecorder(CORPUS_ROOT);
+  return {
+    recorder,
+    settle: async (write: boolean) => {
+      if (recorder.needsOracle()) {
+        recorder.useOracle({
+          vm: await loadOfficialLuauVm(),
+          ticket: (write && process.env["SPARKDOWN_CORPUS_LUAU_TICKET"]) || null,
+        });
+      }
+      return recorder.settleYielding(write);
+    },
+    announce,
+  };
+}).recorder;
 
-shareRecording({
-  settle: async (write) => {
-    if (write && sharedRecorder.tracks("luau")) {
-      sharedRecorder.useOracle({
-        vm: await loadOfficialLuauVm(),
-        ticket: process.env["SPARKDOWN_CORPUS_LUAU_TICKET"] || null,
-      });
-    }
-    return sharedRecorder.settleYielding(write);
-  },
-  announce,
-});
-
-export const sharedTracks = (path: string, layer: Layer, recording: boolean = recordingRequested): boolean => {
-  if (!isCovered(path)) {
-    return recording;
-  }
-  if (layer !== "story") {
-    throw new Error(
-      `${path} is in a covered folder, whose shared recording holds story-layer stories; a test there that records a ${layer}-layer story passes its own CaseRecorder.`,
-    );
-  }
-  return true;
-};
+export const sharedTracks = (path: string, recording: boolean = recordingRequested): boolean =>
+  isCovered(path) || recording;
 
 export const recordedStory = (
   sources: Files,
@@ -244,7 +252,7 @@ export const recordedStory = (
   context: RecordingContext,
   recorder: CaseRecorder | null = sharedRecorder,
 ): RecordedStory => {
-  const tracking = recorder === sharedRecorder && !sharedTracks(repoPathOf(context.task.file), layer) ? null : recorder;
+  const tracking = recorder === sharedRecorder && !sharedTracks(repoPathOf(context.task.file)) ? null : recorder;
   const externals = (files: Files): Files =>
     new Map([...files].map(([path, text]) => [path, withTestExternals(text)]));
   const edits = new Map<string, Files>();

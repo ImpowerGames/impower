@@ -7,10 +7,11 @@ import { ProgramTransportEncoder } from "../../packages/sparkdown/src/workspace/
 import { DEFAULT_DESCRIPTION_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_DESCRIPTION_DEFINITIONS";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
-import { MAIN_URI, loadProjectFiles, silenceConsole, stats } from "./benchProject";
+import { MAIN_URI, committedReplacements, loadProjectFiles, silenceConsole, stats } from "./benchProject";
 
 interface BenchConfig {
   project: string;
+  file: string;
   line: number;
   word: string;
   options: string[];
@@ -58,10 +59,12 @@ async function main() {
   setRetainProfilerEntries(true);
   const files = loadProjectFiles(config.project);
   const mainUri = MAIN_URI;
-  const mainFile = files.find((f) => f.uri === mainUri);
-  if (!mainFile) throw new Error(`${config.project} has no main.sd`);
+  if (!files.some((f) => f.uri === mainUri)) throw new Error(`${config.project} has no main.sd`);
+  const editUri = "file:///local/" + config.file;
+  const editFile = files.find((f) => f.uri === editUri);
+  if (!editFile || typeof editFile.text !== "string") throw new Error(`${config.project} has no script ${config.file}`);
   const line0 = config.line - 1;
-  const lineText: string = mainFile.text.split(/\r?\n/)[line0] ?? "";
+  const lineText: string = editFile.text.split(/\r?\n/)[line0] ?? "";
   const wordAt = lineText.indexOf(config.word);
   if (wordAt < 0) throw new Error(`"${config.word}" is not on line ${config.line}: ${JSON.stringify(lineText)}`);
   let start = wordAt;
@@ -69,13 +72,13 @@ async function main() {
   while (start > 0 && /\w/.test(lineText[start - 1]!)) start--;
   while (end < lineText.length && /\w/.test(lineText[end]!)) end++;
   const token = lineText.slice(start, end);
-  const options = config.options.filter((o) => o !== token);
+  const options = committedReplacements(token, [...new Set(config.options)].filter((o) => o !== token));
   if (!options.length) throw new Error(`no replacement for ${token}: pass --options`);
 
   realLog = silenceConsole();
   const compiler = new SparkdownCompiler();
   compiler.profilerId = PROFILER_ID;
-  const startFrom = { file: mainUri, line: line0 };
+  const startFrom = { file: editUri, line: line0 };
   compiler.configure({
     files,
     definitions: {
@@ -103,18 +106,21 @@ async function main() {
     const contentChanges = [{ range: { start: { line: line0, character: start }, end: { line: line0, character: start + current.length } }, text: option }];
     const runsBefore = compiler.chunkStore?.initializerRuns ?? 0;
     version += 1;
+    const cpu0 = process.cpuUsage();
     const t0 = performance.now();
-    compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges } as any);
+    compiler.updateDocument({ textDocument: { uri: editUri, version }, contentChanges } as any);
     current = option;
     const program = compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any).program;
     const t1 = performance.now();
     transport.encode(program);
     const t2 = performance.now();
+    const cpu = process.cpuUsage(cpu0);
     const phases = takeMeasures();
     if (i < config.warmup) continue;
     samples.push({
       option,
       wall: { compile: t1 - t0, "transport encode": t2 - t1, together: t2 - t0 },
+      cpu: { user: cpu.user / 1000, system: cpu.system / 1000, total: (cpu.user + cpu.system) / 1000 },
       phases,
       passes: {
         initializerRuns: (compiler.chunkStore?.initializerRuns ?? 0) - runsBefore,
@@ -126,6 +132,7 @@ async function main() {
   }
   const report = {
     project: config.project,
+    file: config.file,
     line: config.line,
     lineText,
     token,
@@ -135,6 +142,9 @@ async function main() {
     diagnostics: coldDiagnostics,
     coldReferences,
     wall: Object.fromEntries(Object.keys(samples[0]?.wall ?? {}).map((k) => [k, stats(samples.map((s) => s.wall[k]))])),
+    cpu: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, stats(samples.map((s) => s.cpu[k]))])),
+    cpuMean: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, samples.reduce((sum, s) => sum + s.cpu[k], 0) / samples.length])),
+    wallMean: samples.reduce((sum, s) => sum + s.wall.together, 0) / samples.length,
     phases: Object.fromEntries(
       [...new Set(samples.flatMap((s) => Object.keys(s.phases)))].map((k) => [k, stats(samples.map((s) => s.phases[k] ?? 0))]),
     ),
@@ -148,12 +158,16 @@ function printReport(report: any) {
   const row = (label: string, s: { min: number; median: number; max: number }) =>
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   const out = [
-    `language server compile: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
+    `language server compile: ${report.file} line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
     `${report.samples} samples after ${report.warmup} warm-up${report.fallback ? ` (the program was not built: ${report.fallback})` : ""}; ${report.diagnostics} diagnostics`,
     `references validated by the first compile: ${JSON.stringify(report.coldReferences)}`,
     "",
     `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.wall).map(([k, s]: any) => row(k, s)),
+    "",
+    `  ${"process CPU across together (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    ...Object.entries(report.cpu).map(([k, s]: any) => row(k, s)),
+    `  mean per edit over all ${report.samples} samples: CPU ${report.cpuMean.total.toFixed(1)} ms (user ${report.cpuMean.user.toFixed(1)}, system ${report.cpuMean.system.toFixed(1)}) against ${report.wallMean.toFixed(1)} ms wall clock`,
     "",
     `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.phases)

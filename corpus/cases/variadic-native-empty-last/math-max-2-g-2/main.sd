@@ -1,0 +1,11 @@
+function g0()
+end
+function g2()
+  return 7, 9
+end
+function run()
+  return math.max(2, g2())
+end
+scene start
+  Got {run()}.
+end

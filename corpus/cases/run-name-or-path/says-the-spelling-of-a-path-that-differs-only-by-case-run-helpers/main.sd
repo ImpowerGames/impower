@@ -1,0 +1,10 @@
+
+scene start
+  run "Helpers"
+  done
+end
+
+function harness_record(...)
+  if select("#", ...) < 0 then
+  end
+end

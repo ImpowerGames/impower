@@ -1,0 +1,19 @@
+
+scene start
+  & run()
+  done
+end
+
+function call_with_5(fn)
+return fn(5)
+end
+
+function run()
+host_record(call_with_5(function(x) return x * 3 end))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 15 then
+  end
+  return 15
+end

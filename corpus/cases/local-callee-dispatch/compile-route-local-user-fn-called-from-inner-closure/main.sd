@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function helper() return 7 end
+assert((function() local h = helper function inner() return h() end return inner() end)() == 7)
+
+end

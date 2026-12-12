@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local s = "a"
+  local y = s
+    :upper()
+  return y
+end

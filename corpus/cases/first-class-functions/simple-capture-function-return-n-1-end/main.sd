@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local n = 10
+local f = function() return n + 1 end
+host_record(f())
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 11 then
+  end
+  return 11
+end

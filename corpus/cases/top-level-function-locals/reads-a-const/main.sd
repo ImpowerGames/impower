@@ -1,0 +1,7 @@
+const a = 1
+function g()
+  return a
+end
+scene start
+  Got {tostring(g())}.
+end

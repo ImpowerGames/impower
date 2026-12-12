@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f()
+  local total = 0
+  (function (x, y) total = x + y end)(4, 5)
+  return total
+end
+assert(f() == 9, "got " .. tostring(f()))
+
+end

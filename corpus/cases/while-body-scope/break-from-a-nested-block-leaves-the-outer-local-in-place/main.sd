@@ -1,0 +1,21 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local x = "outer"
+while true do
+  local x = "inner"
+  if x == "inner" then
+    local y = 1
+    break
+  end
+end
+assert(x == "outer", "outer x replaced: " .. tostring(x))
+assert(y == nil, "if-body local leaked: " .. tostring(y))
+
+
+end

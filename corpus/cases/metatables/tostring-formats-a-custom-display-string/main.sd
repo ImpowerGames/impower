@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __tostring = function(t) return "Point(" .. t.x .. "," .. t.y .. ")" end }
+local p = setmetatable({ x = 1, y = 2 }, mt)
+host_record(tostring(p))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "Point(1,2)" then
+  end
+  return "Point(1,2)"
+end

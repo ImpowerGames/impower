@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local replacements = { name = "Anonymous", who = "stranger" }
+local result = string.gsub("hi $name and $who!", "%$(%a+)", replacements)
+host_record(result)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "hi Anonymous and stranger!" then
+  end
+  return "hi Anonymous and stranger!"
+end
