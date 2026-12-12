@@ -3,6 +3,7 @@ import type { ComponentChildren, Ref } from "preact";
 export interface RecordColumn {
   label: string;
   description: string;
+  share?: number;
 }
 
 interface RecordRow {
@@ -72,7 +73,8 @@ export function RecordList({
 }: RecordListProps) {
   const shown = open && rows.length > 0;
   const actions = onMove ? 3 : 1;
-  const template = `var(--record-index-width) repeat(${columns.length}, minmax(0, 1fr)) var(--record-actions-width)`;
+  const tracks = columns.map(({ share = 1 }) => `minmax(0, ${share}fr)`).join(" ");
+  const template = `var(--record-index-width) ${tracks} var(--record-actions-width)`;
   return (
     <div class="synth-records" data-records={id} data-wrap={wrap}>
       <div class="synth-records-bar">

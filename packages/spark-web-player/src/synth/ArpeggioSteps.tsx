@@ -34,7 +34,7 @@ const COLUMNS: StepColumn[] = [
   { key: "phase", label: "Phase", description: "Phase offset where the step's wave starts", noun: "phase", fallback: 0 },
 ];
 
-const SHAPE: RecordColumn = { label: "Shape", description: "Oscillator shape of the step" };
+const SHAPE: RecordColumn = { label: "Shape", description: "Oscillator shape of the step", share: 1.75 };
 
 const SHAPES = (valueAt(schema_synth(), `${STEPS_PATH}.0.shape`) as string[]);
 

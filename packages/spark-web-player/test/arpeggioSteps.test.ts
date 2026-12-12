@@ -69,17 +69,17 @@ describe("arpeggio steps in the synth inspector", { timeout: 120_000 }, () => {
     expect(steps(harness)).toEqual([{ tone: 0 }, { tone: 4, level: 0.65, shape: "triangle" }, { tone: 7 }]);
 
     await commitAndRecompile(harness, setArpeggioStep(steps(harness), true, 1, "level", 0.3), 1);
-    expect(text()).toBe(story + chime.replace("level = 0.65", "level = 0.3"));
+    expect(text()).toBe(story + chime.replace("level = 0.65", "level = 0.30"));
 
     await commitAndRecompile(harness, moveArpeggioStep(steps(harness), true, 1, 2), 2);
     expect(text()).toBe(story + chime.replace(
-      '      { tone = 4, level = 0.3, shape = "triangle" }, -- soft\n      { tone = 7 }\n',
-      '      { tone = 7 },\n      { tone = 4, level = 0.3, shape = "triangle" } -- soft\n',
+      '      { tone = 4, level = 0.30, shape = "triangle" }, -- soft\n      { tone = 7 }\n',
+      '      { tone = 7 },\n      { tone = 4, level = 0.30, shape = "triangle" } -- soft\n',
     ));
     expect(steps(harness)).toEqual([{ tone: 0 }, { tone: 7 }, { tone: 4, level: 0.3, shape: "triangle" }]);
 
     await commitAndRecompile(harness, clearArpeggioStep(steps(harness), true, 2, "shape"), 3);
-    expect(text()).toContain("      { tone = 4, level = 0.3 } -- soft\n");
+    expect(text()).toContain("      { tone = 4, level = 0.30 } -- soft\n");
     expect(steps(harness)[2]).toEqual({ tone: 4, level: 0.3 });
 
     await commitAndRecompile(harness, removeArpeggioStep(steps(harness), true, 2), 4);
@@ -246,7 +246,7 @@ end
       view.show();
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Move arpeggio step 2 down");
     }, { timeout: 15_000 });
-    expect(harness.text()).toContain("      { tone = 4, level = 0.65, shape = \"triangle\" },\n      -- the quiet triangle note\n      { tone = 0 }, -- soft\n");
+    expect(harness.text()).toContain("      { tone = 4, level = 0.65, shape = \"triangle\" }, -- soft\n      -- the quiet triangle note\n      { tone = 0 },\n");
     view.unmount();
   }, 60_000);
 

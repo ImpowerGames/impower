@@ -848,7 +848,7 @@ spark-web-player .synth-record-actions {
 
 @container (max-width: 26rem) {
   spark-web-player .synth-records[data-wrap="2"] .synth-record {
-    grid-template-columns: var(--record-index-width) repeat(2, minmax(0, 1fr)) var(--record-actions-width);
+    grid-template-columns: var(--record-index-width) minmax(0, 1fr) minmax(0, 1.5fr) var(--record-actions-width);
     row-gap: 0.125rem;
   }
 
