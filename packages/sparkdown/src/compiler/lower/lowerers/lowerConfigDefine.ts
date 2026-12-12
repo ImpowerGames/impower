@@ -32,7 +32,9 @@ import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../utils
 import { findChildByName } from "../utils/alternatorArms";
 import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
 import { rangeOf, readExpressionAst } from "../utils/luauAst";
-import { capitalizedArticle, isTrivia, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
+import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
+import { reportReadingErrors } from "../expression/lowerFunction";
+import { UNREAD_TOKENS } from "../../utils/unreadTokens";
 import {
   BLOCK_SEPARATORS,
   modifiersOf,
@@ -58,7 +60,7 @@ import { settleMorphPoseStates, type MorphIssue } from "../../morph/readMorphBod
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "../../morph/morphSchema";
 
 type ConfigValue =
-  | { kind: "scalar"; expr: AstExpr; span: SourceSpan }
+  | { kind: "scalar"; expr: AstExpr; span: SourceSpan; reported: boolean }
   | { kind: "table"; fields: ConfigField[]; span: SourceSpan };
 
 type ConfigField =
@@ -78,6 +80,8 @@ const STORED_MODIFIERS: ReadonlySet<string> = new Set(["store", "read", "write"]
 
 const storedFieldError = (kind: ConfigDefineKind, modifier: string): string =>
   `${capitalizedArticle(kind)} ${kind} has no stored properties, so its fields cannot be marked \`${modifier}\`.`;
+
+const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
 
 const methodError = (kind: ConfigDefineKind, name: string): string =>
   `${capitalizedArticle(kind)} ${kind} has no methods, so \`${name}\` cannot be declared in it.`;
@@ -195,6 +199,9 @@ class ConfigBodyReader {
             child.name === "LuauFunctionDefinition")
         ) {
           child = reportDefineStatement(child, ctx, this.structureErrors, child.name === "LuauMethodDefinition");
+        } else if (!UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
+          const line = lineTextSpan(child.from, child.to, ctx);
+          if (line) this.report(NOT_A_FIELD, line.from, line.to);
         }
         openLine = null;
       } else if (!top && !isTrivia(child)) {
@@ -206,8 +213,9 @@ class ConfigBodyReader {
         }
         const reading = readExpressionAst(candidates, ctx);
         if (reading) {
+          if (this.structureErrors) reportReadingErrors(reading.source.errors, child, ctx, "expression");
           const span = rangeOf(reading.expr.location, ctx);
-          fields.push({ kind: "item", line: span, value: this.expression(reading.expr) });
+          fields.push({ kind: "item", line: span, value: this.expression(reading.expr, reading.source.errors.length > 0) });
           child = skipThrough(child, span.to);
         }
         openLine = ctx.lineNumber(child.to);
@@ -263,6 +271,7 @@ class ConfigBodyReader {
     let key: string | null;
     let expr: AstExpr | null;
     let end: number | null;
+    let reported = false;
     if (this.structureErrors) {
       const readEnd = reportDefineProperty(propNode, ctx, this.structureErrors);
       const prop = readPropertyDefinition(propNode, ctx, readEnd !== null);
@@ -270,6 +279,7 @@ class ConfigBodyReader {
       end = prop.value ? rangeOf(prop.value.expr.location, ctx).to : propNode.to;
       key = prop.key ? null : prop.name;
       expr = prop.value?.expr ?? null;
+      reported = readEnd !== null || (prop.value?.source.errors.length ?? 0) > 0;
     } else {
       const { consumed } = propertyValueNodes(propNode, ctx);
       const reading = consumed.length > 0 ? readExpressionAst(consumed, ctx) : null;
@@ -283,7 +293,7 @@ class ConfigBodyReader {
       key,
       keySpan,
       line: { from: keySpan.from, to: end },
-      value: this.expression(expr),
+      value: this.expression(expr, reported),
     });
     return end;
   }
@@ -312,16 +322,16 @@ class ConfigBodyReader {
     return { kind: "table", fields: this.members(content, false), span: { from: block.from, to: block.to } };
   }
 
-  private expression(expr: AstExpr): ConfigValue {
+  private expression(expr: AstExpr, reported = false): ConfigValue {
     let inner = expr;
     while (inner instanceof AstExprGroup) inner = inner.expr;
     const span = rangeOf(inner.location, this.ctx);
-    if (!(inner instanceof AstExprTable)) return { kind: "scalar", expr: inner, span };
+    if (!(inner instanceof AstExprTable)) return { kind: "scalar", expr: inner, span, reported };
     const fields: ConfigField[] = [];
     for (const item of inner.items) {
       const line = rangeOf(item.value.location, this.ctx);
       if (item.kind === TableItemKind.List) {
-        fields.push({ kind: "item", line, value: this.expression(item.value) });
+        fields.push({ kind: "item", line, value: this.expression(item.value, reported) });
         continue;
       }
       const key = item.key ? this.tableKey(item.key) : null;
@@ -332,7 +342,7 @@ class ConfigBodyReader {
         key,
         keySpan,
         line: { from: keySpan.from, to: line.to },
-        value: this.expression(item.value),
+        value: this.expression(item.value, reported),
       });
     }
     return { kind: "table", fields, span };
@@ -408,6 +418,14 @@ function evaluate(
   const loose: { key: string; span: SourceSpan }[] = [];
   const source = newSource(containerLine);
   const literalItems = options.literalListKeys?.has(containerKey) ?? false;
+  const unreadable = (value: { expr: AstExpr; span: SourceSpan; reported: boolean }) => {
+    if (value.reported) return;
+    const message =
+      (pathNames(value.expr)?.length ?? 0) > 2
+        ? "Property cannot reference another property."
+        : "Initial value must be a number, string, boolean, or reference";
+    diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(value.span.from, value.span.to, ctx) });
+  };
   let arr: unknown[] | null = null;
   for (const field of fields) {
     if (field.kind === "item") {
@@ -418,7 +436,10 @@ function evaluate(
         source.itemValues.push(null);
       } else {
         const value = readScalar(field.value.expr, literalItems ? "literal" : options.reading, ctx);
-        if (value === undefined) continue;
+        if (value === undefined) {
+          unreadable(field.value);
+          continue;
+        }
         arr.push(value);
         source.items.push(field.line);
         source.itemValues.push(field.value.span);
@@ -443,7 +464,10 @@ function evaluate(
       options.literalKeys?.has(key) ? "literal" : options.reading,
       ctx,
     );
-    if (value === undefined) continue;
+    if (value === undefined) {
+      unreadable(field.value);
+      continue;
+    }
     setStructField(obj, key, value);
     source.keys.set(key, keySpan);
     source.lines.set(key, line);

@@ -95,6 +95,27 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
   });
 
+  it("a typed prefix is replaced by the quoted value", () => {
+    const source = "define style.card {\n  text_align = c|\n}\n";
+    const { text } = accept(source, itemAt(source, "center"));
+    expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
+  });
+
+  it("inside the quotes the replaced range starts after the quote, so an editor filtering labels against it keeps the value", () => {
+    const source = 'define style.card {\n  text_align = "c|"\n}\n';
+    const item = itemAt(source, "center");
+    const edit = item.textEdit as { range: { start: { character: number } }; newText: string };
+    expect(edit.range.start.character).toBe('  text_align = "'.length);
+    expect(String(item.label).startsWith("c")).toBe(true);
+    expect(edit.newText).toBe("center");
+  });
+
+  it("an unclosed quote is closed by the inserted value", () => {
+    const source = 'define style.card {\n  text_align = "c|\n}\n';
+    const { text } = accept(source, itemAt(source, "center"));
+    expect(text).toBe('define style.card {\n  text_align = "center"\n}\n');
+  });
+
   it("inside a nested block a value is inserted in quotes", () => {
     const source = "define style.card {\n  (@hovered) { text_align = | }\n}\n";
     const { text } = accept(source, itemAt(source, "center"));
@@ -122,6 +143,29 @@ describe("selector parts complete inside a parenthesised key (I-3303)", () => {
     const { text } = accept(source, item!);
     expect(text).toBe(`define style.card {\n  (${String(item!.label)}\n}\n`);
   });
+});
+
+describe("keyframe positions complete in `define animation` and `define morph` (I-3303)", () => {
+  for (const kind of ["animation", "morph"]) {
+    const body = (line: string) => `define ${kind}.blink {\n  keyframes {\n    ${line}\n  }\n}\n`;
+
+    it(`in \`define ${kind}\` a blank line inserts a whole parenthesised position`, () => {
+      const source = body("|");
+      expect(accept(source, itemAt(source, "from")).text).toBe(body("(from) {  }"));
+    });
+
+    it(`in \`define ${kind}\` after an auto-closed \`(\` only the position is inserted`, () => {
+      const source = body("(f|)");
+      const item = itemAt(source, "from");
+      expect(String(item.label).startsWith("f")).toBe(true);
+      expect(accept(source, item).text).toBe(body("(from)"));
+    });
+
+    it(`in \`define ${kind}\` after an open \`(\` the position and its block are inserted`, () => {
+      const source = body("(f|");
+      expect(accept(source, itemAt(source, "from")).text).toBe(body("(from) {  }"));
+    });
+  }
 });
 
 describe("formatting keeps a parenthesised key as written (I-3303)", () => {

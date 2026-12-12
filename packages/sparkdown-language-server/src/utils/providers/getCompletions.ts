@@ -275,14 +275,14 @@ const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
 const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
 
-const defineFieldName = (field: SyntaxNode, read: (from: number, to: number) => string): { name: string; block: boolean } | null => {
+const defineFieldName = (field: SyntaxNode, read: (from: number, to: number) => string): { key: string; block: boolean } | null => {
   const blockKey = propertyKeyNode(field);
-  if (blockKey) return { name: blockKey.name === "LuauVariableName" ? read(blockKey.from, blockKey.to).trim() : "", block: true };
+  if (blockKey) return { key: blockKey.name === "LuauVariableName" ? read(blockKey.from, blockKey.to).trim() : "", block: true };
   const content = findChildByName(field, "LuauPropertyDefinition_content");
   const assignment = content ? findChildByName(content, "LuauVariableAssignment") : null;
   const begin = assignment ? findChildByName(assignment, "LuauVariableAssignment_begin") : null;
   const key = begin ? getDescendent("LuauVariableName", begin) : null;
-  return key ? { name: read(key.from, key.to).trim(), block: false } : null;
+  return key ? { key: read(key.from, key.to).trim(), block: false } : null;
 };
 
 const defineFieldText = (field: SyntaxNode, read: (from: number, to: number) => string): string => {
@@ -305,18 +305,18 @@ const defineBlockStates = (
     for (let child = node.firstChild; child; child = child.nextSibling) {
       const field = child.name === "LuauPropertyDefinition" ? defineFieldName(child, read) : null;
       if (field && !field.block) {
-        if (field.name === "state" || field.name === "trigger") {
+        if (field.key === "state" || field.key === "trigger") {
           const path = defineBlockPathAt(tree, child.from, read);
           const container = path.at(-1);
           const value = defineFieldText(child, read);
-          if (field.name === "state" && container) states.push({ container, state: value });
-          if (field.name === "trigger" && path.length === 1 && container === "timing") trigger = value;
+          if (field.key === "state" && container) states.push({ container, state: value });
+          if (field.key === "trigger" && path.length === 1 && container === "timing") trigger = value;
         }
         continue;
       }
       if (field?.block && !defineBlockPathAt(tree, child.from, read).length) {
-        if (field.name === "keyframes") keyframes = true;
-        if (field.name === "timing") trigger = undefined;
+        if (field.key === "keyframes") keyframes = true;
+        if (field.key === "timing") trigger = undefined;
       }
       walk(child);
     }
@@ -369,7 +369,15 @@ const morphParent = (declaration: SyntaxNode, read: (from: number, to: number) =
   return parentNode ? read(parentNode.from, parentNode.to).trim() || null : null;
 };
 
-const defineMorphEntry = (lineBefore: string): { entry: string; quoted: boolean; value: boolean } => {
+interface DefineMorphEntry {
+  entry: string;
+  quoted: boolean;
+  value: boolean;
+  opened: boolean;
+  closed: boolean;
+}
+
+const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEntry => {
   let start = 0;
   let quote = false;
   for (let i = 0; i < lineBefore.length; i += 1) {
@@ -379,19 +387,19 @@ const defineMorphEntry = (lineBefore: string): { entry: string; quoted: boolean;
   }
   const written = lineBefore.slice(start);
   const value = written.includes("=");
-  const entry = quote ? written.replace(/"([^"]*)$/, "$1") : written;
-  return { entry, quoted: quote, value: value || quote };
+  const opened = !quote && !value && /^\s*\(/.test(written);
+  const entry = quote ? written.replace(/"([^"]*)$/, "$1") : opened ? written.replace("(", "") : written;
+  return { entry, quoted: quote, value: value || quote, opened, closed: lineAfter.startsWith(")") };
 };
 
-const defineMorphItem = (
-  item: CompletionItem,
-  entry: { quoted: boolean; value: boolean },
-): CompletionItem => {
+const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): CompletionItem => {
   const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
   if (!edit) return item;
   const text = edit.newText;
   if (item.labelDetails === undefined && item.detail === "keyframe position") {
-    return { ...item, filterText: String(item.label), textEdit: { ...edit, newText: text.replace(/^(\w+)/, "($1)") } };
+    const position = String(item.label);
+    const newText = !entry.opened ? `(${position}) { $0 }` : entry.closed ? position : `${position}) { $0 }`;
+    return { ...item, filterText: position, textEdit: { ...edit, newText } };
   }
   const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
   if (key || entry.quoted || (!entry.value && item.kind !== CompletionItemKind.EnumMember)) return item;
@@ -1592,10 +1600,11 @@ const addConfigValueCompletions = (
   type: string,
   name: string,
   path: string,
-  quoted: boolean,
+  quote: "none" | "open" | "closed",
   range: Range,
   context: CompletionContext | undefined,
 ) => {
+  const quoted = quote !== "none";
   const options = new Map<string, CompletionItem>();
   addStructPropertyValueCompletions(options, program, config, "", type, name, path, "", 0, context);
   for (const [label, item] of options) {
@@ -1612,10 +1621,10 @@ const addConfigValueCompletions = (
     completions.set(option, {
       ...item,
       label: option,
-      filterText: quoted ? `"${option}` : option,
+      filterText: option,
       insertText: undefined,
       insertTextFormat: undefined,
-      textEdit: { range, newText: quoted ? `"${text}` : `"${text}"` },
+      textEdit: { range, newText: quote === "closed" ? text : quote === "open" ? `${text}"` : `"${text}"` },
     });
   }
 };
@@ -2075,7 +2084,10 @@ const completionsAt = (
     const morphName = nameNode ? getNodeText(nameNode).trim() : "";
     const braceBlock = defineForm ? null : braceBlockPathAt(tree, documentCursorOffset, read);
     const defineEntry = defineForm
-      ? defineMorphEntry(document.getLineText(position.line).slice(0, position.character))
+      ? defineMorphEntry(
+          document.getLineText(position.line).slice(0, position.character),
+          document.getLineText(position.line).slice(position.character),
+        )
       : null;
     const morphCompletions = getMorphCompletions(
       (line) => document.getLineText(line),
@@ -3053,13 +3065,15 @@ const completionsAt = (
     if (keying && configDefine && /^\s*\(?[A-Za-z]*$/.test(entryBefore)) {
       const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
       if (blockPath.at(-1) === "keyframes") {
-        const typed = /\(?[A-Za-z]*$/.exec(entryBefore)![0];
+        const typed = /[A-Za-z]*$/.exec(entryBefore)![0];
+        const opened = entryBefore.slice(0, entryBefore.length - typed.length).endsWith("(");
+        const closed = lineText.slice(position.character).startsWith(")");
         const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
         for (const keyword of KEYFRAME_POSITION_KEYWORDS) {
           completions.set(keyword, {
             label: keyword,
-            filterText: `(${keyword}`,
-            textEdit: { range, newText: `(${keyword}) { $0 }` },
+            filterText: keyword,
+            textEdit: { range, newText: !opened ? `(${keyword}) { $0 }` : closed ? keyword : `${keyword}) { $0 }` },
             insertTextFormat: InsertTextFormat.Snippet,
             labelDetails: { description: "keyframe position" },
             kind: CompletionItemKind.Constant,
@@ -3130,7 +3144,8 @@ const completionsAt = (
       ? CONFIG_VALUE_BEFORE.exec(lineText.slice(0, position.character))
       : null;
     if (valueTyping) {
-      const [, key = "", quote = "", typed = ""] = valueTyping;
+      const [, key = "", quote = "", quotedTyped = "", bareTyped = ""] = valueTyping;
+      const typed = quote ? quotedTyped : bareTyped;
       const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
       addConfigValueCompletions(
         completions,
@@ -3139,8 +3154,8 @@ const completionsAt = (
         braceDefine.type,
         braceDefine.name,
         "." + [...blockPath, key].join("."),
-        quote === '"',
-        document.range(documentCursorOffset - typed.length - quote.length, documentCursorOffset),
+        quote === '"' ? (lineText.slice(position.character).startsWith('"') ? "closed" : "open") : "none",
+        document.range(documentCursorOffset - typed.length, documentCursorOffset),
         context,
       );
       return buildCompletions();

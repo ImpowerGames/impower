@@ -50,8 +50,6 @@ export class UnaryExpression extends Expression {
           return new NumberExpression(!innerNumber.value, "bool");
         }
       }
-
-      throw new Error("Unexpected operation or number type");
     }
 
     // Normal fallback

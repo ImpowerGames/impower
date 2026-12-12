@@ -318,6 +318,32 @@ describe("the editor's readers see a define of the six kinds as its keyword form
   });
 });
 
+describe("a value or line these kinds cannot read is reported, never dropped", () => {
+  const messages = (...lines: string[]) => compiled(...lines).errors.map((e) => [e.line, e.message]);
+
+  it("an unquoted hex colour reports what it reports in any define, and the compile goes on", () => {
+    const style = messages("define style.card {", "  background_color = #112233", "}");
+    const character = messages("define character.hero {", "  color = #112233", "}");
+    expect(character).toEqual([[1, "Initial value must be a number, string, boolean, or reference"]]);
+    expect(style).toEqual(character);
+  });
+
+  it("a call written as a value reports the define value rule", () => {
+    expect(messages("define animation.spin {", "  rotate = scaleX(-1)", "}")).toContainEqual([1, "Initial value must be a number, string, boolean, or reference"]);
+  });
+
+  it("a hyphenated name inside a parenthesised block reports an error on its line", () => {
+    const found = messages("define style.card {", "  (> text) {", '    text-color = "#ffd166"', "  }", "}");
+    expect(found.map(([line]) => line)).toContain(2);
+  });
+
+  it("a rule key written without parentheses reports that a field was expected", () => {
+    expect(messages("define style.card {", '  > text { text_color = "#fff" }', "}")).toEqual([
+      [1, "Expected a field here: `key = value`, `key { … }` or `(key) { … }`."],
+    ]);
+  });
+});
+
 const STORED = ["store", "read", "write"] as const;
 
 type Compiled = ReturnType<typeof compiled>;
