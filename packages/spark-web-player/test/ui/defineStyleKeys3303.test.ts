@@ -46,9 +46,10 @@ describe("a parenthesised key in `define style.NAME` writes the CSS its header w
       const written = css(define);
       expect(written).toContain("0.5");
       expect(written).toEqual(css(keyword));
-      document.head.innerHTML = `<style>${written}</style>`;
-      const sheet = document.styleSheets[0]!;
-      expect(sheet.cssRules.length).toBeGreaterThan(0);
+      const element = document.createElement("style");
+      element.textContent = written;
+      document.head.replaceChildren(element);
+      expect(element.sheet?.cssRules.length).toBeGreaterThan(0);
     });
   }
 
