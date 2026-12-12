@@ -9175,7 +9175,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
-  protected isSlotElement(el: Element): boolean {
+  isSlotElement(el: Element): boolean {
     const path = this.elementPath(el);
     return path === undefined || this._slotPaths.has(path);
   }

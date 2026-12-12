@@ -170,4 +170,10 @@ describe("a line whose layout mounts after its font loads", () => {
     expect(shownIn(h, idOf(h, arriving))).toBe("hello there");
     expect(writesTo(h, idOf(h, "dialogue kept")).filter((text) => text !== "")).toEqual(["hello there"]);
   });
+
+  test("leaves an arriving element that carries its own text alone", async () => {
+    const h = await play(joining(`dialogue.far { text "Label" }`, "[[open aside]]\nhello there"));
+    expect(writesTo(h, idOf(h, "dialogue far"))).not.toContain("hello there");
+    expect(writesTo(h, idOf(h, "dialogue kept")).filter((text) => text !== "")).toEqual(["hello there"]);
+  });
 });

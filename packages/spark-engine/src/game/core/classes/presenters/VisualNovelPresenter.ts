@@ -209,7 +209,9 @@ export class VisualNovelPresenter implements Presenter {
     void settled.then(() => {
       const arrivals = this.textTargets().flatMap((target, index) => {
         const before = written[index] ?? [];
-        const added = ui.textElements(target).filter((el) => !before.includes(el.id));
+        const added = ui
+          .textElements(target)
+          .filter((el) => !before.includes(el.id) && ui.isSlotElement(el));
         return added.length > 0 ? [{ target, added }] : [];
       });
       if (!ui.isCurrentPresentation(presentation) || arrivals.length === 0) {
