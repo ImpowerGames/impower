@@ -77,6 +77,7 @@ import {
 } from "./ProgramSymbols";
 import {
   BLOCK_FUNCTION,
+  B_HEAD_LINES,
   B_SEQUENCE,
   HEADER_WORDS,
   blockCount,
@@ -2105,7 +2106,8 @@ export class ChunkStore {
       blockCount(chunk) !== (statement.bodies?.length ?? 0) ||
       (statement.bodies ?? []).some(
         (body, k) =>
-          previous.body(chunk, k)?.arrays.chunks.length !== body.statements.length,
+          previous.body(chunk, k)?.arrays.chunks.length !== body.statements.length ||
+          blockField(chunk, k, B_HEAD_LINES) !== body.headLines,
       )
     ) {
       return undefined;
@@ -3193,7 +3195,7 @@ export class ChunkStore {
         paramsOf(statement),
         compilerNamedTexts(statement.objects, exclude),
         resolutionsOf([...statement.objects, ...hoistedLocals(statement)], exclude),
-        (statement.bodies ?? []).map((body) => !!body.fn),
+        (statement.bodies ?? []).map((body) => [!!body.fn, body.headLines]),
       ]);
       this._statementValues.set(statement, values);
     }
@@ -3207,9 +3209,12 @@ export class ChunkStore {
     }
     let values = this._chunkValues.get(info);
     if (values === undefined) {
-      const functions: boolean[] = [];
+      const blocks: [boolean, number][] = [];
       for (let k = 0; k < blockCount(chunk); k += 1) {
-        functions.push(!!(blockFlags(chunk, k) & BLOCK_FUNCTION));
+        blocks.push([
+          !!(blockFlags(chunk, k) & BLOCK_FUNCTION),
+          blockField(chunk, k, B_HEAD_LINES),
+        ]);
       }
       values = JSON.stringify([
         info.globals ?? null,
@@ -3219,7 +3224,7 @@ export class ChunkStore {
         info.params,
         info.emitReads,
         info.resolutions,
-        functions,
+        blocks,
       ]);
       this._chunkValues.set(info, values);
     }
