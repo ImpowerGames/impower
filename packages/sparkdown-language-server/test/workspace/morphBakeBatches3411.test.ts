@@ -193,6 +193,29 @@ describe("the language server's morph bakes while a project loads and changes (I
     expect(decodes.count).toBe(1);
   }, 60_000);
 
+  it("decodes an artwork again once its file changes, and from an image's own data when the file holds none", async () => {
+    const svgData = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    const { workspace } = setup([[MAIN, {}], [BUNNY, { uri: BUNNY, data: svgData(CLEAN) }]], () => new Promise(() => {}));
+    const program = compileProgram(MAIN, `${BLINK}\n[[bunny]]\n`, [{ uri: BUNNY, name: "bunny", svg: CLEAN }], true);
+    const ref = program.morphs.variants.bunny[0];
+    const read = () => (workspace as any).readMorphSource(program, ref)?.text as string | undefined;
+    decodes.count = 0;
+    expect(read()).toBe(CLEAN);
+    expect(read()).toBe(CLEAN);
+    expect(decodes.count).toBe(1);
+    (workspace as any)._watchedFiles.set(BUNNY, { uri: BUNNY, data: svgData(BROKEN) });
+    expect(read()).toBe(BROKEN);
+    expect(decodes.count).toBe(2);
+    (workspace as any)._watchedFiles.get(BUNNY).data = svgData(CLEAN);
+    expect(read()).toBe(CLEAN);
+    expect(decodes.count).toBe(3);
+    (workspace as any)._watchedFiles.set(BUNNY, { uri: BUNNY });
+    program.context.image.bunny.data = svgData(BLOCKING);
+    expect(read()).toBe(BLOCKING);
+    expect(read()).toBe(BLOCKING);
+    expect(decodes.count).toBe(4);
+  }, 60_000);
+
   it("bakes the art a key was requested under when that art is edited while the bake waits", async () => {
     const { workspace, publishes, recorded, state, open } = setup([
       [MAIN, {}],
