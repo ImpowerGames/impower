@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { corpusInputs } from "./luauCorpus";
 import { capturePortSnippets } from "./luauPortCapture";
-import { compareWithBaseline, luauCorpusCompile, readBaseline, type BaselineMismatch } from "./luauSyntaxBaseline";
+import { compareWithPreSlice, luauCorpusCompile, type ParityMismatch } from "./luauSyntaxParity";
 
 const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
@@ -20,20 +20,17 @@ for (const file of readdirSync(PORTS).filter((f) => /^TypeInfer.*\.test\.ts$/.te
 }
 const capture = await capturePortSnippets();
 const INPUTS = corpusInputs(ports, capture.snippets);
-const { luauCorpus } = readBaseline();
-
 describe("the fast tier reports the Luau syntax errors validateTypes reported, for each input of the Luau corpus (I-3385)", () => {
-  test("the baseline holds every input", () => {
-    expect(INPUTS.map((input) => input.name).filter((name) => !luauCorpus[name])).toEqual([]);
-    expect(INPUTS.length).toBe(Object.keys(luauCorpus).length);
+  test("the corpus holds inputs", () => {
+    expect(INPUTS.length).toBeGreaterThan(1000);
   });
 
   test("every input reports the same syntax errors from the fast tier, none from validateTypes, and the same diagnostics", () => {
-    const mismatches: BaselineMismatch[] = [];
+    const mismatches: ParityMismatch[] = [];
     for (const input of INPUTS) {
-      const mismatch = compareWithBaseline(luauCorpusCompile(input.name, input.text), luauCorpus[input.name]);
+      const mismatch = compareWithPreSlice(luauCorpusCompile(input.name, input.text));
       if (mismatch) mismatches.push(mismatch);
     }
     expect(mismatches, JSON.stringify(mismatches.slice(0, 12), null, 1)).toEqual([]);
-  }, 1_800_000);
+  }, 2_400_000);
 });

@@ -1185,9 +1185,20 @@ export abstract class SparkdownWorkspace {
     });
   }
 
+  protected _strippedMarkdown?: Map<string, string>;
+
   stripMarkdown(markdown: string): string {
     if (!markdown) return "";
+    const memo = (this._strippedMarkdown ??= new Map());
+    const known = memo.get(markdown);
+    if (known !== undefined) return known;
+    const stripped = this.strippedMarkdown(markdown);
+    if (memo.size >= 4096) memo.clear();
+    memo.set(markdown, stripped);
+    return stripped;
+  }
 
+  protected strippedMarkdown(markdown: string): string {
     let output = markdown;
 
     output = output.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
@@ -1255,8 +1266,12 @@ export abstract class SparkdownWorkspace {
     this.rememberWrittenIn(uri, delivery, program.diagnostics?.[uri] ?? []);
   }
 
-  protected rememberWrittenIn(uri: string, delivery: "push" | "pull", diagnostics: readonly SparkDiagnostic[]) {
-    const written = this.writtenMessagesIn(diagnostics);
+  protected rememberWrittenIn(
+    uri: string,
+    delivery: "push" | "pull",
+    diagnostics: readonly SparkDiagnostic[],
+    written: Map<string, MarkupContent> = this.writtenMessagesIn(diagnostics),
+  ) {
     if (written.size > 0) {
       (this._strippedMessages ??= new Map()).set(`${delivery} ${uri}`, written);
     } else {

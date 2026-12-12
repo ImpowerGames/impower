@@ -614,7 +614,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     diagnostics: ReturnType<SparkdownWorkspace["getDiagnostics"]>,
     owner: string | undefined,
     program?: SparkProgram,
-    written?: readonly SparkDiagnostic[],
+    written?: { diagnostics: readonly SparkDiagnostic[]; messages: Map<string, MarkupContent> },
   ) {
     const last = this._lastPublishedDiagnostics.get(uri);
     if (
@@ -625,7 +625,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     if (written) {
-      this.rememberWrittenIn(uri, "push", written);
+      this.rememberWrittenIn(uri, "push", written.diagnostics, written.messages);
     } else if (program) {
       this.rememberWrittenMessages(program, uri, "push");
     }
@@ -642,24 +642,38 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
-  protected _projectBaselines = new Map<string, ProjectBaseline>();
+  protected _projectBaselines?: Map<string, ProjectBaseline>;
 
-  protected _fastTierEdits = new Map<string, { floor: number; edits: FastTierEdit[] }>();
+  protected get projectBaselines(): Map<string, ProjectBaseline> {
+    return (this._projectBaselines ??= new Map());
+  }
 
-  protected _fastTierPublishes = new Map<string, ReturnType<typeof setTimeout>>();
+  protected _fastTierEdits?: Map<string, { floor: number; edits: FastTierEdit[] }>;
+
+  protected get fastTierEdits(): Map<string, { floor: number; edits: FastTierEdit[] }> {
+    return (this._fastTierEdits ??= new Map());
+  }
+
+  protected _fastTierPublishes?: Map<string, ReturnType<typeof setTimeout>>;
+
+  protected get fastTierPublishes(): Map<string, ReturnType<typeof setTimeout>> {
+    return (this._fastTierPublishes ??= new Map());
+  }
 
   protected static readonly FAST_TIER_EDITS = 512;
 
+  protected static readonly FAST_TIER_DELAY = 5;
+
   protected tracksFastTier(uri: string): boolean {
-    return this.textDocumentIsOpen(uri) && this.isScriptDocument(uri) && this._documents.has(uri);
+    return this.fastTierEdits.has(uri);
   }
 
   protected openFastTier(uri: string, version: number) {
     this.closeFastTier(uri);
-    if (!this.tracksFastTier(uri)) {
+    if (!this.textDocumentIsOpen(uri) || !this.isScriptDocument(uri) || !this._documents.has(uri)) {
       return;
     }
-    this._fastTierEdits.set(uri, { floor: version, edits: [] });
+    this.fastTierEdits.set(uri, { floor: version, edits: [] });
     const program = this._programStates.get(uri)?.program;
     if (program?.scripts?.[uri] === version) {
       this.adoptProjectResult(uri, program, program.uri ?? uri, version);
@@ -667,42 +681,37 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected closeFastTier(uri: string) {
-    clearTimeout(this._fastTierPublishes.get(uri));
-    this._fastTierPublishes.delete(uri);
-    this._fastTierEdits.delete(uri);
-    this._projectBaselines.delete(uri);
+    clearTimeout(this.fastTierPublishes.get(uri));
+    this.fastTierPublishes.delete(uri);
+    this.fastTierEdits.delete(uri);
+    this.projectBaselines.delete(uri);
   }
 
   protected editFastTier(uri: string, version: number, changes: SparkdownDocumentContentChangeEvent[]) {
     if (!this.tracksFastTier(uri)) {
       return;
     }
-    let log = this._fastTierEdits.get(uri);
-    if (!log) {
-      log = { floor: version, edits: [] };
-      this._fastTierEdits.set(uri, log);
-    } else {
-      log.edits.push({ version, changes });
-      if (log.edits.length > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
-        log.floor = log.edits.shift()!.version;
-      }
+    const log = this.fastTierEdits.get(uri)!;
+    log.edits.push({ version, changes });
+    if (log.edits.length > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
+      log.floor = log.edits.shift()!.version;
     }
-    const baseline = this._projectBaselines.get(uri);
+    const baseline = this.projectBaselines.get(uri);
     if (baseline) {
       baseline.compiled = moveDiagnostics(baseline.compiled, uri, changes);
       baseline.runtime = moveDiagnostics(baseline.runtime, uri, changes);
       baseline.version = version;
     }
-    clearTimeout(this._fastTierPublishes.get(uri));
-    this._fastTierPublishes.set(
+    clearTimeout(this.fastTierPublishes.get(uri));
+    this.fastTierPublishes.set(
       uri,
-      setTimeout(() => this.publishFastTier(uri), 0),
+      setTimeout(() => this.publishFastTier(uri), SparkdownLanguageServerWorkspace.FAST_TIER_DELAY),
     );
   }
 
   protected adoptProjectResult(uri: string, program: SparkProgram, owner: string | undefined, compiledVersion: number) {
-    const log = this._fastTierEdits.get(uri);
-    const current = this._projectBaselines.get(uri);
+    const log = this.fastTierEdits.get(uri);
+    const current = this.projectBaselines.get(uri);
     if (!log || compiledVersion < log.floor || (current && current.compiledVersion > compiledVersion)) {
       return;
     }
@@ -719,7 +728,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     log.edits = log.edits.filter((edit) => edit.version > compiledVersion);
     log.floor = compiledVersion;
-    this._projectBaselines.set(uri, {
+    this.projectBaselines.set(uri, {
       program,
       owner,
       compiledVersion,
@@ -756,8 +765,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected publishFastTier(uri: string) {
-    clearTimeout(this._fastTierPublishes.get(uri));
-    this._fastTierPublishes.delete(uri);
+    clearTimeout(this.fastTierPublishes.get(uri));
+    this.fastTierPublishes.delete(uri);
     if (!this.tracksFastTier(uri)) {
       return;
     }
@@ -767,7 +776,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     profile("start", this._profilerId, "fastTierDiagnostics", uri);
     const fast = this.fastTierOf(uri)!;
-    const baseline = this._projectBaselines.get(uri);
+    const baseline = this.projectBaselines.get(uri);
     const project = baseline?.version === document.version ? baseline : undefined;
     const compiled = project?.compiled ?? [];
     const { withheld, superseded, restored } = reconcileLuauSyntax(fast, compiled, document);
@@ -776,12 +785,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ...restored,
       ...compiled.filter((d) => !superseded.has(d)),
     ];
+    const messages = this.writtenMessagesIn(raw);
     const diagnostics = [
       ...this.withDiagnosticActions(
         [...this.withPlainMessages(raw), ...this.todoNotesFor(uri)],
         uri,
         project?.program,
-        this.writtenMessagesIn(raw),
+        messages,
       ),
       ...(project?.runtime ?? []),
     ];
@@ -790,7 +800,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       diagnostics,
       project?.owner ?? this._lastPublishedDiagnostics.get(uri)?.owner,
       undefined,
-      raw,
+      { diagnostics: raw, messages },
     );
     profile("end", this._profilerId, "fastTierDiagnostics", uri, {
       validationNodes: this._documents.validationNodes(uri),
