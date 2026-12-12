@@ -59,6 +59,13 @@ export class CompilerRestartedError extends Error {
   }
 }
 
+class DeletedEntryCompileError extends Error {
+  override name = "DeletedEntryCompileError";
+  constructor() {
+    super("The compiled entry was deleted while it compiled");
+  }
+}
+
 const unlessRestarted = (e: unknown) => {
   if (!(e instanceof CompilerRestartedError)) {
     throw e;
@@ -154,6 +161,26 @@ export abstract class SparkdownWorkspace {
     const type = this.getFileType(uri);
     if (type && type !== "script") return;
     this._sourceGenerations.set(uri, this.sourceGeneration(uri) + 1);
+  }
+
+  protected _deletedSources?: Map<string, number>;
+
+  protected deletedSince(uri: string, sources: Record<string, number> | undefined): boolean {
+    const deleted = this._deletedSources?.get(uri);
+    return deleted !== undefined && !((sources?.[uri] ?? -1) > deleted);
+  }
+
+  protected reviveSource(uri: string) {
+    if (this._deletedSources?.get(uri) === this.sourceGeneration(uri)) {
+      this.replaceSource(uri);
+    }
+  }
+
+  protected refuseDeletedEntry(entry: string, result: { program?: SparkProgram; sources?: Record<string, number> }) {
+    const uris = new Set([entry, result.program?.uri].filter((uri): uri is string => !!uri));
+    if ([...uris].some((uri) => this.deletedSince(uri, result.sources))) {
+      throw new DeletedEntryCompileError();
+    }
   }
 
   protected openDocumentText(uri: string): string | undefined {
@@ -1067,18 +1094,22 @@ export abstract class SparkdownWorkspace {
       try {
         if (mainScriptUri) {
           const previousProgram = this.getProgramState(mainScriptUri).program;
-          result = await this.compileDocument(mainScriptUri);
+          const compiled = await this.compileDocument(mainScriptUri);
+          this.refuseDeletedEntry(mainScriptUri, compiled);
+          result = compiled;
           programUnchanged = result.program === previousProgram;
           storyUnchanged = isSameProgram(result.program, previousProgram);
           this.getProgramState(mainScriptUri).program = result.program;
           if (result.program.scripts) {
             for (const [uri, version] of Object.entries(result.program.scripts)) {
-              const state = this.getProgramState(uri);
-              state.program = result.program;
-              state.compilingDocumentVersion = undefined;
-              state.compiledDocumentVersion = version;
-              if (!programUnchanged) {
-                state.version++;
+              if (!this.deletedSince(uri, compiled.sources)) {
+                const state = this.getProgramState(uri);
+                state.program = result.program;
+                state.compilingDocumentVersion = undefined;
+                state.compiledDocumentVersion = version;
+                if (!programUnchanged) {
+                  state.version++;
+                }
               }
               this._onNextCompiled.get(uri)?.forEach((c) => c?.(result?.program));
               this._onNextCompiled.delete(uri);
@@ -1095,7 +1126,9 @@ export abstract class SparkdownWorkspace {
             this.publishCompiled(mainScriptUri, result, false);
           }
           const previousProgram = this.getProgramState(uri).program;
-          result = await this.compileDocument(uri);
+          const compiled = await this.compileDocument(uri);
+          this.refuseDeletedEntry(uri, compiled);
+          result = compiled;
           programUnchanged = result.program === previousProgram;
           const state = this.getProgramState(uri);
           state.program = result.program;
@@ -1120,7 +1153,7 @@ export abstract class SparkdownWorkspace {
           flush(mainScriptUri);
         }
         state.compilingDocumentVersion = undefined;
-        if (e instanceof CompilerRestartedError) {
+        if (e instanceof CompilerRestartedError || e instanceof DeletedEntryCompileError) {
           return undefined;
         }
         throw e;
@@ -1438,6 +1471,7 @@ export abstract class SparkdownWorkspace {
     };
   }) {
     const textDocument = params.textDocument;
+    this.reviveSource(textDocument.uri);
     this._openDocuments.add(textDocument.uri);
     this._documentVersions.set(textDocument.uri, textDocument.version);
     this._configuredDocumentVersions.delete(textDocument.uri);
@@ -1547,6 +1581,7 @@ export abstract class SparkdownWorkspace {
 
   async createFile(uri: string) {
     if (!this._openDocuments.has(uri)) this.replaceSource(uri);
+    this.reviveSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
       if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
@@ -1638,9 +1673,15 @@ export abstract class SparkdownWorkspace {
         return undefined;
       }
       const deletedFile = this._watchedFiles.get(uri);
+      (this._deletedSources ??= new Map()).set(uri, this.sourceGeneration(uri));
       this._imageVocabularyCache.delete(uri);
       this._watchedFiles.delete(uri);
       this._programStates.delete(uri);
+      for (const state of this._programStates.values()) {
+        if (state.program?.uri === uri) {
+          state.program = undefined;
+        }
+      }
       this._documentVersions.delete(uri);
       this._documentTexts.delete(uri);
       this._configuredDocumentVersions.delete(uri);

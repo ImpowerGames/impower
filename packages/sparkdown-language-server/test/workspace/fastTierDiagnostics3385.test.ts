@@ -694,37 +694,180 @@ describe("the project baseline of an open script follows its own session, progra
     expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
   }, 60_000);
 
-  it("discards the compile of an entry deleted while it ran, until a file is created at the entry's uri again", async () => {
-    const mainText = "scene start\n  Hello.\n  -> next\nend\n";
-    const { workspace, latest } = await start({ [MAIN]: mainText, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
-    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
-    (workspace as any).markProjectLoaded();
+  const gateNextCompile = (workspace: HeldWorkspace) => {
     const connection = (workspace as any)._compilerChannelConnection;
     const send = connection.sendRequest.bind(connection);
-    let release = () => {};
-    const answered = new Promise<void>((resolve) => (release = resolve));
-    let compiled = false;
-    vi.spyOn(connection, "sendRequest").mockImplementation(async (...args: any[]) => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    let gated = false;
+    let program: SparkProgram | undefined;
+    const spy = vi.spyOn(connection, "sendRequest").mockImplementation(async (...args: any[]) => {
       const result = await send(...args);
-      if (args[0]?.method === "compiler/compile") {
-        compiled = true;
+      if (!gated && args[0]?.method === "compiler/compile") {
+        gated = true;
         await answered;
+        program = (result as { program: SparkProgram }).program;
       }
       return result;
     });
-    const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
+    return {
+      sent: () => vi.waitFor(() => expect(gated).toBe(true), { timeout: 10_000 }),
+      release: async () => {
+        answer();
+        await vi.waitFor(() => expect(program).toBeDefined(), { timeout: 20_000 });
+        spy.mockRestore();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return program!;
+      },
+    };
+  };
+
+  const ENTRY = "scene start\n  Hello.\n  -> next\nend\n";
+
+  it("discards the compile of an entry deleted while it ran, leaving no program or problems of it behind", async () => {
+    const { workspace, latest } = await start({ [MAIN]: ENTRY, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(true);
+    (workspace as any).markProjectLoaded();
+    const gate = gateNextCompile(workspace);
     await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
-    await vi.waitFor(() => expect(compiled).toBe(true), { timeout: 10_000 });
+    await gate.sent();
     await quietly(() => workspace.deleteFile(MAIN));
     expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
-    release();
-    await vi.waitFor(() => expect(delivered).toHaveBeenCalled(), { timeout: 20_000 });
+    const discarded = await gate.release();
+    expect(shows((discarded.diagnostics?.[OTHER] ?? []) as never, "missing_a")).toBe(true);
     expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
     expect((workspace as any).compiledProgram(MAIN)).toBeUndefined();
-    workspace.onCreatedFile({ uri: MAIN, name: "main", ext: "sd", type: "script", text: mainText, version: 0, languageId: "sparkdown" });
-    const recreated = { uri: MAIN, scripts: { [MAIN]: 0 }, files: {}, diagnostics: {} };
-    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: recreated });
-    expect((workspace as any).compiledProgram(MAIN)).toBe(recreated);
+    expect(workspace.program(MAIN)).toBeUndefined();
+    expect(shows((workspace as any).getFileDiagnostics(OTHER), "missing_a")).toBe(false);
+  }, 60_000);
+
+  it("discards the compile of an entry deleted while it ran when a file is created at its uri before it returns, and takes that file's own compiles", async () => {
+    const { workspace, latest } = await start({ [MAIN]: ENTRY, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
+    (workspace as any).markProjectLoaded();
+    Object.assign(workspace, {
+      getFileText: async () => "scene start\n  Fresh.\nend\n",
+      getFileSrc: async () => MAIN,
+      getFileVersion: async () => 0,
+      getFileLanguageId: async () => "sparkdown",
+    });
+    const gate = gateNextCompile(workspace);
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
+    await gate.sent();
+    await quietly(() => workspace.deleteFile(MAIN));
+    const created = vi.spyOn(workspace, "onCreatedFile");
+    const creating = quietly(() => workspace.createFile(MAIN));
+    await vi.waitFor(() => expect(created).toHaveBeenCalled(), { timeout: 10_000 });
+    const discarded = await gate.release();
+    const kept = (workspace as any).compiledProgram(MAIN);
+    const otherShown = latest(OTHER)!.diagnostics;
+    await creating;
+    expect(kept).not.toBe(discarded);
+    expect(shows(otherShown, "missing_a")).toBe(false);
+    await vi.waitFor(() => expect((workspace as any).compiledProgram(MAIN)?.scripts?.[MAIN]).toBeDefined(), { timeout: 20_000 });
+    expect((workspace as any).compiledProgram(MAIN)).not.toBe(discarded);
+  }, 60_000);
+
+  it("takes the compiles of an entry opened again after its deletion", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    (workspace as any).markProjectLoaded();
+    await quietly(() => workspace.deleteFile(MAIN));
+    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(false);
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: MISSING } }));
+    await quietly(() => workspace.compile(MAIN, true));
+    expect((workspace as any).compiledProgram(MAIN)).toBeDefined();
+    expect(shows(latest(MAIN)!.diagnostics, "missing_a")).toBe(true);
+  }, 60_000);
+
+  it("does not publish a running compile's problems for a script deleted while it ran", async () => {
+    const { workspace, latest } = await start({ [MAIN]: ENTRY, [OTHER]: MISSING.replace("start", "next") }, [MAIN], 0);
+    (workspace as any).markProjectLoaded();
+    const gate = gateNextCompile(workspace);
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Then.");
+    await gate.sent();
+    await quietly(() => workspace.deleteFile(OTHER));
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    const ran = await gate.release();
+    expect(shows((ran.diagnostics?.[OTHER] ?? []) as never, "missing_a")).toBe(true);
+    expect(shows(latest(OTHER)!.diagnostics, "missing_a")).toBe(false);
+    expect(workspace.program(OTHER)).not.toBe(ran);
+  }, 60_000);
+
+  it("keeps the project diagnostics of a script closed while its entry compiled the text it closed with, once reopened with that text", async () => {
+    const { workspace, published, latest } = await start({ [MAIN]: MISSING });
+    const gate = gateNextCompile(workspace);
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Added.");
+    await gate.sent();
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    await gate.release();
+    workspace.hold();
+    await quietly(() =>
+      workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: "scene start\n  Hello.\n  Added.\n  [[show missing_a]]\nend\n" } }),
+    );
+    const count = published(MAIN).length;
+    await edit(workspace, MAIN, 2, point(2, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(published(MAIN).length).toBeGreaterThan(count), { timeout: 10_000 });
+    const shown = latest(MAIN)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^4:9-4:18 /)]);
+  }, 60_000);
+
+  it("keeps the project diagnostics of an untouched script closed while another script's edit compiled its entry, once reopened", async () => {
+    const mainText = "scene start\n  Hello.\n  [[show missing_a]]\n  -> next\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: mainText, [OTHER]: "scene next\n  Over here.\nend\n" });
+    const gate = gateNextCompile(workspace);
+    await edit(workspace, OTHER, 2, point(1, 12), "\n  More.");
+    await gate.sent();
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    await gate.release();
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: mainText } }));
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(MAIN)!.diagnostics.map(described);
+    workspace.open();
+    expect(shown.some((d) => UNCLOSED.test(d))).toBe(true);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+  }, 60_000);
+
+  it("publishes a standalone entry's runs for an unchanged sibling with no problems of its own, once opened", async () => {
+    const A = "file:///standalone/a.sd";
+    const B = "file:///standalone/b.sd";
+    const bText = "scene next\n  Clean sibling.\nend\n";
+    const { workspace, latest } = await start({ [A]: ENTRY, [B]: bText }, [A], 0, "file:///standalone");
+    expect((workspace as any).compiledProgram(A)?.scripts?.[B]).toBe(0);
+    workspace.hold();
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: B, languageId: "sparkdown", version: 1, text: bText } }));
+    workspace.reportRuntimeDiagnostics({
+      program: { uri: A, scripts: { [A]: 1, [B]: 0 } },
+      diagnostics: { [B]: [{ range: point(1, 2), severity: 1, message: "runtime on clean b" }] },
+    } as never);
+    const ran = latest(B);
+    workspace.open();
+    expect(ran?.version).toBe(1);
+    expect(shows(ran!.diagnostics, "runtime on clean b")).toBe(true);
+  }, 60_000);
+
+  it("clears an earlier run's runtime diagnostics when a later run reports after more edits than the trail holds", async () => {
+    const { workspace, latest } = await start({ [MAIN]: MISSING });
+    const run = (diagnostics: Record<string, unknown[]>) =>
+      workspace.reportRuntimeDiagnostics({ program: { uri: MAIN, scripts: { [MAIN]: 1 } }, diagnostics } as never);
+    run({ [MAIN]: [{ range: point(2, 2), severity: 1, message: "runtime boom 1" }] });
+    expect(shows(latest(MAIN)!.diagnostics, "runtime boom 1")).toBe(true);
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Added.");
+    for (let version = 3; version <= 514; version++) {
+      await edit(workspace, MAIN, version, point(1, 2), "a");
+    }
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(514), { timeout: 10_000 });
+    expect(shows(latest(MAIN)!.diagnostics, "runtime boom 1")).toBe(true);
+    run({});
+    await edit(workspace, MAIN, 515, point(1, 2), "b");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(515), { timeout: 10_000 });
+    const after = latest(MAIN)!.diagnostics.map(described);
+    workspace.open();
+    expect(after.some((d) => /runtime boom 1/.test(d))).toBe(false);
+    expect(after.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
   }, 60_000);
 
   it("keeps moved positions and the edit log when a run reports after more edits than the log holds", async () => {
