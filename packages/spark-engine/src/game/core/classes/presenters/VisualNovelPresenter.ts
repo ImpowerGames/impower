@@ -208,21 +208,28 @@ export class VisualNovelPresenter implements Presenter {
     }
     void settled.then(() => {
       const targets = this.textTargets();
-      const lostTargets = this.textElementIds().flatMap((ids, index) => {
+      const arrivals = this.textElementIds().flatMap((ids, index) => {
         const before = written[index] ?? [];
-        return ids.some((id) => !before.includes(id)) &&
-          (before.length === 0 || before.some((id) => !ids.includes(id)))
-          ? [targets[index]!]
-          : [];
+        const added = ids.filter((id) => !before.includes(id));
+        if (added.length === 0) {
+          return [];
+        }
+        const replaced = before.length === 0 || before.some((id) => !ids.includes(id));
+        return [{ target: targets[index]!, added: replaced ? undefined : added }];
       });
-      if (!ui.isCurrentPresentation(presentation) || lostTargets.length === 0) {
+      if (!ui.isCurrentPresentation(presentation) || arrivals.length === 0) {
         return;
       }
       const composed = ui.beginCompose();
       this.writeIndicator(true);
       this.bindChoices();
-      for (const target of lostTargets) {
-        void ui.text.restore(target);
+      for (const { target, added } of arrivals) {
+        void (added
+          ? ui.text.restoreOnto(
+              target,
+              ui.textElements(target).filter((el) => added.includes(el.id)),
+            )
+          : ui.text.restore(target));
       }
       ui.reveal();
       ui.refreshLayouts();
