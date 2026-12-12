@@ -211,9 +211,13 @@ const STAGED_PROPERTIES = new Set([
 
 const STAGED_SHEET = `[${STAGED_ATTRIBUTE}]{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;visibility:hidden!important;pointer-events:none!important;max-height:0!important;overflow:hidden!important}[${STAGED_ATTRIBUTE}],[${STAGED_ATTRIBUTE}] *{animation-play-state:paused!important}`;
 
-const STRUCTURAL_AT_END = /:(last-child|only-child|nth-last-child|last-of-type|only-of-type|nth-last-of-type|empty|has)\b/;
+const STRUCTURAL = /[+~]|:(first-child|last-child|only-child|nth-child|nth-last-child|first-of-type|last-of-type|only-of-type|nth-of-type|nth-last-of-type|empty|has)\b/;
 
-const STRUCTURAL_BEFORE = /[+~]|:(first-child|nth-child|first-of-type|nth-of-type)\b/;
+interface StagedPlace {
+  parent: Element;
+  next: Element | null;
+  create: { type?: string; name?: string; attributes?: Record<string, string | null> };
+}
 
 const HALTS_DRAWING_AHEAD = new Set([
   "ui/beat",
@@ -1630,8 +1634,7 @@ export default class UIManager extends Manager {
       }
     }
     const gone = (node: Element | null | undefined) => !!node && [...doomed].some((d) => d === node || d.contains(node));
-    let before = false;
-    const parents = new Set<Element>();
+    const places: StagedPlace[] = [];
     const freeze = (id: unknown) => {
       if (typeof id === "string" && made.has(id)) {
         frozen.add(made.get(id)!);
@@ -1662,8 +1665,7 @@ export default class UIManager extends Manager {
                   ? cursor.nextElementSibling
                   : null
                 : parent.firstElementChild;
-            before ||= next != null;
-            parents.add(parent);
+            places.push({ parent, next, create: p });
             made.set(id, id);
             roots.set(op, new Set(doomed));
             staged.add(op);
@@ -1711,7 +1713,7 @@ export default class UIManager extends Manager {
         freeze(effect.element);
       }
     }
-    return roots.size > 0 && !this.structuralRisk(parents, before) ? { staged, roots } : undefined;
+    return roots.size > 0 && !this.structuralRisk(places) ? { staged, roots } : undefined;
   }
 
   protected placeStaged(create: RequestMessage, doomed: Set<Element>, staged: StagedSwap): void {
@@ -1768,32 +1770,14 @@ export default class UIManager extends Manager {
     (doc.head ?? doc.documentElement).appendChild(sheet);
   }
 
-  protected structuralRisk(parents: ReadonlySet<Element>, before: boolean): boolean {
+  protected structuralRisk(places: readonly StagedPlace[]): boolean {
     const overlay = this.app.overlay;
     const doc = overlay?.ownerDocument;
     if (!overlay || !doc) {
       return true;
     }
-    const touched = new Set<Element>();
-    for (const parent of parents) {
-      for (const child of Array.from(parent.children)) {
-        touched.add(child);
-      }
-      for (let node: Element | null = parent; node; node = node === overlay ? null : node.parentElement) {
-        touched.add(node);
-      }
-    }
-    const risky = (selector: string) => {
-      if (!STRUCTURAL_AT_END.test(selector) && !(before && STRUCTURAL_BEFORE.test(selector))) {
-        return false;
-      }
-      try {
-        return [...touched].some((el) => el.matches(selector));
-      } catch {
-        return true;
-      }
-    };
-    const visit = (rules: CSSRuleList, parent?: string): boolean => {
+    const selectors: string[] = [];
+    const visit = (rules: CSSRuleList, parent?: string) => {
       for (const rule of Array.from(rules)) {
         const own = (rule as CSSStyleRule).selectorText;
         const selector =
@@ -1802,20 +1786,61 @@ export default class UIManager extends Manager {
               ? own.split("&").join(`:is(${parent})`)
               : `:is(${parent}) :is(${own})`
             : own;
-        if (typeof selector === "string" && risky(selector)) {
-          return true;
+        if (typeof selector === "string" && STRUCTURAL.test(selector)) {
+          selectors.push(selector);
         }
         const nested = (rule as CSSGroupingRule).cssRules;
-        if (nested && visit(nested, typeof selector === "string" ? selector : parent)) {
-          return true;
+        if (nested) {
+          visit(nested, typeof selector === "string" ? selector : parent);
         }
       }
-      return false;
     };
     try {
-      return Array.from(doc.styleSheets).some((sheet) => (sheet.ownerNode as Element | null)?.id !== STAGED_ATTRIBUTE && visit(sheet.cssRules));
+      for (const sheet of Array.from(doc.styleSheets)) {
+        if ((sheet.ownerNode as Element | null)?.id !== STAGED_ATTRIBUTE) {
+          visit(sheet.cssRules);
+        }
+      }
     } catch {
       return true;
+    }
+    if (selectors.length === 0) {
+      return false;
+    }
+    const touched = new Set<Element>();
+    for (const { parent } of places) {
+      for (const child of Array.from(parent.children)) {
+        touched.add(child);
+      }
+      for (let node: Element | null = parent; node; node = node === overlay ? null : node.parentElement) {
+        touched.add(node);
+      }
+    }
+    const elements = [...touched];
+    const matched = () => selectors.map((selector) => elements.filter((el) => el.matches(selector)));
+    const probes: Element[] = [];
+    try {
+      const before = matched();
+      for (const { parent, next, create } of places) {
+        const probe = doc.createElement(String(create.type || "div"));
+        probe.className = create.name ?? "";
+        for (const [name, value] of Object.entries(create.attributes ?? {})) {
+          if (value != null && name !== "id") {
+            probe.setAttribute(name, String(value));
+          }
+        }
+        probe.setAttribute(STAGED_ATTRIBUTE, "");
+        parent.insertBefore(probe, next);
+        probes.push(probe);
+      }
+      const after = matched();
+      return before.some((els, i) => els.length !== after[i]!.length || els.some((el, j) => el !== after[i]![j]));
+    } catch {
+      return true;
+    } finally {
+      for (const probe of probes) {
+        probe.remove();
+      }
     }
   }
 
