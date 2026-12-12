@@ -1589,8 +1589,11 @@ export class InterpreterModule extends Module<
         processLine(line, textTarget);
         continue;
       }
+      const showedBefore = showing;
       const linePhrases = processLine(line, textTarget);
-      if (l < lines.length - 1) {
+      const endsShownLine =
+        showedBefore && !showing && !linePhrases.some((p) => p.chunks?.some((c) => c.text && !c.shown));
+      if (l < lines.length - 1 && !endsShownLine) {
         if (line.length > 0) {
           const lastTextPhrase = linePhrases.findLast((p) => p.text);
           if (lastTextPhrase) {
