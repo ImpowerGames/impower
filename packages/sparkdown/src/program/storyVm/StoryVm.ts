@@ -1,7 +1,8 @@
 import { TOP_LEVEL_START, type ProgramAddress } from "../../compiler/types/ProgramAddress";
 import type { InkObject } from "../../runtime/Object";
 import { SimpleJson } from "../../runtime/SimpleJson";
-import { StepLimitExceeded } from "../../runtime/StoryException";
+import { luauToString } from "../../runtime/StdLib";
+import { StepLimitExceeded, StoryException } from "../../runtime/StoryException";
 import { VmContext, type VmCounts } from "../../runtime/VmContext";
 import {
   type AbstractValue,
@@ -76,6 +77,8 @@ import type {
   ThreadInfo,
   TrackedCall,
   TrackedCallFailure,
+  TrackedText,
+  TrackedTextFailure,
   Tracking,
   UpdateFailure,
   Value,
@@ -1112,6 +1115,51 @@ export class StoryVm implements Vm {
     });
   }
 
+  textTracked(value: Argument): TrackedText | Failed<TrackedTextFailure> {
+    return this.operate(() => {
+      if (value.kind === "value" && (value.value === null || typeof value.value !== "object")) {
+        return {
+          ok: true,
+          text: luauToString(this._story, value.value),
+          diagnostics: [],
+          conditions: [],
+          reads: { globals: [], tables: [] },
+          draws: 0,
+          ambientReads: 0,
+        };
+      }
+      if (!this._story.asyncContinueComplete) {
+        return fail({ kind: "paused" });
+      }
+      const converted = argumentIn(value, this._targets, this._context);
+      if (!converted) {
+        return fail({ kind: "staleArgument", index: 0 });
+      }
+      const story = this._story;
+      let text = "";
+      const evaluated = this.evaluateWith(() => {
+        try {
+          text = luauToString(story, converted);
+        } catch (error) {
+          if (!(error instanceof StoryException)) {
+            throw error;
+          }
+          story.AddError(error.message, false, error.useEndLineNumber, error.raisedAddress);
+        }
+      }, true);
+      const record = {
+        diagnostics: evaluated.diagnostics,
+        conditions: evaluated.conditions,
+        reads: evaluated.reads,
+        ...evaluated.counted,
+      };
+      if (evaluated.raised) {
+        return fail({ kind: "raised", ...record });
+      }
+      return { ok: true, text, ...record };
+    });
+  }
+
   takeChanges(): Deps {
     return this.operate(() => this.depsOf(this._story.state.variablesState.takeReactiveChanges()));
   }
@@ -1434,6 +1482,25 @@ export class StoryVm implements Vm {
     counted: VmCounts;
   } {
     const story = this._story;
+    let returned: InkObject[] = [];
+    const evaluated = this.evaluateWith(() => {
+      story.EvaluateFunction(name, args);
+      returned = story.takeReturned();
+    }, tracked);
+    return { returned, ...evaluated };
+  }
+
+  protected evaluateWith(
+    work: () => void,
+    tracked: boolean,
+  ): {
+    raised: boolean;
+    diagnostics: Diagnostic[];
+    conditions: ConditionTaken[];
+    reads: Deps;
+    counted: VmCounts;
+  } {
+    const story = this._story;
     const variables = story.state.variablesState;
     const conditions = recordConditions(this._story);
     const reading = tracked && this._changes;
@@ -1442,14 +1509,12 @@ export class StoryVm implements Vm {
     if (reading) {
       variables.beginReactiveRead();
     }
-    let returned: InkObject[] = [];
     let thrown: unknown = null;
     let counted: VmCounts = { draws: 0, ambientReads: 0 };
     try {
       counted = this.script(() => {
         try {
-          story.EvaluateFunction(name, args);
-          returned = story.takeReturned();
+          work();
         } catch (error) {
           thrown = error;
         }
@@ -1463,7 +1528,7 @@ export class StoryVm implements Vm {
     if (thrown !== null && !raised) {
       throw thrown;
     }
-    return { returned, raised, diagnostics, conditions, reads, counted };
+    return { raised, diagnostics, conditions, reads, counted };
   }
 
 

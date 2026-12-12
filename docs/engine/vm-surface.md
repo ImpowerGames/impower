@@ -48,7 +48,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadSnapshot`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
-The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. The operations that read a program's save-value keys, which are `saveValues`, `applySaveValues`, `savedKey`, `placeSavedKey` and `start` with a preset, may also run the declarations on stories of the VM's own that no caller sees, the first time any of them reads that program's keys, to learn the declared stores and their fields; nothing they run reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
+The script runs only inside `run`, `call`, `callTracked` and `textTracked`, which runs a table's `__tostring` metamethod; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. The operations that read a program's save-value keys, which are `saveValues`, `applySaveValues`, `savedKey`, `placeSavedKey` and `start` with a preset, may also run the declarations on stories of the VM's own that no caller sees, the first time any of them reads that program's keys, to learn the declared stores and their fields; nothing they run reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
@@ -104,7 +104,7 @@ An `Argument` is a `ValueRef` whose `value` may be any `Value`: a list or map gi
 A table id or function id is good, which is to say it names its table or function, in each of three cases:
 
 - While the story reaches the table or function.
-- From the operation that returned it until the script next runs, which is when the next `run`, `call` or `callTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
+- From the operation that returned it until the script next runs, which is when the next `run`, `call`, `callTracked` or `textTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
 - While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows, and holds first what it passes to more than one call.
 
 Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
@@ -635,6 +635,13 @@ Runs a function as `call` does, with two differences. Tables and functions cross
 - **Fails:** `unknownFunction`, `paused` and `raised`, each as `call` fails with it; and `staleArgument`, with the `index` of the first argument whose id is stale. Nothing has run then. A `raised` failure carries `reads` as well, what the call read before the error, so a caller evaluates the binding again when one of them changes.
 
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
+
+#### `textTracked(value)`
+
+Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
+
+- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. A table's identity counts as an ambient read.
+- **Fails:** `paused`, as `call` fails with it, for a table or a function; `staleArgument`, with `index` 0, when the value's id is stale, and nothing has run then; and `raised`, with `reads`, when the metamethod raises or returns neither a string nor a number, which raises `'__tostring' must return a string`.
 
 #### `takeChanges()`
 

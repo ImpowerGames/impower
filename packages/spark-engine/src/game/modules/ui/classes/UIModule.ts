@@ -6603,7 +6603,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (boolean) {
       return this.isTruthy(resolved) ? "" : null;
     }
-    return resolved == null ? null : String(resolved);
+    if (resolved == null) {
+      return null;
+    }
+    return typeof resolved === "number" ? this.textOf(resolved) : String(resolved);
   }
 
   protected markHandler(el: Element): void {
@@ -7207,29 +7210,42 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return text;
   }
 
-  protected textOf(value: unknown, within: ReadonlySet<number> = new Set()): string {
-    if (value == null) {
+  protected textOf(value: unknown): string {
+    if (value === undefined) {
       return "";
     }
-    if (!isStoryRef(value)) {
+    if (value === null) {
+      return "nil";
+    }
+    if (typeof value !== "number" && !isStoryRef(value)) {
       return String(value);
     }
-    if (value.kind === "function") {
-      return "function";
+    let written: ReturnType<Game["vm"]["textTracked"]>;
+    try {
+      written = this._game.vm.textTracked(
+        typeof value === "number" ? { kind: "value", value } : value,
+      );
+    } catch (e) {
+      this.noteFailedBinding();
+      this.reportRuntimeError("Error writing a value as text", e);
+      return "";
     }
-    if (within.has(value.table)) {
-      return "{...}";
+    if (written.ok) {
+      this.noteReads(written.reads);
+      this.noteCall(written);
+      return written.text;
     }
-    const entries = this._game.vm.entries(value.table);
-    if (!entries) {
-      return "{}";
+    this.noteFailedBinding();
+    const failure = written.failure;
+    if (failure.kind === "raised") {
+      this.noteReads(failure.reads);
+      this.noteCall(failure);
+    } else if (failure.kind === "paused") {
+      this.reportRuntimeError("Error writing a value as text", "the story is paused inside a line");
+    } else {
+      this.reportRuntimeError("Error writing a value as text", "the value is no longer held by the story");
     }
-    this.noteReads({ globals: [], tables: [value.table] });
-    const inside = new Set(within).add(value.table);
-    const parts = entries.map(
-      (entry) => `${entry.key} = ${this.textOf(resultOf(entry.value), inside)}`,
-    );
-    return `{${parts.join(", ")}}`;
+    return "";
   }
 
   refreshLayouts(): void {
