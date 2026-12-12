@@ -83,12 +83,8 @@ for (const clear of [false, true]) {
   });
 }
 
-test("in play, a style-drawn #clear box keeps its picture across advanced lines", async () => {
-  const lines = source("First line.", true).replace(
-    "  [[open card]]\n\n  HERO:\n    First line.\n",
-    "  HERO: First line.\n  HERO: Second line.\n  HERO: Third line.\n",
-  );
-  const h = createDOMHarness(lines, 0, { files: FILES, autoOpenAll: true, reactive: true });
+async function playLines(lines: string, files: Record<string, unknown>[], onBeat: (h: DOMHarness, text: string) => void) {
+  const h = createDOMHarness(lines, 0, { files, autoOpenAll: true, reactive: true });
   cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
   const frames: FrameRequestCallback[] = [];
   h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
@@ -99,9 +95,6 @@ test("in play, a style-drawn #clear box keeps its picture across advanced lines"
     await flushMicrotasks(25);
   };
   h.jumpTo("start");
-  const seen: number[] = [];
-  const texts: string[] = [];
-  let observer: MutationObserver | undefined;
   for (let beat = h.nextBeat(); beat; beat = h.nextBeat()) {
     const coordinator = new Coordinator(h.game, beat);
     for (let i = 0; i < 10; i += 1) {
@@ -110,23 +103,55 @@ test("in play, a style-drawn #clear box keeps its picture across advanced lines"
     }
     await tick();
     await tick();
-    if (!observer && box(h)) {
-      expect(shown(h)).toBe(1);
-      observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(shown(h)));
-      observer!.observe(box(h), { childList: true, subtree: true, attributes: true });
-    }
-    texts.push(
+    onBeat(
+      h,
       Object.values(beat.text ?? {})
         .flat()
         .map((event: { text?: string }) => event.text ?? "")
         .join(""),
     );
+  }
+}
+
+test("in play, a style-drawn #clear box keeps its picture across advanced lines", async () => {
+  const lines = source("First line.", true).replace(
+    "  [[open card]]\n\n  HERO:\n    First line.\n",
+    "  HERO: First line.\n  HERO: Second line.\n  HERO: Third line.\n",
+  );
+  const seen: number[] = [];
+  const texts: string[] = [];
+  let observer: MutationObserver | undefined;
+  let picture: Element | null = null;
+  await playLines(lines, FILES, (h, text) => {
+    if (!observer && box(h)) {
+      expect(shown(h)).toBe(1);
+      picture = box(h).querySelector(".image img.object");
+      observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(shown(h)));
+      observer!.observe(box(h), { childList: true, subtree: true, attributes: true });
+    }
+    texts.push(text);
     if (observer) {
       seen.push(shown(h));
+      expect(box(h).querySelector(".image img.object")).toBe(picture);
     }
-  }
+  });
   expect(texts.join("|")).toMatch(/Second line\..*Third line\./);
   expect(seen).toEqual(seen.map(() => 1));
+});
+
+test("in play, a #clear box's line picture is emptied on the next line and its style picture comes back", async () => {
+  const lines = source("First line.", true).replace(
+    "  [[open card]]\n\n  HERO:\n    First line.\n",
+    "  HERO: First line.\n  [[show box portrait]]\n  HERO: Second line.\n  HERO: Third line.\n",
+  );
+  const observed: string[] = [];
+  await playLines(lines, [...FILES, PORTRAIT_FILE], (h, text) => {
+    const line = /(First|Second|Third) line\./.exec(text)?.[0];
+    if (line) {
+      observed.push(`${line}=${pictures(h).join(",")}`);
+    }
+  });
+  expect(observed).toEqual(["First line.=ui_box", "Second line.=portrait", "Third line.=ui_box"]);
 });
 
 test("an edit clears a box picture the style no longer draws", async () => {
@@ -144,6 +169,7 @@ test("an edit clears a box picture the style no longer draws", async () => {
 const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <circle cx="50" cy="50" r="40" fill="#0066cc"/>
 </svg>`;
+const PORTRAIT_FILE = { uri: "inmemory:///portrait.svg", type: "image", name: "portrait", ext: "svg", data: PORTRAIT };
 
 const JUMPS = `define hero as character with
   name = "HERO"
@@ -198,7 +224,7 @@ for (const [from, to, expected] of [
 ] as const) {
   test(`a preview moved from ${from.toLowerCase()} to ${to.toLowerCase()} shows the ${expected} on the box`, async () => {
     const h = createDOMHarness(JUMPS, 0, {
-      files: [...FILES, { uri: "inmemory:///portrait.svg", type: "image", name: "portrait", ext: "svg", data: PORTRAIT }],
+      files: [...FILES, PORTRAIT_FILE],
       autoOpenAll: false,
       reactive: true,
     });

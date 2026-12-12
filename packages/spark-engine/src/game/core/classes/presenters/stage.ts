@@ -13,7 +13,7 @@ export function clearStage(
       ),
     );
     const cleared = transientLayers.filter((layer) => !written.has(layer));
-    game.module.ui.image.clearMarked(cleared);
+    game.module.ui.image.clearMarked(cleared, true);
     game.module.ui.redrawStylePictures(cleared);
   }
   game.module.ui.image.restoreCleared(instructions);

@@ -1326,6 +1326,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this.settleLine();
     this._exits.clear();
@@ -1340,6 +1341,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
+    this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
@@ -2639,10 +2641,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     void this.image.restoreOn(this.styleImageTarget(element), element, this.pictureShown(shows) ? shows : null);
   }
 
-  forgetStyleImageShows(target: string): void {
+  forgetStyleImageShows(target: string, kept: ReadonlySet<Element> = new Set()): void {
     for (const element of this.styleImageReach(target)) {
-      delete this._state.styleImage?.[element.id]?.shows;
+      if (!kept.has(element)) {
+        delete this._state.styleImage?.[element.id]?.shows;
+      }
     }
+  }
+
+  protected showsOwnStylePicture(element: Element): boolean {
+    const record = this._state.styleImage?.[element.id];
+    return this.holdsStyleImage(element) && !!record && !record.held && this.pictureShown(record.shows);
   }
 
   followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
@@ -2721,8 +2730,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   redrawStylePictures(targets: readonly string[]): void {
-    for (const element of targets.flatMap((target) => this.clearReach(target, "marked"))) {
-      if (!this.holdsStyleImage(element) || [...this._bends].some((bend) => bend.elements.has(element))) {
+    for (const element of new Set(targets.flatMap((target) => this.clearReach(target, "marked")))) {
+      if (
+        !this.holdsStyleImage(element) ||
+        this.showsOwnStylePicture(element) ||
+        [...this._bends].some((bend) => bend.elements.has(element))
+      ) {
         continue;
       }
       const record = this._state.styleImage?.[element.id];
@@ -10070,15 +10083,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           : undefined;
       }
 
-      async clearMarked(targets: readonly string[]) {
+      async clearMarked(targets: readonly string[], keepStylePictures = false) {
         await Promise.all(
           targets.map(async (target) => {
-            const elements = $.clearReach(target, "marked");
+            const reached = $.clearReach(target, "marked");
+            const kept = new Set(keepStylePictures ? reached.filter((element) => $.showsOwnStylePicture(element)) : []);
+            const elements = reached.filter((element) => !kept.has(element));
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
-              $.forgetStyleImageShows(target);
+              $.forgetStyleImageShows(target, kept);
             } else {
-              const paths = $.markedPaths(target);
+              const keptPaths = new Set([...kept].map((element) => $.elementPath(element)));
+              const paths = $.markedPaths(target).filter((path) => !keptPaths.has(path));
               if (paths.length > 0) {
                 $._state.pictureCleared = [
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
@@ -10086,7 +10102,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 $.emptyStyleImageShows(target, paths);
               }
             }
-            if (!$.context?.system?.simulating) {
+            if ((kept.size === 0 || elements.length > 0) && !$.context?.system?.simulating) {
               await this.applyChanges(target, null, true, undefined, undefined, false, elements);
             }
           }),

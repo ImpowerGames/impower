@@ -163,14 +163,43 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
     }
   });
 
-  test("a #clear redraw leaves a box to a presence bend that is waiting for the player's answer", async () => {
+  test("the next line's #clear leaves a style-drawn box and its unfinished arrival alone", async () => {
+    const { h, sent, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
+    try {
+      const first = new Coordinator(h.game, LINE as any);
+      await pass(15, first);
+      const id = boxId(h);
+      const picture = h.overlay.querySelector(".box .image img.object");
+      expect(picture).not.toBeNull();
+      sent.length = 0;
+      const second = new Coordinator(h.game, { ...LINE, text: { dialogue: [{ text: "Again." }] } } as any);
+      await pass(15, second);
+      const hides = inner(sent).filter(
+        (m) => m?.method === "ui/update" && m.params.element === id && m.params.style?.display === "none",
+      );
+      expect({ writes: boxWrites(sent).length, hides: hides.length }).toEqual({ writes: 0, hides: 0 });
+      finishBend();
+      await pass(15, second);
+      const box = h.overlay.querySelector(".box") as HTMLElement;
+      expect(box.style.display).not.toBe("none");
+      expect(box.querySelector(".image img.object")).toBe(picture);
+    } finally {
+      finishBend();
+      after.mockRestore();
+    }
+  });
+
+  test("a #clear redraw of a box whose line picture was cleared waits for a presence bend still asking the player", async () => {
     const { h, sent, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
     try {
       const first = new Coordinator(h.game, LINE as any);
       await pass(15, first);
       const ui = h.game.module.ui as any;
       const id = boxId(h);
-      expect(ui._state.styleImage?.[id]?.wrote).toBe("ui_box");
+      const record = ui._state.styleImage?.[id];
+      expect(record?.wrote).toBe("ui_box");
+      record.held = true;
+      delete record.shows;
       const waiting = { elements: new Set([ui.findElementById(id)]), queued: new Map(), pending: new Map(), settled: false, presence: true };
       ui._bends.add(waiting);
       sent.length = 0;
