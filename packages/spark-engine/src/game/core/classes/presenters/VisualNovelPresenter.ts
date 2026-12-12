@@ -186,7 +186,7 @@ export class VisualNovelPresenter implements Presenter {
 
   protected textElementIds(): string[][] {
     const ui = this._game.module.ui;
-    return this.textTargets().map((target) => ui.findIds(target));
+    return this.textTargets().map((target) => ui.textElements(target).map((el) => el.id));
   }
 
   protected redeliverAfterLayouts(
@@ -207,15 +207,10 @@ export class VisualNovelPresenter implements Presenter {
       return;
     }
     void settled.then(() => {
-      const targets = this.textTargets();
-      const arrivals = this.textElementIds().flatMap((ids, index) => {
+      const arrivals = this.textTargets().flatMap((target, index) => {
         const before = written[index] ?? [];
-        const added = ids.filter((id) => !before.includes(id));
-        if (added.length === 0) {
-          return [];
-        }
-        const replaced = before.length === 0 || before.some((id) => !ids.includes(id));
-        return [{ target: targets[index]!, added: replaced ? undefined : added }];
+        const added = ui.textElements(target).filter((el) => !before.includes(el.id));
+        return added.length > 0 ? [{ target, added }] : [];
       });
       if (!ui.isCurrentPresentation(presentation) || arrivals.length === 0) {
         return;
@@ -224,12 +219,7 @@ export class VisualNovelPresenter implements Presenter {
       this.writeIndicator(true);
       this.bindChoices();
       for (const { target, added } of arrivals) {
-        void (added
-          ? ui.text.restoreOnto(
-              target,
-              ui.textElements(target).filter((el) => added.includes(el.id)),
-            )
-          : ui.text.restore(target));
+        void ui.text.restoreOnto(target, added);
       }
       ui.reveal();
       ui.refreshLayouts();
