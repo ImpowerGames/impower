@@ -193,6 +193,8 @@ Sparkle automatically re-renders any interpolated value when your game state cha
 
 Doubled braces are the **function-call shorthand**: `{{fn}}` calls `fn` and shows its return value — the same as writing `{fn()}` — and `{{fn(args)}}` passes arguments. It works in every place `{ }` interpolation does, including regular story text.
 
+In story text, choices and tags, an interpolated value is written as Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a function as `function: name`, a table with a `__tostring` metamethod as the string the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. A `__tostring` that returns neither a string nor a number raises `'__tostring' must return a string`.
+
 ```sparkdown
 text "Battle cry: {{shout}}"
 text "HP bar: {{render_hp(player.hp)}}"

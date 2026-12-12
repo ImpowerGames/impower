@@ -1,0 +1,8 @@
+{
+  "area": "interpolation-tostring-3417",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/InterpolationTostring3417.test.ts",
+    "test": "an interpolated value is written as tostring writes it (I-3417) > a function in a choice"
+  }
+}

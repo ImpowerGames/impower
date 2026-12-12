@@ -13,6 +13,7 @@ import type { ProgramAddress } from "../compiler/types/ProgramAddress";
 import {
   firstMissingStdLibArg,
   lookupStateAwareStdLib,
+  luauToString,
   luauTypeOf,
 } from "../runtime/StdLib";
 import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "../runtime/evaluation";
@@ -37,7 +38,6 @@ import {
   Value,
   ValueType,
   VariablePointerValue,
-  functionText,
 } from "../runtime/Value";
 import { VariableAssignment } from "../runtime/VariableAssignment";
 import {
@@ -2157,9 +2157,7 @@ export class ProgramStory implements StoryEngine {
         if (state.evaluationStack.length > 0) {
           const output = state.PopEvaluationStack();
           if (!(output instanceof Void)) {
-            const text =
-              functionText(oneValue(output), (ref) => this.FunctionLabel(ref)) ??
-              output.toString();
+            const text = luauToString(this, oneValue(output));
             const plain = stripStyleCodes(text);
             const core = plain.trim();
             state.PushToOutputStream(

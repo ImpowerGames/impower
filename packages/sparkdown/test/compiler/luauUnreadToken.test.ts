@@ -319,7 +319,7 @@ describe("each error has one reader", () => {
 
   it("an alternator's arm holding a token no rule reads has the errors of its reading as an expression", (context) => {
     expect(read(context, 'scene start\n  Value {cycle "a" | ! | "b" end}.\nend\n').errors).toContain("1:21-1:22 Unexpected '!'; did you mean 'not'?");
-    for (const arm of ["(!true)", "{!true}", "tostring(!true)"]) {
+    for (const arm of ["(!true)", "#{!true}", "tostring(!true)"]) {
       const line = `  Value {cycle "a" | ${arm} | "b" end}.`;
       const at = line.indexOf("!");
       expect(read(context, `scene start\n${line}\nend\n`).errors).toContain(`1:${at}-1:${at + 1} Unexpected '!'; did you mean 'not'?`);

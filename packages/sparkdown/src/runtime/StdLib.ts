@@ -116,6 +116,41 @@ function luauPointerId(context: VmContext, o: object): string {
   return "0x" + context.printedId(o).toString(16).padStart(8, "0");
 }
 
+export function luauToString(story: any, v: any): string {
+  if (v == null) return "nil";
+  if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
+    const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
+      "__tostring",
+    );
+    if (handler != null && !(handler instanceof NullValue)) {
+      const results = story.CallLuauFunction(handler, [v]);
+      const first = oneValue(results[0] ?? null);
+      if (first instanceof StringValue) return first.value ?? "";
+      if (first != null && "value" in (first as any)) {
+        const raw = (first as any).value;
+        if (typeof raw === "string") return raw;
+        if (typeof raw === "number") return luauNumberToString(raw);
+      }
+      return story.Error("'__tostring' must return a string");
+    }
+  }
+  const fnText = functionText(v, (ref) => story.FunctionLabel(ref));
+  if (fnText !== null) return fnText;
+  if (typeof v === "object" && "value" in v) {
+    const raw = (v as any).value;
+    if (raw instanceof Map) {
+      return `table: ${luauPointerId(story.context, raw)}`;
+    }
+    if (raw == null) return "nil";
+    if (typeof raw === "boolean") return raw ? "true" : "false";
+    if (typeof raw === "number") return luauNumberToString(raw);
+    return String(raw);
+  }
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (typeof v === "number") return luauNumberToString(v);
+  return String(v);
+}
+
 export function coerceString(v: any): string | null {
   if (typeof v === "string") return v;
   if (typeof v === "number") return luauNumberToString(v);
@@ -2311,42 +2346,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
 
   tostring: (story, [v]) => {
     requireStdLibArg(story, v, 1, "tostring");
-    if (v == null) return "nil";
-    if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
-      const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
-        "__tostring",
-      );
-      if (handler != null && !(handler instanceof NullValue)) {
-        const results = story.CallLuauFunction(handler, [v]);
-        const first = oneValue(results[0] ?? null);
-        if (first instanceof StringValue) return first.value ?? "";
-        if (first != null && "value" in (first as any)) {
-          const raw = (first as any).value;
-          if (typeof raw === "string") return raw;
-          if (typeof raw === "number") {
-            return STDLIB_IMPLEMENTATIONS["tostring"]!(story, [first]);
-          }
-        }
-        story.Error("'__tostring' must return a string");
-        return;
-      }
-    }
-    const fnText = functionText(v, (ref) => story.FunctionLabel(ref));
-    if (fnText !== null) return fnText;
-    if (typeof v === "object" && "value" in v) {
-      const map = (v as any).value;
-      if (map instanceof Map) {
-        return `table: ${luauPointerId(story.context, map)}`;
-      }
-      const raw = (v as any).value;
-      if (raw == null) return "nil";
-      if (typeof raw === "boolean") return raw ? "true" : "false";
-      if (typeof raw === "number") return luauNumberToString(raw);
-      return String(raw);
-    }
-    if (typeof v === "boolean") return v ? "true" : "false";
-    if (typeof v === "number") return luauNumberToString(v);
-    return String(v);
+    return luauToString(story, v);
   },
 
   tonumber: (_, args) => {
