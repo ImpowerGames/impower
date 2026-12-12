@@ -69,7 +69,7 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
       to,
       code,
       severity,
-      message: { kind: "markdown", value: message },
+      message: { value: message, kind: "markdown" },
       ...(data ? { data } : {}),
     });
   };
