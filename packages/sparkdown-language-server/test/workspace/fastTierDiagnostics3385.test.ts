@@ -1,0 +1,216 @@
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
+
+const MAIN = "file:///project/main.sd";
+const OTHER = "file:///project/other.sd";
+
+type Range = { start: { line: number; character: number }; end: { line: number; character: number } };
+type Published = { uri: string; version?: number; diagnostics: { range: Range; message: unknown; code?: unknown; severity?: number }[] };
+
+const messageOf = (message: unknown) => (typeof message === "string" ? message : (message as { value: string }).value);
+const at = (range: Range) => `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`;
+const described = (d: Published["diagnostics"][number]) => `${at(d.range)} ${d.severity ?? ""} ${d.code ?? ""} ${messageOf(d.message)}`;
+
+class HeldWorkspace extends TestWorkspace {
+  held: Promise<void> | undefined;
+  release: (() => void) | undefined;
+  stash: SparkProgram[] | undefined;
+
+  hold() {
+    this.held = new Promise((resolve) => (this.release = resolve));
+  }
+
+  open() {
+    const release = this.release;
+    this.held = undefined;
+    this.release = undefined;
+    release?.();
+  }
+
+  protected override async compileDocument(uri: string) {
+    await this.held;
+    return super.compileDocument(uri);
+  }
+
+  override onCompiledTextDocument(params: { textDocument?: { uri: string }; program: any }): void {
+    if (this.stash) {
+      this.stash.push(params.program);
+      return;
+    }
+    super.onCompiledTextDocument(params);
+  }
+}
+
+const files = (texts: Record<string, string>) =>
+  Object.entries(texts).map(([uri, text]) => ({
+    uri,
+    type: "script",
+    name: uri.split("/").pop()!.replace(/\.sd$/, ""),
+    ext: "sd",
+    text,
+    version: 1,
+    languageId: "sparkdown",
+  }));
+
+async function start(texts: Record<string, string>) {
+  vi.stubGlobal("self", globalThis);
+  const workspace = new HeldWorkspace(silentConnection);
+  const sent = vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
+  vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
+  const config = { files: files(texts), workspace: "file:///project" };
+  await quietly(() => workspace.loadCompiler(config as never));
+  Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });
+  for (const file of config.files) (workspace as any)._watchedFiles.set(file.uri, file);
+  const published = (uri: string): Published[] =>
+    sent.mock.calls
+      .filter(([method, params]) => method === "textDocument/publishDiagnostics" && (params as Published).uri === uri)
+      .map(([, params]) => params as Published);
+  const latest = (uri: string) => published(uri).at(-1);
+  for (const [uri, text] of Object.entries(texts)) {
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
+  }
+  await vi.waitFor(() => expect(Object.keys(texts).every((uri) => latest(uri)?.version === 1)).toBe(true), { timeout: 20_000 });
+  return { workspace, published, latest };
+}
+
+const edit = (workspace: HeldWorkspace, uri: string, version: number, range: Range, text: string) =>
+  quietly(() => workspace.changeTextDocument({ textDocument: { uri, version }, contentChanges: [{ range, text }] }));
+
+const point = (line: number, character: number): Range => ({ start: { line, character }, end: { line, character } });
+
+function coldDiagnostics(workspace: HeldWorkspace, texts: Record<string, string>, uri: string): string[] {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files: files(texts), workspace: "file:///project" } as never);
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    const { program } = compiler.compile({ textDocument: { uri: MAIN } } as never);
+    return workspace.getDiagnostics(program, uri).map(described).sort();
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    console.log = log;
+  }
+}
+
+const UNCLOSED = /opens no directive/;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("the edited file's shape diagnostics are published from the language server's own parse (I-3385)", () => {
+  const TEXT = "scene start\n  Hello.\n  [[show missing_a]]\n  Middle line.\n  [[show missing_b]]\nend\n";
+
+  it("publishes the edited file's shape diagnostics while the compile is held, with the last project diagnostics moved and those on the edited lines dropped", async () => {
+    const { workspace, latest } = await start({ [MAIN]: TEXT });
+    const settled = latest(MAIN)!.diagnostics.map(described);
+    expect(settled.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^2:9-2:18 /)]);
+    expect(settled.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^4:9-4:18 /)]);
+
+    workspace.hold();
+    const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  Typing [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    let shown = latest(MAIN)!.diagnostics.map(described);
+    expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:9-2:11 /)]);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^3:9-3:18 /)]);
+    expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^5:9-5:18 /)]);
+
+    await edit(workspace, MAIN, 3, { start: { line: 3, character: 9 }, end: { line: 3, character: 18 } }, "missing_c");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
+    shown = latest(MAIN)!.diagnostics.map(described);
+    expect(delivered).not.toHaveBeenCalled();
+    expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:9-2:11 /)]);
+    expect(shown.filter((d) => /missing_[ac]/.test(d))).toEqual([]);
+    expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^5:9-5:18 /)]);
+
+    workspace.open();
+    const text = "scene start\n  Hello.\n  Typing [[ here.\n  [[show missing_c]]\n  Middle line.\n  [[show missing_b]]\nend\n";
+    await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.some((d) => /missing_c/.test(messageOf(d.message)))).toBe(true), { timeout: 20_000 });
+    expect(latest(MAIN)!.version).toBe(3);
+    expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, { [MAIN]: text }, MAIN));
+  }, 60_000);
+
+  it("keeps the current version's shape diagnostics when a project result for an older version arrives, and publishes no shape diagnostic twice", async () => {
+    const { workspace, latest } = await start({ [MAIN]: TEXT });
+    workspace.stash = [];
+    await edit(workspace, MAIN, 2, point(1, 8), "\n  First [[ here.");
+    await vi.waitFor(() => expect(workspace.stash!.length).toBeGreaterThan(0), { timeout: 20_000 });
+    const older = workspace.stash!.at(-1)!;
+    expect(older.scripts[MAIN]).toBe(2);
+    workspace.stash = undefined;
+    workspace.hold();
+
+    await edit(workspace, MAIN, 3, point(2, 16), "\n  Second [[ here.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
+    const before = latest(MAIN)!.diagnostics.map(described);
+
+    workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program: older });
+    const after = latest(MAIN)!;
+    expect(after.version).toBe(3);
+    const shown = after.diagnostics.map(described);
+    expect(shown.filter((d) => UNCLOSED.test(d))).toEqual([expect.stringMatching(/^2:8-2:10 /), expect.stringMatching(/^3:9-3:11 /)]);
+    expect(new Set(shown).size).toBe(shown.length);
+    expect(shown.filter((d) => /missing_a/.test(d))).toEqual([expect.stringMatching(/^4:9-4:18 /)]);
+    expect(shown.filter((d) => /missing_b/.test(d))).toEqual([expect.stringMatching(/^6:9-6:18 /)]);
+    expect(shown.sort()).toEqual(before.sort());
+    workspace.open();
+  }, 60_000);
+
+  it("publishes a function body's Luau syntax error once, at the cold compile's range and code, while typing, once settled, and after an edit on another line", async () => {
+    const BODY = "function f(t)\nend\n\nscene start\n  Hello.\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: BODY });
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 0), "  store x = 1 +\n");
+    const typed = "function f(t)\n  store x = 1 +\nend\n\nscene start\n  Hello.\nend\n";
+    const cold = coldDiagnostics(workspace, { [MAIN]: typed }, MAIN).filter((d) => / SyntaxError /.test(d));
+    expect(cold).toHaveLength(1);
+    const syntaxOf = () => latest(MAIN)!.diagnostics.map(described).filter((d) => /Expected identifier when parsing expression/.test(d));
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    expect(syntaxOf()).toEqual(cold);
+
+    workspace.open();
+    const settled = coldDiagnostics(workspace, { [MAIN]: typed }, MAIN);
+    await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(settled), { timeout: 20_000 });
+    expect(syntaxOf()).toEqual(cold);
+
+    workspace.hold();
+    await edit(workspace, MAIN, 3, { start: { line: 5, character: 7 }, end: { line: 5, character: 8 } }, " there.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
+    expect(syntaxOf()).toEqual(cold);
+    workspace.open();
+  }, 60_000);
+
+  it("publishes, once no edit is pending, what a cold compile of the same text reports for each file", async () => {
+    const texts: Record<string, string> = {
+      [MAIN]: "// main\n\nscene start\n  Hello.\n  [[show missing_a]]\n  -> next\nend\n",
+      [OTHER]: "scene next\n  Over here.\n  [[show missing_b]]\nend\n",
+    };
+    const { workspace, latest } = await start(texts);
+    const lines = (uri: string) => texts[uri]!.split("\n");
+    const apply = async (uri: string, version: number, range: Range, text: string) => {
+      const all = lines(uri);
+      const before = all.slice(0, range.start.line).join("\n") + (range.start.line ? "\n" : "") + all[range.start.line]!.slice(0, range.start.character);
+      const after = all[range.end.line]!.slice(range.end.character) + "\n" + all.slice(range.end.line + 1).join("\n");
+      texts[uri] = before + text + after;
+      await edit(workspace, uri, version, range, text);
+    };
+    workspace.hold();
+    await apply(MAIN, 2, point(3, 8), " Then [[ open.");
+    await apply(OTHER, 2, point(1, 12), "\n  [[show missing_c]]");
+    workspace.open();
+    await apply(MAIN, 3, point(5, 9), "\n  local = 1");
+    await apply(MAIN, 4, { start: { line: 4, character: 9 }, end: { line: 4, character: 18 } }, "missing_d");
+    await apply(OTHER, 3, point(0, 0), "\n");
+    for (const uri of [MAIN, OTHER]) {
+      const cold = coldDiagnostics(workspace, texts, uri);
+      await vi.waitFor(() => expect(latest(uri)!.diagnostics.map(described).sort()).toEqual(cold), { timeout: 30_000 });
+    }
+    expect(latest(MAIN)!.version).toBe(4);
+    expect(latest(OTHER)!.version).toBe(3);
+  }, 90_000);
+});
