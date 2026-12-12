@@ -181,6 +181,11 @@ describe("keyframe positions complete in `define animation` and `define morph` (
   }
 });
 
+const BOX_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+<g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z"/></g>
+<g data-name="shape.action"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z"/></g>
+</svg>`;
+
 describe("a picture name completes in quotes after `image =` in `define style.NAME` (I-3303)", () => {
   const PICTURES = compile('define image.ui_box {\n  src = "ui_box.png"\n}\n');
   const pictureItem = (source: string, label: string) => {
@@ -206,6 +211,37 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
     expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.card {\n  opacity = "1",image = "ui_box"\n}\n');
   });
 
+  for (const [where, source] of [
+    ["inside single quotes", "define style.card {\n  image = 'u|'\n}\n"],
+    ["after an open single quote", "define style.card {\n  image = 'u|\n}\n"],
+  ] as const) {
+    it(`${where}, keeping the author's quote`, () => {
+      const item = pictureItem(source, "ui_box");
+      const edit = item.textEdit as { range: { start: { character: number } } };
+      expect(edit.range.start.character).toBe("  image = '".length);
+      expect(accept(source, item).text).toBe("define style.card {\n  image = 'ui_box'\n}\n");
+    });
+  }
+
+  it("a picture option completes inside single quotes as inside double quotes", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      ...config,
+      files: [
+        { uri: MAIN, name: "main", type: "script", ext: "sd", text: "", languageId: "sparkdown", version: 1 },
+        { uri: "file:///proj/ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX_SVG },
+      ] as never,
+    });
+    const program = compiler.compile({ textDocument: { uri: MAIN } }).program!;
+    const options = (source: string) =>
+      complete(source, { program, config })
+        .items.map((i) => String(i.label))
+        .sort();
+    const double = options('define style.card {\n  image = "ui_box:@0"\n}\n');
+    expect(double).toContain("shape");
+    expect(options("define style.card {\n  image = 'ui_box:@0'\n}\n")).toEqual(double);
+  });
+
   it("the keyword form keeps the bare name", () => {
     const source = "style card {\n  image = |\n}\n";
     expect(accept(source, pictureItem(source, "ui_box")).text).toBe("style card {\n  image = ui_box\n}\n");
@@ -227,6 +263,19 @@ describe("`define morph.NAME` completes while it is being written (I-3303)", () 
   it("a value after an open quote closes it", () => {
     const source = 'define morph.blink {\n  method = "m|\n}\n';
     expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  method = "match"\n}\n');
+  });
+
+  it("a value inside single quotes completes and keeps them", () => {
+    const closed = "define morph.blink {\n  method = 'm|'\n}\n";
+    expect(accept(closed, itemAt(closed, "match")).text).toBe("define morph.blink {\n  method = 'match'\n}\n");
+    const open = "define morph.blink {\n  method = 'm|\n}\n";
+    expect(accept(open, itemAt(open, "match")).text).toBe("define morph.blink {\n  method = 'match'\n}\n");
+  });
+
+  it("a single-quoted value earlier on the line does not split the entry", () => {
+    const double = labels('define morph.blink {\n  timing { easing = "a,b"; trigger = "|" }\n}\n');
+    expect(double.length).toBeGreaterThan(0);
+    expect(labels("define morph.blink {\n  timing { easing = 'a,b'; trigger = '|' }\n}\n")).toEqual(double);
   });
 });
 
@@ -279,6 +328,13 @@ describe("custom property names complete and hover inside `define style.NAME { â
 
   it("hover on a custom property key names its CSS variable", async () => {
     expect(await hoverAt(PROJECT, "__accent =", 3)).toContain("`--accent`");
+  });
+
+  it("hover on a described value in double or single quotes gives its description", async () => {
+    for (const quote of ['"', "'"]) {
+      const text = `define style.panel {\n  transition_property = ${quote}layout${quote}\n}\n`;
+      expect(await hoverAt(text, "layout", 2)).toContain("animates any change");
+    }
   });
 
   it("hover on `var(__name)` in a quoted value names its CSS variable", async () => {

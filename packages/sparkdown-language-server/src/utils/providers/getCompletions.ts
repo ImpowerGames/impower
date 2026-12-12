@@ -377,21 +377,32 @@ interface DefineMorphEntry {
   opened: boolean;
   closed: boolean;
   quoteClosed: boolean;
+  mark: string;
 }
 
 const defineMorphEntry = (lineBefore: string, lineAfter: string): DefineMorphEntry => {
   let start = 0;
-  let quote = false;
+  let quote: string | null = null;
+  let quoteAt = -1;
   for (let i = 0; i < lineBefore.length; i += 1) {
     const char = lineBefore[i]!;
-    if (char === '"') quote = !quote;
-    else if (!quote && (char === "{" || char === "," || char === ";")) start = i + 1;
+    if (quote) {
+      if (char === "\\") i += 1;
+      else if (char === quote) quote = null;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      quoteAt = i;
+    } else if (char === "{" || char === "," || char === ";") {
+      start = i + 1;
+    }
   }
   const written = lineBefore.slice(start);
   const value = written.includes("=");
   const opened = !quote && !value && /^\s*\(/.test(written);
-  const entry = quote ? written.replace(/"([^"]*)$/, "$1") : opened ? written.replace("(", "") : written;
-  return { entry, quoted: quote, quoteClosed: lineAfter.startsWith('"'), value: value || quote, opened, closed: lineAfter.startsWith(")") };
+  const at = quoteAt - start;
+  const entry = quote ? written.slice(0, at) + written.slice(at + 1) : opened ? written.replace("(", "") : written;
+  const mark = quote ?? '"';
+  return { entry, quoted: !!quote, mark, quoteClosed: !!quote && lineAfter.startsWith(mark), value: value || !!quote, opened, closed: lineAfter.startsWith(")") };
 };
 
 const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): CompletionItem => {
@@ -405,7 +416,7 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): Complet
   }
   const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
   if (key) return item;
-  if (entry.quoted) return entry.quoteClosed ? item : { ...item, textEdit: { ...edit, newText: `${text}"` } };
+  if (entry.quoted) return entry.quoteClosed ? item : { ...item, textEdit: { ...edit, newText: `${text}${entry.mark}` } };
   if (!entry.value && item.kind !== CompletionItemKind.EnumMember) return item;
   const leading = /^\s*/.exec(text)![0];
   return { ...item, textEdit: { ...edit, newText: `${leading}"${text.slice(leading.length)}"` } };
