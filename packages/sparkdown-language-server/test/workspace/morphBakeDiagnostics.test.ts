@@ -1,6 +1,8 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { resolvePreviewLayers } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+import { bakeMorphArtifactAsync } from "@impower/sparkdown/src/morph/bake";
+import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
@@ -184,6 +186,44 @@ describe("morph bake diagnostics", () => {
     expect(on(asset).map((d: any) => d.message)).toEqual([expect.stringContaining("Morph `blink` on `bunny`:")]);
     expect(on(twin).map((d: any) => d.message)).toEqual([expect.stringContaining("Morph `blink` on `rabbit`:")]);
   });
+
+  it("a newer compile of the story lets go of the older compile's bakes while the bake they share runs on", async () => {
+    const { workspace, publishes } = setup();
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let bakes = 0;
+    const service = new MorphBakeService({
+      bake: async (input, options) => {
+        bakes += 1;
+        await gate;
+        return bakeMorphArtifactAsync(input, options);
+      },
+    });
+    const settled: boolean[][] = [[], []];
+    let compile = 0;
+    const request = service.request.bind(service);
+    service.request = (key, load, options) => {
+      const requests = settled[compile]!;
+      const at = requests.push(false) - 1;
+      const answer = request(key, load, options);
+      const mark = () => {
+        requests[at] = true;
+      };
+      answer.then(mark, mark);
+      return answer;
+    };
+    Object.assign(workspace, { _morphService: service });
+    workspace.onCompiledTextDocument({ textDocument: { uri: main }, program: compileServed() });
+    compile = 1;
+    workspace.onCompiledTextDocument({ textDocument: { uri: main }, program: compileServed() });
+    await until(() => bakes > 0 && settled[0]!.every(Boolean));
+    expect(settled).toEqual([[true], [false]]);
+    expect(bakes).toBe(1);
+    open();
+    await until(() => publishes().some((p) => p.uri === asset));
+    expect(bakes).toBe(1);
+    expect(publishes().filter((p) => p.uri === asset)).toHaveLength(1);
+  }, 60_000);
 });
 
 describe("morph previews through the providers", () => {

@@ -462,11 +462,27 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._morphDiagnostics ??= new Map());
   }
 
+  protected _morphBakeBatches?: Map<string, AbortController>;
+
+  protected get morphBakeBatches() {
+    return (this._morphBakeBatches ??= new Map());
+  }
+
   protected morphHost(program: SparkProgram): MorphHost {
+    return this.morphHostOf(() => program);
+  }
+
+  protected entryMorphHost(owner: string): MorphHost {
+    return this.morphHostOf(() => this._entryPrograms.get(owner));
+  }
+
+  protected morphHostOf(programOf: () => SparkProgram | undefined): MorphHost {
     return createMorphHost({
       service: this.morphService,
-      channel: () => program.morphs,
+      channel: () => programOf()?.morphs,
       readSource: async (ref) => {
+        const program = programOf();
+        if (!program) return undefined;
         const image = ref.layered ? undefined : getContextEntry(program.context, "image", ref.image);
         if (!image) {
           const artwork = layeredMorphArtwork(program.context, getContextEntry(program.context, "layered_image", ref.image));
@@ -514,29 +530,39 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     for (const { variant, ref } of consumers) {
       if (!this.morphDiagnostics.has(ref.key) && !pending.has(ref.key)) pending.set(ref.key, { variant, ref });
     }
-    if (pending.size === 0) return;
-    const host = this.morphHost(program);
-    void Promise.allSettled(
-      [...pending.values()].map(({ variant, ref }) =>
-        host.resolve(ref).then(
-          (handle) => {
-            this.recordMorphDiagnostics(ref.key, handle.artifact.diagnostics);
-            handle.release();
-          },
-          (error) => {
-            this.recordMorphDiagnostics(ref.key, [
-              {
-                code: "source-unreadable",
-                severity: "warning",
-                message: `It could not be baked: ${error instanceof Error ? error.message : String(error)}`,
-                morphs: ref.morphs,
-                variant,
-              },
-            ]);
-          },
-        ),
+    const superseded = owner ? this.morphBakeBatches.get(owner) : undefined;
+    if (pending.size === 0) {
+      if (owner) this.morphBakeBatches.delete(owner);
+      superseded?.abort();
+      return;
+    }
+    const batch = new AbortController();
+    if (owner) this.morphBakeBatches.set(owner, batch);
+    const host = owner ? this.entryMorphHost(owner) : this.morphHost(program);
+    const requests = [...pending.values()].map(({ variant, ref }) =>
+      host.resolve(ref, { signal: batch.signal }).then(
+        (handle) => {
+          this.recordMorphDiagnostics(ref.key, handle.artifact.diagnostics);
+          handle.release();
+        },
+        (error) => {
+          if (batch.signal.aborted) return;
+          this.recordMorphDiagnostics(ref.key, [
+            {
+              code: "source-unreadable",
+              severity: "warning",
+              message: `It could not be baked: ${error instanceof Error ? error.message : String(error)}`,
+              morphs: ref.morphs,
+              variant,
+            },
+          ]);
+        },
       ),
-    ).then(() => {
+    );
+    superseded?.abort();
+    void Promise.allSettled(requests).then(() => {
+      if (owner && this.morphBakeBatches.get(owner) === batch) this.morphBakeBatches.delete(owner);
+      if (batch.signal.aborted) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
       const uris = new Set(
         consumers
@@ -951,6 +977,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._fileChanges += 1;
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
     this._entryPrograms.delete(file.uri);
+    this._morphBakeBatches?.get(file.uri)?.abort();
+    this._morphBakeBatches?.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
     this._lastFormattedText.delete(file.uri);
     this.forgetWrittenMessages(file.uri);

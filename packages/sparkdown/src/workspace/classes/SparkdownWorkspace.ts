@@ -1023,10 +1023,8 @@ export abstract class SparkdownWorkspace {
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
       const state = this.getProgramState(documentUri);
-      if (
-        state.compiledDocumentVersion !==
-        this._documentVersions.get(documentUri)
-      ) {
+      const current = this._documentVersions.get(documentUri);
+      if (current != null && state.compiledDocumentVersion !== current) {
         anyDocChanged = true;
       }
     }

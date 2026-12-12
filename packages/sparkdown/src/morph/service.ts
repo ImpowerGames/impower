@@ -22,8 +22,14 @@ export const MORPH_CACHE_DEFAULTS: MorphCacheLimits = {
   maxConcurrentBakes: 2,
 };
 
+export interface MorphBakeSource {
+  input: MorphBakeInput;
+  source: string;
+  uri?: string;
+}
+
 export type MorphLoad =
-  | { kind: "bake"; input: MorphBakeInput; source: string; uri?: string }
+  | { kind: "bake"; read: (signal: AbortSignal) => Promise<MorphBakeSource> }
   | { kind: "artifact"; artifact: MorphArtifact; uri?: string };
 
 export interface MorphHandle {
@@ -129,16 +135,23 @@ export class MorphBakeService {
       signal.throwIfAborted();
       let artifact: MorphArtifact;
       let baking = started;
+      let uri: string | undefined;
+      let source: string | undefined;
       if (loaded.kind === "artifact") {
         artifact = loaded.artifact;
+        uri = loaded.uri;
       } else {
         const release = await this.bakeSlot(signal);
-        baking = (this.options.now ?? (() => performance.now()))();
         try {
-          const geometry = this.geometryFor(loaded.source);
+          const read = await loaded.read(signal);
+          signal.throwIfAborted();
+          baking = (this.options.now ?? (() => performance.now()))();
+          uri = read.uri;
+          source = read.source;
+          const geometry = this.geometryFor(read.source);
           artifact = this.options.bake
-            ? await this.options.bake(loaded.input, { signal, geometry })
-            : await bakeMorphArtifactAsync(loaded.input, { signal, geometry });
+            ? await this.options.bake(read.input, { signal, geometry })
+            : await bakeMorphArtifactAsync(read.input, { signal, geometry });
         } finally {
           release();
         }
@@ -149,8 +162,8 @@ export class MorphBakeService {
         artifact,
         bytes: morphArtifactBytes(artifact),
         refs: 0,
-        ...(loaded.uri === undefined ? {} : { uri: loaded.uri }),
-        ...(loaded.kind === "bake" ? { source: loaded.source } : {}),
+        ...(uri === undefined ? {} : { uri }),
+        ...(source === undefined ? {} : { source }),
         stale: false,
         urls: new Map(),
       };

@@ -88,15 +88,17 @@ export async function serveMorphAsset(options: {
   try {
     handle = await service.request(identity, async () => ({
       kind: "bake",
-      input: {
-        source: source.text,
-        selection: request.selection,
-        recipes: request.recipes,
-        key: identity,
+      read: async () => ({
+        input: {
+          source: source.text,
+          selection: request.selection,
+          recipes: request.recipes,
+          key: identity,
+          ...(options.uri === undefined ? {} : { uri: options.uri }),
+        },
+        source: source.digest,
         ...(options.uri === undefined ? {} : { uri: options.uri }),
-      },
-      source: source.digest,
-      ...(options.uri === undefined ? {} : { uri: options.uri }),
+      }),
     }));
   } catch {
     if (request.output === "rest") return respond(filterSVG(source.text, request.selection), "image/svg+xml");
