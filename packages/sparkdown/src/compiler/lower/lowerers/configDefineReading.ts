@@ -24,6 +24,7 @@ const documentContext = (define: SyntaxNode, read: Read): LowerContext => {
     if (!starts) {
       const all = documentText();
       starts = [0];
+      // value-level: document text, mapping AST line positions to offsets
       for (let i = all.indexOf("\n"); i >= 0; i = all.indexOf("\n", i + 1)) starts.push(i + 1);
     }
     return starts;
@@ -82,20 +83,24 @@ export interface ConfigDefineCursor {
 
 const holds = (span: SourceSpan, offset: number) => span.from < offset && offset <= span.to;
 
+// value-level: the text of a read value after the cursor
 const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
 
 const entryKey = (field: ConfigField) => (field.kind === "item" ? "0" : field.key);
 
+// value-level: the source text of a value the reader could not read
 const MISSING_VALUE = /^[\s=]*$/;
 
 const writtenValue = (field: ConfigField, read: Read) => {
   if (field.kind !== "field" || field.value.kind !== "scalar") return null;
   const { expr, span } = field.value;
+  // value-level: the source text of a value the reader could not read
   return expr instanceof AstExprError && MISSING_VALUE.test(read(span.from, span.to)) ? null : field.value;
 };
 
 function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineValueAt | null {
   if (field.kind === "item") return null;
+  // value-level: the text between a read key and the cursor
   if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   if (!value || offset < value.span.from) {
@@ -108,6 +113,7 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
     !!quote && (value.expr instanceof AstExprConstantString || value.expr instanceof AstExprSparkdownInterpString);
   const end = closed ? value.span.to - 1 : value.span.to;
   const typedFrom = Math.min(offset, quote ? value.span.from + 1 : value.span.from);
+  // value-level: the text of a read value after the cursor
   const rest = offset < end ? WORD_AFTER.exec(read(offset, end))![0].length : 0;
   return { key: field.key, from: value.span.from, quote, closed, typedFrom, restTo: offset + rest };
 }
@@ -143,6 +149,7 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
       return { from: field.keySpan.from, to: field.line.to };
     }
     const after = read(field.line.to, Math.min(field.line.to + 64, container.close));
+    // value-level: the text after a field that has no value yet
     return { from: field.keySpan.from, to: field.line.to + /^[ \t]*/.exec(after)![0].length };
   };
   const entry = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
@@ -154,6 +161,7 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
       if (field.line.to < offset && field.line.to > entryFrom) entryFrom = field.line.to;
     }
     const between = read(entryFrom, offset);
+    // value-level: the text between the last read entry and the cursor
     entryFrom += between.length - between.replace(/^[\s,;]*/, "").length;
   }
   return {
