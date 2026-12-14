@@ -7,8 +7,8 @@
 | Invoke a skill          | Skill tool, named by frontmatter                                       | Use the discovered skill or read its SKILL.md directly                              | As Codex |
 | Read and edit files     | Read, Grep, Glob, Write/Edit                                           | File reading and apply_patch/editor capability exposed by the host                  | `read_file`, `write_file`, `edit_file` |
 | Rename a session        | set_session_title via tool search when offered; else the hook's acknowledgement | set_thread_title when offered; else the hook's acknowledgement | The hook's acknowledgement |
-| Own model, effort, mode | Desktop `get_session` on `self`, mode set in the app; CLI launch flags and `CLAUDE_EFFORT` | Latest `turn_context` row of the session rollout file                               | [Transcript](references/runner-reviewer-defaults.md) |
-| Periodic check-in       | `CronCreate`, recurring; desktop pauses idle sessions unless tracking it, lost on restart; re-armed every 2 days; see `checkIn` config | None verified; wake routine each turn                                               | None |
+| Own model, effort, mode | Desktop `get_session` on `self`, mode set in the app; CLI launch flags and `CLAUDE_EFFORT` | Latest `turn_context` row of the session rollout file                               | [Transcript](references/runner-reviewer-defaults.md); `--harness antigravity` ([details](references/runner-writing.md)) |
+| Periodic check-in       | `CronCreate`, recurring; desktop pauses idle sessions unless tracking it, lost on restart; re-armed every 2 days; see `checkIn` config | None verified; wake routine each turn                                               | None (`watch`/`--none`) |
 | Independent review      | Agent tool with caller-supplied subagent_type, or a fresh CLI process  | Caller-supplied collaboration model override when available, or a fresh CLI process | Fresh CLI process |
 | Private artifacts       | Exclusive directory per agent/attempt; parent scratchpads may be shared; resolve-issue writers use its [allocator](resolve-issue/SKILL.md#0-preflight) | Same                                                                                | Same |
 | Observe completion      | Await task status or CLI process exit, then read the review thread's paginated comments | Same                                                                                | Same |
@@ -21,7 +21,7 @@ Before launching a local CLI reviewer, read [reviewer mappings](references/runne
 
 ## Delegation
 
-Read [writing routes](references/runner-writing.md) before launching a separate writer, and [filing routes](references/runner-filing.md) before the outstanding-work sweep files a ticket.
+Read [writing routes](references/runner-writing.md) before coordinating or launching a writer, and [filing routes](references/runner-filing.md) before filing a ticket.
 
 ## Migration and recovery
 

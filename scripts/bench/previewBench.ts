@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as v8 from "node:v8";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
@@ -31,6 +32,7 @@ interface BenchConfig {
   heapProbe?: string;
   windows?: string;
   startingValues?: Record<string, Record<string, string>>;
+  highPriority?: boolean;
 }
 
 interface ContentChange {
@@ -47,19 +49,101 @@ const config: BenchConfig = JSON.parse(process.argv[2] ?? "null");
 if (!config?.project) throw new Error("run through scripts/bench/preview-bench.mjs");
 const PROFILER_ID = "bench";
 
+let priorityRefusal: string | undefined;
+if (config.highPriority) {
+  try {
+    os.setPriority(os.constants.priority.PRIORITY_HIGH);
+  } catch (error) {
+    priorityRefusal = (error as NodeJS.ErrnoException).code ?? String(error);
+  }
+}
+const PRIORITY_NAMES: Record<number, string> = Object.fromEntries(Object.entries(os.constants.priority).map(([name, value]) => [value, name]));
+const cpuStats = (a: number[]) => ({ ...stats(a), mean: a.reduce((sum, v) => sum + v, 0) / Math.max(1, a.length) });
+const priorityRead = () => {
+  const value = os.getPriority();
+  const name = PRIORITY_NAMES[value] ?? String(value);
+  return priorityRefusal ? `${name} (PRIORITY_HIGH refused: ${priorityRefusal})` : name;
+};
+
 type Interval = [number, number];
 
-function takeMeasures(): { sums: Record<string, number>; intervals: Interval[] } {
+const cpuNow = () => {
+  const used = process.cpuUsage();
+  return (used.user + used.system) / 1000;
+};
+
+const methodOf = (name: string) => name.split(" ")[1] ?? name;
+const cpuStarts = new Map<string, number[]>();
+let cpuSums: Record<string, number> = {};
+const markWall = performance.mark.bind(performance);
+performance.mark = ((name: string, options?: PerformanceMarkOptions) => {
+  const at = cpuNow();
+  if (name.endsWith(" start")) {
+    const phase = name.slice(0, -" start".length);
+    const starts = cpuStarts.get(phase);
+    if (starts) starts.push(at);
+    else cpuStarts.set(phase, [at]);
+  } else if (name.endsWith(" end")) {
+    const phase = name.slice(0, -" end".length);
+    const start = cpuStarts.get(phase)?.pop();
+    if (start !== undefined) {
+      const method = methodOf(phase);
+      cpuSums[method] = (cpuSums[method] ?? 0) + at - start;
+    }
+  }
+  return markWall(name, options);
+}) as typeof performance.mark;
+
+function takeMeasures(): { sums: Record<string, number>; cpu: Record<string, number>; intervals: Interval[] } {
   const sums: Record<string, number> = {};
   const intervals: Interval[] = [];
   for (const entry of performance.getEntriesByType("measure")) {
-    const method = entry.name.split(" ")[1] ?? entry.name;
+    const method = methodOf(entry.name);
     sums[method] = (sums[method] ?? 0) + entry.duration;
     intervals.push([entry.startTime, entry.startTime + entry.duration]);
   }
   performance.clearMeasures();
   performance.clearMarks();
-  return { sums, intervals };
+  const cpu = cpuSums;
+  cpuSums = {};
+  return { sums, cpu, intervals };
+}
+
+class StepClock {
+  wall = 0;
+  cpu = 0;
+  intervals: Interval[] = [];
+
+  reset() {
+    this.wall = this.cpu = 0;
+    this.intervals = [];
+  }
+
+  time<T>(run: () => T): T {
+    const t0 = performance.now();
+    const c0 = cpuNow();
+    try {
+      return run();
+    } finally {
+      const t1 = performance.now();
+      this.cpu += cpuNow() - c0;
+      this.wall += t1 - t0;
+      this.intervals.push([t0, t1]);
+    }
+  }
+
+  async timeAsync<T>(run: () => Promise<T>): Promise<T> {
+    const t0 = performance.now();
+    const c0 = cpuNow();
+    try {
+      return await run();
+    } finally {
+      const t1 = performance.now();
+      this.cpu += cpuNow() - c0;
+      this.wall += t1 - t0;
+      this.intervals.push([t0, t1]);
+    }
+  }
 }
 
 let realLog = console.log;
@@ -89,7 +173,7 @@ class PageSink {
   count = 0;
   bytesOut = 0;
   bytesIn = 0;
-  cloneMs = 0;
+  clone = new StepClock();
   outside: Record<string, number> = {};
   unanswered = new Set<string>();
   largest = { method: "", bytes: 0 };
@@ -100,7 +184,8 @@ class PageSink {
   constructor(readonly forbiddenStrings: () => string[]) {}
 
   reset() {
-    this.count = this.bytesOut = this.bytesIn = this.cloneMs = 0;
+    this.count = this.bytesOut = this.bytesIn = 0;
+    this.clone.reset();
     this.unanswered.clear();
     this.largest = { method: "", bytes: 0 };
     this.forbidden.clear();
@@ -134,10 +219,10 @@ class PageSink {
         this.outside[sent.method] = (this.outside[sent.method] ?? 0) + 1;
         return;
       }
-      const t0 = performance.now();
-      const wire = v8.serialize(sent);
-      const msg = v8.deserialize(wire);
-      this.cloneMs += performance.now() - t0;
+      const { wire, msg } = this.clone.time(() => {
+        const wire = v8.serialize(sent);
+        return { wire, msg: v8.deserialize(wire) };
+      });
       this.count += 1;
       this.bytesOut += wire.length;
       this.bytesByMethod[msg.method] = (this.bytesByMethod[msg.method] ?? 0) + wire.length;
@@ -149,10 +234,10 @@ class PageSink {
       if (result === undefined) this.unanswered.add(msg.method);
       const response = { jsonrpc: "2.0", id: msg.id, method: msg.method, result: result ?? "" };
       queueMicrotask(() => {
-        const t1 = performance.now();
-        const back = v8.serialize(response);
-        const received = v8.deserialize(back);
-        this.cloneMs += performance.now() - t1;
+        const { back, received } = this.clone.time(() => {
+          const back = v8.serialize(response);
+          return { back, received: v8.deserialize(back) };
+        });
         this.bytesIn += back.length;
         game.connection.receive(received);
       });
@@ -226,6 +311,7 @@ async function coldMain() {
   const probe = probeParsedObjects();
   const report = {
     mode: "cold",
+    priority: priorityRead(),
     project: config.project,
     warmup: config.warmup,
     samples: samples.length,
@@ -241,7 +327,7 @@ async function coldMain() {
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   realLog(
     [
-      `mode cold: ${report.samples} samples after ${report.warmup} warm-up, a compiler of its own each`,
+      `mode cold: ${report.samples} samples after ${report.warmup} warm-up, a compiler of its own each; process priority ${report.priority}`,
       `after the last: ${probe.heapUsedMB} MB after full collections, ${probe.parsedObjects} parsed objects alive`,
       "",
       `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
@@ -287,35 +373,34 @@ async function main() {
   const system = { ...benchSystem, composeBeats: true };
 
   let workerGame: Game | undefined;
-  let workerGameMs = 0;
-  let workerGameIntervals: Interval[] = [];
+  const gameClock = new StepClock();
+  const routeClock = new StepClock();
   let routeSteps = 0;
-  const updateWorkerGame = (program: any) => {
-    const t0 = performance.now();
-    if (!workerGame) {
-      workerGame = new Game({ program, ...system } as any);
-      if (config.startingValues) {
-        workerGame.setStartingValues(config.startingValues);
+  const updateWorkerGame = (program: any) =>
+    gameClock.time(() => {
+      if (!workerGame) {
+        workerGame = new Game({ program, ...system } as any);
+        if (config.startingValues) {
+          workerGame.setStartingValues(config.startingValues);
+        }
+      } else {
+        workerGame.updateProgram(program);
       }
-    } else {
-      workerGame.updateProgram(program);
-    }
-    const t1 = performance.now();
-    workerGameMs += t1 - t0;
-    workerGameIntervals.push([t0, t1]);
-    return workerGame;
-  };
-  const setStartFrom = (game: Game, startFrom: { file: string; line: number }) => {
-    profile("start", PROFILER_ID, "game/setStartFrom");
-    game.setStartFrom(startFrom, "last");
-    profile("end", PROFILER_ID, "game/setStartFrom");
-  };
+      return workerGame;
+    });
+  const setStartFrom = (game: Game, startFrom: { file: string; line: number }) =>
+    routeClock.time(() => {
+      profile("start", PROFILER_ID, "game/setStartFrom");
+      game.setStartFrom(startFrom, "last");
+      profile("end", PROFILER_ID, "game/setStartFrom");
+    });
   let searched: { to: ProgramAddress; checkpoint?: StoredCheckpoint } | undefined;
-  const search = (game: Game, to: ProgramAddress, log: RouteSearchLog) => {
-    const checkpoint = searchRouteFor(game, to, log, { profilerId: PROFILER_ID });
-    routeSteps = (game as any)._plannedRoute?.steps?.length ?? 0;
-    searched = { to, checkpoint };
-  };
+  const search = (game: Game, to: ProgramAddress, log: RouteSearchLog) =>
+    routeClock.time(() => {
+      const checkpoint = searchRouteFor(game, to, log, { profilerId: PROFILER_ID });
+      routeSteps = (game as any)._plannedRoute?.steps?.length ?? 0;
+      searched = { to, checkpoint };
+    });
   const routeSearches = new RouteSearchLog();
   const selectSearch = (game: Game, to: ProgramAddress) => search(game, to, routeSearches);
   compiler.addEventListener("compiler/didCompile", (params: any) => {
@@ -354,26 +439,32 @@ async function main() {
   let lastCheckpoint: (() => string) | undefined;
   const sink = new PageSink(() => (lastCheckpoint ? [lastCheckpoint()] : []));
   const CALLS: string[] = [];
+  const loadClock = new StepClock();
+  const connectClock = new StepClock();
+  const previewClock = new StepClock();
   const prepare = (game: Game, checkpoint: StoredCheckpoint | undefined) => {
     game.reportsExecutedLines = config.mode !== "preview";
     game.markPreviewing(searched?.to);
     game.module.ui.forgetDisplayedImages();
-    const t0 = performance.now();
-    if (checkpoint) game.loadCheckpoint(checkpoint);
-    return performance.now() - t0;
+    loadClock.reset();
+    loadClock.time(() => {
+      if (checkpoint) game.loadCheckpoint(checkpoint);
+    });
   };
   const display = async (game: Game, beatOnly: boolean, line: number) => {
     sink.reset();
     sink.open = true;
-    const t0 = performance.now();
-    await (beatOnly ? sink.redisplay(game) : sink.connect(game));
-    const t1 = performance.now();
-    const previewed = await game.preview(mainUri, line);
-    game.module.ui.sweepReconcile();
-    const t2 = performance.now();
+    connectClock.reset();
+    previewClock.reset();
+    await connectClock.timeAsync(() => (beatOnly ? sink.redisplay(game) : sink.connect(game)));
+    const previewed = await previewClock.timeAsync(async () => {
+      const previewed = await game.preview(mainUri, line);
+      game.module.ui.sweepReconcile();
+      return previewed;
+    });
     await new Promise((resolve) => setImmediate(resolve));
     sink.open = false;
-    return { connect: t1 - t0, preview: t2 - t1, previewed };
+    return { previewed };
   };
   let standing: StandingDisplay | undefined;
   const residueOf = (game: any) => ({
@@ -422,11 +513,12 @@ async function main() {
       standing = { game };
       takeMeasures();
     }
-    workerGameMs = 0;
-    workerGameIntervals = [];
+    gameClock.reset();
+    routeClock.reset();
     const runsBefore = compiler.chunkStore?.initializerRuns ?? 0;
     if (config.noFlowReuse) (compiler as any)._disableFlowReuseNextCompile = true;
     const t0 = performance.now();
+    const c0 = cpuNow();
     let selected: { reached: boolean; failure?: unknown } | undefined;
     if (selecting) {
       const to = routeGameTo(workerGame!, startFrom, "last", routeSearches, selectSearch, PROFILER_ID);
@@ -440,6 +532,7 @@ async function main() {
       current = option;
       compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any);
     }
+    const c1 = cpuNow();
     const t1 = performance.now();
     let edited: { lines: number; restored?: boolean } | undefined;
     if (direction) {
@@ -459,12 +552,13 @@ async function main() {
     const offered = workerBeatOnly(standing, { game, fresh: false, checkpoint });
     const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
     standing = undefined;
-    const load = prepare(game, searched?.checkpoint);
+    prepare(game, searched?.checkpoint);
     const shown = await display(game, refused === null, previewLine);
     standing = { game };
-    const { sums: phases, intervals } = takeMeasures();
+    const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
     if (i < config.warmup) continue;
-    const gaps = uncovered([t0, t1], [...intervals, ...workerGameIntervals]);
+    const gaps = uncovered([t0, t1], [...intervals, ...gameClock.intervals]);
+    const route = selecting ? { wall: t1 - t0, cpu: c1 - c0 } : { wall: routeClock.wall, cpu: routeClock.cpu };
     gapsBySample.push(gaps);
     windowsBySample.push([t0, t1]);
     residue = { calls: CALLS, beforeDisplay: before, afterDisplay: residueOf(game), outsideMessages: { ...sink.outside }, previewed: shown.previewed };
@@ -476,15 +570,29 @@ async function main() {
       path: refused === null ? "beat" : `full: ${refused}`,
       wall: {
         "worker compile, game and route": t1 - t0,
-        "(of which worker game.updateProgram)": workerGameMs,
+        "(of which compile)": t1 - t0 - gameClock.wall - route.wall,
+        "(of which worker game.updateProgram)": gameClock.wall,
+        "(of which route)": route.wall,
         "(of which unattributed)": totalLength(gaps),
-        "worker game.load": load,
-        "worker connect": shown.connect,
-        "worker preview": shown.preview,
-        "(of which message clone)": sink.cloneMs,
-        "total without the DOM": t1 - t0 + load + sink.cloneMs,
+        "worker game.load": loadClock.wall,
+        "worker connect": connectClock.wall,
+        "worker preview": previewClock.wall,
+        "(of which message clone)": sink.clone.wall,
+        "total without the DOM": t1 - t0 + loadClock.wall + sink.clone.wall,
+      },
+      cpu: {
+        "worker compile, game and route": c1 - c0,
+        "(of which compile)": c1 - c0 - gameClock.cpu - route.cpu,
+        "(of which worker game.updateProgram)": gameClock.cpu,
+        "(of which route)": route.cpu,
+        "worker game.load": loadClock.cpu,
+        "worker connect": connectClock.cpu,
+        "worker preview": previewClock.cpu,
+        "(of which message clone)": sink.clone.cpu,
+        "total without the DOM": c1 - c0 + loadClock.cpu + sink.clone.cpu,
       },
       phases,
+      cpuPhases,
       messages: sink.stats(),
       passes,
       ...(resolver ? { resolver } : {}),
@@ -523,11 +631,16 @@ async function main() {
     heapAfterLastSampleMB: heapAtEnd,
     heapEvery50SamplesMB: heapEvery50,
     noFlowReuse: Boolean(config.noFlowReuse),
+    priority: priorityRead(),
     ...(parsedProbe ? { parsedProbe } : {}),
     paths: samples.reduce((counts: Record<string, number>, s) => ({ ...counts, [s.path]: (counts[s.path] ?? 0) + 1 }), {}),
     wall: Object.fromEntries(Object.keys(samples[0]?.wall ?? {}).map((k) => [k, stats(samples.map((s) => s.wall[k]))])),
+    cpu: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, cpuStats(samples.map((s) => s.cpu[k]))])),
     phases: Object.fromEntries(
       [...new Set(samples.flatMap((s) => Object.keys(s.phases)))].map((k) => [k, stats(samples.map((s) => s.phases[k] ?? 0))]),
+    ),
+    cpuPhases: Object.fromEntries(
+      [...new Set(samples.flatMap((s) => Object.keys(s.cpuPhases)))].map((k) => [k, cpuStats(samples.map((s) => s.cpuPhases[k] ?? 0))]),
     ),
     messages: withMessages.length
       ? {
@@ -566,7 +679,7 @@ function printReport(report: any) {
       : report.mode === "select"
         ? `mode select: line ${report.line} ${JSON.stringify(report.lineText)}, selected after the caret stood on line ${report.from} ${JSON.stringify(report.fromText)}`
         : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
-    `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB`,
+    `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB; process priority ${report.priority}`,
     `first compile and route search, from the top: ${report.firstCompile.ms.toFixed(1)} ms (game/planRoute ${report.firstCompile.planRouteMs.toFixed(1)} ms)`,
     `heap after full collections: ${report.heapAfterFirstSampleMB} MB after the first sample, ${report.heapEvery50SamplesMB.map((mb: number) => `${mb} MB`).join(", ") || "-"} after every 50th, ${report.heapAfterLastSampleMB} MB after the last`,
     ...(report.noFlowReuse ? ["parsed-flow reuse refused on every compile (--no-flow-reuse)"] : []),
@@ -586,11 +699,14 @@ function printReport(report: any) {
     `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.wall).map(([k, s]: any) => row(k, s)),
     "",
-    `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    `  ${"process CPU time (ms)".padEnd(40)} ${"min".padStart(9)} ${"mean".padStart(9)} ${"max".padStart(9)}`,
+    ...Object.entries(report.cpu).map(([k, s]: any) => row(k, { ...s, median: s.mean })),
+    "",
+    `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)} ${"cpu mean".padStart(11)}`,
     ...Object.entries(report.phases)
       .sort((a: any, b: any) => b[1].median - a[1].median)
       .filter(([, s]: any) => s.max >= 0.3)
-      .map(([k, s]: any) => row(k, s)),
+      .map(([k, s]: any) => `${row(k, s)} ${(report.cpuPhases[k]?.mean ?? 0).toFixed(1).padStart(11)}`),
   ];
   const passes = report.perSample?.map((s: any) => s.passes).filter(Boolean);
   if (passes?.length) {

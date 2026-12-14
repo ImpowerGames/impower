@@ -67,31 +67,45 @@ const open = async (width: number, left: string, right: string) => {
   return page;
 };
 
-const handleShows = async (left: string, right: string) => {
-  const page = await open(600, left, right);
+const handle = async (width: number, left: string, right: string) => {
+  const page = await open(width, left, right);
   try {
     const box = (await page.locator("#resize-handle").boundingBox())!;
-    const clip = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
+    const overText = await page.evaluate((h) => {
+      const labels = document.querySelectorAll("#launch-label, #connection-label, #executed-label, #size-label");
+      return [...labels].some((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return [...range.getClientRects()].some(
+          (r) => r.left < h.x + h.width && r.right > h.x && r.top < h.y + h.height && r.bottom > h.y,
+        );
+      });
+    }, box);
+    const clip = { x: box.x - 4, y: box.y - 2, width: box.width + 8, height: box.height + 4 };
     const shown = await page.screenshot({ clip });
     await page.addStyleTag({ content: "spark-web-player #resize-handle { visibility: hidden }" });
     const hidden = await page.screenshot({ clip });
-    return !shown.equals(hidden);
+    return { shows: !shown.equals(hidden), overText };
   } finally {
     await page.close();
   }
 };
 
 describe("the Game Preview's resize handle", () => {
-  it("in Chromium, paints nothing over location labels that reach the bar's centre", async () => {
-    expect({ long: await handleShows(`${URI} : 5`, "") }).toEqual({ long: false });
+  it("in Chromium, shows clear of location labels that reach the bar's centre", async () => {
+    expect(await handle(600, `${URI} : 5`, "")).toEqual({ shows: true, overText: false });
   });
 
-  it("in Chromium, paints nothing over a size label that reaches the bar's centre", async () => {
-    expect({ size: await handleShows("", "1920 × 1080 ".repeat(8)) }).toEqual({ size: false });
+  it("in Chromium, shows clear of a size label that reaches the bar's centre", async () => {
+    expect(await handle(600, "", "1920 × 1080 ".repeat(8))).toEqual({ shows: true, overText: false });
   });
 
-  it("in Chromium, still shows where the labels end before the bar's centre", async () => {
-    expect({ short: await handleShows("a : 5", "") }).toEqual({ short: true });
+  it("in Chromium, shows where the labels end before the bar's centre", async () => {
+    expect(await handle(600, "a : 5", "")).toEqual({ shows: true, overText: false });
+  });
+
+  it("in Chromium, shows clear of the location labels in a 320px preview", async () => {
+    expect(await handle(320, `${URI} : 5`, "320 × 77")).toEqual({ shows: true, overText: false });
   });
 });
 
