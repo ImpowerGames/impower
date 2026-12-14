@@ -2586,8 +2586,7 @@ export class MorphLayer {
     if (!(area.width > 0 && area.height > 0)) return;
     this.presized = area;
     if (computed && this.held) {
-      const values = new Map(STYLE_KEYS.map((name) => [name, computed.getPropertyValue(name)]));
-      this.snapshot = { getPropertyValue: (name: string) => values.get(name) ?? computed.getPropertyValue(name) } as unknown as CSSStyleDeclaration;
+      this.snapshot = styleSnapshot(computed, false);
     }
     this.measureStyle();
     this.relayout();
@@ -4417,7 +4416,8 @@ export class MorphLayer {
 
   layout() {
     if (!this.shadowHost) return;
-    const computed = settledStyle(this.computed());
+    const live = this.computed();
+    const computed = live && styleSnapshot(live, true);
     const count = this.layers.length;
     for (const state of this.images) {
       if (!state.picture || !this.liveArtifact(state.slot) || state.broken || !state.files) continue;
@@ -4856,15 +4856,14 @@ function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, s
   context.imageSmoothingEnabled = smooth;
 }
 
-function settledStyle(computed: CSSStyleDeclaration | undefined): CSSStyleDeclaration | undefined {
-  if (!computed) return undefined;
+function styleSnapshot(computed: CSSStyleDeclaration, settled: boolean): CSSStyleDeclaration {
   const values = new Map(STYLE_KEYS.map((name) => [name, computed.getPropertyValue(name)]));
   return {
     getPropertyValue: (name: string) => {
       let value = values.get(name);
       if (value === undefined) {
         value = computed.getPropertyValue(name);
-        values.set(name, value);
+        if (settled) values.set(name, value);
       }
       return value;
     },

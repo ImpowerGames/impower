@@ -105,14 +105,23 @@ const routeSegmentsField = StateField.define<RouteRuleSegment[]>({
     return getRouteRuleSegments(state);
   },
   update(segments, tr) {
-    return tr.docChanged ||
-      tr.startState.field(highlightsField, false) !== tr.state.field(highlightsField, false) ||
-      tr.startState.field(forcedLinesField, false) !== tr.state.field(forcedLinesField, false) ||
-      syntaxTree(tr.startState) !== syntaxTree(tr.state)
-      ? getRouteRuleSegments(tr.state)
-      : segments;
+    if (
+      !tr.docChanged &&
+      !tr.reconfigured &&
+      tr.startState.field(highlightsField, false) === tr.state.field(highlightsField, false) &&
+      tr.startState.field(forcedLinesField, false) === tr.state.field(forcedLinesField, false) &&
+      syntaxTree(tr.startState) === syntaxTree(tr.state)
+    ) {
+      return segments;
+    }
+    const next = getRouteRuleSegments(tr.state);
+    return sameSegments(segments, next) ? segments : next;
   },
 });
+
+const sameSegments = (a: readonly RouteRuleSegment[], b: readonly RouteRuleSegment[]) =>
+  a.length === b.length &&
+  a.every((segment, i) => segment.first === b[i]!.first && segment.last === b[i]!.last && segment.forced === b[i]!.forced);
 
 class BandMarker implements LayerMarker {
   constructor(
@@ -243,10 +252,8 @@ export const lineBands = () => [
       update.selectionSet ||
       update.viewportChanged ||
       update.geometryChanged ||
-      update.startState.field(highlightsField, false) !==
-        update.state.field(highlightsField, false) ||
-      update.startState.field(forcedLinesField, false) !==
-        update.state.field(forcedLinesField, false),
+      update.startState.field(routeSegmentsField, false) !==
+        update.state.field(routeSegmentsField, false),
   }),
   forcedLinesField,
   routeSegmentsField,
