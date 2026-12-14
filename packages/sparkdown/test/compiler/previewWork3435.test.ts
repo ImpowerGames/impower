@@ -80,8 +80,9 @@ describe("finding declarations by their keyword finds what a walk of the whole t
   const SOURCE = [
     blinkScript(),
     "define hero as character with",
-    '  name = "Hero"',
+    '  name = "a morph, a style and a theme"',
     "end",
+    "local stylish_theme = 1",
     "define ui as config with",
     '  root_text_size = "112.5%"',
     "end",
@@ -109,5 +110,16 @@ describe("finding declarations by their keyword finds what a walk of the whole t
     );
     expect(found).toEqual(walked(tree, matches));
     expect(found.map((entry) => entry.split("@")[0])).toEqual(["LuauMorph", "LuauDefine", "LuauDefine", "LuauStyle", "LuauTheme"]);
+  });
+
+  test("a declaration that is the whole document, with no newline after it, is found", () => {
+    const text = "theme dusk {\n  color = #112233\n}";
+    const { compiler, compile } = session(text);
+    compile();
+    const tree = compiler.documents.tree(URI)!;
+    const matches = (node: SyntaxNode) => node.name === "LuauTheme";
+    const found = findKeywordNodes(tree, text, ["theme"], matches).map((node) => `${node.name}@${node.from}-${node.to}`);
+    expect(found).toEqual(walked(tree, matches));
+    expect(found).toHaveLength(1);
   });
 });
