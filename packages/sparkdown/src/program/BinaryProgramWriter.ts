@@ -49,6 +49,8 @@ import {
   ConstValue,
   DONE_HOLD,
   JUMP_DECISION,
+  JUMP_LUAU,
+  KEEP_DECISION,
   LEAVE_CONTINUE,
   LINE_START_CONTINUES,
   NUM_FLOAT,
@@ -374,8 +376,14 @@ export class BinaryProgramWriter implements ProgramEmitter {
         `${op}:${flags & ~CALL_STYLED}:${aux}:${this.describeArg(op, arg)}`,
       );
     } else {
+      const layoutFlags =
+        op === Op.JumpIfKeep
+          ? flags & ~KEEP_DECISION
+          : op === Op.JumpIfFalse && flags & JUMP_LUAU
+            ? flags & ~JUMP_DECISION
+            : flags;
       this._layout.push(
-        `${op}:${flags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
+        `${op}:${layoutFlags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
       );
     }
     if (op === Op.BeginScope) {
