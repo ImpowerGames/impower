@@ -375,3 +375,100 @@ for (const visitFirst of [false, true]) {
     expect(picturesOn(cleared!)).toEqual(["ui_box"]);
   });
 }
+
+const HIDDEN = (lines: string) => `define hero as character with
+  name = "HERO"
+end
+
+layout card {
+  box {
+    image
+  }
+}
+
+style box {
+  position = absolute
+  top = 0
+  left = 0
+  width = 240px
+  height = 240px
+  image = ui_box
+}
+
+scene start
+  [[open card]]
+${lines}end
+`;
+
+const HIDE_DIRECT = (third: string) =>
+  HIDDEN(`
+  HERO:
+    Line one.
+
+  [[hide box]]
+
+  HERO:
+    Line two.
+
+  HERO:
+    ${third}
+`);
+
+const HIDE_AFTER_SHOW = HIDDEN(`
+  HERO:
+    Line one.
+
+  [[show box portrait]]
+
+  HERO:
+    Line two.
+
+  [[hide box]]
+
+  HERO:
+    Line three.
+
+  HERO:
+    Line four.
+`);
+
+async function previewing(text: string) {
+  const h = createDOMHarness(text, 0, { files: [...FILES, PORTRAIT_FILE], autoOpenAll: false, reactive: true });
+  await h.ready;
+  cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
+  const frames: FrameRequestCallback[] = [];
+  h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+  const show = async (source: string, needle: string) => {
+    await h.edit(source, source.split("\n").findIndex((l) => l.includes(needle)));
+    await flushMicrotasks(40);
+    for (let i = 0; i < 2; i += 1) {
+      for (const f of frames.splice(0)) f(0);
+      await flushMicrotasks(25);
+    }
+  };
+  return { h, show };
+}
+
+test("a box the script hides stays hidden on a preview of a later line", async () => {
+  const text = HIDE_DIRECT("Line three.");
+  const { h, show } = await previewing(text);
+  await show(text, "Line three.");
+  expect(pictures(h)).toEqual([]);
+});
+
+test("a box the script hides stays hidden when the preview moves to a later line and that line is edited", async () => {
+  const text = HIDE_DIRECT("Line three before.");
+  const { h, show } = await previewing(text);
+  await show(text, "Line one.");
+  expect(pictures(h)).toEqual(["ui_box"]);
+  await show(text, "Line three before.");
+  expect(pictures(h)).toEqual([]);
+  await show(HIDE_DIRECT("Line three after."), "Line three after.");
+  expect(pictures(h)).toEqual([]);
+});
+
+test("a box the script hides after showing a line picture stays hidden on a preview of a later line", async () => {
+  const { h, show } = await previewing(HIDE_AFTER_SHOW);
+  await show(HIDE_AFTER_SHOW, "Line four.");
+  expect(pictures(h)).toEqual([]);
+});
