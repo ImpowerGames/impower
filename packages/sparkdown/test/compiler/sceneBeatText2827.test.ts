@@ -45,11 +45,27 @@ scene next
 end
 `;
 
-const compile = () => {
+const EDGES = `scene start
+  \`[[show backdrop room]]\`
+  \`((play music theme))\`
+  text:
+    [[show backdrop room]]
+  [[show portrait bunny]]
+  & local t = { text = "hi" }
+  choose
+    * Start [only] after # first # second
+      Took it.
+    * Simple choice.
+      Simple body.
+  end
+end
+`;
+
+const compile = (source = SOURCE) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
-      script(SOURCE),
+      script(source),
       asset("image", "room", "png"),
       asset("image", "bunny", "png"),
       asset("audio", "theme", "mp3"),
@@ -59,15 +75,18 @@ const compile = () => {
 };
 
 describe("the scene table lists every beat that shows text (#2827)", () => {
-  const program = compile();
-  const locator = programLocator(program);
-  const rows = (flow: string) =>
-    program.sceneAssets![flow]!.beats.map((beat) => ({
-      line: SOURCE.split("\n")[locator.locationOf(beat.address)!.startLine]!.trim(),
-      text: beat.text ?? false,
-      loads: Boolean(beat.image || beat.audio),
-      scoped: Boolean(beat.scope),
-    }));
+  const rowsOf = (source: string) => {
+    const program = compile(source);
+    const locator = programLocator(program);
+    return (flow: string) =>
+      program.sceneAssets![flow]!.beats.map((beat) => ({
+        line: source.split("\n")[locator.locationOf(beat.address)!.startLine]!.trim(),
+        text: beat.text ?? false,
+        loads: Boolean(beat.image || beat.audio),
+        scoped: Boolean(beat.scope),
+      }));
+  };
+  const rows = rowsOf(SOURCE);
 
   it("marks a line that shows text, whether or not it names an asset, and leaves a line of only directives unmarked", () => {
     expect(rows("start")).toEqual([
@@ -84,6 +103,21 @@ describe("the scene table lists every beat that shows text (#2827)", () => {
   it("lists a scene that shows no text with its directive beats alone", () => {
     expect(rows("next")).toEqual([
       { line: "[[show backdrop room]]", text: false, loads: true, scoped: false },
+    ]);
+  });
+
+  it("reads the display call's text and parts, so raw text and tagged choices show text and a speaker or table named text does not", () => {
+    expect(
+      rowsOf(EDGES)("start").map(({ line, text }) => ({ line, text })),
+    ).toEqual([
+      { line: "`[[show backdrop room]]`", text: true },
+      { line: "`((play music theme))`", text: true },
+      { line: "[[show backdrop room]]", text: false },
+      { line: "[[show portrait bunny]]", text: false },
+      { line: "* Start [only] after # first # second", text: true },
+      { line: "Took it.", text: true },
+      { line: "* Simple choice.", text: true },
+      { line: "Simple body.", text: true },
     ]);
   });
 });

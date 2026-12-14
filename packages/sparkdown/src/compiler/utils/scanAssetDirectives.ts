@@ -10,7 +10,11 @@ import {
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
-import { stripStyleCodes } from "../../display/displayStyle";
+import {
+  SPAN_CLOSE,
+  isStyleCode,
+  readSpanOpen,
+} from "../../display/displayStyle";
 import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -310,25 +314,35 @@ export function scanAssetDirectives(
 }
 
 export function showsText(text: string): boolean {
-  const plain = stripStyleCodes(text);
-  let raw = false;
-  for (let i = 0; i < plain.length; ) {
-    const char = plain[i]!;
-    if (char === "`") {
-      raw = !raw;
+  let raw = 0;
+  for (let i = 0; i < text.length; ) {
+    const char = text[i]!;
+    const open = readSpanOpen(text, i);
+    if (open) {
+      raw += 1;
+      i = open.next;
+      continue;
+    }
+    if (char === SPAN_CLOSE) {
+      raw = Math.max(0, raw - 1);
       i += 1;
       continue;
     }
-    const next = plain[i + 1] ?? "";
-    const closer = raw
-      ? null
-      : char === "[" && next === "["
-        ? "]]"
-        : char === "(" && next === "("
-          ? "))"
-          : null;
+    if (isStyleCode(char)) {
+      i += 1;
+      continue;
+    }
+    const next = text[i + 1] ?? "";
+    const closer =
+      raw > 0
+        ? null
+        : char === "[" && next === "["
+          ? "]]"
+          : char === "(" && next === "("
+            ? "))"
+            : null;
     if (closer) {
-      const closeIndex = plain.indexOf(closer, i + 2);
+      const closeIndex = text.indexOf(closer, i + 2);
       if (closeIndex < 0) {
         return false;
       }
