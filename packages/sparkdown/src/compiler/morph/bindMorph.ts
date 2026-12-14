@@ -210,11 +210,14 @@ export function stateIsActive(
   return lookChoices(vocabulary, selection, condition.group, visible).includes(condition.state);
 }
 
+const selectionKey = (selection: AttributeSelection): string =>
+  JSON.stringify(Object.entries(selection).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
 const VISIBILITY_MEMO_LIMIT = 256;
 const visibilityMemo = new WeakMap<AttributeVocabulary, Map<string, Record<string, boolean>>>();
 
 function visibleIn(vocabulary: AttributeVocabulary, selection: AttributeSelection): Record<string, boolean> {
-  const key = JSON.stringify(Object.entries(selection).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const key = selectionKey(selection);
   let memo = visibilityMemo.get(vocabulary);
   if (!memo) visibilityMemo.set(vocabulary, (memo = new Map()));
   let visible = memo.get(key);
@@ -305,9 +308,6 @@ interface KeyedLook {
   selection: AttributeSelection;
   key: string;
 }
-
-const selectionKey = (selection: AttributeSelection): string =>
-  JSON.stringify(Object.entries(selection).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
 const looksByImage = new WeakMap<readonly MorphLook[], Map<unknown, KeyedLook[]>>();
 
