@@ -55,16 +55,21 @@ afterAll(async () => {
   await browser?.close();
 });
 
+const open = async (width: number, left: string, right: string) => {
+  const page = await browser.newPage({ viewport: { width, height: 200 } });
+  await page.setContent(
+    template
+      .replace(/<html([^>]*)>/, `<html$1 style="--vscode-editor-background: #1f1f1f; --vscode-foreground: #cccccc;">`)
+      .replace("</head>", `<style>${PLAYER_CSS}</style></head>`)
+      .replace("<body>", `<body class="ready">`)
+      .replace(/<spark-web-player([^>]*)><\/spark-web-player>/, `<spark-web-player$1>${bar(left, right)}</spark-web-player>`),
+  );
+  return page;
+};
+
 const handleShows = async (left: string, right: string) => {
-  const page = await browser.newPage({ viewport: { width: 600, height: 200 } });
+  const page = await open(600, left, right);
   try {
-    await page.setContent(
-      template
-        .replace(/<html([^>]*)>/, `<html$1 style="--vscode-editor-background: #1f1f1f; --vscode-foreground: #cccccc;">`)
-        .replace("</head>", `<style>${PLAYER_CSS}</style></head>`)
-        .replace("<body>", `<body class="ready">`)
-        .replace(/<spark-web-player([^>]*)><\/spark-web-player>/, `<spark-web-player$1>${bar(left, right)}</spark-web-player>`),
-    );
     const box = (await page.locator("#resize-handle").boundingBox())!;
     const clip = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
     const shown = await page.screenshot({ clip });
@@ -87,5 +92,22 @@ describe("the Game Preview's resize handle", () => {
 
   it("in Chromium, still shows where the labels end before the bar's centre", async () => {
     expect({ short: await handleShows("a : 5", "") }).toEqual({ short: true });
+  });
+});
+
+describe("the Game Preview's bar in a 320px preview", () => {
+  it("in Chromium, keeps the size readout inside the bar and clips the location labels instead", async () => {
+    const page = await open(320, `${URI} : 5`, "320 × 77");
+    try {
+      const fit = await page.evaluate(() => {
+        const toolbar = document.querySelector("#toolbar")!.getBoundingClientRect();
+        const size = document.querySelector("#size-label")!.getBoundingClientRect();
+        const left = document.querySelector("#left-items")!.getBoundingClientRect();
+        return { sizeInside: size.right <= toolbar.right + 0.5, leftClear: left.right <= size.left + 0.5 };
+      });
+      expect(fit).toEqual({ sizeInside: true, leftClear: true });
+    } finally {
+      await page.close();
+    }
   });
 });
