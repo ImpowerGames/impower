@@ -38,6 +38,7 @@ import type {
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
+  CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
   planRoute,
@@ -403,7 +404,7 @@ export class Game<T extends M = {}> {
 
   protected _executionStepsRemaining = 2_000_000;
 
-  protected _callDepthLimit = 5_000;
+  protected _callDepthLimit = CALL_DEPTH_LIMIT;
 
   protected _executionBudgetExhausted = false;
 
@@ -1943,6 +1944,7 @@ export class Game<T extends M = {}> {
       | "resumeFrom"
       | "levelZeroStore"
       | "pins"
+      | "callDepthLimit"
     > & RouteStarts,
   ) {
     const { startPlans, ...rest } = budget ?? {};
@@ -1977,7 +1979,10 @@ export class Game<T extends M = {}> {
     to: ProgramAddress,
     budget?: Parameters<typeof Game.planRoute>[4],
   ): RoutePlan | null {
-    return Game.planRoute(this._vm, this.root, from, to, budget);
+    return Game.planRoute(this._vm, this.root, from, to, {
+      callDepthLimit: this._callDepthLimit,
+      ...budget,
+    });
   }
 
   protected countedSince(counted: StoryVm["counts"]): boolean {
