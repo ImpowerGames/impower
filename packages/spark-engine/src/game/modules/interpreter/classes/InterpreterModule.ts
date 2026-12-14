@@ -687,7 +687,7 @@ export class InterpreterModule extends Module<
       const flush = () => {
         const text = before.map(tableText).join("");
         if (load === null) {
-          if (before.length > 0) this.queue(before, [], text, source);
+          if (before.length > 0) this.queueBeat(before, [], text, source);
         } else {
           const loadInstructions: LoadInstruction[] = stripStyleCodes(`${load}${text}`)
             .split(this.WHITESPACE_REGEX)

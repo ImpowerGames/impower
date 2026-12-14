@@ -50,4 +50,30 @@ describe("the first beat played from the cursor keeps its stress (#3334)", () =>
     expect(h.game.simulation).toBe("success");
     expect(bendsOf(h.nextBeat())).toEqual(expected);
   });
+
+  test("a presented beat split by a load keeps its stress while simulating", async () => {
+    const expected = await firstBeatBends();
+    const h = createHarness(`${MIA}\nscene start\n  MIA:\n    ${LINE}\nend\n`);
+    await h.ready;
+    const interpreter = h.game.module.interpreter;
+    const calls: Parameters<typeof interpreter.queue>[] = [];
+    const queue = interpreter.queue.bind(interpreter);
+    interpreter.queue = (...args) => {
+      calls.push(args);
+      queue(...args);
+    };
+    h.jumpToFlow("start");
+    await flushMicrotasks(10);
+    h.nextBeat();
+    interpreter.queue = queue;
+    const [tables, , content, source] = calls.at(-1)!;
+    interpreter.clearQueuedBeats();
+    h.game.context.system.simulating = "start";
+    try {
+      interpreter.queue([...tables, { load: "mia" }], [], content, source, true);
+    } finally {
+      h.game.context.system.simulating = undefined;
+    }
+    expect(bendsOf(interpreter.nextBeat)).toEqual(expected);
+  });
 });
