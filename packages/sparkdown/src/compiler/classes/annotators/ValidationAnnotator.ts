@@ -527,6 +527,7 @@ function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
 }
 
 export interface Diagnostic {
+  code?: string;
   message?: string;
   severity?: "info" | "warning" | "error";
 }

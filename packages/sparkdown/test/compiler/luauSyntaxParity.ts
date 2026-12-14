@@ -227,7 +227,6 @@ class PreSliceCompiler extends SparkdownCompiler {
     }
   }
 
-  override reconcileLuauSyntax() {}
 }
 
 function configured<T extends SparkdownCompiler>(compiler: T, compile: BaselineCompile): T {
