@@ -112,8 +112,8 @@ function toUint64(n: number): bigint {
   return BigInt.asUintN(64, BigInt(Math.trunc(n)));
 }
 
-function luauPointerId(context: VmContext, o: object): string {
-  return "0x" + context.printedId(o).toString(16).padStart(8, "0");
+function luauPointerId(context: VmContext, o: object, counted: boolean): string {
+  return "0x" + context.printedId(o, counted).toString(16).padStart(8, "0");
 }
 
 export function luauToString(story: any, v: any, counted = true): string {
@@ -139,7 +139,7 @@ export function luauToString(story: any, v: any, counted = true): string {
   if (typeof v === "object" && "value" in v) {
     const raw = (v as any).value;
     if (raw instanceof Map) {
-      return `table: ${luauPointerId(story.context, raw)}`;
+      return `table: ${luauPointerId(story.context, raw, counted)}`;
     }
     if (raw == null) return "nil";
     if (typeof raw === "boolean") return raw ? "true" : "false";

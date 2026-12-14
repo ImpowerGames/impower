@@ -255,7 +255,7 @@ The rest of the result:
 | `executed` | every address the run executed, in order |
 | `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known: when the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, by the run that settles it. What is held back is part of the story, so a snapshot holds it |
 | `draws` | how many times the run drew from the story's random generator |
-| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function |
+| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function. The identity `textTracked` writes for a table is the one exception: it is not counted, as its section says. |
 
 A run on a `stopped` story returns `ended` and executes nothing. A run on a `choosing` story returns the menu again, or `chose` when a menu verdict is now waiting at its site. Both answer so whatever limits the run was given, since no instruction is executed.
 
@@ -640,7 +640,7 @@ A caller that evaluates several bindings for one element makes one tracked call 
 
 Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
 
-- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. A table's identity counts as an ambient read.
+- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a layout that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, as a tracked call's function counts none.
 - **Fails:** `paused`, as `call` fails with it, for a table or a function; `staleArgument`, with `index` 0, when the value's id is stale, and nothing has run then; and `raised`, with `reads`, when the metamethod raises or returns neither a string nor a number, which raises `'__tostring' must return a string`.
 
 #### `takeChanges()`

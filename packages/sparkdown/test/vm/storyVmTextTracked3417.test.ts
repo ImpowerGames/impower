@@ -66,7 +66,7 @@ describe("textTracked writes a value as an interpolation writes it (I-3417)", ()
   test("writes a plain table as its identity and a function by its name", () => {
     const { vm } = vmOf(STORY);
     const plain = vm.textTracked(refOf(vm, "plain"));
-    expect(plain).toMatchObject({ ok: true, ambientReads: 1 });
+    expect(plain).toMatchObject({ ok: true, ambientReads: 0 });
     expect(plain.ok && plain.text).toMatch(/^table: 0x[0-9a-f]{8}$/);
     expect(vm.textTracked(refOf(vm, "get"))).toMatchObject({ ok: true, text: "function: get" });
   });
@@ -105,5 +105,26 @@ describe("textTracked writes a value as an interpolation writes it (I-3417)", ()
       ok: false,
       failure: { kind: "staleArgument", index: 0 },
     });
+  });
+});
+
+describe("the story's own interpolation still counts what it runs (I-3417)", () => {
+  test("interpolating a table counts the metamethod's visit and the identity's ambient read", () => {
+    const { vm } = vmOf(
+      script(
+        'store plain = { name = "Ada" }',
+        "store named = setmetatable({}, { __tostring = function() return \"Ada\" end })",
+        "scene start",
+        "  Hi {named} {plain}.",
+        "end",
+      ),
+    );
+    vm.trackWrites("on");
+    vm.takeWriteSummary();
+    const first = vm.run();
+    if (first.stop.kind !== "beat") throw new Error(`the story stopped with ${first.stop.kind}`);
+    expect(first.stop.beat.text.trim()).toMatch(/^Hi Ada table: 0x[0-9a-f]{8}\.$/);
+    expect(first.ambientReads).toBe(1);
+    expect(vm.takeWriteSummary().visits).toHaveLength(2);
   });
 });
