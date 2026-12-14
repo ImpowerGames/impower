@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // agent-tooling-timeout-ms: 600000
-// agent-tooling-serial: its dead-owner fixtures record an exited child's pid, which a concurrent check's process can be handed before --apply runs (#1810)
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -1891,10 +1890,9 @@ try {
     const outside = path.join(scratch, "junction-target");
     fs.mkdirSync(path.join(outside, "node_modules"), { recursive: true });
     fs.writeFileSync(path.join(outside, "node_modules", "kept.js"), "kept");
-    const dead = spawnSync(process.execPath, ["-e", ""], { windowsHide: true }).pid;
     const deadJob = path.join(jobs, "test-dead");
     fs.mkdirSync(path.join(deadJob, "probe"), { recursive: true });
-    fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: dead }) + "\n");
+    fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid, start: "1" }) + "\n");
     fs.symlinkSync(path.join(outside, "node_modules"), path.join(deadJob, "probe", "node_modules"), "junction");
     const liveJob = path.join(jobs, "test-live");
     fs.mkdirSync(liveJob, { recursive: true });
@@ -1926,14 +1924,13 @@ try {
       fs.utimesSync(dir, dayAgo, dayAgo);
       return dir;
     };
-    const dead = spawnSync(process.execPath, ["-e", ""], { windowsHide: true }).pid;
-    const oldSnap = redgreen("redgreen-cmdold", { "red.log": "red", "owner.json": JSON.stringify({ pid: dead }) });
+    const oldSnap = redgreen("redgreen-cmdold", { "red.log": "red", "owner.json": JSON.stringify({ pid: process.pid, start: "1" }) });
     const heldSnap = redgreen("redgreen-cmdheld", { "owner.json": JSON.stringify({ pid: process.pid }) });
     const suites = path.join(mainRoot, ".git", "test-suites");
     const finished = path.join(suites, "finished-run");
     const live = path.join(suites, "live-run");
     fs.mkdirSync(finished, { recursive: true });
-    fs.writeFileSync(path.join(finished, "run.json"), JSON.stringify({ version: 1, active: false, owner: { pid: dead }, attempts: [] }));
+    fs.writeFileSync(path.join(finished, "run.json"), JSON.stringify({ version: 1, active: false, owner: { pid: process.pid, start: "1" }, attempts: [] }));
     fs.mkdirSync(live, { recursive: true });
     fs.writeFileSync(path.join(live, "run.json"), JSON.stringify({ version: 1, active: true, owner: { pid: process.pid }, attempts: [] }));
     const dry = cli(mainRoot);
@@ -2385,6 +2382,36 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       assert.match(verdict.reason, /the processes on this machine could not be listed/);
       const run = classifyTestRun(path.join(suites, "live-child"), { ...deps, pidAlive: () => false }, { mainRoot, processes: { ok: false, err: "fixture" } });
       assert.equal(run.remove, false);
+    });
+
+    await check("a reused pid with a different recorded start is treated as dead for redgreen snapshots and test-suite runs", () => {
+      const snap = path.join(tmp, "redgreen-reused");
+      fs.mkdirSync(snap, { recursive: true });
+      fs.writeFileSync(path.join(snap, "owner.json"), JSON.stringify({ pid: 4242, start: "old-start" }));
+      const oldTime = new Date(NOW_MS - 30 * HOUR);
+      fs.utimesSync(snap, oldTime, oldTime);
+      const baseDeps = { ...deps, pidAlive: (p) => p === 4242, processStart: () => "new-start" };
+      const reusedSnap = classifyRedgreen(snap, baseDeps, ctx);
+      assert.equal(reusedSnap.remove, true, reusedSnap.reason);
+      const sameSnap = classifyRedgreen(snap, { ...baseDeps, processStart: () => "old-start" }, ctx);
+      assert.equal(sameSnap.remove, false);
+      assert.match(sameSnap.reason, /names pid 4242, which is running/);
+      const opaqueSnap = classifyRedgreen(snap, { ...baseDeps, processStart: () => { throw new Error("access denied"); } }, ctx);
+      assert.equal(opaqueSnap.remove, false);
+      assert.match(opaqueSnap.reason, /start time cannot be read/);
+
+      const runDir = path.join(suites, "reused-run");
+      fs.mkdirSync(runDir, { recursive: true });
+      fs.writeFileSync(path.join(runDir, "run.json"), JSON.stringify({ version: 1, active: true, owner: { pid: 4242, start: "old-start" }, attempts: [{ status: "running", child: { pid: 4242, start: "old-start" } }] }));
+      const reusedRun = classifyTestRun(runDir, baseDeps, ctx);
+      assert.equal(reusedRun.remove, true, reusedRun.reason);
+      const sameRun = classifyTestRun(runDir, { ...baseDeps, processStart: () => "old-start" }, ctx);
+      assert.equal(sameRun.remove, false);
+      assert.match(sameRun.reason, /coordinator pid 4242 is running/);
+      assert.match(sameRun.reason, /child is still running \(pid 4242\)/);
+      const opaqueRun = classifyTestRun(runDir, { ...baseDeps, processStart: () => { throw new Error("access denied"); } }, ctx);
+      assert.equal(opaqueRun.remove, false);
+      assert.match(opaqueRun.reason, /start time cannot be read/);
     });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
