@@ -76,4 +76,61 @@ describe("a compile restamps only the chunks whose line offset moved (#3445)", (
     );
     expect(restampedOffsets(compiler, compile).size).toBeGreaterThan(1);
   });
+
+  test("after one-word edits, a rolled-back preview and a line-adding edit, every source position matches a cold compile", () => {
+    const withText = (text: string) => fixtureFiles().map((file) => (file.uri === MAIN ? { ...file, text } : file));
+    const original = (fixtureFiles().find((file) => file.uri === MAIN) as { text: string }).text;
+    let text = original.replace("\n  choose\n", "\n  -> nowhere_3445\n\n  choose\n");
+    expect(text).not.toBe(original);
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: withText(text) as never });
+    const compile = () => quiet(() => compiler.compile({ textDocument: { uri: MAIN } }).program);
+    compile();
+    let version = 1;
+    const changeOf = (find: string, by: string, first: boolean) => {
+      const from = first ? text.indexOf(find) : text.lastIndexOf(find);
+      expect(from).toBeGreaterThanOrEqual(0);
+      return { from, change: { range: { start: positionOf(text, from), end: positionOf(text, from + find.length) }, text: by } };
+    };
+    const edit = (find: string, by: string, first = false) => {
+      const { from, change } = changeOf(find, by, first);
+      version += 1;
+      compiler.updateDocument({ textDocument: { uri: MAIN, version }, contentChanges: [change] } as never);
+      text = text.slice(0, from) + by + text.slice(from + find.length);
+      return compile();
+    };
+    const preview = (find: string, by: string, first = false) => {
+      const { change } = changeOf(find, by, first);
+      quiet(() =>
+        compiler.previewCompile({ root: { uri: MAIN }, textDocument: { uri: MAIN, version }, contentChanges: [change] } as never),
+      );
+    };
+    edit("A CRASH of thunder.", "A CRASH of lightning.");
+    preview("The rain has not let up since noon.", "The rain has not let up since noon.\n\n  The lights go out.", true);
+    edit("The rain has not let up since noon.", "The rain has not let up since noon.\n\n  The lights go out.", true);
+    const incremental = edit("A CRASH of lightning.", "A CRASH of hail.");
+
+    const cold = new SparkdownCompiler();
+    cold.configure({ files: withText(text) as never });
+    const fresh = quiet(() => cold.compile({ textDocument: { uri: MAIN } }).program);
+
+    const lineCount = text.split("\n").length;
+    const positions = (program: typeof fresh) => ({
+      lines: Array.from({ length: lineCount }, (_, line) => {
+        const address = program.chunks!.addressAt(MAIN, line);
+        return address === undefined ? null : program.chunks!.locationOf(address);
+      }),
+      scenes: program.sceneLocations,
+      branches: program.branchLocations,
+      knots: program.knotLocations,
+      labels: program.labelLocations,
+      functions: program.functionLocations,
+      flowEnds: program.flowEnds,
+      diagnostics: (program.diagnostics?.[MAIN] ?? []).map((d) => [d.range, typeof d.message === "string" ? d.message : d.message.value]),
+    });
+    const expected = positions(fresh);
+    expect(expected.lines.filter((location) => location !== null).length).toBeGreaterThan(20);
+    expect(expected.diagnostics.filter(([, message]) => String(message).includes("nowhere_3445"))).toHaveLength(1);
+    expect(JSON.stringify(positions(incremental))).toBe(JSON.stringify(expected));
+  });
 });
