@@ -13,7 +13,7 @@ import {
   structKeyToken,
 } from "../../utils/braceBlocks";
 import { findChildByName } from "../../utils/findChildByName";
-import { defineKindNode, defineParentNode, isDefineMemberContent, propertyKeyNode } from "../../utils/defineParts";
+import { defineHeader, defineKindNode, defineParentNode, isDefineMemberContent, propertyKeyNode } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
   VARIABLE_DEFINITION_NAMES,
@@ -348,6 +348,10 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.oopKind = "";
     this.pendingOOPName = null;
     this.divertPathParts = [];
+  }
+
+  private textOf(node: SyntaxNode | null | undefined): string {
+    return node ? this.read(node.from, node.to).trim() : "";
   }
 
   private assignedTo(property: string): SparkDeclaration {
@@ -831,15 +835,28 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauDefine") {
       this.resetDefineState();
       this.inStructural = false;
-      this.oopHasParent = !!defineParentNode(nodeRef.node);
+      const parent = defineParentNode(nodeRef.node);
+      this.oopHasParent = !!parent;
       const kind = defineKindNode(nodeRef.node);
       this.oopKind = kind ? this.read(kind.from, kind.to).trim() : "";
+      const header = defineHeader(nodeRef.node);
+      const name = header ? this.textOf(getDescendent("LuauDefineName", header)) : "";
+      const type = parent ? this.textOf(parent) : this.oopKind;
+      if (type) {
+        this.defineType = type;
+        this.defineName = name;
+      } else if (name) {
+        this.defineType = name;
+        this.defineName = "$default";
+      }
       return annotations;
     }
     if (STRUCTURAL_TYPE_BY_NODE[nodeRef.name]) {
       this.resetDefineState();
       this.inStructural = true;
       this.defineType = STRUCTURAL_TYPE_BY_NODE[nodeRef.name]!;
+      const begin = findChildByName(nodeRef.node, `${nodeRef.name}_begin`);
+      this.defineName = begin ? this.textOf(getDescendent("LuauDefineName", begin)) : "";
       return annotations;
     }
     if (nodeRef.name === "LuauDefineName") {
