@@ -38,6 +38,7 @@ import type {
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
+  CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
   planRoute,
@@ -403,7 +404,7 @@ export class Game<T extends M = {}> {
 
   protected _executionStepsRemaining = 2_000_000;
 
-  protected _callDepthLimit = 5_000;
+  protected _callDepthLimit = CALL_DEPTH_LIMIT;
 
   protected _executionBudgetExhausted = false;
 

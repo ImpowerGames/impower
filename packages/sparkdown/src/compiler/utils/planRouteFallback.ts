@@ -7,6 +7,7 @@ import {
   DEFAULT_SEARCH_TIMEOUT,
   enterStart,
   extendSeq,
+  followsNaturally,
   lastSearchStats,
   noteSearchError,
   overranBy,
@@ -69,6 +70,7 @@ interface SearchBudget {
 
 interface FallbackSearch {
   readonly vm: Vm;
+  readonly root: ProgramRoot;
   readonly states: SearchStates;
   readonly budget: SearchBudget;
   readonly target: ProgramAddress | null;
@@ -168,6 +170,7 @@ export const planRouteFallback = (
   const states = new SearchStates(vm);
   const search: FallbackSearch = {
     vm,
+    root,
     states,
     budget,
     target: to,
@@ -250,6 +253,11 @@ const runUntilDecisionOrBranch = (
 
   let seq = node.seq;
   const stepsEncountered: RouteStep[] = [];
+  const followed: FallbackNode = {
+    ...node,
+    decisions: [...node.decisions],
+    conditions: [...node.conditions],
+  };
 
   const passed = (previous: ProgramAddress | undefined): boolean => {
     budget.stepsRemaining -= 1;
@@ -261,7 +269,7 @@ const runUntilDecisionOrBranch = (
       seq = extendSeq(seq, previous);
       stepsEncountered.push({
         checkpoint: undefined,
-        decision: node.decisions.length - 1,
+        decision: followed.decisions.length - 1,
         address: previous,
         seq,
       });
@@ -350,7 +358,7 @@ const runUntilDecisionOrBranch = (
           forkChoice(
             states,
             forkState,
-            node,
+            followed,
             stepsEncountered,
             { kind: "choice", site, value: sources[i]! },
             { options, selected: i, sources },
@@ -361,7 +369,7 @@ const runUntilDecisionOrBranch = (
       break;
     }
 
-    if (stop.kind === "ended" || stop.kind === "left") {
+    if (stop.kind === "ended" || stop.kind === "left" || stop.kind === "depthLimit") {
       terminal = true;
       break;
     }
@@ -369,6 +377,14 @@ const runUntilDecisionOrBranch = (
     if (stop.kind === "decision") {
       stepsEncountered.pop();
       const site = stop.site;
+      const programVerdict = stop.value;
+      if (programVerdict !== null && followsNaturally(search.root, pinned, site)) {
+        followed.decisions.push({ kind: "condition", site, value: programVerdict });
+        followed.conditions.push({ selected: programVerdict });
+        vm.extendDecisions([{ kind: "condition", site, value: programVerdict }]);
+        standingPassed = true;
+        continue;
+      }
       const fork = states.fork();
       const forkState = fork.state;
       if (!claimForkSite(search, site, fork.key, node.overrides)) {
@@ -377,12 +393,11 @@ const runUntilDecisionOrBranch = (
         break;
       }
 
-      const programVerdict = stop.value;
       const forkVerdict = (value: boolean) =>
         forkCondition(
           states,
           forkState,
-          node,
+          followed,
           stepsEncountered,
           { kind: "condition", site, value },
           programVerdict,
@@ -412,8 +427,8 @@ const runUntilDecisionOrBranch = (
     hitTarget,
     branches,
     steps: [...node.steps, ...stepsEncountered],
-    decisions: node.decisions,
-    conditions: node.conditions,
+    decisions: followed.decisions,
+    conditions: followed.conditions,
     choices: node.choices,
     terminal,
   };

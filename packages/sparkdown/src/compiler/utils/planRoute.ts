@@ -1,4 +1,5 @@
 import type { ProgramRoot } from "../../program/ProgramRoot";
+import { SymbolKind } from "../../program/ProgramSymbols";
 import type {
   Beat,
   Diagnostic,
@@ -107,6 +108,8 @@ export const faithfulBudget = {
 };
 
 export const RUN_TURN_STEPS = 16_384;
+
+export const CALL_DEPTH_LIMIT = 5_000;
 
 export const extendSeq = (
   seq: string,
@@ -489,6 +492,7 @@ export const runSearch = (vm: Vm, options: SearchRunOptions): VmRunResult =>
   vm.run({
     steps: Math.min(options.steps, RUN_TURN_STEPS + 1),
     callbackSteps: options.limit,
+    callDepth: CALL_DEPTH_LIMIT,
     history: "skip",
     tunnelAtBase: options.tunnelAtBase,
     recordExecuted: true,
@@ -751,8 +755,16 @@ export interface SearchError {
   address: ProgramAddress | null;
 }
 
+export const followsNaturally = (
+  root: ProgramRoot,
+  pinned: PinnedOptions,
+  site: ProgramAddress,
+): boolean =>
+  !pinned.sites.has(site) && root.flowAt(site)?.kind === SymbolKind.Function;
+
 interface FaithfulSearch {
   readonly vm: Vm;
+  readonly root: ProgramRoot;
   readonly states: SearchStates;
   readonly budget: SearchBudget;
   readonly target: ProgramAddress | null;
@@ -816,6 +828,7 @@ const planRouteFaithful = (
   const states = new SearchStates(vm);
   const search: FaithfulSearch = {
     vm,
+    root,
     states,
     budget,
     target: to,
@@ -1407,7 +1420,7 @@ const runUntilDecisionOrBranch = (
       break;
     }
 
-    if (stop.kind === "left") {
+    if (stop.kind === "left" || stop.kind === "depthLimit") {
       terminal = true;
       break;
     }
@@ -1418,6 +1431,16 @@ const runUntilDecisionOrBranch = (
       const natural = stop.value;
       putBack = stepsEncountered.pop();
       seq = stepsEncountered.at(-1)?.seq ?? node.seq;
+
+      if (natural !== null && followsNaturally(search.root, pinned, site)) {
+        const ov: ConditionOverride = { kind: "condition", site, value: natural };
+        runDecisions.push(ov);
+        runConditions.push({ selected: natural });
+        handed.push(ov);
+        vm.extendDecisions([verdictOf(ov)]);
+        standingPassed = true;
+        continue;
+      }
 
       const fork = states.fork();
       if (!claimForkSite(budget, site, fork.key)) {
