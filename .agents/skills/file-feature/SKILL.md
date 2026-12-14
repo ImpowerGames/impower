@@ -27,7 +27,7 @@ Proceed straight to sizing when the codebase gives one clear path. Pause for a b
 
 ## 4. Size, estimate and publish
 
-If the settled architecture needs multiple PRs, read [vertical slicing](references/slicing.md) before filing the parent and dependent Task slices, deriving slice boundaries, per-slice verification seams and file-set blocker chains from the verified seams.
+If the settled architecture needs multiple PRs, read [vertical slicing](references/slicing.md) before filing the parent and dependent Task slices, deriving slice boundaries, per-slice verification seams and blocker dependencies from the verified seams.
 
 Before drafting or publishing, read [Feature body requirements](references/publishing.md), [shared publishing rules](../references/publishing.md), and [Effort and issue-field publishing](../references/issue-fields.md). Estimate the complete work from the verified architecture, including implementation, regression coverage and platform verification (and reproduction where applicable); retain a concise rationale and any uncertainty. For a sliced feature, estimate every created ticket independently and apply the rest of this publication gate to every slice as well as the parent.
 

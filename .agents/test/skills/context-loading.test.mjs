@@ -59,12 +59,17 @@ function inspect(files) {
     if (!edges.has(route)) errors.push("missing pre-action route: " + mode);
   }
   const featureLinks = resolvedLinks(".agents/skills/file-feature/SKILL.md", files.get(".agents/skills/file-feature/SKILL.md") ?? "");
-  const interviewAt = featureLinks.indexOf(".agents/skills/file-feature/references/interview.md");
-  const architectureAt = featureLinks.indexOf(".agents/skills/file-feature/references/architecture.md");
-  const slicingAt = featureLinks.indexOf(".agents/skills/file-feature/references/slicing.md");
-  const publishingAt = featureLinks.indexOf(".agents/skills/file-feature/references/publishing.md");
-  if (architectureAt === -1) errors.push("missing pre-filing route: architecture");
-  else if (interviewAt === -1 || slicingAt === -1 || publishingAt === -1 || architectureAt <= interviewAt || architectureAt >= slicingAt || architectureAt >= publishingAt) {
+  const featureRoutes = [
+    ["interview", ".agents/skills/file-feature/references/interview.md"],
+    ["architecture", ".agents/skills/file-feature/references/architecture.md"],
+    ["slicing", ".agents/skills/file-feature/references/slicing.md"],
+    ["publishing", ".agents/skills/file-feature/references/publishing.md"],
+  ];
+  const [interviewAt, architectureAt, slicingAt, publishingAt] = featureRoutes.map(([, target]) => featureLinks.indexOf(target));
+  for (const [label, target] of featureRoutes) {
+    if (!featureLinks.includes(target)) errors.push("missing pre-filing route: " + label);
+  }
+  if (interviewAt !== -1 && architectureAt !== -1 && slicingAt !== -1 && publishingAt !== -1 && (architectureAt <= interviewAt || architectureAt >= slicingAt || architectureAt >= publishingAt)) {
     errors.push("misordered pre-filing route: architecture");
   }
   return errors;
@@ -122,16 +127,30 @@ for (const mode of ["service-worker", "performance"]) {
   assert.ok(inspect(missingRoute).includes("missing pre-action route: " + mode));
 }
 const featureFile = ".agents/skills/file-feature/SKILL.md";
-const missingArch = new Map(docs);
-missingArch.set(featureFile, docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)"));
-assert.ok(inspect(missingArch).includes("missing pre-filing route: architecture"));
+for (const label of ["interview", "architecture", "slicing", "publishing"]) {
+  const missingFeatureRoute = new Map(docs);
+  missingFeatureRoute.set(featureFile, docs.get(featureFile).replaceAll(`(references/${label}.md)`, "(SKILL.md)"));
+  const result = inspect(missingFeatureRoute);
+  assert.ok(result.includes("missing pre-filing route: " + label), label);
+  assert.ok(!result.includes("misordered pre-filing route: architecture"), label);
+}
 const fencedArch = new Map(docs);
 fencedArch.set(featureFile, docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)") + "\n```md\n[architecture](references/architecture.md)\n```\n");
 assert.ok(inspect(fencedArch).includes("missing pre-filing route: architecture"));
 const earlyArch = new Map(docs);
 earlyArch.set(featureFile, "Read [architecture](references/architecture.md).\n" + docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)"));
 assert.ok(inspect(earlyArch).includes("misordered pre-filing route: architecture"));
-const lateArch = new Map(docs);
-lateArch.set(featureFile, docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)") + "\nRead [architecture](references/architecture.md).");
-assert.ok(inspect(lateArch).includes("misordered pre-filing route: architecture"));
+const afterSlicingArch = new Map(docs);
+afterSlicingArch.set(featureFile, docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)").replace("(references/slicing.md)", "(references/slicing.md) and [architecture](references/architecture.md)"));
+assert.ok(inspect(afterSlicingArch).includes("misordered pre-filing route: architecture"));
+const afterPublishingArch = new Map(docs);
+afterPublishingArch.set(
+  featureFile,
+  docs.get(featureFile)
+    .replaceAll("(references/architecture.md)", "(SKILL.md)")
+    .replace("(references/slicing.md)", "__PUB__ and [architecture](references/architecture.md)")
+    .replace("(references/publishing.md)", "(references/slicing.md)")
+    .replace("__PUB__", "(references/publishing.md)"),
+);
+assert.ok(inspect(afterPublishingArch).includes("misordered pre-filing route: architecture"));
 console.log("PASS: entrypoint budgets, concise discovery, conditional loading, reachable references and pre-action/pre-filing routes; broken-link, orphan, size, reread and route controls");
