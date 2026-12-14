@@ -118,6 +118,11 @@ export const ApplyDefinitionEdit = new MessageProtocolRequestType<
   { applied: boolean; version?: number }
 >("preview/applyDefinitionEdit");
 
+export const ShowingDefinitionInspector = new MessageProtocolNotificationType<
+  "preview/showingInspector",
+  { type: string | null }
+>("preview/showingInspector");
+
 export const ChangePreviewAudioPreference = new MessageProtocolNotificationType<
   "preview/changeAudioPreference",
   { source: "beat" | "inspector"; enabled: boolean }

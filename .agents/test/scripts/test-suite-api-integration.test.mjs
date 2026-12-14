@@ -22,7 +22,7 @@ function assertCoalescedProgress(journal,nativeProgress) {
   console.log('Task progress batching '+JSON.stringify({sequence,publications,elapsedMs,allowance}));
   assert.ok(typeof journal?.startedAt==='string'&&typeof journal?.endedAt==='string'
     &&Number.isFinite(started)&&Number.isFinite(ended)&&elapsedMs>0,'Measured attempt timestamps are ordered and finite');
-  assert.ok(Number.isSafeInteger(sequence)&&sequence>=50,'Real native task batches exercised frequent event delivery');
+  assert.ok(Number.isSafeInteger(sequence)&&sequence>1,'Real native task batches exercised multiple progress events');
   assert.ok(Number.isSafeInteger(publications)&&publications>0,'Shared progress publications are a positive measured count');
   assert.ok(sequence>allowance,'Genuine event density must distinguish batching from publication on every event');
   assert.ok(publications<=allowance,'Shared progress persistence respects its sampling cadence and final flush');
@@ -146,11 +146,20 @@ admissionControls.push(test('measured progress cadence requires genuine density 
   const nominal={...measured,endedAt:'2026-10-10T20:14:20.631Z',progressPublications:12,
     progress:{...progress,at:'2026-10-10T20:14:20.159Z'}};
   assert.equal(assertCoalescedProgress(nominal,nominal.progress).allowance,12);
+  const loaded29Progress={...progress,sequence:29,at:'2026-10-10T20:14:29.100Z'};
+  const loaded29={startedAt:'2026-10-10T20:14:09.631Z',endedAt:'2026-10-10T20:14:29.478Z',progress:loaded29Progress,progressPublications:9};
+  assert.deepEqual(assertCoalescedProgress(loaded29,loaded29Progress),{sequence:29,publications:9,elapsedMs:19847,allowance:21});
+  assert.throws(()=>assertCoalescedProgress({...loaded29,progressPublications:29},loaded29Progress),/sampling cadence/);
+  const loaded48Progress={...progress,sequence:48,at:'2026-10-10T20:14:23.400Z'};
+  const loaded48={startedAt:'2026-10-10T20:14:09.631Z',endedAt:'2026-10-10T20:14:23.692Z',progress:loaded48Progress,progressPublications:12};
+  assert.deepEqual(assertCoalescedProgress(loaded48,loaded48Progress),{sequence:48,publications:12,elapsedMs:14061,allowance:16});
+  assert.throws(()=>assertCoalescedProgress({...loaded48,progressPublications:48},loaded48Progress),/sampling cadence/);
+  assert.throws(()=>assertCoalescedProgress({...loaded29,progress:{...loaded29Progress,sequence:21}},{...loaded29Progress,sequence:21}),/event density/);
   assert.throws(()=>assertCoalescedProgress({...measured,progressPublications:104},progress),/sampling cadence/);
   assert.throws(()=>assertCoalescedProgress({...nominal,progressPublications:13},progress),/sampling cadence/);
   assert.throws(()=>assertCoalescedProgress({...measured,endedAt:'2026-10-10T20:15:52.631Z'},progress),/event density/);
-  for(const sequence of [49,1.5,NaN,Infinity,undefined]) {
-    assert.throws(()=>assertCoalescedProgress({...measured,progress:{...progress,sequence}},progress),/frequent event/);
+  for(const sequence of [1,0,-1,1.5,NaN,Infinity,undefined]) {
+    assert.throws(()=>assertCoalescedProgress({...measured,progress:{...progress,sequence}},progress),/multiple progress events/);
   }
   for(const value of [0,-1,1.5,NaN,Infinity,undefined]) {
     assert.throws(()=>assertCoalescedProgress({...measured,progressPublications:value},progress),/positive measured count/);

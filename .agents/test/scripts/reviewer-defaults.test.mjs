@@ -64,10 +64,11 @@ assert.equal(pick("gpt-5.6-sol", "high"), "claude-opus-5-5/high", "an older Code
 assert.equal(pick("claude-opus-5-5[1m]", "medium"), "gemini-4-neon/medium", "a context-window suffix does not change the writer's family");
 const writerDefaults = JSON.parse(fs.readFileSync(path.join(root, ".claude", "writer-defaults.json"), "utf8"));
 assert.equal(writerDefaults.orchestrators.claude.model, "claude-opus-5-5", "a Claude orchestrator's default writer is Opus 5.5");
+const orchestratorVendor = { claude: "claude", codex: "codex", antigravity: "gemini" };
 for (const [harness, { model }] of Object.entries(writerDefaults.orchestrators)) {
   const family = familyOf(defaults, model);
   assert.equal(family?.ids[0], model, `the ${harness} orchestrator's default writer ${model} is its family's latest id in the reviewer table`);
-  assert.equal(family.vendor, harness, `the ${harness} orchestrator's default writer ${model} belongs to its own vendor`);
+  assert.equal(family.vendor, orchestratorVendor[harness], `the ${harness} orchestrator's default writer ${model} belongs to its own vendor`);
 }
 for (const [effort, field] of [["low", "Low"], ["medium", "Medium"], ["high", "High"]]) {
   assert.equal(pick("claude-opus-5-5", effort), `gemini-4-neon/${effort}`, `ticket Effort ${field} runs the default writer at ${effort} with Neon at ${effort}`);
