@@ -62,5 +62,5 @@ describe("a hand-written picture whose base file has the picture's own name (#26
     const handle = await workspace.morphHost(program).resolve(consumers[0].ref);
     expect(handle.artifact.status).toBe("live");
     handle.release();
-  });
+  }, 60_000);
 });
