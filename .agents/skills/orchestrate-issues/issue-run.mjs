@@ -35,7 +35,7 @@ export const BEFORE_RENAME = {
 };
 
 export const readWriterDefaults = (repo = repoRoot) => JSON.parse(fs.readFileSync(path.join(repo, ".claude", "writer-defaults.json"), "utf8"));
-const DETACHED_ROUTES = new Set(["claude-cli", "agy-cli"]);
+export const DETACHED_ROUTES = new Set(["claude-cli", "agy-cli"]);
 
 function resolveModelId(name) {
   try { return modelId(name, readReviewerDefaults(repoRoot)); }
@@ -2278,21 +2278,27 @@ export function launch(record, { ticket: number, executable, args = [], prompt, 
 const step = (holder, name, state, detail = {}) => { (holder.steps ??= []).push({ step: name, state, time: new Date().toISOString(), ...detail }); };
 const lastOpenStep = (owner) => owner?.opened?.steps?.at(-1) ?? null;
 
-export function streamSession(launchDir, use = "open") {
-  const out = path.join(launchDir ?? "", "out.jsonl");
-  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; the ${use} reads the writer's session from it, and only a detached CLI writer has one`);
-  for (const line of fs.readFileSync(out, "utf8").replace(byteOrderMark, "").split(/\r?\n/)) {
+export function streamInitSession(text, label = "stream") {
+  for (const line of String(text ?? "").replace(byteOrderMark, "").split(/\r?\n/)) {
     let row;
     try { row = JSON.parse(line); } catch { continue; }
     if (row?.type === "system" && row.subtype === "init") {
-      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${out} names no session id`);
+      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${label} names no session id`);
       return row.session_id;
     }
     if (row?.event === "init") {
-      if (!new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) throw new Error(`The init line of ${out} names no conversation id`);
+      if (!new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) throw new Error(`The init line of ${label} names no conversation id`);
       return row.conversation_id;
     }
   }
+  return null;
+}
+
+export function streamSession(launchDir, use = "open") {
+  const out = path.join(launchDir ?? "", "out.jsonl");
+  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; the ${use} reads the writer's session from it, and only a detached CLI writer has one`);
+  const session = streamInitSession(fs.readFileSync(out, "utf8"), out);
+  if (session) return session;
   throw new Error(`${out} has no init line naming the writer's session`);
 }
 
