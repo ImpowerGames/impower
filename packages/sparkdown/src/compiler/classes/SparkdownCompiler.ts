@@ -4447,9 +4447,9 @@ export class SparkdownCompiler {
 
   protected _scannedTexts: ScannedTexts = new Map();
 
-  protected _uiSpans = new WeakMap<Tree, [firstLine: number, lastLine: number][]>();
+  protected _uiSpans = new WeakMap<Tree, readonly [firstLine: number, lastLine: number][]>();
 
-  uiSpansOf(uri: string): [firstLine: number, lastLine: number][] {
+  uiSpansOf(uri: string): readonly [firstLine: number, lastLine: number][] {
     const doc = this.documents.get(uri);
     const tree = doc ? this.documents.tree(uri) : undefined;
     if (!doc || !tree) {
@@ -4463,7 +4463,6 @@ export class SparkdownCompiler {
     }
     evaluatedIn(work, uri, topLevelNodeCount(tree));
     const spans: [number, number][] = [];
-    this._uiSpans.set(tree, spans);
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
       const type = headerTypeNode(header);
@@ -4475,6 +4474,7 @@ export class SparkdownCompiler {
     for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
       spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
     }
+    this._uiSpans.set(tree, spans);
     return spans;
   }
 

@@ -75,7 +75,7 @@ export interface SparkProgram {
     [uri: string]: [headerLine: number, lastLine: number][];
   };
   uiSpans?: {
-    [uri: string]: [firstLine: number, lastLine: number][];
+    [uri: string]: readonly [firstLine: number, lastLine: number][];
   };
   labelLocations?: {
     [name: string]: ScriptLocation;
