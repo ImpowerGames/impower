@@ -11,6 +11,7 @@ import type {
 import {
   chunkOfAddress,
   START_FLOW_NAME,
+  TOP_LEVEL_START,
   type ProgramAddress,
 } from "../types/ProgramAddress";
 import { planRouteFallback } from "./planRouteFallback";
@@ -736,6 +737,15 @@ export const lastSearchStats: {
   errors: [],
 };
 
+export const resetSearchStats = (): void => {
+  lastSearchStats.nodesExpanded = 0;
+  lastSearchStats.stepsUsed = 0;
+  lastSearchStats.forkSitesSkipped = 0;
+  lastSearchStats.exhaustedBudget = false;
+  lastSearchStats.endReason = "exhausted";
+  lastSearchStats.errors = [];
+};
+
 export interface SearchError {
   message: string;
   address: ProgramAddress | null;
@@ -758,12 +768,7 @@ const planRouteFaithful = (
   to: ProgramAddress,
   options?: SearchOptions,
 ): RoutePlan | null => {
-  lastSearchStats.nodesExpanded = 0;
-  lastSearchStats.stepsUsed = 0;
-  lastSearchStats.forkSitesSkipped = 0;
-  lastSearchStats.exhaustedBudget = false;
-  lastSearchStats.endReason = "exhausted";
-  lastSearchStats.errors = [];
+  resetSearchStats();
 
   const isBfs = (options?.searchStrategy ?? "bfs") === "bfs";
   const startTime = now();
@@ -1115,6 +1120,10 @@ const searchRoute = (
   to: ProgramAddress,
   options?: SearchOptions,
 ): RoutePlan | null => {
+  if (to === TOP_LEVEL_START) {
+    resetSearchStats();
+    return null;
+  }
   if (options?.resumeFrom && !options.resumeFrom.charge) {
     const route = planRouteFallback(vm, root, from, to, options);
     return route ? { ...route, fallback: true } : null;
