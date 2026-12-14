@@ -5,6 +5,17 @@ import { call, streamStackBrowser } from "./harness/streamStackBrowser";
 
 const SCENE = `  MIA [receive]: three >`;
 
+const PULSE = `animation pulse {
+  keyframes {
+    from { scale = 0.95 }
+    to { scale = 1.05 }
+  }
+  timing {
+    duration = 5
+  }
+}
+`;
+
 const PHONE = (bubble: string, before = "", scene = SCENE) => `define MIA as character with
   name = "MIA"
 end
@@ -208,6 +219,29 @@ describe("in Chromium, a send in a `clear = run` stream (I-3382)", () => {
     expect(revealed.background).toBe("rgb(255, 0, 0)");
     expect(revealed.marginTop).toBe("0px");
     expect(revealed.transitions).toEqual([]);
+  }, 180_000);
+
+  test("does not hold a written bubble's arrival on a base animation that only resumes once the leaving bubbles are gone", async () => {
+    page = await open(PHONE("  animation = pulse\n  + bubble { animation-play-state = paused }\n  @initial { opacity = 0 }", PULSE));
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.added).toEqual(["reply", "three"]);
+    const revealed = await call<Revealed>(page, "afterReveal", "reply", 400);
+    expect(revealed.presence).toBeNull();
+  }, 180_000);
+
+  test("holds a written bubble's arrival on a base animation that pauses once the leaving bubbles are gone and runs at @show", async () => {
+    page = await open(
+      PHONE(
+        "  animation = pulse\n  @first { animation-play-state = paused }\n  @show { animation-play-state = running }\n  @initial { opacity = 0 }",
+        PULSE,
+      ),
+    );
+    await call(page, "until", "reply");
+    const staged = await call<Staged>(page, "clickStaged");
+    expect(staged.added).toEqual(["reply", "three"]);
+    const revealed = await call<Revealed>(page, "afterReveal", "reply", 400);
+    expect(revealed.presence).toBe("show");
   }, 180_000);
 
   test("does not write the next page early when a style matching on written text would change the stream while it leaves", async () => {

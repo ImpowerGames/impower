@@ -191,7 +191,6 @@ interface StagedSwap {
   ops: Set<IMessage>;
   roots: Set<HTMLElement>;
   initial: Element[];
-  animations: Set<globalThis.Animation>;
 }
 
 const subtreeAnimations = (roots: Iterable<Element>): globalThis.Animation[] =>
@@ -1545,7 +1544,7 @@ export default class UIManager extends Manager {
     this.stagedSheet();
     const stagedOps = ops.filter((op) => split.staged.has(op));
     const plan = this.planBeat(stagedOps);
-    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set(), initial: [], animations: new Set() };
+    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set(), initial: [] };
     const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
     this.stagedSwap = staged;
     this._fresh = fresh;
@@ -1569,25 +1568,11 @@ export default class UIManager extends Manager {
     const initial = [...fresh.initial].filter((el) => el.isConnected);
     staged.initial = initial;
     if (initial.length > 0) {
-      const sheet = this.app.overlay?.ownerDocument.getElementById(STAGED_ATTRIBUTE);
-      let settle: () => void;
-      try {
-        if (sheet) {
-          sheet.textContent = "";
-        }
-        settle = this._presence.enterInitial(initial);
-      } finally {
-        if (sheet) {
-          sheet.textContent = STAGED_SHEET;
-        }
-      }
       for (const el of initial) {
         el.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       }
-      settle();
       finishTransitions(staged.roots);
     }
-    staged.animations = new Set(subtreeAnimations(staged.roots).filter((animation) => "animationName" in animation));
   }
 
   protected presentsWithin(op: IMessage, roots: ReadonlySet<HTMLElement>): boolean {
@@ -1603,15 +1588,6 @@ export default class UIManager extends Manager {
 
   protected restage(staged: StagedSwap): void {
     const roots = [...staged.roots].filter((el) => el.isConnected);
-    const now = subtreeAnimations(roots);
-    const played = now.filter((animation) => "animationName" in animation);
-    if (
-      !now.some((animation) => "transitionProperty" in animation) &&
-      played.length === staged.animations.size &&
-      played.every((animation) => staged.animations.has(animation))
-    ) {
-      return;
-    }
     const initial = staged.initial.filter((el) => el.isConnected && el.getAttribute(PRESENCE_ATTRIBUTE) === "initial");
     for (const el of initial) {
       el.removeAttribute(PRESENCE_ATTRIBUTE);
