@@ -12,6 +12,7 @@ import type { AudioPlayerUpdate } from "../types/AudioPlayerUpdate";
 import type { ChannelState } from "../types/ChannelState";
 import type { LoadAudioPlayerParams } from "../types/LoadAudioPlayerParams";
 import type { Synth } from "../types/Synth";
+import type { Tone } from "../types/Tone";
 import { parseTones } from "../utils/parseTones";
 import { SynthBuffer } from "./helpers/SynthBuffer";
 import { AudioClockMessage } from "./messages/AudioClockMessage";
@@ -831,8 +832,8 @@ export class AudioModule extends Module<
         }
         if (isSynth(resolvedAsset, d.type ?? "")) {
           d.synth = resolvedAsset as Synth;
+          d.tones = this.parseTones(d.key);
         }
-        d.tones = this.parseTones(d.key);
       }
     }
     return d;
@@ -910,14 +911,12 @@ export class AudioModule extends Module<
     return this.getAllAudioData(channel, names);
   }
 
-  protected parseTones(key: string) {
+  protected parseTones(key: string): Tone[] {
     const indexOfFirstSeparator = key.indexOf("~");
-    const suffix =
-      indexOfFirstSeparator >= 0 ? key.slice(indexOfFirstSeparator + 1) : "";
-    if (suffix) {
-      return parseTones(suffix, "~");
+    if (indexOfFirstSeparator < 0) {
+      return [{}];
     }
-    return [];
+    return parseTones(key.slice(indexOfFirstSeparator + 1), "~");
   }
 
   protected process(

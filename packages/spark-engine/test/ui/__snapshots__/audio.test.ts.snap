@@ -20,7 +20,6 @@ exports[`audio > explicit SFX directive schedules audio/load + audio/update 1`] 
       "name": "beep",
       "src": "https://example.com/beep.wav",
       "syncedTo": "audio.beep",
-      "tones": [],
       "type": "audio",
       "volume": 1,
     },
