@@ -535,7 +535,7 @@ if (!esbuildInstalled) {
       assert.match(run.stdout, /a line added above the script and taken out again: holding the sections sequences; applied to the previous program, 3 of 3 equal a fresh pack/);
       assert.match(run.stdout, /a define added above the script, its value edited: holding the sections .*structDefinitions; applied to the previous program, 3 of 3 equal a fresh pack/);
       const report = JSON.parse(fs.readFileSync(`${json}.packed.json`, "utf8"));
-      assert.equal(report.program.sections, 14);
+      assert.equal(report.program.sections, 15);
       assert.ok(report.program.bytes > 10000 && report.program.repacksTheSame && report.program.rebuiltAsCompiled && report.program.playsTheSame, JSON.stringify(report.program));
       assert.ok(report.program.beats > 100, `${report.program.beats} beats`);
       assert.deepEqual(report.followed, { updates: 13, unequalToAFreshPack: 0, rebuiltOtherwise: 0, holdingNothing: 0 });
