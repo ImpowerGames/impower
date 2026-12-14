@@ -197,13 +197,16 @@ export class StorySnapshots {
   protected needed(recorded: readonly ProgramSnapshot[] = this.recorded()): Set<ProgramSnapshot> {
     const needed = new Set<ProgramSnapshot>(recorded);
     const pending = [...recorded, ...this._owned.values()];
-    while (pending.length > 0) {
-      for (const need of dependenciesOf(pending.pop()!)) {
-        if (!needed.has(need)) {
-          needed.add(need);
-          pending.push(need);
-        }
+    const visit = (need: ProgramSnapshot | null | undefined): void => {
+      if (need && !needed.has(need)) {
+        needed.add(need);
+        pending.push(need);
       }
+    };
+    while (pending.length > 0) {
+      const snapshot = pending.pop()!;
+      visit(snapshot.parent);
+      visit(snapshot.afterChoice?.menu);
     }
     return needed;
   }
