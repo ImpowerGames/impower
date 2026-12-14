@@ -193,6 +193,32 @@ end
     expect(lastSearchStats.stepsUsed).toBeLessThan(steps);
   }, 120_000);
 
+  test("the faithful search ends a lineage at the limit after one run", () => {
+    const program = compileSrc(`scene start
+  Hello.
+  & local n = forever(1)
+  After.
+end
+
+function forever(n)
+  return 1 + forever(n + 1)
+end
+`);
+    const game: any = newGame(program);
+    game.setStartFrom({ file: URI, line: 3 });
+    const to = game.startAddress!;
+    const vm = game.vm;
+    const run = vm.run.bind(vm);
+    let runs = 0;
+    vm.run = (options: unknown) => {
+      runs += 1;
+      return run(options);
+    };
+    const route = planRoute(vm, program.chunks!, "start", to, { stayWithinKnot: true });
+    expect(route === null).toBe(true);
+    expect(runs).toBeLessThan(100);
+  }, 120_000);
+
   test("a natural call chain deeper than a lowered limit leaves the line after it unroutable", () => {
     const program = compileSrc(`scene start
   Hello.
