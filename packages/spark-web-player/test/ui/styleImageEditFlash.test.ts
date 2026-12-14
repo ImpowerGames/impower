@@ -323,3 +323,55 @@ for (const [from, to, expected] of [
     expect(pictures(h)).toEqual([expected]);
   });
 }
+
+const PARTIAL_AFTER_LINE_PICTURE = (fourth: string) =>
+  AFTER_LINE_PICTURE("Line three.", fourth).replace("  box #clear {\n    image\n  }\n", "  box #clear {\n    image\n  }\n  box {\n    image\n  }\n");
+
+const picturesOn = (el: HTMLElement): string[] =>
+  el.style.display === "none"
+    ? []
+    : [...el.querySelectorAll(".image > .instance")]
+        .filter((instance) => instance.querySelector("img.object") != null)
+        .map((instance) => instance.getAttribute("image") ?? "");
+
+for (const visitFirst of [false, true]) {
+  test(`a partially marked #clear box shows its style picture after a line picture, on preview and on edit${visitFirst ? " after line one was shown" : ""}`, async () => {
+    const initial = PARTIAL_AFTER_LINE_PICTURE("Line four before.");
+    expect(initial).toContain("  box {\n    image\n  }\n");
+    const lineOf = (needle: string) => initial.split("\n").findIndex((l) => l.includes(needle));
+    const h = createDOMHarness(initial, 0, { files: [...FILES, PORTRAIT_FILE], autoOpenAll: false, reactive: true });
+    await h.ready;
+    cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
+    const frames: FrameRequestCallback[] = [];
+    h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+    const tick = async () => {
+      for (const f of frames.splice(0)) f(0);
+      await flushMicrotasks(25);
+    };
+    const show = async (text: string, line: number) => {
+      await h.edit(text, line);
+      await flushMicrotasks(40);
+      await tick();
+      await tick();
+    };
+    if (visitFirst) {
+      await show(initial, lineOf("Line one."));
+    }
+    await show(initial, lineOf("Line four before."));
+    const [cleared, kept] = [...h.overlay.querySelectorAll(".box")] as HTMLElement[];
+    expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["portrait"] });
+
+    const seen: number[] = [];
+    const count = () => picturesOn(cleared!).length;
+    const observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(count()));
+    observer.observe(cleared!, { childList: true, subtree: true, attributes: true });
+    await h.edit(PARTIAL_AFTER_LINE_PICTURE("Line four after."), lineOf("Line four before."));
+    seen.push(count());
+    await tick();
+    seen.push(count());
+    await tick();
+    seen.push(count());
+    expect(seen.map((n) => n > 0)).toEqual(seen.map(() => true));
+    expect(picturesOn(cleared!)).toEqual(["ui_box"]);
+  });
+}

@@ -2834,7 +2834,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected heldPictureGone(element: Element, record: StyleImageRecord): boolean {
     if (record.shows) {
-      return false;
+      return !this.pictureShown(record.shows);
     }
     const target = this.styleImageTarget(element);
     const index = this.textElements(target).indexOf(element);
