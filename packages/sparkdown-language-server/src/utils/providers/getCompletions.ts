@@ -19,6 +19,7 @@ import {
 import { getProperty } from "@impower/sparkdown/src/compiler/utils/getProperty";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/utils/layoutElementNames";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/utils/picturedCharacters";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/utils/nodeNameSet";
 import {
   luauFileName,
@@ -2486,7 +2487,7 @@ const completionsAt = (
           control === "animate" ? ["animation", "image"] : ["image"],
         );
         if (control === "hide" || control === "animate") {
-          for (const name of picturedCharacters(program?.context)) {
+          for (const name of picturedCharacters(finishedProgramView(program))) {
             if (!completions.has(name)) {
               completions.set(name, {
                 label: name,

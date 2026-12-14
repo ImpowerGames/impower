@@ -53,6 +53,13 @@ const diagnosticsOf = (program: SparkProgram): string[] =>
     .sort()
     .flatMap((uri) => (program.diagnostics![uri] ?? []).map((d) => `${uri.replace("file:///local/", "")} ${stable(d)}`));
 
+const evaluatedWork = (reading: SparkdownCompiler["validationWorkStats"]): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(reading)
+      .filter(([, work]) => work.evaluated > 0)
+      .map(([name, work]) => [name, `${work.evaluated} of ${work.evaluated + work.reused} ${work.unit}`]),
+  );
+
 let realLog = console.log;
 
 async function main() {
@@ -94,7 +101,7 @@ async function main() {
   const cold = compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any).program;
   transport.encode(cold);
   const coldDiagnostics = diagnosticsOf(cold).length;
-  const coldReferences = { ...compiler.referenceValidationStats };
+  const coldWork = evaluatedWork(compiler.validationWorkStats);
   const fallback = compiler.lastProgramBuild?.unsupported?.construct ?? null;
   takeMeasures();
 
@@ -126,8 +133,9 @@ async function main() {
         initializerRuns: (compiler.chunkStore?.initializerRuns ?? 0) - runsBefore,
         emitted: compiler.chunkStore?.emittedLastBuild,
         fallback: compiler.lastProgramBuild?.unsupported?.construct ?? null,
-        references: { ...compiler.referenceValidationStats },
       },
+      work: evaluatedWork(compiler.validationWorkStats),
+      compare: { ...compiler.validationRunner.lastRun.compare },
     });
   }
   const report = {
@@ -140,7 +148,9 @@ async function main() {
     warmup: config.warmup,
     samples: samples.length,
     diagnostics: coldDiagnostics,
-    coldReferences,
+    coldWork,
+    compare: stats(samples.map((s) => s.compare.ms)),
+    comparedReads: stats(samples.map((s) => s.compare.reads)),
     wall: Object.fromEntries(Object.keys(samples[0]?.wall ?? {}).map((k) => [k, stats(samples.map((s) => s.wall[k]))])),
     cpu: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, stats(samples.map((s) => s.cpu[k]))])),
     cpuMean: Object.fromEntries(Object.keys(samples[0]?.cpu ?? {}).map((k) => [k, samples.reduce((sum, s) => sum + s.cpu[k], 0) / samples.length])),
@@ -160,7 +170,7 @@ function printReport(report: any) {
   const out = [
     `language server compile: ${report.file} line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
     `${report.samples} samples after ${report.warmup} warm-up${report.fallback ? ` (the program was not built: ${report.fallback})` : ""}; ${report.diagnostics} diagnostics`,
-    `references validated by the first compile: ${JSON.stringify(report.coldReferences)}`,
+    `work the first compile evaluated: ${JSON.stringify(report.coldWork)}`,
     "",
     `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.wall).map(([k, s]: any) => row(k, s)),
@@ -168,6 +178,10 @@ function printReport(report: any) {
     `  ${"process CPU across together (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.cpu).map(([k, s]: any) => row(k, s)),
     `  mean per edit over all ${report.samples} samples: CPU ${report.cpuMean.total.toFixed(1)} ms (user ${report.cpuMean.user.toFixed(1)}, system ${report.cpuMean.system.toFixed(1)}) against ${report.wallMean.toFixed(1)} ms wall clock`,
+    "",
+    `  ${"validation runner (per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
+    row("comparing recorded reads (ms)", report.compare),
+    row("recorded reads compared", report.comparedReads),
     "",
     `  ${"profiler phases (ms per sample)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.phases)
@@ -178,6 +192,10 @@ function printReport(report: any) {
   const passes = report.perSample?.map((s: any) => s.passes).filter(Boolean);
   if (passes?.length) {
     out.push("", "  chunk store, per sample:", ...passes.map((p: any) => `    ${JSON.stringify(p)}`));
+  }
+  const work = report.perSample?.map((s: any) => s.work).filter(Boolean);
+  if (work?.length) {
+    out.push("", "  work each sample evaluated (evaluated of evaluated + reused):", ...work.map((w: any) => `    ${JSON.stringify(w)}`));
   }
   realLog(out.join("\n"));
 }

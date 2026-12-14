@@ -40,6 +40,7 @@ import { Wrap } from "../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
 import { ControlCommand as RuntimeControlCommand } from "../../runtime/ControlCommand";
 import { DebugMetadata } from "../../runtime/DebugMetadata";
 import type { ErrorType } from "../../inkjs/compiler/Parser/ErrorType";
+import type { DiagnosticDetail } from "../../runtime/Error";
 import type { ProgramChunk } from "../../program/ProgramChunk";
 import type {
   CompiledBlock,
@@ -183,6 +184,7 @@ export interface MemoReported {
   readonly endLine: number;
   readonly startCharacter: number;
   readonly endCharacter: number;
+  readonly detail?: DiagnosticDetail;
 }
 
 export interface MemoResolution {

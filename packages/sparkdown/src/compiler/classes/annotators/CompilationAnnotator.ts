@@ -45,6 +45,7 @@ import {
 
 export interface InkDiagnostic {
   message: string;
+  code?: string;
   severity: ErrorType;
   source: SourceMetadata | null;
   tags?: number[];
