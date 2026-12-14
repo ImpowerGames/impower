@@ -12,6 +12,7 @@ import { ErrorType } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import { structReference } from "../utils/structReference";
 import { setStructField } from "../../../runtime/StructDefinition";
+import { KEYFRAMES_MIXED_CODE } from "../../types/DiagnosticCode";
 
 
 export interface SourceSpan {
@@ -161,12 +162,14 @@ function diagnose(
   ctx: LowerContext,
   node: SourceSpan,
   message: string,
+  code?: string,
 ): void {
   if (!sink) return;
   sink.push({
     message,
     severity: ErrorType.Error,
     source: statementSource(node, ctx),
+    ...(code ? { code } : {}),
   });
 }
 
@@ -191,7 +194,7 @@ function keyframesFromPositionKeys(
   if (headers.length === 0) return null;
   const positioned = headers.every((h) => h.offset != null);
   if (hasArrayItems) {
-    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
+    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM, KEYFRAMES_MIXED_CODE);
     const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
     if (listSource) {
       listSource.mixed = {

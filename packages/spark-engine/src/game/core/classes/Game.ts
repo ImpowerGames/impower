@@ -3890,6 +3890,9 @@ export class Game<T extends M = {}> {
             shown.choices.map((choice) => choice.styledText),
             shown.styledText,
             location,
+            this._simulation === "simulating" &&
+              this._startAddress != null &&
+              this._runtimeState.pathsExecutedThisFrame.has(this._startAddress),
           );
           if (screenLine) {
             this.placeSimulatedScreenLine(screenLine);

@@ -1,40 +1,36 @@
-import type { SparkProgram } from "../types/SparkProgram";
+import type { ProjectReadView } from "../validators/contracts";
+import { SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../validators/inputTables";
 
 const MAX_DEPTH = 32;
 
-const IMPLICIT_ELEMENT_NAMES = ["foldout_label"];
+export const IMPLICIT_ELEMENT_NAMES: readonly string[] = ["foldout_label"];
 
-export const collectLayerNames = (
-  program: Pick<SparkProgram, "context" | "sparkle">,
-): Set<string> => {
-  const names = new Set<string>(IMPLICIT_ELEMENT_NAMES);
-  const seenStructs = new WeakSet<object>();
-  const seenNodes = new WeakSet<object>();
-  const componentNames = new Set(
-    Object.keys(program.sparkle?.components ?? {}),
-  );
+export const LAYER_STRUCT_TYPES = ["layout", "screen", "component"] as const;
 
-  const addName = (key: string) => {
-    for (const segment of key.split(".")) {
-      for (const token of segment.split(" ")) {
-        if (token && !token.startsWith("$")) {
-          names.add(token);
-        }
+export const LAYER_SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
+
+const nameAdder = (names: Set<string>) => (key: string) => {
+  for (const segment of key.split(".")) {
+    for (const token of segment.split(" ")) {
+      if (token && !token.startsWith("$")) {
+        names.add(token);
       }
     }
-  };
+  }
+};
 
-  const walkStruct = (value: unknown, depth: number) => {
-    if (!value || typeof value !== "object") {
+export const structLayerNames = (type: string, name: string, struct: unknown): string[] => {
+  const names = new Set<string>();
+  const addName = nameAdder(names);
+  const seen = new WeakSet<object>();
+  const walk = (value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || depth > MAX_DEPTH || seen.has(value)) {
       return;
     }
-    if (depth > MAX_DEPTH || seenStructs.has(value)) {
-      return;
-    }
-    seenStructs.add(value);
+    seen.add(value);
     if (Array.isArray(value)) {
       for (const item of value) {
-        walkStruct(item, depth + 1);
+        walk(item, depth + 1);
       }
       return;
     }
@@ -43,27 +39,34 @@ export const collectLayerNames = (
         continue;
       }
       addName(key);
-      walkStruct(child, depth + 1);
+      walk(child, depth + 1);
     }
   };
+  if (type !== "component") {
+    addName(name);
+  }
+  walk(struct, 0);
+  return [...names].sort();
+};
 
-  const walkAst = (value: unknown, depth: number) => {
-    if (!value || typeof value !== "object") {
+export const sparkleLayerNames = (tree: unknown, componentNames: readonly string[]): string[] => {
+  const names = new Set<string>();
+  const addName = nameAdder(names);
+  const seen = new WeakSet<object>();
+  const walk = (value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || depth > MAX_DEPTH || seen.has(value)) {
       return;
     }
-    if (depth > MAX_DEPTH || seenNodes.has(value)) {
-      return;
-    }
-    seenNodes.add(value);
+    seen.add(value);
     if (Array.isArray(value)) {
       for (const item of value) {
-        walkAst(item, depth + 1);
+        walk(item, depth + 1);
       }
       return;
     }
     const node = value as { kind?: string; tag?: string; classes?: string[] };
     if (node.kind === "element") {
-      if (typeof node.tag === "string" && !componentNames.has(node.tag)) {
+      if (typeof node.tag === "string" && !componentNames.includes(node.tag)) {
         addName(node.tag);
       }
       for (const cls of node.classes ?? []) {
@@ -71,36 +74,44 @@ export const collectLayerNames = (
       }
     }
     for (const child of Object.values(value)) {
-      walkAst(child, depth + 1);
+      walk(child, depth + 1);
     }
   };
+  walk(tree, 1);
+  return [...names].sort();
+};
 
-  for (const type of ["layout", "screen"]) {
-    const structs = program.context?.[type];
-    if (structs && typeof structs === "object") {
-      for (const [name, struct] of Object.entries(structs)) {
-        addName(name);
-        walkStruct(struct, 0);
-      }
-    }
-  }
-  const components = program.context?.["component"];
-  if (components && typeof components === "object") {
-    for (const struct of Object.values(components)) {
-      walkStruct(struct, 0);
-    }
-  }
-  walkAst(program.sparkle?.layouts, 0);
-  walkAst(program.sparkle?.screens, 0);
-  walkAst(program.sparkle?.components, 0);
-
-  const ui = (program.context?.["config"] as any)?.["ui"];
+export const configuredLayerNames = (ui: unknown): string[] => {
+  const names = new Set<string>();
+  const addName = nameAdder(names);
   for (const key of ["layouts_element_name", "styles_element_name"]) {
-    const name = ui?.[key];
+    const name = (ui as Record<string, unknown> | undefined)?.[key];
     if (typeof name === "string" && name) {
       addName(name);
     }
   }
+  return [...names].sort();
+};
 
+export const collectLayerNames = (read: ProjectReadView): Set<string> => {
+  const names = new Set<string>(IMPLICIT_ELEMENT_NAMES);
+  for (const type of LAYER_STRUCT_TYPES) {
+    for (const name of read.names(type)) {
+      for (const found of structLayerNames(type, name, read.entry(type, name))) {
+        names.add(found);
+      }
+    }
+  }
+  const components = read.get(SPARKLE_NAMES, "components");
+  for (const kind of LAYER_SPARKLE_KINDS) {
+    for (const name of read.get(SPARKLE_NAMES, kind)) {
+      for (const found of sparkleLayerNames(read.get(SPARKLE_TREE, [kind, name]), components)) {
+        names.add(found);
+      }
+    }
+  }
+  for (const found of configuredLayerNames(read.entry("config", "ui"))) {
+    names.add(found);
+  }
   return names;
 };

@@ -336,3 +336,39 @@ for (const boundary of BOUNDARIES) {
     }
   });
 }
+
+const VALIDATOR_PROBE = "packages/sparkdown/src/compiler/validators/probe.ts";
+
+const assertValidatorRefused = async (code, file = VALIDATOR_PROBE) => {
+  const messages = await lint(file, code);
+  assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+  assert.match(messages[0], /reaches the project only through the ProjectReadView/);
+};
+
+test("a file under the validators directory that imports SparkProgram, SparkdownCompiler, the document registry or @lezer/common fails", async () => {
+  for (const code of [
+    'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n',
+    'import { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
+    'import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n',
+    'export type Tree = import("@lezer/common").Tree;\n',
+    'export const load = () => import("../classes/SparkdownCompiler");\n',
+    'export { SparkdownCompiler } from "../classes/SparkdownCompiler.ts";\n',
+  ]) {
+    await assertValidatorRefused(code);
+  }
+  await assertValidatorRefused('import type { SparkProgram } from "../../types/SparkProgram";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+});
+
+test("an inline disable comment cannot lift the validators boundary", async () => {
+  await assertValidatorRefused('// eslint-disable-next-line no-restricted-syntax\nimport type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n');
+});
+
+test("the OpaquePass file, the view's own contracts and the same imports outside the validators directory pass", async () => {
+  const program = 'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n';
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/OpaquePass.ts", program), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { ProjectReadView } from "./contracts";\nexport type V = ProjectReadView;\n'), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/SparkProgramLike";\nexport type P = SparkProgramLike;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", program), []);
+});

@@ -1051,6 +1051,7 @@ export class SparkdownPreviewGamePanelManager {
             }
 
             body > spark-web-player {
+              --swp-background-color: var(--vscode-editor-background);
               --swp-run-color: var(--vscode-debugIcon-startForeground, #89d185);
               --swp-stop-color: var(--vscode-debugIcon-stopForeground, var(--swp-error-color));
               --swp-toolbar-border-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.15));
