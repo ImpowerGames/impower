@@ -806,8 +806,8 @@ async function gatherFactsAsync(entry, ctx, deps) {
   if (entry.detached) {
     facts.headOnMain = (await runExec(deps, "git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot)).status === 0;
     if (!facts.headOnMain) return facts;
-    const [detached, status, servers] = await Promise.all([detachedHistoryAsync(abs, ctx, deps), statusOfAsync(abs, deps), probeServersAsync(abs, deps)]);
-    Object.assign(facts, detached, status);
+    const [history, status, servers] = await Promise.all([detachedHistoryAsync(abs, ctx, deps), statusOfAsync(abs, deps), probeServersAsync(abs, deps)]);
+    Object.assign(facts, history, status);
     facts.servers = servers;
     facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
     return facts;
