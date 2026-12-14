@@ -394,7 +394,7 @@ export class ProgramStory implements StoryEngine {
   stepLimit: number | null = null;
   declarationsRun = 0;
   protected _declarationsCarried = false;
-  protected _carriedTablePaths: ReadonlyMap<object, string> | null = null;
+  protected readonly _carriedTablePaths = new WeakSet<object>();
   protected _declarationsClean = false;
   protected _declarationRunning: number | null = null;
   protected _declarationDepth = 0;
@@ -601,13 +601,14 @@ export class ProgramStory implements StoryEngine {
       return;
     }
     if (snapshot.engine !== this || snapshot.generation !== this.root.generation) {
-      if (variables.AdoptDeclaredRootsHeld(snapshot.declared)) {
+      if (variables.AdoptDeclaredStores(snapshot.declared)) {
+        this._carriedTablePaths.add(variables.InitTableAnchors());
         this._declarationsCarried = true;
       }
       return;
     }
     variables.AdoptDeclared(snapshot.declared);
-    this._declarationsCarried = snapshot.declared.tablePaths === this._carriedTablePaths;
+    this._declarationsCarried = this._carriedTablePaths.has(snapshot.declared.tablePaths);
   }
 
   protected readonly translator = (snapshot: ProgramSnapshot) => {
@@ -1012,7 +1013,7 @@ export class ProgramStory implements StoryEngine {
     if (carried) {
       variablesState.AdoptDeclared(carried.declared);
       variablesState.RestoreGlobals(carried.globals);
-      this._carriedTablePaths = variablesState.InitTableAnchors();
+      this._carriedTablePaths.add(variablesState.InitTableAnchors());
       this._declarationsCarried = true;
       this._declarationsClean = true;
     } else {

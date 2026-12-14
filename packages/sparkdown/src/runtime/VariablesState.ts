@@ -597,17 +597,11 @@ export class VariablesState extends VariablesStateAccessor<
     >;
   }
 
-  public AdoptDeclaredRootsHeld(from: DeclaredGlobals): boolean {
+  public AdoptDeclaredStores(from: DeclaredGlobals): boolean {
     let roots: Map<string, ObjectValue> | null = null;
     let adopted: Set<string> | null = null;
     for (const [name, root] of from.roots) {
-      const held = this._globalVariables.get(name);
-      if (
-        this.constantNames.has(name) ||
-        !(held instanceof ObjectValue) ||
-        held.value !== root.value ||
-        this._initRoots.get(name)?.value === root.value
-      ) {
+      if (this.constantNames.has(name) || this._initRoots.get(name)?.value === root.value) {
         continue;
       }
       roots ??= new Map(this._initRoots);

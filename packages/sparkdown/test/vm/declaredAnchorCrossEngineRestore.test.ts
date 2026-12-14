@@ -25,7 +25,31 @@ const DEFINED = script(
   "end",
 );
 
-type Vm = ReturnType<typeof testVm>["vm"];
+const DEFINE_WRITTEN = script(
+  "define guide with",
+  "  store mood = 1",
+  '  title = "calm"',
+  "end",
+  "scene start",
+  "  & guide.mood = 5",
+  '  & guide.title = "fierce"',
+  "  Hello.",
+  "  Bye.",
+  "end",
+);
+
+const REASSIGNED = script(
+  "store hud = {coins = 2}",
+  "store backup = {}",
+  "scene start",
+  "  & backup.saved = hud",
+  "  & hud = {coins = 99}",
+  "  Hello.",
+  "  Bye.",
+  "end",
+);
+
+type Vm =ReturnType<typeof testVm>["vm"];
 
 const saveOf = (vm: Vm): string => {
   const s = vm.toSave("");
@@ -130,11 +154,34 @@ describe("save after restoring a pre-edit snapshot", () => {
     expect(anchored(saveOf(vm), "hud")).toBe(true);
   });
 
-  test("the restored story loads a save into its own declared tables and saves with the anchor", () => {
-    const { vm, before } = restoredAfterEdit(STORY, { initializersChanged: false, reset: true });
-    expect(vm.loadSave(before)).toMatchObject({ ok: true });
-    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 2 } });
+  test("a declared table a store still holds after its global was reassigned keeps its anchor", () => {
+    const { vm, before } = restoredAfterEdit(REASSIGNED, { initializersChanged: false, reset: true });
+    expect(anchored(before, "hud")).toBe(true);
     expect(anchored(saveOf(vm), "hud")).toBe(true);
+  });
+
+  test.each([
+    ["directly", false],
+    ["after a later capture, reset and restore", true],
+  ])("the restored story loading a save gives a define's unsaved field its declared value %s", (_, again) => {
+    const session = programSession(DEFINE_WRITTEN);
+    const { vm } = testVm(session.root);
+    vm.run();
+    const beforeEdit = vm.capture("keyframe");
+    const saved = saveOf(vm);
+    expect(vm.setProgramRoot(session.edit("Bye.", "Bye now."), { initializersChanged: false })).toMatchObject({
+      ok: true,
+    });
+    vm.reset();
+    expect(vm.restore(beforeEdit, "translated")).toEqual({ ok: true });
+    if (again) {
+      const later = vm.capture("keyframe");
+      vm.reset();
+      expect(vm.restore(later, "translated")).toEqual({ ok: true });
+    }
+    expect(vm.loadSave(saved)).toMatchObject({ ok: true });
+    expect(vm.global("guide")).toMatchObject({ ok: true, value: { mood: 5, title: "calm" } });
+    expect(anchored(saveOf(vm), "guide")).toBe(anchored(saved, "guide"));
   });
 
   test("a game loaded from the restored save saves with the anchor and the same value", () => {
