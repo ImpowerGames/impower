@@ -344,8 +344,12 @@ const conditionsKey = (requirements: Pick<MorphRequirements, "when" | "unless">)
 function memoOf(vocabulary: AttributeVocabulary): Map<string, VariantOutcome | boolean> {
   let memo = bindingMemo.get(vocabulary);
   if (!memo) bindingMemo.set(vocabulary, (memo = new Map()));
-  if (memo.size >= BINDING_MEMO_LIMIT) memo.clear();
   return memo;
+}
+
+function remember(memo: Map<string, VariantOutcome | boolean>, at: string, outcome: VariantOutcome | boolean): void {
+  if (memo.size >= BINDING_MEMO_LIMIT) memo.clear();
+  memo.set(at, outcome);
 }
 
 export interface MorphBindingWork {
@@ -368,7 +372,7 @@ function memoBindVariant(
   } else {
     const bound = bindVariant(vocabulary, look.name, look.selection, requirements);
     outcome = { status: bound.status, rest: bound.rest, problems: bound.problems };
-    memo.set(at, outcome);
+    remember(memo, at, outcome);
     if (work) work.evaluated += 1;
   }
   return {
@@ -392,7 +396,7 @@ function memoConditionsExclude(
   let excluded = memo.get(at) as boolean | undefined;
   if (excluded === undefined) {
     excluded = conditionsExclude(vocabulary, look.selection, requirements);
-    memo.set(at, excluded);
+    remember(memo, at, excluded);
     if (work) work.evaluated += 1;
   } else if (work) {
     work.reused += 1;

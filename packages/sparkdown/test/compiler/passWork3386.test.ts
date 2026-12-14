@@ -208,7 +208,8 @@ const untouchedRows = (work: PassWork, edit: Edit) => {
 };
 
 describe("each compile pass counts the rows it evaluated and reused (#3386)", () => {
-  test("the reading names every pass a compile runs, and the fixture gives each of them rows to work on", () => {
+  test("the reading names every pass a compile runs, and the fixture gives each of them rows to work on, also in a compiler started after another compiled the same project", () => {
+    session();
     const { compiler } = session();
     const reading = compiler.validationWorkStats;
     expect(Object.keys(reading)).toEqual(expect.arrayContaining(COUNTED_PASSES));

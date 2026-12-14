@@ -402,6 +402,7 @@ import { H_CODE_WORDS, HEADER_WORDS } from "../../program/ProgramChunk";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import { rootChanges } from "../../program/rootChanges";
 import { captureProgramAssets } from "../../program/programSceneAssets";
+import type { ScannedTexts } from "../utils/scanAssetDirectives";
 import {
   noteResolved,
   watchStatements,
@@ -2144,7 +2145,11 @@ export class SparkdownCompiler {
         state.produced = true;
         state.structDefinitions =
           program.chunks!.tables?.structDefinitions ?? {};
-        this._flowAssetAccum = captureProgramAssets(program.chunks!, assetTexts);
+        this._flowAssetAccum = captureProgramAssets(
+          program.chunks!,
+          assetTexts,
+          this._scannedTexts,
+        );
       }
       this._prevCompilationIds = this._compilationIds;
       this._prevFlowRuns = this._nextFlowRuns;
@@ -4439,6 +4444,8 @@ export class SparkdownCompiler {
       return [header, closes.get(header) ?? (next !== undefined ? next - 1 : lastLine)];
     });
   }
+
+  protected _scannedTexts: ScannedTexts = new Map();
 
   protected _uiSpans = new WeakMap<Tree, [firstLine: number, lastLine: number][]>();
 

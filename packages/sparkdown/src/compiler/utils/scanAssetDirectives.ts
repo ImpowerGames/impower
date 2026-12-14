@@ -212,14 +212,15 @@ const dynamicBaseOf = (
   return base && base !== "none" ? base : null;
 };
 
-interface ScannedText {
+export interface ScannedText {
   names: ScannedNames | undefined;
   dynamic: boolean;
   dynamicBase: string | null;
 }
 
+export type ScannedTexts = Map<string, ScannedText>;
+
 const SCANNED_TEXT_LIMIT = 16384;
-const scannedTexts = new Map<string, ScannedText>();
 
 const copyWrite = (write: SceneImageWrite): SceneImageWrite => {
   const copy: SceneImageWrite = { ...write };
@@ -233,16 +234,19 @@ export function scanAssetDirectives(
   address: ProgramAddress,
   capture: SceneAssetCapture,
   work?: { evaluated: number; reused: number },
+  scannedTexts?: ScannedTexts,
 ): SceneBeat | undefined {
-  let scanned = scannedTexts.get(text);
+  let scanned = scannedTexts?.get(text);
   if (scanned) {
     if (work) work.reused += 1;
   } else {
     scanned = scanText(text);
-    if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
-      scannedTexts.clear();
+    if (scannedTexts) {
+      if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
+        scannedTexts.clear();
+      }
+      scannedTexts.set(text, scanned);
     }
-    scannedTexts.set(text, scanned);
     if (work) work.evaluated += 1;
   }
   if (scanned.dynamic) {
