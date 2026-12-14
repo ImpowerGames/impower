@@ -13,7 +13,7 @@ import { formatList } from "../utils/formatList";
 import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
 import { typedImageTypes } from "../utils/resolveImageReference";
 import type { AnnotationItem, Outcome, ProjectReadView, StatementValidator } from "./contracts";
-import { CONFIGURED_DEFINITIONS, DECLARED_PARENT_TYPE } from "./inputTables";
+import { DECLARED_PARENT_TYPE } from "./inputTables";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
   ASSIGNED_VALUE_TYPE,
@@ -91,15 +91,8 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
   }
   if (reference.declaration === "character_alias") {
     const id = reference.symbolIds?.[0];
-    if (id === undefined) {
-      report(REFERENCE_CODES.aliasForm, DiagnosticSeverity.Error, `An alias is a quoted name in a list: \`aliases = { "STRANGER" }\``);
-      return outcomes;
-    }
-    const alias = id.slice(CHARACTER_ALIAS_ID.length);
-    if (!alias) {
-      report(REFERENCE_CODES.aliasForm, DiagnosticSeverity.Error, `An alias cannot be empty`);
-      return outcomes;
-    }
+    const alias = id?.slice(CHARACTER_ALIAS_ID.length);
+    if (!alias) return outcomes;
     const owner = reference.assigned?.name ?? "";
     const own = read.entry("character", owner) as { name?: unknown; aliases?: unknown } | undefined;
     if (alias === owner || alias === own?.name) {
@@ -134,20 +127,6 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
         `Cannot find ${types[0]} named \`${name}\``,
         missingAmong(name, types[0], types),
       );
-    }
-  }
-  if (reference.symbolIds) {
-    for (const symbolId of reference.symbolIds) {
-      if (
-        (reference.declaration === "const" || reference.declaration === "var" || reference.declaration === "param") &&
-        read.get(CONFIGURED_DEFINITIONS, "builtins")?.[symbolId]
-      ) {
-        report(
-          REFERENCE_CODES.builtinConflict,
-          DiagnosticSeverity.Error,
-          `Cannot declare ${reference.declaration} named \`${symbolId}\`:\nConflicts with builtin type \`${symbolId}\``,
-        );
-      }
     }
   }
   const declaration = declarationKeyOf(reference.assigned);

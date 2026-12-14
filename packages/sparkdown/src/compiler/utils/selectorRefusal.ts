@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { LinkedNode, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import {
   type SelectorRefusal,
   type SparkleSelectorOptions,
@@ -9,20 +9,21 @@ import { structBlockKeyNode } from "./braceBlocks";
 const KEY = "LuauStructBlockKey";
 
 export const selectorRefusalAt = (
-  stateName: SyntaxNode,
+  stateNode: SyntaxNodeLike,
   read: (from: number, to: number) => string,
   colorScheme: SparkleSelectorOptions["colorScheme"] = "attribute",
   breakpoints: SparkleSelectorOptions["breakpoints"] = {},
 ): SelectorRefusal | undefined => {
-  let key: SyntaxNode | null = stateName.parent;
+  const stateName = stateNode as LinkedNode;
+  let key: LinkedNode | null = stateName.parent;
   while (key && key.name !== KEY) {
     key = key.parent;
   }
   if (!key) {
     return undefined;
   }
-  const ancestors: SyntaxNode[] = [];
-  for (let node = key.parent; node; node = node.parent) {
+  const ancestors: LinkedNode[] = [];
+  for (let node: LinkedNode | null = key.parent; node; node = node.parent) {
     const owner = node.name === "LuauStructBlock" ? structBlockKeyNode(node) : null;
     if (owner && owner.from < key.from) {
       ancestors.push(owner);

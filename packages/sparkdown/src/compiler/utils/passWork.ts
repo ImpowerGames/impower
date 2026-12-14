@@ -77,3 +77,22 @@ export class PassWorkCounter {
     return previous;
   }
 }
+
+export class TreeIndex<T> {
+  protected _kept = new WeakMap<Tree, T>();
+
+  constructor(readonly name: string) {}
+
+  get(work: PassWorkCounter, uri: string, tree: Tree, compute: () => T): T {
+    const entry = work.pass(this.name, "top-level nodes");
+    const kept = this._kept.get(tree);
+    if (kept !== undefined) {
+      entry.reused += topLevelNodeCount(tree);
+      return kept;
+    }
+    evaluatedIn(entry, uri, topLevelNodeCount(tree));
+    const value = compute();
+    this._kept.set(tree, value);
+    return value;
+  }
+}

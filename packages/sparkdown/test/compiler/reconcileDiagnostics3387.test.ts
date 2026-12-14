@@ -107,7 +107,7 @@ describe("the reconciliation step (#3387)", () => {
       source: "sparkdown",
       origin: FAST_TIER_ORIGIN,
     };
-    return { diagnostics: [diagnostic], luauSyntax: [{ diagnostic, replacing: false, ofString: false, held: false }] };
+    return { diagnostics: [diagnostic], luauSyntax: [{ diagnostic, replacing: false, ofString: false, held: false }], relations: new Map() };
   };
 
   const document = { offsetAt: () => 0, read: () => "" } as unknown as SparkdownDocument;

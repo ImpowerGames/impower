@@ -19,7 +19,6 @@ import {
   type ContextReads,
 } from "../utils/contextReads";
 import {
-  DECLARATION_PLACEMENT_CODE,
   KEYFRAMES_MIXED_CODE,
   LOWERING_CODE,
   PLACEMENT_CODES,
@@ -37,14 +36,7 @@ import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/chann
 import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
 import { resolvePictureLook } from "../../morph/look";
 import { MORPH_PICK_NONE } from "../../morph/types";
-import {
-  DIRECTIVE_CLAUSE_WORDS,
-  directiveOwners,
-  directiveValueKind,
-  readSourceDirectives,
-  type DirectiveWord,
-  type SourceDirective,
-} from "../utils/readDirective";
+import { directiveOwners, readSourceDirectives, type SourceDirective } from "../utils/readDirective";
 import type { MorphProgramChannel } from "../../morph/types";
 import {
   collectLuauLints,
@@ -104,12 +96,7 @@ import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/Tunne
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { DebugMetadata } from "../../runtime/DebugMetadata";
 import type { SourceMetadata } from "../../runtime/Error";
-import {
-  validateScene,
-  validateBranch,
-} from "../lower/utils/validateSceneBranchScope";
 import { validateOpenBlocks } from "../lower/utils/validateBlockEnds";
-import { validateBareGluedValues } from "../lower/utils/validateBareGluedValue";
 import type { LowerContext } from "../lower/context";
 import { ContinuationGroup } from "../lower/utils/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
@@ -119,46 +106,6 @@ import type {
   ScriptLoop,
   ScriptStructure,
 } from "../utils/routeDecisions";
-
-interface MorphClause {
-  keyword: DirectiveWord;
-  value?: DirectiveWord;
-}
-
-function morphClauseOf(directive: SourceDirective): MorphClause | undefined {
-  if (directive.kind !== "image") return undefined;
-  const clause = [...directive.clauses].reverse().find((clause) => clause.word.text === "morph");
-  return clause ? { keyword: clause.word, ...(clause.value ? { value: clause.value } : {}) } : undefined;
-}
-
-function strayClauseIssues(
-  directive: SourceDirective,
-): { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] {
-  if (directive.kind === "cutscene") return [];
-  const issues: { at: { from: number; to: number }; severity: DiagnosticSeverity; message: string }[] = [];
-  let last: { text: string; takesValue: boolean } | undefined;
-  for (const clause of directive.clauses) {
-    const word = clause.word;
-    if (DIRECTIVE_CLAUSE_WORDS.includes(word.text)) {
-      last = { text: word.text, takesValue: clause.takesValue };
-      continue;
-    }
-    const kind = directiveValueKind(word.text);
-    if (last && !last.takesValue && (kind === "time" || kind === "number")) continue;
-    const message =
-      kind === "other"
-        ? `\`${word.text}\` is not part of a clause.`
-        : last?.text === "morph"
-          ? `\`${word.text}\` is not a clause: \`morph\` takes one morph name, such as \`morph talk_gritted\`.`
-          : last?.takesValue
-            ? `\`${word.text}\` is not a clause: \`${last.text}\` takes one value.`
-            : last !== undefined
-              ? `\`${word.text}\` is not a clause, and \`${last.text}\` takes no value.`
-              : `\`${word.text}\` is not a clause.`;
-    issues.push({ at: word, severity: DiagnosticSeverity.Error, message });
-  }
-  return issues;
-}
 
 function usingLineIssues(
   directive: SourceDirective,
@@ -271,11 +218,6 @@ const UI_DECLARATION_NODES = nodeNameSet([
 ]);
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
-const GAME_WIDE_EXAMPLES: Record<string, { name: string; otherwise: string }> = {
-  showing: { name: "action", otherwise: "the name is not showing" },
-  variant: { name: "shout", otherwise: "the newest line has another variant" },
-  speaker: { name: "bunny", otherwise: "someone else speaks the newest line" },
-};
 import {
   IDENTIFIER_FIELDS,
   NAME_STRING_FIELDS,
@@ -310,7 +252,7 @@ import {
   usingRefusalOf,
 } from "../utils/clauseWordKind";
 import { closeMatch } from "../utils/closeMatch";
-import { evaluatedIn, PassWorkCounter, topLevelNodeCount, type PassWorkReading } from "../utils/passWork";
+import { evaluatedIn, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
 import {
   imageHolders,
   layoutElementNames,
@@ -324,6 +266,7 @@ import { readStylePictureProp, stylePictureTargets } from "../utils/stylePicture
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
+import { morphClauseOf, type MorphClause } from "../utils/morphClause";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
 import { getContextEntry } from "../utils/getContextEntry";
 import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } from "../utils/definitionDeclarationAt";
@@ -409,19 +352,21 @@ import {
   sceneStatementsAfterBranches,
   topLevelStatements,
 } from "../utils/declarationOnly";
-import { FAST_TIER_ORIGIN, type DiagnosticOrigin } from "../types/DiagnosticOrigin";
-import { fastTierDiagnostics, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
+import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
+import { NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } from "../utils/fastTierDiagnostics";
+import { FAST_TIER_COPY, FastTierCopy, type FastTierScripts } from "./FastTierCopy";
+import { ScriptRuleHost } from "./ScriptRuleHost";
+import type { ValidationAnnotatorConfig } from "./annotators/ValidationAnnotator";
+import type { ScriptFacts } from "../validators/contracts";
 import { diagnosticMarkup } from "../utils/diagnosticMarkup";
 import { LANGUAGE_NAME } from "../utils/languageName";
 import { rangeContains } from "../utils/rangeContains";
+import { indexOfWord } from "../utils/indexOfWord";
+import { builtinTypeNames, NO_NAMES, type NameSet } from "../utils/scriptFacts";
 import {
   startSceneProblems,
   type StartSceneScript,
 } from "../utils/startScene";
-import {
-  misplacedDeclarations,
-  type AssignmentFixData,
-} from "../utils/declarationPlacement";
 import {
   DEFAULT_MAIN_SCRIPT_FILENAME,
   hasLuauExtension,
@@ -475,6 +420,7 @@ interface WrittenTarget {
   start: number;
 }
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
+
 
 
 let _cachedPrelude: {
@@ -583,27 +529,6 @@ export function declaredGlobalNames(root: ProgramRoot): Set<string> {
     }
   }
   return names;
-}
-
-function indexOfWord(text: string, word: string): number {
-  const isWordChar = (c: string | undefined): boolean =>
-    c !== undefined && /[A-Za-z0-9_]/.test(c);
-  const continuesBefore = (at: number): boolean =>
-    isWordChar(text[at - 1]) || (text[at - 1] === "@" && isWordChar(text[at - 2]));
-  const continuesAfter = (at: number): boolean =>
-    isWordChar(text[at]) || (text[at] === "@" && isWordChar(text[at + 1]));
-  let from = 0;
-  while (from <= text.length) {
-    const at = text.indexOf(word, from);
-    if (at < 0) {
-      return -1;
-    }
-    if (!continuesBefore(at) && !continuesAfter(at + word.length)) {
-      return at;
-    }
-    from = at + 1;
-  }
-  return -1;
 }
 
 function tokenOffset(text: string, token: string): number {
@@ -879,8 +804,14 @@ export class SparkdownCompiler {
   }
   protected _implicitDefCache?: Map<string, any>;
   protected _runner = new ProjectValidationRunner();
+  protected _scriptRules = new ScriptRuleHost();
+  protected _fastTierCopy = new FastTierCopy(this._scriptRules);
+  protected _preludeGlobalNames: NameSet = { has: (name) => getPreludeGlobalNames().has(name) };
+  protected _validationConfig: ValidationAnnotatorConfig = { builtinNames: NO_NAMES, builtinTypes: NO_NAMES };
   protected _declaredParentTypes = new WeakMap<object, readonly string[]>();
   protected _declaredParentType = new WeakMap<object, string>();
+  protected _topLevelStatements = new TreeIndex<Map<number, boolean>>("topLevelStatements");
+  protected _sceneResumes = new TreeIndex<ReadonlySet<number>>("sceneStatementsAfterBranches");
   protected get _passWork(): PassWorkCounter {
     return this._runner.work;
   }
@@ -1122,6 +1053,7 @@ export class SparkdownCompiler {
     if (config.startingValues !== undefined) {
       this._config.startingValues = config.startingValues;
     }
+    this.configureScriptFacts();
     if (!this._documents) {
       this._compilationConfig.definitions = this._config.definitions;
       this._compilationConfig.statementMemo = this._memoHost;
@@ -1133,7 +1065,7 @@ export class SparkdownCompiler {
           "validations",
           "declarations",
         ],
-        { compilations: this._compilationConfig },
+        { compilations: this._compilationConfig, validations: this._validationConfig },
       );
       this._documents.profilerId = this._profilerId;
     }
@@ -1161,6 +1093,34 @@ export class SparkdownCompiler {
       }
     }
     return LANGUAGE_NAME;
+  }
+
+  protected configureScriptFacts() {
+    const builtins = this._config.definitions?.builtins;
+    const builtinTypes = builtinTypeNames(builtins);
+    const builtinNames =
+      this._config.useBuiltinsPrelude !== false && !this._config.seedBuiltinsIntoStory ? this._preludeGlobalNames : NO_NAMES;
+    const changed = this._validationConfig.builtinTypes !== builtinTypes || this._validationConfig.builtinNames !== builtinNames;
+    this._validationConfig.builtinTypes = builtinTypes;
+    this._validationConfig.builtinNames = builtinNames;
+    if (changed && this._documents) {
+      for (const uri of this._documents.keys()) {
+        this._documents.revalidate(uri);
+      }
+    }
+  }
+
+  builtinGlobalNames(): string[] {
+    return this._validationConfig.builtinNames === this._preludeGlobalNames ? [...getPreludeGlobalNames()] : [];
+  }
+
+  protected scriptFacts(uri: string): ScriptFacts | undefined {
+    if (uri === BUILTINS_PRELUDE_URI) return undefined;
+    return {
+      uri,
+      builtinNames: this._validationConfig.builtinNames ?? NO_NAMES,
+      builtinTypes: this._validationConfig.builtinTypes ?? NO_NAMES,
+    };
   }
 
   addFile(params: AddCompilerFileParams) {
@@ -2120,9 +2080,8 @@ export class SparkdownCompiler {
         this._config.useBuiltinsPrelude !== false &&
         !this._config.seedBuiltinsIntoStory
       ) {
-        this.reportBuiltinGlobalCollisions(
+        this.reportBuiltinGlobalDiverts(
           parsedStory,
-          getPreludeGlobalNames(),
           program,
           uri,
         );
@@ -2240,9 +2199,19 @@ export class SparkdownCompiler {
     const check: CheckStep[] = this._config.skipValidation
       ? []
       : [
-          opaque(FAST_TIER_ORIGIN, "validateSyntax", () => {
-            fastTier = this.validateSyntax(program);
-          }),
+          {
+            name: FAST_TIER_COPY,
+            run: () => {
+              const before = this._passWork.peek(FAST_TIER_COPY);
+              const evaluated = before?.evaluated ?? 0;
+              const reused = before?.reused ?? 0;
+              profile("start", this._profilerId, FAST_TIER_COPY, program.uri);
+              fastTier = this.copyFastTier(program);
+              profile("end", this._profilerId, FAST_TIER_COPY, program.uri);
+              const after = this._passWork.peek(FAST_TIER_COPY)!;
+              return { evaluated: after.evaluated - evaluated, reused: after.reused - reused };
+            },
+          },
           ...STATEMENT_VALIDATORS,
           opaque("define-kinds", "validateDefineKinds", () => this.validateDefineKinds(program)),
           opaque("image-attributes", "validateImageAttributes", () => this.validateImageAttributes(program)),
@@ -2254,7 +2223,6 @@ export class SparkdownCompiler {
           opaque("showing-names", "validateShowingNames", () => this.validateShowingNames(program)),
           opaque("style-image-values", "validateStyleImages", () => this.validateStyleImages(program)),
           opaque("at-rule-lists", "validateAtRuleLists", () => this.validateAtRuleLists(program)),
-          opaque("cue-variants", "validateCueVariants", () => this.validateCueVariants(program)),
           opaque("clear-targets", "validateClearTargets", () => this.validateClearTargets(program)),
           opaque("stream-layouts", "validateStreamLayouts", () => this.validateStreamLayouts(program)),
           opaque("variant-layouts", "validateVariantLayouts", () => this.validateVariantLayouts(program)),
@@ -2812,11 +2780,11 @@ export class SparkdownCompiler {
     };
 
     const tree = declarationOnly ? this.documents.tree(uri) : undefined;
-    this._passWork.walked("topLevelStatements", uri, tree && document ? tree : undefined);
+    this._passWork.pass(this._topLevelStatements.name, "top-level nodes");
     const topLevel =
       tree && document
-        ? topLevelStatements(tree.topNode, (from, to) =>
-            document.read(from, to),
+        ? this._topLevelStatements.get(this._passWork, uri, tree, () =>
+            topLevelStatements(tree.topNode, (from, to) => document.read(from, to)),
           )
         : undefined;
     const refused = (rec: { block: any; from: number }): boolean => {
@@ -2827,46 +2795,11 @@ export class SparkdownCompiler {
       );
     };
     const flowTree = hasLuauExtension(uri) ? undefined : this.documents.tree(uri);
-    this._passWork.walked("sceneStatementsAfterBranches", uri, flowTree);
-    const sceneResumes = new Set(
-      flowTree ? sceneStatementsAfterBranches(flowTree.topNode) : [],
-    );
+    this._passWork.pass(this._sceneResumes.name, "top-level nodes");
+    const sceneResumes: ReadonlySet<number> = flowTree
+      ? this._sceneResumes.get(this._passWork, uri, flowTree, () => new Set(sceneStatementsAfterBranches(flowTree.topNode)))
+      : new Set();
     const resumesScene = (from: number): boolean => sceneResumes.has(from);
-    const misplacedLocals = new Set<number>();
-    const placementTree =
-      this._injectingPrelude || hasLuauExtension(uri)
-        ? undefined
-        : this.documents.tree(uri);
-    this._passWork.walked("misplacedDeclarations", uri, placementTree && document ? placementTree : undefined);
-    if (placementTree && document) {
-      for (const misplaced of misplacedDeclarations(
-        placementTree.topNode,
-        (from, to) => document.read(from, to),
-      )) {
-        if (misplaced.statement !== undefined) {
-          misplacedLocals.add(misplaced.statement);
-        }
-        const start = document.positionAt(misplaced.from);
-        const end = document.positionAt(misplaced.to);
-        onDiagnostic(
-          misplaced.message,
-          ErrorType.Error,
-          {
-            fileName,
-            filePath: uri,
-            startLineNumber: start.line + 1,
-            endLineNumber: end.line + 1,
-            startCharacterNumber: start.character + 1,
-            endCharacterNumber: end.character + 1,
-          },
-          undefined,
-          misplaced.assignment !== undefined
-            ? ({ assignment: misplaced.assignment } satisfies AssignmentFixData)
-            : undefined,
-          DECLARATION_PLACEMENT_CODE,
-        );
-      }
-    }
     const firstLineSource = (from: number): SourceMetadata => {
       const text = document?.getText() ?? "";
       const lineEnd = text.indexOf("\n", from);
@@ -3024,16 +2957,14 @@ export class SparkdownCompiler {
       const lineNumberOffset = document?.lineAt(rec.from) ?? 0;
       const declares = topLevel?.get(rec.from);
       if (refused(rec)) {
-        if (!misplacedLocals.has(rec.from)) {
-          onDiagnostic(
-            TOP_LEVEL_STATEMENT_MESSAGE,
-            ErrorType.Error,
-            firstLineSource(rec.from),
-            undefined,
-            undefined,
-            TOP_LEVEL_STATEMENT_CODE,
-          );
-        }
+        onDiagnostic(
+          TOP_LEVEL_STATEMENT_MESSAGE,
+          ErrorType.Error,
+          firstLineSource(rec.from),
+          undefined,
+          undefined,
+          TOP_LEVEL_STATEMENT_CODE,
+        );
         forwardDiagnostics(diagnostics, lineNumberOffset);
         continue;
       }
@@ -3668,22 +3599,9 @@ export class SparkdownCompiler {
       characterNumber: (pos: number) => doc.positionAt(pos).character,
       documentText: () => (documentText ??= doc.getText()),
     } as unknown as LowerContext;
-    const emit = (diags: ReturnType<typeof validateScene>) => {
-      for (const d of diags) {
-        onDiagnostic(d.message, d.severity, d.source ?? null);
-      }
-    };
-    let cur = tree.topNode.firstChild;
-    while (cur) {
-      if (cur.name === "Scene") {
-        emit(validateScene(cur, ctx));
-      } else if (cur.name === "Branch") {
-        emit(validateBranch(cur, ctx));
-      }
-      cur = cur.nextSibling;
+    for (const d of validateOpenBlocks(tree.topNode, ctx)) {
+      onDiagnostic(d.message, d.severity, d.source ?? null);
     }
-    emit(validateOpenBlocks(tree.topNode, ctx));
-    emit(validateBareGluedValues(tree.topNode, ctx));
   }
 
   protected validateStartScene(
@@ -4865,9 +4783,8 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "mergePreludeSparkle", uri);
   }
 
-  protected reportBuiltinGlobalCollisions(
+  protected reportBuiltinGlobalDiverts(
     parsedStory: Story,
-    names: ReadonlySet<string>,
     program: SparkProgram,
     uri: string,
   ): void {
@@ -4919,19 +4836,6 @@ export class SparkdownCompiler {
         program.diagnostics[diagUri].push(diagnostic);
       }
     };
-    for (const child of parsedStory.content ?? []) {
-      if (child instanceof FlowBase) {
-        const name = child.identifier?.name;
-        if (name && names.has(name)) {
-          report(
-            `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`,
-            child.debugMetadata,
-            name,
-            false,
-          );
-        }
-      }
-    }
     for (const { name, divert, warning } of parsedStory.builtinGlobalDiverts) {
       const target = divert instanceof Divert ? divert.pathIdentifiers?.[0] : null;
       const stamped = target?.debugMetadata ?? null;
@@ -5404,30 +5308,26 @@ export class SparkdownCompiler {
     }
   }
 
-  validateSyntax(program: SparkProgram): Map<string, FastTierDiagnostics> {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateSyntax", uri);
-    const work = this._passWork.pass("validateSyntax", "marks");
-    const fastTier = new Map<string, FastTierDiagnostics>();
-    for (const scriptUri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(scriptUri);
-      if (!doc) continue;
-      const validations = this.documents.annotations(scriptUri).validations;
-      evaluatedIn(work, scriptUri, validations.size);
-      const fast = fastTierDiagnostics(
-        scriptUri,
-        doc,
-        this.documents.tree(scriptUri),
-        validations,
-        { luau: scriptUri !== BUILTINS_PRELUDE_URI },
-      );
-      if (fast.diagnostics.length > 0) {
-        ((program.diagnostics ??= {})[scriptUri] ??= []).push(...fast.diagnostics);
-      }
-      if (fast.luauSyntax.length > 0) fastTier.set(scriptUri, fast);
-    }
-    profile("end", this._profilerId, "validateSyntax", uri);
-    return fastTier;
+  protected copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
+    return this._fastTierCopy.copy(program, this.fastTierScripts(program), this._passWork);
+  }
+
+  protected scriptRuleDiagnostics(uri: string): RuleDiagnostics {
+    const document = this.documents.get(uri);
+    const tree = document ? this.documents.tree(uri) : undefined;
+    const facts = this.scriptFacts(uri);
+    return document && tree && facts ? this._scriptRules.diagnostics(document, tree, facts) : NO_RULE_DIAGNOSTICS;
+  }
+
+  protected fastTierScripts(program: SparkProgram): FastTierScripts {
+    return {
+      uris: Object.keys(program.scripts),
+      document: (uri) => this.documents.get(uri),
+      tree: (uri) => this.documents.tree(uri),
+      validations: (uri) => this.documents.annotations(uri).validations,
+      facts: (uri) => this.scriptFacts(uri),
+      luau: (uri) => uri !== BUILTINS_PRELUDE_URI,
+    };
   }
 
   protected reconcile(
@@ -5675,7 +5575,6 @@ export class SparkdownCompiler {
         const morph = morphClauseOf(directive);
         const issues = [
           morph ? { ...this.morphClauseIssue(program, morph, directiveImages.map((image) => image.struct)), keyword: morph.keyword } : undefined,
-          ...strayClauseIssues(directive).map((issue) => ({ ...issue, keyword: issue.at })),
           ...usingLineIssues(directive, (name) => getContextEntry(program.context, "transition", name) !== undefined).map(
             (issue) => ({ ...issue, keyword: issue.at }),
           ),
@@ -5761,21 +5660,8 @@ export class SparkdownCompiler {
     images: readonly any[],
   ): { at?: { from: number; to: number }; severity: DiagnosticSeverity; message: string } | undefined {
     const value = clause.value;
-    if (!value) {
-      return {
-        severity: DiagnosticSeverity.Error,
-        message: `\`morph\` needs the name of a speech morph, or \`${MORPH_PICK_NONE}\` to play none: \`morph talk\`.`,
-      };
-    }
-    const name = value.text;
-    if (name === MORPH_PICK_NONE) return undefined;
-    if (name === "=") {
-      return {
-        at: value,
-        severity: DiagnosticSeverity.Error,
-        message: "Write the morph's name right after `morph`, with no `=`: `morph talk_gritted`.",
-      };
-    }
+    const name = value?.text;
+    if (!value || name === undefined || name === MORPH_PICK_NONE || name === "=") return undefined;
     const morph = name.startsWith("$") ? undefined : getContextEntry(program.context, "morph", name);
     if (!morph) {
       return {
@@ -6135,21 +6021,7 @@ export class SparkdownCompiler {
           if (!GAME_WIDE_STATES.has(state)) {
             return undefined;
           }
-          const refusal = selectorRefusalAt(node.node, (from, to) => doc.read(from, to));
-          if (refusal) {
-            const example = GAME_WIDE_EXAMPLES[state]!;
-            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-              range: doc.range(refusal.from, refusal.to),
-              code: "showing-position",
-              severity: DiagnosticSeverity.Warning,
-              message: {
-                kind: "markdown",
-                value: `\`@${state}\` cannot be written ${refusal.where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`@${state}(${example.name}) @hovered\`; the style's own properties are its look while ${example.otherwise}`,
-              },
-              source: LANGUAGE_NAME,
-            });
-            return false;
-          }
+          if (selectorRefusalAt(node.node, (from, to) => doc.read(from, to))) return false;
           if (state !== SHOWING_STATE) {
             return false;
           }
@@ -6232,46 +6104,6 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateStyleImages", uri);
   }
 
-  validateCueVariants(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateCueVariants", uri);
-    this._passWork.pass("validateCueVariants", "top-level nodes");
-    for (const scriptUri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(scriptUri);
-      const tree = doc ? this.documents.tree(scriptUri) : undefined;
-      if (!doc || !tree) continue;
-      this._passWork.walked("validateCueVariants", scriptUri, tree);
-      tree.iterate({
-        enter: (node) => {
-          if (node.name !== "DialogueCharacterPosition") {
-            return undefined;
-          }
-          const bracket = doc.read(node.from, node.to);
-          const open = bracket.indexOf("[");
-          const close = bracket.lastIndexOf("]");
-          const inside = bracket.slice(open + 1, close);
-          if (!cueVariant(inside)) {
-            const word = inside.trim();
-            const from = word ? node.from + open + 1 + inside.indexOf(word) : node.from + open;
-            const to = word ? from + word.length : node.from + close + 1;
-            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-              range: doc.range(from, to),
-              code: "cue-variant",
-              severity: DiagnosticSeverity.Warning,
-              message: {
-                kind: "markdown",
-                value: "A variant uses letters, digits and `_`.",
-              },
-              source: LANGUAGE_NAME,
-            });
-          }
-          return false;
-        },
-      });
-    }
-    profile("end", this._profilerId, "validateCueVariants", uri);
-  }
-
   validateClearTargets(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "validateClearTargets", uri);
@@ -6285,17 +6117,15 @@ export class SparkdownCompiler {
         const { control, target } = directive;
         if (directive.kind !== "layout" || control?.text !== LayoutVerb.clear) continue;
         const name = target?.text;
-        if (name === "textstream" || (name && !layoutDirectiveTargetNames(program, LayoutVerb.clear).has(name))) continue;
-        if (name && layoutStreams(program.sparkle, name).length > 0) continue;
-        const at = target ?? control;
+        if (!name || name === "textstream" || !layoutDirectiveTargetNames(program, LayoutVerb.clear).has(name)) continue;
+        if (layoutStreams(program.sparkle, name).length > 0) continue;
+        const at = target;
         ((program.diagnostics ??= {})[scriptUri] ??= []).push({
           range: doc.range(at.from, at.to),
           severity: DiagnosticSeverity.Warning,
           message: {
             kind: "markdown",
-            value: name
-              ? `\`${name}\` has no stream to clear.`
-              : "Incomplete `clear`: name the layout to clear\n> e.g. `[[clear textstream]]`",
+            value: `\`${name}\` has no stream to clear.`,
           },
           source: LANGUAGE_NAME,
         });
@@ -6685,7 +6515,6 @@ export class SparkdownCompiler {
       if (setting) {
         const fileMode = modeFromName(setting.value);
         if (fileMode !== undefined) mode = fileMode;
-        else report(scriptUri, doc.range(setting.from, setting.to), "UnknownTypecheckMode", unknownModeMessage(setting.value));
       }
       const unresolved: { name: string; range: Range }[] = [];
       for (const d of program.diagnostics?.[scriptUri] ?? []) {

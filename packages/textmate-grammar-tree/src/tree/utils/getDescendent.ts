@@ -1,23 +1,54 @@
 import { type GrammarSyntaxNode } from "../types/GrammarSyntaxNode";
+import { type SyntaxNodeLike } from "../types/SyntaxNodeLike";
 
-export const getDescendent = <N extends string, T extends N = N>(
+const following = (node: SyntaxNodeLike): SyntaxNodeLike | null => {
+  if (node.firstChild) {
+    return node.firstChild;
+  }
+  for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
+    if (at.nextSibling) {
+      return at.nextSibling;
+    }
+  }
+  return null;
+};
+
+export function getDescendent<N extends string, T extends N = N>(
   descendentTypeName: T | T[],
   parent: GrammarSyntaxNode<N>,
-): GrammarSyntaxNode<N, T> | undefined => {
-  if (parent) {
-    const cur = parent?.node.cursor();
+): GrammarSyntaxNode<N, T> | undefined;
+export function getDescendent<V extends SyntaxNodeLike & { readonly cursor?: never }>(
+  descendentTypeName: string | string[],
+  parent: V,
+): V | undefined;
+export function getDescendent(
+  descendentTypeName: string | string[],
+  parent: SyntaxNodeLike,
+): SyntaxNodeLike | undefined {
+  const matches = (name: string) =>
+    typeof descendentTypeName === "string"
+      ? name === descendentTypeName
+      : descendentTypeName.includes(name);
+  if (!parent) {
+    return undefined;
+  }
+  const syntax = parent as Partial<GrammarSyntaxNode<string>>;
+  if (typeof syntax.cursor === "function") {
+    const cur = syntax.cursor();
     while (cur.from <= parent.to) {
-      if (
-        typeof descendentTypeName === "string"
-          ? cur.name === descendentTypeName
-          : descendentTypeName.includes(cur.name as T)
-      ) {
-        return cur.node as GrammarSyntaxNode<N, T>;
+      if (matches(cur.name)) {
+        return cur.node;
       }
-      if (!cur?.next()) {
+      if (!cur.next()) {
         break;
       }
     }
+    return undefined;
+  }
+  for (let cur: SyntaxNodeLike | null = parent; cur && cur.from <= parent.to; cur = following(cur)) {
+    if (matches(cur.name)) {
+      return cur;
+    }
   }
   return undefined;
-};
+}

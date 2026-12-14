@@ -194,7 +194,7 @@ export class SparkdownCombinedAnnotator {
         this._defineTypeNames,
       ),
       references: new ReferenceAnnotator(),
-      validations: new ValidationAnnotator(),
+      validations: new ValidationAnnotator(config?.validations),
       implicits: new ImplicitAnnotator(),
       formatting: new FormattingAnnotator(),
       links: new LinkAnnotator(),
@@ -549,6 +549,10 @@ export class SparkdownCombinedAnnotator {
     }
     const next = nextSignificantToken(tree.topNode, comment.to, read, document);
     return next == null || next.from > line.to;
+  }
+
+  revalidate(tree: Tree) {
+    this.reannotate(tree, 0, tree.length, new Set<keyof SparkdownAnnotators>(["validations"]));
   }
 
   relowerCompilations(tree: Tree, ranges: readonly { from: number; to: number }[]) {

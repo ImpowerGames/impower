@@ -41,6 +41,11 @@ import {
   VARIABLE_DEFINITION_CONTENT_NAMES,
 } from "../../utils/variableDefinitionNames";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
+import { TreeNodeView } from "../TreeNodeView";
+import { DiagnosticSeverity, type DiagnosticTag, type MarkupContent } from "../../types/SparkDiagnostic";
+import type { LocalSyntaxRule, Outcome, ScriptFacts } from "../../validators/contracts";
+import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
+import { NO_NAMES, type NameSet } from "../../utils/scriptFacts";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import {
   blockIsClosed,
@@ -526,14 +531,74 @@ function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
   return top;
 }
 
+export interface RuleDiagnostic {
+  severity: DiagnosticSeverity;
+  message: string | MarkupContent;
+  data?: unknown;
+  tags?: DiagnosticTag[];
+  supersedes?: readonly string[];
+  suppressedBy?: readonly string[];
+}
+
 export interface Diagnostic {
   code?: string;
   message?: string;
   severity?: "info" | "warning" | "error";
+  rule?: RuleDiagnostic;
 }
 
+export interface ValidationAnnotatorConfig {
+  rules?: readonly LocalSyntaxRule[];
+  builtinNames?: NameSet;
+  builtinTypes?: NameSet;
+}
+
+const ruleIndexes = new WeakMap<readonly LocalSyntaxRule[], ReadonlyMap<string, readonly LocalSyntaxRule[]>>();
+
+const ruleIndexOf = (rules: readonly LocalSyntaxRule[]): ReadonlyMap<string, readonly LocalSyntaxRule[]> => {
+  let index = ruleIndexes.get(rules);
+  if (!index) {
+    const built = new Map<string, LocalSyntaxRule[]>();
+    for (const rule of rules) {
+      for (const name of rule.nodes) {
+        let list = built.get(name);
+        if (!list) {
+          list = [];
+          built.set(name, list);
+        }
+        list.push(rule);
+      }
+    }
+    index = built;
+    ruleIndexes.set(rules, index);
+  }
+  return index;
+};
+
+const MARK_SEVERITY: Readonly<Record<number, Diagnostic["severity"]>> = {
+  [DiagnosticSeverity.Error]: "error",
+  [DiagnosticSeverity.Warning]: "warning",
+  [DiagnosticSeverity.Information]: "info",
+  [DiagnosticSeverity.Hint]: "info",
+};
+
+export const ruleMark = (outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic => ({
+  code: outcome.code,
+  message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
+  severity: MARK_SEVERITY[outcome.severity] ?? "warning",
+  rule: {
+    severity: outcome.severity,
+    message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
+    ...(outcome.data !== undefined ? { data: outcome.data } : {}),
+    ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
+    ...(outcome.supersedes ? { supersedes: outcome.supersedes } : {}),
+    ...(outcome.suppressedBy ? { suppressedBy: outcome.suppressedBy } : {}),
+  },
+});
+
 export class ValidationAnnotator extends SparkdownAnnotator<
-  SparkdownAnnotation<Diagnostic>
+  SparkdownAnnotation<Diagnostic>,
+  ValidationAnnotatorConfig
 > {
   private diagnosticDocument?: { text: Text; source: string };
   private unreadReadings = new Map<string, ReadonlySet<string>>();
@@ -541,11 +606,48 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   private cutIslandRanges?: { tree: Tree; islands: readonly { from: number; to: number }[] };
 
+  private facts?: ScriptFacts;
+
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
     this.unreadReadings.clear();
     this.loweredReadings.clear();
     super.update(tree, text, uri);
+  }
+
+  override begin(iterateFrom: number, iterateTo: number): void {
+    super.begin(iterateFrom, iterateTo);
+    const uri = this.uri ?? "";
+    const builtinNames = this.config?.builtinNames ?? NO_NAMES;
+    const builtinTypes = this.config?.builtinTypes ?? NO_NAMES;
+    if (this.facts?.uri !== uri || this.facts.builtinNames !== builtinNames || this.facts.builtinTypes !== builtinTypes) {
+      this.facts = { uri, builtinNames, builtinTypes };
+    }
+  }
+
+  protected applyRules(annotations: Range<SparkdownAnnotation<Diagnostic>>[], nodeRef: SparkdownSyntaxNodeRef): void {
+    const rules = ruleIndexOf(this.config?.rules ?? LOCAL_SYNTAX_RULES).get(nodeRef.name);
+    if (!rules) return;
+    const node = nodeRef.node;
+    let statement: SyntaxNode = node;
+    let depth = 0;
+    while (statement.parent?.parent) {
+      statement = statement.parent;
+      depth += 1;
+    }
+    if (!statement.parent) return;
+    const view = TreeNodeView.within(node, statement, depth, (from, to) => this.read(from, to));
+    const facts = this.facts!;
+    for (const rule of rules) {
+      for (const outcome of rule.check(view, facts)) {
+        if (outcome.kind !== "diagnostic") {
+          throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
+        }
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>(ruleMark(outcome)).range(statement.from + outcome.from, statement.from + outcome.to),
+        );
+      }
+    }
   }
 
   private elementBeforeOnLine(name: SyntaxNode): SyntaxNode | null {
@@ -1286,6 +1388,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Diagnostic>>[] {
+    this.applyRules(annotations, nodeRef);
     if (nodeRef.name === "SparkdownBlockComment") {
       if (!childNamed(nodeRef.node, "SparkdownBlockComment_end")) {
         const begin = childNamed(nodeRef.node, "SparkdownBlockComment_begin");

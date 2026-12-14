@@ -169,11 +169,11 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
 class PreSliceCompiler extends SparkdownCompiler {
   typesSyntax: string[] = [];
 
-  override validateSyntax(program: SparkProgram): Map<string, FastTierDiagnostics> {
+  protected override copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (!doc) continue;
-      const marks = validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations);
+      const marks = [...validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations), ...this.scriptRuleDiagnostics(scriptUri).diagnostics];
       if (marks.length > 0) ((program.diagnostics ??= {})[scriptUri] ??= []).push(...marks);
     }
     return new Map();
