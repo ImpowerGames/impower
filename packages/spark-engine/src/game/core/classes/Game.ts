@@ -38,6 +38,7 @@ import type {
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
+  CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
   planRoute,
@@ -100,6 +101,7 @@ import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
 import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
+import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
 import {
   pickImageRecords,
@@ -403,7 +405,7 @@ export class Game<T extends M = {}> {
 
   protected _executionStepsRemaining = 2_000_000;
 
-  protected _callDepthLimit = 5_000;
+  protected _callDepthLimit = CALL_DEPTH_LIMIT;
 
   protected _executionBudgetExhausted = false;
 
@@ -739,6 +741,8 @@ export class Game<T extends M = {}> {
   protected _scriptLineText?: (uri: string, line: number) => string | undefined;
 
   protected _plannedRouteStart?: string;
+
+  protected _plannedRouteDisplayMode?: StartingDisplayMode;
 
   protected _startPlans = new Map<string, { plan: StartSetting; json: string }>();
 
@@ -1149,18 +1153,22 @@ export class Game<T extends M = {}> {
         !same(x.successors, y.successors) ||
         !same(x.calls, y.calls) ||
         Boolean(x.dynamic) !== Boolean(y.dynamic) ||
-        !same(x.dynamicBases, y.dynamicBases) ||
-        x.beats.length !== y.beats.length
+        !same(x.dynamicBases, y.dynamicBases)
       ) {
+        return true;
+      }
+      const xs = loadingBeats(x);
+      const ys = loadingBeats(y);
+      if (xs.length !== ys.length) {
         return true;
       }
       const skip =
         flow === cursorFlow && cursor != null
-          ? beatIndexIn(y.beats, this.locator, cursor)
+          ? beatIndexIn(ys, this.locator, cursor)
           : -1;
-      for (let i = 0; i < y.beats.length; i += 1) {
-        const p = x.beats[i]!;
-        const q = y.beats[i]!;
+      for (let i = 0; i < ys.length; i += 1) {
+        const p = xs[i]!;
+        const q = ys[i]!;
         if (i === skip || p === q) {
           continue;
         }
@@ -1941,6 +1949,7 @@ export class Game<T extends M = {}> {
       | "resumeFrom"
       | "levelZeroStore"
       | "pins"
+      | "callDepthLimit"
     > & RouteStarts,
   ) {
     const { startPlans, ...rest } = budget ?? {};
@@ -1975,7 +1984,10 @@ export class Game<T extends M = {}> {
     to: ProgramAddress,
     budget?: Parameters<typeof Game.planRoute>[4],
   ): RoutePlan | null {
-    return Game.planRoute(this._vm, this.root, from, to, budget);
+    return Game.planRoute(this._vm, this.root, from, to, {
+      callDepthLimit: this._callDepthLimit,
+      ...budget,
+    });
   }
 
   protected countedSince(counted: StoryVm["counts"]): boolean {
@@ -2068,6 +2080,7 @@ export class Game<T extends M = {}> {
     this._plannedRouteChangeId = this._program.changes?.id;
     this._plannedRouteRoot = this.root;
     this._plannedRouteStart = this.keptStartPlan(route.from).json;
+    this._plannedRouteDisplayMode = this._startingDisplayMode;
     this.simulateFlow = route.from;
     this._startAddress = route.to;
     this._routeDecisionsFrom = fromDecision;
@@ -2250,7 +2263,8 @@ export class Game<T extends M = {}> {
   protected plannedRouteStartsAs(from: string): boolean {
     return (
       this._plannedRoute?.from === from &&
-      this.keptStartPlan(from).json === this._plannedRouteStart
+      this.keptStartPlan(from).json === this._plannedRouteStart &&
+      this._startingDisplayMode === this._plannedRouteDisplayMode
     );
   }
 
@@ -2264,6 +2278,18 @@ export class Game<T extends M = {}> {
     }
     if (!this._program.changes) {
       return { replayOnly: false };
+    }
+    if (
+      this._plannedRouteRoot === this.root &&
+      this._plannedRouteChangeId === this._program.changes.id
+    ) {
+      const validSteps = route.steps.length;
+      const replayCheckpointIndex = this.findReplayCheckpoint(validSteps);
+      return {
+        validSteps,
+        ...(replayCheckpointIndex != null ? { replayCheckpointIndex } : {}),
+        replayOnly: false,
+      };
     }
     const validSteps = validAddressPrefixLength(
       route.steps,
@@ -3869,6 +3895,9 @@ export class Game<T extends M = {}> {
             shown.choices.map((choice) => choice.styledText),
             shown.styledText,
             location,
+            this._simulation === "simulating" &&
+              this._startAddress != null &&
+              this._runtimeState.pathsExecutedThisFrame.has(this._startAddress),
           );
           if (screenLine) {
             this.placeSimulatedScreenLine(screenLine);

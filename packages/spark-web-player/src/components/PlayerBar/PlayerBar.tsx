@@ -1,4 +1,5 @@
 import { Fragment, type Ref } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import {
   playerBarLocation,
   replayBeatState,
@@ -239,6 +240,52 @@ function ReplayBeatButton({
   );
 }
 
+function AudioMenu({
+  previewAudio,
+  onPreviewAudio,
+}: {
+  previewAudio: { beat: boolean; inspector: boolean };
+  onPreviewAudio?: (source: "beat" | "inspector", enabled: boolean) => void;
+}) {
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOnOutsidePress = (e: PointerEvent) => {
+      const menu = menuRef.current;
+      if (menu?.open && !menu.contains(e.target as Node)) {
+        menu.open = false;
+      }
+    };
+    const closeOnEscape = (e: KeyboardEvent) => {
+      const menu = menuRef.current;
+      if (e.key === "Escape" && menu?.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePress, true);
+    document.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress, true);
+      document.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, []);
+  return (
+    <details
+      ref={menuRef}
+      class="preview-audio-menu"
+      onPointerDown={stopPointer}
+    >
+      <summary>Audio</summary>
+      <div class="preview-audio-options">
+        <label><input type="checkbox" checked={previewAudio.beat} onChange={(e) => onPreviewAudio?.("beat", e.currentTarget.checked)} />Play beat audio</label>
+        <label><input type="checkbox" checked={previewAudio.inspector} onChange={(e) => onPreviewAudio?.("inspector", e.currentTarget.checked)} />Play inspector audio</label>
+      </div>
+    </details>
+  );
+}
+
 export default function PlayerBar({
   state,
   controls,
@@ -308,13 +355,7 @@ export default function PlayerBar({
         />
       ) : null}
       {previewAudio && !state.playing ? (
-        <details class="preview-audio-menu" onPointerDown={stopPointer}>
-          <summary>Audio</summary>
-          <div class="preview-audio-options">
-            <label><input type="checkbox" checked={previewAudio.beat} onChange={(e) => onPreviewAudio?.("beat", e.currentTarget.checked)} />Play beat audio</label>
-            <label><input type="checkbox" checked={previewAudio.inspector} onChange={(e) => onPreviewAudio?.("inspector", e.currentTarget.checked)} />Play inspector audio</label>
-          </div>
-        </details>
+        <AudioMenu previewAudio={previewAudio} onPreviewAudio={onPreviewAudio} />
       ) : null}
       {controls.skip || debugging ? (
         <div id="transport-items">

@@ -10,6 +10,7 @@ import {
   type ImageCompositeOptions,
 } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
 import { resolveSelector } from "@impower/sparkdown/src/compiler/utils/resolveSelector";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { resolveImageRoot } from "@impower/sparkdown/src/compiler/utils/filterImage";
 import { getTypedImageEntry } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
@@ -566,11 +567,12 @@ export const getHover = async (
       const reference = value.type;
       if (reference.selectors) {
         let resolvedValue: any = undefined;
+        const view = finishedProgramView(program, { definitions: config?.definitions });
         for (const selector of reference.selectors) {
           const [resolved] = resolveSelector<any>(
-            program,
+            view,
             selector,
-            getExpectedSelectorTypes(program, reference.assigned, config),
+            getExpectedSelectorTypes(view, reference.assigned),
           );
           if (resolved) {
             resolvedValue = resolved;

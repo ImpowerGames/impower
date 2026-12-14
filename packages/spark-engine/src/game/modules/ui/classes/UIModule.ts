@@ -183,6 +183,7 @@ import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer
 import { getImageOwner } from "@impower/sparkdown/src/compiler/utils/getImageOwner";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/utils/collectLayerNames";
+import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
 import {
@@ -228,7 +229,10 @@ import {
   type LayoutMotionMessageMap,
 } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap, type StyleImageParams } from "./messages/StyleImageMessage";
-import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
+import {
+  collectStylePictures,
+  type StyleImageConditions,
+} from "@impower/sparkdown/src/compiler/utils/styleImageConditions";
 import {
   matchesStyleSubject,
   parseStyleSubject,
@@ -2272,6 +2276,49 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return found;
   }
 
+  protected _stylePictureSubjects?: { styles: unknown; subjects: { subject: StyleSubject; pictures: string[] }[] };
+
+  protected stylePictureSubjects(): { subject: StyleSubject; pictures: string[] }[] {
+    const styles = this.context?.style as Record<string, unknown> | undefined;
+    const cached = this._stylePictureSubjects;
+    if (cached && cached.styles === styles) {
+      return cached.subjects;
+    }
+    const subjects = Object.entries(collectStylePictures(styles)).map(([key, pictures]) => ({
+      subject: parseStyleSubject(key),
+      pictures,
+    }));
+    this._stylePictureSubjects = { styles, subjects };
+    return subjects;
+  }
+
+  stylePictures(): { target: string; picture: string }[] {
+    const subjects = this.stylePictureSubjects();
+    if (subjects.length === 0) {
+      return [];
+    }
+    const found: { target: string; picture: string }[] = [];
+    const seen = new Set<string>();
+    for (const element of this.styleImageElements()) {
+      const target = this.styleImageTarget(element);
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      const showing = shows ? this.image.shownIn(shows)?.assets.join(" ") : undefined;
+      for (const { subject, pictures } of subjects) {
+        if (!matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE)) {
+          continue;
+        }
+        for (const picture of pictures) {
+          const key = `${target}\n${picture}`;
+          if (picture !== showing && !seen.has(key)) {
+            seen.add(key);
+            found.push({ target, picture });
+          }
+        }
+      }
+    }
+    return found;
+  }
+
   protected styleImageTarget(element: Element): string {
     return element.name.split(" ")[0] || element.name;
   }
@@ -3296,6 +3343,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const line = this.lineOf(c);
     const holder = line ?? this.adoptedLine(c);
     const waits = holder != null && holder.motions.length > 0;
+    const swaps = line != null && waits && this.swapsAfterLeave(line);
     void super.emit(
       BeatMessage.type.notification({
         messages: waits
@@ -3311,6 +3359,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(c.sweep ? { sweep: true } : {}),
         ...(c.swap ? { swap: true } : {}),
         ...(c.after ? { after: c.after } : {}),
+        ...(swaps ? { waitsForSwap: true } : {}),
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
@@ -4085,9 +4134,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     };
     const removes = line.motions.some((m) => m.removes);
-    const swaps =
-      line.motions.some((m) => m.drops) &&
-      line.motions.every((m) => m.phase !== "leave" || m.late || m.ahead);
+    const swaps = this.swapsAfterLeave(line);
     if (swaps) {
       line.swapping = true;
       this.composeRemovals(line, true);
@@ -4135,6 +4182,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         BeatMessage.type.notification({ messages: line.held, time }),
       );
     }
+  }
+
+  protected swapsAfterLeave(line: LineWait): boolean {
+    return (
+      line.motions.some((m) => m.drops) &&
+      line.motions.every((m) => m.phase !== "leave" || m.late || m.ahead)
+    );
   }
 
   protected composeRemovals(line: LineWait, swap: boolean): void {
@@ -7581,6 +7635,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._clearOnContinue = new Set();
     this._clearPaths = new Map();
     this._unmarkedKeys = new Set();
+    this._markedPathsOf = new Map();
+    this._fullyMarkedOf = new Map();
+    this._allMarkedPaths = undefined;
     this._slotPaths = new Set();
     this._roots = new Map();
     const sparkle = this._game.program?.sparkle;
@@ -9065,20 +9122,44 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
   }
 
+  protected _searchesRevision = -1;
+
+  protected _searches = new Map<Element, Map<string, readonly Element[]>>();
+
   protected searchForAll(
     parent: Element,
     target: string,
     found: Element[] = [],
   ): Element[] {
-    if (parent) {
-      const matchingChildren = parent.findChildren(target);
-      found.push(...matchingChildren);
-      for (let i = 0; i < parent.children.length; i += 1) {
-        const child = parent.children[i];
-        if (child) {
-          this.searchForAll(child, target, found);
-        }
-      }
+    if (!parent) {
+      return found;
+    }
+    if (this._searchesRevision !== Element.revision) {
+      this._searchesRevision = Element.revision;
+      this._searches.clear();
+    }
+    let byTarget = this._searches.get(parent);
+    if (!byTarget) {
+      byTarget = new Map();
+      this._searches.set(parent, byTarget);
+    }
+    let matches = byTarget.get(target);
+    if (!matches) {
+      matches = this.walkForAll(parent, target, []);
+      byTarget.set(target, matches);
+    }
+    found.push(...matches);
+    return found;
+  }
+
+  protected walkForAll(
+    parent: Element,
+    target: string,
+    found: Element[],
+  ): Element[] {
+    found.push(...parent.findChildren(target));
+    for (const child of parent.children) {
+      this.walkForAll(child, target, found);
     }
     return found;
   }
@@ -9191,23 +9272,39 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
-  protected isSlotElement(el: Element): boolean {
+  isSlotElement(el: Element): boolean {
     const path = this.elementPath(el);
     return path === undefined || this._slotPaths.has(path);
   }
 
-  protected markedPaths(target: string): string[] {
-    const words = target.split(" ");
-    return [...this._clearPaths].flatMap(([key, paths]) =>
-      key === target || words.every((w) => key.split(" ").includes(w)) ? paths : [],
-    );
+  protected _markedPathsOf = new Map<string, readonly string[]>();
+
+  protected _fullyMarkedOf = new Map<string, boolean>();
+
+  protected _allMarkedPaths: ReadonlySet<string> | undefined;
+
+  protected markedPaths(target: string): readonly string[] {
+    let paths = this._markedPathsOf.get(target);
+    if (!paths) {
+      const words = target.split(" ");
+      paths = [...this._clearPaths].flatMap(([key, keyPaths]) =>
+        key === target || words.every((w) => key.split(" ").includes(w)) ? keyPaths : [],
+      );
+      this._markedPathsOf.set(target, paths);
+    }
+    return paths;
   }
 
   protected fullyMarked(target: string): boolean {
-    const words = target.split(" ");
-    return ![...this._unmarkedKeys].some(
-      (key) => key === target || words.every((w) => key.split(" ").includes(w)),
-    );
+    let fully = this._fullyMarkedOf.get(target);
+    if (fully === undefined) {
+      const words = target.split(" ");
+      fully = ![...this._unmarkedKeys].some(
+        (key) => key === target || words.every((w) => key.split(" ").includes(w)),
+      );
+      this._fullyMarkedOf.set(target, fully);
+    }
+    return fully;
   }
 
   protected clearReach(target: string, reach: TextReasonRule["reach"]): Element[] {
@@ -9221,7 +9318,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           !this.limited(el) || this._clearMarked.has(el) || this.admits(el, this._state.line),
       );
     }
-    const marked = new Set([...this._clearPaths.values()].flat());
+    const marked = (this._allMarkedPaths ??= new Set([...this._clearPaths.values()].flat()));
     return elements.filter(
       (el) =>
         marked.has(this.elementPath(el) ?? "") === (reach === "marked") &&
@@ -9463,7 +9560,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         await Promise.all(
           targets.map(async (target) => {
-            const elements = $.clearReach(target, rule.reach);
+            const elements = rendering ? $.clearReach(target, rule.reach) : [];
             if (
               rule.deletesSavedText &&
               (rule.reach === "name" || rule.reach === "line" || $.fullyMarked(target))
@@ -9991,7 +10088,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       async clearMarked(targets: readonly string[]) {
         await Promise.all(
           targets.map(async (target) => {
-            const elements = $.clearReach(target, "marked");
+            const rendering = !$.context?.system?.simulating;
+            const elements = rendering ? $.clearReach(target, "marked") : [];
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
               $.forgetStyleImageShows(target);
@@ -10004,7 +10102,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 $.emptyStyleImageShows(target, paths);
               }
             }
-            if (!$.context?.system?.simulating) {
+            if (rendering) {
               await this.applyChanges(target, null, true, undefined, undefined, false, elements);
             }
           }),
@@ -12743,7 +12841,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         let layers = this._layers.get(sparkle);
         if (!layers) {
-          layers = collectLayerNames({ context: $.context, sparkle });
+          layers = collectLayerNames(finishedProgramView({ context: $.context, sparkle }));
           this._layers.set(sparkle, layers);
         }
         return !layers.has(target);

@@ -204,11 +204,11 @@ try {
     return result;
   });
 
-  connection.onDocumentColor((params) => {
+  connection.onDocumentColor(async (params) => {
     const uri = params.textDocument.uri;
+    const program = await workspace.currentProgram(uri);
     const document = workspace.document(uri);
     const annotations = workspace.annotations(uri);
-    const program = workspace.program(uri);
     const result = profiled("lsp: onDocumentColor", uri, () =>
       getDocumentColors(document, annotations, program),
     );

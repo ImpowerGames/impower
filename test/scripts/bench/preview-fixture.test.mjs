@@ -95,6 +95,14 @@ await check("the loop fixture runs its loop before a skipped branch that holds t
   assert.equal(loop.target.passes, 1234);
 });
 
+await check("a fixture selection that would leave the line it selects is refused, and takes no word", () => {
+  const select = (args) => bench.benchTarget(parseBenchArgs(["--fixture", "--mode", "select", ...args]), target);
+  assert.deepEqual(select(["--from", "2"]), { line: target.line, word: undefined });
+  assert.deepEqual(select(["--from", String(target.line), "--line", "5"]), { line: 5, word: undefined });
+  assert.throws(() => select(["--from", String(target.line)]), new RegExp(`differs from the fixture's target line ${target.line}`));
+  assert.deepEqual(bench.benchTarget(parseBenchArgs(["--fixture"]), target), { line: target.line, word: target.word });
+});
+
 await check("the benchmark's arguments and default replacements", () => {
   assert.deepEqual(parseBenchArgs(["--fixture"]), { mode: "both", samples: 12, warmup: 4, fixture: true });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "edit", "--options", "a,b"]), {
@@ -108,7 +116,14 @@ await check("the benchmark's arguments and default replacements", () => {
   });
   assert.throws(() => parseBenchArgs(["--project", "p"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--project", "--fixture"]), /--project needs a value/);
-  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage, cold or packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage, cold, packed or select/);
+  assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3535", "--mode", "select", "--from", "3524"]), { mode: "select", samples: 12, warmup: 4, project: "p", line: 3535, from: 3524 });
+  assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "select", "--from", "2"]), { mode: "select", samples: 12, warmup: 4, fixture: true, from: 2 });
+  assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "select", "--from", "3"]), /--project --mode select needs --line/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "select"]), /--mode select and --from go together/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--from", "3"]), /--mode select and --from go together/);
+  assert.throws(() => parseBenchArgs(["--project", "p", "--line", "3", "--mode", "select", "--from", "3"]), /differs from --line/);
+  assert.throws(() => parseBenchArgs(["--project", "p", "--line", "3", "--word", "w", "--mode", "select", "--from", "2"]), /edits nothing/);
   assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "packed"]), { mode: "packed", samples: 12, warmup: 4, project: "p", line: 3515, word: "concerned" });
   assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "packed"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--fixture", "--structural", "--mode", "packed"]), /--structural measures the edit mode alone/);
@@ -125,6 +140,10 @@ await check("the benchmark's arguments and default replacements", () => {
   assert.throws(() => parseBenchArgs(["--fixture", "--heap-probe"]), /--heap-probe needs a value/);
   assert.throws(() => parseBenchArgs(["--fixture", "--heap-probe", "h", "--cpu-prof", "p"]), /--heap-probe and --cpu-prof are exclusive/);
   assert.throws(() => parseBenchArgs(["--fixture", "--chunks"]), /unknown argument --chunks/);
+  assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "edit", "--high-priority"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, highPriority: true });
+  assert.equal(parseBenchArgs(["--project", "p", "--mode", "cold", "--high-priority"]).highPriority, true);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "packed", "--high-priority"]), /--high-priority does not apply to --mode packed/);
+  assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "coverage", "--high-priority"]), /--high-priority does not apply to --mode coverage/);
   assert.deepEqual(tokenAround("      [[raffles_concerned:gloves]]", "concerned"), { token: "raffles_concerned", prefix: "raffles_" });
   assert.equal(tokenAround("[[bunny]]", "concerned"), null);
   assert.deepEqual(imageOptions(["a/raffles_shy.svg", "b/raffles_concerned.svg", "raffles_unsure.png", "raffles_notes.txt", "bunny_shy.svg"], "raffles_", "raffles_concerned"), ["raffles_shy", "raffles_unsure"]);
@@ -392,7 +411,7 @@ if (!esbuildInstalled) {
     const profiles = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-bench-test-"));
     try {
       const json = path.join(profiles, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0", "--high-priority", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       const reportOf = (mode) => JSON.parse(fs.readFileSync(`${json}.${mode}.json`, "utf8"));
       assert.deepEqual(reportOf("preview").options, ["hero_angry"]);
@@ -407,8 +426,22 @@ if (!esbuildInstalled) {
       };
       for (const mode of ["preview", "edit"]) {
         const section = sectionOf(mode);
-        assert.match(section, /1 samples after 0 warm-up; route \d{3,} steps/);
+        assert.match(section, /1 samples after 0 warm-up; route \d{3,} steps; heap \d+ MB; process priority (PRIORITY_HIGH|\S+ \(PRIORITY_HIGH refused: \w+\))\n/);
         assert.match(section, /game\/simulateRoute/);
+        assert.match(section, /process CPU time \(ms\)\s+min\s+mean\s+max/);
+        assert.match(section, /profiler phases \(ms per sample\)\s+min\s+median\s+max\s+cpu mean/);
+        const report = reportOf(mode);
+        for (const step of ["worker compile, game and route", "(of which compile)", "(of which worker game.updateProgram)", "(of which route)", "worker game.load", "worker connect", "worker preview", "(of which message clone)", "total without the DOM"]) {
+          assert.ok(report.cpu[step] && report.cpu[step].mean >= 0, `${mode}: no CPU row ${step}`);
+          assert.ok(report.wall[step], `${mode}: no wall row ${step}`);
+        }
+        const [sample] = report.perSample;
+        assert.ok(sample.wall["(of which route)"] > 0 && sample.wall["(of which compile)"] > 0, `${mode}: ${JSON.stringify(sample.wall)}`);
+        const parts = sample.wall["(of which compile)"] + sample.wall["(of which worker game.updateProgram)"] + sample.wall["(of which route)"];
+        assert.ok(Math.abs(parts - sample.wall["worker compile, game and route"]) < 1e-6, `${mode}: compile, game and route add to ${parts}`);
+        assert.ok(sample.wall["(of which route)"] >= report.phases["game/simulateRoute"].max, `${mode}: the route row holds the simulation`);
+        assert.ok(report.cpuPhases["ink/parse"] && report.cpuPhases["game/simulateRoute"], `${mode}: no CPU per phase among ${Object.keys(report.cpuPhases).join(", ")}`);
+        assert.ok(sample.cpu["worker compile, game and route"] >= 0);
         const phases = phasesOf(mode);
         for (const phase of ["program/resolve", "program/chunks", "program/changes", "game/setStartFrom", "game/routeResumption", "scopeDefineInstances"]) assert.ok(phases.includes(phase), `${mode}: no ${phase} phase among ${phases.join(", ")}`);
         assert.ok(phases.includes("game/planRoute"), `${mode}: no onward search among ${phases.join(", ")}`);
@@ -502,7 +535,7 @@ if (!esbuildInstalled) {
       assert.match(run.stdout, /a line added above the script and taken out again: holding the sections sequences; applied to the previous program, 3 of 3 equal a fresh pack/);
       assert.match(run.stdout, /a define added above the script, its value edited: holding the sections .*structDefinitions; applied to the previous program, 3 of 3 equal a fresh pack/);
       const report = JSON.parse(fs.readFileSync(`${json}.packed.json`, "utf8"));
-      assert.equal(report.program.sections, 14);
+      assert.equal(report.program.sections, 15);
       assert.ok(report.program.bytes > 10000 && report.program.repacksTheSame && report.program.rebuiltAsCompiled && report.program.playsTheSame, JSON.stringify(report.program));
       assert.ok(report.program.beats > 100, `${report.program.beats} beats`);
       assert.deepEqual(report.followed, { updates: 13, unequalToAFreshPack: 0, rebuiltOtherwise: 0, holdingNothing: 0 });
@@ -574,7 +607,10 @@ if (!esbuildInstalled) {
       for (const row of ["user", "system", "total"]) assert.ok(report.cpu[row] && report.cpu[row].min >= 0, `no ${row} CPU row`);
       assert.ok(report.cpuMean.total > 0, `CPU ${report.cpuMean.total} ms per edit`);
       assert.ok(report.wall.compile.median > 0);
-      for (const phase of ["incrementalParse", "buildContext", "validateReferences"]) assert.ok(report.phases[phase], `no ${phase} among ${Object.keys(report.phases).join(", ")}`);
+      for (const phase of ["incrementalParse", "buildContext", "references"]) assert.ok(report.phases[phase], `no ${phase} among ${Object.keys(report.phases).join(", ")}`);
+      assert.match(run.stdout, /comparing recorded reads \(ms\)/);
+      assert.ok(report.compare.median >= 0 && report.comparedReads.median > 0, `compared ${JSON.stringify(report.comparedReads)} reads`);
+      assert.ok(report.perSample.every((s) => s.work && typeof s.work === "object"), "no work counts per sample");
       const main = spawnSync(process.execPath, [path.join(HERE, "language-server-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0"], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(main.status, 0, main.stdout + main.stderr);
       assert.match(main.stdout, new RegExp(`language server compile: main\\.sd line ${target.line} "${target.lineText.replace(/[[\]]/g, "\\$&")}", replacing hero_concerned`));

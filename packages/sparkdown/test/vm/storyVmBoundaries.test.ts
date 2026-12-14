@@ -158,6 +158,90 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 9, loading: true } });
   });
 
+  test("writes a declared table's anchor in a save after a restore of a snapshot taken before a reset", () => {
+    const { vm } = vmOf(script("store hud = {coins = 2}", "scene start", "  Hello.", "  Bye.", "end"));
+    const anchored = () => {
+      const saved = vm.toSave("");
+      if (!saved.ok) throw new Error("no save");
+      return JSON.stringify(JSON.parse(saved.save)).includes('"anchor":"[\\"hud\\"]"');
+    };
+    vm.run();
+    const before = vm.capture("keyframe");
+    expect(anchored()).toBe(true);
+    vm.reset();
+    expect(vm.restore(before, "exact")).toEqual({ ok: true });
+    expect(anchored()).toBe(true);
+    expect(runToStop(vm).texts).toEqual(["Bye."]);
+  });
+
+  describe("rebuilds a define's unsaved fields on a load after a restore brought back the declarations an edit carried", () => {
+    const GUIDE = script(
+      "define guide with",
+      "  store mood = 1",
+      '  title = "calm"',
+      "end",
+      "",
+      "-> start",
+      "scene start",
+      "  Before.",
+      "  Restored {guide.title}.",
+      '  & guide.title = "stern"',
+      "  After.",
+      "end",
+    );
+    const titleOf = (vm: ReturnType<typeof testVm>["vm"]) => {
+      const guide = vm.global("guide");
+      if (!guide.ok || !guide.value || typeof guide.value !== "object") throw new Error(JSON.stringify(guide));
+      return (guide.value as Record<string, unknown>)["title"];
+    };
+    const carriedAfterWrite = () => {
+      const session = programSession(GUIDE);
+      const { vm } = testVm(session.root);
+      vm.run();
+      const saved = vm.toSave("");
+      if (!saved.ok) throw new Error("no save");
+      runToStop(vm);
+      expect(titleOf(vm)).toBe("stern");
+      expect(vm.setProgramRoot(session.edit("After.", "After edited."), { initializersChanged: false })).toMatchObject({
+        ok: true,
+        declarations: "carried",
+      });
+      return { vm, saved: saved.save };
+    };
+
+    test("after a reset", () => {
+      const { vm, saved } = carriedAfterWrite();
+      const snapshot = vm.capture("keyframe");
+      vm.reset();
+      expect(vm.restore(snapshot, "exact")).toEqual({ ok: true });
+      expect(vm.loadSave(saved).ok).toBe(true);
+      expect(titleOf(vm)).toBe("calm");
+    });
+
+    test("after a load", () => {
+      const { vm, saved } = carriedAfterWrite();
+      const snapshot = vm.capture("keyframe");
+      expect(vm.loadSave(saved).ok).toBe(true);
+      expect(titleOf(vm)).toBe("calm");
+      expect(vm.restore(snapshot, "exact")).toEqual({ ok: true });
+      expect(titleOf(vm)).toBe("stern");
+      expect(vm.loadSave(saved).ok).toBe(true);
+      expect(titleOf(vm)).toBe("calm");
+    });
+
+    test("after a load that failed and rolled back", () => {
+      const { vm, saved } = carriedAfterWrite();
+      const broken = JSON.parse(saved);
+      broken.beats[0].variablesState = {
+        ...broken.beats[0].variablesState,
+        bad: { anchor: '["guide"]', obj: { mood: 50 }, mt: null },
+      };
+      expect(vm.loadSaveValues(JSON.stringify(broken)).ok).toBe(false);
+      expect(vm.loadSave(saved).ok).toBe(true);
+      expect(titleOf(vm)).toBe("calm");
+    });
+  });
+
   test("refuses in checkSave a save that loadSave would refuse while decoding it", () => {
     const { vm } = vmOf(script("store gold = 1", "scene start", "  Hello.", "  Bye.", "end"));
     vm.run();

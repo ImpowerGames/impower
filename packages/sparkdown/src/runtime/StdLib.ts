@@ -30,6 +30,7 @@ import {
 } from "./LuaPatterns";
 import {
   STDLIB_SIGNATURES,
+  missingStdLibArgMessage,
   pureStdLibTypes,
   stdLibRequiredArgs,
   type PureStdLibType,
@@ -173,7 +174,7 @@ function requireStdLibArg(
     v instanceof Void ||
     (v instanceof MultiValue && v.values.length === 0);
   if (missing) {
-    story.Error(`missing argument #${index} to '${name}'`);
+    story.Error(missingStdLibArgMessage(name, index));
   }
 }
 
@@ -1261,14 +1262,14 @@ function formatLuaString(story: any, fmt: string, args: any[]): string {
     if (fmt.charAt(i) === "*") {
       i++;
       if (argIdx >= args.length) {
-        story.Error(`string.format: missing argument #${argIdx + 2}`);
+        story.Error(`missing argument #${argIdx + 2}`);
         return out;
       }
       out += luauAnyToDisplayString(story, args[argIdx++]);
       continue;
     }
     if (argIdx >= args.length) {
-      story.Error(`string.format: missing argument #${argIdx + 2}`);
+      story.Error(`missing argument #${argIdx + 2}`);
       return out;
     }
     const flagsStart = i;
@@ -2539,7 +2540,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
   },
   getmetatable: (story, args) => {
     if (args.length === 0) {
-      story.Error("missing argument #1 to 'getmetatable'");
+      story.Error(missingStdLibArgMessage("getmetatable", 1));
       return;
     }
     const t = args[0];
@@ -2677,7 +2678,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const handlerResult = story.CallLuauFunctionProtected(msgh, [err]);
     const handled = handlerResult.ok
       ? oneValue(handlerResult.values[0] ?? new NullValue())
-      : err;
+      : new StringValue("error in error handling");
     return new MultiValue([new BoolValue(false), handled]);
   },
 
@@ -4026,7 +4027,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DATE_SECONDS) return null;
     return seconds;
   },
-  "os.difftime": (_, [t2, t1]) => t2 - t1,
+  "os.difftime": (_, args: number[]) => args[0]! - (args[1] ?? 0),
 
   "os.date": (story, args) => {
     let fmt =

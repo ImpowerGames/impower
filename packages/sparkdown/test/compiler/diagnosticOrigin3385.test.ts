@@ -1,0 +1,127 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
+import type { SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
+import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import type { File } from "../../src/compiler/types/File";
+import { Conditional } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
+
+const ROOT = "file:///project/";
+const MAIN = `${ROOT}main.sd`;
+
+const script = (uri: string, text: string): File => ({
+  uri,
+  type: "script",
+  name: uri.split("/").pop()!.replace(/\.sd$/, ""),
+  ext: "sd",
+  text,
+  version: 1,
+  languageId: "sparkdown",
+});
+
+const image = (uri: string): File => {
+  const base = uri.split("/").pop()!;
+  return { uri, type: "image", name: base.replace(/\.[^.]*$/, ""), ext: base.split(".").pop()!, src: `${uri}?v=1` };
+};
+
+function compiled(files: File[]): { compiler: SparkdownCompiler; program: SparkProgram } {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({ files });
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    return { compiler, program: compiler.compile({ textDocument: { uri: MAIN } }).program! };
+  } finally {
+    console.warn = warn;
+    console.error = error;
+    console.log = log;
+  }
+}
+
+const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.message : d.message.value);
+
+const all = (program: SparkProgram) =>
+  Object.entries(program.diagnostics ?? {}).flatMap(([uri, list]) => list.map((d) => ({ uri, d, message: messageOf(d) })));
+
+const at = (range: SparkDiagnostic["range"]) => `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character}`;
+
+function validationMarks(compiler: SparkdownCompiler, uri: string): string[] {
+  const document = compiler.documents.get(uri)!;
+  const marks: string[] = [];
+  for (const cursor = compiler.documents.annotations(uri).validations.iter(); cursor.value; cursor.next()) {
+    if (cursor.value.type.message) marks.push(`${at(document.range(cursor.from, cursor.to))} ${cursor.value.type.message}`);
+  }
+  return marks;
+}
+
+const originOf = (program: SparkProgram, pattern: RegExp) => all(program).filter(({ message }) => pattern.test(message)).map(({ d }) => d.origin);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("every diagnostic of a compiled program names what produced it (I-3385)", () => {
+  it("names a known origin for every diagnostic, the fast tier's for the validation marks and the script's Luau syntax errors, and another for the rest", () => {
+    const { compiler, program } = compiled([
+      script(
+        MAIN,
+        [
+          "function f(t)",
+          "  store x = 1 +",
+          "end",
+          "",
+          "function g()",
+          "  local unused = 1",
+          "end",
+          "",
+          "scene start",
+          "  Hello [[ there.",
+          "  [[show missing_picture]]",
+          "  -> nowhere",
+          "end",
+          "",
+        ].join("\n"),
+      ),
+    ]);
+    const diagnostics = all(program);
+    expect(diagnostics.length).toBeGreaterThan(3);
+    expect(diagnostics.filter(({ d }) => !(DIAGNOSTIC_ORIGINS as readonly unknown[]).includes(d.origin))).toEqual([]);
+    const marks = validationMarks(compiler, MAIN);
+    expect(marks.length).toBeGreaterThan(0);
+    const fast = diagnostics.filter(({ d }) => d.origin === FAST_TIER_ORIGIN).map(({ d }) => `${at(d.range)} ${messageOf(d)}`);
+    expect(marks.filter((mark) => !fast.includes(mark))).toEqual([]);
+    expect(
+      diagnostics
+        .filter(({ d }) => d.origin === FAST_TIER_ORIGIN && d.code !== "SyntaxError" && !marks.includes(`${at(d.range)} ${messageOf(d)}`))
+        .map(({ message }) => message),
+    ).toEqual([]);
+    expect(originOf(program, /opens no directive/)).toEqual([FAST_TIER_ORIGIN]);
+    expect(originOf(program, /^Expected identifier when parsing expression, got 'end'$/)).toEqual([FAST_TIER_ORIGIN]);
+    expect(originOf(program, /missing_picture/)).toEqual(["references"]);
+    expect(new Set(originOf(program, /never used/))).toEqual(new Set(["lints"]));
+    expect(originOf(program, /nowhere/).every((origin) => origin !== undefined && origin !== FAST_TIER_ORIGIN)).toBe(true);
+    expect(originOf(program, /nowhere/).length).toBeGreaterThan(0);
+  });
+
+  it("names the context for an asset name collision", () => {
+    const a = `${ROOT}backgrounds/forest.png`;
+    const b = `${ROOT}scripts/forest.png`;
+    const { program } = compiled([script(MAIN, "scene start\n  Hello.\nend\n"), image(a), image(b)]);
+    expect(originOf(program, /Asset name collision/)).toEqual(["context", "context"]);
+  });
+
+  it("names the compile's stop for a statement that throws", () => {
+    vi.spyOn(Conditional.prototype, "EmitProgram").mockImplementation(() => {
+      throw new TypeError("emit failed");
+    });
+    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 = One.\n  end\nend\n")]);
+    expect(originOf(program, /^The compile stopped/)).toEqual(["compile-throw"]);
+  });
+
+  it("names the declarations' warnings for a starting value that warns when it runs", () => {
+    const { program } = compiled([
+      script(MAIN, 'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n'),
+    ]);
+    expect(originOf(program, /raised a warning when it ran/)).toEqual(["declaration-warnings"]);
+  });
+});

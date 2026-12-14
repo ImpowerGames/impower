@@ -143,12 +143,14 @@ export class StorySnapshots {
       return;
     }
     this._recorded = new Set(recorded);
-    const needed = this.needed(recorded);
-    this.forgetReleased(needed);
-    for (const snapshot of this._bridgedUnowned) {
-      if (!needed.has(snapshot) && !this.owns(snapshot)) {
-        snapshot.snapshots.unbridgeTo(snapshot);
-        this._bridgedUnowned.delete(snapshot);
+    if (this._released.size > 0 || this._bridgedUnowned.size > 0) {
+      const needed = this.needed(recorded);
+      this.forgetReleased(needed);
+      for (const snapshot of this._bridgedUnowned) {
+        if (!needed.has(snapshot) && !this.owns(snapshot)) {
+          snapshot.snapshots.unbridgeTo(snapshot);
+          this._bridgedUnowned.delete(snapshot);
+        }
       }
     }
     this._forgotten = false;

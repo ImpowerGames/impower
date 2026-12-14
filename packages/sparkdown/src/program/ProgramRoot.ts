@@ -1031,6 +1031,21 @@ export class ProgramRoot {
     return row;
   }
 
+  functionAt(address: number): boolean {
+    let row = this.position(chunkOfAddress(address))?.sequence;
+    while (row && row.owner >= 0) {
+      const owner = this.position(row.owner);
+      if (!owner) {
+        return false;
+      }
+      if (blockFlags(owner.sequence.arrays.chunks[owner.entry]!, row.block) & BLOCK_FUNCTION) {
+        return true;
+      }
+      row = owner.sequence;
+    }
+    return row?.kind === SymbolKind.Function;
+  }
+
   flowEndAddress(uri: string, header: number): number | undefined {
     const flow = this.flowHeadedAt(uri, header);
     const entry = flow ? this.flowEndEntry(flow) : -1;

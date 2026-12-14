@@ -352,6 +352,20 @@ try {
     }
     assert.ok(!rc.trustedCoordinators({ ...held, previousCoordinators: [{ session: `local_${cliSession}` }] }, 42).includes(`local_${cliSession}`), `a ${name} CLI writer's opened session is never a trusted coordinator`);
   }
+  const agySession = "7f1e2d3c-4b5a-4968-8778-9a8b7c6d5e4f";
+  const agyStream = (dir) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "out.jsonl"), `${JSON.stringify({ event: "init", conversation_id: agySession, init: { model: "gemini-4-neon", permission_mode: "always-proceed" } })}\n`); return dir; };
+  const agyHeld = structuredClone(record());
+  agyHeld.tickets[42].owner = { ...agyHeld.tickets[42].owner, route: "agy-cli", model: "gemini-4-neon", launchId: "d1d2e3f4", handle: { kind: "process", pid: null, host: os.hostname(), launchDir: agyStream(path.join(tmp, "agy-launch-42")) } };
+  const agyPending = structuredClone(record());
+  agyPending.tickets[42].owner = null;
+  agyPending.tickets[42].pending = { operation: "dispatch", route: "agy-cli", model: "gemini-4-neon", launchId: "e1b2c3d4", artifactParent: path.join(tmp, "agy-pending") };
+  agyStream(run.launchDirOf(agyPending.tickets[42].pending, 42));
+  for (const [name, held] of [["held", agyHeld], ["pending", agyPending]]) {
+    for (const session of [agySession, `local_${agySession}`]) {
+      assert.throws(() => rc.decide({ ...held, coordinator: { ...held.coordinator, session } }, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e }), new RegExp(`${session} wrote for #42, and is now its coordinator`), `a ${name} agy-cli writer's session ${session} is the ticket's writer`);
+    }
+    assert.ok(!rc.trustedCoordinators({ ...held, previousCoordinators: [{ session: `local_${agySession}` }] }, 42).includes(`local_${agySession}`), `a ${name} agy-cli writer's conversation is never a trusted coordinator`);
+  }
   const decideAs = (rec, session) => rc.decide({ ...rec, coordinator: { ...rec.coordinator, session } }, { ticket: 42, kind: "accept-unreviewed", maintainerRequest: released9043, assessment: acceptance, inspected: e.range.diffSha256, evidence: e });
   const releasedRecord = structuredClone(cliHeld);
   run.release(releasedRecord, { ticket: 42, observations: {}, evidence: "its turn ended" });

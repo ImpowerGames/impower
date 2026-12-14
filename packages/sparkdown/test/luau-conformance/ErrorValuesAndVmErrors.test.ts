@@ -73,10 +73,12 @@ local ok2, err2 = xpcall(function() error(t) end, function(e) return e end)
 assert(not ok2 and err2 == t)`, context);
   });
 
-  test("xpcall returns the value when its handler fails", (context) => {
+  test("xpcall returns error in error handling when its handler fails", (context) => {
     passes(`local t = {1}
 local ok, err = xpcall(function() error(t) end, function(e) error("handler") end)
-assert(not ok and err == t)`, context);
+assert(not ok and err == "error in error handling")
+local ok2, err2 = xpcall(function() error("x") end, function(e) error("handler") end)
+assert(not ok2 and err2 == "error in error handling")`, context);
   });
 
   test("a metamethod that is error raises the table it receives", (context) => {
@@ -286,7 +288,7 @@ assert(err == "repro.luau:3: attempt to index nil with 'y'", err)`);
   test("a stdlib argument error has no position", (context) => {
     passes(`local ok, err = pcall(function() return math.abs() end)
 assert(not ok)
-assert(err == "missing argument #1 to 'abs'", err)
+assert(err == "missing argument #1 to 'abs' (number expected)", err)
 local ok2, err2 = pcall(function() return math.floor("x") end)
 assert(not ok2)
 assert(err2 == "invalid argument #1 to 'floor' (number expected, got string)", err2)`, context);

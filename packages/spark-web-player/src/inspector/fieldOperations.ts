@@ -93,7 +93,9 @@ function writtenValue(fields: FieldSources, path: string): FieldSetValue | undef
     return items.every((item) => item !== undefined) ? items as FieldSetValue[] : undefined;
   }
   if (source?.kind !== "table") return undefined;
-  const entries = childrenOf(fields, path)
+  const children = childrenOf(fields, path);
+  if (!children.length) return {};
+  const entries = children
     .map((key) => [key.slice(path.length + 1), writtenValue(fields, key)] as const)
     .filter((entry): entry is readonly [string, FieldSetValue] => entry[1] !== undefined);
   return entries.length ? Object.fromEntries(entries) : undefined;

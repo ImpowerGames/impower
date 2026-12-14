@@ -873,6 +873,14 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 **Alternative:** building a beat only when the caller reads it. A display table cannot be copied late: `display(t)` can hand over a table the script goes on writing, and the next run clears the line's output, so a late copy would read other values.
 
+### A search departs only conditions outside functions
+
+**Decision:** functions are monolithic and deterministic to the route search. Both planners take a condition's own value when it stands inside a function body (`followsNaturally` in `planRoute.ts`), with no fork, no snapshot and no deferred alternative, and depart only conditions in scene, branch and choice-option code (`if`, `elseif` and loop tests). A function body is a function flow or a block the program flags `BLOCK_FUNCTION`, which covers a local function, an anonymous function and a function literal stored at the top level (`ProgramRoot.functionAt`). A condition with no value of its own, or one at a site a pinned option gates, still forks both ways. Each search run passes the game's call-depth limit (`callDepthLimit`, by default `CALL_DEPTH_LIMIT`, the limit the game's playback stops at), and a `depthLimit` stop ends that lineage as a dead end. A line that only forcing a condition inside a function would reach has no route, and the preview reports it unroutable.
+
+**Reason:** no line a route can target lies inside a function, and a function reaches the scene only through values that scene conditions read, which the search can still depart. Departing a recursive function's base-case guard sent the function into recursion without end, and every level then forked a snapshot whose capture and digest grow with the call stack, so one click spent the whole search budget, about 25 to 29 s. `recursiveRouteSearch.test.ts` checks that such a line fails at once as exhausted, that a route through an 800-deep natural call chain is still found with no departure, and that a line needing a forced condition inside a function is unroutable. Across every addressable line of Raffles & Bunny no route was lost and no departure count changed.
+
+**Alternative:** charging each fork its call depth against the step budget, which bounds the time but cuts a deep natural chain short, so its route came back with two departures in place of none. Making snapshot capture and digest share unchanged stack frames, which needs the runtime to track writes into frames below the top, reference parameters and upvalues included.
+
 ### Open points other slices settle
 
 - How a string that is not UTF-8 crosses, and how a table key in a save tells the number 1 from the string `"1"`: I-3032.

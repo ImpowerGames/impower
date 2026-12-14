@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { type Game } from "../../src/game/core/classes/Game";
-import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
+import { createHarness, flushMicrotasks, MAIN_URI } from "../ui/harness/uiTestHarness";
 
 const asset = (type: string, name: string, ext: string): File => ({
   uri: `inmemory:///${name}.${ext}`,
@@ -79,9 +79,9 @@ describe("drawing the next beats' pictures, sized from the beats ahead (#2813)",
     const sent = draws(h.messages);
     expect(sent).toHaveLength(1);
     expect(summary(sent[0])).toEqual([
-      { target: "backdrop", name: "dusk", distance: 1, zoom: 1, scale: 1 },
-      { target: "backdrop", name: "hall", distance: 2, zoom: 1.5, scale: 1 },
-      { target: "portrait", name: "nova", distance: 3, zoom: 1, scale: 1.25 },
+      { target: "backdrop", name: "dusk", distance: 2, zoom: 1, scale: 1 },
+      { target: "backdrop", name: "hall", distance: 3, zoom: 1.5, scale: 1 },
+      { target: "portrait", name: "nova", distance: 4, zoom: 1, scale: 1.25 },
     ]);
     const hall = sent[0].params.pictures[1].content;
     expect(hall.pictures).toEqual([
@@ -184,7 +184,7 @@ end
       { name: "dusk", zoom: 1.5, scale: 1 },
     ]);
     const beats = h.game.program.sceneAssets!["start"]!.beats;
-    (h.game as any)._executingAddress = beats[0]!.address;
+    (h.game as any)._executingAddress = beats.find((b) => b.image?.includes("hall"))!.address;
     expect(settle(h).map((p: any) => p.name)).not.toContain("dusk");
   });
 
@@ -401,9 +401,9 @@ end
     expect(settle(h).map((p: any) => p.name)).toEqual(["nova"]);
   });
 
-  it("counts only beats that load something against predict_distance in the stopped preview", async () => {
-    const story = `define assets as config with
-  predict_distance = 1
+  it("counts the beats that show text against predict_distance in the stopped preview", async () => {
+    const story = (distance: number) => `define assets as config with
+  predict_distance = ${distance}
 end
 
 scene start
@@ -415,10 +415,15 @@ scene start
   Next picture.
 end
 `;
-    const h = createHarness(story, at(story, "  Current."), { assets: ASSETS });
-    await h.ready;
-    await h.preview(at(story, "  Current."));
-    expect(settle(h).map((p: any) => p.name)).toContain("nova");
+    const drawn = async (distance: number) => {
+      const text = story(distance);
+      const h = createHarness(text, at(text, "  Current."), { assets: ASSETS });
+      await h.ready;
+      await h.preview(at(text, "  Current."));
+      return settle(h).map((p: any) => p.name);
+    };
+    expect(await drawn(1)).not.toContain("nova");
+    expect(await drawn(2)).toContain("nova");
   });
 });
 
@@ -445,8 +450,7 @@ end
     const h = createHarness(story, at(story, "    Open."), { assets: ASSETS, beforeConnect: playing });
     await h.ready;
     expect(h.errors).toEqual([]);
-    const beats = h.game.program.sceneAssets!["start"]!.beats;
-    (h.game as any)._executingAddress = beats[0]!.address;
+    (h.game as any)._executingAddress = h.game.locator.addressAt(MAIN_URI, at(story, "    Open."), { beat: "last" });
     expect(settle(h).map((p: any) => p.name)).toEqual(["nova"]);
   });
 
@@ -502,7 +506,7 @@ end
 describe("the loaded scenes ahead, route by route (#2813, round 4)", () => {
   it("gives a scene two routes reach the horizon the shorter route leaves, whichever route is listed first", async () => {
     for (const shortFirst of [false, true]) {
-      const story = `${routeConfig(4)}
+      const story = `${routeConfig(7)}
 scene start
   Holding.
   choose
@@ -544,7 +548,7 @@ end
   });
 
   it("sizes each alternative scene's picture for the zoom of the scene both lead to", async () => {
-    const story = `${routeConfig(4)}
+    const story = `${routeConfig(5)}
 framing close {
   zoom = 1.5
 }
