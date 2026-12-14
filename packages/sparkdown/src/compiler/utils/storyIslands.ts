@@ -119,15 +119,25 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNode, text: string): numb
 
 let enclosingEnds: { text: string; byParent: Map<string, number | null> } = { text: "", byParent: new Map() };
 
+const isCutIsland = (node: SyntaxNode, text: string): boolean =>
+  (node.name === "LuauSparkdownVariableDefinition" || node.name === "LuauSparkdownReassignment") &&
+  unclosedIslandEnd(node, text) !== undefined;
+
 export function cutIslands(tree: Tree, text: string): { from: number; to: number }[] {
   const islands: { from: number; to: number }[] = [];
   tree.iterate({
     enter: (ref) => {
-      if (ref.name !== "LuauSparkdownVariableDefinition" && ref.name !== "LuauSparkdownReassignment") return;
-      if (unclosedIslandEnd(ref.node, text) !== undefined) islands.push({ from: ref.from, to: ref.to });
+      if (isCutIsland(ref.node, text)) islands.push({ from: ref.from, to: ref.to });
     },
   });
   return islands;
+}
+
+export function insideCutIsland(tree: Tree, text: string, at: number): boolean {
+  for (let node: SyntaxNode | null = tree.resolve(at, 1); node; node = node.parent) {
+    if (node.from <= at && at < node.to && isCutIsland(node, text)) return true;
+  }
+  return false;
 }
 
 function inMarkedStatementOrFunction(node: SyntaxNode): boolean {
