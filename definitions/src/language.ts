@@ -533,6 +533,7 @@ const STDLIB_FUNCTION_KEYS = new Set([
   "pure",
   "validatesArgs",
   "deprecated",
+  "params",
 ]);
 const STDLIB_PURE_TYPES = new Set(["number", "string"]);
 
@@ -558,7 +559,8 @@ const validateStdLib = (stdlib: any, inYamlPath: string): void => {
         fail(`\`${name}\` has an unknown key \`${key}\``);
       }
     }
-    const { arity, minArgs, pure, validatesArgs, deprecated } = signature;
+    const { arity, minArgs, pure, validatesArgs, deprecated, params } =
+      signature;
     if (arity !== "variadic" && !isCount(arity)) {
       fail(`\`${name}.arity\` must be a count or \`variadic\``);
     }
@@ -581,6 +583,19 @@ const validateStdLib = (stdlib: any, inYamlPath: string): void => {
     }
     if (deprecated !== undefined && typeof deprecated !== "string") {
       fail(`\`${name}.deprecated\` must be a message`);
+    }
+    const required = arity === "variadic" ? (minArgs ?? 0) : arity;
+    if (
+      params !== undefined &&
+      !(
+        Array.isArray(params) &&
+        params.length === required &&
+        params.every((type) => typeof type === "string" && type.length > 0)
+      )
+    ) {
+      fail(
+        `\`${name}.params\` must name the expected type of each of its ${required} required arguments`,
+      );
     }
   }
   if (!isNameList(stdlib.constants)) {
