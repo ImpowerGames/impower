@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
-import { configDefineKind, type ConfigDefineKind } from "../../utils/defineParts";
+import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
 import type { SourceSpan } from "./lowerStructBodyTyped";
 import { type ConfigDefineBody, type ConfigField, type ConfigValue, readConfigDefineBody } from "./lowerConfigDefine";
@@ -52,7 +52,8 @@ export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineRe
   if (define.name !== "LuauDefine") return null;
   const kind = configDefineKind(define, read);
   if (!kind) return null;
-  return { ...readConfigDefineBody(define, kind, documentContext(define, read), null), kind, define };
+  const reading = readConfigDefineBody(define, kind, documentContext(define, read), null);
+  return { ...reading, content: defineBody(define) ? reading.content : null, kind, define };
 }
 
 export interface ConfigDefineContainer {
@@ -100,13 +101,26 @@ const writtenValue = (field: ConfigField, read: Read) => {
 };
 
 function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineValueAt | null {
-  if (field.kind === "item") return null;
+  if (field.kind === "item") {
+    if (field.value.kind !== "scalar") return null;
+    const first = read(field.value.span.from, field.value.span.from + 1);
+    return first === '"' || first === "'" ? scalarAt("", field.value, offset, read) : null;
+  }
   // value-level: the text between a read key and the cursor
   if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   if (!value || offset < value.span.from) {
     return { key: field.key, from: offset, to: offset, quote: null, closed: false, typedFrom: offset, restTo: offset };
   }
+  return scalarAt(field.key, value, offset, read);
+}
+
+function scalarAt(
+  key: string,
+  value: Extract<ConfigValue, { kind: "scalar" }>,
+  offset: number,
+  read: Read,
+): ConfigDefineValueAt | null {
   const text = read(value.span.from, value.span.to);
   const first = text.charAt(0);
   const quote = first === '"' || first === "'" ? first : null;
@@ -117,7 +131,7 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
   const typedFrom = Math.min(offset, quote ? value.span.from + 1 : value.span.from);
   // value-level: the text of a read value after the cursor
   const rest = offset < end ? WORD_AFTER.exec(read(offset, end))![0].length : 0;
-  return { key: field.key, from: value.span.from, to: value.span.to, quote, closed, typedFrom, restTo: offset + rest };
+  return { key, from: value.span.from, to: value.span.to, quote, closed, typedFrom, restTo: offset + rest };
 }
 
 export function configDefineCursor(reading: ConfigDefineReading, offset: number, read: Read): ConfigDefineCursor | null {
@@ -126,16 +140,21 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
   let container: ConfigDefineContainer = { form: "body", fields: reading.fields, open: content.from, close: content.to };
   const path: string[] = [];
   for (;;) {
-    const inner = container.fields.find(
-      (field): field is Exclude<ConfigField, { kind: "pending" }> =>
-        field.kind !== "pending" &&
-        field.value.kind === "table" &&
-        field.value.open <= offset &&
-        offset <= field.value.close,
+    const fields = container.fields;
+    const bound = (index: number) => {
+      const next = fields[index + 1];
+      const nextFrom = next ? (next.kind === "item" ? next.line.from : next.keySpan.from) : Number.MAX_SAFE_INTEGER;
+      const field = fields[index]!;
+      const close = field.kind !== "pending" && field.value.kind === "table" ? field.value.close : 0;
+      return Math.min(close, nextFrom, container.close);
+    };
+    const index = fields.findIndex(
+      (field, at) => field.kind !== "pending" && field.value.kind === "table" && field.value.open <= offset && offset <= bound(at),
     );
-    if (!inner || inner.value.kind !== "table") break;
+    const inner = index >= 0 ? fields[index]! : null;
+    if (!inner || inner.kind === "pending" || inner.value.kind !== "table") break;
     path.push(entryKey(inner));
-    container = { form: inner.value.form, fields: inner.value.fields, open: inner.value.open, close: inner.value.close };
+    container = { form: inner.value.form, fields: inner.value.fields, open: inner.value.open, close: bound(index) };
   }
   const spanOf = (field: ConfigField): SourceSpan => {
     if (field.kind === "item") return field.line;
@@ -156,7 +175,10 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
     }
     const between = read(entryFrom, offset);
     // value-level: the text between the last read entry and the cursor
-    entryFrom += between.length - between.replace(/^[\s,;]*/, "").length;
+    const lineStart = between.lastIndexOf("\n") + 1;
+    const rest = between.slice(lineStart);
+    // value-level: the text between the last read entry and the cursor
+    entryFrom += lineStart + rest.length - rest.replace(/^[\s,;]*/, "").length;
   }
   return {
     reading,
@@ -181,7 +203,9 @@ export function configDefineKeyAt(cursor: ConfigDefineCursor, offset: number, re
     // value-level: the source text of a read key
     const at = read(field.keySpan.from, field.keySpan.to).indexOf(field.key);
     if (at < 0) return null;
-    return { field, from: field.keySpan.from + at, to: field.keySpan.from + at + field.key.length };
+    const from = field.keySpan.from + at;
+    const to = from + field.key.length;
+    return offset >= from && offset <= to ? { field, from, to } : null;
   }
   return null;
 }

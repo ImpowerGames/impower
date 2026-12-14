@@ -11,6 +11,12 @@ import {
   valueListAssignmentName,
 } from "../../utils/variableDefinitionNames";
 import { configDefineKindAround } from "../../utils/defineParts";
+import {
+  type ConfigField,
+  type ConfigValue,
+  readConfigDefine,
+} from "../../lower/lowerers/configDefineReading";
+import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import {
   SparkdownAnnotator,
@@ -137,17 +143,10 @@ const PROPERTY_NAME: SemanticInfo = { tokenType: "property", tokenModifiers: [] 
 const REFERENCE_KIND: SemanticInfo = { tokenType: "type", tokenModifiers: [] };
 const REFERENCE_NAME: SemanticInfo = { tokenType: "variable", tokenModifiers: ["readonly"] };
 
-const KEY_BEGINS: ReadonlySet<string> = new Set(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
 
 const isFieldOfDefine = (property: SyntaxNode | null): boolean =>
   property?.name === "LuauPropertyDefinition" && DEFINE_FIELD_HOLDERS.has(property.parent?.name ?? "");
 
-function isDefineFieldKey(name: SyntaxNode): boolean {
-  const begin = name.parent?.parent;
-  if (!begin || !KEY_BEGINS.has(begin.name)) return false;
-  const assignment = begin.parent;
-  return isFieldOfDefine(assignment?.parent?.parent ?? null);
-}
 
 const isTriviaNode = (node: SyntaxNode): boolean =>
   node.name.includes("Whitespace") || node.name === "Newline" || node.name.includes("Comment");
@@ -177,6 +176,42 @@ function isWholeFieldValue(path: SyntaxNode): boolean {
     property = property.parent;
   }
   return isFieldOfDefine(property);
+}
+
+interface ConfigToken {
+  from: number;
+  to: number;
+  info: SemanticInfo;
+}
+
+function configDefineTokens(fields: ConfigField[], read: (from: number, to: number) => string): ConfigToken[] {
+  const tokens: ConfigToken[] = [];
+  const valueTokens = (value: ConfigValue) => {
+    if (value.kind === "table") {
+      tokens.push(...configDefineTokens(value.fields, read));
+      return;
+    }
+    const { expr, span } = value;
+    if (!(expr instanceof AstExprIndexName) || expr.op !== "." || !(expr.expr instanceof AstExprGlobal || expr.expr instanceof AstExprLocal)) return;
+    const text = read(span.from, span.to);
+    const dot = text.indexOf(".");
+    const kind = text.slice(0, dot).trimEnd();
+    const name = text.slice(dot + 1);
+    const nameFrom = span.from + dot + 1 + (name.length - name.trimStart().length);
+    tokens.push({ from: span.from, to: span.from + kind.length, info: REFERENCE_KIND });
+    tokens.push({ from: nameFrom, to: nameFrom + name.trim().length, info: REFERENCE_NAME });
+  };
+  for (const field of fields) {
+    if (field.kind !== "item") {
+      const keyText = read(field.keySpan.from, field.keySpan.to);
+      const at = keyText.indexOf(field.key);
+      if (!keyText.startsWith("(") && at >= 0) {
+        tokens.push({ from: field.keySpan.from + at, to: field.keySpan.from + at + field.key.length, info: PROPERTY_NAME });
+      }
+    }
+    if (field.kind !== "pending") valueTokens(field.value);
+  }
+  return tokens;
 }
 
 function referenceParts(name: SyntaxNode): [SyntaxNode, SyntaxNode] | null {
@@ -465,6 +500,18 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     if (this.priming) {
       return annotations;
     }
+    if (nodeRef.name === "LuauDefine") {
+      this.configTokens = new Set();
+      const read = (from: number, to: number) => this.read(from, to) ?? "";
+      const reading = readConfigDefine(nodeRef.node, read);
+      for (const token of reading ? configDefineTokens(reading.fields, read) : []) {
+        annotations.push(SparkdownAnnotation.mark<SemanticInfo>(token.info).range(token.from, token.to));
+        this.configTokens.add(`${token.from}:${token.to}`);
+      }
+    }
+    if (this.configTokens.has(`${nodeRef.from}:${nodeRef.to}`)) {
+      return annotations;
+    }
     const defineToken = this.defineFieldToken(nodeRef.node);
     if (defineToken) {
       annotations.push(SparkdownAnnotation.mark<SemanticInfo>(defineToken).range(nodeRef.from, nodeRef.to));
@@ -531,12 +578,11 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     return annotations;
   }
 
+  private configTokens = new Set<string>();
+
   private defineFieldToken(node: SyntaxNode): SemanticInfo | null {
-    if (node.name === "LuauVariableName" && isDefineFieldKey(node)) {
-      const read = (from: number, to: number) => this.read(from, to) ?? "";
-      return configDefineKindAround(node, read) ? PROPERTY_NAME : null;
-    }
     if (node.name !== "LuauVariableName" && node.name !== "LuauPropertyName") return null;
+    if (configDefineKindAround(node, (from, to) => this.read(from, to) ?? "")) return null;
     const parts = referenceParts(node);
     if (!parts) return null;
     const accessor = getDescendent("LuauAccessorOperator", parts[1]);

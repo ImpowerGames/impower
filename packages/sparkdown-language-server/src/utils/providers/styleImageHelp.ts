@@ -6,6 +6,8 @@ import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
+import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -35,10 +37,22 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   if (!host) {
     return null;
   }
-  const prop = readStylePictureProps(host.node, (from, to) => document.read(from, to)).find(
+  const read = (from: number, to: number) => document.read(from, to);
+  if (host.name === "LuauDefine") {
+    const cursor = configCursorAt(tree, offset, read);
+    const key = cursor?.reading.kind === "style" ? configDefineKeyAt(cursor, offset, read) : null;
+    if (!key || getSparklePropertyName(key.field.key) !== "image") {
+      return null;
+    }
+    return {
+      contents: { kind: MarkupKind.Markdown, value: STYLE_IMAGE_DOCUMENTATION },
+      range: document.range(key.from, key.to),
+    };
+  }
+  const prop = readStylePictureProps(host.node, read).find(
     (candidate) => candidate.key.from <= offset && offset <= candidate.key.to,
   );
-  if (prop?.property !== "image" || (host.name !== "LuauDefine" && !stack.some((node) => KEY_NODES.has(node.name)))) {
+  if (prop?.property !== "image" || !stack.some((node) => KEY_NODES.has(node.name))) {
     return null;
   }
   return {

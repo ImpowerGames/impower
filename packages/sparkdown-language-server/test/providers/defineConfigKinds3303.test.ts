@@ -537,6 +537,80 @@ describe("completion and hover at the edges of a define body (I-3303)", () => {
   });
 });
 
+describe("comments, bracket keys, quoted items and unclosed tables read as the compiler reads them (I-3303)", () => {
+  for (const [shape, source, expected] of [
+    ["a comment line before the field", "define style.card {\n  -- header\n  te|\n}\n", "text_align"],
+    ["a trailing comment on the previous field", 'define style.card {\n  opacity = "1" -- visible\n  te|\n}\n', "text_align"],
+    ["a comment line before a blank line", "define style.card {\n  -- header\n  |\n}\n", "text_align"],
+    ["a comment before a morph field", "define morph.blink {\n  -- comment\n  |\n}\n", "method"],
+    ["a comment before a keyframe position", "define animation.fade {\n  keyframes {\n    -- start\n    |\n  }\n}\n", "from"],
+    ["a comment before a state key", "define style.card {\n  -- states\n  (@|\n}\n", "@show"],
+    ["a comment before a custom property", "define style.card {\n  -- tokens\n  __|\n}\n", "__accent"],
+    ["an unread line before the field", "define style.card {\n  store x = 1\n  te|\n}\n", "text_align"],
+    ["a bracket-keyed morph value", 'define morph.blink {\n  ["method"] = |\n}\n', "match"],
+    ["a bracket-keyed timing field", 'define morph.blink {\n  timing = { ["trigger"] = | }\n}\n', "change"],
+  ] as const) {
+    it(`completes after ${shape}`, () => {
+      expect(labels(source)).toContain(expected);
+    });
+  }
+
+  it("a bracket-keyed morph value inside quotes inserts the value alone", () => {
+    const source = 'define morph.blink {\n  ["method"] = "m|"\n}\n';
+    expect(accept(source, itemAt(source, "match")).text).toBe('define morph.blink {\n  ["method"] = "match"\n}\n');
+  });
+
+  it("a quoted condition in a `when` list completes as a bare one does", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      ...config,
+      files: [
+        { uri: MAIN, name: "main", type: "script", ext: "sd", text: "", languageId: "sparkdown", version: 1 },
+        { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: EYES_SVG },
+      ] as never,
+    });
+    const eyes = compiler.compile({ textDocument: { uri: MAIN } }).program!;
+    const offered = (source: string) => complete(source, { program: eyes, config }).items.map((item) => String(item.label)).sort();
+    const bare = offered("define morph.blink {\n  when {\n    eyes.@0\n  }\n}\n");
+    expect(bare).toContain("closed");
+    expect(offered('define morph.blink {\n  when {\n    "eyes.@0"\n  }\n}\n')).toEqual(bare);
+  });
+
+  it("a cursor right before a morph value's opening quote completes nothing", () => {
+    expect(labels('define morph.blink {\n  method = |"match"\n}\n')).toEqual([]);
+  });
+
+  for (const [kind, body] of [
+    ["animation.fade", "timing = {\n    |"],
+    ["animation.fade", "timing = {\n    duration = 1,\n    |"],
+    ["morph.blink", "timing = {\n    |"],
+  ] as const) {
+    it(`inside an unclosed \`= { … }\` in \`define ${kind}\` the table's fields are offered`, () => {
+      const block = labels(`define ${kind} {\n  timing {\n    |`);
+      expect(block.length).toBeGreaterThan(0);
+      expect(labels(`define ${kind} {\n  ${body}`)).toEqual(block);
+    });
+  }
+
+  it("states in an anonymous paint block do not become a container named `0`", () => {
+    const source =
+      'define morph.blink {\n  keyframes {\n    (from) { eyes { state = "open" } }\n  }\n  paints {\n    { state = "closed" }\n  }\n  rest { | }\n}\n';
+    expect(labels(source)).not.toContain("0");
+  });
+
+  it("outside the braces and without `(`, nothing is offered as a selector or a property", () => {
+    expect(labels("define style.card\n|\n{\n}\n")).not.toContain("text_align");
+    expect(labels("define style.card {\n  @|\n}\n")).not.toContain("@show");
+    expect(labels("define style.card {\n  #|\n}\n").filter((label) => label.startsWith("#"))).toEqual([]);
+    expect(labels("define style.card {\n  [|\n}\n").filter((label) => label.startsWith("["))).toEqual([]);
+  });
+
+  it("a style `image` with no value yet has its hover, and the hover stays on the key's name", async () => {
+    expect(await hoverAt("define style.card {\n  image =\n}\n", "image", 2)).not.toBe("");
+    expect(await hoverAt('define style.card {\n  ["image"] = "ui_box"\n}\n', '["image"]', 0)).toBe("");
+  });
+});
+
 describe("formatting keeps a parenthesised key as written (I-3303)", () => {
   it("spaces inside a selector key's parentheses stay, as they do in a style block's key", () => {
     const keyword = formatSource('style card {\n  @screen_size( sm ) { corner = 4px }\n}\n');

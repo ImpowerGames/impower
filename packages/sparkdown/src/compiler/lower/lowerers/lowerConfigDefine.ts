@@ -395,7 +395,7 @@ class ConfigBodyReader {
       });
     }
     const closed = span.to > span.from + 1 && this.ctx.read(span.to - 1, span.to) === "}";
-    return { kind: "table", form: "table", fields, span, open: span.from + 1, close: closed ? span.to - 1 : span.to };
+    return { kind: "table", form: "table", fields, span, open: span.from + 1, close: closed ? span.to - 1 : Number.MAX_SAFE_INTEGER };
   }
 
   private tableKey(key: AstExpr): string | null {

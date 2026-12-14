@@ -300,7 +300,7 @@ const defineBlockStates = (
   if (!reading) return { states: [], keyframes: false };
   const states = configDefineFields(reading.fields, (key) => key === "state").flatMap(({ path, field }) => {
     const container = path.at(-1);
-    return container ? [{ container, state: defineFieldText(field, read) }] : [];
+    return container ? [{ container: container === "0" ? "-" : container, state: defineFieldText(field, read) }] : [];
   });
   const keyframes = reading.fields.some((field) => field.kind !== "item" && field.key === "keyframes");
   const written = configDefineFields(reading.fields, (key) => key === "trigger").find(
@@ -389,10 +389,16 @@ const asTableEntry = (item: CompletionItem): CompletionItem => {
   return item;
 };
 
-const defineMorphEntry = (cursor: ConfigDefineCursor, offset: number, read: (from: number, to: number) => string): DefineMorphEntry => {
+const defineMorphEntry = (
+  cursor: ConfigDefineCursor,
+  offset: number,
+  read: (from: number, to: number) => string,
+): DefineMorphEntry | null => {
   const value = cursor.value;
+  if (!value && cursor.entry && cursor.entry.kind !== "item" && offset > cursor.entry.keySpan.to) return null;
   if (value) {
-    const entry = read(cursor.entryFrom, value.from) + read(value.typedFrom, offset);
+    const typed = read(value.typedFrom, offset);
+    const entry = value.key ? `${value.key} = ${typed}` : typed;
     return {
       entry,
       quoted: !!value.quote,
@@ -2141,6 +2147,9 @@ const completionsAt = (
     const morphName = nameNode ? getNodeText(nameNode).trim() : "";
     const braceBlock = defineForm ? null : braceBlockPathAt(tree, documentCursorOffset, read);
     const defineEntry = morphCursor ? defineMorphEntry(morphCursor, documentCursorOffset, read) : null;
+    if (morphCursor && !defineEntry) {
+      return [];
+    }
     const morphCompletions = getMorphCompletions(
       (line) => document.getLineText(line),
       {
@@ -3038,8 +3047,10 @@ const completionsAt = (
       : entryBefore;
     const withBlock = (key: string) => (parenKey ? key : `${key} { $0 }`);
     const typedState = /@[\w-]*$/.exec(keyBefore);
+    const selectorKey = !configDefine || (!!bodyCursor && !!parenKey);
     if (
       keying &&
+      selectorKey &&
       braceDefine.type === "style" &&
       typedState &&
       /^\s*@[\w-]*$/.test(keyBefore)
@@ -3086,6 +3097,7 @@ const completionsAt = (
     }
     const typedSelector = SELECTOR_ATTRIBUTE_BEFORE.exec(keyBefore);
     if (
+      selectorKey &&
       braceDefine.type === "style" &&
       typedSelector &&
       !insideElementValue(tree, documentCursorOffset)
@@ -3159,7 +3171,8 @@ const completionsAt = (
     if (
       keying &&
       (!braceStructPath || !braceBlock) &&
-      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (configDefine && /^\s*$/.test(entryBefore)))
+      (!configDefine || bodyCursor) &&
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore)))
     ) {
       const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
@@ -3215,7 +3228,7 @@ const completionsAt = (
     }
 
     const valueTyping = bodyCursor && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
-    if (bodyCursor && valueTyping) {
+    if (bodyCursor && valueTyping?.key) {
       const { key, quote, closed, typedFrom, restTo } = valueTyping;
       addConfigValueCompletions(
         completions,

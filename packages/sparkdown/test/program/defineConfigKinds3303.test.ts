@@ -245,6 +245,18 @@ describe("semantic tokens in define bodies", () => {
     expect(tokenAt(STYLE, "portrait = image.", "hero")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
   });
 
+  it("field names and `kind.name` values inside `= { … }` and under bracket keys take the tokens they take in `{ … }`", () => {
+    const block = 'define style.card {\n  (@hovered) {\n    text_color = "white"\n    background_image = image.logo\n  }\n}\n';
+    const table = 'define style.card {\n  (@hovered) = {\n    text_color = "white",\n    ["background_image"] = image.logo\n  }\n}\n';
+    const property = [{ type: "property", modifiers: [] }];
+    expect(tokenAt(block, "    ", "text_color")).toEqual(property);
+    expect(tokenAt(table, "    ", "text_color")).toEqual(property);
+    expect(tokenAt(table, '["', "background_image")).toEqual(property);
+    expect(tokenAt(table, '"] = ', "image")).toEqual(tokenAt(block, "background_image = ", "image"));
+    expect(tokenAt(table, "image.", "logo")).toEqual(tokenAt(block, "image.", "logo"));
+    expect(tokenAt(block, "image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
+  });
+
   it("a path inside a larger expression or a bare word keeps its own reading", () => {
     expect(tokenAt(STYLE, "layer.a, ", "image")).not.toContainEqual({ type: "type", modifiers: [] });
     expect(tokenAt(STYLE, "name = ", "names")).not.toContainEqual({ type: "type", modifiers: [] });
