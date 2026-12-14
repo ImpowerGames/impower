@@ -121,7 +121,7 @@ describe("comparePaired tolerates isolated load spikes while catching quadratic 
       slackMs: 20,
       measure: (fn) => (fn === baseline ? baselineTimings[bi++]! : candidateTimings[ci++]!),
     });
-    expect(result.median.ratio).toBeLessThan(8);
+    expect(result.median.ratio).toBeLessThan(6);
   });
 
   test("passes linear growth under sustained runner load affecting both sides", () => {
@@ -136,7 +136,7 @@ describe("comparePaired tolerates isolated load spikes while catching quadratic 
       slackMs: 20,
       measure: (fn) => (fn === baseline ? baselineTimings[bi++]! : candidateTimings[ci++]!),
     });
-    expect(result.median.ratio).toBeLessThan(8);
+    expect(result.median.ratio).toBeLessThan(6);
   });
 
   test("fails quadratic growth even when load spikes slow down one or two baseline samples", () => {
@@ -151,7 +151,7 @@ describe("comparePaired tolerates isolated load spikes while catching quadratic 
       slackMs: 20,
       measure: (fn) => (fn === baseline ? baselineTimings[bi++]! : candidateTimings[ci++]!),
     });
-    expect(result.median.ratio).toBeGreaterThan(8);
+    expect(result.median.ratio).toBeGreaterThan(6);
   });
 });
 
@@ -242,7 +242,7 @@ describe("the tree parser reads a long line in time linear in its length (#2306)
   });
 
   test.each(LONG_LINES)(
-    "%s takes less than eight times as long with 2,000 items as with 500",
+    "%s takes less than six times as long with 2,000 items as with 500",
     (_line, line) => {
       quietly(() => {
         const fewSource = inScene(line(FEW));
@@ -253,7 +253,7 @@ describe("the tree parser reads a long line in time linear in its length (#2306)
           () => parseSource(manySource),
           { slackMs: 20 },
         );
-        expect(result.median.ratio, formatPairs(`${FEW}`, `${BRACES}`, result)).toBeLessThan(8);
+        expect(result.median.ratio, formatPairs(`${FEW}`, `${BRACES}`, result)).toBeLessThan(6);
       });
     },
     60000,
@@ -262,7 +262,7 @@ describe("the tree parser reads a long line in time linear in its length (#2306)
 
 describe("VS Code's highlighter reads a long line of story text in time linear in its length (#2306)", () => {
   test.each(TEXT_LINES)(
-    "%s takes less than eight times as long with 2,000 words as with 500",
+    "%s takes less than six times as long with 2,000 words as with 500",
     async (_line, line) => {
       const { registry, scopeName } = await createRegistry();
       const highlighter = (await registry.loadGrammar(scopeName))!;
@@ -276,7 +276,7 @@ describe("VS Code's highlighter reads a long line of story text in time linear i
         () => highlight(manyLine),
         { slackMs: 20 },
       );
-      expect(result.median.ratio, formatPairs(`${FEW}`, `${BRACES}`, result)).toBeLessThan(8);
+      expect(result.median.ratio, formatPairs(`${FEW}`, `${BRACES}`, result)).toBeLessThan(6);
     },
     60000,
   );
