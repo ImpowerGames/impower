@@ -130,6 +130,13 @@ describe("save after restoring a pre-edit snapshot", () => {
     expect(anchored(saveOf(vm), "hud")).toBe(true);
   });
 
+  test("the restored story loads a save into its own declared tables and saves with the anchor", () => {
+    const { vm, before } = restoredAfterEdit(STORY, { initializersChanged: false, reset: true });
+    expect(vm.loadSave(before)).toMatchObject({ ok: true });
+    expect(vm.global("hud")).toEqual({ ok: true, value: { coins: 2 } });
+    expect(anchored(saveOf(vm), "hud")).toBe(true);
+  });
+
   test("a game loaded from the restored save saves with the anchor and the same value", () => {
     const { vm, next } = restoredAfterEdit(STORY, { initializersChanged: false, reset: true });
     const fresh = testVm(next).vm;
