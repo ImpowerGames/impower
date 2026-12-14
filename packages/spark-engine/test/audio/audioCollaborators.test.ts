@@ -211,6 +211,23 @@ describe("AudioChannelPlanner pure state reducer and rollback", () => {
       { key: "audio.theme", syncedTo: "audio.theme", to: 0.9 },
     ]);
 
+    planner.plan("ambient", [{ control: "play", assets: ["theme"], to: 0.8 }]);
+    const stacked = planner.plan("ambient", [
+      { control: "play", assets: ["rain"], to: 0.5 },
+    ]);
+    expect(stacked.updates.map((u) => u.control)).toEqual(["start"]);
+    expect(state.channels?.["ambient"]?.looping).toEqual([
+      { key: "audio.theme", syncedTo: "audio.theme", to: 0.8 },
+      { key: "audio.rain", to: 0.5 },
+    ]);
+    const queued = planner.plan("ambient", [
+      { control: "queue", assets: ["theme"], to: 0.7 },
+    ]);
+    expect(queued.updates.map((u) => u.control)).toEqual(["await", "start"]);
+    expect(state.channels?.["ambient"]?.looping).toEqual([
+      { key: "audio.theme", syncedTo: "audio.theme", to: 0.7 },
+    ]);
+
     const snapshot = planner.channelPlanState("music");
     const carried = planner.plan("music", [
       { control: "play", assets: ["rain"], to: 0.4 },
@@ -463,5 +480,56 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     expect(state.channels?.["music"]?.looping).toEqual([
       { key: "audio.theme", syncedTo: "audio.theme", to: 0.3 },
     ]);
+
+    transport.sendUpdate("music", [
+      { control: "start", key: "audio.theme", loop: true, to: 0.3 },
+    ]);
+    const pendingTurnId = transport.schedule("music", [
+      { control: "fade", to: 0.6 },
+    ]);
+    transport.awaitStart([pendingTurnId]);
+    expect(
+      planner.loopsHeld(transport.awaitingStart).get("music")?.get("audio.theme"),
+    ).toBe(0.3);
+    transport.endTurn([pendingTurnId]);
+    expect(transport.loopsPlaying().get("music")?.get("audio.theme")).toEqual({
+      looping: true,
+      to: 0.6,
+    });
+
+    const beforeLoops = transport.loopsPlaying();
+    delete state.channels?.["ambient"];
+    const settled = transport.settleLoops(beforeLoops);
+    expect(settled.stoppedLoops).toEqual(
+      expect.arrayContaining([
+        { channel: "ambient", key: "audio.theme" },
+        { channel: "ambient", key: "audio.rain" },
+      ]),
+    );
+    expect(settled.loops).toContainEqual({
+      channel: "music",
+      key: "audio.theme",
+      play: "continue",
+    });
+
+    planner.setCurrentlyPlaying(
+      "typewriter",
+      { control: "start", key: "synth.beep~C4" },
+      { channel: "typewriter", key: "synth.beep~C4", volume: 1 },
+    );
+    const updatesBeforePreviewSettle = emitted.length;
+    transport.settlePreview();
+    expect(
+      emitted
+        .slice(updatesBeforePreviewSettle)
+        .some(
+          ({ msg }) =>
+            msg.method === "audio/update" &&
+            msg.params?.["channel"] === "typewriter",
+        ),
+    ).toBe(true);
+
+    transport.silence();
+    expect(transport.loopsPlaying().size).toBe(0);
   });
 });
