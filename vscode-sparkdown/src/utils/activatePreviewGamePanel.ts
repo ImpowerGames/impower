@@ -42,11 +42,6 @@ export const activatePreviewGamePanel = async (
       }),
     );
   }
-  context.subscriptions.push(
-    vscode.debug.onDidChangeActiveDebugSession(() =>
-      SparkdownPreviewGamePanelManager.instance.notifyDefinitionPreview(),
-    ),
-  );
   for (const { command } of definitionEditCommands) {
     // workaround(vscode): the first executeCommand of a contributed command awaits its activation event before the handler runs, so the editor selection can change in between (observed in 1.148.0, https://github.com/microsoft/vscode/blob/1.148.0/src/vs/workbench/services/commands/common/commandService.ts).
     void vscode.commands.executeCommand(command, initializeEditCommand);

@@ -192,7 +192,7 @@ export class SparkdownPreviewGamePanelManager {
     if (editor && editor === active) this._lastSourceCaret = caret;
     const panel = this._panel;
     if (!panel) return;
-    const visible = panel.visible && !vscode.debug.activeDebugSession;
+    const visible = panel.visible;
     panel.webview.postMessage(ConfigureDefinitionPreview.notification({
       visible,
       followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
@@ -322,7 +322,7 @@ export class SparkdownPreviewGamePanelManager {
     document: vscode.TextDocument | undefined,
     explicitDefinition?: TypedDefinitionPoint,
   ) {
-    if (explicitDefinition && (this._gameRunning || vscode.debug.activeDebugSession)) return;
+    if (explicitDefinition && this._gameRunning) return;
     if (!explicitDefinition) this._explicitDefinitions = [];
     else this._explicitDefinitions = queueDefinitionPoint(this._explicitDefinitions, explicitDefinition.sourceVersion == null && document
       ? { ...explicitDefinition, sourceVersion: document.version }
@@ -777,7 +777,6 @@ export class SparkdownPreviewGamePanelManager {
     if (document.languageId !== "sparkdown") return;
     this._lastSourceCaret = sourceCaret(document, editor.selection);
     if (this._connected && this._panel?.visible && !this._gameRunning &&
-        !vscode.debug.activeDebugSession &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
           .get<boolean>("previewSynchronizedWithCursor") !== false) {
       await this.notifySelectedEditor(document, editor.selection, true, editor);
@@ -1052,6 +1051,7 @@ export class SparkdownPreviewGamePanelManager {
             }
 
             body > spark-web-player {
+              --swp-background-color: var(--vscode-editor-background);
               --swp-run-color: var(--vscode-debugIcon-startForeground, #89d185);
               --swp-stop-color: var(--vscode-debugIcon-stopForeground, var(--swp-error-color));
               --swp-toolbar-border-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.15));

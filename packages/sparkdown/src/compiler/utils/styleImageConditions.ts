@@ -1,4 +1,5 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import {
   PRESENCE_STATES,
   readSparkleSelector,
@@ -149,16 +150,10 @@ export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
   return names;
 };
 
-export const collectStyleImages = (styles: Record<string, unknown> | undefined): Record<string, StyleImageConditions> => {
-  const found = new Map<string, Record<ConditionKind, Set<string>> & { presence: Set<Presence>; always: boolean }>();
-  const subjectEntry = (subject: string) => {
-    let entry = found.get(subject);
-    if (!entry) {
-      entry = { showing: new Set(), variant: new Set(), speaker: new Set(), presence: new Set(), always: false };
-      found.set(subject, entry);
-    }
-    return entry;
-  };
+const walkStyleImages = (
+  styles: Record<string, unknown> | undefined,
+  onImage: (path: SubjectPath, value: unknown) => void,
+): void => {
   for (const [name, style] of Object.entries(styles ?? {})) {
     if (name.startsWith("$") || !style || typeof style !== "object") continue;
     const visit = (block: Record<string, unknown>, readings: SparkleSelectorReading[]) => {
@@ -170,20 +165,51 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
             visit(value as Record<string, unknown>, [...readings, reading]);
           }
         } else if (getSparklePropertyName(key) === "image") {
-          const shows = String(value).trim() !== "none";
           for (const path of followPaths(readings, name)) {
-            const entry = subjectEntry(formatStyleSubject(path.subject));
-            entry.always ||= shows && !path.conditional;
-            for (const { state, name: condition } of path.tested) {
-              if (isConditionKind(state)) entry[state].add(condition);
-            }
-            for (const presence of path.presence) entry.presence.add(presence);
+            onImage(path, value);
           }
         }
       }
     };
     visit(style as Record<string, unknown>, []);
   }
+};
+
+export const collectStylePictures = (styles: Record<string, unknown> | undefined): Record<string, string[]> => {
+  const found = new Map<string, Set<string>>();
+  walkStyleImages(styles, (path, value) => {
+    const picture = getPictureName(value);
+    if (!picture || picture === "none") return;
+    const subject = formatStyleSubject(path.subject);
+    const pictures = found.get(subject) ?? new Set<string>();
+    pictures.add(picture);
+    found.set(subject, pictures);
+  });
+  const listed: Record<string, string[]> = {};
+  for (const [subject, pictures] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
+    listed[subject] = [...pictures].sort();
+  }
+  return listed;
+};
+
+export const collectStyleImages = (styles: Record<string, unknown> | undefined): Record<string, StyleImageConditions> => {
+  const found = new Map<string, Record<ConditionKind, Set<string>> & { presence: Set<Presence>; always: boolean }>();
+  const subjectEntry = (subject: string) => {
+    let entry = found.get(subject);
+    if (!entry) {
+      entry = { showing: new Set(), variant: new Set(), speaker: new Set(), presence: new Set(), always: false };
+      found.set(subject, entry);
+    }
+    return entry;
+  };
+  walkStyleImages(styles, (path, value) => {
+    const entry = subjectEntry(formatStyleSubject(path.subject));
+    entry.always ||= String(value).trim() !== "none" && !path.conditional;
+    for (const { state, name: condition } of path.tested) {
+      if (isConditionKind(state)) entry[state].add(condition);
+    }
+    for (const presence of path.presence) entry.presence.add(presence);
+  });
   const listed: Record<string, StyleImageConditions> = {};
   for (const [subject, entry] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
     const conditions: StyleImageConditions = {};

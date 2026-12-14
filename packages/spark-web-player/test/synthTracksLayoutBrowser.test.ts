@@ -87,6 +87,48 @@ describe("synth inspector tracks and keyboard", () => {
     }
   }, 60_000);
 
+  it("shows the hovered key's note name centered over it without shifting the keyboard", async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 600, height: 900 } });
+      const markup = renderToString(h(SynthInspector, { state: states["ready"]!, onPlay() {}, onBack() {}, onTryNote() {} }));
+      await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body style="margin:0">
+        <spark-web-player style="display:block;position:relative;width:600px;height:900px">${markup}</spark-web-player>
+        </body></html>`);
+      const rects = () =>
+        page.evaluate(() => Array.from(document.querySelectorAll(".synth-keys, .synth-key"), (element) => JSON.stringify(element.getBoundingClientRect())));
+      const before = await rects();
+      const hovered = [];
+      for (const name of ["C4", "C♯4", "B5"]) {
+        const key = page.locator(`.synth-key[aria-label="${name}"]`);
+        const box = (await key.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height - 3);
+        hovered.push(
+          await key.evaluate((element) => {
+            const label = getComputedStyle(element, "::before");
+            const rect = element.getBoundingClientRect();
+            const center = rect.left + parseFloat(getComputedStyle(element).borderLeftWidth) + parseFloat(label.left);
+            return {
+              text: label.content,
+              shown: label.display !== "none" && label.visibility !== "hidden" && parseFloat(label.width) > 0,
+              centered: Math.abs(center - (rect.left + rect.width / 2)) < 1.5 && label.transform !== "none",
+              passesPointer: label.pointerEvents === "none",
+            };
+          }),
+        );
+      }
+      await page.mouse.move(0, 0);
+      const idle = await page.locator('.synth-key[aria-label="C♯4"]').evaluate((element) => getComputedStyle(element, "::before").display);
+      expect(hovered).toEqual(
+        ["C4", "C♯4", "B5"].map((name) => ({ text: `"${name}"`, shown: true, centered: true, passesPointer: true })),
+      );
+      expect(idle).toBe("none");
+      expect(await rects()).toEqual(before);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+
   it("draws the sharp keys darker than the natural keys under light, dark and high-contrast theme paints", async () => {
     const themes = {
       dark: "--ink:#cccccc;--panel:#1f1f1f;--edge:#2b2b2b;--muted:#9d9d9d",

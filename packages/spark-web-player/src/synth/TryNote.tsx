@@ -193,8 +193,8 @@ export function TryNote({
               data-midi={midi}
               data-base={midi === baseMidi ? "" : undefined}
               style={black ? { "--at": String(at) } : undefined}
+              data-name={name}
               aria-label={name}
-              title={`Play ${name}`}
               aria-disabled={disabled}
               tabIndex={midi === roving ? 0 : -1}
               onFocus={() => setFocused(midi)}

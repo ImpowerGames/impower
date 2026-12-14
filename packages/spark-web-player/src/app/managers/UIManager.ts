@@ -316,6 +316,41 @@ function sameElements(a: HTMLElement[], b: HTMLElement[]): boolean {
   return a.length === b.length && a.every((el) => b.includes(el));
 }
 
+function isTextLeafName(name: string | null | undefined): boolean {
+  const names = (name ?? "").split(" ");
+  return names.includes("text") || names.includes("stroke");
+}
+
+function isTextLeaf(el: Element): boolean {
+  return isTextLeafName(el.className);
+}
+
+function leafOwners(node: Element, overlay: Element | null, isLeaf: (el: Element) => boolean): Element[] {
+  const owners = [node];
+  for (let n: Element | null = node; n && n !== overlay; n = n.parentElement) {
+    if (n.parentElement && n.parentElement !== overlay && isLeaf(n)) {
+      owners.push(n.parentElement);
+    }
+  }
+  return owners;
+}
+
+type Touch = [node: Element | null | undefined, reshapes: boolean, from?: Element | null];
+
+function touchedLeafOwners(
+  [node, reshapes, from]: Touch,
+  overlay: Element | null,
+  isLeaf: (el: Element) => boolean,
+): Element[] {
+  if (!node || node === overlay) {
+    return [];
+  }
+  if (reshapes) {
+    return leafOwners(node, overlay, isLeaf);
+  }
+  return from ? leafOwners(from, overlay, isLeaf).slice(1) : [];
+}
+
 function movesPicture(instruction: WriteImageInstruction): boolean {
   if (!instruction.travel) {
     return false;
@@ -342,6 +377,7 @@ const updatedOnly = (el: Element, created: Record<string, unknown> | null | unde
 const WRITTEN_STATE = [
   "__sdId",
   "__sdRev",
+  "__sdLeafRev",
   "__sdCreate",
   "__sdAttrs",
   "__sdUpdatedAttrs",
@@ -727,7 +763,7 @@ export default class UIManager extends Manager {
 
   sweepReconcile() {
     for (const id of this._staleIds) {
-      this.touch([this.getElement(id)?.parentElement]);
+      this.touch([[this.getElement(id)?.parentElement, true]]);
       this.removeElementById(id);
     }
     this._staleIds.clear();
@@ -762,7 +798,7 @@ export default class UIManager extends Manager {
     delete (el as any).__sdTxt;
     delete (el as any).__sdTxtRev;
     (el as any).__sdAll = [];
-    (el as any).__sdAllRev = (el as any).__sdRev ?? 0;
+    (el as any).__sdAllRev = (el as any).__sdLeafRev ?? 0;
   }
 
   protected removeWritten(leaf: HTMLElement) {
@@ -2367,6 +2403,10 @@ export default class UIManager extends Manager {
     const overlay = this.app.overlay;
     const revs = new Map<Element, number>();
     const rev = (el: Element): number => revs.get(el) ?? (el as any).__sdRev ?? 0;
+    const leafRevs = new Map<Element, number>();
+    const leafRev = (el: Element): number => leafRevs.get(el) ?? (el as any).__sdLeafRev ?? 0;
+    const revOf = (kind: WriteKind, el: Element): number =>
+      kind === WriteTextMessage.type ? leafRev(el) : rev(el);
     const states = new Map<HTMLElement, HeldState>();
     const state = (el: HTMLElement): HeldState => {
       let s = states.get(el);
@@ -2416,9 +2456,15 @@ export default class UIManager extends Manager {
       return m;
     };
     const reshaped = new Set<Element>();
-    const bump = (n: Element | null | undefined, reshapes = true) => {
-      if (n && reshapes) {
+    const classes = new Map<Element, string>();
+    const isLeaf = (el: Element) => isTextLeafName(classes.get(el) ?? el.className);
+    const bump = (touch: Touch) => {
+      let n = touch[0];
+      if (n && touch[1]) {
         reshaped.add(n);
+      }
+      for (const owner of touchedLeafOwners(touch, overlay, isLeaf)) {
+        leafRevs.set(owner, leafRev(owner) + 1);
       }
       for (; n && n !== overlay; n = n.parentElement) {
         revs.set(n, rev(n) + 1);
@@ -2431,9 +2477,10 @@ export default class UIManager extends Manager {
       }
       for (let n = m; n; n = n.parent) {
         revs.set(n.key, rev(n.key) + 1);
+        leafRevs.set(n.key, leafRev(n.key) + 1);
         last = n;
       }
-      bump(last ? last.anchor : anchor);
+      bump([last ? last.anchor : anchor, true]);
     };
     const leafless = (el: HTMLElement) => !state(el).leaves && !reshaped.has(el);
     const leafMade = (name: string, m: Made | undefined, el: Element | null | undefined) => {
@@ -2484,7 +2531,7 @@ export default class UIManager extends Manager {
           s.txtRev = at;
           s.all = [];
           s.allRev = at;
-          s.empty = s.leaves && rev(el) === at;
+          s.empty = s.leaves && revOf(w.kind, el) === at;
         } else {
           s.img = "[]";
           s.imgRev = at;
@@ -2548,15 +2595,17 @@ export default class UIManager extends Manager {
             if (params.element) {
               make(params.element, undefined, parent);
             }
-            bump(parent);
+            bump([parent, true]);
             leafMade(params.name, undefined, parent);
           } else {
-            for (const [node, reshapes] of this.createTouches(params, cursor)) {
-              bump(node, reshapes);
+            for (const touch of this.createTouches(params, cursor, isLeaf)) {
+              bump(touch);
             }
             if (existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
               remove(existing);
               make(params.element, undefined, parent);
+            } else if ((existing as any).__sdCreate !== createSignature(this._themeKey, params)) {
+              classes.set(existing, params.name || "");
             }
             leafMade(params.name, undefined, parent);
           }
@@ -2590,12 +2639,16 @@ export default class UIManager extends Manager {
           continue;
         }
         const el = this.getElement(params.element);
-        const reshapes =
-          !UpdateElementMessage.type.isRequest(msg) ||
-          params.content != undefined ||
-          (params.attributes != null && "class" in params.attributes);
-        for (const node of this.touchesOf(msg, cursor)) {
-          bump(node, reshapes);
+        for (const touch of this.touchesOf(msg, cursor, isLeaf)) {
+          bump(touch);
+        }
+        if (
+          el &&
+          UpdateElementMessage.type.isRequest(msg) &&
+          params.attributes != null &&
+          "class" in params.attributes
+        ) {
+          classes.set(el, params.attributes.class ?? "");
         }
         if (DestroyElementMessage.type.isRequest(msg)) {
           remove(el);
@@ -2625,7 +2678,7 @@ export default class UIManager extends Manager {
             clears: [],
             kind,
             els: replaced,
-            at: new Map(replaced.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
+            at: new Map(replaced.map((el) => [el, { rev: revOf(kind, el), held: { ...state(el) } }])),
           });
         }
       }
@@ -2635,7 +2688,7 @@ export default class UIManager extends Manager {
         for (const el of els) {
           if (!w.at.has(el)) {
             w.els.push(el);
-            w.at.set(el, { rev: rev(el), held: { ...state(el) } });
+            w.at.set(el, { rev: revOf(kind, el), held: { ...state(el) } });
           }
         }
         plan.set(op, "skip");
@@ -2660,7 +2713,7 @@ export default class UIManager extends Manager {
               return h.txt === sig && JSON.stringify(h.all) === sig;
             }
             return (
-              rev(el) === at.rev &&
+              revOf(kind, el) === at.rev &&
               (kind === WriteTextMessage.type
                 ? h.txt === sig && JSON.stringify(h.all) === sig && h.allRev === at.rev
                 : h.img === sig && h.imgRev === at.rev)
@@ -2706,7 +2759,7 @@ export default class UIManager extends Manager {
           clears: [op],
           kind,
           els,
-          at: new Map(els.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
+          at: new Map(els.map((el) => [el, { rev: revOf(kind, el), held: { ...state(el) } }])),
         });
         continue;
       }
@@ -2715,7 +2768,7 @@ export default class UIManager extends Manager {
         const shown = els.every((el) => state(el).txt === sig);
         decision = !shown
           ? "write"
-          : els.every((el) => leafless(el) || state(el).txtRev === rev(el))
+          : els.every((el) => leafless(el) || state(el).txtRev === leafRev(el))
             ? "same"
             : els.every((el) => JSON.stringify(state(el).all) === sig)
               ? "rebuild"
@@ -2735,10 +2788,10 @@ export default class UIManager extends Manager {
           const empty = decision === "rebuild" ? s.leaves : s.empty;
           s.all = empty ? [...p.instructions] : s.all ? [...s.all, ...p.instructions] : undefined;
           if (empty) {
-            s.allRev = rev(el);
+            s.allRev = leafRev(el);
           }
           s.txt = sig;
-          s.txtRev = rev(el);
+          s.txtRev = leafRev(el);
           s.empty = false;
         } else {
           s.img = sig;
@@ -2764,7 +2817,8 @@ export default class UIManager extends Manager {
   protected createTouches(
     params: any,
     cursor: Map<Element, Element | null>,
-  ): [Element | null | undefined, boolean][] {
+    isLeaf: (el: Element) => boolean = isTextLeaf,
+  ): Touch[] {
     const parent = this.getElement(params.parent);
     const existing = params.element ? this.getElement(params.element) : undefined;
     if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
@@ -2773,16 +2827,19 @@ export default class UIManager extends Manager {
         [parent, true],
       ];
     }
-    const touched: [Element | null | undefined, boolean][] = [];
+    const touched: Touch[] = [];
     if (
       (existing as any).__sdCreate !==
       createSignature(this._themeKey, params)
     ) {
       touched.push([params.content ? existing : existing.parentElement, true]);
+      if (params.content && isLeaf(existing) !== isTextLeafName(params.name)) {
+        touched.push([existing.parentElement, true]);
+      }
     } else if ((existing as any).__sdUpdatedContent && params.content) {
       touched.push([existing, true]);
     } else if (updatedOnly(existing, params.attributes).length > 0) {
-      touched.push([existing.parentElement, false]);
+      touched.push([existing.parentElement, false, existing]);
     }
     if (parent && existing.parentElement !== parent) {
       touched.push([existing.parentElement, true], [parent, true]);
@@ -2800,35 +2857,46 @@ export default class UIManager extends Manager {
   protected touchesOf(
     m: IMessage,
     cursor: Map<Element, Element | null> = this._placeCursor,
-  ): (Element | null | undefined)[] {
+    isLeaf: (el: Element) => boolean = isTextLeaf,
+  ): Touch[] {
     const msg = m as RequestMessage;
     const params = msg.params as any;
     if (CreateElementMessage.type.isRequest(msg)) {
-      return this.createTouches(params, cursor).map(([node]) => node);
+      return this.createTouches(params, cursor, isLeaf);
     }
     if (UpdateElementMessage.type.isRequest(msg)) {
       const element = this.getElement(params.element);
+      const reshapes =
+        params.content != undefined ||
+        (params.attributes != null && "class" in params.attributes);
       return [
-        params.content != undefined ? element : undefined,
-        params.style != undefined || params.attributes != undefined
-          ? element?.parentElement
-          : undefined,
+        [params.content != undefined ? element : undefined, reshapes],
+        [
+          params.style != undefined || params.attributes != undefined
+            ? element?.parentElement
+            : undefined,
+          reshapes,
+          element,
+        ],
       ];
     }
     if (
       DestroyElementMessage.type.isRequest(msg) ||
       MoveElementMessage.type.isRequest(msg)
     ) {
-      return [this.getElement(params.element)?.parentElement];
+      return [[this.getElement(params.element)?.parentElement, true]];
     }
     return [];
   }
 
-  protected touch(nodes: (Element | null | undefined)[]) {
+  protected touch(touches: Touch[]) {
     const overlay = this.app.overlay;
-    for (const node of nodes) {
-      for (let n = node; n && n !== overlay; n = n.parentElement) {
+    for (const touch of touches) {
+      for (let n = touch[0]; n && n !== overlay; n = n.parentElement) {
         (n as any).__sdRev = ((n as any).__sdRev ?? 0) + 1;
+      }
+      for (const owner of touchedLeafOwners(touch, overlay, isTextLeaf)) {
+        (owner as any).__sdLeafRev = ((owner as any).__sdLeafRev ?? 0) + 1;
       }
     }
   }
@@ -3636,7 +3704,7 @@ export default class UIManager extends Manager {
         kept(el) &&
         (!stale.includes(el) ||
           (JSON.stringify(a.__sdAll) === sig &&
-            (leavesOf(el).length === 0 || a.__sdAllRev === (a.__sdRev ?? 0))))
+            (leavesOf(el).length === 0 || a.__sdAllRev === (a.__sdLeafRev ?? 0))))
       );
     };
     const holding =
@@ -3692,7 +3760,7 @@ export default class UIManager extends Manager {
       (el as any).__sdTxt = sig;
       (el as any).__sdLeaves = leavesOf(el);
 
-      (el as any).__sdTxtRev = (el as any).__sdRev ?? 0;
+      (el as any).__sdTxtRev = (el as any).__sdLeafRev ?? 0;
       (el as any).__sdTxtAtOnce = instant;
     }
     const enter: {
@@ -3730,7 +3798,7 @@ export default class UIManager extends Manager {
         }
         const held: unknown[] | undefined = (targetEl as any).__sdAll;
         if (empty) {
-          (targetEl as any).__sdAllRev = (targetEl as any).__sdRev ?? 0;
+          (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
         }
         (targetEl as any).__sdAll = empty
           ? [...instructions]
@@ -3742,7 +3810,7 @@ export default class UIManager extends Manager {
           this.removeWritten(contentEl);
         }
         (targetEl as any).__sdAll = [];
-        (targetEl as any).__sdAllRev = (targetEl as any).__sdRev ?? 0;
+        (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
       }
     }
     if (!this.revealsText()) {

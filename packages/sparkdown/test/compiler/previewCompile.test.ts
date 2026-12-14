@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { invertContentChanges } from "../../src/compiler/utils/invertContentChanges";
+import { playRefusalOf } from "../../src/compiler/utils/startScene";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";
@@ -33,14 +34,16 @@ function screenplay(): string {
   return L.join("\n");
 }
 
-const pick = (p: any) => ({
+const pickExecution = (p: any) => ({
   chunks: programContent(p.chunks),
   functionLocations: p.functionLocations,
   sceneLocations: p.sceneLocations,
   context: p.context,
-  diagnostics: p.diagnostics,
   sceneAssets: p.sceneAssets,
+  playRefusal: playRefusalOf(p) ?? null,
 });
+
+const pick = (p: any) => ({ ...pickExecution(p), diagnostics: p.diagnostics });
 
 function stable(value: unknown): string {
   const walk = (v: any): any => {
@@ -78,8 +81,9 @@ function compilerFor(text: string, version = 1) {
   return c;
 }
 
-const cold = (text: string) =>
-  stable(pick(quiet(() => compilerFor(text).compile({ textDocument: { uri: URI } })).program));
+const coldProgram = (text: string) => quiet(() => compilerFor(text).compile({ textDocument: { uri: URI } })).program;
+
+const coldExecution = (text: string) => stable(pickExecution(coldProgram(text)));
 
 const posAt = (text: string, offset: number) => {
   const before = text.slice(0, offset).split("\n");
@@ -134,7 +138,7 @@ describe("a preview compile", () => {
       const preview = previewOf(c, 1, contentChanges);
 
       expect(preview.outdated).toBeUndefined();
-      expect(stable(pick(preview.program))).toBe(cold(after));
+      expect(stable(pickExecution(preview.program))).toBe(coldExecution(after));
     });
   }
 
@@ -166,7 +170,7 @@ describe("a preview compile", () => {
     const suggestion = change(typed.after, "speed = 5", "speed = 7");
     const preview = previewOf(c, 2, suggestion.contentChanges);
 
-    expect(stable(pick(preview.program))).toBe(cold(suggestion.after));
+    expect(stable(pickExecution(preview.program))).toBe(coldExecution(suggestion.after));
     expect(c.documents.get(URI)!.getText()).toBe(typed.after);
     expect(c.isProgramOutdated()).toBe(true);
   });
@@ -277,5 +281,65 @@ describe("the changes that undo an edit", () => {
     ];
     const edited = apply(text, [{ ...changes[0], text: "x\ny" }]);
     expect(apply(edited, invertContentChanges(text, changes))).toBe(text);
+  });
+});
+
+const sameLeaves = (before: ReadonlyMap<string, readonly unknown[]>, after: ReadonlyMap<string, readonly unknown[]>) => {
+  const differ: string[] = [];
+  for (const key of new Set([...before.keys(), ...after.keys()])) {
+    const a = before.get(key);
+    const b = after.get(key);
+    if (!a || !b || a.length !== b.length || a.some((leaf, i) => !Object.is(leaf, b[i]))) differ.push(key);
+  }
+  return differ;
+};
+
+describe("a preview compile and the validation runner", () => {
+  it("runs no validator and no check pass, only the passes that fill program fields", () => {
+    const base = screenplay();
+    const c = compilerFor(base);
+    quiet(() => c.compile({ textDocument: { uri: URI } }));
+    const compiled = c.validationRunner.lastRun.passes.map((pass) => pass.name);
+    expect(compiled).toEqual(expect.arrayContaining(["references", "validateSyntax", "validateTypes", "reconcile"]));
+
+    previewOf(c, 1, change(base, "speed = 5", "speed = 9").contentChanges);
+
+    const previewed = c.validationRunner.lastRun.passes.map((pass) => pass.name);
+    expect(previewed).toEqual([
+      "populateFiles",
+      "warnSharedLuauNames",
+      "populateDeclarationLocations",
+      "populateSceneAssets",
+      "buildContext",
+      "populateEngineChannels",
+      "populateImageThings",
+      "populateStyleImages",
+      "populateMorphChannel",
+    ]);
+  });
+
+  it("leaves every canonical cache entry, name array and recorded value as it was while previews interleave with compiles", () => {
+    let text = screenplay();
+    const c = compilerFor(text);
+    quiet(() => c.compile({ textDocument: { uri: URI } }));
+    let version = 1;
+    const steps = [
+      ["Line one of dialogue in scene 1.", "Line one of dialogue in scene 1, edited."],
+      ['name = "Hero"', 'name = "Heroine"'],
+      ["-> scene_3", "-> scene_2"],
+    ] as const;
+    for (const [find, replace] of steps) {
+      for (const edit of EDITS) {
+        const before = c.validationRunner.snapshot();
+        previewOf(c, version, change(text, edit.find, edit.replace).contentChanges);
+        expect(sameLeaves(before, c.validationRunner.snapshot())).toEqual([]);
+      }
+      const typed = change(text, find, replace);
+      version += 1;
+      c.updateDocument({ textDocument: { uri: URI, version }, contentChanges: typed.contentChanges } as never);
+      text = typed.after;
+      const compiled = quiet(() => c.compile({ textDocument: { uri: URI } }));
+      expect(stable(pick(compiled.program))).toBe(stable(pick(coldProgram(text))));
+    }
   });
 });

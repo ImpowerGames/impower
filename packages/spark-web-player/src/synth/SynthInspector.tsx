@@ -1,7 +1,10 @@
 import type { Synth } from "@impower/spark-engine/src/game/modules/audio/types/Synth";
 import { schema_synth } from "@impower/spark-engine/src/game/modules/audio/constructors/schema_synth";
 import type { FieldSource, FieldSources } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { ArpeggioSteps } from "./ArpeggioSteps";
+import { STEPS_PATH } from "./arpeggioStepOperations";
 import { EnvelopePoints } from "./EnvelopePoints";
 import { POINTS_PATH } from "./envelopePointOperations";
 import { calculatedNote, recordAt, sourceOf, useChange } from "../inspector/fieldSources";
@@ -430,6 +433,35 @@ function GroupPlot({ group, synth, audio }: { group: string; synth: Synth; audio
   return plot ? <WavePlot {...plot} /> : null;
 }
 
+function useRevealRecord(
+  fieldsRef: RefObject<HTMLDivElement>,
+  list: string,
+  active: number | undefined,
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  identity: readonly [string, string, boolean],
+) {
+  const revealed = useRef<string>();
+  useEffect(() => {
+    const container = fieldsRef.current;
+    if (active == null) revealed.current = undefined;
+    if (active == null || !container) return;
+    const key = JSON.stringify([identity[0], identity[1], active]);
+    if (revealed.current === key) return;
+    if (!open) {
+      setOpen(true);
+      return;
+    }
+    const row = container.querySelector(`[data-records="${list}"] [data-record-row="${active}"]`);
+    if (!row) return;
+    revealed.current = key;
+    const view = container.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < view.top) container.scrollTop -= view.top - top + 6;
+    else if (bottom > view.bottom) container.scrollTop += bottom - view.bottom + 6;
+  }, [active, open, ...identity]);
+}
+
 export function SynthInspector({
   state,
   editor,
@@ -449,6 +481,7 @@ export function SynthInspector({
   const held = useRef<HeldSynth>({ declaration: state.target, generation: 0, window: FULL_WINDOW });
   const followed = useRef<{ line?: number; property?: string }>();
   const [pointsOpen, setPointsOpen] = useState(true);
+  const [stepsOpen, setStepsOpen] = useState(true);
   const [tab, setTab] = useState<Tab>("edit");
   const [, setWindow] = useState<TrackWindow>(FULL_WINDOW);
   const { target, draft } = state;
@@ -482,25 +515,10 @@ export function SynthInspector({
     if (group) fieldsRef.current.scrollTop = group.offsetTop;
   }, [target.uri, target.name, target.property, state.line, state.edited, base != null]);
   const activePoint = recordAt(fields, POINTS_PATH, state.line, state.character);
-  const revealedPoint = useRef<string>();
-  useEffect(() => {
-    const container = fieldsRef.current;
-    if (activePoint == null) revealedPoint.current = undefined;
-    if (activePoint == null || !container) return;
-    const key = JSON.stringify([target.uri, target.name, activePoint]);
-    if (revealedPoint.current === key) return;
-    if (!pointsOpen) {
-      setPointsOpen(true);
-      return;
-    }
-    const row = container.querySelector(`[data-records="synth-envelope-points"] [data-record-row="${activePoint}"]`);
-    if (!row) return;
-    revealedPoint.current = key;
-    const view = container.getBoundingClientRect();
-    const { top, bottom } = row.getBoundingClientRect();
-    if (top < view.top) container.scrollTop -= view.top - top + 6;
-    else if (bottom > view.bottom) container.scrollTop += bottom - view.bottom + 6;
-  }, [activePoint, pointsOpen, target.uri, target.name, base != null]);
+  const activeStep = recordAt(fields, STEPS_PATH, state.line, state.character);
+  const identity = [target.uri, target.name, base != null] as const;
+  useRevealRecord(fieldsRef, "synth-envelope-points", activePoint, pointsOpen, setPointsOpen, identity);
+  useRevealRecord(fieldsRef, "synth-arpeggio-steps", activeStep, stepsOpen, setStepsOpen, identity);
   const chain = shown ? effectChain(shown) : [...REORDERABLE_EFFECTS];
   const ordered = [
     ...GROUPS.filter(({ key }) => !reorderable.has(key) && GROUPS.findIndex((g) => g.key === key) < GROUPS.findIndex((g) => g.key === "tremolo")),
@@ -721,6 +739,17 @@ export function SynthInspector({
                     onTry={(frequency) => onTryNote?.(frequency)}
                     onPrepare={(frequency) => onPrepareNote?.(frequency)}
                     onUseBase={baseEditable ? (frequency) => void edit.commit(setField("pitch.frequency", frequency)) : undefined}
+                  />
+                ) : null}
+                {key === "arpeggio" && on ? (
+                  <ArpeggioSteps
+                    shown={shown}
+                    fields={fields}
+                    editable={editable}
+                    editor={edit}
+                    active={activeStep}
+                    open={stepsOpen}
+                    onToggle={() => setStepsOpen((open) => !open)}
                   />
                 ) : null}
                 {key === "envelope" ? (

@@ -38,10 +38,13 @@ export function parseBenchArgs(args) {
         break;
       case "--mode": {
         const mode = value(args, i++, name);
-        if (!["preview", "edit", "both", "coverage", "cold", "packed"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage, cold or packed");
+        if (!["preview", "edit", "both", "coverage", "cold", "packed", "select"].includes(mode)) throw new Error("--mode is preview, edit, both, coverage, cold, packed or select");
         out.mode = mode;
         break;
       }
+      case "--from":
+        out.from = count(value(args, i++, name), name, 1);
+        break;
       case "--structural":
         out.structural = true;
         break;
@@ -85,14 +88,26 @@ export function parseBenchArgs(args) {
     const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof"].filter((flag) => given.has(flag));
     if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
   }
+  if ((out.mode === "select") !== (out.from != null)) throw new Error("--mode select and --from go together");
+  if (out.mode === "select") {
+    if (out.structural || out.word != null || out.options) throw new Error("--mode select takes --line and --from, and edits nothing");
+    if (out.project && out.line == null) throw new Error("--project --mode select needs --line");
+    if (out.from === out.line) throw new Error("--from names the line the caret leaves, so it differs from --line");
+  }
   if (out.text != null && !out.structural) throw new Error("--text needs --structural");
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
   if (out.structural) {
     if (out.mode !== "both" && out.mode !== "edit") throw new Error("--structural measures the edit mode alone");
     out.mode = "edit";
     if (out.project && out.line == null) throw new Error("--project --structural needs --line");
-  } else if (out.project && out.mode !== "coverage" && out.mode !== "cold" && (out.line == null || out.word == null)) throw new Error("--project needs --line and --word");
+  } else if (out.project && !["coverage", "cold", "select"].includes(out.mode) && (out.line == null || out.word == null)) throw new Error("--project needs --line and --word");
   return out;
+}
+
+export function benchTarget(options, target) {
+  const line = options.line ?? target.line;
+  if (options.mode === "select" && options.from === line) throw new Error(`--from names the line the caret leaves, so it differs from the fixture's target line ${line}; pass another --line`);
+  return { line, word: options.mode === "select" ? options.word : (options.word ?? target.word) };
 }
 
 export function structuralEdits(documentText, line, text, indent) {
@@ -143,8 +158,7 @@ async function main(args) {
     if (options.fixture) {
       project = path.join(scratch, "fixture");
       const target = writePreviewFixture(project, options.loop != null ? buildLoopFixture({ passes: options.loop }) : undefined);
-      line ??= target.line;
-      word ??= target.word;
+      ({ line, word } = benchTarget(options, target));
       console.log(`fixture: ${project}`);
     }
     project = path.resolve(project);
@@ -171,7 +185,7 @@ async function main(args) {
     const lineText = source.split(/\r?\n/)[line - 1] ?? "";
     const structural = options.structural ? structuralEdits(source, line, options.text ?? STRUCTURAL_TEXT, options.indent) : undefined;
     let replacements = [];
-    if (!structural) {
+    if (!structural && options.mode !== "select") {
       const around = tokenAround(lineText, word);
       if (!around) throw new Error(`"${word}" is not on line ${line}: ${JSON.stringify(lineText)}`);
       replacements = options.options ?? imageOptions(listFiles(project), around.prefix, around.token);
@@ -183,7 +197,7 @@ async function main(args) {
     for (const mode of modes) {
       const json = options.json ? path.resolve(`${options.json}.${mode}.json`) : path.join(scratch, `${mode}.json`);
       const gaps = cpuProf ? path.join(cpuProf, `${mode}.gaps.json`) : undefined;
-      const config = { project, line, word, options: replacements, structural, mode, samples: options.samples, warmup: options.warmup, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${mode}`, windows: cpuProf && path.join(cpuProf, `${mode}.windows.json`), startingValues: options.startingValues };
+      const config = { project, line, from: options.from, word, options: replacements, structural, mode, samples: options.samples, warmup: options.warmup, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${mode}`, windows: cpuProf && path.join(cpuProf, `${mode}.windows.json`), startingValues: options.startingValues };
       const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${mode}.cpuprofile`] : [];
       const run = spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
       if (run.status !== 0) failed = true;

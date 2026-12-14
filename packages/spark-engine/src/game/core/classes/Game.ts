@@ -740,6 +740,8 @@ export class Game<T extends M = {}> {
 
   protected _plannedRouteStart?: string;
 
+  protected _plannedRouteDisplayMode?: StartingDisplayMode;
+
   protected _startPlans = new Map<string, { plan: StartSetting; json: string }>();
 
   protected _startPlansRoot?: ProgramRoot | null;
@@ -2068,6 +2070,7 @@ export class Game<T extends M = {}> {
     this._plannedRouteChangeId = this._program.changes?.id;
     this._plannedRouteRoot = this.root;
     this._plannedRouteStart = this.keptStartPlan(route.from).json;
+    this._plannedRouteDisplayMode = this._startingDisplayMode;
     this.simulateFlow = route.from;
     this._startAddress = route.to;
     this._routeDecisionsFrom = fromDecision;
@@ -2250,7 +2253,8 @@ export class Game<T extends M = {}> {
   protected plannedRouteStartsAs(from: string): boolean {
     return (
       this._plannedRoute?.from === from &&
-      this.keptStartPlan(from).json === this._plannedRouteStart
+      this.keptStartPlan(from).json === this._plannedRouteStart &&
+      this._startingDisplayMode === this._plannedRouteDisplayMode
     );
   }
 
@@ -2264,6 +2268,18 @@ export class Game<T extends M = {}> {
     }
     if (!this._program.changes) {
       return { replayOnly: false };
+    }
+    if (
+      this._plannedRouteRoot === this.root &&
+      this._plannedRouteChangeId === this._program.changes.id
+    ) {
+      const validSteps = route.steps.length;
+      const replayCheckpointIndex = this.findReplayCheckpoint(validSteps);
+      return {
+        validSteps,
+        ...(replayCheckpointIndex != null ? { replayCheckpointIndex } : {}),
+        replayOnly: false,
+      };
     }
     const validSteps = validAddressPrefixLength(
       route.steps,

@@ -717,6 +717,9 @@ export class AssetModule extends Module<
         runs.push(...pictureRuns([...ahead, ...route], shown, fallback));
       }
     }
+    for (const { target, picture } of ui.stylePictures()) {
+      runs.push({ target, assets: [picture], distance: 1, scope: [], framings: [], effects: [] });
+    }
     const merged = new Map<string, DrawAheadPicture>();
     for (const run of runs) {
       if (run.distance <= 0) {
