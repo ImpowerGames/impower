@@ -1466,7 +1466,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const tasks: Promise<void>[] = [];
     for (const element of this.styleImageElements()) {
       const picture = carried.get(element.id);
-      if (picture === undefined || this._state.styleImage?.[element.id]) {
+      const record = this._state.styleImage?.[element.id];
+      if (picture === undefined || (record && !(record.held && record.wrote === undefined))) {
         continue;
       }
       const written = this.applyStyleImage(element, picture);

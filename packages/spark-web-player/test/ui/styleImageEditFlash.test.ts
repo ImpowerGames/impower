@@ -218,6 +218,80 @@ const pictures = (h: DOMHarness): string[] => {
     .map((instance) => instance.getAttribute("image") ?? "");
 };
 
+const AFTER_LINE_PICTURE = (third: string, fourth: string) => `define hero as character with
+  name = "HERO"
+end
+
+layout card {
+  box #clear {
+    image
+  }
+}
+
+style box {
+  position = absolute
+  top = 0
+  left = 0
+  width = 240px
+  height = 240px
+  image = ui_box
+}
+
+scene start
+  [[open card]]
+
+  HERO:
+    Line one.
+
+  [[show box portrait]]
+
+  HERO:
+    Line two with the portrait.
+
+  HERO:
+    ${third}
+
+  HERO:
+    ${fourth}
+end
+`;
+
+for (const [edited, before, after, needle] of [
+  ["the line after the clear", ["Line three.", "Line four before."], ["Line three.", "Line four after."], "Line four before."],
+  ["the clearing line", ["Line three before.", "Line four."], ["Line three after.", "Line four."], "Line three before."],
+] as const) {
+  test(`an edit of ${edited} keeps the #clear box's style picture after a line picture`, async () => {
+    const initial = AFTER_LINE_PICTURE(...before);
+    const line = initial.split("\n").findIndex((l) => l.includes(needle));
+    const h = createDOMHarness(initial, 0, { files: [...FILES, PORTRAIT_FILE], autoOpenAll: false, reactive: true });
+    await h.ready;
+    cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
+    const frames: FrameRequestCallback[] = [];
+    h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+    const tick = async () => {
+      for (const f of frames.splice(0)) f(0);
+      await flushMicrotasks(25);
+    };
+    await h.edit(initial, line);
+    await flushMicrotasks(40);
+    await tick();
+    await tick();
+    expect(pictures(h)).toEqual(["ui_box"]);
+
+    const seen: number[] = [];
+    const observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(shown(h)));
+    observer.observe(box(h), { childList: true, subtree: true, attributes: true });
+    await h.edit(AFTER_LINE_PICTURE(...after), line);
+    seen.push(shown(h));
+    await tick();
+    seen.push(shown(h));
+    await tick();
+    seen.push(shown(h));
+    expect(seen.map((count) => count > 0)).toEqual(seen.map(() => true));
+    expect(pictures(h)).toEqual(["ui_box"]);
+  });
+}
+
 for (const [from, to, expected] of [
   ["Line one", "Line three", "portrait"],
   ["Line three", "Line one", "ui_box"],
