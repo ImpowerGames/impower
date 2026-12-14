@@ -225,6 +225,7 @@ export function scanAssetDirectives(
     writes: [],
   };
   let raw = false;
+  let spans = 0;
   let escaped = false;
   for (let i = 0; i < text.length; ) {
     const char = text[i]!;
@@ -236,12 +237,16 @@ export function scanAssetDirectives(
     }
     const span = readSpanOpen(text, i);
     if (span) {
-      raw = true;
+      spans += 1;
       i = span.next;
       continue;
     }
     if (char === SPAN_CLOSE) {
-      raw = false;
+      spans = Math.max(0, spans - 1);
+      i += 1;
+      continue;
+    }
+    if (spans > 0) {
       i += 1;
       continue;
     }

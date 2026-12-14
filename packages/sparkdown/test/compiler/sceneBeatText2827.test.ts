@@ -48,6 +48,7 @@ end
 const EDGES = `scene start
   \`[[show backdrop room]]\`
   \`((play music theme))\`
+  \`\` \` [[show backdrop room]] \`\`
   text:
     [[show backdrop room]]
   [[show portrait bunny]]
@@ -112,6 +113,7 @@ describe("the scene table lists every beat that shows text (#2827)", () => {
     ).toEqual([
       { line: "`[[show backdrop room]]`", text: true, loads: false },
       { line: "`((play music theme))`", text: true, loads: false },
+      { line: "`` ` [[show backdrop room]] ``", text: true, loads: false },
       { line: "[[show backdrop room]]", text: false, loads: true },
       { line: "[[show portrait bunny]]", text: false, loads: true },
       { line: "* Start [only] after # first # second", text: true, loads: false },
