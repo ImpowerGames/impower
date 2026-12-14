@@ -99,7 +99,7 @@ describe("a compile with statement chunks", () => {
       successors: ["ELSEWHERE"],
     });
     expect(assets["ELSEWHERE"]).toMatchObject({ image: ["street"] });
-    const beats = assets["MAIN"]!.beats;
+    const beats = assets["MAIN"]!.beats.filter((beat) => beat.image || beat.audio);
     expect(beats.map((beat) => locator.locationOf(beat.address)?.startLine)).toEqual([3, 6]);
     expect(beats[0]!.address).toBe(locator.addressAt(MAIN_URI, 3));
     expect(beats[1]!.address).toBe(locator.addressAt(MAIN_URI, 6));

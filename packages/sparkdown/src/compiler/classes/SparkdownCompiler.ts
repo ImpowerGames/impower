@@ -114,6 +114,8 @@ import type { LowerContext } from "../lower/context";
 import { ContinuationGroup } from "../lower/utils/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
 import { nodeNameSet } from "../utils/nodeNameSet";
+import { findKeywordNodes } from "../utils/findKeywordNodes";
+import type { SparkdownNodeName } from "../types/SparkdownNodeName";
 import type {
   ScriptBody,
   ScriptLoop,
@@ -258,18 +260,20 @@ const OTHER_LOOP_NODES = nodeNameSet([
   "LuauSparkdownExplicitLoop",
 ]);
 const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
-const UI_DECLARATION_NODES = nodeNameSet([
-  "LuauLayout",
-  "LuauScreen",
-  "LuauComponent",
-  "LuauStyle",
-  "LuauAnimation",
-  "LuauTheme",
-  "LuauFraming",
-  "LuauMorph",
-  "LuauStream",
-]);
+const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
+  ["LuauLayout", "layout"],
+  ["LuauScreen", "screen"],
+  ["LuauComponent", "component"],
+  ["LuauStyle", "style"],
+  ["LuauAnimation", "animation"],
+  ["LuauTheme", "theme"],
+  ["LuauFraming", "framing"],
+  ["LuauMorph", "morph"],
+  ["LuauStream", "stream"],
+];
+const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) => name));
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
+const UI_SPAN_KEYWORDS = [...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword), "define"];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 const GAME_WIDE_EXAMPLES: Record<string, { name: string; otherwise: string }> = {
   showing: { name: "action", otherwise: "the name is not showing" },
@@ -3314,7 +3318,9 @@ export class SparkdownCompiler {
       }
     }
 
-    this.validateSceneStructure(uri, onDiagnostic);
+    if (!this._config.skipValidation) {
+      this.validateSceneStructure(uri, onDiagnostic);
+    }
 
     const autoTerminate = (flow: FlowBase): void => {
       if (!flow.isFunction) {
@@ -4445,18 +4451,12 @@ export class SparkdownCompiler {
       const type = headerTypeNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
-    tree.iterate({
-      enter: (node) => {
-        const ui =
-          UI_DECLARATION_NODES.has(node.name) ||
-          (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node.node)));
-        if (!ui) {
-          return undefined;
-        }
-        spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
-        return false;
-      },
-    });
+    const ui = (node: SyntaxNode) =>
+      UI_DECLARATION_NODES.has(node.name) ||
+      (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node)));
+    for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
+      spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
+    }
     return spans;
   }
 
@@ -5812,7 +5812,8 @@ export class SparkdownCompiler {
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (doc) this._passWork.walked("morphSources", scriptUri, this.documents.tree(scriptUri));
-      if (!doc || !/\bmorph\b/.test(doc.read(0, doc.length))) continue;
+      const text = doc?.read(0, doc.length);
+      if (!doc || text === undefined || !/\bmorph\b/.test(text)) continue;
       const tree = this.documents.tree(scriptUri);
       if (!tree) continue;
       scripts.push({
@@ -5822,7 +5823,7 @@ export class SparkdownCompiler {
         tree,
       });
       parts.push(`U${scriptUri}`);
-      for (const node of findMorphNodes(tree)) {
+      for (const node of findMorphNodes(tree, text)) {
         morphs.set(scriptUri, (morphs.get(scriptUri) ?? 0) + 1);
         const start = doc.positionAt(node.from);
         const shape: string[] = [];

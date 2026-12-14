@@ -124,7 +124,7 @@ describe("AssetModule", () => {
     expect(keys.some((k) => k.startsWith("audio."))).toBe(false);
   });
 
-  it("predicts a bounded window ahead in play, spilling into the next scene", async () => {
+  it("predicts a bounded window of beats that show text ahead in play, spilling into the next scene", async () => {
     const h = createHarness(
       `define assets as config with\n  predict_distance = 3\nend\n\n${STORY}`,
       0,
@@ -133,17 +133,20 @@ describe("AssetModule", () => {
     await h.ready;
     h.reset();
     const beats = h.game.program.sceneAssets!["A"]!.beats;
-    expect(beats.length).toBe(4);
+    expect(beats.map((b) => Boolean(b.text))).toEqual([false, false, true, false, true, false]);
     h.game.observeScene(beats[0]!.address);
     let prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches).toHaveLength(1);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([2, 3]);
     expect(itemKeys(prefetches[0])).toEqual([
       "/file:/proj/room.png?v=1",
       "/file:/proj/bunny.png?v=1",
+      "/file:/proj/hat.png?v=1",
       "audio.theme",
     ]);
+    expect(itemKeys(prefetches[1])).toEqual(["/file:/proj/room2.png?v=1"]);
     h.reset();
-    (h.game.module.assets as any).predictFrom("A", beats[2]!.address, true);
+    const bunny = beats.find((b) => b.image?.includes("bunny"))!;
+    (h.game.module.assets as any).predictFrom("A", bunny.address, true);
     prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.map((m) => m.params.priority)).toEqual([2, 3]);
     expect(itemKeys(prefetches[0])).toEqual([

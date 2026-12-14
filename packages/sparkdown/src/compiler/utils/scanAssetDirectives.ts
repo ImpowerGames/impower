@@ -402,3 +402,29 @@ export function scanAssetDirectives(
   }
   return capturedBeat(names, address, capture);
 }
+
+export function showsText(text: string): boolean {
+  for (let i = 0; i < text.length; ) {
+    const char = text[i]!;
+    const next = text[i + 1] ?? "";
+    const closer =
+      char === "[" && next === "["
+        ? "]]"
+        : char === "(" && next === "("
+          ? "))"
+          : null;
+    if (closer) {
+      const closeIndex = text.indexOf(closer, i + 2);
+      if (closeIndex < 0) {
+        return false;
+      }
+      i = closeIndex + 2;
+      continue;
+    }
+    if (char.trim() !== "") {
+      return true;
+    }
+    i += 1;
+  }
+  return false;
+}
