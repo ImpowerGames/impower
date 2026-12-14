@@ -108,16 +108,16 @@ describe("the scene table lists every beat that shows text (#2827)", () => {
 
   it("reads the display call's text and parts, so raw text and tagged choices show text and a speaker or table named text does not", () => {
     expect(
-      rowsOf(EDGES)("start").map(({ line, text }) => ({ line, text })),
+      rowsOf(EDGES)("start").map(({ line, text, loads }) => ({ line, text, loads })),
     ).toEqual([
-      { line: "`[[show backdrop room]]`", text: true },
-      { line: "`((play music theme))`", text: true },
-      { line: "[[show backdrop room]]", text: false },
-      { line: "[[show portrait bunny]]", text: false },
-      { line: "* Start [only] after # first # second", text: true },
-      { line: "Took it.", text: true },
-      { line: "* Simple choice.", text: true },
-      { line: "Simple body.", text: true },
+      { line: "`[[show backdrop room]]`", text: true, loads: false },
+      { line: "`((play music theme))`", text: true, loads: false },
+      { line: "[[show backdrop room]]", text: false, loads: true },
+      { line: "[[show portrait bunny]]", text: false, loads: true },
+      { line: "* Start [only] after # first # second", text: true, loads: false },
+      { line: "Took it.", text: true, loads: false },
+      { line: "* Simple choice.", text: true, loads: false },
+      { line: "Simple body.", text: true, loads: false },
     ]);
   });
 });

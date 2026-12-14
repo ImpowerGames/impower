@@ -234,6 +234,17 @@ export function scanAssetDirectives(
       i += 1;
       continue;
     }
+    const span = readSpanOpen(text, i);
+    if (span) {
+      raw = true;
+      i = span.next;
+      continue;
+    }
+    if (char === SPAN_CLOSE) {
+      raw = false;
+      i += 1;
+      continue;
+    }
     if (char === "`") {
       raw = !raw;
       i += 1;
