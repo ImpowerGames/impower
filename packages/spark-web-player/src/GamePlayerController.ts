@@ -21,6 +21,7 @@ import {
   ApplyDefinitionEdit,
   AuditionDefinition,
   ConfigureDefinitionPreview,
+  ShowingDefinitionInspector,
   DraftDefinitionField,
   EditDefinitionInPreview,
   type DefinitionPreviewPoint,
@@ -623,6 +624,7 @@ export class GamePlayerController {
           const showing = this._inspectorPreview?.type;
           if (this._inspectorShowing !== showing) {
             this._inspectorShowing = showing;
+            sendProtocolMessage(ShowingDefinitionInspector.notification({ type: showing ?? null }), this.host);
             this.publishGameState();
           }
         },
