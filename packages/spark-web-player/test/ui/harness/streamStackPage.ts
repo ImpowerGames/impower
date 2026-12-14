@@ -257,6 +257,66 @@ async function hurry(text: string, step = 200) {
   return finish();
 }
 
+async function clickStaged() {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  const before = entriesOf().filter((el) => getComputedStyle(el).visibility === "visible");
+  const last = before[before.length - 1];
+  const stream = document.querySelector<HTMLElement>("#game-ui .stream");
+  const backgroundBefore = stream ? getComputedStyle(stream).backgroundColor : "";
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  for (let i = 0; i < 10; i += 1) {
+    coordinator()?.onUpdate({ deltaMS: 0 });
+    await flush();
+    await frame();
+  }
+  const added = entriesOf().filter((el) => !before.includes(el));
+  return {
+    leaving: before.map((el) => el.getAttribute("data-presence")),
+    lastIsLast: last?.matches(":last-child") ?? false,
+    added: added.map(textOf),
+    addedShown: added.filter((el) => getComputedStyle(el).visibility === "visible").map(textOf),
+    addedPseudoPaused: added.every(
+      (el) => getComputedStyle(el, "::before").animationPlayState === "paused" && getComputedStyle(el, "::after").animationPlayState === "paused",
+    ),
+    addedVisible: added
+      .flatMap((el) => [el, ...Array.from(el.querySelectorAll("*"))])
+      .filter((node) => getComputedStyle(node).visibility === "visible")
+      .map((node) => node.className),
+    addedTransitions: added.flatMap(transitionsOf),
+    backgroundBefore,
+    backgroundDuring: stream ? getComputedStyle(stream).backgroundColor : "",
+  };
+}
+
+const transitionsOf = (el: Element) =>
+  el.getAnimations({ subtree: true }).flatMap((animation) => (animation instanceof CSSTransition ? [animation.transitionProperty] : []));
+
+async function afterReveal(text: string, wait: number) {
+  const leaving = entriesOf().filter((el) => el.getAttribute("data-presence") === "hide");
+  let reveal: { presence: string | null; transitions: string[] } | undefined;
+  for (const end = performance.now() + 5000; performance.now() < end; ) {
+    await frame();
+    const entry = entriesOf().find((el) => textOf(el) === text && !el.hasAttribute("data-sd-staged"));
+    if (entry && leaving.every((el) => !el.isConnected)) {
+      reveal = { presence: entry.getAttribute("data-presence"), transitions: transitionsOf(entry) };
+      break;
+    }
+  }
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  await frame();
+  const entry = entriesOf().find((el) => textOf(el) === text);
+  const style = entry ? getComputedStyle(entry) : undefined;
+  return {
+    reveal,
+    presence: entry?.getAttribute("data-presence") ?? null,
+    background: style?.backgroundColor ?? "",
+    marginTop: style?.marginTop ?? "",
+    transitions: entry ? transitionsOf(entry) : [],
+  };
+}
+
 async function evaluate(fn: string) {
   game.story.EvaluateFunction(fn, []);
   game.module.ui.refreshLayouts();
@@ -646,6 +706,8 @@ function originHeld(selector: string) {
 }
 
 (window as unknown as { stackProbe: unknown }).stackProbe = {
+  clickStaged,
+  afterReveal,
   originHeld,
   readsAfterFire,
   measureReads,

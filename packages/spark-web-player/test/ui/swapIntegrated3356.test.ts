@@ -52,7 +52,9 @@ const shown = (h: H): string =>
   ((h.game as any)._coordinator?._instructions?.text?.dialogue ?? []).map((event: any) => event.text).join("");
 
 const bubbles = (h: H): string[] =>
-  Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble")).map((el) => el.textContent ?? "");
+  Array.from(h.overlay.querySelectorAll<HTMLElement>(".bubble"))
+    .filter((el) => h.overlay.ownerDocument.defaultView!.getComputedStyle(el).visibility !== "hidden")
+    .map((el) => el.textContent ?? "");
 
 const held = (h: H) => (h.overlay as any).__sdBeat as { params: { swap?: boolean; after?: string[] }; leaving?: boolean } | undefined;
 

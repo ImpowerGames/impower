@@ -10,6 +10,7 @@ export interface BeatParams {
   sweep?: boolean;
   swap?: boolean;
   after?: string[];
+  waitsForSwap?: boolean;
   source?: DocumentLocation;
 }
 
