@@ -57,25 +57,24 @@ const getColor = (
     if (name && colorTable && Object.hasOwn(colorTable, name)) {
       const colorStruct = colorTable[name];
       if (colorStruct) {
-        const value = colorStruct.value;
-        const rgb = colord(value).toRgb();
-        const color = Color.create(
-          rgb.r / 255,
-          rgb.g / 255,
-          rgb.b / 255,
-          rgb.a,
-        );
-        return color;
+        return parseColor(colorStruct.value);
       }
     }
     if (requireValidReference) {
       return null;
     }
   }
-  const trimmedText = stripQuotes(text);
-  if (trimmedText) {
-    const rgb = colord(trimmedText).toRgb();
-    return Color.create(rgb.r / 255, rgb.g / 255, rgb.b / 255, rgb.a);
+  return parseColor(stripQuotes(text));
+};
+
+const parseColor = (value: unknown) => {
+  if (typeof value !== "string" || !value) {
+    return null;
   }
-  return null;
+  const parsed = colord(value);
+  if (!parsed.isValid()) {
+    return null;
+  }
+  const rgb = parsed.toRgb();
+  return Color.create(rgb.r / 255, rgb.g / 255, rgb.b / 255, rgb.a);
 };

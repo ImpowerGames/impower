@@ -11,16 +11,15 @@ import {
 import { type CloseMatchData } from "../utils/closeMatch";
 import { formatList } from "../utils/formatList";
 import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
-import { readProperty } from "../utils/readProperty";
 import { typedImageTypes } from "../utils/resolveImageReference";
 import type { AnnotationItem, Outcome, ProjectReadView, StatementValidator } from "./contracts";
 import { CONFIGURED_DEFINITIONS, DECLARED_PARENT_TYPE } from "./inputTables";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
+  ASSIGNED_VALUE_TYPE,
   declarationKeyOf,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
-  POSSIBLE_STRING_IDENTIFIERS,
   SCHEMA_SCALAR_TYPES,
 } from "./tables/declarationExpectations";
 import { LAYER_NAME } from "./tables/layerNames";
@@ -38,7 +37,6 @@ export const REFERENCE_CODES = {
   ambiguousAlias: "ambiguous-alias",
   layerAndCharacter: "layer-and-character",
   otherKind: "other-kind",
-  invalidValue: "invalid-property-value",
   propertyType: "property-type",
 } as const;
 
@@ -152,12 +150,12 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
       }
     }
   }
+  const declaration = declarationKeyOf(reference.assigned);
+  const expectedSelectorTypes = read.get(EXPECTED_SELECTOR_TYPES, declaration);
+  if (!reference.prop && expectedSelectorTypes.includes("color")) {
+    outcomes.push({ kind: "color", from, to });
+  }
   if (reference.selectors) {
-    const declaration = declarationKeyOf(reference.assigned);
-    const expectedSelectorTypes = read.get(EXPECTED_SELECTOR_TYPES, declaration);
-    if (expectedSelectorTypes.includes("color")) {
-      outcomes.push({ kind: "color", from, to });
-    }
     const selector = reference.selectors[0];
     let found: ResolvedSelector | undefined;
     for (const s of reference.selectors) {
@@ -172,12 +170,7 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
     const aliasOwners =
       aliasMatches.find((owners) => owners.length === 1) ?? aliasMatches.find((owners) => owners.length > 1) ?? [];
     const layer = layoutElementName(selector);
-    if (
-      reference.stylingStringIdentifier &&
-      selector?.name &&
-      read.get(POSSIBLE_STRING_IDENTIFIERS, declaration).includes(selector.name)
-    ) {
-    } else if (found) {
+    if (found) {
       if (expectedSelectorTypes.length > 0 && found.typed && !expectedSelectorTypes.includes(found.type as string)) {
         report(
           REFERENCE_CODES.notAssignable,
@@ -251,39 +244,26 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
             ? `type named \`${selector.types[0]}\``
             : `type`;
       const type = selector?.displayType || selector?.types?.[0] || expectedSelectorTypes[0];
-      const invalidStylingStringIdentifier = reference.stylingStringIdentifier && !type;
       const searched = selector?.types && selector.types.length > 0 ? selector.types : expectedSelectorTypes;
       report(
-        invalidStylingStringIdentifier ? REFERENCE_CODES.invalidValue : REFERENCE_CODES.unresolvedName,
-        invalidStylingStringIdentifier ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
-        invalidStylingStringIdentifier ? `Invalid property value` : `Cannot find ${validDescription}`,
-        !invalidStylingStringIdentifier && selector?.name && !selector.name.includes(".")
-          ? missingAmong(selector.name, type, searched)
-          : undefined,
+        REFERENCE_CODES.unresolvedName,
+        DiagnosticSeverity.Warning,
+        `Cannot find ${validDescription}`,
+        selector?.name && !selector.name.includes(".") ? missingAmong(selector.name, type, searched) : undefined,
       );
     }
-  } else if (reference.assigned) {
-    const declaration = reference.assigned;
-    const structType = declaration.type;
-    const structName = declaration.name || "$default";
-    const structProperty = declaration.property;
-    if (structType && structProperty) {
-      const struct = read.entry(structType, structName);
-      if (struct) {
-        const definedPropertyValue = readProperty(structProperty, struct);
-        if (definedPropertyValue !== undefined) {
-          const key = declarationKeyOf(declaration);
-          const expected = read.get(EXPECTED_PROPERTY_VALUE, key);
-          if (expected && typeof definedPropertyValue !== expected.typeOf) {
-            const scalarTypes = read.get(SCHEMA_SCALAR_TYPES, key);
-            if (!scalarTypes?.includes(typeof definedPropertyValue)) {
-              report(
-                REFERENCE_CODES.propertyType,
-                DiagnosticSeverity.Error,
-                `Cannot assign '${typeof definedPropertyValue}' to '${expected.label}' property`,
-              );
-            }
-          }
+  } else if (reference.prop) {
+    const assignedType = read.get(ASSIGNED_VALUE_TYPE, declaration);
+    if (assignedType !== undefined) {
+      const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
+      if (expected && assignedType !== expected.typeOf && !(expected.named && assignedType === "string")) {
+        const scalarTypes = read.get(SCHEMA_SCALAR_TYPES, declaration);
+        if (!scalarTypes?.includes(assignedType)) {
+          report(
+            REFERENCE_CODES.propertyType,
+            DiagnosticSeverity.Error,
+            `Cannot assign '${assignedType}' to '${expected.label}' property`,
+          );
         }
       }
     }
