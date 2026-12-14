@@ -1427,9 +1427,10 @@ spark-web-player #toolbar.snapping {
 
 spark-web-player #resize-handle {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 50%;
-  transform: translate(-50%, -50%);
+  z-index: 2;
+  transform: translateX(-50%);
   width: var(--swp-resize-handle-width);
   height: var(--swp-resize-handle-height);
   border-radius: var(--swp-resize-handle-radius);
