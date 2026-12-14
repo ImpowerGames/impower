@@ -310,6 +310,37 @@ describe("hold Play to repeat at the dialogue syllable spacing", () => {
     act(() => { vi.advanceTimersByTime(1000); });
     expect(onPlay).toHaveBeenCalledTimes(9);
   });
+
+  it("stops a held Play at Escape", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const { query, onPlay } = mount();
+    const play = query<HTMLButtonElement>(".synth-play");
+    play.getBoundingClientRect = () => ({ left: 0, top: 0, right: 40, bottom: 20, width: 40, height: 20, x: 0, y: 0 }) as DOMRect;
+
+    act(() => { play.dispatchEvent(pointer("pointerdown", { x: 10, y: 10 })); });
+    act(() => { vi.advanceTimersByTime(425); });
+    expect(onPlay).toHaveBeenCalledTimes(3);
+    act(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(onPlay).toHaveBeenCalledTimes(3);
+    expect(play.dataset["held"]).toBeUndefined();
+  });
+
+  it("stops a held Play when the held pointer leaves the button", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const { query, onPlay } = mount();
+    const play = query<HTMLButtonElement>(".synth-play");
+    play.getBoundingClientRect = () => ({ left: 0, top: 0, right: 40, bottom: 20, width: 40, height: 20, x: 0, y: 0 }) as DOMRect;
+
+    act(() => { play.dispatchEvent(pointer("pointerdown", { x: 10, y: 10 })); });
+    act(() => { play.dispatchEvent(pointer("pointermove", { x: 30, y: 15 })); });
+    act(() => { vi.advanceTimersByTime(425); });
+    expect(onPlay).toHaveBeenCalledTimes(3);
+    act(() => { play.dispatchEvent(pointer("pointermove", { x: 340, y: 15 })); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(onPlay).toHaveBeenCalledTimes(3);
+    expect(play.dataset["held"]).toBeUndefined();
+  });
 });
 
 describe("the preview controller for tried notes", () => {

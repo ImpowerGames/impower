@@ -1,0 +1,10 @@
+store g = 0
+
+scene start
+  & g = api.make()
+  Before.
+  choose
+    * Go
+      Result {g()}.
+  end
+end

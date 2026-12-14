@@ -72,7 +72,11 @@ const valueInThread = (
     }
     const name = at.variableName;
     const contextIndex = at.contextIndex === -1 ? thread.callstack.length : at.contextIndex;
-    const scopes = thread.callstack[contextIndex - 1]?.temporaryScopes;
+    const scopes = story.state.callStack.ElementAt(
+      contextIndex,
+      at.contextIndex === -1 ? null : at,
+      thread,
+    )?.temporaryScopes;
     let found: InkObject | null | undefined;
     if (scopes && name !== null) {
       if (at.scopeIndex >= 0 && scopes[at.scopeIndex]?.has(name)) {

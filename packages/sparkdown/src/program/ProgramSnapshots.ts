@@ -6,7 +6,10 @@ import {
   Value,
   VariablePointerValue,
 } from "../runtime/Value";
-import type { SnapshotBarrier } from "../runtime/VariablesState";
+import type {
+  DeclaredGlobals,
+  SnapshotBarrier,
+} from "../runtime/VariablesState";
 import type { ProgramRoot } from "./ProgramRoot";
 import { countIdOf } from "./ProgramSymbols";
 import type {
@@ -227,6 +230,7 @@ export interface ProgramSnapshot {
   readonly table: ProgramTable;
   readonly generation: number;
   readonly engine: object;
+  readonly declared: DeclaredGlobals;
   readonly positional: PositionalCopy;
   readonly visits: Uint32Array | null;
   readonly turns: Int32Array | null;
@@ -378,6 +382,7 @@ export const captureSnapshot = (
       table: root.table,
       generation: root.generation,
       engine,
+      declared: state.variablesState.Declared,
       positional,
       visits: state.visits.slice(),
       turns: state.turns.slice(),
@@ -429,6 +434,7 @@ export const captureSnapshot = (
       table: root.table,
       generation: root.generation,
       engine,
+      declared: state.variablesState.Declared,
       positional,
       visits: null,
       turns: null,
