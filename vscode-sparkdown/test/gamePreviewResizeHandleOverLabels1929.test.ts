@@ -1,0 +1,91 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium, type Browser } from "playwright";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("vscode", async () => {
+  const { fakeVscode } = await import("./fakeVscode");
+  return {
+    ...fakeVscode(),
+    ViewColumn: { Two: 2 },
+    Uri: {
+      parse: (uri: string) => ({ toString: () => uri }),
+      joinPath: (base: string, ...parts: string[]) => [base, ...parts].join("/"),
+    },
+  };
+});
+
+const PLAYER_CSS = readFileSync(
+  join(__dirname, "..", "..", "packages", "spark-web-player", "src", "spark-web-player.css"),
+  "utf8",
+);
+const URI = "vscode-test-web://mount/main/scripts/chapter-one/opening.sd";
+
+const bar = (left: string, right: string) => `
+  <div id="viewport">
+    <div id="toolbar">
+      <div id="resize-handle"></div>
+      <div id="left-items">
+        <div id="location-items">
+          <div id="launch-info"><span id="launch-state-icon" data-state="play"></span><span id="launch-label">${left}</span></div>
+          <div id="execution-info"><span id="connection-label">→</span><span id="executed-label">${left}</span></div>
+        </div>
+      </div>
+      <div id="middle-items"></div>
+      <div id="right-items"><div id="size-label">${right}</div></div>
+    </div>
+  </div>`;
+
+let browser: Browser;
+let template: string;
+
+beforeAll(async () => {
+  const { SparkdownPreviewGamePanelManager } =
+    await import("../src/managers/SparkdownPreviewGamePanelManager");
+  const manager: any = SparkdownPreviewGamePanelManager.instance;
+  template = manager.getWebviewContent(
+    { cspSource: "csp", asWebviewUri: (uri: string) => uri },
+    { extensionUri: "ext" },
+  );
+  browser = await chromium.launch();
+}, 120_000);
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+const handleShows = async (left: string, right: string) => {
+  const page = await browser.newPage({ viewport: { width: 600, height: 200 } });
+  try {
+    await page.setContent(
+      template
+        .replace(/<html([^>]*)>/, `<html$1 style="--vscode-editor-background: #1f1f1f; --vscode-foreground: #cccccc;">`)
+        .replace("</head>", `<style>${PLAYER_CSS}</style></head>`)
+        .replace("<body>", `<body class="ready">`)
+        .replace(/<spark-web-player([^>]*)><\/spark-web-player>/, `<spark-web-player$1>${bar(left, right)}</spark-web-player>`),
+    );
+    const box = (await page.locator("#resize-handle").boundingBox())!;
+    const clip = { x: box.x - 4, y: box.y - 4, width: box.width + 8, height: box.height + 8 };
+    const shown = await page.screenshot({ clip });
+    await page.addStyleTag({ content: "spark-web-player #resize-handle { visibility: hidden }" });
+    const hidden = await page.screenshot({ clip });
+    return !shown.equals(hidden);
+  } finally {
+    await page.close();
+  }
+};
+
+describe("the Game Preview's resize handle", () => {
+  it("in Chromium, paints nothing over location labels that reach the bar's centre", async () => {
+    expect({ long: await handleShows(`${URI} : 5`, "") }).toEqual({ long: false });
+  });
+
+  it("in Chromium, paints nothing over a size label that reaches the bar's centre", async () => {
+    expect({ size: await handleShows("", "1920 × 1080 ".repeat(8)) }).toEqual({ size: false });
+  });
+
+  it("in Chromium, still shows where the labels end before the bar's centre", async () => {
+    expect({ short: await handleShows("a : 5", "") }).toEqual({ short: true });
+  });
+});
