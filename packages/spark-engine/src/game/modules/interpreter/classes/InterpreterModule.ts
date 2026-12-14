@@ -157,6 +157,8 @@ export class InterpreterModule extends Module<
 
   protected _matcherCache = new Map<string, Matcher>();
 
+  protected _presenting?: boolean;
+
   protected getMatcher(pattern: string | undefined): Matcher | undefined {
     if (!pattern) {
       return undefined;
@@ -649,6 +651,22 @@ export class InterpreterModule extends Module<
   }
 
   queue(
+    tables: readonly Value[],
+    choices: string[],
+    content: string,
+    source?: ScriptLocation,
+    presented?: boolean,
+  ): void {
+    const presenting = this._presenting;
+    this._presenting = presented;
+    try {
+      this.queueBeat(tables, choices, content, source);
+    } finally {
+      this._presenting = presenting;
+    }
+  }
+
+  protected queueBeat(
     tables: readonly Value[],
     choices: string[],
     content: string,
@@ -1720,7 +1738,7 @@ export class InterpreterModule extends Module<
       }
     }
 
-    if (character && !this.context?.system?.simulating) {
+    if (character && (this._presenting || !this.context?.system?.simulating)) {
       const prosody = this.lookupContextValue("prosody", character);
       const inflection = this.lookupContextValue("inflection", character);
       stressPhrases(allPhrases, prosody, inflection, (phraseTarget) =>
