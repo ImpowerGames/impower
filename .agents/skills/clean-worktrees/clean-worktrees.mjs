@@ -1361,10 +1361,16 @@ export function classifyRedgreen(dir, deps, ctx) {
   else if (age < REDGREEN_AGE_MS) keep.push(`written ${hours(age)} ago, under the ${hours(REDGREEN_AGE_MS)} threshold; a run's report may still cite its logs`);
   let owner = null;
   try {
-    owner = JSON.parse(deps.readFile(path.join(dir, "owner.json")))?.pid;
+    owner = JSON.parse(deps.readFile(path.join(dir, "owner.json")));
   } catch {
   }
-  if (deps.pidAlive(owner) && owner !== deps.pid()) keep.push(`its owner.json names pid ${owner}, which is running; a red/green run may still be restoring from it`);
+  const ownerPid = owner?.pid;
+  if (ownerPid !== deps.pid()) {
+    const starts = typeof owner?.start === "string" && owner.start ? new Set([owner.start]) : new Set();
+    const alive = recordedProcessAlive(ownerPid, starts, deps);
+    if (alive === true) keep.push(`its owner.json names pid ${ownerPid}, which is running; a red/green run may still be restoring from it`);
+    else if (alive === "unreadable") keep.push(`its owner.json names pid ${ownerPid}, whose start time cannot be read, so whether it is the recorded one is unknown; a red/green run may still be restoring from it`);
+  }
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
@@ -1381,11 +1387,24 @@ export function classifyTestRun(dir, deps, ctx) {
   const keep = [];
   const ownerPid = run?.owner?.pid;
   if (run?.active !== false) {
-    if (deps.pidAlive(ownerPid)) keep.push(`run.json reports it active and its coordinator pid ${ownerPid} is running`);
+    const starts = typeof run?.owner?.start === "string" && run.owner.start ? new Set([run.owner.start]) : new Set();
+    const alive = recordedProcessAlive(ownerPid, starts, deps);
+    if (alive === true) keep.push(`run.json reports it active and its coordinator pid ${ownerPid} is running`);
+    else if (alive === "unreadable") keep.push(`run.json reports it active and its coordinator pid ${ownerPid}'s start time cannot be read, so whether it is the recorded one is unknown`);
     else if (!Number.isInteger(ownerPid)) keep.push("run.json reports it active and names no coordinator pid");
   }
-  const children = (Array.isArray(run?.attempts) ? run.attempts : []).filter((a) => !["passed", "failed", "interrupted"].includes(a?.status)).map((a) => a?.child?.pid).filter((pid) => deps.pidAlive(pid));
+  const children = [];
+  const unreadableChildren = [];
+  for (const a of Array.isArray(run?.attempts) ? run.attempts : []) {
+    if (["passed", "failed", "interrupted"].includes(a?.status)) continue;
+    const pid = a?.child?.pid;
+    const starts = typeof a?.child?.start === "string" && a.child.start ? new Set([a.child.start]) : new Set();
+    const alive = recordedProcessAlive(pid, starts, deps);
+    if (alive === true) children.push(pid);
+    else if (alive === "unreadable") unreadableChildren.push(pid);
+  }
   if (children.length) keep.push(`an unfinished attempt's child is still running (pid ${children.join(", ")})`);
+  if (unreadableChildren.length) keep.push(`an unfinished attempt's child pid's start time cannot be read, so whether it is the recorded one is unknown (pid ${unreadableChildren.join(", ")})`);
   const using = commandLineReason(dir, deps, ctx);
   if (using) keep.push(using);
   if (keep.length) return { remove: false, reason: keep.join("; ") };
