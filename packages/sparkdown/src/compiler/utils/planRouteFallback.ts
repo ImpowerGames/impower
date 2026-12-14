@@ -11,6 +11,7 @@ import {
   lastSearchStats,
   noteSearchError,
   overranBy,
+  resetSearchStats,
   runSearch,
   searchedAddresses,
   searchedSteps,
@@ -148,12 +149,7 @@ export const planRouteFallback = (
   to: ProgramAddress,
   options?: SearchOptions,
 ): RoutePlan | null => {
-  lastSearchStats.nodesExpanded = 0;
-  lastSearchStats.stepsUsed = 0;
-  lastSearchStats.forkSitesSkipped = 0;
-  lastSearchStats.exhaustedBudget = false;
-  lastSearchStats.endReason = "exhausted";
-  lastSearchStats.errors = [];
+  resetSearchStats();
 
   const isBfs = (options?.searchStrategy ?? "bfs") === "bfs";
   const startTime = now();

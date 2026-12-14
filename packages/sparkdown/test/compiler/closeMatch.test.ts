@@ -158,7 +158,7 @@ describe("close match after an edit", () => {
 
     text = edit(compiler, text, scene(4, "mia"), scene(4, "mia", "wink"), 3);
     const added = misspelling(compiler, "miawink");
-    expect(compiler.referenceValidationStats.chunksServed).toBeGreaterThan(0);
+    expect(compiler.validationWorkStats["references"]!.reused).toBeGreaterThan(0);
     expect(added?.data).toEqual({
       closeMatch: { name: "miawink", match: "mia:wink" },
       expect: "miawink",
@@ -168,7 +168,7 @@ describe("close match after an edit", () => {
 
     text = edit(compiler, text, scene(4, "mia", "wink"), scene(4, "mia"), 4);
     const removed = misspelling(compiler, "miawink");
-    expect(compiler.referenceValidationStats.chunksServed).toBeGreaterThan(0);
+    expect(compiler.validationWorkStats["references"]!.reused).toBeGreaterThan(0);
     expect(removed?.data).toEqual(missing("miawink"));
   });
 });

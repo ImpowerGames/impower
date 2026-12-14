@@ -183,6 +183,8 @@ export class InterpreterModule extends Module<
 
   protected _matcherCache = new Map<string, Matcher>();
 
+  protected _presenting?: boolean;
+
   protected getMatcher(pattern: string | undefined): Matcher | undefined {
     if (!pattern) {
       return undefined;
@@ -675,6 +677,22 @@ export class InterpreterModule extends Module<
     choices: readonly (readonly DisplayRun[])[],
     content: readonly DisplayRun[],
     source?: ScriptLocation,
+    presented?: boolean,
+  ): void {
+    const presenting = this._presenting;
+    this._presenting = presented;
+    try {
+      this.queueBeat(tables, choices, content, source);
+    } finally {
+      this._presenting = presenting;
+    }
+  }
+
+  protected queueBeat(
+    tables: readonly Value[],
+    choices: readonly (readonly DisplayRun[])[],
+    content: readonly DisplayRun[],
+    source?: ScriptLocation,
   ): void {
     const read = (table: Value | undefined, key: string): unknown =>
       table !== null && typeof table === "object" && !Array.isArray(table)
@@ -695,7 +713,7 @@ export class InterpreterModule extends Module<
       const flush = () => {
         const runs = before.flatMap((table) => tableRuns(table));
         if (load === null) {
-          if (before.length > 0) this.queue(before, [], runs, source);
+          if (before.length > 0) this.queueBeat(before, [], runs, source);
         } else {
           const loadInstructions: LoadInstruction[] = `${load}${runsText(runs)}`
             .split(this.WHITESPACE_REGEX)
@@ -1688,7 +1706,7 @@ export class InterpreterModule extends Module<
       }
     }
 
-    if (character && !this.context?.system?.simulating) {
+    if (character && (this._presenting || !this.context?.system?.simulating)) {
       const prosody = this.lookupContextValue("prosody", character);
       const inflection = this.lookupContextValue("inflection", character);
       stressPhrases(allPhrases, prosody, inflection, (phraseTarget) =>

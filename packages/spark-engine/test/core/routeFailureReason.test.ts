@@ -383,3 +383,51 @@ describe("a game that simulates for itself records the same reason", () => {
     }).toEqual({ simulation: "success", failure: undefined, endReason: "found" });
   }, 120_000);
 });
+
+const SELF_RECURSIVE = `scene start
+  Hello.
+  & local n = recurse(1)
+  fin
+end
+
+function recurse(n)
+  if n == 0 then
+    return 0
+  end
+  return 1 + recurse(n - 1)
+end
+`;
+
+describe("a line with no address of its own", () => {
+  test.each([
+    ["the self-call", 10],
+    ["the base case's return", 8],
+  ])(
+    "inside a self-recursive function, at %s, is unroutable without running the story",
+    (_name, line) => {
+      const program = compileSrc(SELF_RECURSIVE);
+      const game: any = newGame(program);
+      game.setStartFrom({ file: URI, line });
+      expect(game.startAddress).toBe(TOP_LEVEL_START);
+      game.simulate();
+      expect({
+        failure: game.simulationFailure,
+        nodes: lastSearchStats.nodesExpanded,
+        steps: lastSearchStats.stepsUsed,
+      }).toEqual({ failure: "unroutable", nodes: 0, steps: 0 });
+    },
+    120_000,
+  );
+
+  test("is never found by the planner, which runs no part of the story for it", () => {
+    const program = compileSrc(UNREACHABLE_TAIL);
+    expect(
+      Game.planRoute(newGame(program).vm, program.chunks!, "start", TOP_LEVEL_START),
+    ).toBeNull();
+    expect({
+      endReason: lastSearchStats.endReason,
+      nodes: lastSearchStats.nodesExpanded,
+      steps: lastSearchStats.stepsUsed,
+    }).toEqual({ endReason: "exhausted", nodes: 0, steps: 0 });
+  }, 120_000);
+});
