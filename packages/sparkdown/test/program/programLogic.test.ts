@@ -190,8 +190,17 @@ describe("the writer", () => {
     expect(sum).toEqual(["GetVar a", "Int 1", "Native +/2", "SetVar f flags 1"]);
     expect(negate).toEqual(["GetVar a", "Native _/1", "SetVar u flags 1"]);
     expect(not).toEqual(["GetVar a", "Native not/1", "SetVar w flags 1"]);
-    expect(or).toEqual(["Const false", "JumpIfKeep 8 flags 1", "Int 3", "Unpack 1", "SetVar g flags 1"]);
-    expect(and).toEqual(["GetVar a", "JumpIfKeep 8", "Const nil", "Unpack 1", "SetVar h flags 1"]);
+    expect(or).toEqual(["Const false", "JumpIfKeep 8 flags 3", "Int 3", "Unpack 1", "SetVar g flags 1"]);
+    expect(and).toEqual(["GetVar a", "JumpIfKeep 8 flags 2", "Const nil", "Unpack 1", "SetVar h flags 1"]);
+  });
+
+  it("flags `and`, `or` and an `if` expression as decisions only outside a condition", () => {
+    const [, , test] = code(
+      "local a = 1\nlocal b = 2\nif (a and b) or (if a then b else a) then\n  Yes.\nend\n",
+    );
+    expect(
+      test!.filter((op) => op.startsWith("JumpIf")).map((op) => op.replace(/ \d+/, "")),
+    ).toEqual(["JumpIfKeep", "JumpIfKeep flags 1", "JumpIfFalse flags 1", "JumpIfFalse flags 2"]);
   });
 
   it("emits an index as Index and a stored property as StoreIndex", () => {
@@ -208,7 +217,7 @@ describe("the writer", () => {
       "GetVar a",
       "GetVar b",
       "Native >/2",
-      "JumpIfFalse 12 flags 1",
+      "JumpIfFalse 12 flags 3",
       'Str "big"',
       "Jump 14",
       'Str "small"',
@@ -477,19 +486,19 @@ describe("one instruction at a time", () => {
 
   it("JumpIfKeep keeps a value that decides and jumps, and pops one that does not", () => {
     const steps = trace("local g = false or 3\nlocal h = 1 or 3\nlocal i = nil and 3\n");
-    const pops = around(steps, "JumpIfKeep 8 flags 1", 0);
+    const pops = around(steps, "JumpIfKeep 8 flags 3", 0);
     expect([pops.before.stack, pops.after.stack, pops.next]).toEqual([["false"], [], "Int 3"]);
-    const keeps = around(steps, "JumpIfKeep 8 flags 1", 1);
+    const keeps = around(steps, "JumpIfKeep 8 flags 3", 1);
     expect([keeps.after.stack, keeps.next]).toEqual([["1"], "SetVar h flags 1"]);
-    const keepsNil = around(steps, "JumpIfKeep 8");
+    const keepsNil = around(steps, "JumpIfKeep 8 flags 2");
     expect([keepsNil.after.stack, keepsNil.next]).toEqual([["nil"], "SetVar i flags 1"]);
   });
 
   it("JumpIfFalse pops its test and jumps when it is false; Jump jumps", () => {
     const steps = trace("local x = if false then 1 else 2\nlocal y = if true then 1 else 2\n");
-    const test = around(steps, "JumpIfFalse 8 flags 1", 0);
+    const test = around(steps, "JumpIfFalse 8 flags 3", 0);
     expect([test.before.stack, test.after.stack, test.next]).toEqual([["false"], [], "Int 2"]);
-    const taken = around(steps, "JumpIfFalse 8 flags 1", 1);
+    const taken = around(steps, "JumpIfFalse 8 flags 3", 1);
     expect(taken.next).toEqual("Int 1");
     const jump = around(steps, "Jump 10");
     expect([jump.after.stack, jump.next]).toEqual([["1"], "SetVar y flags 1"]);
@@ -784,6 +793,34 @@ describe("a continue that returns between two lines", () => {
     const played = playVerdicts(root, [{ kind: "condition", site, value: false }], site);
     expect(played.lines).toEqual(["First.", "No.", "Last."]);
     expect(played.cursors).toEqual([undefined, 1, 1]);
+  });
+
+  it("pauses at a story-scope `and`, `or` and `if` expression with its Luau truthiness, and plays a forced verdict", () => {
+    const root = chunked(
+      start(
+        "local a = n and 5\nlocal b = n or 6\nlocal c = if n then 7 else 8\nValues {a} {b} {c}.\n",
+        "store n = 0\n",
+      ),
+    );
+    const sites: number[] = [];
+    const values: (boolean | null)[] = [];
+    const { vm: paused } = testVm(root);
+    for (let stop = paused.run({ decisions: "pause" }).stop; stop.kind !== "ended"; ) {
+      if (stop.kind === "decision") {
+        sites.push(stop.site);
+        values.push(stop.value);
+        paused.extendDecisions([{ kind: "condition", site: stop.site, value: stop.value! }]);
+      }
+      stop = paused.run({ decisions: "pause" }).stop;
+    }
+    expect(values).toEqual([true, true, true]);
+    expect(playVerdicts(root, [], sites[0]!).lines).toEqual(["Values 5 0 7."]);
+    const forced = playVerdicts(
+      root,
+      sites.map((site) => ({ kind: "condition" as const, site, value: false })),
+      sites[0]!,
+    );
+    expect(forced.lines).toEqual(["Values false 6 8."]);
   });
 
   it("names a decision site by its numeric address from the VM through the plan to the replay (#1739)", () => {

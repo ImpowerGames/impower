@@ -39,6 +39,7 @@ import {
   ValueType,
   VariablePointerValue,
   functionText,
+  isLuauTruthy,
 } from "../runtime/Value";
 import { VariableAssignment } from "../runtime/VariableAssignment";
 import {
@@ -89,6 +90,7 @@ import {
   ConstValue,
   JUMP_DECISION,
   JUMP_LUAU,
+  KEEP_DECISION,
   KEEP_OR,
   LEAVE_CONTINUE,
   NATIVE_CALL_ARGS,
@@ -381,13 +383,10 @@ export class ProgramStory implements StoryEngine {
     }
     const chunk = this.fetch(position);
     const w0 = chunk?.[HEADER_WORDS + position.offset];
-    if (w0 === undefined || opOf(w0) !== Op.JumpIfFalse || flagsOf(w0) & JUMP_LUAU) {
+    if (w0 === undefined || opOf(w0) === Op.Choice) {
       return null;
     }
-    const value = this._state.evaluationStack.at(-1);
-    return value instanceof Value && !(value instanceof SymbolValue)
-      ? value.isTruthy
-      : null;
+    return this.pausedConditionValue;
   }
 
   stepCount = 0;
@@ -1951,7 +1950,7 @@ export class ProgramStory implements StoryEngine {
     if (
       chunk &&
       this.pauseBeforeEvaluatingConditions &&
-      this.pausesAt(chunk, position.offset)
+      this.pausesAt(chunk, position)
     ) {
       const address = ProgramStory.addressOf(chunk, position.offset);
       if (!this.simulator?.willForceCondition(address)) {
@@ -1961,8 +1960,9 @@ export class ProgramStory implements StoryEngine {
           opOf(w0) === Op.Choice && !(flagsOf(w0) & CHOICE_CONDITION)
             ? null
             : state.PeekEvaluationStack();
-        this.pausedConditionValue =
-          condition instanceof Value && !(condition instanceof SymbolValue)
+        this.pausedConditionValue = ProgramStory.decidesLuau(w0)
+          ? isLuauTruthy(oneValue(condition))
+          : condition instanceof Value && !(condition instanceof SymbolValue)
             ? condition.isTruthy
             : null;
         return;
@@ -2060,13 +2060,64 @@ export class ProgramStory implements StoryEngine {
     }
   }
 
-  protected pausesAt(chunk: ProgramChunk, offset: number): boolean {
-    const w0 = chunk[HEADER_WORDS + offset]!;
+  protected pausesAt(chunk: ProgramChunk, position: ProgramPosition): boolean {
+    const w0 = chunk[HEADER_WORDS + position.offset]!;
     const op = opOf(w0);
+    if (ProgramStory.decidesLuau(w0)) {
+      return !this.root.inFunction(position.sequence);
+    }
     return (
       (op === Op.JumpIfFalse && (flagsOf(w0) & JUMP_DECISION) !== 0) ||
       (op === Op.Choice && (flagsOf(w0) & CHOICE_DECISION) !== 0)
     );
+  }
+
+  protected static decidesLuau(w0: number): boolean {
+    const op = opOf(w0);
+    const flags = flagsOf(w0);
+    return (
+      (op === Op.JumpIfKeep && (flags & KEEP_DECISION) !== 0) ||
+      (op === Op.JumpIfFalse && (flags & JUMP_LUAU) !== 0 && (flags & JUMP_DECISION) !== 0)
+    );
+  }
+
+  protected luauDecision(
+    chunk: ProgramChunk,
+    position: ProgramPosition,
+    truthy: boolean,
+  ): boolean {
+    if (this.root.inFunction(position.sequence)) {
+      return truthy;
+    }
+    const forced = this.simulator?.forceCondition(
+      ProgramStory.addressOf(chunk, position.offset - 2),
+    );
+    const verdict = forced ?? truthy;
+    this.onEvaluateCondition?.(verdict);
+    return verdict;
+  }
+
+  protected shortCircuit(
+    chunk: ProgramChunk,
+    position: ProgramPosition,
+    flags: number,
+  ): boolean {
+    const or = (flags & KEEP_OR) !== 0;
+    if (
+      !(flags & KEEP_DECISION) ||
+      (this.simulator === null && this.onEvaluateCondition === null)
+    ) {
+      return shortCircuitDecides(this, or ? "or" : "and");
+    }
+    const state = this._state;
+    const left = oneValue(state.PopEvaluationStack());
+    const truthy = isLuauTruthy(left);
+    const verdict = this.luauDecision(chunk, position, truthy);
+    const decides = or ? verdict : !verdict;
+    if (decides) {
+      state.PushEvaluationStack(verdict === truthy ? left : new BoolValue(verdict));
+    }
+    return decides;
   }
 
   protected raiseChoice(
@@ -2330,12 +2381,12 @@ export class ProgramStory implements StoryEngine {
         break;
       }
       case Op.JumpIfKeep:
-        if (shortCircuitDecides(this, flags & KEEP_OR ? "or" : "and")) {
+        if (this.shortCircuit(chunk, position, flags)) {
           position.offset += arg;
         }
         break;
       case Op.JumpIfFalse:
-        if (!this.condition(chunk, position.offset - 2, flags)) {
+        if (!this.condition(chunk, position, flags)) {
           position.offset += arg;
         }
         break;
@@ -2509,12 +2560,17 @@ export class ProgramStory implements StoryEngine {
 
   protected condition(
     chunk: ProgramChunk,
-    offset: number,
+    position: ProgramPosition,
     flags: number,
   ): boolean {
     const state = this._state;
+    const offset = position.offset - 2;
     if (flags & JUMP_LUAU) {
-      return popLuauCondition(this);
+      const truthy = popLuauCondition(this);
+      return flags & JUMP_DECISION &&
+        (this.simulator !== null || this.onEvaluateCondition !== null)
+        ? this.luauDecision(chunk, position, truthy)
+        : truthy;
     }
     if (flags & JUMP_DECISION && this.simulator) {
       const forced = this.simulator.forceCondition(
