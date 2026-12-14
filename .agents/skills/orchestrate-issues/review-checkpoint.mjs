@@ -12,7 +12,7 @@ import { endsWithToken, readJournalRows, reviewAccounting, tallyRounds } from ".
 import { readRepos } from "../../repos.mjs";
 import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, sameWords as sameText, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { branchTicket, heldRequest, releaseRaised, launchDirOf, mainState, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, updateRecord } from "./issue-run.mjs";
+import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, mainState, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, streamInitSession, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
 export const MAX_REVIEW_ROUNDS = 10;
@@ -410,28 +410,17 @@ export const writersOf = (ticket, number) => [ticket.owner, ...(ticket.history ?
 }).filter(Boolean);
 
 function processSession(o, pending, number) {
-  if (pending ? o.route !== "claude-cli" || !o.artifactParent : o.handle?.kind !== "process") return null;
+  if (pending ? !DETACHED_ROUTES.has(o.route) || !o.artifactParent : o.handle?.kind !== "process") return null;
   const dir = pending ? launchDirOf(o, number) : o.handle.launchDir;
   const out = dir ? path.join(dir, "out.jsonl") : null;
   let unreadable = null;
   if (out && fs.existsSync(out)) {
-    try { return initSession(fs.readFileSync(out, "utf8")); } catch (error) { unreadable = `its stream ${out} cannot be read here (${error.code ?? error.message})`; }
+    try { return streamInitSession(fs.readFileSync(out, "utf8"), out); } catch (error) { unreadable = `its stream ${out} cannot be read here (${error.code ?? error.message})`; }
   } else if (pending && !fs.existsSync(dir) && (!o.host || o.host === os.hostname())) return null;
   const which = pending ? `pending start ${o.launchId}` : `writer ${o.launchId ?? `process ${o.handle.pid}`}`;
   const where = unreadable ?? (out ? `its stream ${out} cannot be read here` : "no stream was recorded for it");
   const fix = pending ? `settle the start with issue-run.mjs reconcile or withdraw on ${o.host ?? "its host"}` : `record its session with issue-run.mjs writer-session --ticket ${number} --writer ${o.launchId ?? o.handle.pid} --session <id> --evidence <where it was read>`;
   throw new Error(`#${number}'s ${which} has no recorded session and ${where}, so whether its session wrote for the ticket is unknown; ${fix} first`);
-}
-
-function initSession(text) {
-  for (const line of text.split(/\r?\n/)) {
-    let row;
-    try { row = JSON.parse(line); } catch { continue; }
-    if (row?.type !== "system" || row.subtype !== "init") continue;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.session_id ?? "")) throw new Error("its init line names no session id");
-    return row.session_id;
-  }
-  return null;
 }
 
 export function trustPredecessor(record, { ticket: number, session, source }) {

@@ -28,7 +28,7 @@ Commands write `<T>` for the thread's number: `P` while the switch is off, the i
 
 ```sh
 gh issue comment <T> -R <tickets> --body-file comment.md                                                        # post; prints the comment's URL, ending in its id
-gh api repos/<tickets>/issues/<T>/comments --paginate --jq '.[] | [.id, (.body | split("\n")[0])] | @tsv'    # list ids and first lines
+gh api repos/<tickets>/issues/<T>/comments --paginate --jq '.[] | [.id, ((.body // ([]|implode)) | split([10]|implode)[0] | rtrimstr([13]|implode))] | @tsv'    # list ids and first lines
 gh api repos/<tickets>/issues/comments/<id> --jq .body                                                         # read one back by id
 ```
 

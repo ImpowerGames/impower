@@ -180,4 +180,23 @@ assert.equal(unknownOption.status, 0);
 assert.match(JSON.parse(unknownOption.stdout).reason, /unknown hook option/, "an unknown entry option is denied rather than ignored");
 assert.throws(() => normalize(shell("git status"), "unknown"), /adapter/);
 
+const commentListingDocs = [
+  "skills/references/publishing.md",
+  "skills/review-pr/references/adjudication.md",
+  "skills/review-pr/references/later-rounds.md",
+  "skills/review-pr/references/reviewer-prompt.md",
+];
+const listingPattern = /gh api repos\/(?:<tickets>|REPO)\/issues\/(?:<T>|T)\/comments --paginate --jq '[^']+'/;
+const listingForms = commentListingDocs.map((rel) => {
+  const text = fs.readFileSync(path.join(agentsDir, rel), "utf8");
+  const match = listingPattern.exec(text);
+  assert.ok(match, `${rel} documents the paginated comment-listing command`);
+  return match[0].replace("repos/REPO/issues/T/", "repos/<tickets>/issues/<T>/");
+});
+for (let i = 1; i < listingForms.length; i++) {
+  assert.equal(listingForms[i], listingForms[0], `${commentListingDocs[i]} matches ${commentListingDocs[0]}'s comment-listing command`);
+}
+const concreteListing = listingForms[0].replace("<tickets>", "ImpowerGames/impower-internal").replace("<T>", "3211");
+assert.equal(verdict(shell(concreteListing)), null, "the documented comment-listing command is allowed by the Antigravity adapter");
+
 console.log("PASS: Antigravity hooks file, adapter shapes, JSON deny answers and deny on failure");

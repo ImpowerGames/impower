@@ -42,6 +42,17 @@
           "codex": { "mechanism": "when launched as a native child of this coordinator, use collaboration.send_message to the parent native task address supplied at launch (normally /root); confirm that parent identity before sending, never use the desktop UUID or title as a native target; outside that native tree, report in your transcript for the coordinator's periodic check-in" }
         }
       }
+    ],
+    "gemini": [
+      {
+        "route": "agy-cli",
+        "selfCheck": "the latest PLANNER_RESPONSE row of your transcript (<ANTIGRAVITY_APP_DATA_DIR>/brain/<ANTIGRAVITY_CONVERSATION_ID>/.system_generated/logs/transcript.jsonl) reports your model with its effort",
+        "turns": "Your process exits when your turn ends, and only the coordinator resuming your session with --conversation starts it again. Never end a turn waiting on a background task, a reviewer journal or CI: a command that moves past WaitMsBeforeAsync wakes this same turn reactively when you stop calling tools, or you can poll in the foreground inside one tool call. End a turn only for a decision request to the coordinator, a blocker or completion, each written as your last message first.",
+        "reports": {
+          "claude": { "unsupported": "a headless Antigravity CLI writer cannot message a Claude session" },
+          "codex": { "unsupported": "a headless Antigravity CLI writer cannot message a Codex thread" }
+        }
+      }
     ]
   },
   "reportFallback": "the coordinator reads the end of your transcript at each periodic check-in",
