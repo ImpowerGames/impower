@@ -23,7 +23,7 @@ import { isKnownSelectorState, selectorStateArguments } from "../../constants/se
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { formatList } from "../../utils/formatList";
-import { cutIslands, isStoryCondition } from "../../utils/storyIslands";
+import { insideCutIsland, isStoryCondition } from "../../utils/storyIslands";
 import {
   isLineContinuation,
   TYPE_NAME_EXTRA_QUALIFIER,
@@ -538,7 +538,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
 
-  private cutIslandRanges?: { tree: Tree; islands: readonly { from: number; to: number }[] };
 
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
@@ -569,8 +568,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private inCutIsland(at: number): boolean {
     const tree = this.tree;
     if (!tree) return false;
-    if (this.cutIslandRanges?.tree !== tree) this.cutIslandRanges = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
-    return this.cutIslandRanges.islands.some((island) => at >= island.from && at < island.to);
+    return insideCutIsland(tree, this.statementDocumentText(), at);
   }
 
   private loweredReadingReports(message: string, from: number, to: number): boolean {
