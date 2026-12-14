@@ -1,0 +1,75 @@
+# Audio module architecture
+
+This document specifies the internal collaborator layout and static import boundaries of the Spark engine's audio subsystem (`packages/spark-engine/src/game/modules/audio/`), decomposed under `I-3473` (`I-3475`) to separate deterministic asset lookup and checkpoint-serializable channel planning from worker-to-page PCM synthesis and connection-epoch playback transport.
+
+## Dependency and ownership DAG
+
+```mermaid
+flowchart TD
+  AM["AudioModule.ts: Thin Module facade and lifecycle hooks"]
+  APT["AudioPlaybackTransport.ts: Audible loops, SynthBuffer PCM transfer, restoreChannel, carried triggers"]
+  ACP["AudioChannelPlanner.ts: Pure AudioState reducer, play, queue, replace and fade planning, rollback"]
+  AAC["AudioAssetCatalog.ts: Pure audio, layered_audio, synth, cue and mixer context lookup"]
+
+  AM --> APT
+  AM --> ACP
+  AM --> AAC
+  APT --> ACP
+  APT --> AAC
+  ACP --> AAC
+```
+
+## Collaborators
+
+| Collaborator | Path | Owned state and responsibilities |
+| --- | --- | --- |
+| `AudioAssetCatalog` | `packages/spark-engine/src/game/modules/audio/catalog/AudioAssetCatalog.ts` | Stateless read-only lookup over `AudioBuiltins` context: `getMixerName`, `getMixerGain`, `getCues`, `getData`, `getAudioData`, `getAllAudioData`, `resolveLoadParams`, `parseTones`, and `isSynth`. |
+| `AudioChannelPlanner` | `packages/spark-engine/src/game/modules/audio/plan/AudioChannelPlanner.ts` | Pure, host-portable reducer owning `AudioState` (`channels`), `_channelsCurrentlyPlaying`, `_pagePlaying`, and `_plans`; encapsulates `plan`, `process`, `setCurrentlyPlaying`, `saveChannelState`, `savedChannelCopy`, `savedLoops`, `savedChannels`, `loopsHeld`, `playingFromState`, `recordBeat`, `onReplay`, `onLoad`, `onReplayEnd`, and transactional `ChannelPlanState` / `ChannelPlanMark` rollback. |
+| `AudioPlaybackTransport` | `packages/spark-engine/src/game/modules/audio/transport/AudioPlaybackTransport.ts` | Live worker-to-page session state (`_audible`, `_sounding`, `_loopStartEpochs`, `_outputLatency`, `_pageHears`, `_sampleRate`, `_pageHolds`, `_loadOutcomes`, `_triggerLoads`, `_carriedLoads`, `_plannedFrom`, `_awaitingStart`, `_awaitingTriggers`) over `AudioTransportHost`; handles `SynthBuffer` PCM synthesis and `ArrayBuffer` transfer (`requestLoad`), timeout-raced `restoreChannel`, `schedule`, `scheduleWithCarried`, `settleLoops`, `settleChannels`, `awaitStart`, `endTurn`, `forgetHeard`, and `silence`. |
+| `AudioModule` | `packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts` | Thin `Module` facade preserving `AudioConfig`, `AudibleLoop`, `AudioState`, `AudioMessageMap`, `packages/spark-engine/src/game/modules/audio/index.ts` exports, and every public and protected `AudioModule` method and `Module` lifecycle override. |
+
+The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audio/utils/synthesizeSound.ts` (MIT-ported `bfxr2` oscillator/filter engine) and lookup table `packages/spark-engine/src/game/modules/audio/constants/MIDI_POLYPHONIC_OSCILLATORS.ts` remain isolated leaf utilities outside the coordinator/collaborator layer.
+
+## Collaborator contracts
+
+### `AudioAssetCatalog`
+
+`AudioAssetCatalog` implements `AudioCatalogPort` over a read-only `() => Partial<AudioBuiltins> | undefined` callback with zero RPC, timer, `SynthBuffer`, `Connection`, or `Module` dependencies:
+
+- Resolves bare names across `audio`, `layered_audio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
+- Expands `layered_audio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
+- Decodes `~`-delimited tone suffixes on synth keys (`parseTones`) and attaches resolved `Synth` definitions via `isSynth`.
+- Resolves channel mixer names (defaulting to the channel name when unconfigured, or `""` when empty) and mixer gain factors.
+
+### `AudioChannelPlanner`
+
+`AudioChannelPlanner` owns the checkpoint-serializable `AudioState` (`channels`) and deterministic channel playback maps without timers, JSON-RPC messages, or `SynthBuffer`:
+
+- `plan(channel, sequence, included)` advances the per-channel `_plans` counter, expands `queue` (emitting an `await` update before `start`) and `play` (emitting `stop` updates for active keys when channel or `$default` `play_behavior` is `"replace"`), resolves asset parameters through `AudioCatalogPort`, and updates `_channelsCurrentlyPlaying` and `AudioState.channels[channel].looping`.
+- `channelPlanState`, `channelPlanMark`, `channelPlanMarkIs`, and `restoreChannelPlanState` capture and roll back a channel's active map and serialized `ChannelState` when a carried stream beat drops failed carried loads before any newer plan mutates that channel.
+- `onReplay` and `onReplayEnd` stash `_channelsCurrentlyPlaying` in `_pagePlaying` and rebuild replay state from `AudioState` so route replay never corrupts live page playback tracking.
+
+### `AudioPlaybackTransport`
+
+`AudioPlaybackTransport` manages worker-to-page message exchange, `SynthBuffer` sample transfer, connection-epoch invalidation, and page-reload trigger re-arming through the structural `AudioTransportHost` port:
+
+- **Epoch-tracked synth residency (`requestLoad`):** Synthesizes `Float32Array` PCM buffers via `SynthBuffer` at the page's reported `_sampleRate` (`audio/sample-rate`), transfers ownership of `samples.buffer`, and records `_pageHolds` keyed by `channel/key` and connection `epoch`. Subsequent loads in the same epoch probe with `held: true` and regenerate samples only if the page reports `needsSamples` or emits `audio/released`.
+- **Timeout-bounded restoration (`restoreChannel`):** Splits restoration into `collectRestorableEntries`, `awaitRestoreLoads`, and `resolveStartableRestore`. Races asset loading against `restore_timeout`, starts ready loops immediately unless `superseded(epoch)` or `muted()`, and starts late-resolving loops at the gain currently held in `loopsHeld` only if the loop remains held in the same connection epoch.
+- **Carried-stream replanning (`scheduleWithCarried`):** Splits carried scheduling into `startCarriedAudioLoads` and `resolveCarriedUpdates`. Freezes carried load outcomes when `endCarriedWait` runs; if any carried load failed and no newer plan touched the channel (`channelPlanMarkIs`), rolls back `AudioChannelPlanner` to `before`, replans with only the surviving carried assets, and refreshes the checkpoint state.
+- **Page-reload trigger gating (`scheduleTrigger`, `isReady`, `trigger`, `triggerAll`):** Binds each pending `TriggerLoad` to `getPage()`. If `isReady` observes a new page counter after a preview/player reload, it invokes `reloadAlso` (re-warming carried loads) and reloads the trigger's audio before re-enabling the base `Module` trigger.
+
+## Static ESLint boundaries
+
+`eslint.config.js` enforces both `I-3461` size/complexity limits (with zero `AudioModule.ts` baseline entry) and `importFormSyntax` architectural boundaries across every import form (static `import`, `import type`, `export ... from`, dynamic `import()`, `require()`, and `typeof import()`), verified in `test/eslint.config.test.mjs` and held against drift by `packages/spark-engine/test/audio/audioArchitecture.test.ts`:
+
+1. **Size and complexity ceiling** on `packages/spark-engine/src/game/modules/audio/{classes,catalog,plan,transport}/**/*.ts`:
+   - `max-lines: 900` (`skipBlankLines: true`, `skipComments: true`)
+   - `max-lines-per-function: 100` (`skipBlankLines: true`, `skipComments: true`)
+   - `complexity: 25`
+   - `max-params: 7`
+2. **Upward coordinator isolation** on `packages/spark-engine/src/game/modules/audio/{catalog,plan,transport}/**`:
+   - Forbids importing `AudioModule`, sibling `*Module` classes (`InterpreterModule`, `AssetModule`, `UIModule`, `WorldModule`, `CoreModule`, `DEFAULT_MODULES`), `Coordinator`, or `Game`.
+3. **Pure-reducer isolation** on `packages/spark-engine/src/game/modules/audio/{catalog,plan}/**`:
+   - Forbids importing `Connection`, `Module`, `Clock`, Node `timers` (`timers`, `node:timers`), `SynthBuffer`, or request/notification message classes (`classes/messages/*`, `*Message`).
+4. **Reverse coordinator boundary** on `packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts`:
+   - Forbids direct imports of `SynthBuffer`, `parseTones`, or `synthesizeSound`, keeping tone parsing in `AudioAssetCatalog` and PCM buffer synthesis in `AudioPlaybackTransport`.

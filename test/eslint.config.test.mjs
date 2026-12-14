@@ -372,3 +372,148 @@ test("the OpaquePass file, the view's own contracts and the same imports outside
   assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/SparkProgramLike";\nexport type P = SparkProgramLike;\n'), []);
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", program), []);
 });
+
+const AUDIO_COLLABORATOR_PROBES = [
+  "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
+  "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
+  "packages/spark-engine/src/game/modules/audio/transport/probe.ts",
+];
+
+const AUDIO_PURE_PROBES = [
+  "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
+  "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
+];
+
+const AUDIO_MODULE_FILE = "packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts";
+
+test("audio collaborators cannot import AudioModule, sibling Modules or Game in any import form", async () => {
+  for (const file of AUDIO_COLLABORATOR_PROBES) {
+    for (const spec of [
+      "../classes/AudioModule",
+      "../classes/AudioModule.ts",
+      "../../../../core/classes/Game",
+      "@impower/spark-engine/src/game/modules/audio/classes/AudioModule",
+      "@impower/spark-engine/src/game/core/classes/Game",
+      "../../ui/classes/UIModule",
+      "../../interpreter/classes/InterpreterModule",
+      "../../assets/classes/AssetModule",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    const disabled = '// eslint-disable-next-line no-restricted-syntax\nimport type { AudioModule } from "../classes/AudioModule";\nexport type A = AudioModule;\n';
+    const disabledMessages = await lint(file, disabled);
+    assert.equal(disabledMessages.length, 1, `${file}: ${disabledMessages.join("; ")}`);
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+  }
+});
+
+test("pure audio catalog and planner collaborators cannot import Connection, Module, SynthBuffer or message classes", async () => {
+  for (const file of AUDIO_PURE_PROBES) {
+    for (const spec of [
+      "../../../../core/classes/Connection",
+      "../../../../core/classes/Module",
+      "../../../../core/classes/Clock",
+      "node:timers",
+      "timers",
+      "timers/promises",
+      "../classes/helpers/SynthBuffer",
+      "../classes/messages/LoadAudioPlayerMessage",
+      "../classes/messages/UpdateAudioPlayersMessage",
+      "../classes/messages/AudioClockMessage",
+      "@impower/jsonrpc/src/common/types/RequestMessage",
+      "@impower/jsonrpc/src/common/types/NotificationMessage",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/audio/transport/probe.ts",
+      'import { SynthBuffer } from "../classes/helpers/SynthBuffer";\nimport { LoadAudioPlayerMessage } from "../classes/messages/LoadAudioPlayerMessage";\nexport const probe = [SynthBuffer, LoadAudioPlayerMessage];\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
+      'import type { GameContext } from "../../../../core/types/GameContext";\nimport { parseTones } from "../utils/parseTones";\nexport const probe = parseTones;\nexport type C = GameContext;\n',
+    ),
+    [],
+  );
+});
+
+test("AudioModule.ts reverse boundary refuses direct SynthBuffer or parseTones imports", async () => {
+  for (const spec of [
+    "./helpers/SynthBuffer",
+    "./helpers/SynthBuffer.ts",
+    "../utils/parseTones",
+    "../utils/parseTones.ts",
+    "../utils/synthesizeSound",
+    "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer",
+    "@impower/spark-engine/src/game/modules/audio/utils/parseTones",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(AUDIO_MODULE_FILE, code);
+      assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+  const disabled = '// eslint-disable-next-line no-restricted-syntax\nimport { SynthBuffer } from "./helpers/SynthBuffer";\nexport const probe = SynthBuffer;\n';
+  const disabledMessages = await lint(AUDIO_MODULE_FILE, disabled);
+  assert.equal(disabledMessages.length, 1, disabledMessages.join("; "));
+  await assertRefused(AUDIO_MODULE_FILE, PROBE, "no-restricted-syntax");
+});
+
+test("audio classes, catalog, plan and transport enforce max-lines, max-lines-per-function, complexity and max-params", async () => {
+  const probeFile = "packages/spark-engine/src/game/modules/audio/plan/probe.ts";
+  const tooManyLines = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+  const lineMessages = await lint(probeFile, tooManyLines);
+  assert.ok(lineMessages.some((m) => m.startsWith("max-lines:")), lineMessages.join("; "));
+
+  const tooLongFn =
+    "export function big() {\n" +
+    Array.from({ length: 102 }, (_, i) => `  const s${i} = ${i};`).join("\n") +
+    "\n  return s0;\n}\n";
+  const fnMessages = await lint(probeFile, tooLongFn);
+  assert.ok(fnMessages.some((m) => m.startsWith("max-lines-per-function:")), fnMessages.join("; "));
+
+  const tooComplex =
+    "export function branchy(x: number) {\n" +
+    Array.from({ length: 26 }, (_, i) => `  if (x === ${i}) return ${i};`).join("\n") +
+    "\n  return -1;\n}\n";
+  const complexMessages = await lint(probeFile, tooComplex);
+  assert.ok(complexMessages.some((m) => m.startsWith("complexity:")), complexMessages.join("; "));
+
+  const tooManyParams = "export function wide(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) {\n  return a + b + c + d + e + f + g + h;\n}\n";
+  const paramMessages = await lint(probeFile, tooManyParams);
+  assert.ok(paramMessages.some((m) => m.startsWith("max-params:")), paramMessages.join("; "));
+
+  const disableAttempt = `// eslint-disable max-params\n${tooManyParams}`;
+  const disabledParamMessages = await lint(probeFile, disableAttempt);
+  assert.ok(disabledParamMessages.some((m) => m.startsWith("max-params:")), disabledParamMessages.join("; "));
+
+  const untouchedResults = await eslint().lintFiles([
+    "packages/spark-engine/src/game/modules/audio/utils/synthesizeSound.ts",
+    "packages/spark-engine/src/game/modules/audio/constants/MIDI_POLYPHONIC_OSCILLATORS.ts",
+  ]);
+  assert.deepEqual(
+    untouchedResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}`)),
+    [],
+  );
+
+  const audioResults = await eslint().lintFiles([
+    "packages/spark-engine/src/game/modules/audio/{classes,catalog,plan,transport}/**/*.ts",
+  ]);
+  assert.deepEqual(
+    audioResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`)),
+    [],
+  );
+});
