@@ -116,14 +116,14 @@ function luauPointerId(context: VmContext, o: object): string {
   return "0x" + context.printedId(o).toString(16).padStart(8, "0");
 }
 
-export function luauToString(story: any, v: any): string {
+export function luauToString(story: any, v: any, counted = true): string {
   if (v == null) return "nil";
   if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
     const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
       "__tostring",
     );
     if (handler != null && !(handler instanceof NullValue)) {
-      const results = story.CallLuauFunction(handler, [v]);
+      const results = story.CallLuauFunction(handler, [v], counted);
       const first = oneValue(results[0] ?? null);
       if (first instanceof StringValue) return first.value ?? "";
       if (first != null && "value" in (first as any)) {

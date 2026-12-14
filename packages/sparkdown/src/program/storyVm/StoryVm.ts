@@ -1139,7 +1139,7 @@ export class StoryVm implements Vm {
       let text = "";
       const evaluated = this.evaluateWith(() => {
         try {
-          text = luauToString(story, converted);
+          text = luauToString(story, converted, false);
         } catch (error) {
           if (!(error instanceof StoryException)) {
             throw error;

@@ -55,6 +55,14 @@ describe("textTracked writes a value as an interpolation writes it (I-3417)", ()
     expect(written.reads.tables).toContain(named.table);
   });
 
+  test("running __tostring counts no visit, as a binding's function counts none", () => {
+    const { vm } = vmOf(STORY);
+    const named = refOf(vm, "named");
+    vm.trackWrites("on");
+    expect(vm.textTracked(named)).toMatchObject({ ok: true, text: "Ada!" });
+    expect(vm.takeWriteSummary().visits).toEqual([]);
+  });
+
   test("writes a plain table as its identity and a function by its name", () => {
     const { vm } = vmOf(STORY);
     const plain = vm.textTracked(refOf(vm, "plain"));
