@@ -38,6 +38,7 @@ console.log(`Scratch legacy repository: ${legacy}`);
 const oldDriver = path.join(legacy, ".claude", "skills", "drive-web-editor", "driver.mjs");
 fs.mkdirSync(path.dirname(oldDriver), { recursive: true });
 fs.writeFileSync(oldDriver, "");
+fs.writeFileSync(path.join(path.dirname(oldDriver), ".state.json"), "{}");
 calls.length = 0;
 probeServers(legacy, deps);
 assert.deepEqual(calls, [oldDriver], "existing worktrees must retain driver discovery");
