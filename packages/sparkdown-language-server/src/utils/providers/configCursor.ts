@@ -1,0 +1,31 @@
+import {
+  type ConfigDefineCursor,
+  configDefineCursor,
+  readConfigDefine,
+} from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
+import type { SyntaxNode, Tree } from "@lezer/common";
+
+export type { ConfigDefineCursor };
+
+type Read = (from: number, to: number) => string;
+
+export const configCursorAt = (tree: Tree, offset: number, read: Read): ConfigDefineCursor | null => {
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
+    if (node.name !== "LuauDefine") continue;
+    const reading = readConfigDefine(node, read);
+    return reading ? configDefineCursor(reading, offset, read) : null;
+  }
+  return null;
+};
+
+const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
+
+export const textAfterCursor = (cursor: ConfigDefineCursor, offset: number, read: Read): string => {
+  const end = cursor.entry ? Math.max(cursor.entry.line.to, offset) : cursor.container.close;
+  const text = read(offset, Math.max(end, offset));
+  const lineEnd = text.search(/\r?\n/);
+  return lineEnd < 0 ? text : text.slice(0, lineEnd);
+};
+
+export const wordAfterCursor = (cursor: ConfigDefineCursor, offset: number, read: Read): number =>
+  WORD_AFTER.exec(textAfterCursor(cursor, offset, read))![0].length;

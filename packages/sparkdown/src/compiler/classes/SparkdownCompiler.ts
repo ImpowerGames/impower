@@ -321,7 +321,7 @@ import {
   type ImageHolderEntry,
 } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
-import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
+import { readStylePictureProps, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
@@ -6172,26 +6172,30 @@ export class SparkdownCompiler {
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauPropertyDefinition") {
+          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauDefine") {
             return undefined;
           }
-          const prop = readStylePictureProp(node.node, read);
-          if (prop?.property !== "image") {
-            return node.name === "LuauPropertyDefinition" ? undefined : false;
+          const pictures = readStylePictureProps(node.node, read)
+            .filter((prop) => prop.property === "image")
+            .map((prop) => ({ prop, targets: prop.targets ?? stylePictureTargets(node.node, read) }));
+          if (pictures.length === 0) {
+            return node.name === "LuauDefine" ? undefined : false;
           }
           if (!holders) {
             holders = imageHolders(program);
             holderWork.evaluated += holders.length;
           }
           const known = holders;
-          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
-            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-              range: doc.range(prop.key.from, prop.key.to),
-              code: "style-image-holder",
-              severity: DiagnosticSeverity.Warning,
-              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
-              source: LANGUAGE_NAME,
-            });
+          for (const { prop, targets } of pictures) {
+            for (const target of targets.filter((subject) => subjectHolds(known, subject) === false)) {
+              ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+                range: doc.range(prop.key.from, prop.key.to),
+                code: "style-image-holder",
+                severity: DiagnosticSeverity.Warning,
+                message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+                source: LANGUAGE_NAME,
+              });
+            }
           }
           return false;
         },

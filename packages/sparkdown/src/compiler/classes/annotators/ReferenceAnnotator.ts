@@ -32,7 +32,7 @@ import {
   type ContinuationOwners,
   pictureNameParts,
   readImageElementContent,
-  readStylePictureProp,
+  readStylePictureProps,
   STYLE_PICTURE_HOSTS,
 } from "../../utils/stylePictureProp";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -668,32 +668,34 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Reference>>[] {
     const read = (from: number, to: number) => this.read(from, to);
-    const prop =
-      STYLE_PICTURE_HOSTS.has(nodeRef.name)
-        ? readStylePictureProp(nodeRef.node, read)
-        : undefined;
-    if (nodeRef.name === "LuauSparklePropAttribute" && prop?.property !== "image") {
+    const props = STYLE_PICTURE_HOSTS.has(nodeRef.name) ? readStylePictureProps(nodeRef.node, read) : [];
+    if (nodeRef.name === "LuauSparklePropAttribute" && props[0]?.property !== "image") {
       this.pushPropAssetPath(annotations, nodeRef.node);
     }
-    const declaresFiltered = prop?.property === "image";
-    const value = declaresFiltered ? prop.value : readImageElementContent(nodeRef.node, read, this.continuationOwners);
-    if (value && value.text && value.text !== "none") {
-      const { base } = pictureNameParts(value.text);
-      const shown = (from: number, to: number, types: string[], name: string) =>
-        annotations.push(
-          SparkdownAnnotation.mark<Reference>({
-            selectors: [{ types, name, displayType: "image" }],
-            symbolIds: types.map((type) => `${type}.${name}`),
-            kind: "read",
-            linkable: true,
-          }).range(from, to),
-        );
-      if (declaresFiltered && value.text.includes(":")) {
-        shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+    const pictures = props.filter((prop) => prop.property === "image");
+    const shownValues =
+      pictures.length > 0
+        ? pictures.map((prop) => ({ value: prop.value, declaresFiltered: true }))
+        : [{ value: readImageElementContent(nodeRef.node, read, this.continuationOwners), declaresFiltered: false }];
+    for (const { value, declaresFiltered } of shownValues) {
+      if (value && value.text && value.text !== "none") {
+        const { base } = pictureNameParts(value.text);
+        const shown = (from: number, to: number, types: string[], name: string) =>
+          annotations.push(
+            SparkdownAnnotation.mark<Reference>({
+              selectors: [{ types, name, displayType: "image" }],
+              symbolIds: types.map((type) => `${type}.${name}`),
+              kind: "read",
+              linkable: true,
+            }).range(from, to),
+          );
+        if (declaresFiltered && value.text.includes(":")) {
+          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+        }
+        const raw = this.read(value.from, value.to);
+        const baseFrom = value.from + (raw.length - raw.trimStart().length);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
       }
-      const raw = this.read(value.from, value.to);
-      const baseFrom = value.from + (raw.length - raw.trimStart().length);
-      shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
     }
     if (
       nodeRef.name === "LuauEventAttribute" ||

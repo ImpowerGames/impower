@@ -4,6 +4,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sp
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { type ConfigDefineCursor } from "./configCursor";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -29,7 +30,7 @@ const PROP_BEFORE = /[^\s{;]\s+#(_[\p{L}\p{N}_]*)$/u;
 
 const KEY_BEFORE = /(?:^|[{;])\s*(_[\p{L}\p{N}_]*)$/u;
 
-const DEFINE_KEY_BEFORE = /(?:^|[{;,])\s*(_[\p{L}\p{N}_]*)$/u;
+const DEFINE_KEY = /^(_[\p{L}\p{N}_]*)$/u;
 
 const VAR_BEFORE = /\bvar\(\s*(_[\p{L}\p{N}_]*)?$/u;
 
@@ -205,26 +206,32 @@ export const customPropertyTypingAt = (
   lineBeforeCursor: string,
   cursor: number,
   read: Read,
+  defineCursor?: ConfigDefineCursor | null,
 ): Typing | undefined => {
   if (leftStack.some((node) => node.name.includes("Comment"))) {
     return undefined;
   }
   const at = (typed: string) => ({ typed, start: cursor - typed.length });
+  if (inDefine(leftStack)) {
+    if (!defineCursor) return undefined;
+    const value = defineCursor.value;
+    if (value) {
+      const variable = value.quote ? VAR_BEFORE.exec(read(value.typedFrom, cursor)) : null;
+      return variable && VALUE_HOST_KINDS.has(defineCursor.reading.kind) ? at(variable[1] ?? "") : undefined;
+    }
+    const key = DEFINE_KEY.exec(defineCursor.entryText);
+    return key && defineCursor.reading.kind === "style" ? at(key[1]!) : undefined;
+  }
   const inValue = leftStack.some((node) => VALUE_CONTEXT.test(node.name));
   const variable = VAR_BEFORE.exec(lineBeforeCursor);
-  const define = inDefine(leftStack);
-  if (
-    variable &&
-    valueHost(leftStack, read) &&
-    (define ? insideQuotes(lineBeforeCursor) : !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name)))
-  ) {
+  if (variable && valueHost(leftStack, read) && !leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
     return at(variable[1] ?? "");
   }
   const prop = PROP_BEFORE.exec(lineBeforeCursor);
   if (prop && leftStack.some((node) => SPARKLE_BODIES.has(node.name)) && !inValue) {
     return at(prop[1]!);
   }
-  const key = (define ? DEFINE_KEY_BEFORE : KEY_BEFORE).exec(lineBeforeCursor);
+  const key = KEY_BEFORE.exec(lineBeforeCursor);
   if (key && configKindAt(leftStack, read) === "style" && !insideQuotes(lineBeforeCursor.slice(0, key.index))) {
     return at(key[1]!);
   }

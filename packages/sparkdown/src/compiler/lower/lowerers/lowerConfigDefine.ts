@@ -59,13 +59,22 @@ import { lowerStructDeclaration } from "./lowerLuauStructDefine";
 import { settleMorphPoseStates, type MorphIssue } from "../../morph/readMorphBody";
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "../../morph/morphSchema";
 
-type ConfigValue =
+export type ConfigValue =
   | { kind: "scalar"; expr: AstExpr; span: SourceSpan; reported: boolean }
-  | { kind: "table"; fields: ConfigField[]; span: SourceSpan };
+  | { kind: "table"; form: "block" | "table"; fields: ConfigField[]; span: SourceSpan; open: number; close: number };
 
-type ConfigField =
+export type ConfigField =
   | { kind: "field"; key: string; keySpan: SourceSpan; line: SourceSpan; value: ConfigValue }
-  | { kind: "item"; line: SourceSpan; value: ConfigValue };
+  | { kind: "item"; line: SourceSpan; value: ConfigValue }
+  | { kind: "pending"; key: string; keySpan: SourceSpan; line: SourceSpan };
+
+export interface ConfigDefineBody {
+  body: Record<string, unknown>;
+  sources: WeakMap<object, StructSource>;
+  issues: MorphIssue[];
+  fields: ConfigField[];
+  content: SourceSpan | null;
+}
 
 interface Evaluated {
   value: Record<string, unknown> | unknown[];
@@ -124,15 +133,16 @@ export function readConfigDefineBody(
   kind: ConfigDefineKind,
   ctx: LowerContext,
   reporting: { structureErrors: InkDiagnostic[]; diagnostics: InkDiagnostic[] } | null,
-): { body: Record<string, unknown>; sources: WeakMap<object, StructSource>; issues: MorphIssue[] } {
+): ConfigDefineBody {
   const reader = new ConfigBodyReader(kind, ctx, reporting?.structureErrors ?? null);
-  const fields = reader.members(defineMemberContent(define), true);
+  const contentNode = defineMemberContent(define);
+  const fields = reader.members(contentNode, true);
   const sources = new WeakMap<object, StructSource>();
   const evaluated = evaluate(fields, reader.scalarOptions(), ctx, reporting?.diagnostics, sources, "");
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues };
+  return { body, sources, issues, fields, content: contentNode ? { from: contentNode.from, to: contentNode.to } : null };
 }
 
 interface ScalarOptions {
@@ -297,6 +307,7 @@ class ConfigBodyReader {
       key = keyNode === propNode ? null : this.keyText(keyNode);
       expr = reading?.expr ?? null;
     }
+    if (key !== null && !expr) fields.push({ kind: "pending", key, keySpan, line: { from: keySpan.from, to: Math.max(end ?? propNode.to, propNode.to) } });
     if (key === null || !expr) return end;
     fields.push({
       kind: "field",
@@ -333,7 +344,16 @@ class ConfigBodyReader {
   private block(block: SyntaxNode): ConfigValue {
     if (this.structureErrors) reportUnclosedBlock(block, this.ctx);
     const content = findChildByName(block, "LuauDefineBlock_content");
-    return { kind: "table", fields: this.members(content, false), span: { from: block.from, to: block.to } };
+    const begin = findChildByName(block, "LuauDefineBlock_begin");
+    const end = findChildByName(block, "LuauDefineBlock_end");
+    return {
+      kind: "table",
+      form: "block",
+      fields: this.members(content, false),
+      span: { from: block.from, to: block.to },
+      open: begin ? begin.to : block.from + 1,
+      close: end && end.to > end.from ? end.from : block.to,
+    };
   }
 
   private expression(expr: AstExpr, reported = false): ConfigValue {
@@ -365,7 +385,8 @@ class ConfigBodyReader {
         value: this.expression(item.value, reported),
       });
     }
-    return { kind: "table", fields, span };
+    const closed = span.to > span.from + 1 && this.ctx.read(span.to - 1, span.to) === "}";
+    return { kind: "table", form: "table", fields, span, open: span.from + 1, close: closed ? span.to - 1 : span.to };
   }
 
   private tableKey(key: AstExpr): string | null {
@@ -448,6 +469,7 @@ function evaluate(
   };
   let arr: unknown[] | null = null;
   for (const field of fields) {
+    if (field.kind === "pending") continue;
     if (field.kind === "item") {
       arr = arr ?? [];
       if (field.value.kind === "table") {

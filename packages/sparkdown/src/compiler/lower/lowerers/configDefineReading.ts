@@ -1,0 +1,187 @@
+import type { SyntaxNode } from "@lezer/common";
+import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
+import { configDefineKind, type ConfigDefineKind } from "../../utils/defineParts";
+import type { LowerContext } from "../context";
+import type { SourceSpan } from "./lowerStructBodyTyped";
+import { type ConfigDefineBody, type ConfigField, type ConfigValue, readConfigDefineBody } from "./lowerConfigDefine";
+
+export type { ConfigField, ConfigValue };
+
+export interface ConfigDefineReading extends ConfigDefineBody {
+  kind: ConfigDefineKind;
+  define: SyntaxNode;
+}
+
+type Read = (from: number, to: number) => string;
+
+const documentContext = (define: SyntaxNode, read: Read): LowerContext => {
+  let top = define;
+  while (top.parent) top = top.parent;
+  let text: string | undefined;
+  let starts: number[] | undefined;
+  const documentText = () => (text ??= read(0, top.to));
+  const lineStarts = () => {
+    if (!starts) {
+      const all = documentText();
+      starts = [0];
+      for (let i = all.indexOf("\n"); i >= 0; i = all.indexOf("\n", i + 1)) starts.push(i + 1);
+    }
+    return starts;
+  };
+  const lineNumber = (pos: number) => {
+    const lines = lineStarts();
+    let low = 0;
+    let high = lines.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (lines[mid]! <= pos) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  };
+  return {
+    read,
+    documentText,
+    lineNumber,
+    characterNumber: (pos) => pos - lineStarts()[lineNumber(pos)]!,
+  };
+};
+
+export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
+  if (define.name !== "LuauDefine") return null;
+  const kind = configDefineKind(define, read);
+  if (!kind) return null;
+  return { ...readConfigDefineBody(define, kind, documentContext(define, read), null), kind, define };
+}
+
+export interface ConfigDefineContainer {
+  form: "body" | "block" | "table";
+  fields: ConfigField[];
+  open: number;
+  close: number;
+}
+
+export interface ConfigDefineValueAt {
+  key: string;
+  from: number;
+  quote: '"' | "'" | null;
+  closed: boolean;
+  typedFrom: number;
+  restTo: number;
+}
+
+export interface ConfigDefineCursor {
+  reading: ConfigDefineReading;
+  path: string[];
+  container: ConfigDefineContainer;
+  entry: ConfigField | null;
+  entryFrom: number;
+  entryText: string;
+  value: ConfigDefineValueAt | null;
+}
+
+const holds = (span: SourceSpan, offset: number) => span.from < offset && offset <= span.to;
+
+const WORD_AFTER = /^[\p{L}\p{N}_@.%-]*/u;
+
+const entryKey = (field: ConfigField) => (field.kind === "item" ? "0" : field.key);
+
+const MISSING_VALUE = /^[\s=]*$/;
+
+const writtenValue = (field: ConfigField, read: Read) => {
+  if (field.kind !== "field" || field.value.kind !== "scalar") return null;
+  const { expr, span } = field.value;
+  return expr instanceof AstExprError && MISSING_VALUE.test(read(span.from, span.to)) ? null : field.value;
+};
+
+function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineValueAt | null {
+  if (field.kind === "item") return null;
+  if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
+  const value = writtenValue(field, read);
+  if (!value || offset < value.span.from) {
+    return { key: field.key, from: offset, quote: null, closed: false, typedFrom: offset, restTo: offset };
+  }
+  const text = read(value.span.from, value.span.to);
+  const first = text.charAt(0);
+  const quote = first === '"' || first === "'" ? first : null;
+  const closed =
+    !!quote && (value.expr instanceof AstExprConstantString || value.expr instanceof AstExprSparkdownInterpString);
+  const end = closed ? value.span.to - 1 : value.span.to;
+  const typedFrom = Math.min(offset, quote ? value.span.from + 1 : value.span.from);
+  const rest = offset < end ? WORD_AFTER.exec(read(offset, end))![0].length : 0;
+  return { key: field.key, from: value.span.from, quote, closed, typedFrom, restTo: offset + rest };
+}
+
+export function configDefineCursor(reading: ConfigDefineReading, offset: number, read: Read): ConfigDefineCursor | null {
+  const content = reading.content;
+  if (!content || offset <= content.from || offset > content.to) return null;
+  const body = read(content.from, content.from + 1) === "{";
+  const closeAt = body && read(content.to - 1, content.to) === "}" ? content.to - 1 : content.to;
+  if (offset > closeAt) return null;
+  let container: ConfigDefineContainer = {
+    form: "body",
+    fields: reading.fields,
+    open: body ? content.from + 1 : content.from,
+    close: closeAt,
+  };
+  const path: string[] = [];
+  for (;;) {
+    const inner = container.fields.find(
+      (field): field is Exclude<ConfigField, { kind: "pending" }> =>
+        field.kind !== "pending" &&
+        field.value.kind === "table" &&
+        field.value.open <= offset &&
+        offset <= field.value.close,
+    );
+    if (!inner || inner.value.kind !== "table") break;
+    path.push(entryKey(inner));
+    container = { form: inner.value.form, fields: inner.value.fields, open: inner.value.open, close: inner.value.close };
+  }
+  const spanOf = (field: ConfigField): SourceSpan => {
+    if (field.kind === "item") return field.line;
+    if (field.kind === "field" && (field.value.kind === "table" || writtenValue(field, read))) {
+      return { from: field.keySpan.from, to: field.line.to };
+    }
+    const after = read(field.line.to, Math.min(field.line.to + 64, container.close));
+    return { from: field.keySpan.from, to: field.line.to + /^[ \t]*/.exec(after)![0].length };
+  };
+  const entry = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
+  let entryFrom = container.open;
+  if (entry) {
+    entryFrom = entry.kind === "item" ? entry.line.from : entry.keySpan.from;
+  } else {
+    for (const field of container.fields) {
+      if (field.line.to < offset && field.line.to > entryFrom) entryFrom = field.line.to;
+    }
+    const between = read(entryFrom, offset);
+    entryFrom += between.length - between.replace(/^[\s,;]*/, "").length;
+  }
+  return {
+    reading,
+    path,
+    container,
+    entry,
+    entryFrom,
+    entryText: read(entryFrom, offset),
+    value: entry ? valueAt(entry, offset, read) : null,
+  };
+}
+
+export interface ConfigDefineFieldAt {
+  path: string[];
+  field: Extract<ConfigField, { kind: "field" }>;
+}
+
+export function configDefineFields(
+  fields: ConfigField[],
+  wanted: (key: string) => boolean,
+  path: string[] = [],
+): ConfigDefineFieldAt[] {
+  const found: ConfigDefineFieldAt[] = [];
+  for (const field of fields) {
+    if (field.kind === "pending") continue;
+    if (field.kind === "field" && wanted(field.key)) found.push({ path, field });
+    if (field.value.kind === "table") found.push(...configDefineFields(field.value.fields, wanted, [...path, entryKey(field)]));
+  }
+  return found;
+}

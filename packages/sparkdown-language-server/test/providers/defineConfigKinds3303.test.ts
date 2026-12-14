@@ -100,9 +100,11 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center"\n}\n');
   });
 
-  it("an open quote stays open-ended when the quotes after it pair among themselves", () => {
+  it("a quote is closed where the compiler reads the string as closed", () => {
     const source = 'define style.card {\n  text_align = "c|, opacity = "1"\n}\n';
-    expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center", opacity = "1"\n}\n');
+    expect(accept(source, itemAt(source, "center")).text).toBe('define style.card {\n  text_align = "center, opacity = "1"\n}\n');
+    const open = 'define style.card {\n  text_align = "c|\n  opacity = "1"\n}\n';
+    expect(accept(open, itemAt(open, "center")).text).toBe('define style.card {\n  text_align = "center"\n  opacity = "1"\n}\n');
   });
 
   it("completing a word inside a longer quoted value keeps the rest of the string", () => {
@@ -427,6 +429,64 @@ describe("`define morph.NAME` completes while it is being written (I-3303)", () 
     expect(acceptEyes("define morph.blink {\n  when {\n    e|yes.open\n  }\n}\n", "eyes.closed")).toBe(
       'define morph.blink {\n  when {\n    "eyes.closed"\n  }\n}\n',
     );
+  });
+});
+
+describe("the editor reads `= { … }` tables and bracket keys as the compiler does (I-3303)", () => {
+  it("a morph's `timing = { trigger = … }` limits keyframe fields as `timing { … }` does", () => {
+    const block = labels('define morph.blink {\n  timing { trigger = "change" }\n  keyframes {\n    (from) {\n      eyes { | }\n    }\n  }\n}\n');
+    expect(block.length).toBeGreaterThan(0);
+    expect(
+      labels('define morph.blink {\n  timing = { trigger = "change" }\n  keyframes {\n    (from) {\n      eyes { | }\n    }\n  }\n}\n'),
+    ).toEqual(block);
+  });
+
+  it("a parent's `timing = { trigger = … }` reaches its child as `timing { … }` does", () => {
+    const child = (parentTiming: string) =>
+      labels(
+        ["define morph.base {", `  ${parentTiming}`, "}", "define morph.child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}", ""].join("\n"),
+      )
+        .filter((label) => label === "offset" || label === "state")
+        .sort();
+    expect(child('timing = { trigger = "change" }')).toEqual(child('timing { trigger = "change" }'));
+  });
+
+  it("states written in `keyframes = { … }` are read as states written in `keyframes { … }`", () => {
+    const block = labels('define morph.blink {\n  keyframes {\n    (from) { eyes { state = "open" } }\n  }\n  rest { | }\n}\n');
+    expect(block.length).toBeGreaterThan(0);
+    expect(labels('define morph.blink {\n  keyframes = { from = { eyes = { state = "open" } } }\n  rest { | }\n}\n')).toEqual(block);
+  });
+
+  for (const [shape, body] of [
+    ['`["timing"] = { … }` on one line', '["timing"] = { i| }'],
+    ['`["timing"] = { … }` over lines', '["timing"] = {\n    i|\n  }'],
+    ['`["timing"] { … }`', '["timing"] {\n    i|\n  }'],
+  ] as const) {
+    it(`fields complete inside ${shape}`, () => {
+      expect(labels(`define animation.fade {\n  ${body}\n}\n`)).toContain("iterations");
+    });
+  }
+
+  it("states complete inside bracket-keyed tables", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      ...config,
+      files: [
+        { uri: MAIN, name: "main", type: "script", ext: "sd", text: "", languageId: "sparkdown", version: 1 },
+        { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: EYES_SVG },
+      ] as never,
+    });
+    const eyes = compiler.compile({ textDocument: { uri: MAIN } }).program!;
+    const source = 'define morph.blink {\n  keyframes = {\n    ["from"] = {\n      ["eyes"] = {\n        state = @0\n      }\n    }\n  }\n}\n';
+    expect(complete(source, { program: eyes, config }).items.map((item) => String(item.label))).toEqual(
+      expect.arrayContaining(["open", "closed"]),
+    );
+  });
+
+  it("a style `image` inside `= { … }` has the hover it has inside `{ … }`", async () => {
+    const block = await hoverAt('define style.card {\n  (@hovered) {\n    image = "ui_box"\n  }\n}\n', "image", 2);
+    expect(block).not.toBe("");
+    expect(await hoverAt('define style.card {\n  (@hovered) = {\n    image = "ui_box"\n  }\n}\n', "image", 2)).toBe(block);
   });
 });
 

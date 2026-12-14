@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { braceBodyHolds, defineFieldTableHolds, isDefineFieldTable } from "./braceBlocks";
+import { braceBodyHolds } from "./braceBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./findChildByName";
 import { nodeNameSet } from "./nodeNameSet";
@@ -147,33 +147,6 @@ export function isWithDefine(define: SyntaxNode): boolean {
   return !!begin && !!getDescendent("LuauWithKeyword", begin);
 }
 
-function fieldTableKey(table: SyntaxNode, read: (from: number, to: number) => string): string {
-  const operation = table.parent?.name === "LuauAssignmentOperation_content" ? table.parent.parent : null;
-  const holder = operation?.parent;
-  if (!operation || !holder) return "0";
-  if (holder.name === "LuauTable_content") {
-    const key = operation.prevSibling;
-    return key && key.name === "LuauAccessPath" ? read(key.from, key.to).trim() : "0";
-  }
-  const property = holder.name === "LuauPropertyDefinition_content" ? holder.parent : holder.parent?.parent?.parent;
-  const paren = property ? propertyKeyNode(property) : null;
-  if (paren) return paren.name === "LuauDefineParenKey" ? parenKeyText(paren, read) : read(paren.from, paren.to).trim();
-  const assignment = holder.name === "LuauVariableAssignment_content" ? holder.parent : null;
-  const name = assignment ? getDescendent("LuauVariableName", assignment) : null;
-  return name && name.to <= operation.from ? read(name.from, name.to).trim() : "0";
-}
-
-export function defineFieldTableAt(tree: Tree, offset: number, read: (from: number, to: number) => string): boolean {
-  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauTable" && isDefineFieldTable(node) && defineFieldTableHolds(node, offset)) {
-      return !!configDefineKindAround(node, read);
-    }
-    if (node.name === "LuauDefineBlock" && offset > node.from && braceBodyHolds(node, offset)) return false;
-    if (node.name === "LuauDefine") return false;
-  }
-  return false;
-}
-
 export function defineBlockPathAt(
   tree: Tree,
   offset: number,
@@ -181,10 +154,6 @@ export function defineBlockPathAt(
 ): string[] {
   const path: string[] = [];
   for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauTable" && isDefineFieldTable(node) && defineFieldTableHolds(node, offset) && configDefineKindAround(node, read)) {
-      path.unshift(fieldTableKey(node, read));
-      continue;
-    }
     if (node.name !== "LuauDefineBlock" || offset <= node.from || !braceBodyHolds(node, offset)) continue;
     const assignment = node.parent?.parent;
     const property = assignment?.name === "LuauDefineBlockAssignment" ? assignment.parent?.parent : null;

@@ -1,11 +1,11 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { readStylePictureProp, STYLE_PICTURE_HOSTS } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
+import { readStylePictureProps, STYLE_PICTURE_HOSTS } from "@impower/sparkdown/src/compiler/utils/stylePictureProp";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { valueRestAfter } from "./valueRest";
+import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -35,8 +35,10 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   if (!host) {
     return null;
   }
-  const prop = readStylePictureProp(host.node, (from, to) => document.read(from, to));
-  if (prop?.property !== "image" || offset < prop.key.from || offset > prop.key.to || !stack.some((node) => KEY_NODES.has(node.name))) {
+  const prop = readStylePictureProps(host.node, (from, to) => document.read(from, to)).find(
+    (candidate) => candidate.key.from <= offset && offset <= candidate.key.to,
+  );
+  if (prop?.property !== "image" || !stack.some((node) => KEY_NODES.has(node.name))) {
     return null;
   }
   return {
@@ -65,8 +67,8 @@ export const stylePictureTypingAt = (
   lineBeforeCursor: string,
   cursor: number,
   read: (from: number, to: number) => string,
-  lineAfterCursor = "",
 ): StylePictureTyping | undefined => {
+  if (leftStack.some((node) => node.name === "LuauDefine")) return undefined;
   const match = VALUE_BEFORE.exec(lineBeforeCursor);
   if (!match) {
     return undefined;
@@ -75,16 +77,28 @@ export const stylePictureTypingAt = (
   const inside = inline
     ? leftStack.some((node) => node.name === "LuauLayout" || node.name === "LuauScreen" || node.name === "LuauComponent")
     : configKindAt(leftStack, read) === "style";
-  const define = !inline && leftStack.some((node) => node.name === "LuauDefine");
-  if (!inside || (!define && leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name)))) {
+  if (!inside || leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
     return undefined;
   }
   const typed = match[3]!;
-  if (!define) return { inline, typed, start: cursor - typed.length };
-  const mark = match[2] || '"';
-  const after = valueRestAfter(lineAfterCursor, match[2] || null);
-  const quote = !match[2] ? "none" : after.closed ? "closed" : "open";
-  return { inline, typed, start: cursor - typed.length, quote, mark, rest: after.rest };
+  return { inline, typed, start: cursor - typed.length };
+};
+
+export const stylePictureTypingInDefine = (
+  value: ConfigDefineValueAt,
+  kind: string,
+  cursor: number,
+  read: (from: number, to: number) => string,
+): StylePictureTyping | undefined => {
+  if (kind !== "style" || value.key !== "image") return undefined;
+  return {
+    inline: false,
+    typed: read(value.typedFrom, cursor),
+    start: value.typedFrom,
+    quote: !value.quote ? "none" : value.closed ? "closed" : "open",
+    mark: value.quote ?? '"',
+    rest: value.restTo - cursor,
+  };
 };
 
 export interface PictureAttributeRequest {
