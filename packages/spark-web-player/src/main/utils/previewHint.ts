@@ -1,5 +1,8 @@
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
-import { loadingBeats } from "@impower/spark-engine/src/game/modules/assets/utils/loadingBeats";
+import {
+  loads,
+  shownIndex,
+} from "@impower/spark-engine/src/game/modules/assets/utils/loadingBeats";
 import {
   beatIndexIn,
   previewWindow,
@@ -16,6 +19,7 @@ export interface PreviewHintState {
   version: number | undefined;
   scene: string | undefined;
   beat: number;
+  hinted: number;
   line: number;
   nearBeat: number;
 }
@@ -31,6 +35,27 @@ export interface PreviewHintCache {
   hint(items: AssetItem[]): void;
   prefetch(items: AssetItem[], priority: 2 | 3): void;
 }
+
+const loadingMemo = new WeakMap<
+  readonly SceneBeat[],
+  { loading: SceneBeat[]; positions: number[]; before: number[] }
+>();
+
+const loadingOf = (beats: readonly SceneBeat[]) => {
+  let known = loadingMemo.get(beats);
+  if (!known) {
+    known = { loading: [], positions: [], before: [] };
+    for (let i = 0; i < beats.length; i++) {
+      if (loads(beats[i]!)) {
+        known.loading.push(beats[i]!);
+        known.positions.push(i);
+      }
+      known.before.push(known.loading.length - 1);
+    }
+    loadingMemo.set(beats, known);
+  }
+  return known;
+};
 
 export const predictDistanceOf = (program: SparkProgram): number => {
   const value = (program.context as Record<string, any> | undefined)?.[
@@ -62,28 +87,47 @@ export function planPreviewHint(
   const locator = programLocator(program);
   const address = locator.addressAt(uri, line, { beat: "last" });
   const scene = locator.sceneAt(address);
-  const listed = scene === undefined ? undefined : sceneAssets[scene];
-  const entry = listed && { ...listed, beats: loadingBeats(listed) };
+  const entry = scene === undefined ? undefined : sceneAssets[scene];
   const known = locator.locationOf(address) !== undefined;
-  const beat =
-    entry && known
-      ? Math.max(0, beatIndexIn(entry.beats, locator, address))
-      : 0;
+  const beats = entry?.beats ?? [];
+  const at = entry && known ? beatIndexIn(beats, locator, address) : -1;
+  const { loading, positions, before } = loadingOf(beats);
+  const beat = Math.max(0, before[at] ?? 0);
+  const shown = shownIndex(beats);
+  const centre = shown[Math.max(0, at)] ?? 0;
+  const distance = predictDistanceOf(program);
+  const hinted: SceneBeat[] = [];
+  for (let j = beat; j < loading.length && j < beat + HINT_BEATS; j++) {
+    const position = positions[j]!;
+    if (
+      position > at &&
+      distance > 0 &&
+      shown[position]! > centre + distance
+    ) {
+      break;
+    }
+    hinted.push(loading[j]!);
+  }
   const sameScene = last != null && last.uri === uri && last.scene === scene;
-  const sameBeat = sameScene && last!.beat === beat;
+  const sameHint =
+    sameScene && last!.beat === beat && last!.hinted === hinted.length;
   const state: PreviewHintState = {
     uri,
     version: program.version,
     scene,
     beat,
+    hinted: hinted.length,
     line,
-    nearBeat: sameScene ? last!.nearBeat : beat,
+    nearBeat: sameScene ? last!.nearBeat : centre,
   };
   const nothing = { state, cursor: [], near: [], rest: null };
   if (!entry || !known || entry.kind === "function") {
     return nothing;
   }
-  if (sameBeat && sameProgram) {
+  const moved =
+    !sameScene ||
+    (distance > 0 && Math.abs(centre - last!.nearBeat) > Math.floor(distance / 2));
+  if (sameHint && sameProgram && !moved) {
     return nothing;
   }
   const items = (names: Iterable<string>): AssetItem[] =>
@@ -92,23 +136,17 @@ export function planPreviewHint(
       src,
     }));
   const namesOf = (beats: SceneBeat[]) => beats.flatMap((b) => b.image ?? []);
-  const cursor = items(namesOf(entry.beats.slice(beat, beat + HINT_BEATS)));
-  if (sameBeat) {
+  const cursor = sameHint && sameProgram ? [] : items(namesOf(hinted));
+  if (!moved) {
     return { state, cursor, near: [], rest: null };
   }
-  const distance = predictDistanceOf(program);
-  const { near, rest } = previewWindow(entry, beat, distance);
+  state.nearBeat = centre;
+  const { near, rest } = previewWindow(entry, Math.max(0, at), distance);
   const nearNames = new Set(namesOf(near));
-  const moved =
-    !sameScene ||
-    Math.abs(beat - last!.nearBeat) > Math.floor(distance / 2);
-  if (moved) {
-    state.nearBeat = beat;
-  }
   return {
     state,
     cursor,
-    near: moved ? items(nearNames) : [],
+    near: items(nearNames),
     rest: sameScene
       ? null
       : items(namesOf(rest).filter((name) => !nearNames.has(name))),

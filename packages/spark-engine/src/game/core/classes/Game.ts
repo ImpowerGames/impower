@@ -38,6 +38,7 @@ import type {
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import {
+  CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
   lastSearchStats,
   planRoute,
@@ -100,6 +101,7 @@ import { uuid } from "@impower/sparkdown/src/compiler/utils/uuid";
 import { rootLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
 import { ErrorType as InkErrorType } from "@impower/sparkdown/src/runtime/Error";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
+import { loadingBeats } from "../../modules/assets/utils/loadingBeats";
 import { beatIndexIn } from "../../modules/assets/utils/previewWindow";
 import {
   pickImageRecords,
@@ -403,7 +405,7 @@ export class Game<T extends M = {}> {
 
   protected _executionStepsRemaining = 2_000_000;
 
-  protected _callDepthLimit = 5_000;
+  protected _callDepthLimit = CALL_DEPTH_LIMIT;
 
   protected _executionBudgetExhausted = false;
 
@@ -1151,18 +1153,22 @@ export class Game<T extends M = {}> {
         !same(x.successors, y.successors) ||
         !same(x.calls, y.calls) ||
         Boolean(x.dynamic) !== Boolean(y.dynamic) ||
-        !same(x.dynamicBases, y.dynamicBases) ||
-        x.beats.length !== y.beats.length
+        !same(x.dynamicBases, y.dynamicBases)
       ) {
+        return true;
+      }
+      const xs = loadingBeats(x);
+      const ys = loadingBeats(y);
+      if (xs.length !== ys.length) {
         return true;
       }
       const skip =
         flow === cursorFlow && cursor != null
-          ? beatIndexIn(y.beats, this.locator, cursor)
+          ? beatIndexIn(ys, this.locator, cursor)
           : -1;
-      for (let i = 0; i < y.beats.length; i += 1) {
-        const p = x.beats[i]!;
-        const q = y.beats[i]!;
+      for (let i = 0; i < ys.length; i += 1) {
+        const p = xs[i]!;
+        const q = ys[i]!;
         if (i === skip || p === q) {
           continue;
         }
@@ -1943,6 +1949,7 @@ export class Game<T extends M = {}> {
       | "resumeFrom"
       | "levelZeroStore"
       | "pins"
+      | "callDepthLimit"
     > & RouteStarts,
   ) {
     const { startPlans, ...rest } = budget ?? {};
@@ -1977,7 +1984,10 @@ export class Game<T extends M = {}> {
     to: ProgramAddress,
     budget?: Parameters<typeof Game.planRoute>[4],
   ): RoutePlan | null {
-    return Game.planRoute(this._vm, this.root, from, to, budget);
+    return Game.planRoute(this._vm, this.root, from, to, {
+      callDepthLimit: this._callDepthLimit,
+      ...budget,
+    });
   }
 
   protected countedSince(counted: StoryVm["counts"]): boolean {

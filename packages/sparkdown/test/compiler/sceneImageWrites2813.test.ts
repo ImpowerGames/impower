@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { File } from "../../src/compiler/types/File";
+import { type SceneBeat } from "../../src/compiler/types/SceneAssets";
 
 const URI = "file://proj/main.sd";
 
@@ -21,6 +22,9 @@ const asset = (type: string, name: string, ext: string): File => ({
   ext,
   src: `/file:/proj/${name}.${ext}?v=1`,
 });
+
+const listed = (beats: SceneBeat[]) =>
+  beats.filter((beat) => beat.writes || beat.image || beat.audio || beat.layouts || beat.loads);
 
 const SOURCE = `framing close {
   zoom = 1.5
@@ -49,7 +53,7 @@ const compile = () => {
 };
 
 describe("the scene table carries each image write's framing (#2813)", () => {
-  const beats = compile().sceneAssets!["start"]!.beats;
+  const beats = listed(compile().sceneAssets!["start"]!.beats);
 
   it("lists the framing a write shows its picture at, and the framing a move ends at", () => {
     expect(beats[0]!.writes).toEqual([{ target: "backdrop", image: ["hall"], at: "right" }]);
@@ -87,7 +91,7 @@ describe("the scene table carries the blocks each beat sits in (#2813)", () => {
   it("gives each branch of a choice its own scope, and the beat where they join none", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [script(BRANCHES), asset("image", "hall", "png"), asset("image", "dusk", "svg")] });
-    const beats = compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!["start"]!.beats;
+    const beats = listed(compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!["start"]!.beats);
     expect(beats.map((beat) => beat.writes?.[0]?.image?.[0] ?? beat.writes?.[0]?.to)).toEqual(["dusk", "hall", "close"]);
     const [left, right, join] = beats.map((beat) => beat.scope);
     expect(left).toHaveLength(1);
@@ -121,7 +125,7 @@ describe("the scene table tells the arms of one decision from separate decisions
     compiler.configure({ files: [script(STATEMENTS), asset("image", "hall", "png"), asset("image", "dusk", "svg"), asset("image", "nova", "svg")] });
     const { program } = compiler.compile({ textDocument: { uri: URI } });
     expect(Object.values(program.diagnostics ?? {}).flat().filter((diagnostic) => diagnostic.severity === 1)).toEqual([]);
-    const beats = program.sceneAssets!["start"]!.beats;
+    const beats = listed(program.sceneAssets!["start"]!.beats);
     const [open, shut, later] = beats.map((beat) => beat.scope![0]!) as [[number, number], [number, number], [number, number]];
     expect(open[0]).toBe(shut[0]);
     expect(open[1]).not.toBe(shut[1]);
@@ -141,7 +145,7 @@ describe("the scene table carries every effect a write names (#2813)", () => {
   it("lists each `with` of a write that names several, in the order written", () => {
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [script(SEVERAL), asset("image", "dusk", "svg")] });
-    const beats = compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!["start"]!.beats;
+    const beats = listed(compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!["start"]!.beats);
     expect(beats[0]!.writes).toEqual([{ target: "backdrop", image: ["dusk"], with: ["grow", "shake"] }]);
     expect(beats[1]!.writes).toEqual([{ target: "backdrop", with: ["shake", "grow"], hide: true }]);
   });

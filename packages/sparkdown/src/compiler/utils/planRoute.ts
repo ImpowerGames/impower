@@ -108,6 +108,8 @@ export const faithfulBudget = {
 
 export const RUN_TURN_STEPS = 16_384;
 
+export const CALL_DEPTH_LIMIT = 5_000;
+
 export const extendSeq = (
   seq: string,
   path: ProgramAddress | string,
@@ -309,6 +311,8 @@ export interface SearchOptions {
   start?: RouteStart;
 
   levelZeroStore?: LevelZeroStore;
+
+  callDepthLimit?: number;
 }
 
 export interface RouteStart {
@@ -368,6 +372,7 @@ const levelZeroKey = (
     faithfulBudget.total,
     options?.start?.key ?? null,
     options?.pins?.key ?? "",
+    options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
   ]);
 
 const traceStep = (trace: LevelZeroTrace, address: ProgramAddress) => {
@@ -483,12 +488,14 @@ export interface SearchRunOptions {
   readonly target: ProgramAddress | null;
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
+  readonly callDepthLimit: number;
 }
 
 export const runSearch = (vm: Vm, options: SearchRunOptions): VmRunResult =>
   vm.run({
     steps: Math.min(options.steps, RUN_TURN_STEPS + 1),
     callbackSteps: options.limit,
+    callDepth: options.callDepthLimit,
     history: "skip",
     tunnelAtBase: options.tunnelAtBase,
     recordExecuted: true,
@@ -751,13 +758,22 @@ export interface SearchError {
   address: ProgramAddress | null;
 }
 
+export const followsNaturally = (
+  root: ProgramRoot,
+  pinned: PinnedOptions,
+  site: ProgramAddress,
+): boolean =>
+  !pinned.sites.has(site) && root.functionAt(site);
+
 interface FaithfulSearch {
   readonly vm: Vm;
+  readonly root: ProgramRoot;
   readonly states: SearchStates;
   readonly budget: SearchBudget;
   readonly target: ProgramAddress | null;
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
+  readonly callDepthLimit: number;
   readonly raisedErrors: Set<string>;
 }
 
@@ -816,11 +832,13 @@ const planRouteFaithful = (
   const states = new SearchStates(vm);
   const search: FaithfulSearch = {
     vm,
+    root,
     states,
     budget,
     target: to,
     within: searchWithin(from, options),
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
+    callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     raisedErrors: new Set<string>(
       reuse?.errors.map((e) => `${e.address} ${e.message}`),
     ),
@@ -1313,6 +1331,7 @@ const runUntilDecisionOrBranch = (
       target,
       within: search.within,
       tunnelAtBase: search.tunnelAtBase,
+      callDepthLimit: search.callDepthLimit,
     });
     const overran = overranBy(run, limit);
     for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {
@@ -1407,7 +1426,7 @@ const runUntilDecisionOrBranch = (
       break;
     }
 
-    if (stop.kind === "left") {
+    if (stop.kind === "left" || stop.kind === "depthLimit") {
       terminal = true;
       break;
     }
@@ -1418,6 +1437,16 @@ const runUntilDecisionOrBranch = (
       const natural = stop.value;
       putBack = stepsEncountered.pop();
       seq = stepsEncountered.at(-1)?.seq ?? node.seq;
+
+      if (natural !== null && followsNaturally(search.root, pinned, site)) {
+        const ov: ConditionOverride = { kind: "condition", site, value: natural };
+        runDecisions.push(ov);
+        runConditions.push({ selected: natural });
+        handed.push(ov);
+        vm.extendDecisions([verdictOf(ov)]);
+        standingPassed = true;
+        continue;
+      }
 
       const fork = states.fork();
       if (!claimForkSite(budget, site, fork.key)) {

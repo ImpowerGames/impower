@@ -17,3 +17,30 @@ export function loadingBeats(entry: Pick<SceneAssets, "beats">): SceneBeat[] {
   }
   return loading;
 }
+
+export const showsText = (beat: SceneBeat): boolean => beat.text === true;
+
+const shownMemo = new WeakMap<readonly SceneBeat[], number[]>();
+
+export function shownIndex(beats: readonly SceneBeat[]): number[] {
+  let shown = shownMemo.get(beats);
+  if (!shown) {
+    shown = [];
+    let count = 0;
+    for (const beat of beats) {
+      shown.push(count);
+      if (showsText(beat)) {
+        count += 1;
+      }
+    }
+    shownMemo.set(beats, shown);
+  }
+  return shown;
+}
+
+export function shownCount(beats: readonly SceneBeat[]): number {
+  const last = beats.length - 1;
+  return last < 0
+    ? 0
+    : shownIndex(beats)[last]! + (showsText(beats[last]!) ? 1 : 0);
+}

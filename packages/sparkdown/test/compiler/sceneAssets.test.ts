@@ -133,12 +133,14 @@ describe("program.sceneAssets", () => {
 
   it("lists beats in document order with addresses the program locates", () => {
     const a = sceneAssets["A"]!;
-    const kinds = a.beats.map((b) =>
+    const listed = a.beats.filter((b) => b.image || b.audio || b.layouts || b.loads);
+    const kinds = listed.map((b) =>
       b.image ? "image" : b.audio ? "audio" : b.layouts ? "layouts" : "loads",
     );
     expect(kinds).toEqual(["image", "audio", "layouts", "image", "loads"]);
-    expect(a.beats[0]!.image).toEqual(["bunny:hat", "hat"]);
-    expect(a.beats[3]!.image).toEqual(["bunny"]);
+    expect(listed[0]!.image).toEqual(["bunny:hat", "hat"]);
+    expect(listed[3]!.image).toEqual(["bunny"]);
+    expect(listed.map((b) => b.text)).toEqual([undefined, undefined, undefined, true, undefined]);
     const locator = programLocator(program);
     for (const beat of a.beats) {
       expect(locator.sceneAt(beat.address)).toBe("A");
@@ -229,7 +231,8 @@ end
     const a = program.sceneAssets!["A"]!;
     expect(a.loads).toEqual(["B"]);
     expect(a.successors).toEqual(["B"]);
-    expect(a.beats.map((b) => b.loads)).toEqual([["B"]]);
+    expect(a.beats.map((b) => b.loads)).toEqual([undefined, ["B"]]);
+    expect(a.beats.map((b) => b.text)).toEqual([true, undefined]);
   });
 
   it("keeps the caller's scene through a tunnel and a thread", () => {
@@ -284,7 +287,7 @@ describe("perf fixture", () => {
       const scene = program.sceneAssets?.[`Scene_${s}`];
       expect(scene?.kind).toBe("scene");
       expect(scene?.image).toContain(`location_${s % 10}`);
-      expect(scene?.beats[0]?.image).toEqual([`location_${s % 10}`]);
+      expect(scene?.beats.find((b) => b.image)?.image).toEqual([`location_${s % 10}`]);
     }
   });
 });
