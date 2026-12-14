@@ -1394,12 +1394,12 @@ end
     assets.onEnterScene("A", null, []);
     const prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.map((m) => m.params.priority)).toEqual([2, 3, 3]);
-    expect(itemKeys(prefetches[0])).toEqual([
-      src("bunny"),
-      src("hat"),
+    expect(itemKeys(prefetches[0])).toEqual([src("bunny"), src("hat")]);
+    expect(itemKeys(prefetches[1])).toEqual([
       src("cat"),
+      src("dog"),
+      src("room"),
     ]);
-    expect(itemKeys(prefetches[1])).toEqual([src("dog"), src("room")]);
     expect(itemKeys(prefetches[2])).toEqual([src("room2")]);
   });
 
@@ -1471,8 +1471,6 @@ end
       src("room"),
       src("bunny"),
       src("hat"),
-      src("cat"),
-      src("dog"),
     ]);
     h.reset();
     h.game.module.assets.onProgramUpdate();
@@ -1497,10 +1495,10 @@ end
     );
     await h.ready;
     h.reset();
-    h.game.markPreviewing(beatShowing(h.game, "A", "cat"));
+    h.game.markPreviewing(beatShowing(h.game, "A", "hat"));
     new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
     expect(byMethod(h.messages, "assets/prefetch")).toHaveLength(0);
-    h.game.markPreviewing(beatShowing(h.game, "A", "dog"));
+    h.game.markPreviewing(beatShowing(h.game, "A", "cat"));
     new Coordinator(h.game, { text: { dialogue: [] }, end: 0 });
     const prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.map((m) => m.params.priority)).toEqual([2]);
@@ -1531,6 +1529,7 @@ end
   it("divides a scene around an index", () => {
     const beats = [1, 2, 3, 4, 5, 6].map((address) => ({
       address,
+      text: true as const,
     }));
     const entry = {
       kind: "scene" as const,
@@ -1559,6 +1558,22 @@ end
       near: [],
       rest: [],
     });
+    const grouped = [
+      { address: 1 },
+      { address: 2, text: true as const },
+      { address: 3 },
+      { address: 4 },
+      { address: 5, text: true as const },
+      { address: 6, text: true as const },
+      { address: 7 },
+      { address: 8, text: true as const },
+    ];
+    w = previewWindow({ ...entry, beats: grouped }, 4, 1);
+    expect(paths(w.near)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(paths(w.rest)).toEqual([7, 8]);
+    w = previewWindow({ ...entry, beats: grouped }, 7, 1);
+    expect(paths(w.near)).toEqual([6, 7, 8]);
+    expect(paths(w.rest)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("finds the beat at or before an address", () => {

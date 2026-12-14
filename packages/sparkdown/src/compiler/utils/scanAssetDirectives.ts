@@ -10,6 +10,11 @@ import {
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
+import {
+  SPAN_CLOSE,
+  isStyleCode,
+  readSpanOpen,
+} from "../../display/displayStyle";
 import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -220,12 +225,28 @@ export function scanAssetDirectives(
     writes: [],
   };
   let raw = false;
+  let spans = 0;
   let escaped = false;
   for (let i = 0; i < text.length; ) {
     const char = text[i]!;
     const next = text[i + 1] ?? "";
     if (escaped) {
       escaped = false;
+      i += 1;
+      continue;
+    }
+    const span = readSpanOpen(text, i);
+    if (span) {
+      spans += 1;
+      i = span.next;
+      continue;
+    }
+    if (char === SPAN_CLOSE) {
+      spans = Math.max(0, spans - 1);
+      i += 1;
+      continue;
+    }
+    if (spans > 0) {
       i += 1;
       continue;
     }
@@ -306,4 +327,48 @@ export function scanAssetDirectives(
   }
   capture.beats.push(beat);
   return beat;
+}
+
+export function showsText(text: string): boolean {
+  let raw = 0;
+  for (let i = 0; i < text.length; ) {
+    const char = text[i]!;
+    const open = readSpanOpen(text, i);
+    if (open) {
+      raw += 1;
+      i = open.next;
+      continue;
+    }
+    if (char === SPAN_CLOSE) {
+      raw = Math.max(0, raw - 1);
+      i += 1;
+      continue;
+    }
+    if (isStyleCode(char)) {
+      i += 1;
+      continue;
+    }
+    const next = text[i + 1] ?? "";
+    const closer =
+      raw > 0
+        ? null
+        : char === "[" && next === "["
+          ? "]]"
+          : char === "(" && next === "("
+            ? "))"
+            : null;
+    if (closer) {
+      const closeIndex = text.indexOf(closer, i + 2);
+      if (closeIndex < 0) {
+        return false;
+      }
+      i = closeIndex + 2;
+      continue;
+    }
+    if (char.trim() !== "") {
+      return true;
+    }
+    i += 1;
+  }
+  return false;
 }
