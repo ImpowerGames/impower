@@ -84,6 +84,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getSynthFieldCompletions } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
@@ -2071,6 +2072,14 @@ const completionsAt = (
     }
     for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
       completions.set(String(item.label), item);
+    }
+    return buildCompletions();
+  }
+
+  const synthFields = getSynthFieldCompletions(tree, documentCursorOffset, read, program, config);
+  if (synthFields) {
+    for (const item of synthFields) {
+      completions.set(item.label, item);
     }
     return buildCompletions();
   }

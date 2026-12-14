@@ -1,0 +1,68 @@
+// @vitest-environment node
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
+import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
+import { beforeAll, describe, expect, it } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
+import { compileProject, complete } from "./completionHarness";
+
+const MAIN = "file:///proj/main.sd";
+const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } } as any;
+
+const CHIME = [
+  "define chime as synth with",
+  "  arpeggio = { on = true, rate = 40, steps = { { tone = 0 }, { tone = 4, shape = \"sine\" } } }",
+  "end",
+  "",
+].join("\n");
+
+let program: SparkProgram;
+
+const labels = (source: string) => complete(source, { program, config }).labels;
+
+const hoverAt = async (word: string) => {
+  const documents = new SparkdownDocumentRegistry(["references"]);
+  documents.set({ textDocument: { uri: MAIN, text: CHIME, version: 1, languageId: "sparkdown" } });
+  const hover = await getHover(
+    documents.get(MAIN),
+    documents.tree(MAIN),
+    documents.annotations(MAIN),
+    program,
+    config,
+    { line: 1, character: CHIME.split("\n")[1]!.indexOf(word) + 1 },
+  );
+  return (hover?.contents as { value: string } | undefined)?.value ?? "";
+};
+
+describe("synth define table values offer their nested fields (#3408)", { timeout: 60000 }, () => {
+  beforeAll(() => {
+    program = compileProject(CHIME);
+  }, 300000);
+
+  it("completes the arpeggio sub-table's fields", () => {
+    const result = labels("define chime as synth with\n  arpeggio = { st@1 }\nend\n");
+    expect(result).toEqual(expect.arrayContaining(["steps", "rate", "direction", "glide"]));
+    expect(result).not.toContain("envelope");
+  });
+
+  it("completes a step record's fields inside arpeggio.steps", () => {
+    const result = labels("define chime as synth with\n  arpeggio = { steps = { { t@1 } } }\nend\n");
+    expect(result).toEqual(expect.arrayContaining(["tone", "level", "phase", "shape"]));
+    expect(result).not.toContain("rate");
+  });
+
+  it("completes a step record's remaining fields beside a written shape", () => {
+    const result = labels("define chime as synth with\n  arpeggio = { steps = { { shape = \"sine\", @1 } } }\nend\n");
+    expect(result).toEqual(expect.arrayContaining(["tone", "level", "phase"]));
+    expect(result).not.toContain("shape");
+  });
+
+  it("describes a sub-table field and a list-record field on hover", async () => {
+    expect(await hoverAt("arpeggio")).toContain("**arpeggio**");
+    expect(await hoverAt("rate")).toContain("**arpeggio.rate**");
+    expect(await hoverAt("steps")).toContain("**arpeggio.steps**");
+    expect(await hoverAt("tone")).toContain("**arpeggio.steps[].tone**");
+    expect(await hoverAt("shape")).toContain("**arpeggio.steps[].shape**");
+  });
+});

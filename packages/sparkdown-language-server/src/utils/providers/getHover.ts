@@ -39,6 +39,7 @@ import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
+import { getSynthFieldHover } from "./synthFieldHelp";
 import {
   MarkupKind,
   type Hover,
@@ -546,6 +547,10 @@ export const getHover = async (
     const selectorAttributeHover = getSelectorAttributeHover(document, tree, position);
     if (selectorAttributeHover) {
       return selectorAttributeHover;
+    }
+    const synthFieldHover = getSynthFieldHover(document, tree, position, program, config);
+    if (synthFieldHover) {
+      return synthFieldHover;
     }
   }
   if (!document || !annotations || !program) {
