@@ -1,7 +1,7 @@
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { describe, expect, it } from "vitest";
 import { type Game } from "../../src/game/core/classes/Game";
-import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
+import { createHarness, flushMicrotasks, MAIN_URI } from "../ui/harness/uiTestHarness";
 
 const asset = (type: string, name: string, ext: string): File => ({
   uri: `inmemory:///${name}.${ext}`,
@@ -149,5 +149,84 @@ describe("predict_distance counts the beats that show text, not the beats that n
     };
     expect(await drawn(1)).toEqual([]);
     expect(await drawn(3)).toEqual([3]);
+  });
+});
+
+const DRAW_ASSETS: File[] = [
+  asset("image", "hall", "svg"),
+  asset("image", "nova", "svg"),
+];
+
+const drawnPictures = (h: any) => {
+  h.reset();
+  h.game.module.assets.onBeatSettled();
+  return h.messages
+    .filter((m: any) => m?.method === "assets/draw")
+    .flatMap((m: any) =>
+      m.params.pictures.map((p: any) => ({
+        name: p.content.imageNames,
+        distance: p.distance,
+      })),
+    );
+};
+
+describe("a directive line's pictures are drawn with the beat that shows them (#2827, round 1)", () => {
+  it("shows the directive lines after the stopped preview's cursor with the line they display with, so none of them is drawn ahead", async () => {
+    const story = configured(
+      1,
+      `scene start
+  [[show portrait nova]]
+  [[show backdrop hall]]
+  [[show backdrop dusk]]
+  Line one.
+end
+`,
+    );
+    const line = story.split("\n").indexOf("  [[show portrait nova]]");
+    const h = createHarness(story, line, {
+      assets: [...DRAW_ASSETS, asset("image", "dusk", "svg")],
+    });
+    await h.ready;
+    await h.preview(line);
+    const image = (h.game.module.ui as any).image;
+    expect(image.shown("backdrop")).toEqual({ assets: ["dusk"] });
+    expect(image.shown("portrait")).toEqual({ assets: ["nova"] });
+    expect(drawnPictures(h)).toEqual([]);
+  });
+
+  it("draws a loaded scene's first pictures when the beat settled on is a directive line after the scene's last text", async () => {
+    const story = `define assets as config with
+  predict_distance = 2
+  load_distance = 0
+  loading_min = 0
+end
+
+scene start
+  Holding.
+  [[hide portrait]]
+  -> Next
+end
+
+scene Next
+  [[show backdrop hall]]
+  Next line.
+end
+`;
+    const lines = story.split("\n");
+    const h = createHarness(story, lines.indexOf("  Holding."), {
+      assets: DRAW_ASSETS,
+      beforeConnect: playing,
+    });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const id = h.game.module.assets.runLoad([{ name: "Next" }]);
+    await flushMicrotasks(40);
+    expect(h.game.module.assets.isReady(id)).toBe(true);
+    (h.game as any)._executingAddress = h.game.locator.addressAt(
+      MAIN_URI,
+      lines.indexOf("  [[hide portrait]]"),
+      { beat: "last" },
+    );
+    expect(drawnPictures(h)).toEqual([{ name: "hall", distance: 1 }]);
   });
 });

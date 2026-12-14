@@ -696,7 +696,8 @@ export class AssetModule extends Module<
           ? (here.scope ?? [])
           : undefined;
       const order = shownIndex(beats);
-      const base = at >= 0 ? order[at]! : -1;
+      const base =
+        at >= 0 ? order[at]! - (showsText(beats[at]!) ? 0 : 1) : -1;
       const ahead: PredictedBeat[] = [];
       let counted = 0;
       for (let i = at + 1; i < beats.length && counted < reach; i++) {
@@ -704,7 +705,7 @@ export class AssetModule extends Module<
         if (scope && !reachable(beat.scope ?? [], scope)) {
           continue;
         }
-        ahead.push({ beat, distance: Math.max(1, order[i]! - base) });
+        ahead.push({ beat, distance: order[i]! - base });
         if (showsText(beat)) {
           counted += 1;
         }
