@@ -3,10 +3,17 @@ import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/Progr
 import { Module } from "../../../core/classes/Module";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
-import { AssetPinCoordinator } from "../pins/AssetPinCoordinator";
-import { SceneAssetPredictor } from "../predict/SceneAssetPredictor";
+import {
+  AssetPinCoordinator,
+  type AssetTransportHost,
+} from "../pins/AssetPinCoordinator";
+import {
+  SceneAssetPredictor,
+  type PicturePreviewPort,
+} from "../predict/SceneAssetPredictor";
 import {
   AssetItemResolver,
+  type AssetCatalogPort,
   type AssetFontEntry,
   type AssetVideoEntry,
 } from "../resolve/AssetItemResolver";
@@ -38,17 +45,19 @@ export class AssetModule extends Module<
 
   constructor(game: AssetModule["_game"]) {
     super(game);
+    this._resolver = new AssetItemResolver(this.createCatalogPort());
+    this._pins = new AssetPinCoordinator(this._resolver, this.createTransportHost());
+    this._predictor = new SceneAssetPredictor(this._resolver, this.createPreviewPort());
+  }
+
+  protected createCatalogPort(): AssetCatalogPort {
     const self = this;
-    this._resolver = new AssetItemResolver({
-      getImageSrcsByName: (name) =>
-        self._game.module.ui.getImageSrcsByName(name),
+    return {
+      getImageSrcsByName: (name) => self._game.module.ui.getImageSrcsByName(name),
       layeredImageFiles: (name) => self._game.module.ui.layeredImageFiles(name),
-      getFontNamesForLayout: (layoutName) =>
-        self._game.module.ui.getFontNamesForLayout(layoutName),
-      clearedPictureNames: (instructions) =>
-        self._game.module.ui.clearedPictureNames(instructions),
-      resolveAudioLoadParams: (channel, names) =>
-        self._game.module.audio.resolveLoadParams(channel, names),
+      getFontNamesForLayout: (name) => self._game.module.ui.getFontNamesForLayout(name),
+      clearedPictureNames: (beat) => self._game.module.ui.clearedPictureNames(beat),
+      resolveAudioLoadParams: (ch, names) => self._game.module.audio.resolveLoadParams(ch, names),
       get videos() {
         return (self.context as Record<string, unknown>)?.["video"] as
           | Record<string, AssetVideoEntry | undefined>
@@ -62,50 +71,38 @@ export class AssetModule extends Module<
       get rawAssetsConfig() {
         return self.context.config?.["assets"];
       },
-    });
-    this._pins = new AssetPinCoordinator(this._resolver, {
-      get destroyed() {
-        return self._destroyed;
-      },
-      get silent() {
-        return self.silent;
-      },
-      get previewing() {
-        return self.previewing;
-      },
-      get timed() {
-        return self.timed;
-      },
-      get sceneAssets() {
-        return self._game.program.sceneAssets;
-      },
+    };
+  }
+
+  protected createTransportHost(): AssetTransportHost {
+    const self = this;
+    return {
+      get destroyed() { return self._destroyed; },
+      get silent() { return self.silent; },
+      get previewing() { return self.previewing; },
+      get timed() { return self.timed; },
+      get sceneAssets() { return self._game.program.sceneAssets; },
       hasWorld: (name) => {
         const worlds = (self.context as Record<string, any>)?.["world"];
-        return Boolean(
-          typeof worlds?.[name]?.src === "string" && worlds[name].src,
-        );
+        return Boolean(typeof worlds?.[name]?.src === "string" && worlds[name].src);
       },
       loadWorld: (name) => self._game.module.world.loadWorld(name),
-      beginLoading: (transition, scene) =>
-        self._game.module.ui.beginLoading(transition, scene),
+      beginLoading: (tr, scene) => self._game.module.ui.beginLoading(tr, scene),
       updateLoading: (progress) => self._game.module.ui.updateLoading(progress),
       endLoading: () => self._game.module.ui.endLoading(),
       nextTriggerId: () => self.nextTriggerId(),
       enableTrigger: (id) => self.enableTrigger(id),
-      setTimeout: (handler, timeoutMs) =>
-        self.context.system.setTimeout(handler, timeoutMs),
+      setTimeout: (fn, ms) => self.context.system.setTimeout(fn, ms),
       emit: (msg) => self.emit(msg),
-    });
-    this._predictor = new SceneAssetPredictor(this._resolver, {
-      get program() {
-        return self._game.program;
-      },
-      get locator() {
-        return self._game.locator;
-      },
-      get context() {
-        return self.context as object;
-      },
+    };
+  }
+
+  protected createPreviewPort(): PicturePreviewPort {
+    const self = this;
+    return {
+      get program() { return self._game.program; },
+      get locator() { return self._game.locator; },
+      get context() { return self.context as object; },
       get layerFallback() {
         return (self.context.config as Record<string, any> | undefined)?.[
           "interpreter"
@@ -117,7 +114,7 @@ export class AssetModule extends Module<
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
       predictPicture: (assets) => self._game.module.ui.image.predict(assets),
-    });
+    };
   }
 
   protected get _layoutPins(): Set<string> {
@@ -154,16 +151,12 @@ export class AssetModule extends Module<
 
   protected get anchorAddress(): ProgramAddress | null | undefined {
     const previewing = this.context.system.previewing;
-    return typeof previewing === "number"
-      ? previewing
-      : this._game.executingAddress;
+    return typeof previewing === "number" ? previewing : this._game.executingAddress;
   }
 
   protected previewAnchorIn(scene: string): ProgramAddress | undefined {
     const anchor = this.anchorAddress;
-    return anchor != null && this._game.sceneOf(anchor) === scene
-      ? anchor
-      : undefined;
+    return anchor != null && this._game.sceneOf(anchor) === scene ? anchor : undefined;
   }
 
   resolveImageItems(names: Iterable<string>): AssetItem[] {
@@ -224,12 +217,7 @@ export class AssetModule extends Module<
     address: ProgramAddress | null | undefined,
     inclusive: boolean,
   ): void {
-    for (const batch of this._predictor.predictFrom(
-      flow,
-      address,
-      inclusive,
-      this.timed,
-    )) {
+    for (const batch of this._predictor.predictFrom(flow, address, inclusive, this.timed)) {
       this._pins.prefetch(batch.items, batch.priority);
     }
   }
@@ -239,12 +227,7 @@ export class AssetModule extends Module<
     address: ProgramAddress | null | undefined,
     wholeScene: boolean,
   ): void {
-    for (const batch of this._predictor.predictAround(
-      flow,
-      address,
-      wholeScene,
-      this.timed,
-    )) {
+    for (const batch of this._predictor.predictAround(flow, address, wholeScene, this.timed)) {
       this._pins.prefetch(batch.items, batch.priority);
     }
   }
@@ -255,11 +238,12 @@ export class AssetModule extends Module<
     }
     const flow = this._game.sceneTracker.current;
     const entry = flow ? this._game.program.sceneAssets?.[flow] : undefined;
+    const previewing = this.previewing;
     const pictures =
       flow && entry
         ? this._predictor.drawAheadPictures(flow, entry, {
-            previewing: this.previewing,
-            previewAnchor: this.previewAnchorIn(flow),
+            previewing,
+            previewAnchor: previewing ? this.previewAnchorIn(flow) : undefined,
             executingAddress: this._game.executingAddress,
           })
         : [];
@@ -331,11 +315,7 @@ export class AssetModule extends Module<
     return this._pins.gatePreviewBeat(instructions);
   }
 
-  override onEnterScene(
-    scene: string,
-    _previous: string | null,
-    stack: string[],
-  ): void {
+  override onEnterScene(scene: string, _previous: string | null, stack: string[]): void {
     if (this.silent) {
       return;
     }

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type {
   ProgramAddress,
   ProgramLocator,
@@ -166,7 +166,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
     ]);
   });
 
-  it("documents every collaborator path, port interface, and cross-link matching the source tree", () => {
+  it("documents every collaborator path, owned field, port member, and ESLint boundary matching the source tree and eslint.config.js", async () => {
     const docPath = path.join(REPO_ROOT, "docs/engine/assets-architecture.md");
     const preloadingDocPath = path.join(
       REPO_ROOT,
@@ -200,12 +200,177 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
       expect(fs.existsSync(path.join(REPO_ROOT, rel))).toBe(true);
     }
 
-    for (const portName of [
-      "AssetCatalogPort",
-      "PicturePreviewPort",
-      "AssetTransportHost",
-    ]) {
-      expect(doc).toContain(portName);
+    const collaboratorRows = [
+      ...doc.matchAll(
+        /^\| `([A-Za-z]+)` \| `(packages\/spark-engine\/src\/game\/modules\/assets\/[^`]+\.ts)` \| [^|]+ \| ([^|]+) \|/gm,
+      ),
+    ];
+    expect(collaboratorRows.length).toBe(4);
+    for (const [, className, relPath, stateCol] of collaboratorRows) {
+      const source = fs.readFileSync(path.join(REPO_ROOT, relPath!), "utf8");
+      expect(source).toContain(`export class ${className}`);
+      const fields = [...stateCol!.matchAll(/`(_[A-Za-z0-9_]+)`/g)].map(
+        (m) => m[1]!,
+      );
+      expect(fields.length).toBeGreaterThan(0);
+      for (const field of fields) {
+        expect(source).toMatch(
+          new RegExp(`\\b(?:readonly\\s+)?${field}\\b\\s*[?:=]`),
+        );
+      }
+    }
+
+    const portLines = [
+      ...doc.matchAll(
+        /^- `([A-Za-z]+(?:Port|Host))` \(`(packages\/spark-engine\/src\/game\/modules\/assets\/[^`]+\.ts)`\): (.+)\.$/gm,
+      ),
+    ];
+    expect(portLines.length).toBe(3);
+    for (const [, portName, relPath, membersCol] of portLines) {
+      const source = fs.readFileSync(path.join(REPO_ROOT, relPath!), "utf8");
+      expect(source).toContain(`export interface ${portName}`);
+      const members = [...membersCol!.matchAll(/`([A-Za-z0-9_]+)`/g)].map(
+        (m) => m[1]!,
+      );
+      expect(members.length).toBeGreaterThan(4);
+      for (const member of members) {
+        expect(source).toMatch(new RegExp(`\\b${member}\\b`));
+      }
+    }
+
+    const eslintConfigModule = (await import(
+      pathToFileURL(path.join(REPO_ROOT, "eslint.config.js")).href
+    )) as {
+      default: Array<{
+        files?: string[];
+        rules?: Record<string, unknown>;
+      }>;
+    };
+    const flatConfigs = eslintConfigModule.default;
+
+    const boundarySection = doc.split("## Enforced ESLint boundaries")[1] ?? "";
+    const boundaryRows = [
+      ...boundarySection.matchAll(/^\| `([^`]+)` \| ([^|]+) \| ([^|]+) \|$/gm),
+    ];
+    expect(boundaryRows.length).toBe(4);
+
+    const [sizeRow, upwardRow, pureRow, reverseRow] = boundaryRows;
+    const sizeGlob = sizeRow![1]!;
+    const sizeLimits = Object.fromEntries(
+      [...sizeRow![2]!.matchAll(/`([a-z-]+):\s*(\d+)`/g)].map((m) => [
+        m[1]!,
+        Number(m[2]),
+      ]),
+    );
+    expect(sizeLimits).toEqual({
+      "max-lines": 900,
+      "max-lines-per-function": 100,
+      complexity: 25,
+      "max-params": 7,
+    });
+    const sizeBlock = flatConfigs.find((cfg) =>
+      cfg.files?.includes(sizeGlob),
+    );
+    expect(sizeBlock).toBeDefined();
+    for (const [ruleName, expectedMax] of Object.entries(sizeLimits)) {
+      const entry = sizeBlock?.rules?.[ruleName] as [string, unknown];
+      expect(entry?.[0]).toBe("error");
+      const actualMax =
+        typeof entry?.[1] === "number"
+          ? entry[1]
+          : (entry?.[1] as { max?: number })?.max;
+      expect(actualMax).toBe(expectedMax);
+    }
+
+    const linter = new ESLint({ cwd: REPO_ROOT, allowInlineConfig: false });
+    const probeDirs = ["resolve", "predict", "pins"];
+
+    expect(upwardRow![1]).toBe(
+      "packages/spark-engine/src/game/modules/assets/{resolve,predict,pins}/**",
+    );
+    const upwardForbidden = [
+      ...upwardRow![3]!.matchAll(/`([A-Z][A-Za-z0-9_]+)`/g),
+    ].map((m) => m[1]!);
+    expect(upwardForbidden.length).toBeGreaterThanOrEqual(5);
+    for (const dir of probeDirs) {
+      for (const target of upwardForbidden) {
+        const [res] = await linter.lintText(
+          `import type { X } from "../${target}";\nexport type Y = X;\n`,
+          {
+            filePath: path.join(
+              REPO_ROOT,
+              `packages/spark-engine/src/game/modules/assets/${dir}/probe.ts`,
+            ),
+          },
+        );
+        expect(res?.messages.map((m) => m.ruleId)).toEqual([
+          "no-restricted-syntax",
+        ]);
+      }
+    }
+
+    const pureGlob = pureRow![1]!;
+    expect(
+      flatConfigs.some((cfg) => cfg.files?.includes(pureGlob)),
+    ).toBe(true);
+    const pureTargets = [
+      ...pureRow![3]!.matchAll(/`(@impower\/jsonrpc|[A-Z][A-Za-z0-9_]+)`/g),
+    ].map((m) => m[1]!);
+    expect(pureTargets).toEqual(
+      expect.arrayContaining([
+        "Connection",
+        "Module",
+        "@impower/jsonrpc",
+        "DrawAheadPicture",
+        "DrawAheadMessage",
+      ]),
+    );
+    for (const dir of ["resolve", "predict"]) {
+      const probePath = path.join(
+        REPO_ROOT,
+        `packages/spark-engine/src/game/modules/assets/${dir}/probe.ts`,
+      );
+      for (const target of pureTargets.filter((t) => t !== "DrawAheadPicture")) {
+        const spec =
+          target === "@impower/jsonrpc"
+            ? "@impower/jsonrpc/src/common/types/NotificationMessage"
+            : `../${target}`;
+        const [res] = await linter.lintText(
+          `import { X } from "${spec}";\nexport const y = X;\n`,
+          { filePath: probePath },
+        );
+        expect(res?.messages.length).toBeGreaterThanOrEqual(1);
+        expect(
+          res?.messages.every((m) => m.ruleId === "no-restricted-syntax"),
+        ).toBe(true);
+      }
+      const [allowedRes] = await linter.lintText(
+        'import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport type P = DrawAheadPicture;\n',
+        { filePath: probePath },
+      );
+      expect(allowedRes?.messages).toEqual([]);
+    }
+
+    const reverseFile = reverseRow![1]!;
+    expect(
+      flatConfigs.some((cfg) => cfg.files?.includes(reverseFile)),
+    ).toBe(true);
+    const reverseForbidden = [
+      ...reverseRow![3]!.matchAll(/`([a-z][A-Za-z0-9_]+)`/g),
+    ].map((m) => m[1]!);
+    expect(reverseForbidden).toEqual([
+      "loadingBeats",
+      "pictureRuns",
+      "previewWindow",
+    ]);
+    for (const utilName of reverseForbidden) {
+      const [res] = await linter.lintText(
+        `import { x } from "../utils/${utilName}";\nexport const y = x;\n`,
+        { filePath: path.join(REPO_ROOT, reverseFile) },
+      );
+      expect(res?.messages.map((m) => m.ruleId)).toEqual([
+        "no-restricted-syntax",
+      ]);
     }
   });
 
@@ -251,7 +416,9 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
       sceneTracker: { current: "A" },
       executingAddress: 1 as ProgramAddress,
       holdingFlush: false,
-      sceneOf: () => "A",
+      sceneOf: () => {
+        throw new Error("sceneOf must not run during non-preview play");
+      },
       connection: {
         epoch: 1,
         emit: (msg: { method: string; params: unknown }) => {

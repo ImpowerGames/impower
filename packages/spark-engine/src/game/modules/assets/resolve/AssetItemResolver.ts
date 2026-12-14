@@ -137,13 +137,6 @@ export class AssetItemResolver {
     return parseAssetsConfig(this._port.rawAssetsConfig);
   }
 
-  parseAssetsConfig(
-    raw: Partial<Record<keyof AssetsConfig, unknown>> | undefined = this._port
-      .rawAssetsConfig,
-  ): AssetsConfig {
-    return parseAssetsConfig(raw);
-  }
-
   clearFontCache(): void {
     this._fontNamesByLayout.clear();
   }
