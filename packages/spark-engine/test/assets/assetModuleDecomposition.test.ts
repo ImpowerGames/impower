@@ -10,6 +10,7 @@ import type {
   SceneAssets,
   SceneBeat,
 } from "@impower/sparkdown/src/compiler/types/SceneAssets";
+import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
 import {
   AssetModule,
@@ -200,6 +201,14 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
       expect(fs.existsSync(path.join(REPO_ROOT, rel))).toBe(true);
     }
 
+    const wiringFieldNames = new Set([
+      "_port",
+      "_host",
+      "_resolver",
+      "_pins",
+      "_predictor",
+    ]);
+
     const collaboratorRows = [
       ...doc.matchAll(
         /^\| `([A-Za-z]+)` \| `(packages\/spark-engine\/src\/game\/modules\/assets\/[^`]+\.ts)` \| [^|]+ \| ([^|]+) \|/gm,
@@ -208,16 +217,45 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
     expect(collaboratorRows.length).toBe(4);
     for (const [, className, relPath, stateCol] of collaboratorRows) {
       const source = fs.readFileSync(path.join(REPO_ROOT, relPath!), "utf8");
-      expect(source).toContain(`export class ${className}`);
-      const fields = [...stateCol!.matchAll(/`(_[A-Za-z0-9_]+)`/g)].map(
-        (m) => m[1]!,
+      const sf = ts.createSourceFile(
+        relPath!,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
       );
-      expect(fields.length).toBeGreaterThan(0);
-      for (const field of fields) {
-        expect(source).toMatch(
-          new RegExp(`\\b(?:readonly\\s+)?${field}\\b\\s*[?:=]`),
-        );
+      const classDecl = sf.statements.find(
+        (stmt): stmt is ts.ClassDeclaration =>
+          ts.isClassDeclaration(stmt) &&
+          stmt.name?.text === className &&
+          Boolean(
+            stmt.modifiers?.some(
+              (mod) => mod.kind === ts.SyntaxKind.ExportKeyword,
+            ),
+          ),
+      );
+      expect(classDecl).toBeDefined();
+      const documentedFields = [
+        ...stateCol!.matchAll(/`(_[A-Za-z0-9_]+)`/g),
+      ].map((m) => m[1]!);
+      expect(documentedFields.length).toBeGreaterThan(0);
+      const actualOwnedFields: string[] = [];
+      for (const member of classDecl!.members) {
+        if (!ts.isPropertyDeclaration(member) || !member.name) {
+          continue;
+        }
+        const memberName = member.name.getText(sf);
+        if (wiringFieldNames.has(memberName)) {
+          const isReadonly = Boolean(
+            member.modifiers?.some(
+              (mod) => mod.kind === ts.SyntaxKind.ReadonlyKeyword,
+            ),
+          );
+          expect(isReadonly).toBe(true);
+          continue;
+        }
+        actualOwnedFields.push(memberName);
       }
+      expect(actualOwnedFields).toEqual(documentedFields);
     }
 
     const portLines = [
@@ -228,14 +266,31 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
     expect(portLines.length).toBe(3);
     for (const [, portName, relPath, membersCol] of portLines) {
       const source = fs.readFileSync(path.join(REPO_ROOT, relPath!), "utf8");
-      expect(source).toContain(`export interface ${portName}`);
-      const members = [...membersCol!.matchAll(/`([A-Za-z0-9_]+)`/g)].map(
-        (m) => m[1]!,
+      const sf = ts.createSourceFile(
+        relPath!,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
       );
-      expect(members.length).toBeGreaterThan(4);
-      for (const member of members) {
-        expect(source).toMatch(new RegExp(`\\b${member}\\b`));
-      }
+      const ifaceDecl = sf.statements.find(
+        (stmt): stmt is ts.InterfaceDeclaration =>
+          ts.isInterfaceDeclaration(stmt) &&
+          stmt.name.text === portName &&
+          Boolean(
+            stmt.modifiers?.some(
+              (mod) => mod.kind === ts.SyntaxKind.ExportKeyword,
+            ),
+          ),
+      );
+      expect(ifaceDecl).toBeDefined();
+      const documentedMembers = [
+        ...membersCol!.matchAll(/`([A-Za-z0-9_]+)`/g),
+      ].map((m) => m[1]!);
+      expect(documentedMembers.length).toBeGreaterThan(4);
+      const actualPortMembers = ifaceDecl!.members.map((member) =>
+        member.name ? member.name.getText(sf) : "",
+      );
+      expect(actualPortMembers).toEqual(documentedMembers);
     }
 
     const eslintConfigModule = (await import(
@@ -272,6 +327,9 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
       cfg.files?.includes(sizeGlob),
     );
     expect(sizeBlock).toBeDefined();
+    expect(Object.keys(sizeBlock?.rules ?? {})).toEqual(
+      Object.keys(sizeLimits),
+    );
     for (const [ruleName, expectedMax] of Object.entries(sizeLimits)) {
       const entry = sizeBlock?.rules?.[ruleName] as [string, unknown];
       expect(entry?.[0]).toBe("error");
