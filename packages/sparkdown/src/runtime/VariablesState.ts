@@ -597,6 +597,63 @@ export class VariablesState extends VariablesStateAccessor<
     >;
   }
 
+  public AdoptDeclaredRootsHeld(from: DeclaredGlobals): boolean {
+    let roots: Map<string, ObjectValue> | null = null;
+    let adopted: Set<string> | null = null;
+    for (const [name, root] of from.roots) {
+      const held = this._globalVariables.get(name);
+      if (
+        this.constantNames.has(name) ||
+        !(held instanceof ObjectValue) ||
+        held.value !== root.value ||
+        this._initRoots.get(name)?.value === root.value
+      ) {
+        continue;
+      }
+      roots ??= new Map(this._initRoots);
+      adopted ??= new Set();
+      roots.set(name, root);
+      adopted.add(name);
+    }
+    if (!roots || !adopted) return false;
+    const own = this.Declared;
+    const tablePaths = new Map<object, string>();
+    const edges = new Map<object, ReadonlyMap<string, ObjectValue>>();
+    const cellEdges = new Map<object, ReadonlyMap<string, VariablePointerValue>>();
+    const cellPaths = new Map<VariablePointerValue, string>();
+    for (const [name, root] of roots) {
+      const source = adopted.has(name) ? from : own;
+      const queue: ObjectValue[] = [root];
+      for (let i = 0; i < queue.length; i++) {
+        const map = queue[i]!.value!;
+        const path = source.tablePaths.get(map);
+        if (path === undefined || tablePaths.has(map)) continue;
+        tablePaths.set(map, path);
+        const children = source.edges.get(map);
+        if (children) {
+          edges.set(map, children);
+          queue.push(...children.values());
+        }
+        const cells = source.cellEdges.get(map);
+        if (cells) {
+          cellEdges.set(map, cells);
+          for (const cell of cells.values()) {
+            const cellPath = source.cellPaths.get(cell);
+            if (cellPath !== undefined && !cellPaths.has(cell)) {
+              cellPaths.set(cell, cellPath);
+            }
+          }
+        }
+      }
+    }
+    this._initRoots = roots;
+    this._initTablePaths = tablePaths;
+    this._initEdges = edges as Map<object, Map<string, ObjectValue>>;
+    this._initCellEdges = cellEdges as Map<object, Map<string, VariablePointerValue>>;
+    this._initCellPaths = cellPaths;
+    return true;
+  }
+
   private SnapshotInitTables() {
     this._initTablePaths = new Map();
     this._initRoots = new Map();

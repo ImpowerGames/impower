@@ -597,11 +597,13 @@ export class ProgramStory implements StoryEngine {
 
   protected adoptDeclaredOf(snapshot: ProgramSnapshot): void {
     const variables = this._state.variablesState;
-    if (
-      snapshot.engine !== this ||
-      snapshot.generation !== this.root.generation ||
-      variables.InitTableAnchors() === snapshot.declared.tablePaths
-    ) {
+    if (variables.InitTableAnchors() === snapshot.declared.tablePaths) {
+      return;
+    }
+    if (snapshot.engine !== this || snapshot.generation !== this.root.generation) {
+      if (variables.AdoptDeclaredRootsHeld(snapshot.declared)) {
+        this._declarationsCarried = true;
+      }
       return;
     }
     variables.AdoptDeclared(snapshot.declared);
