@@ -13,6 +13,7 @@ export interface SceneImageWrite {
 
 export interface SceneBeat {
   address: ProgramAddress;
+  text?: true;
   image?: string[];
   writes?: SceneImageWrite[];
   scope?: [number, number][];

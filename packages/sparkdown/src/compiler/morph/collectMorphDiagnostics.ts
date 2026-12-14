@@ -6,6 +6,7 @@ import type {
   StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
 import { findChildByName } from "../lower/utils/alternatorArms";
+import { findKeywordNodes } from "../utils/findKeywordNodes";
 import {
   bindMorph,
   groupHasState,
@@ -35,21 +36,19 @@ export interface MorphScript {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
-export function findMorphNodes(tree: Tree, read: (from: number, to: number) => string): SyntaxNode[] {
-  const nodes: SyntaxNode[] = [];
-  tree.iterate({
-    enter: (ref) => {
-      if (ref.name === "LuauMorph") {
-        nodes.push(ref.node);
-        return false;
-      }
-      if (ref.name === "LuauDefine") {
-        if (configDefineKind(ref.node, read) === "morph") nodes.push(ref.node);
-        return false;
-      }
-      return undefined;
-    },
-  });
+const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
+
+export function findMorphNodes(tree: Tree, text: string): SyntaxNode[] {
+  const memo = morphNodesByTree.get(tree);
+  if (memo && memo.text === text) return memo.nodes;
+  const read = (from: number, to: number) => text.slice(from, to);
+  const nodes = findKeywordNodes(
+    tree,
+    text,
+    ["morph"],
+    (node) => node.name === "LuauMorph" || (node.name === "LuauDefine" && configDefineKind(node, read) === "morph"),
+  );
+  morphNodesByTree.set(tree, { text, nodes });
   return nodes;
 }
 
@@ -138,7 +137,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       characterNumber: (pos) => script.position(pos).character,
       documentText: () => script.read(0, script.tree.length),
     };
-    for (const node of findMorphNodes(script.tree, script.read)) {
+    for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const nameNode = getDescendent("LuauDefineName", node);
       let own: ReturnType<typeof readMorphBody>;
       if (node.name === "LuauDefine") {

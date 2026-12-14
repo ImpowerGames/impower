@@ -12,7 +12,13 @@ import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { AssetsBuiltins, AssetsConfig } from "../types/AssetsBuiltins";
 import { assetItemKey, type AssetItem } from "../types/AssetItem";
 import { type LoadAssetsResult } from "../types/LoadAssetsResult";
-import { loadingBeats, loads } from "../utils/loadingBeats";
+import {
+  loadingBeats,
+  loads,
+  showsText,
+  shownCount,
+  shownIndex,
+} from "../utils/loadingBeats";
 import {
   pictureRuns,
   reachable,
@@ -500,7 +506,7 @@ export class AssetModule extends Module<
     }
     let byAddress = this._beatIndex.byFlow.get(flow);
     const scene = program.sceneAssets?.[flow];
-    const beats = scene ? loadingBeats(scene) : [];
+    const beats = scene ? scene.beats : [];
     if (!byAddress) {
       byAddress = new Map();
       beats.forEach((beat, index) => byAddress!.set(beat.address, index));
@@ -527,10 +533,12 @@ export class AssetModule extends Module<
     const start = this.beatIndexFor(flow, address) + (inclusive ? 0 : 1);
     let remaining = distance === 0 ? Number.POSITIVE_INFINITY : distance;
     const primary: SceneBeat[] = [];
-    const beats = loadingBeats(entry);
+    const beats = entry.beats;
     for (let i = Math.max(0, start); i < beats.length && remaining > 0; i++) {
       primary.push(beats[i]!);
-      remaining--;
+      if (showsText(beats[i]!)) {
+        remaining--;
+      }
     }
     const spill =
       remaining > 0 && distance !== 0 ? this.spillBeats(flow, remaining) : [];
@@ -563,10 +571,12 @@ export class AssetModule extends Module<
       if (!nextEntry) {
         continue;
       }
-      const beats = loadingBeats(nextEntry);
+      const beats = nextEntry.beats;
       for (let i = 0; i < beats.length && remaining > 0; i++) {
         spill.push(beats[i]!);
-        remaining--;
+        if (showsText(beats[i]!)) {
+          remaining--;
+        }
       }
       queue.push(...nextEntry.loads, ...nextEntry.successors);
     }
@@ -600,21 +610,19 @@ export class AssetModule extends Module<
     }
     const distance = this.config.predict_distance;
     const index = Math.max(0, this.beatIndexFor(flow, address));
+    const shown = shownIndex(entry.beats)[index] ?? 0;
     const last = this._previewWindow;
     if (
       !wholeScene &&
       last &&
       last.flow === flow &&
-      Math.abs(last.index - index) <= Math.floor(distance / 2)
+      (distance === 0 ||
+        Math.abs(last.index - shown) <= Math.floor(distance / 2))
     ) {
       return;
     }
-    this._previewWindow = { flow, index };
-    const { near, rest } = previewWindow(
-      { ...entry, beats: loadingBeats(entry) },
-      index,
-      distance,
-    );
+    this._previewWindow = { flow, index: shown };
+    const { near, rest } = previewWindow(entry, index, distance);
     this.prefetchBeats(near, 2);
     if (!wholeScene) {
       return;
@@ -653,25 +661,22 @@ export class AssetModule extends Module<
         0,
         beatIndexIn(beats, this._game.locator, this.previewAnchorIn(flow)),
       );
+      const order = shownIndex(beats);
+      const centre = order[at] ?? 0;
       let from = at;
-      for (let counted = 0; from > 0 && counted < reach; ) {
+      while (from > 0 && order[from - 1]! >= centre - reach) {
         from -= 1;
-        if (loads(beats[from]!)) {
-          counted += 1;
-        }
       }
       let to = at + 1;
-      for (let counted = 0; to < beats.length && counted < reach; to += 1) {
-        if (loads(beats[to]!)) {
-          counted += 1;
-        }
+      while (to < beats.length && order[to]! <= centre + reach) {
+        to += 1;
       }
       const around = (start: number, end: number) =>
         beats
           .slice(start, end)
           .map((beat, offset) => ({
             beat,
-            distance: Math.abs(start + offset - at),
+            distance: Math.abs(order[start + offset]! - centre),
           }));
       runs.push(...pictureRuns(around(from, at), () => undefined, fallback));
       runs.push(...pictureRuns(around(at, to), shown, fallback));
@@ -690,6 +695,9 @@ export class AssetModule extends Module<
         line.startLine === beatLine.startLine
           ? (here.scope ?? [])
           : undefined;
+      const order = shownIndex(beats);
+      const base =
+        at >= 0 ? order[at]! - (showsText(beats[at]!) ? 0 : 1) : -1;
       const ahead: PredictedBeat[] = [];
       let counted = 0;
       for (let i = at + 1; i < beats.length && counted < reach; i++) {
@@ -697,8 +705,8 @@ export class AssetModule extends Module<
         if (scope && !reachable(beat.scope ?? [], scope)) {
           continue;
         }
-        ahead.push({ beat, distance: i - at });
-        if (loads(beat)) {
+        ahead.push({ beat, distance: order[i]! - base });
+        if (showsText(beat)) {
           counted += 1;
         }
       }
@@ -707,7 +715,7 @@ export class AssetModule extends Module<
           ? this.loadedSuccessorRoutes(
               flow,
               reach - counted,
-              beats.length - 1 - at,
+              shownCount(beats) - base,
             )
           : [];
       if (routes.length === 0) {
@@ -759,7 +767,7 @@ export class AssetModule extends Module<
   protected loadedSuccessorRoutes(
     flow: string,
     remaining: number,
-    from: number,
+    offset: number,
   ): PredictedBeat[][] {
     const sceneAssets = this._game.program.sceneAssets;
     const entry = sceneAssets?.[flow];
@@ -774,7 +782,7 @@ export class AssetModule extends Module<
       route: PredictedBeat[],
       passed: ReadonlySet<string>,
       left: number,
-      distance: number,
+      start: number,
     ) => {
       let continued = false;
       for (const next of new Set([...scene.loads, ...scene.successors])) {
@@ -788,23 +796,31 @@ export class AssetModule extends Module<
         flowsVisited++;
         continued = true;
         const beats: PredictedBeat[] = [];
+        const order = shownIndex(nextEntry.beats);
         let rest = left;
         let covered = 0;
-        let reached = distance;
-        for (const beat of nextEntry.beats) {
+        for (let j = 0; j < nextEntry.beats.length; j++) {
+          const beat = nextEntry.beats[j]!;
           if (rest <= 0 || (limit > 0 && covered >= limit)) {
             break;
           }
-          reached += 1;
-          beats.push({ beat, distance: reached });
+          beats.push({ beat, distance: start + order[j]! });
           if (loads(beat)) {
             covered += 1;
+          }
+          if (showsText(beat)) {
             rest -= 1;
           }
         }
         const through = [...route, ...beats];
         if (rest > 0 && (limit === 0 || covered < limit)) {
-          walk(nextEntry, through, new Set([...passed, next]), rest, reached);
+          walk(
+            nextEntry,
+            through,
+            new Set([...passed, next]),
+            rest,
+            start + shownCount(nextEntry.beats),
+          );
         } else {
           routes.push(through);
         }
@@ -813,7 +829,7 @@ export class AssetModule extends Module<
         routes.push(route);
       }
     };
-    walk(entry, [], new Set([flow]), remaining, from);
+    walk(entry, [], new Set([flow]), remaining, offset);
     return routes;
   }
 
