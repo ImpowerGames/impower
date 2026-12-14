@@ -23,10 +23,6 @@ export class TreeNodeView implements NodeView {
     if (parent !== undefined) this._parent = parent;
   }
 
-  static statement(node: SyntaxNode, read: ReadText): TreeNodeView {
-    return new TreeNodeView(node, node.from, read, 0, false, null);
-  }
-
   static within(node: SyntaxNode, statement: SyntaxNode, depth: number, read: ReadText): TreeNodeView {
     return new TreeNodeView(node, statement.from, read, depth, false);
   }

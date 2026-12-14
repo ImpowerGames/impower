@@ -1008,7 +1008,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected configureScriptFacts(config: SparkdownCompilerConfig, globals: readonly string[] | undefined) {
-    const builtinTypes = builtinTypeNames(config.definitions?.builtins);
+    const builtins = config.definitions?.builtins;
+    const builtinTypes = builtins === undefined ? this._validationConfig.builtinTypes : builtinTypeNames(builtins);
     const key = globals?.join(",") ?? this._builtinGlobalNames;
     const builtinNames = key === this._builtinGlobalNames ? this._validationConfig.builtinNames : new Set(globals);
     if (builtinTypes === this._validationConfig.builtinTypes && builtinNames === this._validationConfig.builtinNames) {

@@ -28,9 +28,7 @@ import { PICTURED_CHARACTER } from "./tables/pictureOwners";
 
 export const REFERENCE_CODES = {
   missingHandler: "missing-handler",
-  aliasForm: "alias-form",
   aliasConflict: "alias-conflict",
-  builtinConflict: "builtin-conflict",
   unresolvedName: "unresolved-name",
   notAssignable: "not-assignable",
   imageAndVideo: "image-and-video",

@@ -12,7 +12,7 @@ const GAME_WIDE_EXAMPLES: Readonly<Record<string, { name: string; otherwise: str
   speaker: { name: "bunny", otherwise: "someone else speaks the newest line" },
 };
 
-export const gameWideRefusal = (node: NodeView) =>
+const gameWideRefusal = (node: NodeView) =>
   GAME_WIDE_STATES.has(node.text()) ? selectorRefusalAt(node, statementReader(node)) : undefined;
 
 export const SHOWING_POSITION: LocalSyntaxRule = {
