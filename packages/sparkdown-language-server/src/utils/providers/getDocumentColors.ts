@@ -73,8 +73,9 @@ const getColor = (
     }
   }
   const trimmedText = stripQuotes(text);
-  if (trimmedText) {
-    const rgb = colord(trimmedText).toRgb();
+  const parsed = trimmedText ? colord(trimmedText) : undefined;
+  if (parsed?.isValid()) {
+    const rgb = parsed.toRgb();
     return Color.create(rgb.r / 255, rgb.g / 255, rgb.b / 255, rgb.a);
   }
   return null;

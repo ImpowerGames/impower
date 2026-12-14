@@ -76,7 +76,6 @@ export interface Reference {
   assigned?: SparkDeclaration;
   prop?: boolean;
   linkable?: boolean;
-  stylingStringIdentifier?: boolean;
   castTarget?: boolean;
   asset?: { types: string[]; name: string; typed?: boolean };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
@@ -135,6 +134,17 @@ function firstDescendant(node: any, names: Set<string>): any {
     c = c.nextSibling;
   }
   return null;
+}
+
+function assignmentValues(property: SyntaxNode): SyntaxNode[] {
+  const operation = getDescendent("LuauAssignmentOperation_content", property);
+  const values: SyntaxNode[] = [];
+  for (let child = operation?.firstChild; child; child = child.nextSibling) {
+    if (child.name !== "LuauAssignmentOperator" && !isTrivia(child)) {
+      values.push(child);
+    }
+  }
+  return values;
 }
 
 const PROPERTY_NAME = nodeNameSet(["LuauPropertyName"]);
@@ -340,6 +350,25 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.divertPathParts = [];
   }
 
+  private assignedTo(property: string): SparkDeclaration {
+    return { modifier: "define", type: this.defineType, name: this.defineName, property };
+  }
+
+  private assignedValueReferences(
+    property: string,
+    values: SyntaxNode[],
+  ): Range<SparkdownAnnotation<Reference>>[] {
+    const first = values[0];
+    const last = values.at(-1);
+    if (!first || !last) return [];
+    const assigned = this.assignedTo(property);
+    const references = [SparkdownAnnotation.mark<Reference>({ assigned, prop: true }).range(first.from, last.to)];
+    if (values.length === 1 && first.name === "LuauAccessPath") {
+      references.push(SparkdownAnnotation.mark<Reference>({ assigned }).range(first.from, first.to));
+    }
+    return references;
+  }
+
   private characterAliasReferences(
     property: SyntaxNode,
   ): Range<SparkdownAnnotation<Reference>>[] {
@@ -354,13 +383,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     const block = blockAssignment ? (getDescendent("LuauDefineBlock", blockAssignment) ?? null) : null;
     let container: SyntaxNode | null = block ? findChildByName(block, "LuauDefineBlock_content") : null;
     if (!block) {
-      const operation = getDescendent("LuauAssignmentOperation_content", property);
-      const values: SyntaxNode[] = [];
-      for (let child = operation?.firstChild; child; child = child.nextSibling) {
-        if (child.name !== "LuauAssignmentOperator" && !isTrivia(child)) {
-          values.push(child);
-        }
-      }
+      const values = assignmentValues(property);
       const table = values.length === 1 && values[0]!.name === "LuauTable" ? values[0]! : null;
       if (!table) {
         return values.length === 0
@@ -935,6 +958,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           }).range(nameNode.from, nameNode.to),
         );
         if (blockKey && propName !== "aliases") return annotations;
+        if (!blockKey && propName !== "aliases") {
+          annotations.push(...this.assignedValueReferences(propName, assignmentValues(nodeRef.node)));
+        }
         if (this.defineType === "character" && propName === "name") {
           const stringNode = getDescendent(
             "LuauDoubleQuotedString",
