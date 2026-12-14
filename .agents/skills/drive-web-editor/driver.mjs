@@ -4477,7 +4477,7 @@ switch (cmd) {
         "  seed --project <p>    load a project directory or exported zip into OPFS /local, then reload",
         "  seed --clear          empty OPFS /local (dot entries stay), then reload; with --project, clear first",
         "  redgreen [options]    prove a regression test fails on the base and passes on the fix",
-        "  measure [options]     time key press to painted preview at one line, in a browser profile of its own",
+        "  measure [options]     time a key press or a click to the painted preview at one line, in a browser profile of its own",
         "  timing input|metronome [options]  time input and audio against the running game, in a browser profile of its own",
         "  diagnostics [options] time a typed edit to the language server's diagnostics for that file, in a browser profile of its own",
         "  pacing [options]      play the pacing fixture's lines and report stalls, dropped frames and graphics work for each, in a browser profile of its own",

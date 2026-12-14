@@ -1,0 +1,30 @@
+store get = nil
+store set = nil
+store wrap = nil
+store in_thread = false
+scene start
+  & local x = "wrong"
+  & wrap = function(cb)
+      local _ = x
+      return cb()
+    end
+  -> host ->
+  if in_thread then
+    Read {wrap(get)}.
+    & wrap(function() set("written") end)
+    After {x}.
+  end
+  done
+end
+scene host
+  & local x = "outer"
+  & get = function() return x end
+  & set = function(v) x = v end
+  <- side
+  Host {x}.
+  ->->
+end
+scene side
+  & in_thread = true
+  ->->
+end

@@ -146,6 +146,128 @@ end
     expect(run.afterLoad).toBe("Pick\nResult outer.\n");
   });
 
+  test("the first line of a `<-` thread started while an inner local shadows the captured name reads the captured variable", (context) => {
+    const run = chooseFirst(context, `store get = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  do
+    local x = "inner"
+    <- side
+  end
+  done
+end
+scene side
+  Side {get()}.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side outer.\n");
+    expect(run.afterChoice).toBe("Pick\nResult outer.\n");
+    expect(run.afterLoad).toBe("Pick\nResult outer.\n");
+  });
+
+  test("the first line of a `<-` thread writes a variable its starter captured", (context) => {
+    const run = chooseFirst(context, `store get = nil
+store set = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  & set = function(v) x = v end
+  do
+    local x = "inner"
+    <- side
+  end
+  done
+end
+scene side
+  & set("written")
+  Side {get()}.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side written.\n");
+    expect(run.afterChoice).toBe("Pick\nResult written.\n");
+    expect(run.afterLoad).toBe("Pick\nResult written.\n");
+  });
+
+  test("a closure called on a `<-` thread binds its captured variable, not a same-named pointer the thread holds at that frame depth", (context) => {
+    const run = straightAndRestored(context, `store get = nil
+store set = nil
+store wrap = nil
+store in_thread = false
+scene start
+  & local x = "wrong"
+  & wrap = function(cb)
+      local _ = x
+      return cb()
+    end
+  -> host ->
+  if in_thread then
+    Read {wrap(get)}.
+    & wrap(function() set("written") end)
+    After {x}.
+  end
+  done
+end
+scene host
+  & local x = "outer"
+  & get = function() return x end
+  & set = function(v) x = v end
+  <- side
+  Host {x}.
+  ->->
+end
+scene side
+  & in_thread = true
+  ->->
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.straight).toBe(
+      "Read outer.\nAfter wrong.\nHost written.\nRead written.\nAfter wrong.\n",
+    );
+    expect(run.restored).toBe(
+      "Read outer.\nAfter wrong.\nHost written.\nRead written.\nAfter wrong.\n",
+    );
+  });
+
+  test("the first line of a `<-` thread reads a variable its starter captured", (context) => {
+    const run = chooseFirst(context, `store get = nil
+scene start
+  & local x = "outer"
+  & get = function() return x end
+  <- side
+  done
+end
+scene side
+  Side {get()}.
+  choose
+    * Pick
+      Result {get()}.
+      fin
+  end
+  done
+end
+`);
+    expect(run.errors).toEqual([]);
+    expect(run.beforeChoice).toBe("Side outer.\n");
+    expect(run.afterChoice).toBe("Pick\nResult outer.\n");
+    expect(run.afterLoad).toBe("Pick\nResult outer.\n");
+  });
+
 });
 
 describe("closures over a variable an inner local of the same name shadows", () => {
