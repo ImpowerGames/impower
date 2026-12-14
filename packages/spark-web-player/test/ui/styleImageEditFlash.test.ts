@@ -261,7 +261,7 @@ for (const [edited, before, after, needle] of [
   ["the clearing line", ["Line three before.", "Line four."], ["Line three after.", "Line four."], "Line three before."],
 ] as const) {
   test(`an edit of ${edited} keeps the #clear box's style picture after a line picture`, async () => {
-    const initial = AFTER_LINE_PICTURE(...before);
+    const initial = AFTER_LINE_PICTURE(before[0], before[1]);
     const line = initial.split("\n").findIndex((l) => l.includes(needle));
     const h = createDOMHarness(initial, 0, { files: [...FILES, PORTRAIT_FILE], autoOpenAll: false, reactive: true });
     await h.ready;
@@ -281,7 +281,7 @@ for (const [edited, before, after, needle] of [
     const seen: number[] = [];
     const observer = new (h.overlay.ownerDocument.defaultView as any).MutationObserver(() => seen.push(shown(h)));
     observer.observe(box(h), { childList: true, subtree: true, attributes: true });
-    await h.edit(AFTER_LINE_PICTURE(...after), line);
+    await h.edit(AFTER_LINE_PICTURE(after[0], after[1]), line);
     seen.push(shown(h));
     await tick();
     seen.push(shown(h));

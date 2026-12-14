@@ -2731,6 +2731,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   redrawStylePictures(targets: readonly string[]): void {
+    if (!this._state.styleImage) {
+      return;
+    }
     for (const element of new Set(targets.flatMap((target) => this.clearReach(target, "marked")))) {
       if (
         !this.holdsStyleImage(element) ||
@@ -10131,9 +10134,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await Promise.all(
           targets.map(async (target) => {
             const rendering = !$.context?.system?.simulating;
-            const reached = rendering ? $.clearReach(target, "marked") : [];
-            const kept = new Set(keepStylePictures ? reached.filter((element) => $.showsOwnStylePicture(element)) : []);
-            const elements = reached.filter((element) => !kept.has(element));
+            const keeping = keepStylePictures && !!$._state.styleImage;
+            const reached = rendering || keeping ? $.clearReach(target, "marked") : [];
+            const kept = new Set(keeping ? reached.filter((element) => $.showsOwnStylePicture(element)) : []);
+            const elements = rendering ? reached.filter((element) => !kept.has(element)) : [];
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
               $.forgetStyleImageShows(target, kept);
