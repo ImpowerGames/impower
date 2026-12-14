@@ -43,6 +43,14 @@ const STYLE = `
   }
 `;
 
+const createGate = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+};
+
 export default function PreviewGame({ visible = true }: PreviewGameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [playerSrc] = useState(() => playerUrl(PLAYER_SRC));
@@ -53,13 +61,8 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
 
   const iframeChannelRef = useRef<any>(null);
   const initializedRef = useRef(false);
-  const [initializing] = useState(() => {
-    let resolve!: () => void;
-    const promise = new Promise<void>((res) => {
-      resolve = res;
-    });
-    return { promise, resolve };
-  });
+  const initializingRef = useRef<{ promise: Promise<void>; resolve: () => void }>();
+  initializingRef.current ??= createGate();
 
   const onLoadRef = useRef<(() => void) | null>(null);
   const loadedBeforeReadyRef = useRef(false);
@@ -302,6 +305,10 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           if (!iframe) return;
           if (setupInFlight) return;
           setupInFlight = true;
+          if (initializedRef.current) {
+            initializedRef.current = false;
+            initializingRef.current = createGate();
+          }
           Workspace.window.disconnectPlayer();
           if (iframeChannelRef.current) {
             iframeChannelRef.current.removeEventListener?.(
@@ -324,6 +331,7 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           const projectId = Workspace.window.store.project.id;
           if (!projectId) {
             console.error("No project loaded");
+            setupInFlight = false;
             return;
           }
           const files = await Workspace.fs.getFiles(projectId);
@@ -354,8 +362,9 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
           initializedRef.current = true;
           configureInspector(false);
           aspectRatioSync.initialized();
-          initializing.resolve();
-          await initializing.promise;
+          const gate = initializingRef.current!;
+          gate.resolve();
+          await gate.promise;
           if (!cancelled) sendRequestedDefinitions();
           setupInFlight = false;
           if (!cancelled) {
@@ -377,8 +386,8 @@ export default function PreviewGame({ visible = true }: PreviewGameProps) {
                 !("id" in message) &&
                 message.method !== "textDocument/didSave"))
           ) {
-            if (!initializedRef.current) {
-              await initializing.promise;
+            while (!initializedRef.current) {
+              await initializingRef.current!.promise;
             }
             if (
               DidSelectTextDocumentMessage.type.isNotification(message) &&
