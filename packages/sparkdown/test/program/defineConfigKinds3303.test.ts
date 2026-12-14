@@ -339,6 +339,30 @@ describe("the editor's readers see a define of the six kinds as its keyword form
     }
   });
 
+  it("an edit far into a long define's body keeps the define's name in its fields' references, as a fresh read does", () => {
+    const padding = Array.from({ length: 40 }, (_, i) => `  __pad_${i} = "${i}"`).join("\n");
+    const before = `define style.panel {\n  opacity = "1"\n}\n\ndefine style.card {\n${padding}\n  text_color = "white"\n}\n`;
+    const after = before.replace('text_color = "white"', 'text_align = "center"');
+    const registry = new SparkdownDocumentRegistry(["references"]);
+    registry.set({ textDocument: { uri: MAIN_URI, text: before, version: 1, languageId: "sparkdown" } });
+    const lines = before.split("\n");
+    const line = lines.findIndex((text) => text.includes("text_color"));
+    const character = lines[line]!.indexOf("text_color");
+    registry.update({
+      textDocument: { uri: MAIN_URI, version: 2 },
+      contentChanges: [
+        { range: { start: { line, character }, end: { line, character: character + 'text_color = "white"'.length } }, text: 'text_align = "center"' },
+      ],
+    } as never);
+    const edited: string[][] = [];
+    for (const cursor = registry.annotations(MAIN_URI).references.iter(); cursor.value; cursor.next()) {
+      if (after.slice(cursor.from, cursor.to) === "text_align") edited.push(cursor.value.type.symbolIds ?? []);
+    }
+    const fresh = referencesOf(after).filter((r) => r.text === "text_align").map((r) => r.symbolIds ?? []);
+    expect(fresh).toContainEqual(["style.card.text_align"]);
+    expect(edited).toEqual(fresh);
+  });
+
   it("a style's `image` written as a bare name links to the picture as a quoted name does", () => {
     const pictureReads = (source: string) =>
       referencesOf(source)
