@@ -8,11 +8,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
+import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
 const SCRIPT = path.join(here, "clean-worktrees.mjs");
-const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency } = await import(pathToFileURL(SCRIPT));
+const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency, driverDirKeeps } = await import(pathToFileURL(SCRIPT));
 const liveDepsListDirs = liveDeps.listDirs;
 const WIN = process.platform === "win32";
 const skip = (name, reason) => console.log(`SKIP: ${name} (Windows only: ${reason})`);
@@ -1567,7 +1567,59 @@ try {
   const ownerLive = owned(path.join(root, "fix", "99-gone-b"), { "state.json": JSON.stringify({ pid: process.pid }) });
   const ownerClaimed = owned(path.join(root, "fix", "99-gone-c"), { [path.join("profile", PROFILE_CLAIM_FILE)]: JSON.stringify({ session: "s", at: Date.now() }) });
   const ownerPresent = owned(scratch);
+  const refreshFreshClaims = () => {
+    const now = Date.now();
+    fs.writeFileSync(path.join(driverDir("fix/12-ff-merged"), "abc123", "profile", PROFILE_CLAIM_FILE), JSON.stringify({ session: "s", at: now - 60_000 }));
+    fs.writeFileSync(path.join(ownerClaimed, "s1", "profile", PROFILE_CLAIM_FILE), JSON.stringify({ session: "s", at: now }));
+    fs.utimesSync(freshLock, new Date(now), new Date(now));
+  };
   const driverRow = (out, dir) => out.split(/\r?\n/).find((l) => l.includes(`  ${path.basename(dir)}  `));
+
+  await check("driverDirKeeps enforces profile claim and lock expiry boundaries under a controlled clock", () => {
+    const baseMs = 1_700_000_000_000;
+    const makeDeps = ({ claimAt = null, lockMtimeMs = null }) => {
+      const claimPath = path.join("/driver", "s1", "profile", PROFILE_CLAIM_FILE);
+      const lockPath = `${claimPath}.lock`;
+      const dirent = (name, dir = true) => ({ name, isDirectory: () => dir, isFile: () => !dir });
+      return {
+        readEntries: (p) => (p === "/driver" ? [dirent("s1", true)] : []),
+        lstat: (p) => {
+          if (p === claimPath && claimAt !== null) return { isSymbolicLink: () => false, mtimeMs: claimAt };
+          if (p === lockPath && lockMtimeMs !== null) return { isSymbolicLink: () => false, mtimeMs: lockMtimeMs };
+          const err = new Error("ENOENT");
+          err.code = "ENOENT";
+          throw err;
+        },
+        readFile: (p) => {
+          if (p === claimPath && claimAt !== null) return JSON.stringify({ session: "s", at: claimAt });
+          throw new Error(`unexpected read ${p}`);
+        },
+        pidAlive: () => false,
+        pid: () => 99999,
+      };
+    };
+    const procs = { ok: true, list: [] };
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ claimAt: baseMs - 60_000 }), baseMs, procs),
+      [`session s1: its profile was claimed 1 min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ claimAt: baseMs - (PROFILE_CLAIM_MS - 1) }), baseMs, procs),
+      [`session s1: its profile was claimed ${PROFILE_CLAIM_MS / 60_000} min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ claimAt: baseMs - PROFILE_CLAIM_MS }), baseMs, procs),
+      [],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ lockMtimeMs: baseMs - PROFILE_LOCK_STALE_MS }), baseMs, procs),
+      ["session s1: a launch holds its profile claim lock"],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ lockMtimeMs: baseMs - (PROFILE_LOCK_STALE_MS + 1) }), baseMs, procs),
+      [],
+    );
+  });
 
   await check("as a command, --apply on a repository that never recorded origin/HEAD exits 1 and touches nothing, until `git remote set-head` records it", () => {
     const r = cli(mainRoot, "--apply", "--root", mainRoot);
@@ -1603,7 +1655,7 @@ try {
   });
 
   await check("as a command, the dry run on a real repository classifies and removes nothing", () => {
-    fs.utimesSync(freshLock, new Date(), new Date());
+    refreshFreshClaims();
     const r = cli(mainRoot);
     assert.equal(r.status, 0, r.out);
     expectRows(r.out, [
@@ -1646,6 +1698,7 @@ try {
   });
 
   await check("as a command, --apply removes the merged worktrees and their branches, finishes the one git could not, keeps the dirty one, the fresh ones, the expired one and a held tree untouched, and records every row with a removing row before each removal", () => {
+    refreshFreshClaims();
     const r = cli(mainRoot, "--apply", "--root", mainRoot);
     assert.equal(r.status, 0, r.out);
     expectRows(r.out, [
