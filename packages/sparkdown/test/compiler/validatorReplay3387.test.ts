@@ -11,7 +11,6 @@ import type { AnnotationItem, StatementValidator } from "../../src/compiler/vali
 import { DERIVED_TABLES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import {
   EXPECTED_PROPERTY_VALUE,
-  POSSIBLE_STRING_IDENTIFIERS,
   SCHEMA_SCALAR_TYPES,
 } from "../../src/compiler/validators/tables/declarationExpectations";
 
@@ -120,7 +119,6 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
             ] as const) {
               read.get(EXPECTED_PROPERTY_VALUE, key);
               read.get(SCHEMA_SCALAR_TYPES, key);
-              read.get(POSSIBLE_STRING_IDENTIFIERS, key);
             }
           },
         },

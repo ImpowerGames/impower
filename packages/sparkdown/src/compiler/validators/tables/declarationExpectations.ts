@@ -5,7 +5,7 @@ import {
   optionalValueAt,
   schemaOptionsAt,
 } from "../../utils/getExpectedSelectorTypes";
-import { getPossibleStringIdentifiers } from "../../utils/getPossibleStringIdentifiers";
+import { readProperty } from "../../utils/readProperty";
 import type { DerivedTable } from "../contracts";
 import { sameStrings } from "../inputTables";
 
@@ -26,10 +26,15 @@ export const EXPECTED_SELECTOR_TYPES: DerivedTable<DeclarationKey, readonly stri
   equal: sameStrings,
 };
 
-export const POSSIBLE_STRING_IDENTIFIERS: DerivedTable<DeclarationKey, readonly string[]> = {
-  name: "possibleStringIdentifiers",
-  compute: (key, read) => getPossibleStringIdentifiers(read, declarationOf(key)),
-  equal: sameStrings,
+export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, string | undefined> = {
+  name: "assignedValueType",
+  compute: ([type, name, property], read) => {
+    if (!type || !property) return undefined;
+    const value: any = readProperty(property, read.entry(type, name || "$default"));
+    if (value === undefined) return undefined;
+    if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
+    return typeof value;
+  },
 };
 
 const definedRecursive = (recursive: unknown) => recursive != null;
@@ -37,6 +42,7 @@ const definedRecursive = (recursive: unknown) => recursive != null;
 export interface ExpectedPropertyValue {
   typeOf: string;
   label: string;
+  named: boolean;
 }
 
 export const EXPECTED_PROPERTY_VALUE: DerivedTable<DeclarationKey, ExpectedPropertyValue | undefined> = {
@@ -46,12 +52,15 @@ export const EXPECTED_PROPERTY_VALUE: DerivedTable<DeclarationKey, ExpectedPrope
     if (!declared) return undefined;
     const value: any = optionalValueAt(read, declared, expectedPropertyPath(read, declared, definedRecursive));
     if (value == null) return undefined;
+    const named = typeof value === "object" && "$type" in value;
+    if (typeof value === "object" && !named) return undefined;
     return {
       typeOf: typeof value,
-      label: typeof value === "object" && "$type" in value ? `${value.$type}` : typeof value,
+      label: named ? `${value.$type}` : typeof value,
+      named,
     };
   },
-  equal: (a, b) => a?.typeOf === b?.typeOf && a?.label === b?.label,
+  equal: (a, b) => a?.typeOf === b?.typeOf && a?.label === b?.label && a?.named === b?.named,
 };
 
 export const SCHEMA_SCALAR_TYPES: DerivedTable<DeclarationKey, readonly string[] | undefined> = {

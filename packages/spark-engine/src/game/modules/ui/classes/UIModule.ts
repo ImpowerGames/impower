@@ -3343,6 +3343,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const line = this.lineOf(c);
     const holder = line ?? this.adoptedLine(c);
     const waits = holder != null && holder.motions.length > 0;
+    const swaps = line != null && waits && this.swapsAfterLeave(line);
     void super.emit(
       BeatMessage.type.notification({
         messages: waits
@@ -3358,6 +3359,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(c.sweep ? { sweep: true } : {}),
         ...(c.swap ? { swap: true } : {}),
         ...(c.after ? { after: c.after } : {}),
+        ...(swaps ? { waitsForSwap: true } : {}),
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
@@ -4132,9 +4134,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     };
     const removes = line.motions.some((m) => m.removes);
-    const swaps =
-      line.motions.some((m) => m.drops) &&
-      line.motions.every((m) => m.phase !== "leave" || m.late || m.ahead);
+    const swaps = this.swapsAfterLeave(line);
     if (swaps) {
       line.swapping = true;
       this.composeRemovals(line, true);
@@ -4182,6 +4182,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         BeatMessage.type.notification({ messages: line.held, time }),
       );
     }
+  }
+
+  protected swapsAfterLeave(line: LineWait): boolean {
+    return (
+      line.motions.some((m) => m.drops) &&
+      line.motions.every((m) => m.phase !== "leave" || m.late || m.ahead)
+    );
   }
 
   protected composeRemovals(line: LineWait, swap: boolean): void {
