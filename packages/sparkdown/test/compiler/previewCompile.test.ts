@@ -300,7 +300,7 @@ describe("a preview compile and the validation runner", () => {
     const c = compilerFor(base);
     quiet(() => c.compile({ textDocument: { uri: URI } }));
     const compiled = c.validationRunner.lastRun.passes.map((pass) => pass.name);
-    expect(compiled).toEqual(expect.arrayContaining(["references", "validateSyntax", "validateTypes", "reconcile"]));
+    expect(compiled).toEqual(expect.arrayContaining(["references", "copyFastTier", "validateTypes", "reconcile"]));
 
     previewOf(c, 1, change(base, "speed = 5", "speed = 9").contentChanges);
 

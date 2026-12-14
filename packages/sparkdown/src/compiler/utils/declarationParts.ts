@@ -12,7 +12,7 @@ const PARAMETER_OWNER = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionType
 
 type NodeStep = <N extends SyntaxNodeLike>(node: N) => NodeOf<N> | null;
 
-export type ListValue<N> = { entries: N[][] } | { loose: N[] };
+type ValueList<N> = { entries: N[][] } | { loose: N[] };
 
 export function isWhitespaceOrComment(node: SyntaxNodeLike): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
@@ -41,7 +41,7 @@ export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
   return getDescendent("LuauVariableName", begin ?? property) ?? null;
 }) as NodeStep;
 
-const listOf = (property: LinkedNode): ListValue<LinkedNode> => {
+const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
   const own = findChildByName(property, "LuauPropertyDefinition_content");
   const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
   const block = blockAssignment ? getDescendent("LuauDefineBlock", blockAssignment) : undefined;
@@ -66,7 +66,7 @@ const listOf = (property: LinkedNode): ListValue<LinkedNode> => {
   return { entries };
 };
 
-export const listValue = listOf as <N extends SyntaxNodeLike>(property: N) => ListValue<NodeOf<N>>;
+export const listValue = listOf as <N extends SyntaxNodeLike>(property: N) => ValueList<NodeOf<N>>;
 
 export const parameterOwnerName = ((parameter: LinkedNode): LinkedNode | null => {
   const definition: LinkedNode | null = ancestorMatching(parameter, PARAMETER_OWNER as Set<string>);

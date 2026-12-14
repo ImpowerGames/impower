@@ -66,13 +66,13 @@ export function installSparkdownWorker(
       }
       if (ConfigureCompilerMessage.type.is(message)) {
         connection.sendResponse(message, () => {
-          state.compiler.configure(message.params);
+          const result = state.compiler.configure(message.params);
           for (const uri of [...compiledPrograms.keys()]) {
             if (!state.compiler.documents.has(uri)) {
               compiledPrograms.delete(uri);
             }
           }
-          return { builtinGlobalNames: state.compiler.builtinGlobalNames() };
+          return result;
         });
         return;
       }
@@ -107,7 +107,7 @@ export function installSparkdownWorker(
           if (result.program?.uri) {
             compiledPrograms.set(result.program.uri, result.program);
           }
-          return answer(result);
+          return answer({ ...result, builtinGlobalNames: state.compiler.builtinGlobalNames() });
         });
         return;
       }

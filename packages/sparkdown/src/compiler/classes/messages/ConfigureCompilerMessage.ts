@@ -7,9 +7,7 @@ export type ConfigureCompilerMethod = typeof ConfigureCompilerMessage.method;
 
 export interface ConfigureCompilerParams extends SparkdownCompilerConfig {}
 
-export interface ConfigureCompilerResult {
-  builtinGlobalNames: string[];
-}
+export type ConfigureCompilerResult = string;
 
 export class ConfigureCompilerMessage {
   static readonly method = "compiler/configure";

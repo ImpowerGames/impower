@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { NodeView } from "../validators/contracts";
 
-export type ReadText = (from: number, to: number) => string;
+type ReadText = (from: number, to: number) => string;
 
 export class TreeNodeView implements NodeView {
   readonly name: string;

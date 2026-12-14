@@ -56,7 +56,7 @@ export function relationOf(rule: RuleDiagnostic): FastTierRelation | undefined {
   };
 }
 
-export interface FastTierRelated {
+interface FastTierRelated {
   yielded: Set<SparkDiagnostic>;
   superseded: Set<SparkDiagnostic>;
 }

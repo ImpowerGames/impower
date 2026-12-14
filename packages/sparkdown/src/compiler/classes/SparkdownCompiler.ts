@@ -361,7 +361,6 @@ import type { ScriptFacts } from "../validators/contracts";
 import { diagnosticMarkup } from "../utils/diagnosticMarkup";
 import { LANGUAGE_NAME } from "../utils/languageName";
 import { rangeContains } from "../utils/rangeContains";
-import { indexOfWord } from "../utils/indexOfWord";
 import { builtinTypeNames, NO_NAMES, type NameSet } from "../utils/scriptFacts";
 import {
   startSceneProblems,
@@ -529,6 +528,27 @@ export function declaredGlobalNames(root: ProgramRoot): Set<string> {
     }
   }
   return names;
+}
+
+function indexOfWord(text: string, word: string): number {
+  const isWordChar = (c: string | undefined): boolean =>
+    c !== undefined && /[A-Za-z0-9_]/.test(c);
+  const continuesBefore = (at: number): boolean =>
+    isWordChar(text[at - 1]) || (text[at - 1] === "@" && isWordChar(text[at - 2]));
+  const continuesAfter = (at: number): boolean =>
+    isWordChar(text[at]) || (text[at] === "@" && isWordChar(text[at + 1]));
+  let from = 0;
+  while (from <= text.length) {
+    const at = text.indexOf(word, from);
+    if (at < 0) {
+      return -1;
+    }
+    if (!continuesBefore(at) && !continuesAfter(at + word.length)) {
+      return at;
+    }
+    from = at + 1;
+  }
+  return -1;
 }
 
 function tokenOffset(text: string, token: string): number {
@@ -2202,14 +2222,12 @@ export class SparkdownCompiler {
           {
             name: FAST_TIER_COPY,
             run: () => {
-              const before = this._passWork.peek(FAST_TIER_COPY);
-              const evaluated = before?.evaluated ?? 0;
-              const reused = before?.reused ?? 0;
+              const work = this._passWork.pass(FAST_TIER_COPY, "marks");
+              const { evaluated, reused } = work;
               profile("start", this._profilerId, FAST_TIER_COPY, program.uri);
               fastTier = this.copyFastTier(program);
               profile("end", this._profilerId, FAST_TIER_COPY, program.uri);
-              const after = this._passWork.peek(FAST_TIER_COPY)!;
-              return { evaluated: after.evaluated - evaluated, reused: after.reused - reused };
+              return { evaluated: work.evaluated - evaluated, reused: work.reused - reused };
             },
           },
           ...STATEMENT_VALIDATORS,

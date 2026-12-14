@@ -1003,24 +1003,42 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   override async configureCompiler(config: SparkdownCompilerConfig) {
     const result = await super.configureCompiler(config);
-    this.configureScriptFacts(config, result?.builtinGlobalNames);
+    this.useBuiltinTypes(config.definitions?.builtins);
     return result;
   }
 
-  protected configureScriptFacts(config: SparkdownCompilerConfig, globals: readonly string[] | undefined) {
-    const builtins = config.definitions?.builtins;
-    const builtinTypes = builtins === undefined ? this._validationConfig.builtinTypes : builtinTypeNames(builtins);
-    const key = globals?.join(",") ?? this._builtinGlobalNames;
-    const builtinNames = key === this._builtinGlobalNames ? this._validationConfig.builtinNames : new Set(globals);
-    if (builtinTypes === this._validationConfig.builtinTypes && builtinNames === this._validationConfig.builtinNames) {
+  protected override async compileDocument(uri: string) {
+    const result = await super.compileDocument(uri);
+    this.useBuiltinGlobalNames(result.builtinGlobalNames);
+    return result;
+  }
+
+  protected useBuiltinTypes(builtins: object | undefined) {
+    if (builtins === undefined) {
       return;
     }
-    this._builtinGlobalNames = key;
+    const builtinTypes = builtinTypeNames(builtins);
+    if (builtinTypes === this._validationConfig.builtinTypes) {
+      return;
+    }
     this._validationConfig.builtinTypes = builtinTypes;
-    this._validationConfig.builtinNames = builtinNames;
     for (const uri of this._documents.keys()) {
       this._documents.revalidate(uri);
     }
+    this.republishFastTier();
+  }
+
+  protected useBuiltinGlobalNames(globals: readonly string[] | undefined) {
+    const key = globals?.join(",");
+    if (key === undefined || key === this._builtinGlobalNames) {
+      return;
+    }
+    this._builtinGlobalNames = key;
+    this._validationConfig.builtinNames = new Set(globals);
+    this.republishFastTier();
+  }
+
+  protected republishFastTier() {
     for (const uri of this.fastTierEdits.keys()) {
       this.publishFastTier(uri);
     }
