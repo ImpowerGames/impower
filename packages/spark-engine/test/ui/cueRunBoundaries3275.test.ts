@@ -38,6 +38,31 @@ async function play(body: string, count: number, definitions = DEFINITIONS) {
   return Array.from({ length: count }, () => harness.nextBeat());
 }
 
+type Runs = readonly { kind: string; text?: string }[];
+
+const withoutClosingLineBreak = (runs: Runs): Runs => {
+  const last = runs.at(-1);
+  if (last?.kind !== "text" || !last.text?.endsWith("\n")) return runs;
+  const rest = last.text.slice(0, -1);
+  return rest ? [...runs.slice(0, -1), { kind: "text", text: rest }] : runs.slice(0, -1);
+};
+
+async function playCarried(body: string, count: number) {
+  const harness = createHarness(`${DEFINITIONS}\n\n${body}`);
+  await harness.ready;
+  expect(harness.errors).toEqual([]);
+  const interpreter: any = harness.game.module.interpreter;
+  const parse = interpreter.parse.bind(interpreter);
+  const carriedParses: { shown: Runs; content: Runs }[] = [];
+  vi.spyOn(interpreter, "parse").mockImplementation((content: any, target: any, options: any) => {
+    if (options?.shown) carriedParses.push({ shown: options.shown, content });
+    return parse(content, target, options);
+  });
+  harness.jumpToFlow("start");
+  const beats = Array.from({ length: count }, () => harness.nextBeat());
+  return { beats, carriedParses };
+}
+
 describe("a cue's directive runs at its boundaries (I-3275)", () => {
   test("a line that inherits a cue across a divert does not play the cue's directives again", async () => {
     const beats = await play(
@@ -196,6 +221,58 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
         .join("");
       expect(already.trimEnd()).toBe(text(shown[index - 1], "dialogue").trimEnd());
     }
+  });
+
+  test.each([
+    ["a value starting with a line break", 'store nl = "\\nsecond."', "{nl}"],
+    ["a value starting with two line breaks", 'store nl = "\\n\\nsecond."', "{nl}"],
+    ["a tag", "", "<wait=0>\n    second."],
+    ["a wait", "", "<wait>\n    second."],
+    ["an empty value", 'store empty = ""', "{empty}\n    second."],
+    ["hidden text", "", "<!>secret</!>\n    second."],
+  ])("a box carried on into a continuation whose first line holds %s keeps its line break, as the glued line does", async (_label, prelude, continuation) => {
+    const body = (carried: boolean) =>
+      `${prelude}\nscene start\n  ADA:\n    First. ..${carried ? " >" : ""}\n    .. ${continuation}\nend\n`;
+    const [glued] = await play(body(false), 1);
+    const { beats, carriedParses } = await playCarried(body(true), 2);
+    expect(text(glued, "dialogue")).toContain("\n");
+    expect(text(beats[1], "dialogue")).toBe(text(glued, "dialogue"));
+    expect(carriedParses).toHaveLength(1);
+  });
+
+  test("a continuation whose first line holds only a directive adds no line break", async () => {
+    const { beats } = await playCarried(
+      `scene start\n  ADA:\n    First. .. >\n    .. [[show illustration picture]]\n    second.\nend\n`,
+      2,
+    );
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["First.", "First. second."]);
+    expect(beats.map(images)).toEqual([[], ["picture"]]);
+  });
+
+  test.each([
+    [
+      "a continuation whose first line holds only a directive",
+      "    First. .. >\n    .. [[show illustration picture]]\n    second. .. >\n    .. third.",
+      ["First.", "First. second.", "First. second. third."],
+    ],
+    [
+      "a directive line above a parenthetical",
+      "    Quiet .. >\n    .. [[show illustration picture]]\n    (louder)\n    now! .. >\n    .. really!",
+      ["Quiet", "Quiet now!", "Quiet now! really!"],
+    ],
+  ])("a box carried on over three beats after %s shows each beat's words unchanged on the next", async (_label, lines, expected) => {
+    const { beats, carriedParses } = await playCarried(`scene start\n  ADA:\n${lines}\nend\n`, 3);
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(expected);
+    for (let index = 1; index < beats.length; index += 1) {
+      const events = beats[index]?.text?.["dialogue"] ?? [];
+      const already = events
+        .slice(0, beats[index]?.extended?.["dialogue"] ?? 0)
+        .map((event) => event.text ?? "")
+        .join("");
+      expect(already.trimEnd()).toBe(text(beats[index - 1], "dialogue"));
+    }
+    expect(carriedParses).toHaveLength(2);
+    expect(carriedParses[1]!.shown).toEqual([...carriedParses[0]!.shown, ...withoutClosingLineBreak(carriedParses[0]!.content)]);
   });
 
   test("a beat holding only a wait carries the box on with its speaker", async () => {

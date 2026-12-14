@@ -99,6 +99,31 @@ const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
   return text ? [...runs.slice(0, -1), { kind: "text", text }] : runs.slice(0, -1);
 };
 
+const withoutDirectiveLineBreaks = (runs: readonly DisplayRun[]): DisplayRun[] => {
+  let directive = false;
+  for (let i = 0; i < runs.length; i += 1) {
+    const run = runs[i]!;
+    if (run.kind === "directive") {
+      directive = true;
+      continue;
+    }
+    if (run.kind !== "text") return [...runs];
+    const at = run.text.indexOf("\n");
+    if (at < 0) {
+      if (run.text.trim()) return [...runs];
+      continue;
+    }
+    const before = run.text.slice(0, at).replace(/\r$/, "");
+    if (!directive || before.trim()) return [...runs];
+    const text = before + run.text.slice(at + 1);
+    return withoutDirectiveLineBreaks([
+      ...runs.slice(0, i),
+      ...(text ? [{ kind: "text" as const, text }] : []),
+      ...runs.slice(i + 1),
+    ]);
+  }
+  return [...runs];
+};
 
 const withoutCueDirectives = (cue: Cue): Cue => ({
   ...cue,
@@ -474,6 +499,7 @@ export class InterpreterModule extends Module<
             : box.cue.parenthetical,
       };
     }
+    if (box) boxContent = withoutDirectiveLineBreaks(boxContent);
     const boxTarget = box?.target ?? "";
     const typedBy = box?.cue ? boxCue : ownCue;
     const boxOptions: InstructionOptions = {
@@ -1589,11 +1615,8 @@ export class InterpreterModule extends Module<
         processLine(line, textTarget);
         continue;
       }
-      const showedBefore = showing;
       const linePhrases = processLine(line, textTarget);
-      const endsShownLine =
-        showedBefore && !showing && !linePhrases.some((p) => p.chunks?.some((c) => c.text && !c.shown));
-      if (l < lines.length - 1 && !endsShownLine) {
+      if (l < lines.length - 1) {
         if (line.length > 0) {
           const lastTextPhrase = linePhrases.findLast((p) => p.text);
           if (lastTextPhrase) {
