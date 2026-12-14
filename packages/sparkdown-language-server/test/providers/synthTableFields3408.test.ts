@@ -46,6 +46,15 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(result).not.toContain("envelope");
   });
 
+  it("completes between braces with nothing typed yet", () => {
+    expect(labels("define chime as synth with\n  arpeggio = {@1}\nend\n")).toEqual(
+      expect.arrayContaining(["steps", "rate"]),
+    );
+    expect(labels("define chime as synth with\n  arpeggio = { steps = { {@1} } }\nend\n")).toEqual(
+      expect.arrayContaining(["tone", "level", "phase", "shape"]),
+    );
+  });
+
   it("completes a step record's fields inside arpeggio.steps", () => {
     const result = labels("define chime as synth with\n  arpeggio = { steps = { { t@1 } } }\nend\n");
     expect(result).toEqual(expect.arrayContaining(["tone", "level", "phase", "shape"]));

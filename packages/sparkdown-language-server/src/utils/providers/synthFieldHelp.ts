@@ -206,9 +206,8 @@ const writtenKeys = (table: SyntaxNode, read: (from: number, to: number) => stri
 
 const typedEntry = (table: SyntaxNode, offset: number, read: (from: number, to: number) => string) => {
   const content = table.getChild("LuauTable_content");
-  if (!content) return null;
-  let start = content.from;
-  for (let child = content.firstChild; child && child.from < offset; child = child.nextSibling) {
+  let start = content?.from ?? table.getChild("LuauTable_begin")?.to ?? table.from + 1;
+  for (let child = content?.firstChild; child && child.from < offset; child = child.nextSibling) {
     if (child.name === "LuauCommaSeparator" || child.name === "LuauSemicolonSeparator") start = child.from + 1;
   }
   const typed = read(start, offset);
