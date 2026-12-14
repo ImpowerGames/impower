@@ -127,4 +127,47 @@ describe("the story's own interpolation still counts what it runs (I-3417)", () 
     expect(first.ambientReads).toBe(1);
     expect(vm.takeWriteSummary().visits).toHaveLength(2);
   });
+
+  test("calling tostring on a table counts the metamethod's visit and the identity's ambient read", () => {
+    const { vm } = vmOf(
+      script(
+        'store plain = { name = "Ada" }',
+        "store named = setmetatable({}, { __tostring = function() return \"Ada\" end })",
+        "scene start",
+        "  Hi {tostring(named) .. ' ' .. tostring(plain)}.",
+        "end",
+      ),
+    );
+    vm.trackWrites("on");
+    vm.takeWriteSummary();
+    const first = vm.run();
+    if (first.stop.kind !== "beat") throw new Error(`the story stopped with ${first.stop.kind}`);
+    expect(first.stop.beat.text.trim()).toMatch(/^Hi Ada table: 0x[0-9a-f]{8}\.$/);
+    expect(first.ambientReads).toBe(1);
+    expect(vm.takeWriteSummary().visits).toHaveLength(2);
+  });
+});
+
+describe("textTracked runs a callable __tostring uncounted too (I-3417)", () => {
+  test("a __tostring that is a table with __call counts no visit", () => {
+    const { vm } = vmOf(
+      script(
+        'store shout = setmetatable({}, { __call = function(self, t) return "Ada!" end })',
+        "store named = setmetatable({}, { __tostring = shout })",
+        "scene start",
+        "  Done.",
+        "end",
+        "",
+        "function get()",
+        "  return named",
+        "end",
+      ),
+    );
+    const called = vm.callTracked("get", []);
+    if (!called.ok) throw new Error("get failed");
+    vm.trackWrites("on");
+    vm.takeWriteSummary();
+    expect(vm.textTracked(called.values[0]!)).toMatchObject({ ok: true, text: "Ada!", ambientReads: 0 });
+    expect(vm.takeWriteSummary().visits).toEqual([]);
+  });
 });
