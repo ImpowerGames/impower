@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { invertContentChanges } from "../../src/compiler/utils/invertContentChanges";
+import { programLocator } from "../../src/compiler/utils/programLocator";
 import { programContent } from "../programListing";
 
 const URI = "inmemory:///main.sd";
@@ -33,13 +34,32 @@ function screenplay(): string {
   return L.join("\n");
 }
 
+const locatedSceneAssets = (p: any) => {
+  if (!p.sceneAssets) {
+    return p.sceneAssets;
+  }
+  const locator = programLocator(p);
+  return Object.fromEntries(
+    Object.entries(p.sceneAssets).map(([name, entry]: [string, any]) => [
+      name,
+      {
+        ...entry,
+        beats: entry.beats.map((beat: any) => ({
+          ...beat,
+          address: locator.locationOf(beat.address),
+        })),
+      },
+    ]),
+  );
+};
+
 const pick = (p: any) => ({
   chunks: programContent(p.chunks),
   functionLocations: p.functionLocations,
   sceneLocations: p.sceneLocations,
   context: p.context,
   diagnostics: p.diagnostics,
-  sceneAssets: p.sceneAssets,
+  sceneAssets: locatedSceneAssets(p),
 });
 
 function stable(value: unknown): string {

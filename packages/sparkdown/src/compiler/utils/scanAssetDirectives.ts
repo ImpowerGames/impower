@@ -10,6 +10,7 @@ import {
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
+import { stripStyleCodes } from "../../display/displayStyle";
 import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -306,4 +307,38 @@ export function scanAssetDirectives(
   }
   capture.beats.push(beat);
   return beat;
+}
+
+export function showsText(text: string): boolean {
+  const plain = stripStyleCodes(text);
+  let raw = false;
+  for (let i = 0; i < plain.length; ) {
+    const char = plain[i]!;
+    if (char === "`") {
+      raw = !raw;
+      i += 1;
+      continue;
+    }
+    const next = plain[i + 1] ?? "";
+    const closer = raw
+      ? null
+      : char === "[" && next === "["
+        ? "]]"
+        : char === "(" && next === "("
+          ? "))"
+          : null;
+    if (closer) {
+      const closeIndex = plain.indexOf(closer, i + 2);
+      if (closeIndex < 0) {
+        return false;
+      }
+      i = closeIndex + 2;
+      continue;
+    }
+    if (char.trim() !== "") {
+      return true;
+    }
+    i += 1;
+  }
+  return false;
 }

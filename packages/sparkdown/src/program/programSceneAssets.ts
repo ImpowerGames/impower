@@ -3,7 +3,10 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives } from "../compiler/utils/scanAssetDirectives";
+import {
+  scanAssetDirectives,
+  showsText,
+} from "../compiler/utils/scanAssetDirectives";
 import { CALL_TUNNEL, Op, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
@@ -65,12 +68,52 @@ export const captureProgramAssets = (
       }
     };
     let beat = -1;
+    let lineBeat: SceneBeat | undefined;
+    let shown = false;
+    let textValue = false;
+    let inText = 0;
+    const finishLine = () => {
+      if (beat >= 0 && shown) {
+        const address = addressOf(id, beat);
+        if (lineBeat?.address === address) {
+          lineBeat.text = true;
+        } else {
+          const plain: SceneBeat = { address, text: true };
+          if (scopes.length > 0) {
+            plain.scope = scopes.map(([decision, arm]) => [decision, arm]);
+          }
+          capture.beats.push(plain);
+        }
+      }
+      lineBeat = undefined;
+      shown = false;
+      inText = 0;
+    };
     for (let offset = 0; offset < words; offset += 2) {
       const word0 = chunk[HEADER_WORDS + offset]!;
       const arg = chunk[HEADER_WORDS + offset + 1]!;
-      switch (opOf(word0)) {
+      const op = opOf(word0);
+      const isTextValue = textValue;
+      textValue = false;
+      switch (op) {
         case Op.LineStart:
+          finishLine();
           beat = offset;
+          break;
+        case Op.BeginString:
+          if (isTextValue || inText > 0) {
+            inText += 1;
+          }
+          break;
+        case Op.EndString:
+          if (inText > 0) {
+            inText -= 1;
+          }
+          break;
+        case Op.Out:
+          if (inText > 0) {
+            shown = true;
+          }
           break;
         case Op.EnterBlock:
           visitBody(arg);
@@ -78,6 +121,11 @@ export const captureProgramAssets = (
         case Op.Str:
         case Op.Text: {
           const text = strings[arg];
+          if (isTextValue || inText > 0) {
+            shown ||= text !== undefined && showsText(text);
+          } else if (op === Op.Str && text === "text") {
+            textValue = true;
+          }
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
             const before = capture.beats.at(-1);
@@ -88,6 +136,9 @@ export const captureProgramAssets = (
             if (scanned && before?.address === address) {
               capture.beats.pop();
               mergeBeat(before, scanned);
+              lineBeat = before;
+            } else if (scanned) {
+              lineBeat = scanned;
             }
           }
           break;
@@ -123,6 +174,7 @@ export const captureProgramAssets = (
           break;
       }
     }
+    finishLine();
     for (let k = 0; k < blockCount(chunk); k += 1) {
       visitBody(k);
     }

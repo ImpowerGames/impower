@@ -331,8 +331,9 @@ describe("the consumers of a script other than main", () => {
     const assets = program.sceneAssets!;
     expect(assets["start"]!.image).toEqual(["room"]);
     expect(assets["F"]!.image).toEqual(["bunny"]);
+    const listed = (flow: string) => assets[flow]!.beats.filter((beat) => beat.image);
     const beatsOf = (flow: string) =>
-      assets[flow]!.beats.map((beat) => ({
+      listed(flow).map((beat) => ({
         at: root.locationOf(beat.address as number),
         image: beat.image,
       }));
@@ -340,7 +341,7 @@ describe("the consumers of a script other than main", () => {
     expect(beatsOf("F")).toMatchObject([{ at: { uri: FIRST, startLine: 2 }, image: ["bunny"] }]);
     const address = root.addressAt(FIRST, 2)!;
     expect(root.sceneAt(address)).toBe("F");
-    expect(assets["F"]!.beats.findIndex((beat) => beat.address === address)).toBe(0);
+    expect(listed("F").findIndex((beat) => beat.address === address)).toBe(0);
   });
 });
 
