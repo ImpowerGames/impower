@@ -211,7 +211,7 @@ function configDefineTokens(fields: ConfigField[], read: (from: number, to: numb
     }
     if (field.kind !== "pending") valueTokens(field.value);
   }
-  return tokens;
+  return tokens.filter((token) => token.to > token.from);
 }
 
 function referenceParts(name: SyntaxNode): [SyntaxNode, SyntaxNode] | null {
@@ -289,6 +289,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
   }
 
   override begin(iterateFrom: number, iterateTo: number): void {
+    this.configTokens = new Set();
     if (iterateFrom === 0 && iterateTo === this.tree?.length) {
       this.dependencies = new SemanticDependencies();
     }
@@ -595,6 +596,9 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<SemanticInfo>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<SemanticInfo>>[] {
+    if (nodeRef.name === "LuauDefine") {
+      this.configTokens = new Set();
+    }
     if (
       (nodeRef.name === "LuauFunctionDefinition" ||
         nodeRef.name === "LuauFunctionTypeDeclaration") &&

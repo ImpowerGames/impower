@@ -394,7 +394,8 @@ class ConfigBodyReader {
         value: this.expression(item.value, reported),
       });
     }
-    const closed = span.to > span.from + 1 && this.ctx.read(span.to - 1, span.to) === "}";
+    const lastEnd = fields.reduce((end, field) => Math.max(end, field.line.to), span.from + 1);
+    const closed = span.to - 1 >= lastEnd && this.ctx.read(span.to - 1, span.to) === "}";
     return { kind: "table", form: "table", fields, span, open: span.from + 1, close: closed ? span.to - 1 : Number.MAX_SAFE_INTEGER };
   }
 

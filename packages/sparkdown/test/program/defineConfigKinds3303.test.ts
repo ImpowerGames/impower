@@ -257,6 +257,35 @@ describe("semantic tokens in define bodies", () => {
     expect(tokenAt(block, "image.", "logo")).toEqual([{ type: "variable", modifiers: ["readonly"] }]);
   });
 
+  it("an unfinished `kind.` value gives no empty token", () => {
+    const tokens = semanticTokens("define style.card {\n  background_image = image.\n}\n");
+    expect(tokens.filter((token) => token.text === "image")).toEqual([expect.objectContaining({ type: "type" })]);
+    expect(tokens.filter((token) => token.text === "")).toEqual([]);
+  });
+
+  it("an edit that turns a define into other code leaves its old tokens behind, as a fresh read does", () => {
+    const before = 'store color = 1\ndefine style.card {\n  color = "white"\n}\n';
+    const after = 'store color = 1\nfunction run()     \n  color = "white"\nend\n';
+    const registry = new SparkdownDocumentRegistry(["semantics"]);
+    const uri = "file:///semantics.sd";
+    registry.set({ textDocument: { uri, text: before, version: 1, languageId: "sparkdown" } });
+    registry.update({
+      textDocument: { uri, version: 2 },
+      contentChanges: [
+        { range: { start: { line: 1, character: 0 }, end: { line: 1, character: 19 } }, text: "function run()     " },
+        { range: { start: { line: 3, character: 0 }, end: { line: 3, character: 1 } }, text: "end" },
+      ],
+    } as never);
+    const edited: { text: string; from: number; type?: string }[] = [];
+    for (const cur = registry.annotations(uri)!.semantics.iter(); cur.value; cur.next()) {
+      const info = (cur.value as { type: { tokenType?: string } }).type;
+      edited.push({ text: after.slice(cur.from, cur.to), from: cur.from, type: info.tokenType });
+    }
+    const fresh = semanticTokens(after).map(({ text, from, type }) => ({ text, from, type }));
+    expect(fresh).toContainEqual({ text: "color", from: after.indexOf('  color = "white"') + 2, type: "variable" });
+    expect(edited).toEqual(fresh);
+  });
+
   it("a path inside a larger expression or a bare word keeps its own reading", () => {
     expect(tokenAt(STYLE, "layer.a, ", "image")).not.toContainEqual({ type: "type", modifiers: [] });
     expect(tokenAt(STYLE, "name = ", "names")).not.toContainEqual({ type: "type", modifiers: [] });

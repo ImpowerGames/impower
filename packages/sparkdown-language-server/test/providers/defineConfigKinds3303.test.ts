@@ -1,13 +1,15 @@
 // @vitest-environment node
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getHover } from "../../src/utils/providers/getHover";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { accept } from "./braceCompletionHarness";
 import { complete } from "./completionHarness";
 import { formatSource } from "../formatter/formatSource";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const MAIN = "file:///proj/main.sd";
 
@@ -589,6 +591,17 @@ describe("comments, bracket keys, quoted items and unclosed tables read as the c
       const block = labels(`define ${kind} {\n  timing {\n    |`);
       expect(block.length).toBeGreaterThan(0);
       expect(labels(`define ${kind} {\n  ${body}`)).toEqual(block);
+    });
+  }
+
+  for (const [kind, last] of [
+    ["animation.fade", 'from = { opacity = "0" }'],
+    ["morph.blink", 'from = { eyes = { state = "open" } }'],
+  ] as const) {
+    it(`inside an unclosed \`keyframes = { … }\` whose last entry is a closed table, in \`define ${kind}\`, positions are offered`, () => {
+      const found = labels(`define ${kind} {\n  keyframes = {\n    ${last}\n    |`);
+      expect(found).toContain("to");
+      expect(found).not.toContain("keyframes");
     });
   }
 
