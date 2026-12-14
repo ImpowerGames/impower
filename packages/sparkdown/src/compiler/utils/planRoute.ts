@@ -1,5 +1,4 @@
 import type { ProgramRoot } from "../../program/ProgramRoot";
-import { SymbolKind } from "../../program/ProgramSymbols";
 import type {
   Beat,
   Diagnostic,
@@ -312,6 +311,8 @@ export interface SearchOptions {
   start?: RouteStart;
 
   levelZeroStore?: LevelZeroStore;
+
+  callDepthLimit?: number;
 }
 
 export interface RouteStart {
@@ -371,6 +372,7 @@ const levelZeroKey = (
     faithfulBudget.total,
     options?.start?.key ?? null,
     options?.pins?.key ?? "",
+    options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
   ]);
 
 const traceStep = (trace: LevelZeroTrace, address: ProgramAddress) => {
@@ -486,13 +488,14 @@ export interface SearchRunOptions {
   readonly target: ProgramAddress | null;
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
+  readonly callDepthLimit: number;
 }
 
 export const runSearch = (vm: Vm, options: SearchRunOptions): VmRunResult =>
   vm.run({
     steps: Math.min(options.steps, RUN_TURN_STEPS + 1),
     callbackSteps: options.limit,
-    callDepth: CALL_DEPTH_LIMIT,
+    callDepth: options.callDepthLimit,
     history: "skip",
     tunnelAtBase: options.tunnelAtBase,
     recordExecuted: true,
@@ -760,7 +763,7 @@ export const followsNaturally = (
   pinned: PinnedOptions,
   site: ProgramAddress,
 ): boolean =>
-  !pinned.sites.has(site) && root.flowAt(site)?.kind === SymbolKind.Function;
+  !pinned.sites.has(site) && root.functionAt(site);
 
 interface FaithfulSearch {
   readonly vm: Vm;
@@ -770,6 +773,7 @@ interface FaithfulSearch {
   readonly target: ProgramAddress | null;
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
+  readonly callDepthLimit: number;
   readonly raisedErrors: Set<string>;
 }
 
@@ -834,6 +838,7 @@ const planRouteFaithful = (
     target: to,
     within: searchWithin(from, options),
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
+    callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     raisedErrors: new Set<string>(
       reuse?.errors.map((e) => `${e.address} ${e.message}`),
     ),
@@ -1326,6 +1331,7 @@ const runUntilDecisionOrBranch = (
       target,
       within: search.within,
       tunnelAtBase: search.tunnelAtBase,
+      callDepthLimit: search.callDepthLimit,
     });
     const overran = overranBy(run, limit);
     for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {

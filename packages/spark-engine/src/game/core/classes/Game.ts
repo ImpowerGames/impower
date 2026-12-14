@@ -1944,6 +1944,7 @@ export class Game<T extends M = {}> {
       | "resumeFrom"
       | "levelZeroStore"
       | "pins"
+      | "callDepthLimit"
     > & RouteStarts,
   ) {
     const { startPlans, ...rest } = budget ?? {};
@@ -1978,7 +1979,10 @@ export class Game<T extends M = {}> {
     to: ProgramAddress,
     budget?: Parameters<typeof Game.planRoute>[4],
   ): RoutePlan | null {
-    return Game.planRoute(this._vm, this.root, from, to, budget);
+    return Game.planRoute(this._vm, this.root, from, to, {
+      callDepthLimit: this._callDepthLimit,
+      ...budget,
+    });
   }
 
   protected countedSince(counted: StoryVm["counts"]): boolean {

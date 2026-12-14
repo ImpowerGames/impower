@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import {
+  extendSeq,
   faithfulBudget,
   lastSearchStats,
+  planRoute,
 } from "@impower/sparkdown/src/compiler/utils/planRoute";
+import { planRouteFallback } from "@impower/sparkdown/src/compiler/utils/planRouteFallback";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
 
@@ -188,5 +191,116 @@ end
     expect(game.simulation).toBe("fail");
     expect(lastSearchStats.endReason).toBe("exhausted");
     expect(lastSearchStats.stepsUsed).toBeLessThan(steps);
+  }, 120_000);
+
+  test("a natural call chain deeper than a lowered limit leaves the line after it unroutable", () => {
+    const program = compileSrc(`scene start
+  Hello.
+  & local n = recurse(100)
+  After {n}.
+end
+
+${RECURSE}`);
+    const game: any = newGame(program);
+    game._callDepthLimit = 50;
+    game.setStartFrom({ file: URI, line: 3 });
+    expect(game.searchRoute("start", game.startAddress) === null).toBe(true);
+    game._callDepthLimit = 500;
+    expect(game.searchRoute("start", game.startAddress) === null).toBe(false);
+  }, 120_000);
+});
+
+describe("a function written as a literal takes its natural value too", () => {
+  test.each([
+    [
+      "a local function in the scene",
+      `scene start
+  Hello.
+  & local function recurse(n)
+    if n == 0 then
+      return 0
+    end
+    return 1 + recurse(n - 1)
+  end
+  & local n = recurse(1)
+  fin
+  Unreachable.
+end
+`,
+      10,
+    ],
+    [
+      "an anonymous function assigned in the scene",
+      `scene start
+  Hello.
+  & local recurse
+  & recurse = function(n)
+    if n == 0 then
+      return 0
+    end
+    return 1 + recurse(n - 1)
+  end
+  & local n = recurse(1)
+  fin
+  Unreachable.
+end
+`,
+      11,
+    ],
+    [
+      "a function literal stored at the top level",
+      `store recurse = function(n)
+  if n == 0 then
+    return 0
+  end
+  return 1 + recurse(n - 1)
+end
+
+scene start
+  Hello.
+  & local n = recurse(1)
+  fin
+  Unreachable.
+end
+`,
+      11,
+    ],
+  ])("%s", (_name, src, line) => {
+    const { route } = routeTo(src, line);
+    expect(route).toBeNull();
+    expect(lastSearchStats.endReason).toBe("exhausted");
+    expect(lastSearchStats.nodesExpanded).toBe(1);
+  }, 120_000);
+});
+
+describe("a route that follows a function condition keeps its step identity", () => {
+  test("both planners give every step the seq of the addresses before it", () => {
+    const program = compileSrc(`scene start
+  First.
+  & local n = pick(1)
+  Second.
+end
+
+function pick(n)
+  if n == 2 then
+    return 20
+  end
+  return 10
+end
+`);
+    const game: any = newGame(program);
+    game.setStartFrom({ file: URI, line: 3 });
+    const to = game.startAddress!;
+    const canonical = (steps: readonly { address: number }[]) => {
+      let seq = "";
+      return steps.map((step) => (seq = extendSeq(seq, step.address)));
+    };
+    for (const route of [
+      planRoute(game.vm, program.chunks!, "start", to),
+      planRouteFallback(game.vm, program.chunks!, "start", to),
+    ]) {
+      expect(route === null).toBe(false);
+      expect(route!.steps.map((step) => step.seq)).toEqual(canonical(route!.steps));
+    }
   }, 120_000);
 });

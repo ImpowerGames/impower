@@ -2,6 +2,7 @@ import type { ProgramRoot } from "../../program/ProgramRoot";
 import type { DecisionCursors, Vm } from "../../vm";
 import type { ProgramAddress } from "../types/ProgramAddress";
 import {
+  CALL_DEPTH_LIMIT,
   DEFAULT_MAX_NODES,
   DEFAULT_MAX_STEPS,
   DEFAULT_SEARCH_TIMEOUT,
@@ -76,6 +77,7 @@ interface FallbackSearch {
   readonly target: ProgramAddress | null;
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
+  readonly callDepthLimit: number;
   readonly pinned: PinnedOptions;
   readonly raisedErrors: Set<string>;
 }
@@ -176,6 +178,7 @@ export const planRouteFallback = (
     target: to,
     within: searchWithin(from, options),
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
+    callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     pinned: options?.pins ?? NO_PINS,
     raisedErrors: new Set<string>(),
   };
@@ -299,6 +302,7 @@ const runUntilDecisionOrBranch = (
       target,
       within: search.within,
       tunnelAtBase: search.tunnelAtBase,
+      callDepthLimit: search.callDepthLimit,
     });
     const overran = overranBy(run, limit);
     for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {
@@ -376,6 +380,7 @@ const runUntilDecisionOrBranch = (
 
     if (stop.kind === "decision") {
       stepsEncountered.pop();
+      seq = stepsEncountered.at(-1)?.seq ?? node.seq;
       const site = stop.site;
       const programVerdict = stop.value;
       if (programVerdict !== null && followsNaturally(search.root, pinned, site)) {
