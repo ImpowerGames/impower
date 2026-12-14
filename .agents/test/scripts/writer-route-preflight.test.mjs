@@ -135,6 +135,53 @@ try {
   assert.equal(emptyObservation.status, 2, "an empty observation is a malformed request, not a blocked route");
   assert.match(emptyObservation.stderr, /Ticket 1479 observed needs a model and an effort/);
   assert.equal(spawnSync(process.execPath, [script, "request.json"], { encoding: "utf8", windowsHide: true }).status, 2, "a relative request path is refused");
+
+  const fakeAgy = path.join(tmp, "fake-agy.mjs"), agyCalls = path.join(tmp, "agy-calls.log");
+  fs.writeFileSync(fakeAgy, [
+    'import fs from "node:fs";',
+    `fs.appendFileSync(${JSON.stringify(agyCalls)}, JSON.stringify(process.argv.slice(2)) + "\\n");`,
+    'const ver = process.env.FAKE_AGY_VERSION || "1.5.29";',
+    'if (process.argv[2] === "--version") { console.log(ver); process.exit(0); }',
+    'if (process.argv[2] === "models") {',
+    '  console.log("Fetching available models...");',
+    '  console.log("gemini-4-neon-low\\tGemini 4 Neon (Low)");',
+    '  console.log("gemini-4-neon-medium\\tGemini 4 Neon (Medium)");',
+    '  console.log("gemini-4-neon-high\\tGemini 4 Neon (High)");',
+    '  console.log("gemini-4-carbon-low\\tGemini 4 Carbon (Low)");',
+    '  process.exit(0);',
+    '}',
+    'const arg = (flag) => process.argv[process.argv.indexOf(flag) + 1];',
+    'const model = arg("--model"), effort = arg("--effort");',
+    'const conv = "5e1d2c3b-4a59-4687-8796-a5b4c3d2e1f0";',
+    'console.log(JSON.stringify({ event: "init", conversation_id: conv, init: { model, permission_mode: "request-review" } }));',
+    'if (effort === "high") {',
+    '  console.log(JSON.stringify({ event: "result", result: { conversation_id: conv, status: "ERROR", error: "model busy" } }));',
+    '  process.exit(0);',
+    '}',
+    'if (model === "gemini-4-carbon") {',
+    '  console.log(JSON.stringify({ event: "step_update", step_update: { state: "DONE" } }));',
+    '  process.exit(0);',
+    '}',
+    'console.log(JSON.stringify({ event: "result", result: { conversation_id: conv, status: "SUCCESS", response: "ready" } }));',
+  ].join("\n"));
+  const agy = [process.execPath, fakeAgy];
+  const agyOk = preflight({ route: "agy-cli", model: "gemini-4-neon", tickets: [{ number: 50, effort: "low" }, { number: 51, effort: "low" }, { number: 52, effort: "xhigh" }, { number: 53, effort: "high" }], evidence: { agy, platform: "win32" } });
+  assert.equal(only(agyOk), "50:available 51:available 52:blocked 53:blocked");
+  assert.match(agyOk.verdicts[2].reason, /catalog supports gemini-4-neon only at low, medium, high, not xhigh/);
+  assert.match(agyOk.verdicts[3].reason, /did not end in SUCCESS: model busy/);
+  const agyArgv = fs.readFileSync(agyCalls, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  assert.deepEqual(agyArgv.map((a) => a[0]), ["--version", "models", "--model", "--model"], "version, models, and one probe per distinct supported effort");
+  assert.match(preflight({ route: "agy-cli", model: "gemini-4-carbon", tickets: [{ number: 54, effort: "low" }], evidence: { agy, platform: "win32" } }).verdicts[0].reason, /did not end in SUCCESS/);
+  assert.match(preflight({ route: "agy-cli", model: "gemini-4-hydrogen", tickets: [{ number: 55, effort: "low" }], evidence: { agy, platform: "win32" } }).verdicts[0].reason, /does not list gemini-4-hydrogen/);
+  assert.match(preflight({ route: "agy-cli", model: "gemini-4-neon", tickets: [{ number: 56, effort: "low" }], evidence: { agy: path.join(tmp, "missing-agy"), platform: "win32" } }).verdicts[0].reason, /version check could not run/);
+  assert.match(preflight({ route: "agy-cli", model: "gemini-4-neon", tickets: [{ number: 57, effort: "low" }], evidence: { agy, platform: "linux" } }).verdicts[0].reason, /verified on Windows only/);
+  process.env.FAKE_AGY_VERSION = "1.5.24";
+  try {
+    assert.match(preflight({ route: "agy-cli", model: "gemini-4-neon", tickets: [{ number: 58, effort: "low" }], evidence: { agy, platform: "win32" } }).verdicts[0].reason, /needs release 1\.5\.25 or later/);
+  } finally { delete process.env.FAKE_AGY_VERSION; }
+  fs.writeFileSync(agyCalls, "");
+  assert.equal(only(preflight({ route: "agy-cli", model: "gemini-4-neon", tickets: [{ number: 59, effort: "medium", observed: { model: "gemini-4-neon", effort: "medium" } }], evidence: { agy, platform: "win32" } })), "59:confirmed");
+  assert.deepEqual(fs.readFileSync(agyCalls, "utf8").trim().split("\n").map((line) => JSON.parse(line)[0]), ["--version", "models"], "confirmation checks version and catalog without launching a probe");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

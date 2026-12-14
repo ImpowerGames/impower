@@ -146,7 +146,7 @@ try {
     for (const [harness, coordinator] of [["claude", COORDINATOR], ["codex", CODEX_THREAD]]) {
       for (const [vendor, routes] of Object.entries(defaults.routes)) {
         for (const route of routes) {
-          const model = vendor === "claude" ? "claude-opus-5-5" : "gpt-6.2-sol";
+          const model = vendor === "claude" ? "claude-opus-5-5" : vendor === "gemini" ? "gemini-4-neon" : "gpt-6.2-sol";
           const f = fresh(`brief-${harness}-${route.route}`, { harness, coordinator });
           const rec = run.readRecord(f.file);
           const planFile = write(`brief-${harness}-${route.route}.json`, { runId: rec.runId, repository: rec.repository, issue: rec.issue, revision: rec.revision, coordinator, concurrency: { limit: rec.concurrency.limit, active: 0, capacityNow: 1 }, tickets: [{ number: 321, title: "ticket 321", action: "dispatch", route: route.route, model, effort: "medium" }] });

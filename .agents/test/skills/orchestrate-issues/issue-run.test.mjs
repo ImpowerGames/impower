@@ -411,7 +411,9 @@ try {
   assert.deepEqual(run.resolveWriterModel("claude", undefined, defaults), { model: "claude-opus-5-5", source: "claude orchestrator default" });
   assert.deepEqual(run.resolveWriterModel("codex", undefined, defaults), { model: "gpt-6.2-sol", source: "codex orchestrator default" });
   assert.deepEqual(run.resolveWriterModel("claude", "gpt-6.2-astra", defaults), { model: "gpt-6.2-astra", source: "invocation" });
-  assert.throws(() => run.resolveWriterModel("claude", "gemini-3", defaults), /no supported writer route/);
+  assert.deepEqual(run.resolveWriterModel("claude", "neon", defaults), { model: "gemini-4-neon", source: "invocation" });
+  assert.throws(() => run.resolveWriterModel("claude", "unknown-3", defaults), /no supported writer route/);
+  assert.throws(() => run.resolveWriterModel("claude", "fable", defaults), /refused/, "a run-wide Fable family writer is refused");
   assert.throws(() => run.resolveWriterModel("claude", "claude-fable-5-2", defaults), /refused/, "a run-wide Fable writer stays refused");
   const fableAsk = "Use orchestrate-issues for #100. Give #3012 and #3015 Fable writers.";
   assert.equal(run.resolveTicketWriters(undefined, fableAsk, defaults), undefined);
@@ -419,7 +421,7 @@ try {
   assert.throws(() => run.resolveTicketWriters(["3024=claude-fable-5-2:xhigh"], fableAsk, defaults), /never names #3024/, "a ticket the request does not name gets no assigned writer");
   assert.throws(() => run.resolveTicketWriters(["301=claude-fable-5-2:xhigh"], fableAsk, defaults), /never names #301/, "a ticket number is matched whole");
   assert.throws(() => run.resolveTicketWriters(["3012=claude-fable-5-2:ultra"], fableAsk, defaults), /not one claude-fable-5-2 runs at/);
-  assert.throws(() => run.resolveTicketWriters(["3012=gemini-3:high"], fableAsk, defaults), /no supported writer route/);
+  assert.throws(() => run.resolveTicketWriters(["3012=unknown-3:high"], fableAsk, defaults), /no supported writer route/);
   assert.throws(() => run.resolveTicketWriters(["3012=claude-fable-5-2"], fableAsk, defaults), /must be <ticket>=<model>:<effort>/);
   assert.throws(() => run.resolveTicketWriters(["3012=claude-fable-5-2:xhigh", "3012=claude-opus-5-5:high"], fableAsk, defaults), /names #3012 twice/);
   assert.deepEqual(run.parseArgs(["init", "--ticket-writer", "1=a:b", "--ticket-writer", "2=c:d"]).options.ticketWriter, ["1=a:b", "2=c:d"]);

@@ -9,7 +9,8 @@ import { spawnDetached as spawnDetachedProcess } from "../../../scripts/detached
 import { writeExclusive, readJson, alive, currentIdentity } from "../../scripts/review-job-store.mjs";
 import { processIdentity, reviewerSlotCount } from "../../../scripts/reviewer-slots.mjs";
 import { admissionSlots, poolSlotLimit } from "../../../scripts/test-suite-process.mjs";
-import { routeVendor, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
+import { modelId, readReviewerDefaults, routeVendor, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
+import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/native-reviewer.mjs";
 import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
@@ -34,12 +35,19 @@ export const BEFORE_RENAME = {
 };
 
 export const readWriterDefaults = (repo = repoRoot) => JSON.parse(fs.readFileSync(path.join(repo, ".claude", "writer-defaults.json"), "utf8"));
+export const DETACHED_ROUTES = new Set(["claude-cli", "agy-cli"]);
+
+function resolveModelId(name) {
+  try { return modelId(name, readReviewerDefaults(repoRoot)); }
+  catch (error) { if (error.code === "ENOENT") return name; throw error; }
+}
 
 export function resolveWriterModel(harness, override, defaults) {
   if (typeof override === "string" && /fable/i.test(override)) throw new Error(`Writer model ${override} is refused: agents launch Opus and below only`);
   if (override !== undefined) {
-    if (typeof override !== "string" || !routeVendor(override) || !defaults.routes[routeVendor(override)]) throw new Error(`Writer model ${override} has no supported writer route`);
-    return { model: override, source: "invocation" };
+    const resolved = resolveModelId(override);
+    if (typeof resolved !== "string" || /fable/i.test(resolved) || !routeVendor(resolved) || !defaults.routes[routeVendor(resolved)]) throw new Error(`Writer model ${override} has no supported writer route`);
+    return { model: resolved, source: "invocation" };
   }
   const entry = defaults.orchestrators[harness];
   if (!entry) throw new Error(`--harness must be one of ${Object.keys(defaults.orchestrators).join(", ")}`);
@@ -52,10 +60,11 @@ export function resolveTicketWriters(specs, invocation, defaults) {
   for (const spec of specs) {
     const match = /^#?(\d+)=([\w.\[\]-]+):([a-z]+)$/.exec(spec ?? "");
     if (!match) throw new Error(`--ticket-writer ${JSON.stringify(spec)} must be <ticket>=<model>:<effort>, such as 3012=claude-fable-5-2:xhigh`);
-    const [, ticket, model, effort] = match;
+    const [, ticket, rawModel, effort] = match;
     if (Object.hasOwn(writers, ticket)) throw new Error(`--ticket-writer names #${ticket} twice`);
     if (!new RegExp(`#${ticket}(?!\\d)`).test(invocation ?? "")) throw new Error(`--ticket-writer for #${ticket} is refused: the invocation never names #${ticket}, and only the maintainer's own request assigns a ticket its writer`);
-    if (!routeVendor(model) || !defaults.routes[routeVendor(model)]) throw new Error(`Writer model ${model} for #${ticket} has no supported writer route`);
+    const model = resolveModelId(rawModel);
+    if (!routeVendor(model) || !defaults.routes[routeVendor(model)]) throw new Error(`Writer model ${rawModel} for #${ticket} has no supported writer route`);
     if (!writerEfforts(model).includes(effort)) throw new Error(`Effort ${effort} for #${ticket} is not one ${model} runs at: ${writerEfforts(model).join(", ")}`);
     writers[ticket] = { model, effort, source: "invocation" };
   }
@@ -1386,7 +1395,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   const pendingNext = (p) => {
     if (p.host && p.host !== host) return `${p.operation} ${p.launchId} on ${p.route} was claimed on ${p.host} and has no recorded outcome; settle it on that host (reconcile there, or withdraw --observed-on ${p.host} with what was observed there) before any retry`;
     const retired = retiredReason(p.route, defaults);
-    return `launch ${p.launchId} on ${p.route} has no confirmed outcome; ${p.route === "claude-cli" ? "run reconcile" : `find the started writer and record it with launched, or withdraw with evidence that none started${retired ? `, and never retry it there, since ${retired}` : ""}`} before any retry`;
+    return `launch ${p.launchId} on ${p.route} has no confirmed outcome; ${DETACHED_ROUTES.has(p.route) ? "run reconcile" : `find the started writer and record it with launched, or withdraw with evidence that none started${retired ? `, and never retry it there, since ${retired}` : ""}`} before any retry`;
   };
   const historic = new Set(snapshot.tickets.filter((t) => closedBeforeRun(record, t)).map((t) => t.number));
   const containers = finishedContainers(record, snapshot);
@@ -1516,7 +1525,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       const opening = openPending(own.owner) ?? (own.owner.resuming && `resume ${own.owner.resuming.id} of session ${own.owner.sessionId} has no recorded outcome (${own.owner.resuming.reason ?? "it may have started"}); run reconcile, which looks for a process naming ${own.owner.resuming.launchDir}, and never resume again before it`);
       if (opening) { holdPlace(t.number, own); add(t, "reconcile-pending", opening, extra); continue; }
       const asked = openRequests(own);
-      const resumable = s.status === "exited" && own.owner.route === "claude-cli" && own.owner.handle.kind === "process";
+      const resumable = s.status === "exited" && DETACHED_ROUTES.has(own.owner.route) && own.owner.handle.kind === "process";
       if (asked.length && (s.status !== "exited" || resumable)) { holdPlace(t.number, own); add(t, "answer-request", `${asked.map((r) => requestNext(r, ["waiting", "exited"].includes(s.status))).join("; ")}${resumable ? `; its turn has ended, so deliver the answer by resuming its session: record answer, write the message it prints to a file, run resume with that file as the prompt, then record answered` : ""}`, { ...extra, requests: asked }); continue; }
       if (own.owner.coordinator && own.owner.coordinator !== record.coordinator.session && s.status !== "exited") {
         holdPlace(t.number, own);
@@ -1736,7 +1745,7 @@ export function checkExternalStart(record, ticket, { assignment, ownerHandle, ob
   if (assignment !== undefined && ownerHandle !== undefined) throw new Error("Use either --assignment or --owner-handle");
   if (assignment === undefined && ownerHandle === undefined) {
     const pending = own.pending;
-    if (!pending || pending.operation !== "dispatch" || pending.route === "claude-cli") throw new Error(`#${ticket} has no pending external dispatch`);
+    if (!pending || pending.operation !== "dispatch" || DETACHED_ROUTES.has(pending.route)) throw new Error(`#${ticket} has no pending external dispatch`);
     assertStartable(record, pending, host);
     return { launchId: pending.launchId, machine: checkMachineStart(record, observe(record), { starting: ticket, observations, host, freeBytes }) };
   }
@@ -1776,7 +1785,7 @@ export function launched(record, { ticket: number, handleKind, handle, observedO
   const ticket = ticketOf(record, number);
   if (!ticket.pending) throw new Error(`#${number} has no pending start to confirm`);
   assertObservedOn(ticket.pending, number, host, observedOn, "confirm");
-  if (ticket.pending.route === "claude-cli") throw new Error("A detached CLI writer is started with launch and confirmed with reconcile");
+  if (DETACHED_ROUTES.has(ticket.pending.route)) throw new Error("A detached CLI writer is started with launch and confirmed with reconcile");
   if (!["session", "task"].includes(handleKind) || !handle) throw new Error("--handle-kind must be session or task, with --handle naming it");
   ticket.owner = ownerFrom(ticket.pending, { kind: handleKind, id: handle, host: ticket.pending.host ?? host }, sentBrief("start"), toldCoordinator(ticket.pending, undefined, record));
   log(record, "launched", { ticket: number, launchId: ticket.pending.launchId, handle: ticket.owner.handle });
@@ -1860,7 +1869,10 @@ export function release(record, { ticket: number, observations, evidence, host =
 
 function noteSession(owner) {
   const session = owner && sessionOf(owner);
-  if (session) owner.sessionId = session;
+  if (session) {
+    owner.sessionId = session;
+    if (owner.route === "agy-cli") owner.conversationId = session;
+  }
 }
 
 export function sessionOf(owner) {
@@ -2184,8 +2196,23 @@ export function checkLaunchArgs(args, pending) {
   const only = (flag) => { const at = args.flatMap((a, i) => (a === flag ? [i] : [])); if (at.length !== 1) throw new Error(`The launch needs exactly one ${flag}`); return args[at[0] + 1]; };
   if (only("--model") !== pending.model) throw new Error(`The launch's --model must be ${pending.model}`);
   if (only("--effort") !== pending.effort) throw new Error(`The launch's --effort must be ${pending.effort}`);
+  if (pending.route === "agy-cli") {
+    if (only("--output-format") !== "stream-json") throw new Error("The launch's --output-format must be stream-json");
+    if (!args.includes("--dangerously-skip-permissions")) throw new Error("The launch needs --dangerously-skip-permissions");
+    return;
+  }
   if (!pending.permissionMode) throw new Error("The claim recorded no permission mode; withdraw it and claim again");
   if (only("--permission-mode") !== pending.permissionMode) throw new Error(`The launch's --permission-mode must be ${pending.permissionMode}, the mode the claim requested`);
+}
+
+function agyLaunchCwd(record, worktree) {
+  return worktree && fs.existsSync(worktree) ? worktree : record.checkout;
+}
+
+function assertAgyWorktreeHooks(cwd) {
+  if (!fs.existsSync(path.join(cwd, ".agents", "hooks.json"))) {
+    throw new Error(`Worktree ${cwd} lacks .agents/hooks.json; agy-cli refuses to launch without the repository hook policy`);
+  }
 }
 
 function createThroughWmi(commandLine, cwd, exec) {
@@ -2214,18 +2241,24 @@ export const launchDirOf = (pending, number) => path.join(pending.artifactParent
 
 export function launch(record, { ticket: number, executable, args = [], prompt, host = os.hostname(), identify = processIdentity, spawner = startDetachedWriter, observe, observations }) {
   const ticket = ticketOf(record, number), pending = ticket.pending;
-  if (!pending || pending.operation !== "dispatch" || pending.route !== "claude-cli") throw new Error(`#${number} has no pending claude-cli dispatch to launch`);
+  if (!pending || pending.operation !== "dispatch" || !DETACHED_ROUTES.has(pending.route)) throw new Error(`#${number} has no pending detached CLI dispatch to launch`);
   assertStartable(record, pending, host);
+  if (pending.route === "agy-cli") {
+    const blocked = modeBlock(record);
+    if (blocked) throw new Error(blocked);
+  }
   if (!path.isAbsolute(executable ?? "") || UNSAFE.test(executable) || !path.isAbsolute(prompt ?? "")) throw new Error("--executable and --prompt must be absolute paths");
   checkLaunchArgs(args, pending);
+  const cwd = pending.route === "agy-cli" ? agyLaunchCwd(record, pending.worktree) : record.checkout;
+  if (pending.route === "agy-cli") assertAgyWorktreeHooks(cwd);
   const launchDir = launchDirOf(pending, number);
-  if (UNSAFE.test(launchDir) || UNSAFE.test(record.checkout)) throw new Error(`${launchDir} holds a character the command line would interpret`);
+  if (UNSAFE.test(launchDir) || UNSAFE.test(cwd)) throw new Error(`${launchDir} holds a character the command line would interpret`);
   if (fs.existsSync(launchDir)) throw new Error(`Launch ${pending.launchId} was already attempted; reconcile it`);
   if (observe) checkMachineStart(record, observe(record), { starting: number, observations, host, identify, freeBytes: freeBytesAt(record.checkout) });
   fs.mkdirSync(launchDir, { recursive: true });
   fs.copyFileSync(prompt, path.join(launchDir, "prompt.txt"));
   let outcome;
-  try { outcome = spawner({ executable, args: [...args, "--add-dir", launchDir], cwd: record.checkout, launchDir }); }
+  try { outcome = spawner({ executable, args: [...args, "--add-dir", launchDir], cwd, launchDir }); }
   catch (error) { throw new Error(`The outcome of launch ${pending.launchId} is uncertain (${error.message}); it stays pending, and reconcile settles it before any retry`); }
   if (!outcome.started) {
     log(record, "launch-failed", { ticket: number, launchId: pending.launchId, reason: outcome.reason });
@@ -2245,18 +2278,48 @@ export function launch(record, { ticket: number, executable, args = [], prompt, 
 const step = (holder, name, state, detail = {}) => { (holder.steps ??= []).push({ step: name, state, time: new Date().toISOString(), ...detail }); };
 const lastOpenStep = (owner) => owner?.opened?.steps?.at(-1) ?? null;
 
-export function streamSession(launchDir, use = "open") {
-  const out = path.join(launchDir ?? "", "out.jsonl");
-  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; the ${use} reads the writer's session from it, and only a detached CLI writer has one`);
-  for (const line of fs.readFileSync(out, "utf8").split(/\r?\n/)) {
+export function streamInitSession(text, label = "stream") {
+  for (const line of String(text ?? "").replace(byteOrderMark, "").split(/\r?\n/)) {
     let row;
     try { row = JSON.parse(line); } catch { continue; }
     if (row?.type === "system" && row.subtype === "init") {
-      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${out} names no session id`);
+      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${label} names no session id`);
       return row.session_id;
     }
+    if (row?.event === "init") {
+      if (!new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) throw new Error(`The init line of ${label} names no conversation id`);
+      return row.conversation_id;
+    }
   }
+  return null;
+}
+
+export function streamSession(launchDir, use = "open") {
+  const out = path.join(launchDir ?? "", "out.jsonl");
+  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; the ${use} reads the writer's session from it, and only a detached CLI writer has one`);
+  const session = streamInitSession(fs.readFileSync(out, "utf8"), out);
+  if (session) return session;
   throw new Error(`${out} has no init line naming the writer's session`);
+}
+
+export function agyStreamOutcome(launchDir) {
+  const out = path.join(launchDir ?? "", "out.jsonl");
+  if (!launchDir || !fs.existsSync(out)) return { outcome: "not running", conversationId: null };
+  const text = fs.readFileSync(out, "utf8").replace(byteOrderMark, "");
+  if (!text.trim()) return { outcome: "not running", conversationId: null };
+  let conversationId = null;
+  let resultRow = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch { continue; }
+    if (row?.event === "init" && new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) conversationId = row.conversation_id;
+    if (row?.event === "result") resultRow = row;
+  }
+  if (!resultRow) return { outcome: "unconfirmed", conversationId };
+  const status = resultRow.result?.status ?? "ERROR";
+  if (status === "SUCCESS") return { outcome: "started and ended", status, conversationId };
+  return { outcome: "failed", status, ...(resultRow.result?.error && { error: String(resultRow.result.error).slice(0, 300) }), conversationId };
 }
 
 function savedIntent(file, coordinator, intent, number, afterIntent) {
@@ -2276,10 +2339,19 @@ export function runHandoff({ executable, sessionId, cwd }, { exec = execFileSync
 }
 
 export function openWriter(file, { coordinator, expectRevision, ticket: number, executable, runner = runHandoff, host = os.hostname(), identify = processIdentity, census = processCensus, afterIntent }) {
-  if (!path.isAbsolute(executable ?? "") || UNSAFE.test(executable)) throw new Error("--executable must be the absolute Claude CLI path");
+  const preview = readRecord(file);
+  if (preview.tickets?.[number]?.owner?.route !== "agy-cli") {
+    if (!path.isAbsolute(executable ?? "") || UNSAFE.test(executable)) throw new Error("--executable must be the absolute Claude CLI path");
+  }
   const intent = updateRecord(file, { expectRevision, coordinator }, (r) => {
     if (r.handoff) throw new Error(`A planned handoff stopped new work at ${r.handoff.since}; nothing was opened`);
     const owner = ticketOf(r, number).owner;
+    if (owner?.route === "agy-cli") {
+      const session = owner.sessionId ?? sessionOf(owner);
+      const transcript = session ? agyTranscript(agyAppDataDir(), session) : "<ANTIGRAVITY_APP_DATA_DIR>/brain/<conversationId>/.system_generated/logs/transcript.jsonl";
+      const out = owner.handle?.launchDir ? path.join(owner.handle.launchDir, "out.jsonl") : null;
+      throw new Error(`#${number}'s agy-cli Gemini writer has no desktop session; read its transcript at ${transcript}${out ? ` or stream at ${out}` : ""}`);
+    }
     if (owner?.route !== "claude-cli" || owner.handle.kind !== "process") throw new Error(`#${number} has no detached claude-cli writer to open`);
     if (owner.handle.host && owner.handle.host !== host) throw new Error(`#${number}'s writer runs on ${owner.handle.host}; open it there`);
     const s = ownerStatus(owner, {}, { host, identify, census });
@@ -2345,25 +2417,36 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
   const intent = updateRecord(file, { expectRevision, coordinator }, (r) => {
     if (r.handoff) throw new Error(`A planned handoff stopped new work at ${r.handoff.since}; nothing was resumed`);
     const owner = ticketOf(r, number).owner;
-    if (owner?.route !== "claude-cli" || owner.handle.kind !== "process" || !owner.artifactParent) throw new Error(`#${number} has no detached claude-cli writer to resume`);
+    if (!owner || !DETACHED_ROUTES.has(owner.route) || owner.handle.kind !== "process" || !owner.artifactParent) throw new Error(`#${number} has no detached CLI writer to resume`);
     if (owner.handle.host && owner.handle.host !== host) throw new Error(`#${number}'s writer runs on ${owner.handle.host}; resume it there`);
     if (owner.resuming) throw new Error(`Resume ${owner.resuming.id} has no recorded outcome; settle it with reconcile, and never resume again before it`);
     const s = ownerStatus(owner, {}, { host, identify, census });
     if (s.status !== "exited") throw new Error(`#${number}'s writer is ${s.status} (${s.reason}); only a writer whose turn has ended is resumed`);
-    const chosen = args.find((a) => /^(-r|--resume|-c|--continue|--session-id|--fork-session|--from-pr|--teleport|--cloud|--environment|--bg|--background|--remote-control|--no-session-persistence|--desktop)(=.*)?$/.test(a));
-    if (chosen) throw new Error(`The resume supplies --resume with the session the writer's stream names; drop ${chosen} from --arg`);
+    const isAgy = owner.route === "agy-cli";
+    if (isAgy) {
+      const blocked = modeBlock(r);
+      if (blocked) throw new Error(blocked);
+    }
+    const chosen = args.find((a) => (isAgy
+      ? /^(-r|--resume|-c|--continue|--conversation)(=.*)?$/
+      : /^(-r|--resume|-c|--continue|--session-id|--fork-session|--from-pr|--teleport|--cloud|--environment|--bg|--background|--remote-control|--no-session-persistence|--desktop)(=.*)?$/
+    ).test(a));
+    if (chosen) throw new Error(isAgy ? `The resume supplies --conversation with the conversation id the writer's stream names; drop ${chosen} from --arg` : `The resume supplies --resume with the session the writer's stream names; drop ${chosen} from --arg`);
     checkLaunchArgs(args, owner);
+    const cwd = isAgy ? agyLaunchCwd(r, owner.worktree) : r.checkout;
+    if (isAgy) assertAgyWorktreeHooks(cwd);
     const sessionId = owner.sessionId ?? streamSession(owner.handle.launchDir, "resume");
     const id = randomUUID();
     const launchDir = resumeDirOf(owner, number, id);
-    if (UNSAFE.test(launchDir) || UNSAFE.test(r.checkout)) throw new Error(`${launchDir} holds a character the command line would interpret`);
+    if (UNSAFE.test(launchDir) || UNSAFE.test(cwd)) throw new Error(`${launchDir} holds a character the command line would interpret`);
     admit(r);
     owner.sessionId = sessionId;
+    if (isAgy) owner.conversationId = sessionId;
     const moved = owner.coordinator && owner.coordinator !== r.coordinator.session ? r.coordinator.session : null;
-    owner.resuming = { id, launchDir, time: new Date().toISOString(), contactNote: contactLine(r, owner), ...(moved && { contactTo: moved }) };
+    owner.resuming = { id, launchDir, cwd, route: owner.route, time: new Date().toISOString(), contactNote: contactLine(r, owner), ...(moved && { contactTo: moved }) };
     log(r, "resume-intent", { ticket: number, id, sessionId });
   });
-  const { id, launchDir, contactNote } = intent.record.tickets[number].owner.resuming;
+  const { id, launchDir, cwd, route, contactNote } = intent.record.tickets[number].owner.resuming;
   if (afterIntent) {
     try { afterIntent(); }
     catch (error) {
@@ -2384,7 +2467,8 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
   const text = fs.readFileSync(prompt, "utf8");
   fs.writeFileSync(path.join(launchDir, "prompt.txt"), contactNote && !text.includes(contactNote) ? `${text.replace(/\s*$/, "")}\n${contactNote}\n` : text);
   let outcome;
-  try { outcome = spawner({ executable, args: [...args, "--resume", intent.record.tickets[number].owner.sessionId, "--add-dir", launchDir], cwd: intent.record.checkout, launchDir }); }
+  const sessionFlag = route === "agy-cli" ? "--conversation" : "--resume";
+  try { outcome = spawner({ executable, args: [...args, sessionFlag, intent.record.tickets[number].owner.sessionId, "--add-dir", launchDir], cwd: cwd ?? intent.record.checkout, launchDir }); }
   catch (error) { outcome = { started: false, uncertain: true, reason: error.message }; }
   const done = updateRecord(file, { expectRevision: intent.record.revision, coordinator }, (r) => {
     const o = ticketOf(r, number).owner;
@@ -2401,12 +2485,32 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
   return { revision: done.record.revision, id, ...outcome };
 }
 
+function reconcileActiveAgy(record, owner, number, { host, census, identify }) {
+  if (owner.handle.host && owner.handle.host !== host) throw new Error(`Writer on ${owner.handle.host}; reconcile it on that host`);
+  const s = ownerStatus(owner, {}, { host, identify, census });
+  if (s.status === "live") return { outcome: "running", owner };
+  if (s.status !== "exited") throw new Error(`#${number}'s writer state is ${s.status} (${s.reason}); reconcile again`);
+  const stream = agyStreamOutcome(owner.handle.launchDir);
+  noteSession(owner);
+  if (stream.outcome === "started and ended") {
+    log(record, "reconciled", { ticket: number, outcome: stream.outcome, status: stream.status, conversationId: stream.conversationId });
+    return { outcome: stream.outcome, status: stream.status, conversationId: stream.conversationId, owner };
+  }
+  if (stream.outcome === "failed") {
+    log(record, "reconciled", { ticket: number, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId });
+    return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner };
+  }
+  log(record, "reconciled", { ticket: number, outcome: "unconfirmed", conversationId: stream.conversationId });
+  return { outcome: "unconfirmed", conversationId: stream.conversationId, owner };
+}
+
 export function reconcile(record, { ticket: number, host = os.hostname(), census = processCensus, identify = processIdentity }) {
   const ticket = ticketOf(record, number), pending = ticket.pending;
   noteSession(ticket.owner);
   if (!pending && ticket.owner?.resuming) return reconcileResume(record, ticket.owner, number, { host, census, identify });
+  if (!pending && ticket.owner?.route === "agy-cli") return reconcileActiveAgy(record, ticket.owner, number, { host, census, identify });
   if (!pending) throw new Error(`#${number} has nothing pending`);
-  if (pending.route !== "claude-cli") throw new Error(`A ${pending.route} start is confirmed with launched or withdrawn with evidence`);
+  if (!DETACHED_ROUTES.has(pending.route)) throw new Error(`A ${pending.route} start is confirmed with launched or withdrawn with evidence`);
   if (pending.host && pending.host !== host) throw new Error(`Launch ${pending.launchId} was claimed on ${pending.host}; reconcile it on that host`);
   const launchDir = launchDirOf(pending, number);
   if (!fs.existsSync(launchDir)) {
@@ -2425,11 +2529,29 @@ export function reconcile(record, { ticket: number, host = os.hostname(), census
     const prompt = path.join(launchDir, "prompt.txt");
     const sent = fs.existsSync(prompt) ? fs.readFileSync(prompt, "utf8") : undefined;
     ticket.owner = ownerFrom(pending, { kind: "process", ...identity, host, launchDir }, sentBrief("prompt", sent), toldCoordinator(pending, sent, record));
+    noteSession(ticket.owner);
     log(record, "reconciled", { ticket: number, launchId: pending.launchId, outcome: "running", handle: ticket.owner.handle });
     ticket.pending = null;
     return { outcome: "running", owner: ticket.owner };
   }
   const output = path.join(launchDir, "out.jsonl");
+  if (pending.route === "agy-cli") {
+    const stream = agyStreamOutcome(launchDir);
+    if (stream.outcome === "started and ended" || stream.outcome === "failed") {
+      const prompt = path.join(launchDir, "prompt.txt");
+      const sent = fs.existsSync(prompt) ? fs.readFileSync(prompt, "utf8") : undefined;
+      ticket.owner = ownerFrom(pending, { kind: "process", pid: null, start: null, host, launchDir }, sentBrief("prompt", sent), toldCoordinator(pending, sent, record));
+      noteSession(ticket.owner);
+      log(record, "reconciled", { ticket: number, launchId: pending.launchId, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, handle: ticket.owner.handle });
+      ticket.pending = null;
+      return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner: ticket.owner };
+    }
+    const reason = stream.outcome === "unconfirmed" ? `stream ${output} ended without a result row (unconfirmed)` : "not running";
+    ticket.history.push(settledStart(pending, { withdrawn: `no process names ${launchDir} (${reason}); read its output before dispatching again`, ended: `the process census found no process naming ${launchDir}` }));
+    log(record, "reconciled", { ticket: number, launchId: pending.launchId, outcome: stream.outcome, ...(stream.conversationId && { conversationId: stream.conversationId }) });
+    ticket.pending = null;
+    return stream.outcome === "unconfirmed" ? { outcome: "unconfirmed", conversationId: stream.conversationId } : { outcome: "not running" };
+  }
   const outcome = fs.existsSync(output) && fs.statSync(output).size > 0 ? "started and ended" : "not running";
   if (outcome === "started and ended") {
     const prompt = path.join(launchDir, "prompt.txt");
@@ -2457,10 +2579,24 @@ function reconcileResume(record, owner, number, { host, census, identify }) {
     const identity = identify(writer.pid);
     if (!identity) throw new Error(`Process ${writer.pid} names the resume but exited during the census; reconcile again`);
     owner.handle = { kind: "process", ...identity, host, launchDir };
+    noteSession(owner);
     (owner.resumes ??= []).push({ id, time: new Date().toISOString(), launchDir });
     if (contactTo) moveContact(owner, contactTo);
     log(record, "reconciled", { ticket: number, resume: id, outcome: "running", handle: owner.handle });
     return { outcome: "running", owner };
+  }
+  if (owner.route === "agy-cli") {
+    const stream = agyStreamOutcome(launchDir);
+    if (stream.outcome === "started and ended" || stream.outcome === "failed") {
+      owner.handle = { ...owner.handle, launchDir };
+      noteSession(owner);
+      (owner.resumes ??= []).push({ id, time: new Date().toISOString(), launchDir });
+      if (contactTo) moveContact(owner, contactTo);
+      log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId });
+      return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner };
+    }
+    log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, ...(stream.conversationId && { conversationId: stream.conversationId }) });
+    return stream.outcome === "unconfirmed" ? { outcome: "unconfirmed", conversationId: stream.conversationId } : { outcome: "not running" };
   }
   const output = path.join(launchDir, "out.jsonl");
   const outcome = fs.existsSync(output) && fs.statSync(output).size > 0 ? "started and ended" : "not running";

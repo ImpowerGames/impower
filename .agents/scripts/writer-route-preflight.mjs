@@ -3,10 +3,12 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { routeVendor, writerEfforts } from "./reviewer-defaults.mjs";
+import { isSupportedCodexVersion } from "./reviewer-security.mjs";
+import { byteOrderMark, minimumAgyVersion } from "./native-reviewer.mjs";
 import { systemTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-export const writerRoutes = { "claude-agent": "claude", "claude-desktop": "claude", "claude-adopted": "claude", "claude-cli": "claude", "codex-cli": "codex", "codex-app": "codex" };
+export const writerRoutes = { "claude-agent": "claude", "claude-desktop": "claude", "claude-adopted": "claude", "claude-cli": "claude", "codex-cli": "codex", "codex-app": "codex", "agy-cli": "gemini" };
 const retiredRoutes = (repo) => JSON.parse(fs.readFileSync(path.join(repo, ".claude", "writer-defaults.json"), "utf8")).retiredRoutes ?? {};
 
 function claudeCliCheck(model, request) {
@@ -84,8 +86,80 @@ function codexAppCheck(model, request) {
   };
 }
 
-const checks = { "claude-cli": claudeCliCheck, "codex-cli": codexCliCheck, "codex-app": codexAppCheck };
-const confirmChecks = { "codex-cli": (model, request, repo) => codexCliCheck(model, request, repo, { probe: false }), "codex-app": codexAppCheck };
+function agyCliCheck(model, request, repo, { probe = true, platform = request.evidence?.platform ?? process.platform } = {}) {
+  const command = request.evidence?.agy ?? "agy";
+  const [program, ...prefix] = Array.isArray(command) ? command : [command];
+  const run = (args, input) => spawnSync(program, [...prefix, ...args], {
+    cwd: systemTemp(),
+    encoding: "utf8",
+    timeout: 180000,
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: input === undefined ? ["ignore", "pipe", "pipe"] : ["pipe", "pipe", "pipe"],
+    ...(input !== undefined && { input }),
+    windowsHide: true,
+  });
+  const failure = (what, result) => {
+    if (result.error) return `${what} could not run: ${result.error.message}`;
+    const detail = (result.stderr || result.stdout || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] ?? "";
+    return `${what} exited ${result.status}${detail ? `: ${detail}` : ""}`;
+  };
+  let catalog;
+  const probes = new Map();
+  return (effort) => {
+    if (platform !== "win32") return { reason: `agy-cli is verified on Windows only, not ${platform}` };
+    if (catalog === undefined) {
+      const ver = run(["--version"]);
+      if (ver.error || ver.status !== 0) {
+        catalog = { reason: failure("the Antigravity CLI version check", ver) };
+      } else if (!isSupportedCodexVersion(ver.stdout.replace(byteOrderMark, "").trim(), minimumAgyVersion)) {
+        catalog = { reason: `the Antigravity CLI reports version ${JSON.stringify(ver.stdout.trim().slice(0, 80))}; agy-cli needs release ${minimumAgyVersion} or later` };
+      } else {
+        const result = run(["models"]);
+        if (result.error || result.status !== 0) {
+          catalog = { reason: failure("the Antigravity CLI model catalog", result) };
+        } else {
+          const supported = [];
+          const modelPrefix = `${model}-`;
+          for (const line of result.stdout.replace(byteOrderMark, "").split(/\r?\n/)) {
+            const slug = line.trim().split(/\s+/)[0] ?? "";
+            if (!slug.startsWith(modelPrefix)) continue;
+            const level = slug.slice(modelPrefix.length);
+            if (/^[a-z]+$/.test(level) && !supported.includes(level)) supported.push(level);
+          }
+          catalog = supported.length ? { supported } : { reason: `the Antigravity CLI model catalog does not list ${model}` };
+        }
+      }
+    }
+    if (catalog.reason) return { reason: catalog.reason };
+    if (!catalog.supported.includes(effort)) return { reason: `the Antigravity CLI model catalog supports ${model} only at ${catalog.supported.join(", ")}, not ${effort}` };
+    if (!probe) return {};
+    if (!probes.has(effort)) {
+      const result = run(["--model", model, "--effort", effort, "--output-format", "stream-json"], "Reply with the single word ready.");
+      let reason = null;
+      if (result.error || result.status !== 0) {
+        reason = failure("the Antigravity CLI probe", result);
+      } else {
+        const lines = result.stdout.replace(byteOrderMark, "").split(/\r?\n/).filter((line) => line.trim());
+        let rows;
+        try { rows = lines.map((line) => JSON.parse(line)); } catch { rows = null; }
+        const init = rows?.find((row) => row?.event === "init");
+        const end = rows?.at(-1);
+        if (!rows || end?.event !== "result" || end?.result?.status !== "SUCCESS") {
+          const detail = end?.result?.error ? `: ${String(end.result.error).slice(0, 200)}` : end?.result?.status ? `: status ${end.result.status}` : "";
+          reason = `the Antigravity CLI probe did not end in SUCCESS${detail}`;
+        } else if (init?.init?.model && init.init.model !== model) {
+          reason = `the Antigravity CLI probe answered with ${init.init.model}, not ${model}`;
+        }
+      }
+      probes.set(effort, reason);
+    }
+    const reason = probes.get(effort);
+    return reason ? { reason } : {};
+  };
+}
+
+const checks = { "claude-cli": claudeCliCheck, "codex-cli": codexCliCheck, "codex-app": codexAppCheck, "agy-cli": agyCliCheck };
+const confirmChecks = { "codex-cli": (model, request, repo) => codexCliCheck(model, request, repo, { probe: false }), "codex-app": codexAppCheck, "agy-cli": (model, request, repo) => agyCliCheck(model, request, repo, { probe: false }) };
 
 function observedRoute(observed, number) {
   const pair = (value, source) => {
