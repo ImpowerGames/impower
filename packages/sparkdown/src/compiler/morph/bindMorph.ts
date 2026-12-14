@@ -300,16 +300,121 @@ export function morphLooks(context: ImageContext): () => MorphLook[] {
   };
 }
 
+interface KeyedLook {
+  name: string;
+  selection: AttributeSelection;
+  key: string;
+}
+
+const selectionKey = (selection: AttributeSelection): string =>
+  JSON.stringify(Object.entries(selection).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+const looksByImage = new WeakMap<readonly MorphLook[], Map<unknown, KeyedLook[]>>();
+
+function keyedLooksOf(looks: readonly MorphLook[], image: unknown): readonly KeyedLook[] {
+  let byImage = looksByImage.get(looks);
+  if (!byImage) {
+    byImage = new Map();
+    for (const look of looks) {
+      const list = byImage.get(look.image) ?? [];
+      list.push({ name: look.name, selection: look.selection, key: selectionKey(look.selection) });
+      byImage.set(look.image, list);
+    }
+    looksByImage.set(looks, byImage);
+  }
+  return byImage.get(image) ?? [];
+}
+
+type VariantOutcome = Pick<MorphVariantBinding, "status" | "rest" | "problems">;
+
+const BINDING_MEMO_LIMIT = 4096;
+const bindingMemo = new WeakMap<AttributeVocabulary, Map<string, VariantOutcome | boolean>>();
+
+const requirementsKey = (requirements: Pick<MorphRequirements, "groups" | "rest" | "when" | "unless">): string =>
+  JSON.stringify([
+    [...requirements.groups].map(([group, states]) => [group, [...states]]),
+    [...requirements.rest],
+    requirements.when,
+    requirements.unless,
+  ]);
+
+const conditionsKey = (requirements: Pick<MorphRequirements, "when" | "unless">): string =>
+  JSON.stringify([requirements.when, requirements.unless]);
+
+function memoOf(vocabulary: AttributeVocabulary): Map<string, VariantOutcome | boolean> {
+  let memo = bindingMemo.get(vocabulary);
+  if (!memo) bindingMemo.set(vocabulary, (memo = new Map()));
+  if (memo.size >= BINDING_MEMO_LIMIT) memo.clear();
+  return memo;
+}
+
+export interface MorphBindingWork {
+  evaluated: number;
+  reused: number;
+}
+
+function memoBindVariant(
+  vocabulary: AttributeVocabulary,
+  look: KeyedLook,
+  requirements: MorphRequirements,
+  key: string,
+  work: MorphBindingWork | undefined,
+): MorphVariantBinding {
+  const memo = memoOf(vocabulary);
+  const at = `v${look.key}\u0000${key}`;
+  let outcome = memo.get(at) as VariantOutcome | undefined;
+  if (outcome) {
+    if (work) work.reused += 1;
+  } else {
+    const bound = bindVariant(vocabulary, look.name, look.selection, requirements);
+    outcome = { status: bound.status, rest: bound.rest, problems: bound.problems };
+    memo.set(at, outcome);
+    if (work) work.evaluated += 1;
+  }
+  return {
+    name: look.name,
+    selection: look.selection,
+    status: outcome.status,
+    rest: { ...outcome.rest },
+    problems: outcome.problems.map((problem) => ({ ...problem })),
+  };
+}
+
+function memoConditionsExclude(
+  vocabulary: AttributeVocabulary,
+  look: KeyedLook,
+  requirements: Pick<MorphRequirements, "when" | "unless">,
+  key: string,
+  work: MorphBindingWork | undefined,
+): boolean {
+  const memo = memoOf(vocabulary);
+  const at = `x${look.key}\u0000${key}`;
+  let excluded = memo.get(at) as boolean | undefined;
+  if (excluded === undefined) {
+    excluded = conditionsExclude(vocabulary, look.selection, requirements);
+    memo.set(at, excluded);
+    if (work) work.evaluated += 1;
+  } else if (work) {
+    work.reused += 1;
+  }
+  return excluded;
+}
+
+const NO_SELECTION_KEY = selectionKey({});
+
 export function bindMorph(
   context: ImageContext,
   morph: Record<string, unknown>,
   images = morphImages(context),
-  options: { perGroup?: boolean; looks?: () => MorphLook[] } = {},
+  options: { perGroup?: boolean; looks?: () => MorphLook[]; work?: MorphBindingWork } = {},
 ): MorphBinding {
+  const work = options.work;
   const requirements = morphRequirements(morph);
   const driven = [...requirements.groups.keys()];
   const candidates: MorphCandidate[] = [];
   const lookCandidates = options.looks ?? morphLooks(context);
+  const wholeKey = requirementsKey(requirements);
+  const excludeKey = conditionsKey(requirements);
   for (const image of images) {
     const present = driven.filter((group) => image.vocabulary.groups[group]);
     if (driven.length > 0 && present.length === 0) continue;
@@ -324,22 +429,22 @@ export function bindMorph(
     }
     const compatible =
       driven.length > 0 && missingGroups.length === 0 && missingStates.length === 0;
-    const looks: { name: string; selection: AttributeSelection }[] = [{ name: image.name, selection: {} }];
-    for (const look of lookCandidates()) {
-      if (look.name === image.name || look.image !== image.struct) continue;
-      looks.push({ name: look.name, selection: look.selection });
+    const looks: KeyedLook[] = [{ name: image.name, selection: {}, key: NO_SELECTION_KEY }];
+    for (const look of keyedLooksOf(lookCandidates(), image.struct)) {
+      if (look.name !== image.name) looks.push(look);
     }
     const variants: MorphVariantBinding[] = options.perGroup
       ? present
           .filter((group) => !missingStates.some((missing) => missing.group === group))
           .flatMap((group) => {
             const single = { ...requirements, groups: new Map([[group, requirements.groups.get(group)!]]) };
-            return looks.map((look) => bindVariant(image.vocabulary, look.name, look.selection, single));
+            const singleKey = requirementsKey(single);
+            return looks.map((look) => memoBindVariant(image.vocabulary, look, single, singleKey, work));
           })
       : compatible
-        ? looks.map((look) => bindVariant(image.vocabulary, look.name, look.selection, requirements))
+        ? looks.map((look) => memoBindVariant(image.vocabulary, look, requirements, wholeKey, work))
         : [];
-    const excluded = looks.every((look) => conditionsExclude(image.vocabulary, look.selection, requirements));
+    const excluded = looks.every((look) => memoConditionsExclude(image.vocabulary, look, requirements, excludeKey, work));
     candidates.push({
       image: image.name,
       type: image.type,

@@ -415,11 +415,11 @@ async function main() {
       const park = config.from! - 1;
       const game = workerGame!;
       routeGameTo(game, { file: mainUri, line: park }, "last", routeSearches, selectSearch, PROFILER_ID);
-      const offered = workerBeatOnly(standing, { game, fresh: false, speculative: false, checkpoint: searched?.checkpoint });
+      const offered = workerBeatOnly(standing, { game, fresh: false, checkpoint: searched?.checkpoint });
       const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
       prepare(game, searched?.checkpoint);
       await display(game, refused === null, park);
-      standing = { game, speculative: false };
+      standing = { game };
       takeMeasures();
     }
     workerGameMs = 0;
@@ -456,13 +456,12 @@ async function main() {
     const checkpoint = searched?.checkpoint;
     let written: string | undefined;
     lastCheckpoint = () => (written ??= (checkpoint && workerGame?.checkpointJson(checkpoint)) || "");
-    const speculative = config.mode === "preview";
-    const offered = workerBeatOnly(standing, { game, fresh: false, speculative, checkpoint });
+    const offered = workerBeatOnly(standing, { game, fresh: false, checkpoint });
     const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
     standing = undefined;
     const load = prepare(game, searched?.checkpoint);
     const shown = await display(game, refused === null, previewLine);
-    standing = { game, speculative };
+    standing = { game };
     const { sums: phases, intervals } = takeMeasures();
     if (i < config.warmup) continue;
     const gaps = uncovered([t0, t1], [...intervals, ...workerGameIntervals]);

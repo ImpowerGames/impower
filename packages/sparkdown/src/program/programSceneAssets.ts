@@ -128,6 +128,7 @@ class DisplayCallReader {
 
 export const captureProgramAssets = (
   root: ProgramRoot,
+  work?: { evaluated: number; reused: number },
 ): Map<string, SceneAssetCapture> => {
   const captures = new Map<string, SceneAssetCapture>();
   const strings = root.table.strings;
@@ -203,7 +204,7 @@ export const captureProgramAssets = (
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
             const before = capture.beats.at(-1);
-            const scanned = scanAssetDirectives(text, address, capture);
+            const scanned = scanAssetDirectives(text, address, capture, work);
             if (scanned && scopes.length > 0) {
               scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
             }

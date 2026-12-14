@@ -2139,11 +2139,12 @@ export class SparkdownCompiler {
         uri,
         fileResolutionState.runFiles,
       );
+      const assetTexts = this._passWork.pass("sceneAssetTexts", "keys");
       if (chunked) {
         state.produced = true;
         state.structDefinitions =
           program.chunks!.tables?.structDefinitions ?? {};
-        this._flowAssetAccum = captureProgramAssets(program.chunks!);
+        this._flowAssetAccum = captureProgramAssets(program.chunks!, assetTexts);
       }
       this._prevCompilationIds = this._compilationIds;
       this._prevFlowRuns = this._nextFlowRuns;
@@ -4439,13 +4440,23 @@ export class SparkdownCompiler {
     });
   }
 
+  protected _uiSpans = new WeakMap<Tree, [firstLine: number, lastLine: number][]>();
+
   uiSpansOf(uri: string): [firstLine: number, lastLine: number][] {
     const doc = this.documents.get(uri);
     const tree = doc ? this.documents.tree(uri) : undefined;
-    const spans: [number, number][] = [];
     if (!doc || !tree) {
-      return spans;
+      return [];
     }
+    const work = this._passWork.pass("uiSpans", "top-level nodes");
+    const known = this._uiSpans.get(tree);
+    if (known) {
+      work.reused += topLevelNodeCount(tree);
+      return known;
+    }
+    evaluatedIn(work, uri, topLevelNodeCount(tree));
+    const spans: [number, number][] = [];
+    this._uiSpans.set(tree, spans);
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
       const type = headerTypeNode(header);
@@ -5860,6 +5871,7 @@ export class SparkdownCompiler {
     }
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");
+    const bindingWork = this._passWork.pass("morphBindings", "keys");
     if (effective.size === 0) {
       delete program.morphs;
     } else {
@@ -5884,7 +5896,7 @@ export class SparkdownCompiler {
         const channel = buildMorphChannel(context, effective, (picture, { mismatches, unsized }) => {
           warnings.push(...layeredSizeWarnings(picture, getContextEntry(context, "layered_image", picture)?.uri, mismatches));
           for (const uri of unsized) requested.add(uri);
-        });
+        }, bindingWork);
         imageSizeRequests = [...requested];
         this._morphWorkStats.channelBuilds += 1;
         if (channel) program.morphs = channel;
