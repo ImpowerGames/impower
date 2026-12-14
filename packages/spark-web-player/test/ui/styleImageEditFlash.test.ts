@@ -438,15 +438,17 @@ async function previewing(text: string) {
   cascadeStyleImages(h.overlay, (el) => (el.classList.contains("box") ? '"ui_box"' : ""));
   const frames: FrameRequestCallback[] = [];
   h.overlay.ownerDocument.defaultView!.requestAnimationFrame = (f: FrameRequestCallback) => frames.push(f);
+  const tick = async () => {
+    for (const f of frames.splice(0)) f(0);
+    await flushMicrotasks(25);
+  };
   const show = async (source: string, needle: string) => {
     await h.edit(source, source.split("\n").findIndex((l) => l.includes(needle)));
     await flushMicrotasks(40);
-    for (let i = 0; i < 2; i += 1) {
-      for (const f of frames.splice(0)) f(0);
-      await flushMicrotasks(25);
-    }
+    await tick();
+    await tick();
   };
-  return { h, show };
+  return { h, show, tick };
 }
 
 test("a box the script hides stays hidden on a preview of a later line", async () => {
@@ -471,4 +473,95 @@ test("a box the script hides after showing a line picture stays hidden on a prev
   const { h, show } = await previewing(HIDE_AFTER_SHOW);
   await show(HIDE_AFTER_SHOW, "Line four.");
   expect(pictures(h)).toEqual([]);
+});
+
+const STYLED_BOX = `style box {
+  position = absolute
+  top = 0
+  left = 0
+  width = 240px
+  height = 240px
+  image = ui_box
+}
+`;
+
+test("a partially marked #clear box opened after its line picture was cleared shows its style picture", async () => {
+  const text = `define hero as character with
+  name = "HERO"
+end
+
+layout card {
+  box #clear {
+    image
+  }
+  box {
+    image
+  }
+}
+
+${STYLED_BOX}
+scene start
+  [[show box portrait]]
+
+  HERO:
+    Line one.
+
+  HERO:
+    Line two.
+
+  [[open card]]
+
+  HERO:
+    Line three.
+end
+`;
+  const { h, show } = await previewing(text);
+  await show(text, "Line three.");
+  const [cleared, kept] = [...h.overlay.querySelectorAll(".box")] as HTMLElement[];
+  expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["portrait"] });
+});
+
+test("the line after a previewed extended beat still empties a #clear box's line picture", async () => {
+  const text = `define hero as character with
+  name = "HERO"
+end
+
+layout main {
+  box #clear {
+    image
+  }
+  dialogue #clear {
+    text
+  }
+}
+
+${STYLED_BOX}
+scene start
+  HERO:
+    Line one.
+
+  [[show box portrait]]
+
+  HERO: Hold .. >
+  .. on tight.
+
+  HERO:
+    Line after.
+end
+`;
+  const { h, show, tick } = await previewing(text);
+  await show(text, "Line one.");
+  expect(pictures(h)).toEqual(["ui_box"]);
+  await show(text, ".. on tight.");
+  expect(pictures(h)).toEqual(["portrait"]);
+  const beat = h.nextBeat();
+  expect(beat).toBeDefined();
+  const coordinator = new Coordinator(h.game, beat!);
+  for (let i = 0; i < 10; i += 1) {
+    coordinator.onUpdate({ deltaMS: 0 } as Clock);
+    await flushMicrotasks(40);
+  }
+  await tick();
+  await tick();
+  expect(pictures(h)).toEqual(["ui_box"]);
 });

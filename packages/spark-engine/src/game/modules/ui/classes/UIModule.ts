@@ -1463,11 +1463,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!carried) {
       return [];
     }
+    const parked = new Set(Object.values(this._clearedStyleShows ?? {}).flatMap((shows) => Object.keys(shows)));
     const tasks: Promise<void>[] = [];
     for (const element of this.styleImageElements()) {
       const picture = carried.get(element.id);
       const record = this._state.styleImage?.[element.id];
-      if (picture === undefined || (record && !(record.held && record.wrote === undefined))) {
+      if (picture === undefined || record?.wrote !== undefined) {
+        continue;
+      }
+      if (record && (record.held || parked.has(element.id))) {
+        record.wrote = picture;
         continue;
       }
       const written = this.applyStyleImage(element, picture);
@@ -2403,7 +2408,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             kept ||= !changed.some((condition) => tested.has(condition));
           }
         }
-        if (kept) {
+        const cleared = this._state.pictureCleared?.includes(this.elementPath(element) ?? "") ?? false;
+        if (kept && !cleared) {
           record.held = true;
         } else if (reached) {
           record.due = true;
@@ -2834,7 +2840,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected heldPictureGone(element: Element, record: StyleImageRecord): boolean {
     if (record.shows) {
-      return record.shows.length === 0;
+      return false;
     }
     const target = this.styleImageTarget(element);
     const index = this.textElements(target).indexOf(element);
@@ -10149,6 +10155,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
                 ];
                 $.emptyStyleImageShows(target, paths);
+              }
+            }
+            if (keeping) {
+              for (const element of reached) {
+                const record = $._state.styleImage?.[element.id];
+                if (record?.held && !kept.has(element)) {
+                  delete record.held;
+                  record.due = true;
+                }
               }
             }
             if (rendering && (kept.size === 0 || elements.length > 0)) {
