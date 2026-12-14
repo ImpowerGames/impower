@@ -850,4 +850,23 @@ describe("the script and syntax rules are published from the language server's o
     expect(shown.filter((d) => d.startsWith("0:")).map((d) => d.split(" ")[2])).toEqual(["declaration-placement"]);
     workspace.open();
   }, 60_000);
+
+  it("publishes an unedited script once when the first compile brings the builtin names", async () => {
+    const { published } = await start({ [MAIN]: "scene start\n  Hello.\n  [[show missing_a]]\nend\n" });
+    await vi.waitFor(() => expect(published(MAIN).some((p) => p.diagnostics.some((d) => /missing_a/.test(messageOf(d.message))))).toBe(true), {
+      timeout: 20_000,
+    });
+    expect(published(MAIN).map((p) => p.diagnostics.map(described))).toEqual([[expect.stringMatching(/^2:9-2:18 .*missing_a/)]]);
+  }, 60_000);
+
+  it("publishes nothing for an open script of another project when this project's first compile brings the builtin names", async () => {
+    const ELSEWHERE = "file:///elsewhere/other.sd";
+    const texts = { [MAIN]: "scene start\n  Hello.\nend\n", [ELSEWHERE]: "scene start\n  [[show missing_b]]\nend\n" };
+    const { workspace, published, latest } = await start(texts, []);
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: ELSEWHERE, languageId: "sparkdown", version: 1, text: texts[ELSEWHERE] } }));
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: texts[MAIN] } }));
+    await quietly(() => workspace.compile(MAIN, true));
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(1), { timeout: 20_000 });
+    expect(published(ELSEWHERE)).toEqual([]);
+  }, 60_000);
 });

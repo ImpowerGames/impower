@@ -4,7 +4,7 @@ import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
 import type { Range, SparkDiagnostic } from "../types/SparkDiagnostic";
 import type { Outcome } from "../validators/contracts";
-import { reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
+import { heldLuauSyntax, reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
 import { LANGUAGE_NAME } from "./languageName";
 import { rangeCovers, rangesMeet } from "./rangeContains";
 
@@ -56,7 +56,8 @@ export function reconcileDiagnostics(
   const uris = new Set([...byUri.keys(), ...[...(luau?.fastTier ?? [])].filter(([, fast]) => fast.relations.size > 0).map(([uri]) => uri)]);
   for (const uri of uris) {
     const placed = byUri.get(uri) ?? [];
-    const relations = luau?.fastTier.get(uri)?.relations;
+    const fast = luau?.fastTier.get(uri);
+    const relations = fast?.relations;
     const suppress = placed.filter((p) => p.outcome.kind === "suppress");
     const raised = placed.filter(
       (p): p is PlacedOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> } => p.outcome.kind === "diagnostic",
@@ -71,6 +72,7 @@ export function reconcileDiagnostics(
         return { code: d.code, range: d.range, fast: d.origin === FAST_TIER_ORIGIN, yielding: relation?.suppressedBy, supersedes: relation?.supersedes };
       }),
       ...left.map((p) => ({ code: p.outcome.code, range: p.range, fast: false, yielding: p.outcome.suppressedBy, supersedes: p.outcome.supersedes })),
+      ...(fast ? heldLuauSyntax(fast) : []).map((d) => ({ code: d.code, range: d.range, fast: true, yielding: undefined, supersedes: undefined })),
     ];
     const superseding = entries.flatMap((entry, i) => (entry.supersedes?.length ? [i] : []));
     const removers = entries.map((entry, i) => {

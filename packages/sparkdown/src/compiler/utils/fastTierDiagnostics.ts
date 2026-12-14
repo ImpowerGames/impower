@@ -61,9 +61,14 @@ interface FastTierRelated {
   superseded: Set<SparkDiagnostic>;
 }
 
-export function relateFastTier(fast: RuleDiagnostics, others: readonly SparkDiagnostic[]): FastTierRelated {
+export function heldLuauSyntax(fast: FastTierDiagnostics): SparkDiagnostic[] {
+  return fast.luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
+}
+
+export function relateFastTier(fast: FastTierDiagnostics, others: readonly SparkDiagnostic[]): FastTierRelated {
   const yielded = new Set<SparkDiagnostic>();
   const superseded = new Set<SparkDiagnostic>();
+  const held = heldLuauSyntax(fast);
   for (const [diagnostic, { supersedes, suppressedBy }] of fast.relations) {
     if (supersedes?.length) {
       for (const other of others) {
@@ -73,7 +78,7 @@ export function relateFastTier(fast: RuleDiagnostics, others: readonly SparkDiag
     if (suppressedBy?.length) {
       const covering = (other: SparkDiagnostic) =>
         other !== diagnostic && typeof other.code === "string" && suppressedBy.includes(other.code) && rangeCovers(other.range, diagnostic.range);
-      if (others.some(covering) || fast.diagnostics.some(covering)) yielded.add(diagnostic);
+      if (others.some(covering) || fast.diagnostics.some(covering) || held.some(covering)) yielded.add(diagnostic);
     }
   }
   return { yielded, superseded };

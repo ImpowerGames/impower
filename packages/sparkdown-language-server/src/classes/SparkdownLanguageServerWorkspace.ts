@@ -491,6 +491,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       version: number | undefined;
       diagnostics: ReturnType<SparkdownWorkspace["getDiagnostics"]>;
       owner: string | undefined;
+      fastTier?: boolean;
     }
   >();
 
@@ -774,7 +775,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const version = this._documentVersions.get(uri);
     const fingerprint = JSON.stringify(diagnostics);
-    this._lastPublishedDiagnostics.set(uri, { fingerprint, version, diagnostics, owner });
+    this._lastPublishedDiagnostics.set(uri, { fingerprint, version, diagnostics, owner, fastTier: written !== undefined });
     if (last && last.fingerprint === fingerprint && last.version === version) {
       return;
     }
@@ -915,6 +916,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         baseline.trail = undefined;
       }
     }
+    this.scheduleFastTierPublish(uri);
+  }
+
+  protected scheduleFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.set(
       uri,
@@ -1040,7 +1045,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected republishFastTier() {
     for (const uri of this.fastTierEdits.keys()) {
-      this.publishFastTier(uri);
+      if (this._lastPublishedDiagnostics.get(uri)?.fastTier) {
+        this.scheduleFastTierPublish(uri);
+      }
     }
   }
 
