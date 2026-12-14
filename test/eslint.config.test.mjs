@@ -411,9 +411,12 @@ test("audio collaborators cannot import AudioModule, sibling Modules or Game in 
   }
 });
 
-test("pure audio catalog and planner collaborators cannot import Connection, Module, SynthBuffer or message classes", async () => {
+test("pure audio catalog and planner collaborators cannot import transport, Connection, Module, SynthBuffer or message classes, and catalog cannot import plan", async () => {
   for (const file of AUDIO_PURE_PROBES) {
     for (const spec of [
+      "../transport/AudioPlaybackTransport",
+      "../transport/AudioPlaybackTransport.ts",
+      "@impower/spark-engine/src/game/modules/audio/transport/AudioPlaybackTransport",
       "../../../../core/classes/Connection",
       "../../../../core/classes/Module",
       "../../../../core/classes/Clock",
@@ -434,10 +437,28 @@ test("pure audio catalog and planner collaborators cannot import Connection, Mod
       }
     }
   }
+  for (const spec of [
+    "../plan/AudioChannelPlanner",
+    "../plan/AudioChannelPlanner.ts",
+    "@impower/spark-engine/src/game/modules/audio/plan/AudioChannelPlanner",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint("packages/spark-engine/src/game/modules/audio/catalog/probe.ts", code);
+      assert.equal(messages.length, 1, `catalog (${spec}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
+      'import type { AudioCatalogPort } from "../catalog/AudioAssetCatalog";\nexport type P = AudioCatalogPort;\n',
+    ),
+    [],
+  );
   assert.deepEqual(
     await lint(
       "packages/spark-engine/src/game/modules/audio/transport/probe.ts",
-      'import { SynthBuffer } from "../classes/helpers/SynthBuffer";\nimport { LoadAudioPlayerMessage } from "../classes/messages/LoadAudioPlayerMessage";\nexport const probe = [SynthBuffer, LoadAudioPlayerMessage];\n',
+      'import { SynthBuffer } from "../classes/helpers/SynthBuffer";\nimport { LoadAudioPlayerMessage } from "../classes/messages/LoadAudioPlayerMessage";\nimport type { AudioChannelPlanner } from "../plan/AudioChannelPlanner";\nexport const probe = [SynthBuffer, LoadAudioPlayerMessage];\nexport type P = AudioChannelPlanner;\n',
     ),
     [],
   );

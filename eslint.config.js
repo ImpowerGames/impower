@@ -63,6 +63,10 @@ const AUDIO_PURE_FILES = [
   "packages/spark-engine/src/game/modules/audio/{catalog,plan}/**",
 ];
 
+const AUDIO_CATALOG_FILES = [
+  "packages/spark-engine/src/game/modules/audio/catalog/**",
+];
+
 const AUDIO_MODULE_FILES = [
   "packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts",
 ];
@@ -73,8 +77,13 @@ const AUDIO_UPWARD_SYNTAX = importFormSyntax(
 );
 
 const AUDIO_PURE_SYNTAX = importFormSyntax(
-  "/^(node:)?timers([\\\\/].*)?$|(^|[\\\\/])(Connection|Module|Clock|SynthBuffer)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|Message(\\.[cm]?[jt]s)?$/",
-  "Pure collaborators under packages/spark-engine/src/game/modules/audio/{catalog,plan} run without wire, timer or synthesis side effects: import neither Connection, Module, Clock, timers, SynthBuffer nor message classes there.",
+  "/^(node:)?timers([\\\\/].*)?$|(^|[\\\\/])(Connection|Module|Clock|SynthBuffer|AudioPlaybackTransport)(\\.[cm]?[jt]s)?$|(^|[\\\\/])transport([\\\\/]|$)|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|Message(\\.[cm]?[jt]s)?$/",
+  "Pure collaborators under packages/spark-engine/src/game/modules/audio/{catalog,plan} run without wire, timer, synthesis or transport side effects: import neither AudioPlaybackTransport, Connection, Module, Clock, timers, SynthBuffer nor message classes there.",
+);
+
+const AUDIO_CATALOG_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])AudioChannelPlanner(\\.[cm]?[jt]s)?$|(^|[\\\\/])plan([\\\\/]|$)/",
+  "AudioAssetCatalog is the leaf lookup layer under packages/spark-engine/src/game/modules/audio/catalog: import neither AudioChannelPlanner nor modules/audio/plan there.",
 );
 
 const AUDIO_REVERSE_SYNTAX = importFormSyntax(
@@ -194,6 +203,18 @@ export default [
         ...RADIX_SYNTAX,
         ...AUDIO_UPWARD_SYNTAX,
         ...AUDIO_PURE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: AUDIO_CATALOG_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...AUDIO_UPWARD_SYNTAX,
+        ...AUDIO_PURE_SYNTAX,
+        ...AUDIO_CATALOG_SYNTAX,
       ],
     },
   },

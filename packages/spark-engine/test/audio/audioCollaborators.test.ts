@@ -1,16 +1,43 @@
 import { applyBuiltinDefaults } from "@impower/sparkdown/src/compiler/utils/applyBuiltinDefaults";
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { AudioInstruction } from "../../src/game/core/types/Instruction";
+import type {
+  AudioAssetCatalog,
+  isSynth,
+} from "../../src/game/modules/audio/catalog/AudioAssetCatalog";
 import { AudioClockMessage } from "../../src/game/modules/audio/classes/messages/AudioClockMessage";
 import { AudioReleasedMessage } from "../../src/game/modules/audio/classes/messages/AudioReleasedMessage";
 import { AudioSampleRateMessage } from "../../src/game/modules/audio/classes/messages/AudioSampleRateMessage";
+import type {
+  AudioChannelPlanner,
+  AudioState,
+} from "../../src/game/modules/audio/plan/AudioChannelPlanner";
+import type {
+  AudioPlaybackTransport,
+  AudioTransportHost,
+} from "../../src/game/modules/audio/transport/AudioPlaybackTransport";
 import type { AudioBuiltins } from "../../src/game/modules/audio/types/AudioBuiltins";
 import type { AudioPlayerUpdate } from "../../src/game/modules/audio/types/AudioPlayerUpdate";
 import type { LoadAudioPlayerParams } from "../../src/game/modules/audio/types/LoadAudioPlayerParams";
 import { preludeContext } from "../harness/compilePrelude";
+
+type CatalogModule = {
+  AudioAssetCatalog: typeof AudioAssetCatalog;
+  isSynth: typeof isSynth;
+};
+
+type PlannerModule = {
+  AudioChannelPlanner: typeof AudioChannelPlanner;
+};
+
+type TransportModule = {
+  AudioPlaybackTransport: typeof AudioPlaybackTransport;
+};
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const AUDIO_SRC = path.resolve(TEST_DIR, "../../src/game/modules/audio");
@@ -22,7 +49,10 @@ const importCollaborator = async <T>(relFromAudio: string): Promise<T> => {
   return (await import(spec)) as T;
 };
 
-const PRELUDE_SYNTH = preludeContext()["synth"] as Record<string, any>;
+const PRELUDE_SYNTH = preludeContext()["synth"] as Record<
+  string,
+  Record<string, unknown>
+>;
 
 const buildContext = (): Partial<AudioBuiltins> => {
   const context: Record<string, unknown> = {
@@ -107,21 +137,9 @@ const buildContext = (): Partial<AudioBuiltins> => {
 
 describe("AudioAssetCatalog pure lookups", () => {
   it("resolves audio, layered_audio cues, synths with ~-tone suffixes, and mixer names without RPC imports", async () => {
-    const mod = await importCollaborator<{
-      AudioAssetCatalog: new (
-        getContext: () => Partial<AudioBuiltins> | undefined,
-      ) => {
-        getMixerName(channel: string | undefined): string;
-        getMixerGain(mixer: string): number;
-        getCues(syncedTo: string): number[] | undefined;
-        getAudioData(channel: string, key: string): LoadAudioPlayerParams[];
-        resolveLoadParams(
-          channel: string,
-          names: string[],
-        ): LoadAudioPlayerParams[];
-      };
-      isSynth: (asset: object, type: string) => boolean;
-    }>("catalog/AudioAssetCatalog.ts");
+    const mod = await importCollaborator<CatalogModule>(
+      "catalog/AudioAssetCatalog.ts",
+    );
 
     const context = buildContext();
     const catalog = new mod.AudioAssetCatalog(() => context);
@@ -161,21 +179,15 @@ describe("AudioAssetCatalog pure lookups", () => {
 
 describe("AudioChannelPlanner pure state reducer and rollback", () => {
   it("plans replace, stack, queue, fade and rolls back failed carried plans cleanly", async () => {
-    const catalogMod = await importCollaborator<{
-      AudioAssetCatalog: new (
-        getContext: () => Partial<AudioBuiltins> | undefined,
-      ) => any;
-    }>("catalog/AudioAssetCatalog.ts");
-    const plannerMod = await importCollaborator<{
-      AudioChannelPlanner: new (options: {
-        catalog: any;
-        getContext: () => Partial<AudioBuiltins> | undefined;
-        getState?: () => { channels?: Record<string, any> };
-      }) => any;
-    }>("plan/AudioChannelPlanner.ts");
+    const catalogMod = await importCollaborator<CatalogModule>(
+      "catalog/AudioAssetCatalog.ts",
+    );
+    const plannerMod = await importCollaborator<PlannerModule>(
+      "plan/AudioChannelPlanner.ts",
+    );
 
     const context = buildContext();
-    const state: { channels?: Record<string, any> } = {};
+    const state: AudioState = {};
     const catalog = new catalogMod.AudioAssetCatalog(() => context);
     const planner = new plannerMod.AudioChannelPlanner({
       catalog,
@@ -184,11 +196,9 @@ describe("AudioChannelPlanner pure state reducer and rollback", () => {
     });
 
     const first = planner.plan("music", [
-      { control: "play", assets: ["theme"], to: 0.9 } as AudioInstruction,
+      { control: "play", assets: ["theme"], to: 0.9 },
     ]);
-    expect([...first.audioToLoad].map((d: LoadAudioPlayerParams) => d.key)).toEqual([
-      "audio.theme",
-    ]);
+    expect([...first.audioToLoad].map((d) => d.key)).toEqual(["audio.theme"]);
     expect(first.updates).toEqual([
       expect.objectContaining({
         control: "start",
@@ -203,15 +213,10 @@ describe("AudioChannelPlanner pure state reducer and rollback", () => {
 
     const snapshot = planner.channelPlanState("music");
     const carried = planner.plan("music", [
-      { control: "play", assets: ["rain"], to: 0.4 } as AudioInstruction,
+      { control: "play", assets: ["rain"], to: 0.4 },
     ]);
-    expect(carried.updates.map((u: AudioPlayerUpdate) => u.control)).toEqual([
-      "stop",
-      "start",
-    ]);
-    const own = planner.plan("music", [
-      { control: "fade", to: 0.2 } as AudioInstruction,
-    ]);
+    expect(carried.updates.map((u) => u.control)).toEqual(["stop", "start"]);
+    const own = planner.plan("music", [{ control: "fade", to: 0.2 }]);
     expect(own.updates).toEqual([
       expect.objectContaining({
         control: "fade",
@@ -227,8 +232,8 @@ describe("AudioChannelPlanner pure state reducer and rollback", () => {
     planner.restoreChannelPlanState("music", snapshot);
     const replanned = planner.plan(
       "music",
-      [{ control: "fade", to: 0.2 } as AudioInstruction],
-      (d: LoadAudioPlayerParams) => d.key !== "audio.rain",
+      [{ control: "fade", to: 0.2 }],
+      (d) => d.key !== "audio.rain",
     );
     expect(replanned.updates).toEqual([
       expect.objectContaining({
@@ -241,7 +246,7 @@ describe("AudioChannelPlanner pure state reducer and rollback", () => {
     ]);
 
     planner.onReplay();
-    planner.plan("music", [{ control: "stop" } as AudioInstruction]);
+    planner.plan("music", [{ control: "stop" }]);
     expect(planner.channelsCurrentlyPlaying.get("music")?.size ?? 0).toBe(0);
     planner.onReplayEnd();
     expect(
@@ -250,26 +255,25 @@ describe("AudioChannelPlanner pure state reducer and rollback", () => {
   });
 });
 
+interface EmittedCall {
+  msg: RequestMessage<string, Record<string, unknown>, unknown>;
+  transfer?: ArrayBuffer[];
+}
+
 describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
-  it("transfers SynthBuffer samples once per held epoch, re-arms triggers across page reloads, and bounds restoreChannel by timeout", async () => {
-    const catalogMod = await importCollaborator<{
-      AudioAssetCatalog: new (
-        getContext: () => Partial<AudioBuiltins> | undefined,
-      ) => any;
-    }>("catalog/AudioAssetCatalog.ts");
-    const plannerMod = await importCollaborator<{
-      AudioChannelPlanner: new (options: {
-        catalog: any;
-        getContext: () => Partial<AudioBuiltins> | undefined;
-        getState?: () => { channels?: Record<string, any> };
-      }) => any;
-    }>("plan/AudioChannelPlanner.ts");
-    const transportMod = await importCollaborator<{
-      AudioPlaybackTransport: new (host: any) => any;
-    }>("transport/AudioPlaybackTransport.ts");
+  it("transfers SynthBuffer samples once per held epoch, re-synthesizes after release, re-arms triggers across page reloads, and bounds restoreChannel by timeout", async () => {
+    const catalogMod = await importCollaborator<CatalogModule>(
+      "catalog/AudioAssetCatalog.ts",
+    );
+    const plannerMod = await importCollaborator<PlannerModule>(
+      "plan/AudioChannelPlanner.ts",
+    );
+    const transportMod = await importCollaborator<TransportModule>(
+      "transport/AudioPlaybackTransport.ts",
+    );
 
     const context = buildContext();
-    const state: { channels?: Record<string, any> } = {};
+    const state: AudioState = {};
     const catalog = new catalogMod.AudioAssetCatalog(() => context);
     const planner = new plannerMod.AudioChannelPlanner({
       catalog,
@@ -281,12 +285,16 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     let page = 1;
     let nextId = 0;
     const ready = new Map<number, (time?: number) => void>();
-    const emitted: { msg: any; transfer?: ArrayBuffer[] }[] = [];
+    const emitted: EmittedCall[] = [];
     const timers: (() => void)[] = [];
     let releaseSlowLoad: (() => void) | undefined;
+    let checkpointRefreshes = 0;
+    let customLoadAudio:
+      | ((data: LoadAudioPlayerParams) => Promise<boolean>)
+      | undefined;
 
-    let transport: any;
-    const host = {
+    let transport!: AudioPlaybackTransport;
+    const host: AudioTransportHost = {
       catalog,
       planner,
       isPreviewing: () => false,
@@ -294,66 +302,86 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
       isSimulating: () => false,
       getEpoch: () => epoch,
       getPage: () => page,
-      superseded: (e: number) => epoch !== e,
+      superseded: (e) => epoch !== e,
       getRestoreTimeoutSeconds: () => 0.05,
-      setTimeout: (fn: () => void) => {
+      setTimeout: (fn) => {
         timers.push(fn);
         return timers.length;
       },
-      emitSettled: async (msg: any, transfer?: ArrayBuffer[]) => {
-        emitted.push({ msg, transfer });
-        if (msg.method === "audio/load" && msg.params.key === "audio.rain") {
+      emitSettled: async <M extends string, P, R>(
+        msg: RequestMessage<M, P, R>,
+        transfer?: ArrayBuffer[],
+      ): Promise<R | undefined> => {
+        const params = (msg.params ?? {}) as Record<string, unknown>;
+        emitted.push({
+          msg: msg as unknown as RequestMessage<
+            string,
+            Record<string, unknown>,
+            unknown
+          >,
+          transfer,
+        });
+        if (msg.method === "audio/load" && params["key"] === "audio.rain") {
           await new Promise<void>((resolve) => {
             releaseSlowLoad = resolve;
           });
         }
-        return {};
+        return {} as R;
       },
-      update: (channel: string, updates: AudioPlayerUpdate[], time?: number) =>
+      update: (channel, updates, time) =>
         transport.sendUpdate(channel, updates, time),
-      loadAudio: (data: LoadAudioPlayerParams) =>
-        transport.performLoadAudio(data),
-      loadAllAudio: (dataArray: LoadAudioPlayerParams[]) =>
-        transport.performLoadAllAudio(dataArray),
-      updateCheckpointState: () => {},
+      loadAudio: (data) =>
+        customLoadAudio
+          ? customLoadAudio(data)
+          : transport.performLoadAudio(data),
+      loadAllAudio: (dataArray) => transport.performLoadAllAudio(dataArray),
+      updateCheckpointState: () => {
+        checkpointRefreshes += 1;
+      },
       nextTriggerId: () => ++nextId,
-      enableTrigger: (id: number, cb?: (time?: number) => void) => {
+      enableTrigger: (id, cb) => {
         if (cb) ready.set(id, cb);
       },
-      deleteTriggerReady: (id: number) => {
+      deleteTriggerReady: (id) => {
         ready.delete(id);
       },
-      isBaseTriggerReady: (id: number) => ready.has(id),
-      fireBaseTrigger: (id: number, time?: number) => {
+      isBaseTriggerReady: (id) => ready.has(id),
+      fireBaseTrigger: (id, time) => {
         const cb = ready.get(id);
         ready.delete(id);
         cb?.(time);
       },
-      trigger: (id: number, time?: number) => transport.trigger(id, time),
+      trigger: (id, time) => transport.trigger(id, time),
     };
     transport = new transportMod.AudioPlaybackTransport(host);
 
     transport.onReceiveNotification(
-      AudioSampleRateMessage.type.notification({ sampleRate: 22050 }),
+      AudioSampleRateMessage.type.notification({
+        sampleRate: 22050,
+      }) as NotificationMessage,
     );
     transport.onReceiveNotification(
       AudioClockMessage.type.notification({
         time: 100,
         contextTime: 1,
         outputLatency: 0.025,
-      }),
+      }) as NotificationMessage,
     );
     expect(transport.outputLatency).toBe(0.025);
 
-    const synthId = transport.schedule("sound", [
-      { control: "start", assets: ["synth.beep~C4"] } as AudioInstruction,
-    ]);
+    const synthInstruction: AudioInstruction = {
+      control: "start",
+      assets: ["synth.beep~C4"],
+    };
+    const synthId = transport.schedule("sound", [synthInstruction]);
     await new Promise((r) => setTimeout(r, 0));
     expect(transport.isReady(synthId)).toBe(true);
     const loadCalls = () =>
       emitted.filter(({ msg }) => msg.method === "audio/load");
     expect(loadCalls()).toHaveLength(1);
-    expect(loadCalls()[0]?.msg.params.samples).toBeInstanceOf(Float32Array);
+    expect(loadCalls()[0]?.msg.params?.["samples"]).toBeInstanceOf(
+      Float32Array,
+    );
     expect(loadCalls()[0]?.transfer).toHaveLength(1);
 
     page = 2;
@@ -361,20 +389,31 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(transport.isReady(synthId)).toBe(true);
     expect(loadCalls()).toHaveLength(2);
-    expect(loadCalls()[1]?.msg.params.held).toBe(true);
+    expect(loadCalls()[1]?.msg.params?.["held"]).toBe(true);
+
+    transport.trigger(synthId, 50);
+    expect(
+      emitted.some(
+        ({ msg }) =>
+          msg.method === "audio/update" && msg.params?.["time"] === 50,
+      ),
+    ).toBe(true);
 
     transport.onReceiveNotification(
       AudioReleasedMessage.type.notification({
         channel: "sound",
         key: "synth.beep~C4",
-      }),
+      }) as NotificationMessage,
     );
-    transport.trigger(synthId, 50);
-    expect(
-      emitted.some(
-        ({ msg }) => msg.method === "audio/update" && msg.params.time === 50,
-      ),
-    ).toBe(true);
+    const releasedReloadId = transport.schedule("sound", [synthInstruction]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(transport.isReady(releasedReloadId)).toBe(true);
+    expect(loadCalls()).toHaveLength(3);
+    expect(loadCalls()[2]?.msg.params?.["held"]).toBeUndefined();
+    expect(loadCalls()[2]?.msg.params?.["samples"]).toBeInstanceOf(
+      Float32Array,
+    );
+    expect(loadCalls()[2]?.transfer).toHaveLength(1);
 
     state.channels = {
       ambient: {
@@ -393,11 +432,13 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     const startedKeys = () =>
       emitted
         .filter(({ msg }) => msg.method === "audio/update")
-        .flatMap(({ msg }) =>
-          msg.params.updates
-            .filter((u: AudioPlayerUpdate) => u.control === "start")
-            .map((u: AudioPlayerUpdate) => u.key),
-        );
+        .flatMap(({ msg }) => {
+          const updates = (msg.params?.["updates"] ??
+            []) as AudioPlayerUpdate[];
+          return updates
+            .filter((u) => u.control === "start")
+            .map((u) => u.key);
+        });
     expect(startedKeys()).toContain("audio.theme");
     expect(startedKeys()).not.toContain("audio.rain");
 
@@ -405,19 +446,13 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(startedKeys()).toContain("audio.rain");
 
-    let checkpointRefreshes = 0;
-    host.updateCheckpointState = () => {
-      checkpointRefreshes += 1;
-    };
-    host.loadAudio = async (data: LoadAudioPlayerParams) =>
+    customLoadAudio = async (data: LoadAudioPlayerParams) =>
       data.key !== "audio.rain";
-    planner.plan("music", [
-      { control: "play", assets: ["theme"], to: 1 } as AudioInstruction,
-    ]);
+    planner.plan("music", [{ control: "play", assets: ["theme"], to: 1 }]);
     const carriedId = transport.scheduleWithCarried(
       "music",
-      [{ control: "play", assets: ["rain"], to: 0.5 } as AudioInstruction],
-      [{ control: "fade", to: 0.3 } as AudioInstruction],
+      [{ control: "play", assets: ["rain"], to: 0.5 }],
+      [{ control: "fade", to: 0.3 }],
     );
     await new Promise((r) => setTimeout(r, 0));
     expect(transport.carriedLoadsSettled(carriedId)).toBe(true);

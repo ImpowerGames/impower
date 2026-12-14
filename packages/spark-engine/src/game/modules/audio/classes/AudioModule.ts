@@ -12,6 +12,7 @@ import {
 import type { AudioBuiltins } from "../types/AudioBuiltins";
 import type { AudioPlayerUpdate } from "../types/AudioPlayerUpdate";
 import type { LoadAudioPlayerParams } from "../types/LoadAudioPlayerParams";
+import type { Tone } from "../types/Tone";
 import type { LoadAudioPlayerMessageMap } from "./messages/LoadAudioPlayerMessage";
 import type { UpdateAudioPlayersMessageMap } from "./messages/UpdateAudioPlayersMessage";
 
@@ -22,7 +23,10 @@ export interface AudioConfig {}
 export type AudioMessageMap = LoadAudioPlayerMessageMap & UpdateAudioPlayersMessageMap;
 
 export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuiltins> {
-  protected _catalog = new AudioAssetCatalog(() => this.context);
+  protected _catalog: AudioAssetCatalog = new AudioAssetCatalog(() => this.context, {
+    getData: (channel, asset, suffix) => this.getData(channel, asset, suffix),
+    parseTones: (key) => this.parseTones(key),
+  });
 
   private _catalogPort: AudioCatalogPort = {
     getMixerName: (channel) => this.getMixerName(channel),
@@ -32,14 +36,15 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     getAllAudioData: (channel, keys) => this.getAllAudioData(channel, keys),
   };
 
-  protected _planner = new AudioChannelPlanner({
+  protected _planner: AudioChannelPlanner = new AudioChannelPlanner({
     catalog: this._catalogPort,
     getContext: () => this.context,
     getState: () => this._state,
     setCurrentlyPlaying: (c, u, d) => this.setCurrentlyPlaying(c, u, d),
+    plan: (c, seq, inc) => this.plan(c, seq, inc),
   });
 
-  protected _transport = new AudioPlaybackTransport({
+  protected _transport: AudioPlaybackTransport = new AudioPlaybackTransport({
     catalog: this._catalogPort,
     planner: this._planner,
     isPreviewing: () => Boolean(this.context.system.previewing),
@@ -52,6 +57,7 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     setTimeout: (handler, timeoutMs) => this.context.system.setTimeout(handler, timeoutMs),
     emitSettled: (msg, transfer) => this.emitSettled(msg, transfer),
     update: (channel, updates, time) => this.update(channel, updates, time),
+    configure: (mixer, gain) => this.configure(mixer, gain),
     loadAudio: (data) => this.loadAudio(data),
     loadAllAudio: (dataArray) => this.loadAllAudio(dataArray),
     setCurrentlyPlaying: (c, u, d) => this.setCurrentlyPlaying(c, u, d),
@@ -248,7 +254,7 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     return keys.flatMap((n) => this.getAudioData(channel, n));
   }
 
-  protected parseTones(key: string) {
+  protected parseTones(key: string): Tone[] {
     return this._catalog.parseTones(key);
   }
 

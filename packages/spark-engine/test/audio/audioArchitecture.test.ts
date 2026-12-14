@@ -96,6 +96,9 @@ describe("AudioModule architecture and structural drift", () => {
       /packages\/spark-engine\/src\/game\/modules\/audio\/\{catalog,plan\}\/\*\*/,
     );
     expect(eslintSource).toMatch(
+      /packages\/spark-engine\/src\/game\/modules\/audio\/catalog\/\*\*/,
+    );
+    expect(eslintSource).toMatch(
       /packages\/spark-engine\/src\/game\/modules\/audio\/classes\/AudioModule\.ts/,
     );
   });
@@ -158,5 +161,42 @@ describe("AudioModule architecture and structural drift", () => {
       "audio.theme",
     ]);
     expect(module.loopsHeld().get("music")?.get("audio.theme")).toBe(0.8);
+
+    const hookCalls: string[] = [];
+    class HookedAudioModule extends AudioModule {
+      protected override getData(channel: string, asset: unknown, suffix: string) {
+        hookCalls.push("getData");
+        return super.getData(channel, asset, suffix);
+      }
+
+      protected override parseTones(key: string) {
+        hookCalls.push("parseTones");
+        return super.parseTones(key);
+      }
+
+      protected override plan(
+        channel: string,
+        sequence: Parameters<AudioModule["schedule"]>[1],
+        included?: (d: ReturnType<AudioModule["resolveLoadParams"]>[number]) => boolean,
+      ) {
+        hookCalls.push("plan");
+        return super.plan(channel, sequence, included);
+      }
+
+      protected override configure(mixer: string, gain: number): void {
+        hookCalls.push(`configure:${mixer}:${gain}`);
+        super.configure(mixer, gain);
+      }
+    }
+
+    const hooked = new HookedAudioModule(game);
+    await hooked.load(initialState);
+    hooked.resolveLoadParams("music", ["theme"]);
+    hooked.recordBeat({ music: [{ control: "fade", to: 0.5 }] });
+    await hooked.onRestore();
+    expect(hookCalls).toContain("getData");
+    expect(hookCalls).toContain("parseTones");
+    expect(hookCalls).toContain("plan");
+    expect(hookCalls).toContain("configure:music:0.9");
   });
 });

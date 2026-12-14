@@ -30,6 +30,11 @@ export interface AudioChannelPlannerOptions {
     update: AudioPlayerUpdate,
     data?: LoadAudioPlayerParams,
   ) => void;
+  plan?: (
+    channel: string,
+    sequence: AudioInstruction[],
+    included?: (d: LoadAudioPlayerParams) => boolean,
+  ) => { audioToLoad: Set<LoadAudioPlayerParams>; updates: AudioPlayerUpdate[] };
 }
 
 export class AudioChannelPlanner {
@@ -41,6 +46,11 @@ export class AudioChannelPlanner {
     update: AudioPlayerUpdate,
     data?: LoadAudioPlayerParams,
   ) => void;
+  private readonly _planHook?: (
+    channel: string,
+    sequence: AudioInstruction[],
+    included?: (d: LoadAudioPlayerParams) => boolean,
+  ) => { audioToLoad: Set<LoadAudioPlayerParams>; updates: AudioPlayerUpdate[] };
 
   private _ownedState: AudioState = {};
 
@@ -58,6 +68,7 @@ export class AudioChannelPlanner {
     this._getContext = options.getContext;
     this._getState = options.getState;
     this._setCurrentlyPlayingHook = options.setCurrentlyPlaying;
+    this._planHook = options.plan;
   }
 
   get state(): AudioState {
@@ -182,7 +193,11 @@ export class AudioChannelPlanner {
   recordBeat(audio: Record<string, AudioInstruction[]> | undefined): void {
     this._channelsCurrentlyPlaying = this.playingFromState();
     for (const [channel, sequence] of Object.entries(audio ?? {})) {
-      this.plan(channel, sequence);
+      if (this._planHook) {
+        this._planHook(channel, sequence);
+      } else {
+        this.plan(channel, sequence);
+      }
     }
     this._channelsCurrentlyPlaying = this.playingFromState();
   }

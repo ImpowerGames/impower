@@ -19,11 +19,21 @@ export interface AudioCatalogPort {
   getAllAudioData(channel: string, keys: string[]): LoadAudioPlayerParams[];
 }
 
+export interface AudioCatalogHooks {
+  getData?: (channel: string, asset: unknown, suffix: string) => LoadAudioPlayerParams | null;
+  parseTones?: (key: string) => Tone[];
+}
+
 export class AudioAssetCatalog implements AudioCatalogPort {
   private readonly _getContext: () => Partial<AudioBuiltins> | undefined;
+  private readonly _hooks?: AudioCatalogHooks;
 
-  constructor(getContext: () => Partial<AudioBuiltins> | undefined) {
+  constructor(
+    getContext: () => Partial<AudioBuiltins> | undefined,
+    hooks?: AudioCatalogHooks,
+  ) {
     this._getContext = getContext;
+    this._hooks = hooks;
   }
 
   getMixerName(channel: string | undefined): string {
@@ -88,7 +98,13 @@ export class AudioAssetCatalog implements AudioCatalogPort {
     if (isSynth(resolvedAsset, d.type ?? "")) {
       d.synth = resolvedAsset as unknown as Synth;
     }
-    d.tones = this.parseTones(d.key);
+    d.tones = this._hooks?.parseTones ? this._hooks.parseTones(d.key) : this.parseTones(d.key);
+  }
+
+  private resolveData(channel: string, asset: unknown, suffix: string): LoadAudioPlayerParams | null {
+    return this._hooks?.getData
+      ? this._hooks.getData(channel, asset, suffix)
+      : this.getData(channel, asset, suffix);
   }
 
   getData(
@@ -149,7 +165,7 @@ export class AudioAssetCatalog implements AudioCatalogPort {
     const hasCues = Array.isArray(cues) && cues.length > 0;
     const dataArray: LoadAudioPlayerParams[] = [];
     for (const asset of assets) {
-      const d = this.getData(channel, asset, suffix);
+      const d = this.resolveData(channel, asset, suffix);
       if (d) {
         if (hasCues && !d.cues) {
           d.syncedTo = `${String(compiled["$type"])}.${String(compiled["$name"])}`;
@@ -183,7 +199,7 @@ export class AudioAssetCatalog implements AudioCatalogPort {
     if (Array.isArray(compiled)) {
       const dataArray: LoadAudioPlayerParams[] = [];
       for (const item of compiled) {
-        const d = this.getData(channel, item, suffix);
+        const d = this.resolveData(channel, item, suffix);
         if (d) {
           dataArray.push(d);
         }
@@ -193,7 +209,7 @@ export class AudioAssetCatalog implements AudioCatalogPort {
     if ("assets" in compiled && Array.isArray(compiled["assets"])) {
       return this.resolveLayeredAssets(channel, compiled, suffix);
     }
-    const d = this.getData(channel, compiled, suffix);
+    const d = this.resolveData(channel, compiled, suffix);
     return d ? [d] : [];
   }
 

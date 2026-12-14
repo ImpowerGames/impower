@@ -92,6 +92,7 @@ export interface AudioTransportHost {
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined>;
   update(channel: string, updates: AudioPlayerUpdate[], time?: number): void;
+  configure?(mixer: string, gain: number): void;
   loadAudio(data: LoadAudioPlayerParams): Promise<boolean>;
   loadAllAudio(dataArray: LoadAudioPlayerParams[]): Promise<boolean | void>;
   setCurrentlyPlaying?(channel: string, update: AudioPlayerUpdate, data?: LoadAudioPlayerParams): void;
@@ -213,7 +214,11 @@ export class AudioPlaybackTransport {
   async onRestore(mixers: Record<string, Mixer> | undefined): Promise<void> {
     if (mixers) {
       for (const [k, v] of Object.entries(mixers)) {
-        this.configure(k, v.gain);
+        if (this._host.configure) {
+          this._host.configure(k, v.gain);
+        } else {
+          this.configure(k, v.gain);
+        }
       }
     }
     if (!this._host.isPreviewing()) {
