@@ -30,8 +30,10 @@ export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, string | undefine
   name: "assignedValueType",
   compute: ([type, name, property], read) => {
     if (!type || !property) return undefined;
-    const value = readProperty(property, read.entry(type, name || "$default"));
-    return value === undefined ? undefined : typeof value;
+    const value: any = readProperty(property, read.entry(type, name || "$default"));
+    if (value === undefined) return undefined;
+    if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
+    return typeof value;
   },
 };
 
@@ -51,6 +53,7 @@ export const EXPECTED_PROPERTY_VALUE: DerivedTable<DeclarationKey, ExpectedPrope
     const value: any = optionalValueAt(read, declared, expectedPropertyPath(read, declared, definedRecursive));
     if (value == null) return undefined;
     const named = typeof value === "object" && "$type" in value;
+    if (typeof value === "object" && !named) return undefined;
     return {
       typeOf: typeof value,
       label: named ? `${value.$type}` : typeof value,

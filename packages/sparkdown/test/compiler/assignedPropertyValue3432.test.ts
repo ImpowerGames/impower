@@ -58,6 +58,16 @@ end
     expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
   });
 
+  test("a variable, whose type is known only when the story runs, reports nothing", () => {
+    const program = compile(`store shown = "Bob"
+
+define bob as character with
+  name = shown
+end
+`);
+    expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
+  });
+
   test("a string naming a definition is accepted where the default is a definition, as the builtin channels write their mixer", () => {
     const program = compile(`define loud as channel with
   mixer = "music"

@@ -24,6 +24,7 @@ const valueReads = (source: string, value: string): Read[] => {
   for (const c = documents.annotations(uri).references.iter(); c.value; c.next()) {
     if (c.from < start || c.to > start + value.length) continue;
     const { symbolIds, root, linkable, firstMatchOnly, asset } = c.value.type;
+    if (!symbolIds) continue;
     reads.push({
       text: source.slice(c.from, c.to),
       symbolIds,
