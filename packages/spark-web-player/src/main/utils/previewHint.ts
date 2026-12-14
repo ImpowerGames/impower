@@ -19,6 +19,7 @@ export interface PreviewHintState {
   version: number | undefined;
   scene: string | undefined;
   beat: number;
+  hinted: number;
   line: number;
   nearBeat: number;
 }
@@ -92,14 +93,30 @@ export function planPreviewHint(
   const at = entry && known ? beatIndexIn(beats, locator, address) : -1;
   const { loading, positions, before } = loadingOf(beats);
   const beat = Math.max(0, before[at] ?? 0);
-  const centre = shownIndex(beats)[Math.max(0, at)] ?? 0;
+  const shown = shownIndex(beats);
+  const centre = shown[Math.max(0, at)] ?? 0;
+  const distance = predictDistanceOf(program);
+  const hinted: SceneBeat[] = [];
+  for (let j = beat; j < loading.length && j < beat + HINT_BEATS; j++) {
+    const position = positions[j]!;
+    if (
+      position > at &&
+      distance > 0 &&
+      shown[position]! > centre + distance
+    ) {
+      break;
+    }
+    hinted.push(loading[j]!);
+  }
   const sameScene = last != null && last.uri === uri && last.scene === scene;
-  const sameBeat = sameScene && last!.beat === beat;
+  const sameHint =
+    sameScene && last!.beat === beat && last!.hinted === hinted.length;
   const state: PreviewHintState = {
     uri,
     version: program.version,
     scene,
     beat,
+    hinted: hinted.length,
     line,
     nearBeat: sameScene ? last!.nearBeat : centre,
   };
@@ -107,11 +124,10 @@ export function planPreviewHint(
   if (!entry || !known || entry.kind === "function") {
     return nothing;
   }
-  const distance = predictDistanceOf(program);
   const moved =
     !sameScene ||
     (distance > 0 && Math.abs(centre - last!.nearBeat) > Math.floor(distance / 2));
-  if (sameBeat && sameProgram && !moved) {
+  if (sameHint && sameProgram && !moved) {
     return nothing;
   }
   const items = (names: Iterable<string>): AssetItem[] =>
@@ -120,20 +136,7 @@ export function planPreviewHint(
       src,
     }));
   const namesOf = (beats: SceneBeat[]) => beats.flatMap((b) => b.image ?? []);
-  const shown = shownIndex(beats);
-  const inReach = (j: number) => {
-    const position = positions[j]!;
-    return (
-      position <= at || distance <= 0 || shown[position]! <= centre + distance
-    );
-  };
-  const hinted: SceneBeat[] = [];
-  for (let j = beat; j < loading.length && j < beat + HINT_BEATS; j++) {
-    if (inReach(j)) {
-      hinted.push(loading[j]!);
-    }
-  }
-  const cursor = sameBeat && sameProgram ? [] : items(namesOf(hinted));
+  const cursor = sameHint && sameProgram ? [] : items(namesOf(hinted));
   if (!moved) {
     return { state, cursor, near: [], rest: null };
   }
