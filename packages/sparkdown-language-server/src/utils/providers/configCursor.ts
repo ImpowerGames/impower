@@ -1,11 +1,13 @@
 import {
   type ConfigDefineCursor,
   configDefineCursor,
+  configDefineKeyAt,
   readConfigDefine,
 } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
 import type { SyntaxNode, Tree } from "@lezer/common";
 
 export type { ConfigDefineCursor };
+export { configDefineKeyAt };
 
 type Read = (from: number, to: number) => string;
 

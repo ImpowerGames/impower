@@ -8,6 +8,7 @@ import {
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { type Tree } from "@lezer/common";
 import {
   CompletionItemKind,
@@ -237,8 +238,20 @@ export const getStreamBlockHover = (
       range: document.range(keyword.from, keyword.to),
     };
   }
-  if (configKindAt(stack, (from, to) => document.read(from, to)) !== "stream") {
+  const read = (from: number, to: number) => document.read(from, to);
+  if (configKindAt(stack, read) !== "stream") {
     return null;
+  }
+  if (stack.some((node) => node.name === "LuauDefine")) {
+    const cursor = configCursorAt(tree, offset, read);
+    const key = cursor && cursor.path.length === 0 ? configDefineKeyAt(cursor, offset, read) : null;
+    if (!key || !Object.hasOwn(STREAM_SETTING_DOCS, key.field.key)) {
+      return null;
+    }
+    return {
+      contents: { kind: MarkupKind.Markdown, value: STREAM_SETTING_DOCS[key.field.key]! },
+      range: document.range(key.from, key.to),
+    };
   }
   const line = document.getLineText(position.line);
   const isNameChar = (ch: string | undefined) => !!ch && /\w/.test(ch);

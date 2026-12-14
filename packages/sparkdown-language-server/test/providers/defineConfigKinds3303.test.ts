@@ -490,6 +490,53 @@ describe("the editor reads `= { … }` tables and bracket keys as the compiler d
   });
 });
 
+describe("completion and hover at the edges of a define body (I-3303)", () => {
+  it("a selector typed inside `( … )` is not offered property names", () => {
+    expect(labels('define style.card {\n  (> t|) {\n    text_color = "#fff"\n  }\n}\n')).not.toContain("text_color");
+  });
+
+  it("a cursor outside a closed quoted value is not completing that value", () => {
+    expect(labels('define style.card {\n  text_align = "center"|\n}\n')).not.toContain("left");
+    expect(labels('define style.card {\n  text_align = |"center"\n}\n')).not.toContain("left");
+  });
+
+  it("a cursor right after the body's `{` completes as on a line of its own", () => {
+    expect(labels("define morph.blink {|}\n")).toEqual(expect.arrayContaining(labels("define morph.blink {\n  |\n}\n")));
+    expect(labels("define morph.blink {|}\n")).toContain("method");
+    expect(labels("define style.card {|}\n")).toContain("text_align");
+  });
+
+  it("a field right after the body's `{` has its hover", async () => {
+    expect(await hoverAt('define morph.blink {method = "bend"}\n', "method", 0)).not.toBe("");
+  });
+
+  for (const kind of ["animation", "morph"]) {
+    it(`a keyframe position typed after \`(\` inside \`keyframes = { … }\` in \`define ${kind}\` becomes a table field`, () => {
+      const table = (line: string) => `define ${kind}.blink {\n  keyframes = {\n    ${line}\n  }\n}\n`;
+      const open = table("(f|");
+      expect(accept(open, itemAt(open, "from")).text).toBe(table("from = {  }"));
+      const closed = table("(f|)");
+      expect(accept(closed, itemAt(closed, "from")).text).toBe(table("from = {  }"));
+    });
+  }
+
+  it("a stream setting has its hover under a bracket key, and none inside a string", async () => {
+    expect(await hoverAt('define stream.phone {\n  ["advance"] = "auto"\n}\n', "advance", 2)).not.toBe("");
+    expect(await hoverAt('define stream.phone {\n  note = "advance = auto"\n}\n', "advance", 2)).toBe("");
+  });
+
+  it("a style `image` under a bracket key has its hover", async () => {
+    expect(await hoverAt('define style.card {\n  ["image"] = "ui_box"\n}\n', "image", 2)).toBe(
+      await hoverAt('define style.card {\n  image = "ui_box"\n}\n', "image", 2),
+    );
+  });
+
+  it("a custom property key has its hover under a bracket key, and a bare word in a value has none", async () => {
+    expect(await hoverAt('define style.card {\n  ["__accent"] = "red"\n}\n', "__accent", 3)).toContain("`--accent`");
+    expect(await hoverAt('define style.card {\n  __accent = "red"\n  text_color = __accent\n}\n', "= __accent", 5)).toBe("");
+  });
+});
+
 describe("formatting keeps a parenthesised key as written (I-3303)", () => {
   it("spaces inside a selector key's parentheses stay, as they do in a style block's key", () => {
     const keyword = formatSource('style card {\n  @screen_size( sm ) { corner = 4px }\n}\n');

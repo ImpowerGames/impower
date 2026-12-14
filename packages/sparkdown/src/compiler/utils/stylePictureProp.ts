@@ -6,7 +6,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
 import { defineHeader } from "./defineParts";
 import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
-import { AstExprConstantString } from "../typecheck/Ast";
+import { AstExprConstantString, AstExprGlobal, AstExprLocal } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
@@ -86,7 +86,12 @@ export const readStylePictureProps = (
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
   const styleName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
   return configDefineFields(reading.fields, (key) => PICTURE_PROPS.has(getSparklePropertyName(key))).map(({ path, field }) => {
-    const value = field.value.kind === "scalar" && field.value.expr instanceof AstExprConstantString ? field.value.span : null;
+    const expr = field.value.kind === "scalar" ? field.value.expr : null;
+    const value =
+      field.value.kind === "scalar" &&
+      (expr instanceof AstExprConstantString || expr instanceof AstExprGlobal || expr instanceof AstExprLocal)
+        ? field.value.span
+        : null;
     const readings = readSelectorPath(path);
     return {
       property: getSparklePropertyName(field.key) as StylePictureName,

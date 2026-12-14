@@ -4,7 +4,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sp
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { type ConfigDefineCursor } from "./configCursor";
+import { type ConfigDefineCursor, configCursorAt, configDefineKeyAt } from "./configCursor";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -289,7 +289,6 @@ const NAME_HOSTS: Record<string, (stack: readonly SyntaxNode[], read: Read) => b
   StyleAttributeName: (stack) =>
     stack.some((node) => node.name === "LuauSparklePropAttribute") && stack.some((node) => SPARKLE_BODIES.has(node.name)),
   DeclarationScalarPropertyKey: (stack, read) => configKindAt(stack, read) === "style",
-  LuauVariableName: (stack, read) => inDefine(stack) && configKindAt(stack, read) === "style",
 };
 
 export const getCustomPropertyHover = (
@@ -306,7 +305,20 @@ export const getCustomPropertyHover = (
   let span: { from: number; to: number } | undefined;
   const read: Read = (from, to) => document.read(from, to);
   const nameNode = stack.find((node) => Object.hasOwn(NAME_HOSTS, node.name));
-  if (nameNode && NAME_HOSTS[nameNode.name]!(stack, read) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
+  if (inDefine(stack)) {
+    const cursor = configCursorAt(tree, offset, read);
+    const key = cursor?.reading.kind === "style" ? configDefineKeyAt(cursor, offset, read) : null;
+    const value = cursor && VALUE_HOST_KINDS.has(cursor.reading.kind) ? cursor.value : null;
+    if (key?.field.key.startsWith(PREFIX)) {
+      span = { from: key.from, to: key.to };
+    } else if (value?.quote) {
+      for (const match of read(value.from, value.to).matchAll(VAR_NAMES)) {
+        const from = value.from + match.index! + match[0].length - match[1]!.length;
+        const to = from + match[1]!.length;
+        if (offset >= from && offset <= to) span = { from, to };
+      }
+    }
+  } else if (nameNode && NAME_HOSTS[nameNode.name]!(stack, read) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
     span = { from: nameNode.from, to: nameNode.to };
   } else if (valueHost(stack, read)) {
     const lineStart = document.offsetAt({ line: position.line, character: 0 });

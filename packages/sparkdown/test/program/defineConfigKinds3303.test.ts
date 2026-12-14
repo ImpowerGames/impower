@@ -327,6 +327,16 @@ describe("the editor's readers see a define of the six kinds as its keyword form
     }
   });
 
+  it("a style's `image` written as a bare name links to the picture as a quoted name does", () => {
+    const pictureReads = (source: string) =>
+      referencesOf(source)
+        .filter((r) => r.text === "ui_box")
+        .map(({ kind, symbolIds }) => ({ kind, symbolIds }));
+    const quoted = pictureReads('define style.card {\n  image = "ui_box"\n}\n');
+    expect(quoted.length).toBeGreaterThan(0);
+    expect(pictureReads("define style.card {\n  image = ui_box\n}\n")).toEqual(expect.arrayContaining(quoted));
+  });
+
   it("a style's `image` inside `= { … }` declares the filtered image it declares inside `{ … }`", () => {
     const block = compiled("define style.card {", '  (@hovered) { image = "ui_box:shape.action" }', "}");
     const table = compiled("define style.card {", '  (@hovered) = { image = "ui_box:shape.action" }', "}");

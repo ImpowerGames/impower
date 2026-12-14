@@ -24,6 +24,7 @@ import { isDefineStatementStart } from "../../utils/defineStatement";
 import {
   type ConfigDefineKind,
   defineHeader,
+  defineBody,
   defineMemberContent,
   parenKeyText,
   propertyKeyNode,
@@ -128,6 +129,14 @@ export function lowerConfigDefine(
   return lowerStructDeclaration(kind, name, parent, body, sources, nameNode, ctx, diagnostics);
 }
 
+function emptyBodySpan(define: SyntaxNode): SourceSpan | null {
+  const body = defineBody(define);
+  const begin = body ? findChildByName(body, "LuauDefineBody_begin") : null;
+  const end = body ? findChildByName(body, "LuauDefineBody_end") : null;
+  if (!body || !begin) return null;
+  return { from: begin.to, to: end && end.to > end.from ? end.from : body.to };
+}
+
 export function readConfigDefineBody(
   define: SyntaxNode,
   kind: ConfigDefineKind,
@@ -142,7 +151,7 @@ export function readConfigDefineBody(
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues, fields, content: contentNode ? { from: contentNode.from, to: contentNode.to } : null };
+  return { body, sources, issues, fields, content: contentNode ? { from: contentNode.from, to: contentNode.to } : emptyBodySpan(define) };
 }
 
 interface ScalarOptions {

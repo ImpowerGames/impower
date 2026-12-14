@@ -18,7 +18,7 @@ import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sp
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
-import { configCursorAt } from "./configCursor";
+import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -315,15 +315,13 @@ const getMorphFieldHover = (
   let range: { start: Position; end: Position };
   if (morph.node.name === "LuauDefine") {
     const cursor = configCursorAt(tree, offset, read);
-    const field = cursor?.container.fields.find(
-      (candidate) => candidate.kind !== "item" && candidate.keySpan.from <= offset && offset <= candidate.keySpan.to,
-    );
-    if (!cursor || !field || field.kind === "item") {
+    const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
+    if (!cursor || !key) {
       return null;
     }
-    name = field.key;
+    name = key.field.key;
     path = cursor.path;
-    range = document.range(field.keySpan.from, field.keySpan.to);
+    range = document.range(key.from, key.to);
   } else {
     const line = document.getLineText(position.line);
     const isNameChar = (ch: string | undefined) => !!ch && /[\w]/.test(ch);

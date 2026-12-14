@@ -67,6 +67,7 @@ export interface ConfigDefineValueAt {
   from: number;
   quote: '"' | "'" | null;
   closed: boolean;
+  to: number;
   typedFrom: number;
   restTo: number;
 }
@@ -104,32 +105,25 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
   if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   if (!value || offset < value.span.from) {
-    return { key: field.key, from: offset, quote: null, closed: false, typedFrom: offset, restTo: offset };
+    return { key: field.key, from: offset, to: offset, quote: null, closed: false, typedFrom: offset, restTo: offset };
   }
   const text = read(value.span.from, value.span.to);
   const first = text.charAt(0);
   const quote = first === '"' || first === "'" ? first : null;
   const closed =
     !!quote && (value.expr instanceof AstExprConstantString || value.expr instanceof AstExprSparkdownInterpString);
+  if (quote && (offset <= value.span.from || (closed && offset >= value.span.to))) return null;
   const end = closed ? value.span.to - 1 : value.span.to;
   const typedFrom = Math.min(offset, quote ? value.span.from + 1 : value.span.from);
   // value-level: the text of a read value after the cursor
   const rest = offset < end ? WORD_AFTER.exec(read(offset, end))![0].length : 0;
-  return { key: field.key, from: value.span.from, quote, closed, typedFrom, restTo: offset + rest };
+  return { key: field.key, from: value.span.from, to: value.span.to, quote, closed, typedFrom, restTo: offset + rest };
 }
 
 export function configDefineCursor(reading: ConfigDefineReading, offset: number, read: Read): ConfigDefineCursor | null {
   const content = reading.content;
-  if (!content || offset <= content.from || offset > content.to) return null;
-  const body = read(content.from, content.from + 1) === "{";
-  const closeAt = body && read(content.to - 1, content.to) === "}" ? content.to - 1 : content.to;
-  if (offset > closeAt) return null;
-  let container: ConfigDefineContainer = {
-    form: "body",
-    fields: reading.fields,
-    open: body ? content.from + 1 : content.from,
-    close: closeAt,
-  };
+  if (!content || offset < content.from || offset > content.to) return null;
+  let container: ConfigDefineContainer = { form: "body", fields: reading.fields, open: content.from, close: content.to };
   const path: string[] = [];
   for (;;) {
     const inner = container.fields.find(
@@ -173,6 +167,23 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
     entryText: read(entryFrom, offset),
     value: entry ? valueAt(entry, offset, read) : null,
   };
+}
+
+export interface ConfigDefineKeyAt {
+  field: Exclude<ConfigField, { kind: "item" }>;
+  from: number;
+  to: number;
+}
+
+export function configDefineKeyAt(cursor: ConfigDefineCursor, offset: number, read: Read): ConfigDefineKeyAt | null {
+  for (const field of cursor.container.fields) {
+    if (field.kind === "item" || offset < field.keySpan.from || offset > field.keySpan.to) continue;
+    // value-level: the source text of a read key
+    const at = read(field.keySpan.from, field.keySpan.to).indexOf(field.key);
+    if (at < 0) return null;
+    return { field, from: field.keySpan.from + at, to: field.keySpan.from + at + field.key.length };
+  }
+  return null;
 }
 
 export interface ConfigDefineFieldAt {

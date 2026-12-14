@@ -368,6 +368,7 @@ const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
 
 const tableEntryText = (text: string): string => {
+  if (text.includes("=")) return text;
   const block = BLOCK_INSERT.exec(text);
   if (!block) return text;
   const key = block[2]!.trim();
@@ -419,12 +420,21 @@ const defineMorphEntry = (cursor: ConfigDefineCursor, offset: number, read: (fro
     positionRest,
   };
 };
-const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry): CompletionItem => {
+const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: boolean): CompletionItem => {
   const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
   if (!edit) return item;
   const text = edit.newText;
   if (item.labelDetails === undefined && item.detail === "keyframe position") {
     const position = String(item.label);
+    if (table) {
+      const opened = entry.opened ? 1 : 0;
+      const closing = entry.opened && entry.closed ? 1 : 0;
+      const range = {
+        start: { ...edit.range.start, character: edit.range.start.character - opened },
+        end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest + closing },
+      };
+      return { ...item, filterText: position, textEdit: { range, newText: `${position} = { $0 }` } };
+    }
     const newText = !entry.opened ? `(${position}) { $0 }` : entry.closed ? position : `${position}) { $0 }`;
     const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest } };
     return { ...item, filterText: position, textEdit: { range, newText } };
@@ -2133,7 +2143,7 @@ const completionsAt = (
     const morphCompletions = getMorphCompletions(
       (line) => document.getLineText(line),
       {
-        startLine: document.positionAt(morphNode.from).line,
+        startLine: morphCursor ? position.line - 1 : document.positionAt(morphNode.from).line,
         endLine: endNode
           ? document.positionAt(endNode.from).line
           : defineForm
@@ -2167,7 +2177,7 @@ const completionsAt = (
       if (!defineEntry) return morphCompletions;
       const fieldTable = morphCursor?.container.form === "table";
       return morphCompletions.map((item) => {
-        const written = defineMorphItem(item, defineEntry);
+        const written = defineMorphItem(item, defineEntry, fieldTable);
         return fieldTable ? asTableEntry(written) : written;
       });
     }
@@ -3122,12 +3132,21 @@ const completionsAt = (
         const after = textAfterCursor(bodyCursor, documentCursorOffset, read);
         const positionRest = KEYFRAME_POSITION_REST.exec(after)![0].length;
         const closed = after.startsWith(")", positionRest);
-        const range = document.range(documentCursorOffset - typed.length, documentCursorOffset + positionRest);
+        const table = bodyCursor.container.form === "table";
+        const range = table
+          ? document.range(
+              documentCursorOffset - typed.length - (opened ? 1 : 0),
+              documentCursorOffset + positionRest + (opened && closed ? 1 : 0),
+            )
+          : document.range(documentCursorOffset - typed.length, documentCursorOffset + positionRest);
         for (const keyword of KEYFRAME_POSITION_KEYWORDS) {
           completions.set(keyword, {
             label: keyword,
             filterText: keyword,
-            textEdit: { range, newText: !opened ? `(${keyword}) { $0 }` : closed ? keyword : `${keyword}) { $0 }` },
+            textEdit: {
+              range,
+              newText: table ? `${keyword} = { $0 }` : !opened ? `(${keyword}) { $0 }` : closed ? keyword : `${keyword}) { $0 }`,
+            },
             insertTextFormat: InsertTextFormat.Snippet,
             labelDetails: { description: "keyframe position" },
             kind: CompletionItemKind.Constant,
@@ -3227,7 +3246,7 @@ const completionsAt = (
     structKeyNode &&
     document.positionAt(structKeyNode.from).line === position.line
   ) {
-    if (isCursorAfterNodeText(structKeyNode)) {
+    if (isCursorAfterNodeText(structKeyNode) && !leftStack.some((node) => node.name === "LuauDefineParenKeyText")) {
       const defineContext = getDefineContext(leftStack, read);
       if (defineContext) {
         const lineText = document.getLineText(position.line);

@@ -24,7 +24,7 @@ export const STYLE_IMAGE_DOCUMENTATION = [
   `[The \`image\` property](${STYLE_PROPS_GUIDE})`,
 ].join("\n\n");
 
-const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName", "LuauVariableName"]);
+const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
 
 const HOSTS = STYLE_PICTURE_HOSTS;
 
@@ -38,7 +38,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
   const prop = readStylePictureProps(host.node, (from, to) => document.read(from, to)).find(
     (candidate) => candidate.key.from <= offset && offset <= candidate.key.to,
   );
-  if (prop?.property !== "image" || !stack.some((node) => KEY_NODES.has(node.name))) {
+  if (prop?.property !== "image" || (host.name !== "LuauDefine" && !stack.some((node) => KEY_NODES.has(node.name)))) {
     return null;
   }
   return {
