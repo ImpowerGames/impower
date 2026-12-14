@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,10 +79,104 @@ export function linkReason(scan, dir) {
   return null;
 }
 
+const MAX_EXEC_BUFFER = 64 * 1024 * 1024;
+const GIT_CONCURRENCY = 8;
+const GH_CONCURRENCY = 4;
+
+function createLimiter(limit) {
+  let active = 0;
+  const queue = [];
+  const next = () => {
+    if (active >= limit || !queue.length) return;
+    active++;
+    const { fn, resolve, reject } = queue.shift();
+    Promise.resolve()
+      .then(fn)
+      .then(resolve, reject)
+      .finally(() => {
+        active--;
+        next();
+      });
+  };
+  return (fn) =>
+    new Promise((resolve, reject) => {
+      queue.push({ fn, resolve, reject });
+      next();
+    });
+}
+
+async function mapLimit(items, limit, fn) {
+  if (!items.length) return [];
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const i = nextIndex++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  const count = Math.min(limit, items.length);
+  await Promise.all(Array.from({ length: count }, worker));
+  return results;
+}
+
+function spawnAsync(cmd, args, cwd, timeout) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    };
+    let child;
+    try {
+      child = spawn(cmd, args, { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (err) {
+      finish({ status: null, out: "", err: String(err?.message ?? err).trim() });
+      return;
+    }
+    const outChunks = [];
+    const errChunks = [];
+    let outBytes = 0;
+    let errBytes = 0;
+    let extraErr = "";
+    const timer = timeout
+      ? setTimeout(() => {
+          extraErr = "ETIMEDOUT";
+          try { child.kill(); } catch {}
+          finish({ status: null, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + extraErr).trim() });
+        }, timeout)
+      : null;
+    child.stdout?.on("data", (chunk) => {
+      outBytes += chunk.length;
+      if (outBytes <= MAX_EXEC_BUFFER) outChunks.push(chunk);
+      else {
+        extraErr = "stdout maxBuffer length exceeded";
+        try { child.kill(); } catch {}
+      }
+    });
+    child.stderr?.on("data", (chunk) => {
+      errBytes += chunk.length;
+      if (errBytes <= MAX_EXEC_BUFFER) errChunks.push(chunk);
+      else {
+        extraErr = "stderr maxBuffer length exceeded";
+        try { child.kill(); } catch {}
+      }
+    });
+    child.on("error", (err) => {
+      finish({ status: null, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + (err?.message ?? String(err))).trim() });
+    });
+    child.on("close", (code) => {
+      finish({ status: code, out: Buffer.concat(outChunks).toString("utf8").trim(), err: (Buffer.concat(errChunks).toString("utf8") + extraErr).trim() });
+    });
+  });
+}
+
 function listProcesses(exec) {
   const r =
     process.platform === "win32"
-      ? /* windows-hide: caller */ exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", '$all = Get-CimInstance Win32_Process; $now = [DateTime]::UtcNow; $all | ForEach-Object { "$($_.ProcessId)`t$($_.ParentProcessId)`t$(if ($_.CreationDate) { [int64]($now - $_.CreationDate.ToUniversalTime()).TotalMilliseconds })`t$($_.Name)`t$($_.CommandLine)" }'], undefined, 60_000)
+      ? /* windows-hide: caller */ exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", '$starts = @{}; Get-Process | ForEach-Object { try { if ($null -ne $_.StartTime) { $starts[$_.Id] = $_.StartTime.ToUniversalTime().Ticks.ToString() } } catch {} }; $all = Get-CimInstance Win32_Process; $now = [DateTime]::UtcNow; $all | ForEach-Object { "$($_.ProcessId)`t$($_.ParentProcessId)`t$(if ($_.CreationDate) { [int64]($now - $_.CreationDate.ToUniversalTime()).TotalMilliseconds })`t$($starts[[int]$_.ProcessId])`t$($_.Name)`t$($_.CommandLine)" }'], undefined, 60_000)
       : /* windows-hide: caller */ exec("ps", ["-eo", "pid=,ppid=,etimes=,comm=,args="], undefined, 60_000);
   if (r.status !== 0) return { ok: false, err: r.err || `exit ${r.status}` };
   return { ok: true, list: parseProcesses(r.out) };
@@ -91,9 +185,21 @@ function listProcesses(exec) {
 export function parseProcesses(text, win = process.platform === "win32") {
   const list = [];
   for (const line of text.split(/\r?\n/)) {
-    const m = win ? /^(\d+)\t(\d*)\t(-?\d*)\t([^\t]*)\t(.*)$/.exec(line) : /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(line);
+    if (win) {
+      const m6 = /^(\d+)\t(\d*)\t(-?\d*)\t(\d*)\t([^\t]*)\t(.*)$/.exec(line);
+      if (m6) {
+        const row = { pid: Number(m6[1]), ppid: m6[2] === "" ? null : Number(m6[2]), age: m6[3] === "" ? null : Math.max(0, Number(m6[3])), name: m6[5], cmd: m6[6] };
+        if (m6[4]) row.start = m6[4];
+        list.push(row);
+        continue;
+      }
+      const m5 = /^(\d+)\t(\d*)\t(-?\d*)\t([^\t]*)\t(.*)$/.exec(line);
+      if (m5) list.push({ pid: Number(m5[1]), ppid: m5[2] === "" ? null : Number(m5[2]), age: m5[3] === "" ? null : Math.max(0, Number(m5[3])), name: m5[4], cmd: m5[5] });
+      continue;
+    }
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(line);
     if (!m) continue;
-    list.push({ pid: Number(m[1]), ppid: m[2] === "" ? null : Number(m[2]), age: m[3] === "" ? null : Math.max(0, Number(m[3])) * (win ? 1 : 1000), name: m[4], cmd: m[5] });
+    list.push({ pid: Number(m[1]), ppid: Number(m[2]), age: Math.max(0, Number(m[3])) * 1000, name: m[4], cmd: m[5] });
   }
   return list;
 }
@@ -105,8 +211,11 @@ export const liveDeps = {
   pid: () => process.pid,
   now: () => new Date().toISOString(),
   exec(cmd, args, cwd, timeout) {
-    const r = spawnSync(cmd, args, { cwd, encoding: "utf8", windowsHide: true, timeout, maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(cmd, args, { cwd, encoding: "utf8", windowsHide: true, timeout, maxBuffer: MAX_EXEC_BUFFER });
     return { status: r.status, out: (r.stdout ?? "").trim(), err: ((r.stderr ?? "") + (r.error ? r.error.message : "")).trim() };
+  },
+  execAsync(cmd, args, cwd, timeout) {
+    return spawnAsync(cmd, args, cwd, timeout);
   },
   processes: () => listProcesses(liveDeps.exec),
   exists: (p) => fs.existsSync(p),
@@ -298,6 +407,21 @@ const tryExec = (deps, cmd, args, cwd, timeout) => {
   }
 };
 
+const runExec = (deps, cmd, args, cwd, timeout) =>
+  deps.execAsync && (deps.exec === liveDeps.exec || deps.execAsync !== liveDeps.execAsync)
+    ? deps.execAsync(cmd, args, cwd, timeout)
+    : Promise.resolve(deps.exec(cmd, args, cwd, timeout));
+
+const tryExecAsync = async (deps, cmd, args, cwd, timeout) => {
+  try {
+    return await runExec(deps, cmd, args, cwd, timeout);
+  } catch (err) {
+    return { status: null, out: "", err: String(err?.message ?? err).split("\n")[0] };
+  }
+};
+
+const ghLimitOf = (ctx) => (ctx.ghLimit ??= createLimiter(GH_CONCURRENCY));
+
 function githubRepo(ctx, deps) {
   if (ctx.github === undefined) {
     const url = tryExec(deps, "git", ["config", "--get", "remote.origin.url"], ctx.mainRoot);
@@ -307,17 +431,44 @@ function githubRepo(ctx, deps) {
   return ctx.github;
 }
 
-export function mergedPullRequest(branch, tip, ctx, deps) {
-  const repo = githubRepo(ctx, deps);
-  if (!repo || !tip) return null;
-  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
-  const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
-  if (r.status !== 0) return null;
-  for (const line of r.out.split(/\r?\n/)) {
+function parseMergedPrOutput(out, tip) {
+  for (const line of out.split(/\r?\n/)) {
     const m = /^(\d+) ([0-9a-f]{40})$/.exec(line.trim());
     if (m && m[2] === tip) return { number: Number(m[1]) };
   }
   return null;
+}
+
+export function mergedPullRequest(branch, tip, ctx, deps, { fresh = false } = {}) {
+  const repo = githubRepo(ctx, deps);
+  if (!repo || !tip) return null;
+  const key = `${branch}\0${tip}`;
+  ctx.mergedPrs ??= new Map();
+  if (!fresh && ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
+  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const r = tryExec(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
+  const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
+  ctx.mergedPrs.set(key, result);
+  return result;
+}
+
+async function mergedPullRequestAsync(branch, tip, ctx, deps) {
+  const repo = githubRepo(ctx, deps);
+  if (!repo || !tip) return null;
+  const key = `${branch}\0${tip}`;
+  ctx.mergedPrs ??= new Map();
+  if (ctx.mergedPrs.has(key)) return ctx.mergedPrs.get(key);
+  ctx.mergedPrPromises ??= new Map();
+  if (ctx.mergedPrPromises.has(key)) return ctx.mergedPrPromises.get(key);
+  const query = `repos/{owner}/{repo}/pulls?state=closed&per_page=30&head=${encodeURIComponent(`${repo.owner}:${branch}`)}`;
+  const promise = ghLimitOf(ctx)(async () => {
+    const r = await tryExecAsync(deps, "gh", ["api", query, "--jq", '.[] | select(.merged_at != null) | "\\(.number) \\(.head.sha)"'], ctx.mainRoot, 60_000);
+    const result = r.status === 0 ? parseMergedPrOutput(r.out, tip) : null;
+    ctx.mergedPrs.set(key, result);
+    return result;
+  });
+  ctx.mergedPrPromises.set(key, promise);
+  return promise;
 }
 
 export function headIdle(abs, deps) {
@@ -326,8 +477,20 @@ export function headIdle(abs, deps) {
   return at ? Date.parse(deps.now()) - Number(at) * 1000 : null;
 }
 
+async function headIdleAsync(abs, deps) {
+  const log = await tryExecAsync(deps, "git", ["reflog", "show", "--date=unix", "--format=%gd", "-n", "1", "HEAD"], abs);
+  const at = log.status === 0 ? /@\{(\d+)\}/.exec(log.out)?.[1] : null;
+  return at ? Date.parse(deps.now()) - Number(at) * 1000 : null;
+}
+
 const gitOrDie = (deps, args, cwd) => {
   const r = deps.exec("git", args, cwd);
+  if (r.status !== 0) die(`git ${args.join(" ")} failed in ${cwd}: ${r.err || r.out}`);
+  return r.out;
+};
+
+const gitOrDieAsync = async (deps, args, cwd) => {
+  const r = await runExec(deps, "git", args, cwd);
   if (r.status !== 0) die(`git ${args.join(" ")} failed in ${cwd}: ${r.err || r.out}`);
   return r.out;
 };
@@ -348,9 +511,39 @@ const stateFileOf = (worktree, d, exists) => {
   return files.find(exists) ?? files[0];
 };
 
-export function probeServers(worktree, deps) {
+function driverHasCandidateState(worktree, d, deps) {
+  for (const s of d.states) {
+    const file = path.join(worktree, s);
+    if (deps.lstat) {
+      try {
+        deps.lstat(file);
+        return { needed: true, sessionFiles: null };
+      } catch (err) {
+        if (err?.code !== "ENOENT") return { needed: true, sessionFiles: null };
+      }
+    } else {
+      try {
+        if (deps.exists(file)) return { needed: true, sessionFiles: null };
+      } catch {
+        return { needed: true, sessionFiles: null };
+      }
+    }
+  }
+  if (d.sessions) {
+    try {
+      const sessionFiles = (deps.sessionStates ?? checkoutStateFiles)(worktree);
+      if (sessionFiles.length > 0) return { needed: true, sessionFiles };
+      return { needed: false, sessionFiles: [] };
+    } catch {
+      return { needed: true, sessionFiles: null };
+    }
+  }
+  return { needed: false, sessionFiles: [] };
+}
+
+function activeDrivers(worktree, deps) {
   const seen = new Set();
-  const drivers = [...DRIVERS, ...LEGACY_DRIVERS].filter((d) => {
+  return [...DRIVERS, ...LEGACY_DRIVERS].filter((d) => {
     const file = path.join(worktree, d.driver);
     if (!deps.exists(file)) return false;
     let identity = file;
@@ -359,12 +552,43 @@ export function probeServers(worktree, deps) {
     seen.add(identity);
     return true;
   });
-  return drivers.map((d) => {
+}
+
+function judgeDriverProbe(worktree, d, r, sessionFiles, deps) {
+  const answer = serversFrom(`${r.out}\n${r.err}`, deps.pidAlive);
+  let judged = answer;
+  if (answer.state === "unknown") {
+    let extra = sessionFiles;
+    if (extra === null && d.sessions) {
+      try {
+        extra = (deps.sessionStates ?? checkoutStateFiles)(worktree);
+      } catch (err) {
+        return { state: "unknown", detail: `${answer.detail}; session state directory could not be read (${String(err?.code ?? err?.message ?? err).split("\n")[0]})`, driver: path.basename(path.dirname(d.driver)) };
+      }
+    }
+    judged = recordedServers([stateFileOf(worktree, d, deps.exists), ...(extra ?? [])], deps, answer.detail);
+  }
+  return { ...judged, driver: path.basename(path.dirname(d.driver)) };
+}
+
+export function probeServers(worktree, deps) {
+  return activeDrivers(worktree, deps).map((d) => {
+    const candidate = driverHasCandidateState(worktree, d, deps);
+    if (!candidate.needed) return { state: "down", driver: path.basename(path.dirname(d.driver)) };
     const r = deps.exec(process.execPath, [path.join(worktree, d.driver), "status", ...(d.sessions ? ["--all"] : [])], worktree, 60_000);
-    const answer = serversFrom(`${r.out}\n${r.err}`, deps.pidAlive);
-    const judged = answer.state === "unknown" ? recordedServers([stateFileOf(worktree, d, deps.exists), ...(d.sessions ? (deps.sessionStates ?? checkoutStateFiles)(worktree) : [])], deps, answer.detail) : answer;
-    return { ...judged, driver: path.basename(path.dirname(d.driver)) };
+    return judgeDriverProbe(worktree, d, r, candidate.sessionFiles, deps);
   });
+}
+
+async function probeServersAsync(worktree, deps) {
+  return Promise.all(
+    activeDrivers(worktree, deps).map(async (d) => {
+      const candidate = driverHasCandidateState(worktree, d, deps);
+      if (!candidate.needed) return { state: "down", driver: path.basename(path.dirname(d.driver)) };
+      const r = await runExec(deps, process.execPath, [path.join(worktree, d.driver), "status", ...(d.sessions ? ["--all"] : [])], worktree, 60_000);
+      return judgeDriverProbe(worktree, d, r, candidate.sessionFiles, deps);
+    })
+  );
 }
 
 export function recordedServer(stateFile, deps, detail) {
@@ -389,9 +613,17 @@ export function serverRows(results) {
   return results.filter((s) => s.state !== "down");
 }
 
-function statusOf(worktree, deps) {
-  const lines = gitOrDie(deps, ["status", "--porcelain", "--ignored=matching"], worktree).split(/\r?\n/).filter(Boolean);
+function parseStatusOutput(text) {
+  const lines = text.split(/\r?\n/).filter(Boolean);
   return { dirty: lines.filter((l) => !l.startsWith("!!")).length, ignored: lines.filter((l) => l.startsWith("!!")).map((l) => l.slice(3)) };
+}
+
+function statusOf(worktree, deps) {
+  return parseStatusOutput(gitOrDie(deps, ["status", "--porcelain", "--ignored=matching"], worktree));
+}
+
+async function statusOfAsync(worktree, deps) {
+  return parseStatusOutput(await gitOrDieAsync(deps, ["status", "--porcelain", "--ignored=matching"], worktree));
 }
 
 export function readReflog(text) {
@@ -442,6 +674,46 @@ export function detachedHistory(abs, ctx, deps) {
   }
   const held = [...new Set([...hashes, ...own.out.split(/\r?\n/).filter(Boolean)])];
   const alone = deps.exec("git", ["rev-list", "--count", ...held, "--not", "refs/remotes/origin/main", "--branches", "--remotes", "--tags"], ctx.mainRoot);
+  if (alone.status !== 0) facts.headLogUnknown = `whether its HEAD reflog holds commits nothing else reaches could not be read (${alone.err || alone.out})`;
+  else facts.headLogOrphans = Number(alone.out);
+  return facts;
+}
+
+async function detachedHistoryAsync(abs, ctx, deps) {
+  const facts = { inProgress: [], headLogUnknown: null, headLogOrphans: 0, headIdleMs: null };
+  for (const name of IN_PROGRESS) {
+    const r = await runExec(deps, "git", ["rev-parse", "--git-path", name], abs);
+    if (r.status !== 0 || !r.out) {
+      facts.headLogUnknown = `git could not locate its ${name} state (${r.err || r.out || `exit ${r.status}`})`;
+      return facts;
+    }
+    if (deps.exists(path.resolve(abs, r.out))) facts.inProgress.push(name);
+  }
+  const [log, own] = await Promise.all([
+    runExec(deps, "git", ["reflog", "show", "--date=unix", "--format=%H%x09%gd", "HEAD"], abs),
+    runExec(deps, "git", ["for-each-ref", "--format=%(objectname)", "refs/worktree", "refs/bisect", "refs/rewritten"], abs),
+  ]);
+  if (log.status !== 0) {
+    facts.headLogUnknown = `its HEAD reflog could not be read (${log.err || log.out || `exit ${log.status}`})`;
+    return facts;
+  }
+  const rows = log.out.split(/\r?\n/).filter(Boolean).map((l) => {
+    const [hash, sel] = l.split("\t");
+    return [hash, /@\{(\d+)\}$/.exec(sel ?? "")?.[1]];
+  });
+  const hashes = [...new Set(rows.map((r) => r[0]))];
+  const newest = Math.max(...rows.map((r) => Number(r[1])));
+  if (!rows.length || !Number.isFinite(newest) || hashes.length > MAX_HEAD_LOG) {
+    facts.headLogUnknown = rows.length ? "its HEAD reflog is too long or unreadable to check" : "its HEAD reflog is empty, so when it was last used cannot be told";
+    return facts;
+  }
+  facts.headIdleMs = Date.parse(deps.now()) - newest * 1000;
+  if (own.status !== 0) {
+    facts.headLogUnknown = `its per-worktree refs could not be read (${own.err || own.out || `exit ${own.status}`})`;
+    return facts;
+  }
+  const held = [...new Set([...hashes, ...own.out.split(/\r?\n/).filter(Boolean)])];
+  const alone = await runExec(deps, "git", ["rev-list", "--count", ...held, "--not", "refs/remotes/origin/main", "--branches", "--remotes", "--tags"], ctx.mainRoot);
   if (alone.status !== 0) facts.headLogUnknown = `whether its HEAD reflog holds commits nothing else reaches could not be read (${alone.err || alone.out})`;
   else facts.headLogOrphans = Number(alone.out);
   return facts;
@@ -503,6 +775,72 @@ export function gatherFacts(entry, ctx, deps) {
   return facts;
 }
 
+async function gatherFactsAsync(entry, ctx, deps) {
+  const abs = path.resolve(entry.path);
+  const facts = {
+    isMain: samePath(abs, ctx.mainRoot),
+    isDefault: false,
+    insideRoot: isUnder(abs, ctx.root),
+    root: ctx.root,
+    missing: !deps.exists(abs),
+    probeLeft: false,
+    unborn: /^0+$/.test(entry.head ?? ""),
+    dirty: 0,
+    ignored: [],
+    ownCommits: 0,
+    unpushed: 0,
+    remoteExists: false,
+    remoteAhead: 0,
+    mergedPr: null,
+    headIdleMs: null,
+    headOnMain: false,
+    onFirstParent: false,
+    committed: false,
+    created: false,
+    servers: [],
+    users: [],
+  };
+  facts.isDefault = !facts.isMain && Boolean(entry.branch) && ctx.defaultBranches.has(entry.branch);
+  facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);
+  if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;
+  if (entry.detached) {
+    facts.headOnMain = (await runExec(deps, "git", ["merge-base", "--is-ancestor", entry.head, "refs/remotes/origin/main"], ctx.mainRoot)).status === 0;
+    if (!facts.headOnMain) return facts;
+    const [detached, status, servers] = await Promise.all([detachedHistoryAsync(abs, ctx, deps), statusOfAsync(abs, deps), probeServersAsync(abs, deps)]);
+    Object.assign(facts, detached, status);
+    facts.servers = servers;
+    facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
+    return facts;
+  }
+  const ref = `refs/heads/${entry.branch}`;
+  const remoteRef = `refs/remotes/origin/${entry.branch}`;
+  const [status, remoteCheck, ownStr, reflog, servers] = await Promise.all([
+    statusOfAsync(abs, deps),
+    runExec(deps, "git", ["rev-parse", "--verify", "-q", remoteRef], ctx.mainRoot),
+    gitOrDieAsync(deps, ["rev-list", "--count", ref, "^refs/remotes/origin/main"], ctx.mainRoot),
+    runExec(deps, "git", ["reflog", "show", "--format=%H%x09%gs", ref], ctx.mainRoot),
+    probeServersAsync(abs, deps),
+  ]);
+  Object.assign(facts, status);
+  facts.remoteExists = remoteCheck.status === 0;
+  facts.ownCommits = Number(ownStr);
+  facts.onFirstParent = ctx.firstParent.has(entry.head);
+  Object.assign(facts, readReflog(reflog.status === 0 ? reflog.out : ""));
+  const [unpushedStr, remoteAheadStr, mergedPr, idleMs] = await Promise.all([
+    facts.remoteExists ? gitOrDieAsync(deps, ["rev-list", "--count", ref, "^refs/remotes/origin/main", `^${remoteRef}`], ctx.mainRoot) : Promise.resolve(null),
+    facts.remoteExists ? gitOrDieAsync(deps, ["rev-list", "--count", remoteRef, "^refs/remotes/origin/main"], ctx.mainRoot) : Promise.resolve("0"),
+    facts.ownCommits > 0 ? mergedPullRequestAsync(entry.branch, entry.head, ctx, deps) : Promise.resolve(null),
+    !facts.committed && facts.dirty === 0 ? headIdleAsync(abs, deps) : Promise.resolve(null),
+  ]);
+  facts.unpushed = facts.remoteExists ? Number(unpushedStr) : facts.ownCommits;
+  facts.remoteAhead = Number(remoteAheadStr);
+  facts.mergedPr = mergedPr;
+  facts.headIdleMs = idleMs;
+  facts.servers = servers;
+  facts.users = ctx.processes.ok ? usersOf(abs, ctx.processes.list, deps.pid()) : null;
+  return facts;
+}
+
 export function strayDirs(entries, root, listDirs) {
   const registered = entries.map((e) => path.resolve(e.path));
   const known = (p) => registered.some((r) => samePath(r, p));
@@ -525,10 +863,18 @@ export function strayDirs(entries, root, listDirs) {
 
 const PROBE_SUFFIX = ".removing";
 
+const parseLog = (log) => {
+  if (log && typeof log === "object" && Array.isArray(log.rows)) return log;
+  return { rows: readLogRows(typeof log === "string" ? log : ""), unfinishedPath: null, unfinishedBranch: null };
+};
+
 const unfinished = (log, key) => {
+  const snap = parseLog(log);
+  const slot = key === "path" ? "unfinishedPath" : "unfinishedBranch";
+  if (snap[slot]) return snap[slot];
   const last = new Map();
-  for (const r of readLogRows(log)) if (r.decision && r.path && (key === "path" || r.branch)) last.set(key === "path" ? norm(r.path) : r.branch, r);
-  return [...last.values()].filter((r) => r.decision === "failed" || r.decision === "removing");
+  for (const r of snap.rows) if (r.decision && r.path && (key === "path" || r.branch)) last.set(key === "path" ? norm(r.path) : r.branch, r);
+  return (snap[slot] = [...last.values()].filter((r) => r.decision === "failed" || r.decision === "removing"));
 };
 export const unfinishedRemovals = (log) => unfinished(log, "path");
 export const strandedBranches = (log) => unfinished(log, "branch");
@@ -540,6 +886,7 @@ const unfinishedNote = (r, deps, ctx, object) => {
 };
 
 export function strayReason(p, entries, log, deps, ctx) {
+  log = parseLog(log);
   const rel = (q) => path.relative(path.dirname(ctx.mainRoot), q);
   const base = p.endsWith(PROBE_SUFFIX) ? p.slice(0, -PROBE_SUFFIX.length) : null;
   if (base && entries.some((e) => samePath(e.path, base))) {
@@ -555,8 +902,9 @@ export function strayReason(p, entries, log, deps, ctx) {
 }
 
 export function readLogRows(text) {
+  if (text && typeof text === "object" && Array.isArray(text.rows)) return text.rows;
   const rows = [];
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of String(text ?? "").split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       rows.push(JSON.parse(line));
@@ -675,7 +1023,7 @@ export async function removeWorktree(entry, ctx, deps, { mergedPr = null } = {})
     if (own.status !== 0 || (Number(own.out) > 0 && !mergedPr)) return kept(`changed since it was classified: ${own.status === 0 ? `${n(Number(own.out), "commit")} not on origin/main` : own.err || own.out}; the tree is untouched`);
     if (Number(own.out) > 0) {
       const tip = tryExec(deps, "git", ["rev-parse", ref], ctx.mainRoot);
-      const still = tip.status === 0 && tip.out === entry.head ? mergedPullRequest(entry.branch, tip.out, ctx, deps) : null;
+      const still = tip.status === 0 && tip.out === entry.head ? mergedPullRequest(entry.branch, tip.out, ctx, deps, { fresh: true }) : null;
       if (still?.number !== mergedPr.number) return kept(`changed since it was classified: ${n(Number(own.out), "commit")} not on origin/main and the tip is no longer the head pull request #${mergedPr.number} merged; the tree is untouched`);
     }
   }
@@ -1019,9 +1367,10 @@ export function journalProcesses(text) {
   return procs;
 }
 
-export function recordedProcessAlive(pid, starts, deps) {
+export function recordedProcessAlive(pid, starts, deps, processStarts = null) {
   if (!deps.pidAlive(pid)) return false;
   if (!starts.size || !deps.processStart) return true;
+  if (processStarts?.has(pid)) return starts.has(processStarts.get(pid));
   let now;
   try {
     now = deps.processStart(pid);
@@ -1031,8 +1380,22 @@ export function recordedProcessAlive(pid, starts, deps) {
   return now !== null && starts.has(now);
 }
 
+function processStartsOf(processes) {
+  if (!processes?.ok || !Array.isArray(processes.list)) return null;
+  const starts = new Map();
+  for (const p of processes.list) if (typeof p.start === "string" && p.start) starts.set(p.pid, p.start);
+  return starts.size ? starts : null;
+}
+
 export function numberState(number, deps, cwd) {
   const r = deps.exec("gh", ["api", `repos/{owner}/{repo}/issues/${number}`, "--jq", '.state + " " + (if .pull_request then "PR" else "issue" end)'], cwd, 60_000);
+  const m = r.status === 0 ? /^(open|closed) (PR|issue)$/.exec(r.out) : null;
+  if (m) return { state: m[1], kind: m[2] };
+  return { state: null, err: r.err || (r.status === 0 ? `unexpected output ${JSON.stringify(r.out)}` : "no output") };
+}
+
+async function numberStateAsync(number, deps, ctx) {
+  const r = await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", `repos/{owner}/{repo}/issues/${number}`, "--jq", '.state + " " + (if .pull_request then "PR" else "issue" end)'], ctx.mainRoot, 60_000));
   const m = r.status === 0 ? /^(open|closed) (PR|issue)$/.exec(r.out) : null;
   if (m) return { state: m[1], kind: m[2] };
   return { state: null, err: r.err || (r.status === 0 ? `unexpected output ${JSON.stringify(r.out)}` : "no output") };
@@ -1045,6 +1408,15 @@ function registeredWorktrees(ctx, deps) {
   const entries = inventory.status === 0 ? parseWorktreeList(inventory.out) : [];
   const reason = !entries.length || entries.some((entry) => !path.isAbsolute(entry.path)) || !entries.some((entry) => samePath(entry.path, ctx.mainRoot)) ? `registered worktree inventory could not be read (${inventory.err || "incomplete inventory"})` : null;
   return { entries, reason };
+}
+
+function worktreeInventory(ctx, deps) {
+  const { entries, reason } = registeredWorktrees(ctx, deps);
+  const resolved = entries.map((entry) => {
+    try { return { entry, physical: physicalPath(entry.path, deps), physicalErr: null }; }
+    catch (err) { return { entry, physical: null, physicalErr: err }; }
+  });
+  return { entries, reason, resolved };
 }
 
 function physicalPath(value, deps) {
@@ -1091,17 +1463,16 @@ export function embeddedRepoDependency(repo, kind, jobDir, deps) {
   return null;
 }
 
-function jobProtection(dir, deps, ctx, { judgeClones = false } = {}) {
+function jobProtection(dir, deps, ctx, { judgeClones = false, fresh = false } = {}) {
   const reasons = [];
-  const { entries, reason } = registeredWorktrees(ctx, deps);
+  const inv = !fresh && ctx.worktreeInventory ? ctx.worktreeInventory : worktreeInventory(ctx, deps);
+  const { resolved, reason } = inv;
   if (reason) reasons.push(reason);
   let physicalDir;
   try { physicalDir = physicalPath(dir, deps); }
   catch (err) { reasons.push(`job ownership path could not be resolved at ${dir}: ${err.code ?? err.message}`); }
-  for (const entry of entries) {
-    let physicalEntry;
-    try { physicalEntry = physicalPath(entry.path, deps); }
-    catch (err) { reasons.push(`registered ownership path could not be resolved at ${entry.path}: ${err.code ?? err.message}`); }
+  for (const { entry, physical: physicalEntry, physicalErr } of resolved) {
+    if (physicalErr) reasons.push(`registered ownership path could not be resolved at ${entry.path}: ${physicalErr.code ?? physicalErr.message}`);
     if (samePath(entry.path, dir) || isUnder(entry.path, dir) || (physicalDir && physicalEntry && (samePath(physicalEntry, physicalDir) || isUnder(physicalEntry, physicalDir)))) reasons.push(`protected registered worktree ${path.resolve(entry.path)}`);
   }
   const pending = [dir];
@@ -1132,14 +1503,9 @@ function jobProtection(dir, deps, ctx, { judgeClones = false } = {}) {
   return reasons.join("; ");
 }
 
-export function classifyJob(name, dir, deps, ctx) {
-  const m = /^pr-(\d+)$/.exec(name);
-  const test = /^test-/.test(name);
-  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+function finishClassifyJob(m, test, github, dir, deps, ctx) {
   const keep = [];
-  let github = null;
   if (m) {
-    github = numberState(Number(m[1]), deps, ctx.mainRoot);
     if (github.state === null) keep.push(`the state of #${m[1]} could not be read (${github.err})`);
     else if (github.state === "open") keep.push(`${github.kind} #${m[1]} is open`);
   }
@@ -1150,6 +1516,7 @@ export function classifyJob(name, dir, deps, ctx) {
   if (unreadable.length) keep.push(`${n(unreadable.length, "directory", "directories")} inside it could not be read (${listSome(unreadable, 2)})`);
   const live = new Set();
   const unreadableStart = new Set();
+  const processStarts = ctx.processStarts ?? processStartsOf(ctx.processes);
   for (const journal of journals) {
     let procs;
     try {
@@ -1161,7 +1528,7 @@ export function classifyJob(name, dir, deps, ctx) {
     else {
       for (const [pid, starts] of procs) {
         if (pid === deps.pid()) continue;
-        const alive = recordedProcessAlive(pid, starts, deps);
+        const alive = recordedProcessAlive(pid, starts, deps, processStarts);
         if (alive === "unreadable") unreadableStart.add(pid);
         else if (alive) live.add(pid);
       }
@@ -1175,6 +1542,22 @@ export function classifyJob(name, dir, deps, ctx) {
   if (keep.length) return { remove: false, reason: keep.join("; ") };
   const why = m ? `${github.kind} #${m[1]} is closed and` : "a test's scratch directory, and";
   return { remove: true, judgeClones, reason: `${why} no process its journals record is running; ${n(journals.length, "journal")}` };
+}
+
+export function classifyJob(name, dir, deps, ctx) {
+  const m = /^pr-(\d+)$/.exec(name);
+  const test = /^test-/.test(name);
+  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+  const github = m ? numberState(Number(m[1]), deps, ctx.mainRoot) : null;
+  return finishClassifyJob(m, test, github, dir, deps, ctx);
+}
+
+async function classifyJobAsync(name, dir, deps, ctx) {
+  const m = /^pr-(\d+)$/.exec(name);
+  const test = /^test-/.test(name);
+  if (!m && !test) return { remove: false, reason: "not a pr-<N> or test-* job directory; left for a person" };
+  const github = m ? await numberStateAsync(Number(m[1]), deps, ctx) : null;
+  return finishClassifyJob(m, test, github, dir, deps, ctx);
 }
 
 const jobRemovalRetry = {
@@ -1215,18 +1598,14 @@ function unlinkLinksIn(dir, guard = () => {}, removedLink = () => {}) {
   return found;
 }
 
-export function cleanJobs(ctx, deps, apply, record) {
-  const root = jobRootOf(ctx.mainRoot);
-  const names = deps.listDirs(root);
+function settleJobs(root, names, verdicts, ctx, deps, apply, record) {
   const log = deps.log;
-  if (!names.length) return { failed: 0, rows: [] };
-  log("");
-  log(`review job directories under ${root}:`);
   const rows = [];
   let failed = 0;
-  for (const name of names) {
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const dir = path.join(root, name);
-    const verdict = classifyJob(name, dir, deps, ctx);
+    const verdict = verdicts[i];
     let decision = verdict.remove ? "remove" : "keep";
     let why = verdict.reason;
     if (apply) {
@@ -1235,7 +1614,7 @@ export function cleanJobs(ctx, deps, apply, record) {
         record({ decision: "removing", path: dir, why });
         try {
           const unlinked = removeJobDir(dir, () => {
-            const protection = jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones });
+            const protection = jobProtection(dir, deps, ctx, { judgeClones: verdict.judgeClones, fresh: true });
             if (protection) throw new Refusal(protection);
           });
           decision = "removed";
@@ -1254,6 +1633,28 @@ export function cleanJobs(ctx, deps, apply, record) {
   const removable = rows.filter((r) => r.decision === "remove" || r.decision === "removed" || r.decision === "failed").length;
   log(`${n(rows.length, "job directory", "job directories")}: ${removable} ${apply ? "removable" : "to remove"}, ${rows.length - removable} kept.`);
   return { failed, rows };
+}
+
+export function cleanJobs(ctx, deps, apply, record) {
+  const root = jobRootOf(ctx.mainRoot);
+  const names = deps.listDirs(root);
+  if (!names.length) return { failed: 0, rows: [] };
+  deps.log("");
+  deps.log(`review job directories under ${root}:`);
+  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
+  const verdicts = names.map((name) => classifyJob(name, path.join(root, name), deps, jobCtx));
+  return settleJobs(root, names, verdicts, ctx, deps, apply, record);
+}
+
+async function cleanJobsAsync(ctx, deps, apply, record) {
+  const root = jobRootOf(ctx.mainRoot);
+  const names = deps.listDirs(root);
+  if (!names.length) return { failed: 0, rows: [] };
+  deps.log("");
+  deps.log(`review job directories under ${root}:`);
+  const jobCtx = { ...ctx, worktreeInventory: ctx.worktreeInventory ?? worktreeInventory(ctx, deps) };
+  const verdicts = await mapLimit(names, GH_CONCURRENCY, (name) => classifyJobAsync(name, path.join(root, name), deps, jobCtx));
+  return settleJobs(root, names, verdicts, ctx, deps, apply, record);
 }
 
 export const filerJobRootOf = (mainRoot) => `${path.resolve(mainRoot)}.filer-jobs`;
@@ -1303,7 +1704,8 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
   const log = deps.log;
   log("");
   log(`filer job directories under ${root}:`);
-  const jobCtx = { ...ctx, worktrees: registeredWorktrees(ctx, deps) };
+  const inventory = ctx.worktreeInventory ?? worktreeInventory(ctx, deps);
+  const jobCtx = { ...ctx, worktrees: inventory, worktreeInventory: inventory };
   const rows = [];
   let failed = 0;
   let removable = 0;
@@ -1324,7 +1726,8 @@ export async function cleanFilerJobs(ctx, deps, apply, record) {
         record({ decision: "removing", path: dir, why });
         try {
           removeJobDir(dir, () => {
-            const again = classifyFilerJob(dir, deps, { ...jobCtx, worktrees: registeredWorktrees(ctx, deps) });
+            const freshInv = worktreeInventory(ctx, deps);
+            const again = classifyFilerJob(dir, deps, { ...jobCtx, worktrees: freshInv, worktreeInventory: freshInv });
             if (!again.remove) throw new Refusal(again.reason);
           });
           decision = "removed";
@@ -1456,21 +1859,26 @@ export function classifyBranch(branch, tip, ctx, deps) {
   return { remove: false, reason: `${n(count, "commit")} not on origin/main${remoteExists ? pushed ? ` (all on ${remote}; a pull request may be open)` : ` (${unpushed.status === 0 ? n(Number(unpushed.out), "commit") : "some"} on neither origin/main nor ${remote})` : `, and no ${remote} holds them`}; no worktree holds it; left for a person` };
 }
 
-export function cleanBranches(ctx, deps, apply, record, entries, stranded = []) {
+async function classifyBranchAsync(branch, tip, ctx, deps) {
+  const remote = `origin/${branch}`;
+  const [remoteCheck, own] = await Promise.all([
+    tryExecAsync(deps, "git", ["rev-parse", "--verify", "-q", `refs/remotes/${remote}`], ctx.mainRoot),
+    tryExecAsync(deps, "git", ["rev-list", "--count", `refs/heads/${branch}`, "^refs/remotes/origin/main"], ctx.mainRoot),
+  ]);
+  const remoteExists = remoteCheck.status === 0;
+  const remoteState = remoteExists ? `${remote} still exists` : `no ${remote}`;
+  if (own.status !== 0) return { remove: false, reason: `whether its commits are on origin/main could not be read (${own.err || own.out}); left for a person` };
+  const count = Number(own.out);
+  if (count === 0) return { remove: true, reason: `every commit on it is on origin/main and no worktree holds it; ${remoteState}` };
+  const pr = await mergedPullRequestAsync(branch, tip, ctx, deps);
+  if (pr) return { remove: true, reason: `merged by pull request #${pr.number}, squashed or rebased onto origin/main at this tip, and no worktree holds it; ${remoteState}` };
+  const unpushed = remoteExists ? await tryExecAsync(deps, "git", ["rev-list", "--count", `refs/heads/${branch}`, "^refs/remotes/origin/main", `^refs/remotes/${remote}`], ctx.mainRoot) : own;
+  const pushed = unpushed.status === 0 && Number(unpushed.out) === 0;
+  return { remove: false, reason: `${n(count, "commit")} not on origin/main${remoteExists ? pushed ? ` (all on ${remote}; a pull request may be open)` : ` (${unpushed.status === 0 ? n(Number(unpushed.out), "commit") : "some"} on neither origin/main nor ${remote})` : `, and no ${remote} holds them`}; no worktree holds it; left for a person` };
+}
+
+function settleBranches(rows, ctx, deps, apply, record) {
   const log = deps.log;
-  const list = tryExec(deps, "git", ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"], ctx.mainRoot);
-  if (list.status !== 0) {
-    log("");
-    log(`local branches could not be listed (${list.err || list.out}); none was judged`);
-    return { failed: 0, rows: [] };
-  }
-  const held = new Set([...entries.map((e) => e.branch), ...stranded].filter(Boolean));
-  const rows = [];
-  for (const line of list.out.split(/\r?\n/)) {
-    const [branch, tip] = line.split("\t");
-    if (!branch || ctx.defaultBranches.has(branch) || held.has(branch)) continue;
-    rows.push({ branch, tip, ...classifyBranch(branch, tip, ctx, deps) });
-  }
   if (!rows.length) return { failed: 0, rows: [] };
   log("");
   log(`local branches no worktree holds in ${ctx.mainRoot}:`);
@@ -1502,6 +1910,44 @@ export function cleanBranches(ctx, deps, apply, record, entries, stranded = []) 
   const gone = rows.filter((r) => r.decision === "remove" || r.decision === "removed").length;
   log(`${n(rows.length, "local branch", "local branches")} no worktree holds: ${gone} ${apply ? "removed" : "to remove"}, ${rows.length - gone} kept${failed ? `, ${failed} failed` : ""}.`);
   return { failed, rows };
+}
+
+export function cleanBranches(ctx, deps, apply, record, entries, stranded = []) {
+  const log = deps.log;
+  const list = tryExec(deps, "git", ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"], ctx.mainRoot);
+  if (list.status !== 0) {
+    log("");
+    log(`local branches could not be listed (${list.err || list.out}); none was judged`);
+    return { failed: 0, rows: [] };
+  }
+  const held = new Set([...entries.map((e) => e.branch), ...stranded].filter(Boolean));
+  const candidates = [];
+  for (const line of list.out.split(/\r?\n/)) {
+    const [branch, tip] = line.split("\t");
+    if (!branch || ctx.defaultBranches.has(branch) || held.has(branch)) continue;
+    candidates.push({ branch, tip });
+  }
+  const rows = candidates.map(({ branch, tip }) => ({ branch, tip, ...classifyBranch(branch, tip, ctx, deps) }));
+  return settleBranches(rows, ctx, deps, apply, record);
+}
+
+async function cleanBranchesAsync(ctx, deps, apply, record, entries, stranded = []) {
+  const log = deps.log;
+  const list = await tryExecAsync(deps, "git", ["for-each-ref", "--format=%(refname:short)%09%(objectname)", "refs/heads"], ctx.mainRoot);
+  if (list.status !== 0) {
+    log("");
+    log(`local branches could not be listed (${list.err || list.out}); none was judged`);
+    return { failed: 0, rows: [] };
+  }
+  const held = new Set([...entries.map((e) => e.branch), ...stranded].filter(Boolean));
+  const candidates = [];
+  for (const line of list.out.split(/\r?\n/)) {
+    const [branch, tip] = line.split("\t");
+    if (!branch || ctx.defaultBranches.has(branch) || held.has(branch)) continue;
+    candidates.push({ branch, tip });
+  }
+  const rows = await mapLimit(candidates, GIT_CONCURRENCY, async ({ branch, tip }) => ({ branch, tip, ...(await classifyBranchAsync(branch, tip, ctx, deps)) }));
+  return settleBranches(rows, ctx, deps, apply, record);
 }
 
 const ROOT_FILE_AGE_MS = 24 * 60 * 60 * 1000;
@@ -1572,6 +2018,38 @@ function ticketState(issue, ctx, deps) {
     ctx.ticketStates.set(issue, /^(open|closed)$/.test(r.out) && r.status === 0 ? { repo, state: r.out } : { repo, err: r.err || `unexpected output ${JSON.stringify(r.out)}` });
   }
   return ctx.ticketStates.get(issue);
+}
+
+async function prefetchTicketStates(items, ctx, deps) {
+  const issues = new Set();
+  for (const item of items) {
+    for (const dir of item.dirs) {
+      const [, kind, number] = SESSION_ARTIFACT.exec(path.basename(dir)) ?? [null, "writer", null];
+      if (kind !== "writer") {
+        const issue = Number(number);
+        if (Number.isSafeInteger(issue) && issue >= 1) issues.add(issue);
+      } else {
+        const owner = readOwner(dir, deps);
+        if (Number.isSafeInteger(owner?.issue) && owner.issue >= 1 && typeof owner?.worktree === "string" && path.isAbsolute(owner.worktree)) {
+          try {
+            deps.lstat(owner.worktree);
+            issues.add(owner.issue);
+          } catch {}
+        }
+      }
+    }
+  }
+  ctx.ticketStates ??= new Map();
+  const missing = [...issues].filter((issue) => !ctx.ticketStates.has(issue));
+  if (!missing.length) return;
+  let repo = null;
+  try { repo = ticketsRepo(); } catch { repo = null; }
+  await mapLimit(missing, GH_CONCURRENCY, async (issue) => {
+    const r = repo
+      ? await ghLimitOf(ctx)(() => tryExecAsync(deps, "gh", ["api", `repos/${repo}/issues/${issue}`, "--jq", ".state"], ctx.mainRoot, 60_000))
+      : { status: null, err: "the tickets repository could not be read from .agents/repos.json" };
+    ctx.ticketStates.set(issue, /^(open|closed)$/.test(r.out) && r.status === 0 ? { repo, state: r.out } : { repo, err: r.err || `unexpected output ${JSON.stringify(r.out)}` });
+  });
 }
 
 const DESKTOP_PROJECT = /^[0-9a-f]{16}$/;
@@ -1717,6 +2195,7 @@ export async function cleanWriterArtifacts(ctx, deps, apply, record) {
     if (dirs.length || files.length) items.push({ ...session, dirs, files });
   }
   if (!items.length) return { failed: 0, rows: [] };
+  await prefetchTicketStates(items, ctx, deps);
   const log = deps.log;
   const rows = [];
   let failed = 0;
@@ -1876,22 +2355,22 @@ export async function main(argv, deps = liveDeps) {
   }
   ctx.firstParent = new Set(gitOrDie(deps, ["rev-list", "--first-parent", "refs/remotes/origin/main"], mainRoot).split(/\s+/).filter(Boolean));
   ctx.processes = deps.processes();
+  ctx.processStarts = processStartsOf(ctx.processes);
   record({ run: argv.join(" "), main: mainRoot });
 
-  const rows = [];
-  for (const entry of entries) {
+  const rows = await mapLimit(entries, GIT_CONCURRENCY, async (entry) => {
     let facts = null;
     let verdict;
     try {
-      facts = gatherFacts(entry, ctx, deps);
+      facts = await gatherFactsAsync(entry, ctx, deps);
       verdict = classify(entry, facts);
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
       verdict = { remove: false, reasons: [`git could not judge it (${err.message}); left for a person`] };
     }
-    rows.push({ entry, verdict, facts, stray: false, sized: verdict.remove || Boolean(entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") });
-  }
-  const earlier = deps.readLog(logPath);
+    return { entry, verdict, facts, stray: false, sized: verdict.remove || Boolean(entry.prunable && facts && !facts.missing), size: null, decision: verdict.remove ? "remove" : "keep", why: verdict.reasons.join("; ") };
+  });
+  const earlier = parseLog(deps.readLog(logPath));
   const strayPaths = strayDirs(entries, ctx.root, deps.listDirs);
   for (const p of strayPaths) {
     rows.push({ entry: { path: p, branch: null, detached: false }, verdict: { remove: false }, stray: true, sized: true, size: null, decision: "keep", why: strayReason(p, entries, earlier, deps, ctx) });
@@ -1962,10 +2441,13 @@ export async function main(argv, deps = liveDeps) {
     log(summary);
     record({ summary });
   }
-  const branches = cleanBranches(ctx, deps, apply, record, apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries, [...unfinishedRemovals(deps.readLog(logPath)), ...strandedBranches(deps.readLog(logPath))].map((r) => r.branch));
+  const postLog = apply ? parseLog(deps.readLog(logPath)) : earlier;
+  const branchEntries = apply ? parseWorktreeList(gitOrDie(deps, ["worktree", "list", "--porcelain"], cwd)) : entries;
+  const branches = await cleanBranchesAsync(ctx, deps, apply, record, branchEntries, [...unfinishedRemovals(postLog), ...strandedBranches(postLog)].map((r) => r.branch));
   const rootFiles = cleanRootFiles(ctx, deps, apply, record);
   const drivers = await cleanDriverDirs(ctx, deps, apply, record, rows);
-  const jobs = cleanJobs(ctx, deps, apply, record);
+  ctx.worktreeInventory = worktreeInventory(ctx, deps);
+  const jobs = await cleanJobsAsync(ctx, deps, apply, record);
   const filerJobs = await cleanFilerJobs(ctx, deps, apply, record);
   const scratch = await cleanScratch(ctx, deps, apply, record);
   const artifacts = await cleanWriterArtifacts(ctx, deps, apply, record);
