@@ -95,6 +95,14 @@ await check("the loop fixture runs its loop before a skipped branch that holds t
   assert.equal(loop.target.passes, 1234);
 });
 
+await check("a fixture selection that would leave the line it selects is refused, and takes no word", () => {
+  const select = (args) => bench.benchTarget(parseBenchArgs(["--fixture", "--mode", "select", ...args]), target);
+  assert.deepEqual(select(["--from", "2"]), { line: target.line, word: undefined });
+  assert.deepEqual(select(["--from", String(target.line), "--line", "5"]), { line: 5, word: undefined });
+  assert.throws(() => select(["--from", String(target.line)]), new RegExp(`differs from the fixture's target line ${target.line}`));
+  assert.deepEqual(bench.benchTarget(parseBenchArgs(["--fixture"]), target), { line: target.line, word: target.word });
+});
+
 await check("the benchmark's arguments and default replacements", () => {
   assert.deepEqual(parseBenchArgs(["--fixture"]), { mode: "both", samples: 12, warmup: 4, fixture: true });
   assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "edit", "--options", "a,b"]), {
@@ -108,7 +116,14 @@ await check("the benchmark's arguments and default replacements", () => {
   });
   assert.throws(() => parseBenchArgs(["--project", "p"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--project", "--fixture"]), /--project needs a value/);
-  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage, cold or packed/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "fast"]), /preview, edit, both, coverage, cold, packed or select/);
+  assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3535", "--mode", "select", "--from", "3524"]), { mode: "select", samples: 12, warmup: 4, project: "p", line: 3535, from: 3524 });
+  assert.deepEqual(parseBenchArgs(["--fixture", "--mode", "select", "--from", "2"]), { mode: "select", samples: 12, warmup: 4, fixture: true, from: 2 });
+  assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "select", "--from", "3"]), /--project --mode select needs --line/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "select"]), /--mode select and --from go together/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--from", "3"]), /--mode select and --from go together/);
+  assert.throws(() => parseBenchArgs(["--project", "p", "--line", "3", "--mode", "select", "--from", "3"]), /differs from --line/);
+  assert.throws(() => parseBenchArgs(["--project", "p", "--line", "3", "--word", "w", "--mode", "select", "--from", "2"]), /edits nothing/);
   assert.deepEqual(parseBenchArgs(["--project", "p", "--line", "3515", "--word", "concerned", "--mode", "packed"]), { mode: "packed", samples: 12, warmup: 4, project: "p", line: 3515, word: "concerned" });
   assert.throws(() => parseBenchArgs(["--project", "p", "--mode", "packed"]), /--line and --word/);
   assert.throws(() => parseBenchArgs(["--fixture", "--structural", "--mode", "packed"]), /--structural measures the edit mode alone/);
