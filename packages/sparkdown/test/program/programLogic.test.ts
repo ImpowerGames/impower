@@ -203,6 +203,39 @@ describe("the writer", () => {
     ).toEqual(["JumpIfKeep", "JumpIfKeep flags 1", "JumpIfFalse flags 1", "JumpIfFalse flags 2"]);
   });
 
+  it("flags only an `if` expression's arm, not the `and` and `or` inside its test or an inline conditional's", () => {
+    const jumps = (body: string) =>
+      code(body, "store a = 1\nstore b = 2\n")
+        .flat()
+        .filter((op) => op.startsWith("JumpIf"))
+        .map((op) => op.replace(/ \d+/, ""));
+    expect(jumps("local x = if a and b then 1 elseif a or b then 2 else 3\n")).toEqual([
+      "JumpIfKeep",
+      "JumpIfFalse flags 3",
+      "JumpIfKeep flags 1",
+      "JumpIfFalse flags 3",
+    ]);
+    expect(jumps('Hello {if a and b then "yes" elseif a or b then "maybe" else "no"}.\n')).toEqual([
+      "JumpIfKeep",
+      "JumpIfFalse flags 2",
+      "JumpIfKeep flags 1",
+      "JumpIfFalse flags 2",
+    ]);
+  });
+
+  it("plays a story-scope declaration's `and`, `or` and `if` expression unforced and unrecorded", () => {
+    const root = chunked(
+      start("Values {a} {b} {c}.\n", "store n = 0\nstore a = n and 5\nstore b = n or 6\nstore c = if n then 7 else 8\n"),
+    );
+    const story = new ProgramStory(root);
+    const recorded: boolean[] = [];
+    story.onEvaluateCondition = (value) => recorded.push(value);
+    story.simulator = { forceCondition: () => false, willForceCondition: () => true } as never;
+    story.ResetState();
+    expect(recorded).toEqual([]);
+    expect(story.Continue()).toBe("Values 5 0 7.\n");
+  });
+
   it("emits an index as Index and a stored property as StoreIndex", () => {
     const [, read, store] = code("local t = { x = 1 }\nlocal v = t[1]\nt.x = 5\n");
     expect(read).toEqual(["GetVar t", "Int 1", "Index", "SetVar v flags 1"]);

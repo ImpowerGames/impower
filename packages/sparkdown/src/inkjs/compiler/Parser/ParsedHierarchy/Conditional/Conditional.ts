@@ -42,7 +42,11 @@ export class Conditional extends ParsedObject {
   // for each branch to compare with, and pops it when no branch took it.
   public override EmitProgram(emitter: ProgramEmitter): void {
     if (this.initialCondition) {
-      emitter.emitObject(this.initialCondition);
+      if (this.branches[0]?.isTrueBranch) {
+        emitter.emitDecisionTest(this.initialCondition);
+      } else {
+        emitter.emitObject(this.initialCondition);
+      }
     }
     const end: ProgramLabel = { offset: -1 };
     for (const branch of this.branches) {

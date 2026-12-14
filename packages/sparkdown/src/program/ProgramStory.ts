@@ -2086,7 +2086,7 @@ export class ProgramStory implements StoryEngine {
     position: ProgramPosition,
     truthy: boolean,
   ): boolean {
-    if (this.root.inFunction(position.sequence)) {
+    if (this._declarationRunning !== null || this.root.inFunction(position.sequence)) {
       return truthy;
     }
     const forced = this.simulator?.forceCondition(

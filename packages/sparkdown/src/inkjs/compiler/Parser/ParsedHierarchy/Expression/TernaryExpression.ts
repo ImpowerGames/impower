@@ -63,7 +63,7 @@ export class TernaryExpression extends Expression {
         ends.forEach((end) => emitter.bind(end));
         return;
       }
-      emitter.emitObject(branch.condition);
+      emitter.emitDecisionTest(branch.condition);
       const next = emitter.jump(
         Op.JumpIfFalse,
         JUMP_LUAU | (emitter.inDecisionTest ? 0 : JUMP_DECISION),
