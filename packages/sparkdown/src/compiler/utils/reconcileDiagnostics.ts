@@ -67,20 +67,42 @@ export function reconcileDiagnostics(
     const withdrawn = (code: unknown, range: Range) =>
       typeof code === "string" && suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range));
     const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
-    const surviving: typeof raised = [];
-    for (const p of raised.filter((q) => !withdrawn(q.outcome.code, q.range))) {
-      const yielding = p.outcome.suppressedBy;
-      const covered = (code: unknown, range: Range) =>
-        typeof code === "string" && !!yielding?.includes(code) && rangeCovers(range, p.range);
-      if (earlier.some((d) => covered(d.code, d.range)) || surviving.some((q) => covered(q.outcome.code, q.range))) {
-        continue;
+    const left = raised.filter((q) => !withdrawn(q.outcome.code, q.range));
+    const entries = [
+      ...earlier.map((d) => ({ code: d.code, range: d.range, fast: d.origin === FAST_TIER_ORIGIN, yielding: undefined, supersedes: undefined })),
+      ...left.map((p) => ({ code: p.outcome.code, range: p.range, fast: false, yielding: p.outcome.suppressedBy, supersedes: p.outcome.supersedes })),
+    ];
+    const superseding = entries.flatMap((entry, i) => (entry.supersedes?.length ? [i] : []));
+    const removers = entries.map((entry, i) => {
+      const found = new Set<number>();
+      const code = entry.code;
+      if (typeof code !== "string") return found;
+      if (entry.yielding?.length) {
+        entries.forEach((other, j) => {
+          if (j !== i && typeof other.code === "string" && entry.yielding!.includes(other.code) && rangeCovers(other.range, entry.range)) found.add(j);
+        });
       }
-      surviving.push(p);
+      if (!entry.fast) {
+        for (const j of superseding) {
+          if (j !== i && entries[j]!.supersedes!.includes(code) && rangesMeet(entry.range, entries[j]!.range)) found.add(j);
+        }
+      }
+      return found;
+    });
+    const reported = removers.map((found): boolean | undefined => (found.size === 0 ? true : undefined));
+    for (let changed = true; changed; ) {
+      changed = false;
+      removers.forEach((found, i) => {
+        if (reported[i] !== undefined) return;
+        const by = [...found];
+        if (by.some((j) => reported[j] === true)) reported[i] = false;
+        else if (by.every((j) => reported[j] === false)) reported[i] = true;
+        else return;
+        changed = true;
+      });
     }
-    const removes = (code: unknown, range: Range, self?: PlacedOutcome) =>
-      typeof code === "string" && surviving.some((p) => p !== self && !!p.outcome.supersedes?.includes(code) && rangesMeet(range, p.range));
-    const kept = earlier.filter((d) => d.origin === FAST_TIER_ORIGIN || !removes(d.code, d.range));
-    const accepted = surviving.filter((p) => !removes(p.outcome.code, p.range, p)).map(diagnosticOf);
+    const kept = earlier.filter((_, i) => reported[i] !== false);
+    const accepted = left.filter((_, k) => reported[earlier.length + k] !== false).map(diagnosticOf);
     for (const p of placed) {
       if (p.outcome.kind === "color") (colors[uri] ??= []).push(p.range);
     }

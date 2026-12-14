@@ -276,9 +276,8 @@ class Session {
   readonly computing = new Set<string>();
   compareMs = 0;
   comparedReads = 0;
-  compareDepth = 0;
-  computeDepth = 0;
-  computeMs = 0;
+  timing: "compare" | "compute" | undefined;
+  timingSince = 0;
   protected _inputs?: ProjectInputs;
 
   constructor(
@@ -349,11 +348,17 @@ class Session {
     }
   }
 
+  time(mode: "compare" | "compute" | undefined): "compare" | "compute" | undefined {
+    const at = now();
+    if (this.timing === "compare") this.compareMs += at - this.timingSince;
+    const previous = this.timing;
+    this.timing = mode;
+    this.timingSince = at;
+    return previous;
+  }
+
   stillValid(reads: readonly RecordedRead[]): boolean {
-    const top = this.compareDepth === 0;
-    const started = top ? now() : 0;
-    const excluded = this.computeMs;
-    this.compareDepth += 1;
+    const previous = this.time("compare");
     try {
       for (const read of reads) {
         this.comparedReads += 1;
@@ -361,8 +366,7 @@ class Session {
       }
       return true;
     } finally {
-      this.compareDepth -= 1;
-      if (top) this.compareMs += now() - started - (this.computeMs - excluded);
+      this.time(previous);
     }
   }
 
@@ -419,13 +423,11 @@ class Session {
     this.computing.add(cycle);
     const recorded: RecordedRead[] = [];
     let value: Value;
-    const computeStarted = this.computeDepth === 0 ? now() : undefined;
-    this.computeDepth += 1;
+    const previous = this.time("compute");
     try {
       value = table.compute(key, this.recorder(recorded));
     } finally {
-      this.computeDepth -= 1;
-      if (computeStarted !== undefined) this.computeMs += now() - computeStarted;
+      this.time(previous);
       this.computing.delete(cycle);
     }
     work.evaluated += 1;

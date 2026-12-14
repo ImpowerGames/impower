@@ -244,3 +244,63 @@ describe("suppress before suppressedBy (#3387)", () => {
     expect(codes(diagnostics[URI])).toEqual(["b@4 references"]);
   });
 });
+
+describe("suppressedBy and supersedes judged against what is reported (#3387)", () => {
+  const by = (validator: string, at: Range, outcome: Unplaced): PlacedOutcome => ({ ...placed(at, outcome), validator });
+
+  test("an outcome yields to a covering outcome whichever of the two comes first", () => {
+    const detail = by("first", range(4, 9), raised("detail", { suppressedBy: ["root"] }));
+    const root = by("second", range(0, 12), raised("root"));
+    expect(codes(reconcileDiagnostics({}, [root, detail]).diagnostics[URI])).toEqual(["root@0 second"]);
+    expect(codes(reconcileDiagnostics({}, [detail, root]).diagnostics[URI])).toEqual(["root@0 second"]);
+  });
+
+  test("where suppress, suppressedBy and supersedes meet on one range, a diagnostic an outcome supersedes suppresses nothing", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      { [URI]: [existing("a", range(0, 10), "parse"), existing("x", range(0, 10))] },
+      [
+        by("v1", range(0, 10), { kind: "suppress", code: "x" }),
+        by("v2", range(0, 10), raised("b", { suppressedBy: ["x"], supersedes: ["a"] })),
+        by("v3", range(2, 8), raised("c", { suppressedBy: ["a"] })),
+      ],
+    );
+    expect(codes(diagnostics[URI])).toEqual(["b@0 v2", "c@2 v3"]);
+  });
+
+  test("where suppress, suppressedBy and supersedes meet on one range, an outcome yields to a reported outcome and a fast-tier diagnostic stays", () => {
+    const { diagnostics } = reconcileDiagnostics(
+      { [URI]: [existing("a", range(0, 10), "parse"), existing("x", range(0, 10), FAST_TIER_ORIGIN)] },
+      [
+        by("v1", range(0, 10), { kind: "suppress", code: "a" }),
+        by("v2", range(0, 10), raised("b", { suppressedBy: ["a"], supersedes: ["x"] })),
+        by("v3", range(0, 10), raised("c", { suppressedBy: ["b"] })),
+      ],
+    );
+    expect(codes(diagnostics[URI])).toEqual(["x@0 fast-tier", "b@0 v2"]);
+  });
+
+  test("an outcome that another outcome supersedes supersedes nothing itself", () => {
+    const { diagnostics } = reconcileDiagnostics({ [URI]: [existing("a", range(4, 9), "parse")] }, [
+      by("v1", range(4, 9), raised("b", { supersedes: ["a"] })),
+      by("v2", range(4, 9), raised("c", { supersedes: ["b"] })),
+    ]);
+    expect(codes(diagnostics[URI])).toEqual(["a@4 parse", "c@4 v2"]);
+    const chained = reconcileDiagnostics({ [URI]: [existing("a", range(4, 9), "parse")] }, [
+      by("v1", range(4, 9), raised("b", { supersedes: ["a"] })),
+      by("v2", range(4, 9), raised("c", { supersedes: ["b"] })),
+      by("v3", range(4, 9), raised("d", { supersedes: ["c"] })),
+    ]);
+    expect(codes(chained.diagnostics[URI])).toEqual(["b@4 v1", "d@4 v3"]);
+  });
+
+  test("outcomes that would remove each other are all reported, in either order", () => {
+    const a = by("v1", range(4, 9), raised("a", { supersedes: ["b"] }));
+    const b = by("v2", range(4, 9), raised("b", { supersedes: ["a"] }));
+    expect(codes(reconcileDiagnostics({}, [a, b]).diagnostics[URI])).toEqual(["a@4 v1", "b@4 v2"]);
+    expect(codes(reconcileDiagnostics({}, [b, a]).diagnostics[URI])).toEqual(["b@4 v2", "a@4 v1"]);
+    const detail = by("v1", range(4, 9), raised("detail", { suppressedBy: ["root"], supersedes: ["root"] }));
+    const root = by("v2", range(0, 12), raised("root"));
+    expect(codes(reconcileDiagnostics({}, [detail, root]).diagnostics[URI])).toEqual(["detail@4 v1", "root@0 v2"]);
+    expect(codes(reconcileDiagnostics({}, [root, detail]).diagnostics[URI])).toEqual(["root@0 v2", "detail@4 v1"]);
+  });
+});

@@ -1,6 +1,6 @@
 import { RangeSet } from "@codemirror/state";
 import { NodeSet, NodeType, Tree } from "@lezer/common";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   ProjectValidationRunner,
   READ_ENTRY,
@@ -537,5 +537,56 @@ describe("ProjectValidationRunner's views, inputs and cache size (#3387)", () =>
     expect(kept(runner.snapshot())).toEqual(["table\u0000testAliasOwners\u0000STRANGER"]);
     run(runner, [statement("VISITOR: Hi.", { VISITOR: { name: "VISITOR", alias: "VISITOR" } })], context);
     expect(kept(runner.snapshot())).toEqual(["table\u0000testAliasOwners\u0000VISITOR"]);
+  });
+});
+
+describe("timing the comparison of recorded reads (#3387)", () => {
+  const timed = (failing: boolean) => {
+    let clock = 0;
+    const spy = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const LEAF: DerivedTable<string, unknown> = {
+      name: "testTimedLeaf",
+      compute: (key, read) => {
+        const value = read.entry("image", key);
+        clock += 50;
+        if (failing && (value as { broken?: boolean })?.broken) throw new Error("leaf failed");
+        return value;
+      },
+    };
+    const MIDDLE: DerivedTable<string, unknown> = { name: "testTimedMiddle", compute: (key, read) => read.get(LEAF, key) };
+    const TOP: DerivedTable<string, unknown> = {
+      name: "testTimedTop",
+      compute: (_key, read) => {
+        try {
+          return read.get(MIDDLE, "shared");
+        } catch {
+          return undefined;
+        }
+      },
+    };
+    const TIMED: StatementValidator<AnnotationItem<Ref>> = {
+      name: "testTimed",
+      items: { annotations: "references" },
+      check: (item, read) => {
+        read.get(TOP, item.value.name);
+        return [];
+      },
+    };
+    try {
+      const runner = new ProjectValidationRunner();
+      run(runner, [statement("show a", { a: { name: "a" } })], { image: { shared: {} } }, { validators: [TIMED] });
+      run(runner, [statement("show b", { b: { name: "b" } })], { image: { shared: { broken: true } } }, { validators: [TIMED] });
+      return runner.lastRun.compare.ms;
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  test("leaves out a table value recomputed while a comparison runs inside another table's computation", () => {
+    expect(timed(false)).toBe(0);
+  });
+
+  test("leaves out a recomputation that throws while a comparison runs inside another table's computation", () => {
+    expect(timed(true)).toBe(0);
   });
 });
