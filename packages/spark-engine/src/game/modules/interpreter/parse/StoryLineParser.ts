@@ -2,7 +2,6 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   directiveKind,
   directiveOwners,
-  parseDirectiveClauses,
   readDirective,
   type DirectiveClause,
   type DirectiveKind,
@@ -36,11 +35,9 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import {
-  ASSET_LINE_REGEX,
   CHAR_REGEX,
   PARENTHETICAL_REGEX,
   SCANNED_MARKS,
-  WHITESPACE_REGEX,
   isDash,
   isSpace,
   isWhitespace,
@@ -49,17 +46,6 @@ import {
   stressPauseScale,
   type StressPauseMark,
 } from "./storyLineTokens";
-
-export {
-  ASSET_LINE_REGEX,
-  CHAR_REGEX,
-  PARENTHETICAL_REGEX,
-  SCANNED_MARKS,
-  WHITESPACE_REGEX,
-  isDash,
-  isSpace,
-  isWhitespace,
-};
 
 interface ActiveLook {
   name: string;
@@ -278,10 +264,6 @@ export class StoryLineParser {
       clauses: this.assetClauseValues(owners.line),
       ...(entries.length > 0 ? { with: entries } : {}),
     };
-  }
-
-  parseAssetClauses(args: string[]): Record<string, unknown> {
-    return this.assetClauseValues(parseDirectiveClauses(args.map((text) => ({ text }))));
   }
 
   assetClauseValues(parsed: readonly DirectiveClause<{ text: string }>[]): Record<string, unknown> {

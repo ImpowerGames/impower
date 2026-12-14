@@ -11,7 +11,7 @@ import type {
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownList } from "../../../core/utils/ownEntry";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
-import { isWhitespace } from "../parse/StoryLineParser";
+import { isWhitespace } from "../parse/storyLineTokens";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";

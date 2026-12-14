@@ -10,12 +10,12 @@ import type { BeatKind, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { ownList } from "../../../core/utils/ownEntry";
 import type { Cue, InterpreterContextView } from "../context/InterpreterContextView";
+import type { StoryLineParser } from "../parse/StoryLineParser";
 import {
   ASSET_LINE_REGEX,
   PARENTHETICAL_REGEX,
   WHITESPACE_REGEX,
-  type StoryLineParser,
-} from "../parse/StoryLineParser";
+} from "../parse/storyLineTokens";
 import type { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
 import type { InstructionOptions } from "../types/InstructionOptions";
 

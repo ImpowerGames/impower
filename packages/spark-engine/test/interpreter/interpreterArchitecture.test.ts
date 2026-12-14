@@ -97,6 +97,19 @@ describe("InterpreterModule architecture and doc drift guard", () => {
       "utf8",
     );
     expect(parserSource).not.toMatch(/\b_game\b|assets\?\s*\.\s*notice/);
+
+    const compilerSource = readFileSync(
+      join(
+        REPO_ROOT,
+        "packages/spark-engine/src/game/modules/interpreter/timeline/BeatTimelineCompiler.ts",
+      ),
+      "utf8",
+    );
+    expect(
+      importedSpecifiers(compilerSource).filter((spec) =>
+        /(^|\/)(StoryLineParser|BeatQueueStore)(\.[cm]?[jt]s)?$/.test(spec),
+      ),
+    ).toEqual([]);
   });
 
   it("keeps docs/engine/interpreter-architecture.md aligned with the source tree and eslint.config.js boundaries", () => {
