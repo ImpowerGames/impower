@@ -1122,6 +1122,10 @@ const searchRoute = (
 ): RoutePlan | null => {
   if (to === TOP_LEVEL_START) {
     resetSearchStats();
+    vm.setDecisions([]);
+    if (!vm.standing().untouched) {
+      vm.reset();
+    }
     return null;
   }
   if (options?.resumeFrom && !options.resumeFrom.charge) {

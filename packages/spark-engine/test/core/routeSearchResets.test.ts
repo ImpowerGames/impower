@@ -4,7 +4,10 @@ import { planRoute } from "@impower/sparkdown/src/compiler/utils/planRoute";
 import { planRouteFallback } from "@impower/sparkdown/src/compiler/utils/planRouteFallback";
 import { Game } from "../../src/game/core/classes/Game";
 import { requireChunks } from "../harness/compileProgram";
-import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import {
+  TOP_LEVEL_START,
+  type ProgramAddress,
+} from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 
 const URI = "inmemory:///main.sd";
 
@@ -262,7 +265,25 @@ describe("a verdict queued before a search throws", () => {
   });
 });
 
-const TWO_SCENES = `store score = 0
+describe("a search for the top of the program, which no route reaches", () => {
+  test("leaves the story reset and drops the verdicts queued before it", () => {
+    const program = compileSrc(CONDITION);
+    const game = newGame(program);
+    queueFalseVerdict(game.vm);
+    expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
+    expect(game.vm.standing().untouched).toBe(false);
+
+    const route = planRoute(game.vm, program.chunks!, "start", TOP_LEVEL_START, {
+      callerResetsStory: true,
+    });
+
+    expect(route).toBeNull();
+    expect(game.vm.standing()).toMatchObject({ untouched: true, status: "ready" });
+    expect(firstLineOf(game.vm)).toBe("Took true.");
+  });
+});
+
+const TWO_SCENES =`store score = 0
 
 scene start
   First line here.
