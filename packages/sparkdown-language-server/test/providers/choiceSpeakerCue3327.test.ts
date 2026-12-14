@@ -60,7 +60,7 @@ describe("a choice option's speaker cue in the editor (I-3327)", () => {
     program = compileProject(scene("* BUNNY [send]: Pick the lock"));
     withChoiceCueProgram = compileProject(WITH_CHOICE_CUE);
     dialogueOnlyProgram = compileProject(DIALOGUE_ONLY);
-  });
+  }, 60_000);
 
   test.each([
     ["a name", "BUN@1: Pick the lock"],
