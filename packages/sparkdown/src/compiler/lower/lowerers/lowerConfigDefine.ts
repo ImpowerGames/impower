@@ -39,6 +39,7 @@ import { UNREAD_TOKENS } from "../../utils/unreadTokens";
 import {
   BLOCK_SEPARATORS,
   modifiersOf,
+  type PropertyValues,
   propertyValueNodes,
   readBracketKey,
   readPropertyDefinition,
@@ -301,8 +302,10 @@ class ConfigBodyReader {
     let end: number | null;
     let reported = false;
     if (this.structureErrors) {
-      const readEnd = reportDefineProperty(propNode, ctx, this.structureErrors);
-      const prop = readPropertyDefinition(propNode, ctx, readEnd !== null);
+      let values: PropertyValues | undefined;
+      const valuesOf = () => (values ??= propertyValueNodes(propNode, ctx));
+      const readEnd = reportDefineProperty(propNode, ctx, this.structureErrors, valuesOf);
+      const prop = readPropertyDefinition(propNode, ctx, readEnd !== null, valuesOf);
       if (!prop) return readEnd;
       end = prop.value ? rangeOf(prop.value.expr.location, ctx).to : propNode.to;
       key = prop.key ? null : prop.name;
@@ -310,8 +313,8 @@ class ConfigBodyReader {
       expr = prop.value?.expr ?? null;
       reported = readEnd !== null || (prop.value?.source.errors.length ?? 0) > 0;
     } else {
-      const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
-      const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
+      const { consumed, continued } = propertyValueNodes(propNode, ctx);
+      const reading = consumed.length > 0 ? continued : null;
       end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
       key = keyNode === propNode ? null : this.keyText(keyNode);
       expr = reading?.expr ?? null;

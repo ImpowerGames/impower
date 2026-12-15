@@ -1381,11 +1381,11 @@ repository:
         patterns:
           - { include: "#LuauStructBlockOpen" }
     patterns:
+      - { include: "#Newline" }
       - { include: "#LuauComment" }
       - { include: "#LuauPropertyDefinition" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauMethodDefinition" }
-      - { include: "#Newline" }
       - { include: "#LuauBlockBody" }
       - { include: "#LuauStrayCloser" }
       - { include: "#LuauUnreadToken" }
@@ -1403,12 +1403,12 @@ repository:
         patterns:
           - { include: "#LuauStructBlockOpen" }
     patterns:
+      - { include: "#Newline" }
       - { include: "#LuauComment" }
       - { include: "#LuauDefineBlock" }
       - { include: "#LuauPropertyDefinition" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauSemicolonSeparator" }
-      - { include: "#Newline" }
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauStrayCloser" }
