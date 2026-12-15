@@ -403,6 +403,8 @@ export class GamePlayerController {
 
   protected _loadSaveOpen = false;
 
+  protected _pendingHostRequests = new Set<() => void>();
+
   protected _renderingSaves = false;
 
   protected _savesRenderDue = false;
@@ -767,6 +769,9 @@ export class GamePlayerController {
   dispose(): void {
     this._mounted = false;
     this._disposed = true;
+    for (const cancel of [...this._pendingHostRequests]) {
+      cancel();
+    }
     this.setPreviewOutputApp(undefined);
     this.setPreviewOutputIntent({ kind: "hidden" });
     this._inspectors.clear();
@@ -2926,11 +2931,21 @@ export class GamePlayerController {
     params: P,
     timeoutMs = GamePlayerController.PIN_SAVE_TIMEOUT_MS,
   ): Promise<R> {
+    if (this._disposed) {
+      return Promise.reject(
+        new Error(`Cancelled ${type.method}: controller disposed.`),
+      );
+    }
     const request = type.request(params);
     return new Promise<R>((resolve, reject) => {
       const done = () => {
+        this._pendingHostRequests.delete(cancel);
         clearTimeout(timer);
         window.removeEventListener(MessageProtocol.event, onProtocol);
+      };
+      const cancel = () => {
+        done();
+        reject(new Error(`Cancelled ${type.method}: controller disposed.`));
       };
       const onProtocol = (e: Event) => {
         const message = e instanceof CustomEvent ? e.detail : undefined;
@@ -2948,6 +2963,7 @@ export class GamePlayerController {
         done();
         reject(new Error(`The host did not answer ${type.method}.`));
       }, timeoutMs);
+      this._pendingHostRequests.add(cancel);
       window.addEventListener(MessageProtocol.event, onProtocol);
       sendProtocolMessage(request, this.host);
     });
