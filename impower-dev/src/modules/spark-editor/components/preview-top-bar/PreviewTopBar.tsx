@@ -56,7 +56,9 @@ import {
 } from "../../workspace/stepStates";
 
 export const propDefaults = {};
-export type PreviewTopBarProps = Partial<typeof propDefaults>;
+export type PreviewTopBarProps = Partial<typeof propDefaults> & {
+  class?: string;
+};
 
 type PreviewToggleKey = Extract<
   PreferenceKey,
@@ -413,7 +415,7 @@ function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boo
   );
 }
 
-export default function PreviewTopBar(_props: PreviewTopBarProps) {
+export default function PreviewTopBar(props: PreviewTopBarProps) {
   const { preferences } = useSettings();
   const mode = preferences.previewMode;
   const game = workspace.state.value.preview?.modes?.game;
@@ -432,7 +434,10 @@ export default function PreviewTopBar(_props: PreviewTopBarProps) {
       role="group"
       aria-label="Playback controls"
       data-running={running ? "" : undefined}
-      class="relative z-[1] grid h-[var(--preview-top-bar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-2.5 @max-[420px]:gap-0 @max-[420px]:px-1"
+      class={cn(
+        "relative z-[1] grid h-[var(--preview-top-bar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-2 px-2.5 @max-[420px]:gap-0 @max-[420px]:px-1",
+        props.class,
+      )}
     >
       <div class="flex min-w-0 max-w-full items-center gap-1 justify-self-start @max-[480px]:gap-0">
         <ModeMenu mode={mode} />
