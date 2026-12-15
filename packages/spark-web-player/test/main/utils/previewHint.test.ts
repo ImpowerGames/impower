@@ -266,7 +266,7 @@ end
     expect(srcs(hint.near)).toEqual(theirs);
   });
 
-  it("asks for the files the gate waits for, at each picture's rest pose, and marks layers only for the cursor's own pictures (I-3535)", () => {
+  it("asks for the files the gate waits for, at each picture's rest pose, for the cursor, the window and the rest of the scene (I-3535)", () => {
     const story = `${BLINK}
 define assets as config with
   predict_distance = 1
@@ -293,10 +293,8 @@ end
     const gate = (...names: string[]) => game.module.assets.resolveImageItems(names);
     const hint = planPreviewHint(program, URI, story.split("\n").indexOf("  Line one."), undefined)!;
     expect(hint.cursor).toEqual(gate("ava", "bea"));
-    const files = (...names: string[]) => srcs(gate(...names))!.map((src) => ({ kind: "image", src }));
-    expect(hint.near).toEqual(files("ava", "bea"));
-    expect(hint.rest).toEqual(files("cal", "ava:sad", "bea:sad"));
-    expect(srcs(hint.rest)).toContain("/file:/proj/bea eyes.closed.png?v=1");
+    expect(hint.near).toEqual(gate("ava", "bea"));
+    expect(hint.rest).toEqual(gate("cal", "ava:sad", "bea:sad"));
     expect(decodeURIComponent(srcs(hint.cursor)![0]!)).toContain('"eyes":"closed"');
     expect(hint.cursor.slice(1)).toEqual([
       { kind: "image", src: "/file:/proj/bea.png?v=1", layer: true },
