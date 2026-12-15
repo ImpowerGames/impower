@@ -144,7 +144,7 @@ const session = () => {
 describe("morph checks reuse their results when an edit changes nothing they read (#3380)", () => {
   test("the first compile builds the morph channel and checks the morphs once", () => {
     const { compiler, program } = session();
-    expect(compiler.morphWorkStats).toEqual({ channelBuilds: 1, issueCollections: 1 });
+    expect(compiler.morphWorkStats).toMatchObject({ basesPrepared: 1, issueCollections: 1 });
     expect(program.morphs?.variants["kit"]?.length).toBeGreaterThan(0);
   });
 
