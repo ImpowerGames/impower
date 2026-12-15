@@ -20,6 +20,7 @@ import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } fr
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../utils/defineParts";
 import { readConfigDefineBody } from "../lower/lowerers/lowerConfigDefine";
+import type { VariableLookup } from "../utils/variableLiterals";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -60,6 +61,7 @@ export interface WrittenMorph {
   name: string;
   nameNode: SyntaxNode | null;
   own: ReturnType<typeof readMorphBody>;
+  unread: boolean;
 }
 
 export interface MorphLayer {
@@ -130,7 +132,59 @@ export function effectiveMorph(
   return inherit(withoutMorphOwnFields(result), own);
 }
 
-export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[]): WrittenMorph[] {
+const RUNTIME_READ_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["timing", new Set(["trigger"])],
+  ["replay", new Set<string>()],
+]);
+
+function bakedFields(
+  struct: Record<string, unknown>,
+  sources: WeakMap<object, StructSource>,
+): [Record<string, unknown>, string][] {
+  const fields: [Record<string, unknown>, string][] = [];
+  const visit = (holder: object, baked: ReadonlySet<string> | null) => {
+    if (!Array.isArray(holder)) {
+      for (const key of sources.get(holder)?.values.keys() ?? []) {
+        if (!baked || baked.has(key)) fields.push([holder as Record<string, unknown>, key]);
+      }
+    }
+    for (const [key, value] of Object.entries(holder)) {
+      if (!value || typeof value !== "object") continue;
+      visit(value, holder === struct ? (RUNTIME_READ_FIELDS.get(key) ?? baked) : baked);
+    }
+  };
+  visit(struct, null);
+  return fields;
+}
+
+const VARIABLE_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+
+function unreadVariables(
+  struct: Record<string, unknown>,
+  sources: WeakMap<object, StructSource>,
+  read: (from: number, to: number) => string,
+  lookup: VariableLookup,
+): { unread: boolean; issues: MorphIssue[] } {
+  const issues: MorphIssue[] = [];
+  let unread = false;
+  for (const [holder, key] of bakedFields(struct, sources)) {
+    const span = sources.get(holder)?.values.get(key);
+    if (!span || Object.hasOwn(holder, key)) continue;
+    const name = read(span.from, span.to).trim();
+    if (!VARIABLE_NAME.test(name)) continue;
+    unread = true;
+    if (lookup(name) !== null) continue;
+    issues.push({
+      from: span.from,
+      to: span.to,
+      severity: "error",
+      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`,
+    });
+  }
+  return { unread, issues };
+}
+
+export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[], lookup?: VariableLookup): WrittenMorph[] {
   const morphs: WrittenMorph[] = [];
   for (const script of scripts) {
     const ctx: LowerContext = {
@@ -142,9 +196,12 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const nameNode = getDescendent("LuauDefineName", node);
       let own: ReturnType<typeof readMorphBody>;
+      let unread = false;
       if (node.name === "LuauDefine") {
-        const read = readConfigDefineBody(node, "morph", ctx, null);
-        own = { struct: read.body, sources: read.sources, issues: read.issues };
+        const read = readConfigDefineBody(node, "morph", ctx, null, lookup);
+        const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
+        unread = variables.unread;
+        own = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables.issues] };
       } else {
         own = readMorphBody(findChildByName(node, "LuauMorph_content"), ctx);
       }
@@ -154,6 +211,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
         name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
         nameNode: nameNode ?? null,
         own,
+        unread,
       });
     }
   }
@@ -164,9 +222,10 @@ export function collectEffectiveMorphs(
   scripts: readonly (MorphScript & { uri: string })[],
   context: Context,
   inherit: (base: any, override: any) => any,
+  lookup?: VariableLookup,
 ): Map<string, Record<string, unknown>> {
   const result = new Map<string, Record<string, unknown>>();
-  const morphs = readWrittenMorphs(scripts).filter((m) => m.name);
+  const morphs = readWrittenMorphs(scripts, lookup).filter((m) => m.name);
   if (morphs.length === 0) return result;
   const written = new Map<string, Record<string, unknown>>();
   const parents = new Map<string, string>();
@@ -192,9 +251,11 @@ export function collectMorphIssues(
   declared: Context,
   channel?: MorphProgramChannel,
   withdrawn?: { uri: string; from: number; to: number }[],
+  lookup?: VariableLookup,
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
-  const morphs = readWrittenMorphs(scripts);
+  const unchecked = new Set<string>();
+  const morphs = readWrittenMorphs(scripts, lookup);
   if (morphs.length === 0) return result;
   const images = morphImages(context);
   const written = new Map<string, Record<string, unknown>>();
@@ -219,6 +280,11 @@ export function collectMorphIssues(
     const ownKeyframes = morph.own.struct["keyframes"];
     const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
     if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
+    if (morph.unread || ancestors.some((layer) => layer.written && writtenBodies.get(layer.struct)?.unread)) {
+      unchecked.add(morph.name);
+      if (morph.own.issues.length > 0) result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...morph.own.issues]);
+      continue;
+    }
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
       to: morph.node.from + "morph".length,
@@ -267,7 +333,7 @@ export function collectMorphIssues(
       result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...issues]);
     }
   }
-  for (const issue of ambiguityIssues(morphs, context, channel)) {
+  for (const issue of ambiguityIssues(morphs, context, channel, unchecked)) {
     result.set(issue.uri, [...(result.get(issue.uri) ?? []), issue.issue]);
   }
   return result;
@@ -277,6 +343,7 @@ function ambiguityIssues(
   morphs: readonly WrittenMorph[],
   context: Context,
   channel: MorphProgramChannel | undefined,
+  unchecked: ReadonlySet<string>,
 ): { uri: string; issue: LocatedMorphIssue }[] {
   const byMorph = new Map<string, { image: string; cluster: string[]; images: Set<string> }>();
   for (const variant of Object.keys(channel?.picks ?? {})) {
@@ -293,7 +360,7 @@ function ambiguityIssues(
   const found: { uri: string; issue: LocatedMorphIssue }[] = [];
   for (const morph of morphs) {
     const entry = morph.name ? byMorph.get(morph.name) : undefined;
-    if (!entry) continue;
+    if (!entry || entry.cluster.some((name) => unchecked.has(name))) continue;
     const { image, cluster, images } = entry;
     const marked = cluster.filter((name) => channel?.speech?.[name]?.default);
     const why = marked.length === 0 ? "none is marked `default = true`" : `${quote(marked)} are all marked \`default = true\``;
