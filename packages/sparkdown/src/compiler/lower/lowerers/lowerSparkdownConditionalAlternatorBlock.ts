@@ -19,7 +19,7 @@ import type { LowerContext } from "../context";
 import type { ValuedArms } from "../utils/alternatorValue";
 import { containerValueNodes, lowerExpressionFromNodes } from "../expression/lowerExpression";
 import { findChildByName, lowerArms, reportAlternatorHead, tokenAfter, valuedConditionNodes } from "../utils/alternatorArms";
-import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, storyArmsContent } from "../../utils/alternatorDecision";
+import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../utils/alternatorDecision";
 import { oneLineValueNeedsBrackets } from "../utils/oneLineBareValue";
 import { isTrivia } from "../../lint/luauTree";
 import { statementSource } from "../utils/statementSource";
@@ -40,11 +40,6 @@ const NOT_A_LINE = nodeNameSet([
   "LuauLineComment",
   "LuauDocLineComment",
   "LuauBlockComment",
-]);
-
-const STORY_SETS = nodeNameSet([
-  "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
 ]);
 
 function headValueNodes(node: SyntaxNode): SyntaxNode[] {
