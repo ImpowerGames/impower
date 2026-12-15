@@ -160,15 +160,15 @@ export const childEndingWith = <N extends SyntaxNodeLike>(node: N, suffix: strin
   return undefined;
 };
 
-export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
-  const statements: SyntaxNode[] = [];
+export const statementsOf = <N extends SyntaxNodeLike>(content: N): NodeOf<N>[] => {
+  const statements: NodeOf<N>[] = [];
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (
       !SEPARATORS.has(child.name) &&
       !child.name.endsWith("Whitespace") &&
       !child.name.endsWith("Comment")
     ) {
-      statements.push(child);
+      statements.push(child as NodeOf<N>);
     }
   }
   return statements;

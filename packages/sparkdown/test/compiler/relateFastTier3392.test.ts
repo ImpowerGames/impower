@@ -23,13 +23,15 @@ const fast = (...rules: [SparkDiagnostic, FastTierRelation?][]): FastTierDiagnos
 });
 
 describe("the language server relates its fast-tier rule diagnostics to the project's (I-3392)", () => {
-  test("supersedes marks each project diagnostic with a listed code whose range meets the rule's", () => {
+  test("supersedes marks each project diagnostic with a listed code that starts where the rule's does", () => {
     const local = diagnostic("declaration-placement", range(0, 13));
-    const meeting = diagnostic("top-level-statement", range(6, 11));
+    const same = diagnostic("top-level-statement", range(0, 20));
+    const overlapping = diagnostic("top-level-statement", range(6, 20));
+    const touching = diagnostic("top-level-statement", range(13, 20));
     const apart = diagnostic("top-level-statement", range(0, 5, 2));
-    const unlisted = diagnostic("unknown-name", range(6, 11));
-    const related = relateFastTier(fast([local, { supersedes: ["top-level-statement"] }]), [meeting, apart, unlisted]);
-    expect([...related.superseded]).toEqual([meeting]);
+    const unlisted = diagnostic("unknown-name", range(0, 11));
+    const related = relateFastTier(fast([local, { supersedes: ["top-level-statement"] }]), [same, overlapping, touching, apart, unlisted]);
+    expect([...related.superseded]).toEqual([same]);
     expect([...related.yielded]).toEqual([]);
   });
 

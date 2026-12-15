@@ -6,7 +6,7 @@ import type { Range, SparkDiagnostic } from "../types/SparkDiagnostic";
 import type { Outcome } from "../validators/contracts";
 import { heldLuauSyntax, reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
 import { LANGUAGE_NAME } from "./languageName";
-import { rangeCovers, rangesMeet } from "./rangeContains";
+import { rangeCovers, rangesMeet, rangesStartTogether } from "./rangeContains";
 
 export interface LuauSyntaxTier {
   fastTier: ReadonlyMap<string, FastTierDiagnostics>;
@@ -86,7 +86,7 @@ export function reconcileDiagnostics(
       }
       if (!entry.fast) {
         for (const j of superseding) {
-          if (j !== i && entries[j]!.supersedes!.includes(code) && rangesMeet(entry.range, entries[j]!.range)) found.add(j);
+          if (j !== i && entries[j]!.supersedes!.includes(code) && rangesStartTogether(entry.range, entries[j]!.range)) found.add(j);
         }
       }
       return found;

@@ -9,7 +9,7 @@ import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../types/S
 import { PLACEMENT_CODES, START_SCENE_CODES, VALIDATION_CODE } from "../types/DiagnosticCode";
 import { diagnosticMarkup } from "./diagnosticMarkup";
 import { LANGUAGE_NAME } from "./languageName";
-import { rangeContains, rangeCovers, rangesMeet } from "./rangeContains";
+import { rangeContains, rangeCovers, rangesStartTogether } from "./rangeContains";
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -72,7 +72,7 @@ export function relateFastTier(fast: FastTierDiagnostics, others: readonly Spark
   for (const [diagnostic, { supersedes, suppressedBy }] of fast.relations) {
     if (supersedes?.length) {
       for (const other of others) {
-        if (typeof other.code === "string" && supersedes.includes(other.code) && rangesMeet(other.range, diagnostic.range)) superseded.add(other);
+        if (typeof other.code === "string" && supersedes.includes(other.code) && rangesStartTogether(other.range, diagnostic.range)) superseded.add(other);
       }
     }
     if (suppressedBy?.length) {
