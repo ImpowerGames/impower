@@ -100,6 +100,8 @@ export class Coordinator<G extends Game> {
     return this._styleImageRecordsAfter;
   }
 
+  protected _restored = false;
+
   protected _presented = false;
   get presented(): boolean {
     return this._presented;
@@ -221,6 +223,7 @@ export class Coordinator<G extends Game> {
 
   onSettle(restored: boolean) {
     this._displayed = restored;
+    this._restored = restored;
     this.display({ instant: true, presented: !restored });
     this._startedExecution = true;
     this._onTick = () => {};
@@ -552,6 +555,10 @@ export class Coordinator<G extends Game> {
     const presenter = {
       present: (time?: number) => {
         game.module.ui.takeImageRecordsBeforeWrite();
+        if (!options?.textOnly) {
+          const events = layoutEvents(instructions);
+          game.module.ui.forgetClosedLayouts(this._restored ? events.filter((event) => !event.auto) : events);
+        }
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
