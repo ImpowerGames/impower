@@ -7,7 +7,7 @@ export interface LinePoint {
 }
 
 export const spansHold = (
-  spans: { [uri: string]: [number, number][] } | undefined,
+  spans: { readonly [uri: string]: readonly [number, number][] } | undefined,
   point: LinePoint,
 ): boolean =>
   (spans?.[point.file] ?? []).some(

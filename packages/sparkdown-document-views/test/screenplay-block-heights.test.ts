@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildScreenplayGeometryPage } from "./harness/screenplay-geometry.mjs";
 import type { ScreenplayConfig } from "../../sparkdown-screenplay/src/types/ScreenplayConfig";
 import { GEOMETRY_CONFIG, GEOMETRY_SCRIPTS } from "./helpers/screenplayGeometryScripts";
+import { createScreenplayPageRunner, type ViewportSize } from "./helpers/screenplayPageRunner";
 
 interface Blocks {
   row: number;
@@ -30,7 +31,35 @@ interface Scroll {
 let browser: Browser;
 let pageUrl: string;
 let outDir: string;
+let runner: ReturnType<typeof createScreenplayPageRunner<Page>>;
 const scrolls = new Map<string, Promise<Scroll>>();
+
+const CHROMIUM_ARGS = [
+  "--font-render-hinting=none",
+  "--disable-background-timer-throttling",
+  "--disable-backgrounding-occluded-windows",
+  "--disable-renderer-backgrounding",
+];
+
+const openGeometryPage = async (viewport: ViewportSize): Promise<Page> => {
+  const page = await browser.newPage({ viewport });
+  try {
+    await page.goto(pageUrl);
+    await page.waitForFunction(() => "renderScreenplay" in window && "resetScreenplay" in window);
+    await page.evaluate(() =>
+      Promise.all(["normal", "bold", "italic", "bold italic"].map((face) => document.fonts.load(`${face} 12px "Courier Prime"`))),
+    );
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    return page;
+  } catch (error) {
+    await page.close().catch(() => undefined);
+    throw error;
+  }
+};
+
+const resetGeometryPage = async (page: Page): Promise<void> => {
+  await page.evaluate(() => (window as unknown as { resetScreenplay: () => void }).resetScreenplay());
+};
 
 const SCRIPT = GEOMETRY_SCRIPTS.join("\n").repeat(4);
 
@@ -39,10 +68,15 @@ const LONG_HIDDEN_LINE = `// ${"hidden ".repeat(800)}\n`;
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), "screenplay-block-heights-"));
   pageUrl = await buildScreenplayGeometryPage(outDir);
-  browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
+  browser = await chromium.launch({ args: CHROMIUM_ARGS });
+  runner = createScreenplayPageRunner({
+    openPage: openGeometryPage,
+    resetPage: resetGeometryPage,
+  });
 }, 120_000);
 
 afterAll(async () => {
+  await runner?.close();
   await browser?.close();
   rmSync(outDir, { recursive: true, force: true });
 });
@@ -100,11 +134,6 @@ const COMPARED = [
 ].join("\n");
 
 const render = async (page: Page, script: string, width: number, config: ScreenplayConfig, paragraphLength?: number) => {
-  await page.goto(pageUrl);
-  await page.waitForFunction(() => "renderScreenplay" in window);
-  await page.evaluate(() =>
-    Promise.all(["normal", "bold", "italic", "bold italic"].map((face) => document.fonts.load(`${face} 12px "Courier Prime"`))),
-  );
   await page.evaluate(
     ([text, settings, w, length]) =>
       (window as unknown as { renderScreenplay: (...args: unknown[]) => void }).renderScreenplay("fixture", text, settings, 0, w, length),
@@ -140,13 +169,12 @@ const scrolled = (width: number, script = SCRIPT, config = GEOMETRY_CONFIG) => {
   const key = `${width}:${JSON.stringify(config)}:${script}`;
   let found = scrolls.get(key);
   if (!found) {
-    found = browser.newPage({ viewport: { width: width + 40, height: 600 } }).then(async (page) => {
-      try {
-        return await scrollThrough(page, script, width, config);
-      } finally {
-        await page.close();
-      }
-    });
+    found = runner
+      .run(`scrolled(${width}px)`, { width: width + 40, height: 600 }, (page) => scrollThrough(page, script, width, config))
+      .catch((error) => {
+        scrolls.delete(key);
+        throw error;
+      });
     scrolls.set(key, found);
   }
   return found;
@@ -181,11 +209,11 @@ const drawings = async (
   paragraphLength?: number,
   script = COMPARED,
   config = GEOMETRY_CONFIG,
-) => {
-  const page = await browser.newPage({ viewport: { width: 800, height: 2000 } });
-  try {
+) =>
+  runner.run("drawings", { width: 800, height: 2000 }, async (page) => {
     await render(page, script, 760, config, paragraphLength);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const found: Drawing[] = [];
     for (const line of lines) {
       const [first, last] = typeof line === "number" ? [line, line] : line;
@@ -198,10 +226,7 @@ const drawings = async (
       );
     }
     return found;
-  } finally {
-    await page.close();
-  }
-};
+  });
 
 const COMPARED_TEXT = Array(4).fill(MARKED).join(" ");
 
@@ -308,24 +333,24 @@ describe("the Screenplay page", () => {
   }, 240_000);
 
   it("shows every word of a printed source line of 4000 or more characters without wrapping", async () => {
-    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-    await render(page, LONG_PRINTED_LINE, 760, GEOMETRY_CONFIG);
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const seen = await page.evaluate(async () => {
-      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      let words = 0;
-      let tail = false;
-      for (let top = 0; top < document.documentElement.scrollHeight; top += 300) {
-        window.scrollTo(0, top);
-        await frames();
-        const text = document.querySelector(".cm-content")?.textContent ?? "";
-        words = Math.max(words, text.match(/word/g)?.length ?? 0);
-        tail ||= text.includes("TAIL");
-      }
-      const wrapping = document.querySelector(".cm-content")?.classList.contains("cm-lineWrapping") ?? false;
-      return { wrapping, words, tail };
+    const seen = await runner.run("long-printed-line", { width: 800, height: 600 }, async (page) => {
+      await render(page, LONG_PRINTED_LINE, 760, GEOMETRY_CONFIG);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      return page.evaluate(async () => {
+        const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        let words = 0;
+        let tail = false;
+        for (let top = 0; top < document.documentElement.scrollHeight; top += 300) {
+          window.scrollTo(0, top);
+          await frames();
+          const text = document.querySelector(".cm-content")?.textContent ?? "";
+          words = Math.max(words, text.match(/word/g)?.length ?? 0);
+          tail ||= text.includes("TAIL");
+        }
+        const wrapping = document.querySelector(".cm-content")?.classList.contains("cm-lineWrapping") ?? false;
+        return { wrapping, words, tail };
+      });
     });
-    await page.close();
     expect(seen).toEqual({ wrapping: false, words: 1500, tail: true });
   }, 240_000);
 

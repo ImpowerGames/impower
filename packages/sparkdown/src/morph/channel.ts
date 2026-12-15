@@ -8,6 +8,7 @@ import {
   morphLooks,
   morphRequirements,
   poseSelection,
+  type MorphBindingWork,
   type MorphRequirements,
 } from "../compiler/morph/bindMorph";
 import { morphChangePoses, parseMorphConditions } from "../compiler/morph/morphSchema";
@@ -148,6 +149,7 @@ export function buildMorphChannel(
   context: Context,
   morphs: ReadonlyMap<string, Record<string, unknown>>,
   onLayeredPicture?: (picture: string, check: LayeredSizeCheck) => void,
+  work?: MorphBindingWork,
 ): MorphProgramChannel | undefined {
   if (morphs.size === 0) return undefined;
   const channel: MorphProgramChannel = { recipes: table(), variants: table() };
@@ -169,7 +171,7 @@ export function buildMorphChannel(
       (channel.change ??= table())[name] = morphChangePoses(effective);
       continue;
     }
-    const binding = bindMorph(context, effective, images, { looks });
+    const binding = bindMorph(context, effective, images, { looks, work });
     if (!startsEveryGroup(binding.requirements)) continue;
     const member: MorphMember = { recipe, text, groups: [...binding.requirements.groups.keys()] };
     for (const candidate of binding.candidates) {

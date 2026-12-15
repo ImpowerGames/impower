@@ -641,7 +641,6 @@ export function installPlayerWorker(connection: MessageConnection) {
       const beatOnly = workerBeatOnly(standing, {
         game,
         fresh,
-        speculative: params.speculative,
         checkpoint: route.checkpoint,
       });
       standing = undefined;
@@ -693,7 +692,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       const taken: DisplayPath | undefined = path;
       lastPath = taken;
       if (displayed) {
-        standing = { game, speculative: params.speculative };
+        standing = { game };
       }
       return displayed
         ? {

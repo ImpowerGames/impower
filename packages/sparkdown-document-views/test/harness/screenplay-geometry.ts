@@ -17,6 +17,13 @@ import { settleParse } from "../helpers/parseSettle";
 
 let view: EditorView | undefined;
 
+const reset = () => {
+  view?.destroy();
+  view = undefined;
+  document.body.querySelectorAll("section").forEach((section) => section.remove());
+  window.scrollTo(0, 0);
+};
+
 const render = (
   name: string,
   text: string,
@@ -217,4 +224,4 @@ const lineDrift = () => {
   return drifts;
 };
 
-Object.assign(window, { renderScreenplay: render, titlePageEstimate, widgetHeights, blockHeights, lineDrift, paragraphDrawing });
+Object.assign(window, { renderScreenplay: render, resetScreenplay: reset, titlePageEstimate, widgetHeights, blockHeights, lineDrift, paragraphDrawing });

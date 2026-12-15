@@ -1,7 +1,14 @@
 import { vi } from "vitest";
 import { memoryLocks, memoryRoot, writeMemoryFile } from "../../../packages/opfs-workspace/test/memoryOpfs";
 
-export function releaseStorageWorker() {
+const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+
+export async function releaseStorageWorker() {
+  for (const timer of pendingTimers) clearTimeout(timer);
+  pendingTimers.clear();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (const timer of pendingTimers) clearTimeout(timer);
+  pendingTimers.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete (navigator as { storage?: unknown }).storage;
@@ -32,11 +39,19 @@ export async function storageWorkerHarness(
     addEventListener(_type: string, listener: (event: { data: unknown }) => void) { this.listeners.push(listener); }
     postMessage(message: unknown) {
       const data = structuredClone(message);
-      setTimeout(() => void (globalThis as any).onmessage({ data }), 0);
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer);
+        void (globalThis as any).onmessage({ data });
+      }, 0);
+      pendingTimers.add(timer);
     }
     deliver(message: unknown) {
       const data = structuredClone(message);
-      setTimeout(() => this.listeners.forEach((listener) => listener({ data })), 0);
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer);
+        this.listeners.forEach((listener) => listener({ data }));
+      }, 0);
+      pendingTimers.add(timer);
     }
   }
   vi.stubGlobal("Worker", LoopbackWorker);

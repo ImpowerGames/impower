@@ -3456,6 +3456,10 @@ export class Game<T extends M = {}> {
         module.load(saveData.modules[k]);
       }
     }
+    const previewing = this._context.system.previewing;
+    if (previewing != null && previewing !== false) {
+      this.module.ui.carryReportedStyleImages();
+    }
     this._runtimeState = runtime;
     this._awaiting = this.lastExecutedScriptLocation();
     this.restoreSavedStory(saveData);
@@ -3531,7 +3535,7 @@ export class Game<T extends M = {}> {
   }
 
   restoreCheckpoint(index: number): boolean {
-    const entry = this._checkpoints.checkpointAt(index);
+    const entry = this._checkpoints.restorePointAt(index);
     if (!entry || index < 0 || !this._vm.canRestore(entry.snapshot)) {
       return false;
     }
@@ -3544,7 +3548,11 @@ export class Game<T extends M = {}> {
     for (const k of this._moduleNames) {
       this._modules[k]?.load(saveData.modules[k]);
     }
-    this._runtimeState = RuntimeState.of(entry.runtime);
+    this._runtimeState = RuntimeState.of({
+      pe: entry.executed,
+      ce: entry.ce,
+      cde: entry.cde,
+    });
     this.restoreSavedStory(saveData);
     return true;
   }

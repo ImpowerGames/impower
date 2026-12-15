@@ -14,6 +14,7 @@ import type { ProgramAddress } from "../compiler/types/ProgramAddress";
 import {
   firstMissingStdLibArg,
   lookupStateAwareStdLib,
+  luauToString,
   luauTypeOf,
 } from "../runtime/StdLib";
 import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "../runtime/evaluation";
@@ -38,7 +39,6 @@ import {
   Value,
   ValueType,
   VariablePointerValue,
-  functionText,
   isLuauTruthy,
 } from "../runtime/Value";
 import { VariableAssignment } from "../runtime/VariableAssignment";
@@ -1282,7 +1282,7 @@ export class ProgramStory implements StoryEngine {
     return returnTextOutput ? { returned: result, output: textOutput } : result;
   }
 
-  CallLuauFunction(fnValue: AbstractValue, args: AbstractValue[]): AbstractValue[] {
+  CallLuauFunction(fnValue: AbstractValue, args: AbstractValue[], counted = true): AbstractValue[] {
     if (fnValue instanceof VariablePointerValue) {
       const resolved = this._state.variablesState.GetVariableWithName(
         fnValue.variableName,
@@ -1292,7 +1292,7 @@ export class ProgramStory implements StoryEngine {
           "CallLuauFunction: variable pointer references unresolved variable",
         );
       }
-      return this.CallLuauFunction(resolved, args);
+      return this.CallLuauFunction(resolved, args, counted);
     }
 
     const stdlibResults = tryInvokeStdLibMarkerValue(this, fnValue, args);
@@ -1310,7 +1310,7 @@ export class ProgramStory implements StoryEngine {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
           const callHandler = lookupMetamethod(fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
-            return this.CallLuauFunction(callHandler, [fnValue, ...args]);
+            return this.CallLuauFunction(callHandler, [fnValue, ...args], counted);
           }
           throw luauRuntimeError(`attempt to call a ${luauTypeOf(fnValue)} value`);
         }
@@ -1325,7 +1325,7 @@ export class ProgramStory implements StoryEngine {
           "CallLuauFunction: could not resolve function value to a path",
         );
       }
-      this.EnterFunction(target);
+      this.EnterFunction(target, counted);
       const MAX_STEPS = 100000;
       const firstStep = this.stepCount;
       while (
@@ -1525,8 +1525,8 @@ export class ProgramStory implements StoryEngine {
     return symbol === undefined ? null : this.targetOf(symbol);
   }
 
-  EnterFunction(target: FunctionTarget): void {
-    this.enter(target as SymbolTarget, PushPopType.Function);
+  EnterFunction(target: FunctionTarget, counted = true): void {
+    this.enter(target as SymbolTarget, PushPopType.Function, 0, counted);
   }
 
   CallStackTrace(): string {
@@ -2229,9 +2229,7 @@ export class ProgramStory implements StoryEngine {
         if (state.evaluationStack.length > 0) {
           const output = state.PopEvaluationStack();
           if (!(output instanceof Void)) {
-            const text =
-              functionText(oneValue(output), (ref) => this.FunctionLabel(ref)) ??
-              output.toString();
+            const text = luauToString(this, oneValue(output));
             const plain = stripStyleCodes(text);
             const core = plain.trim();
             state.PushToOutputStream(
@@ -2693,9 +2691,9 @@ export class ProgramStory implements StoryEngine {
     );
   }
 
-  protected enter(target: SymbolTarget, type: PushPopType, evalHeight = 0): void {
+  protected enter(target: SymbolTarget, type: PushPopType, evalHeight = 0, counted = true): void {
     const state = this._state;
-    if (type == PushPopType.Function) {
+    if (counted && type == PushPopType.Function) {
       const caller = state.frame ? state.frameOf(state.frame) : undefined;
       if (caller?.symbol !== target.symbol) {
         state.Visit(this.countId(target.symbol));

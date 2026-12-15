@@ -43,8 +43,8 @@ export class VmContext {
     return id;
   }
 
-  printedId(table: object): number {
-    this.ambientReads += 1;
+  printedId(table: object, counted = true): number {
+    if (counted) this.ambientReads += 1;
     let id = this._printedIds.get(table);
     if (id === undefined) {
       id = this._nextPrintedId++;

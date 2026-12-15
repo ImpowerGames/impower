@@ -93,6 +93,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
   getStylePictureNameCompletions,
@@ -2280,6 +2281,14 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const synthFields = getSynthFieldCompletions(tree, documentCursorOffset, read, program, config);
+  if (synthFields) {
+    for (const item of synthFields) {
+      completions.set(item.label, item);
+    }
+    return buildCompletions();
+  }
+
   const quotedAttribute = leftStack.find((node) =>
     node.name === "LuauDoubleQuotedString" || node.name === "LuauSingleQuotedString",
   );
@@ -3174,6 +3183,9 @@ const completionsAt = (
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore)))
     ) {
+      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
       const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,

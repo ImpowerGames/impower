@@ -44,6 +44,7 @@
 .agents/test/scripts/reviewer-slots.test.mjs
 .agents/test/scripts/start-coordinator.test.mjs
 .agents/test/scripts/test-suite-admission.test.mjs
+.agents/test/scripts/test-suite-api-integration-runs.test.mjs
 .agents/test/scripts/test-suite-api-integration.test.mjs
 .agents/test/scripts/test-suite-child.test.mjs
 .agents/test/scripts/test-suite-contention.test.mjs
