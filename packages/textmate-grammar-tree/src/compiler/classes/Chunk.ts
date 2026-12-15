@@ -5,7 +5,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
 * License, v. 2.0. If a copy of the MPL was not distributed with this
 * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { TreeBuffer } from "@lezer/common";
 import type { GrammarToken,ParserAction } from "../../core";
 import { type TokenizerResume } from "../../grammar/classes/ResumableTokenizer";
 
@@ -27,8 +26,7 @@ export interface ChunkResume {
 }
 
 export interface ChunkRun {
-  members: Chunk[];
-  stamps: Int32Array;
+  versions: Int32Array;
   reused: IReusedRecords;
 }
 
@@ -37,15 +35,6 @@ export class Shift {
 }
 
 export const UNSHIFTED: Readonly<Shift> = Object.freeze(new Shift());
-
-export interface ChunkPiece {
-  readonly start: number;
-  readonly end: number;
-  readonly from: number;
-  readonly to: number;
-  readonly buffer?: Uint16Array;
-  tree?: TreeBuffer;
-}
 
 export class Chunk {
   declare start: number;
@@ -87,12 +76,6 @@ export class Chunk {
   contentVersion = 0;
 
   run?: ChunkRun = undefined;
-
-  protected cachedPieces?: {
-    contentVersion: number;
-    maxBufferLength: number;
-    pieces: ChunkPiece[];
-  } = undefined;
 
   get from() {
     return this.start + this.shift.delta;
@@ -240,76 +223,6 @@ export class Chunk {
     };
 
     return this.treeBuffer;
-  }
-
-  pieces(maxBufferLength: number): readonly ChunkPiece[] {
-    const cached = this.cachedPieces;
-    if (
-      cached &&
-      cached.contentVersion === this.contentVersion &&
-      cached.maxBufferLength === maxBufferLength
-    ) {
-      return cached.pieces;
-    }
-    const count = this.nodeCount;
-    const compiled = this.compiled;
-    const cuts = new Set<number>();
-    for (let i = 0; i < this.stack.length; i++) {
-      const firstChild = count - this.stack.childCount(i);
-      if (firstChild > 0 && firstChild < count) {
-        cuts.add(firstChild);
-      }
-    }
-    const pieces: ChunkPiece[] = [];
-    let segment = 0;
-    for (let k = 0; k < count; k++) {
-      if (cuts.has(k) && k > segment) {
-        this.pushSegment(pieces, segment, k, maxBufferLength);
-        segment = k;
-      }
-      if (k + 1 < compiled[k * 4 + 3]! / 4) {
-        this.pushSegment(pieces, segment, k, maxBufferLength);
-        pieces.push(this.rawPiece(k, k + 1));
-        segment = k + 1;
-      }
-    }
-    this.pushSegment(pieces, segment, count, maxBufferLength);
-    this.cachedPieces = { contentVersion: this.contentVersion, maxBufferLength, pieces };
-    return pieces;
-  }
-
-  private rawPiece(start: number, end: number): ChunkPiece {
-    let from = Infinity;
-    let to = -Infinity;
-    for (let k = start; k < end; k++) {
-      from = Math.min(from, this.compiled[k * 4 + 1]!);
-      to = Math.max(to, this.compiled[k * 4 + 2]!);
-    }
-    return { start, end, from, to };
-  }
-
-  private pushSegment(
-    pieces: ChunkPiece[],
-    start: number,
-    end: number,
-    maxBufferLength: number,
-  ) {
-    if (end <= start) {
-      return;
-    }
-    const raw = this.rawPiece(start, end);
-    const length = (end - start) * 4;
-    if (raw.to - raw.from > maxBufferLength || length >= TREE_BUFFER_LENGTH_LIMIT) {
-      pieces.push(raw);
-      return;
-    }
-    const buffer = new Uint16Array(length);
-    const cursor = new FlatBufferCursor(this.compiled, end * 4);
-    let index = length;
-    while (cursor.pos > start * 4) {
-      index = this.copyToTreeBuffer(cursor, raw.from, buffer, index);
-    }
-    pieces.push({ ...raw, buffer });
   }
 
   private emitNode(type: number, from: number, to: number, children: number) {

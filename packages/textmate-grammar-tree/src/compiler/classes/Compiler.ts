@@ -69,39 +69,56 @@ function settledChunk(chunks: Chunk[]): { index: number; chunk?: Chunk } {
 
 function cachedRunEnd(chunks: Chunk[], start: number): number {
   const first = chunks[start]!;
-  const cached = first.run;
-  if (!cached || start + cached.members.length > chunks.length) {
+  if (!first.run || start + first.run.reused.members.length > chunks.length) {
     return -1;
   }
-  for (let k = 0; k < cached.members.length; k++) {
+  const { versions, reused } = first.run;
+  const { members, offsets } = reused;
+  for (let k = 0; k < members.length; k++) {
     const chunk = chunks[start + k]!;
     if (
-      cached.members[k] !== chunk ||
-      cached.stamps[k * 2] !== chunk.version ||
-      cached.stamps[k * 2 + 1] !== chunk.from - first.from
+      members[k] !== chunk ||
+      versions[k] !== chunk.version ||
+      offsets[k] !== chunk.from - first.from
     ) {
       return -1;
     }
   }
-  return start + cached.members.length - 1;
+  return start + members.length - 1;
 }
 
-function runReused(chunks: Chunk[], start: number, end: number): IReusedRecords {
+function runReused(
+  chunks: Chunk[],
+  start: number,
+  end: number,
+  edited: IReusedRecords | undefined,
+): IReusedRecords {
   const first = chunks[start]!;
   if (cachedRunEnd(chunks, start) === end) {
     return first.run!.reused;
   }
   const members = chunks.slice(start, end + 1);
-  const stamps = new Int32Array(members.length * 2);
+  const versions = new Int32Array(members.length);
+  const offsets = new Int32Array(members.length);
+  const contents = new Int32Array(members.length);
+  const starts = new Int32Array(members.length + 1);
   for (let k = 0; k < members.length; k++) {
-    stamps[k * 2] = members[k]!.version;
-    stamps[k * 2 + 1] = members[k]!.from - first.from;
+    const chunk = members[k]!;
+    versions[k] = chunk.version;
+    offsets[k] = chunk.from - first.from;
+    contents[k] = chunk.contentVersion;
+    starts[k + 1] = starts[k]! + chunk.nodeCount;
   }
+  const before = first.run?.reused ?? edited;
   const reused: IReusedRecords = {
     members,
+    offsets,
+    contents,
+    starts,
     length: chunks[end]!.to - first.from,
+    previous: before?.tree ? before : before?.previous,
   };
-  first.run = { members, stamps, reused };
+  first.run = { versions, reused };
   return reused;
 }
 
@@ -287,6 +304,8 @@ export class Compiler {
   reuseEpoch = 0;
 
   protected readonly shift = new Shift();
+
+  protected editedRun?: IReusedRecords;
 
   protected aheadOutput?: AheadOutput;
 
@@ -560,6 +579,7 @@ export class Compiler {
         });
       }
       const splitAhead = right.findAheadSplitPoint(editedTo);
+      this.editedRun = right.chunks[0]?.run?.reused;
       if (splitAhead.chunk && splitAhead.index != null) {
         const before = right.get(splitAhead.index - 1) ?? this.packet.last;
         const aheadSplitBuffer = right.split(splitAhead.index);
@@ -853,7 +873,7 @@ export class Compiler {
     const first = chunks[start]!;
     const last = chunks[end]!;
     const reused =
-      this.cachedRun === first ? first.run!.reused : runReused(chunks, start, end);
+      this.cachedRun === first ? first.run!.reused : runReused(chunks, start, end, this.editedRun);
     this.cachedRun = undefined;
     this.emitNode(this.reused.length, first.from, last.to, SpecialRecord.Reuse);
     this.reused.push(reused);

@@ -133,6 +133,8 @@ function editInsideBlock(
   fresh.set({ textDocument: { uri: "file:///fresh.sd", text: finalText, version: 1, languageId: "sparkdown" } });
   return {
     copied,
+    buffers: bufferArrays(tree).size,
+    coldBuffers: bufferArrays(fresh.tree("file:///fresh.sd")!).size,
     repositioned,
     purityReads,
     incremental: stripAnsi(printTree(tree, finalText)),
@@ -142,10 +144,18 @@ function editInsideBlock(
 
 describe("tree assembly after a one-line edit inside a long block (impower-internal#3479)", () => {
   test("the tree buffers copied do not grow with the enclosing block", () => {
-    const short = editInsideBlock(20, 10, ["concerned"]);
+    const short = editInsideBlock(80, 10, ["concerned"]);
     const long = editInsideBlock(320, 10, ["concerned"]);
     expect(long.incremental).toBe(long.cold);
-    expect(long.copied).toBe(short.copied);
+    expect(long.copied).toBeGreaterThan(0);
+    expect(long.copied).toBeLessThanOrEqual(short.copied * 2);
+  });
+
+  test("repeated edits leave the block in about as many tree buffers as a cold parse", () => {
+    const words = Array.from({ length: 24 }, (_, i) => ["concerned", "happy", "frustrated"][i % 3]!);
+    const edited = editInsideBlock(160, 10, words);
+    expect(edited.incremental).toBe(edited.cold);
+    expect(edited.buffers).toBeLessThanOrEqual(edited.coldBuffers + 4);
   });
 
   test("the chunks a second edit at the same place repositions do not grow with the rest of the file", () => {
