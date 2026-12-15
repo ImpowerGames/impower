@@ -189,7 +189,38 @@ await check("an answer or an edit painted on another line is a failure naming bo
 });
 
 const measureDirs = () => fs.readdirSync(os.tmpdir()).filter((d) => d.startsWith("impower-measure-"));
-async function runMeasure(args, overrides) {
+function withPlayer(page, { controlled = [true, true], files = [] } = {}) {
+  const readings = [...controlled];
+  const inFrame = (fn) => {
+    const value = readings.length > 1 ? readings.shift() : readings[0];
+    const had = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serviceWorker: { controller: value ? {} : null } } });
+    try {
+      return fn();
+    } finally {
+      if (had) Object.defineProperty(globalThis, "navigator", had);
+      else delete globalThis.navigator;
+    }
+  };
+  const waits = [];
+  const frame = {
+    evaluate: async (fn) => inFrame(fn),
+    waitForFunction: async (fn, arg, { timeout }) => {
+      waits.push(timeout);
+      if (!inFrame(fn)) throw new Error("timed out");
+    },
+  };
+  return Object.assign(page, {
+    waits,
+    $: async () => ({ contentFrame: async () => frame }),
+    on: (event, listener) => {
+      if (event !== "response") return;
+      for (const [url, fromServiceWorker] of files) listener({ url: () => url, fromServiceWorker: () => fromServiceWorker });
+    },
+  });
+}
+
+async function runMeasure(args, overrides, player) {
   const logged = [];
   const launches = [];
   const deps = {
@@ -212,6 +243,8 @@ async function runMeasure(args, overrides) {
     },
     ...overrides,
   };
+  const open = deps.withEditor;
+  deps.withEditor = (fn, options) => open((session) => fn({ ...session, page: withPlayer(session.page, player) }), options);
   const before = measureDirs();
   const exitCode = process.exitCode;
   try {
@@ -314,6 +347,51 @@ await check("the command fails a run whose warm-up sample was painted elsewhere,
   });
   assert.equal(clean.report.summary.warmupFailures, 0);
   assert.notEqual(clean.exitCode, 1);
+});
+
+const suggestionRun = (player, extra = []) => {
+  const surface = { popupPresent: true, selected: "raffles_shy", options: ["raffles_shy"] };
+  const page = scriptedPage("      [[raffles_concerned:gloves]]", []);
+  return runMeasure(["--project", "rb", "--line", "3515", "--word", "concerned", "--warmup", "0", "--samples", "1", "--settle", "0", ...extra], {
+    withEditor: async (fn) => fn({ page, url: "http://localhost:1", consoleLines: [] }),
+    waitLanguageSurface: async () => surface,
+    readLanguageSurface: async () => surface,
+  }, player).then((run) => ({ ...run, page }));
+};
+const FILE = "http://localhost:1/file:/local/hero.svg?v=1";
+
+await check("a run whose service worker answers every file request carries no warning (I-3536)", async () => {
+  const { report, page, exitCode } = await suggestionRun({ files: [[FILE, true], ["http://localhost:1/src/main.ts?from=/file:/", false], ["data:image/png;base64,AA", false], ["blob:http://localhost:1/file:/x", false]] });
+  assert.equal(report.error, undefined, report.error);
+  assert.deepEqual(report.serviceWorker, { controlledBefore: true, controlledAfter: true, devServerFiles: 0 });
+  assert.equal("warning" in report, false);
+  assert.equal("warning" in report.summary, false);
+  assert.deepEqual(page.waits, [measureModule.PLAYER_WORKER_LIMIT_MS]);
+  assert.notEqual(exitCode, 1);
+});
+
+await check("a run in which the dev server answered file requests itself warns with their number (I-3536)", async () => {
+  const { report, logged } = await suggestionRun({ files: [[FILE, false], [FILE, true], [FILE, false]] });
+  assert.equal(report.samples.length, 1);
+  assert.equal(report.warning, "the dev server answered 2 file requests itself: the numbers are not a measurement of the editor, so do not use them");
+  const printed = JSON.parse(logged.at(-1));
+  assert.equal(printed.warning, report.warning);
+  assert.equal(printed.summary.warning, report.warning);
+  assert.match((await suggestionRun({ files: [[FILE, false]] })).report.warning, /answered 1 file request itself/);
+});
+
+await check("a run that lost its controller by the last sample warns (I-3536)", async () => {
+  const { report } = await suggestionRun({ controlled: [true, false] });
+  assert.equal(report.samples.length, 1);
+  assert.match(report.warning, /^the player page had no service worker controller after the last sample: the numbers are not a measurement of the editor/);
+});
+
+await check("a run whose player never gets a controller takes no sample, and ends with the reason and the warning (I-3536)", async () => {
+  const { report, exitCode } = await suggestionRun({ controlled: [false], files: [[FILE, false]] });
+  assert.equal(report.error, "no service worker controlled the player page within 60 s, so the dev server answers its file requests; no sample was taken");
+  assert.deepEqual(report.samples, []);
+  assert.match(report.warning, /^the player page had no service worker controller before the first sample, and the dev server answered 1 file request itself: the numbers are not/);
+  assert.equal(exitCode, 1);
 });
 
 await check("a burst needs a line but no word, and excludes --edit", () => {
@@ -549,6 +627,12 @@ const inSpeech = (editor, popup = { popupPresent: false }) => ({
   readLanguageSurface: async () => popup,
 });
 const speechPage = (options) => structuralPage(SPOKEN, { above: "    RAFFLES:", ...options });
+
+await check("a run side by side carries each run's warning in its summary (I-3536)", async () => {
+  const editor = speechPage();
+  const { report } = await runMeasure(dialogueArgs("--beside", "3514:looking", "--warmup", "0", "--samples", "1"), inSpeech(editor), { files: [[FILE, false]] });
+  assert.deepEqual(Object.values(report.summary).map((s) => /answered 1 file request itself/.test(s.warning)), [true, true, true]);
+});
 
 await check("a dialogue run needs a line and a word, and its own flags need it (I-3492)", () => {
   assert.equal(parseMeasureArgs(dialogueArgs()).dialogue, true);
