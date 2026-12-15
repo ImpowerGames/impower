@@ -121,6 +121,7 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   const lines = [...header, ...before, ...choose, ...then, "  end", "end", ""];
   const line = lines.indexOf("      [[hero_concerned:gloves]]") + 1;
   const lineText = lines[line - 1];
+  const dialogue = { line: lines.indexOf("      _Do you understand_?") + 1, word: "understand" };
   const files = new Map();
   files.set("main.sd", lines.join("\n"));
   files.set("scripts/start.sd", START);
@@ -136,7 +137,7 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   for (const c of CHARACTERS) for (const e of EXPRESSIONS) files.set(`assets/${c.id}_${e}.svg`, portraitSvg(c.id, e, seed++));
   return {
     files,
-    target: { line, word: "concerned", lineText, sceneLines: lines.length - header.length, thenLines: then.length },
+    target: { line, word: "concerned", lineText, dialogue, sceneLines: lines.length - header.length, thenLines: then.length },
   };
 }
 
@@ -265,6 +266,7 @@ export function buildLoopFixture({ passes = 20000 } = {}) {
       ...fixture.target,
       line,
       lineText: lines[line - 1],
+      dialogue: { ...fixture.target.dialogue, line: lines.indexOf("        _Do you understand_?") + 1 },
       sceneLines: fixture.target.sceneLines + loop.length + 2,
       thenLines: fixture.target.thenLines + 2,
       passes,

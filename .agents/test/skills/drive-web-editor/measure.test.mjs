@@ -394,9 +394,9 @@ await check("the restoring edit replaces whole lines, with a line break no input
   }
 });
 
-function structuralPage(lineText, { paintAt = {}, garble = {} } = {}) {
+function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", above = "x" } = {}) {
   const uri = "file://local/main.sd";
-  let doc = [...Array(3513).fill("x"), lineText, "      (searching his face)", "end"].join("\n");
+  let doc = [...Array(3512).fill("x"), above, lineText, "      (searching his face)", "end"].join("\n");
   const original = doc;
   let selection = { anchor: 0, head: 0 };
   let clock = 0;
@@ -446,9 +446,16 @@ function structuralPage(lineText, { paintAt = {}, garble = {} } = {}) {
     waitForFunction: async () => {},
     screenshot: async () => {},
     keyboard: {
-      type: async () => {},
+      type: async (k) => {
+        pending.push({ t: clock + 1, ts: clock, kind: "key", key: k });
+        edit(k);
+      },
       insertText: async (text) => edit(text),
       press: async (k) => {
+        if (k === "Enter" && suggestion) {
+          pending.push({ t: clock + 1, ts: clock, kind: "key", key: k });
+          edit(suggestion);
+        }
         if (k !== "Backspace") return;
         pending.push({ t: clock + 1, ts: clock + 1, kind: "key", key: k });
         if (selection.anchor === selection.head) selection.anchor -= 1;
@@ -515,6 +522,109 @@ await check("a structural sample that fails still leaves the document as it foun
   assert.equal(lost.report.restoredMatches, true);
   assert.equal(lost.report.restored, line);
   assert.equal(lost.exitCode, 1);
+});
+
+const SPOKEN = "      Don't come looking for me.";
+const dialogueArgs = (...extra) => ["--project", "rb", "--line", "3514", "--dialogue", "--word", "looking", "--settle", "0", ...extra];
+const inSpeech = (editor, popup = { popupPresent: false }) => ({
+  withEditor: async (fn) => fn({ page: editor.page, url: "http://localhost:1", consoleLines: [] }),
+  readLanguageSurface: async () => popup,
+});
+const speechPage = (options) => structuralPage(SPOKEN, { above: "    RAFFLES:", ...options });
+
+await check("a dialogue run needs a line and a word, and its own flags need it (I-3492)", () => {
+  assert.equal(parseMeasureArgs(dialogueArgs()).dialogue, true);
+  assert.equal(parseMeasureArgs(["--fixture", "--dialogue"]).dialogue, true);
+  assert.throws(() => parseMeasureArgs(["--project", "rb", "--line", "3514", "--dialogue"]), /--line and --word/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--edit"]), /--dialogue and --click are exclusive/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--accept", "{tr"]), /--accept needs --dialogue/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--beside", "3:a"]), /--beside needs --dialogue/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--beside", "a:3"]), /--beside is <line>:<word>/);
+  assert.throws(() => parseMeasureArgs(dialogueArgs("--beside", "portrait")), /--beside portrait needs --fixture/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--accept", "{tr", "--text", "word"]), /--accept measures the accepted form/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--text", " "]), /--text is one line of text/);
+  const { files, target } = buildPreviewFixture();
+  assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--dialogue"]), target), target.dialogue);
+  assert.equal(files.get("main.sd").split("\n")[target.dialogue.line - 1], "      _Do you understand_?");
+});
+
+await check("--beside runs the dialogue forms and then the portrait swap, accepted and highlighted, at its own line", () => {
+  const runs = measureModule.besideRuns(parseMeasureArgs(dialogueArgs("--accept", "{tr", "--text", "waiting", "--beside", "3511:frustrated", "--screenshots", "shots", "--json", "out.json")));
+  assert.deepEqual(Object.keys(runs), ["dialogueTyped", "dialogueAccepted", "portraitSwapAccepted", "portraitSuggestionHighlighted"]);
+  assert.deepEqual(Object.values(runs).map((r) => [r.line, r.word, Boolean(r.dialogue), r.edit, r.accept, r.text]), [
+    [3514, "looking", true, false, undefined, "waiting"],
+    [3514, "looking", true, false, "{tr", undefined],
+    [3511, "frustrated", false, true, undefined, undefined],
+    [3511, "frustrated", false, false, undefined, undefined],
+  ]);
+  for (const run of Object.values(runs)) assert.equal(run.json, undefined);
+});
+
+const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
+const workspaceCompile = (start, dur) => measure(start, dur, "player workspace compile file:///main.sd");
+const typedPaint = (t, programVersion, line = 3514) => state(t, null, null, { programVersion, position: { uri: "file:///main.sd", line } });
+const typedSample = (events, count = 3) => measureModule.attributeTypedSample(events, 7, TARGET, count);
+
+await check("a typed word is timed from its last key and the compile that key caused, to the paint of that compile's program", () => {
+  const sample = typedSample([...typedKeys, workspaceCompile(150, 100), typedPaint(310, 8), workspaceCompile(360, 60), typedPaint(380, 8), typedPaint(500, 9), typedPaint(520, 9)]);
+  assert.equal(sample.failure, undefined, sample.failure);
+  assert.deepEqual([sample.ms, sample.msFromKey, sample.debounce, sample.programVersion, sample.keys], [140, 200, 60, 9, 3]);
+});
+
+await check("an earlier key's program, painted after the last key, is never counted as the last key's", () => {
+  const late = typedSample([...typedKeys, workspaceCompile(250, 100), workspaceCompile(360, 60), typedPaint(400, 8)]);
+  assert.match(late.failure, /carried program 9, which holds the last key/);
+  const queued = typedSample([...typedKeys, workspaceCompile(302, 40), workspaceCompile(360, 60), typedPaint(400, 8), typedPaint(500, 9)]);
+  assert.deepEqual([queued.ms, queued.debounce], [140, 60]);
+  const overlapping = typedSample([...typedKeys, workspaceCompile(250, 100), workspaceCompile(360, 90), workspaceCompile(380, 40), typedPaint(400, 8), typedPaint(500, 9)]);
+  assert.equal(overlapping.ms, 140);
+  assert.match(typedSample([...typedKeys, workspaceCompile(250, 100), typedPaint(400, 8)]).failure, /the last key started no workspace compile/);
+  assert.match(typedSample([...typedKeys, workspaceCompile(360, 60), typedPaint(500, 8)], 4).failure, /3 of 4 keydowns/);
+  assert.match(typedSample([...typedKeys, workspaceCompile(360, 60), typedPaint(500, 8, 12)]).failure, /painted at file:\/\/\/main\.sd line 13/);
+});
+
+await check("a dialogue run types each word over the last one and gives the document back byte for byte", async () => {
+  const editor = speechPage();
+  const run = await runMeasure(dialogueArgs("--warmup", "1", "--samples", "2"), inSpeech(editor));
+  assert.equal(run.report.error, undefined, run.report.error);
+  assert.deepEqual([run.report.mode, run.report.form, run.report.wordCompletions], ["dialogue", "typed", 0]);
+  assert.deepEqual(run.report.samples.map((s) => [s.line, s.keys, s.ms, s.msFromKey, s.failure]), [
+    ["      Don't come imagine for me.", 7, 100, 1199, undefined],
+    ["      Don't come believe for me.", 7, 100, 1199, undefined],
+    ["      Don't come suppose for me.", 7, 100, 1199, undefined],
+  ]);
+  assert.equal(editor.text(), editor.original());
+  assert.equal(run.report.restoredMatches, true);
+  assert.notEqual(run.exitCode, 1);
+});
+
+await check("a dialogue edit that is painted elsewhere or changes anything but its line's text fails the run, and the document still goes back", async () => {
+  const failed = async (options, expected) => {
+    const editor = speechPage(options);
+    const run = await runMeasure(dialogueArgs("--warmup", "0", "--samples", "1"), inSpeech(editor));
+    assert.match(run.report.samples[0].failure, expected);
+    assert.equal(run.exitCode, 1);
+    assert.equal(editor.text(), editor.original());
+    assert.equal(run.report.restoredMatches, true);
+  };
+  await failed({ paintAt: { 7: 3511 } }, /painted at file:\/\/local\/main\.sd line 3512/);
+  await failed({ garble: { 7: (doc) => doc.replace("(searching", "(search") } }, /changed line 3515, not only line 3514/);
+  await failed({ garble: { 7: (doc) => doc.replace("for me.", "for you.") } }, /line 3514 reads .*for you/);
+  await failed({ garble: { 7: (doc) => doc.replace(SPOKEN.slice(0, 11), `${SPOKEN.slice(0, 11)}\n`) } }, /the edit left 3517 lines, not 3516/);
+});
+
+await check("the accepted form types its opening and takes the highlighted suggestion, and says when the editor offers none", async () => {
+  const editor = speechPage({ suggestion: "ust" });
+  const run = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "2"), inSpeech(editor, { popupPresent: true, options: ["trust"], selected: "trust" }));
+  assert.equal(run.report.error, undefined, run.report.error);
+  assert.equal(run.report.form, "accepted");
+  assert.deepEqual(run.report.samples.map((s) => [s.line, s.offered, s.ms, s.failure]), Array(2).fill(["      Don't come {trust} for me.", { options: 1, selected: "trust" }, 100, undefined]));
+  assert.equal(editor.text(), editor.original());
+  const plain = speechPage();
+  const none = await runMeasure(dialogueArgs("--accept", "loo", "--warmup", "0", "--samples", "1"), inSpeech(plain));
+  assert.match(none.report.error, /the editor offers no completion after "loo" on line 3514/);
+  assert.equal(none.exitCode, 1);
+  assert.equal(plain.text(), plain.original());
 });
 
 const burstKeys = [0, 100, 200, 300, 400, 500].map((ts) => ({ t: ts + (ts === 500 ? 60 : 10), ts, kind: "key", key: "a" }));

@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { workspaceAliases } from "../../../scripts/bench/benchLauncher.mjs";
 import { parseArgs as parseCompilerProfileArgs } from "../../../scripts/bench/compiler-profile.mjs";
 import { totalLength, uncovered, within } from "../../../scripts/bench/phaseGaps.mjs";
+import { dialogueEditProblem, dialoguePaintProblem, dialogueSpot } from "../../../scripts/bench/dialogue-edit.mjs";
 import * as languageServerBench from "../../../scripts/bench/language-server-bench.mjs";
 import * as bench from "../../../scripts/bench/preview-bench.mjs";
 import { buildLoopFixture, buildPreviewFixture, writePreviewFixture } from "../../../scripts/bench/preview-fixture.mjs";
@@ -155,6 +156,66 @@ const applyChange = (text, { range, text: inserted }) => {
   const at = (p) => offsets[p.line] + p.character;
   return text.slice(0, at(range.start)) + inserted + text.slice(at(range.end));
 };
+
+await check("the fixture holds a dialogue line beside its portrait, and only a spoken word of one can be edited (I-3492)", () => {
+  const text = files.get("main.sd");
+  assert.equal(lines[target.dialogue.line - 1], "      _Do you understand_?");
+  const spot = dialogueSpot(text, target.dialogue.line, target.dialogue.word);
+  assert.equal(spot.lineText.slice(spot.start, spot.start + spot.word.length), "understand");
+  assert.equal(dialogueSpot(text.replaceAll("\n", "\r\n"), target.dialogue.line, "understand").start, spot.start);
+  const loop = buildLoopFixture({ passes: 2 });
+  assert.equal(dialogueSpot(loop.files.get("main.sd"), loop.target.dialogue.line, loop.target.dialogue.word).lineText.trim(), "_Do you understand_?");
+  assert.throws(() => dialogueSpot(text, target.line, target.word), /"concerned" is not a spoken word/);
+  assert.throws(() => dialogueSpot(text, target.dialogue.line, "under"), /"under" is not a spoken word/);
+  assert.throws(() => dialogueSpot(text, target.dialogue.line - 1, "face"), /is not a line of dialogue/);
+  assert.throws(() => dialogueSpot(text, target.line - 3, "turns"), /is not a line of dialogue/);
+  assert.throws(() => dialogueSpot(text, target.line - 1, "HERO"), /is not a line of dialogue/);
+  const changed = (doc, typed = "believe") => dialogueEditProblem(text, doc, spot, typed);
+  const edited = text.replace("_Do you understand_?", "_Do you believe_?");
+  assert.equal(changed(edited), null);
+  assert.equal(changed(text, "understand"), null);
+  assert.match(changed(text), new RegExp(`line ${spot.line} reads `));
+  assert.match(changed(edited.replace("_Do you believe_?", "_Do you believe_!")), new RegExp(`line ${spot.line} reads `));
+  assert.match(changed(edited.replace("HERO turns", "HERO turned")), /the edit changed line \d+, not only line/);
+  assert.match(changed(edited + "\n"), /the edit left \d+ lines/);
+  const uri = "file:///local/main.sd";
+  const stream = (line, said) => [
+    JSON.stringify({ method: "game/previewed", params: { location: { uri, range: { start: { line }, end: { line: line + 2 } } } } }),
+    JSON.stringify({ method: "ui/beat", params: { messages: [...said].map((text) => ({ params: { text } })) } }),
+  ];
+  assert.equal(dialoguePaintProblem(stream(spot.line - 2, "Do you bel?"), uri, spot, "bel"), null);
+  assert.match(dialoguePaintProblem(stream(spot.line - 2, "Do you understand?"), uri, spot, "bel"), /the display does not show "Do you bel"/);
+  assert.match(dialoguePaintProblem(stream(11, "Do you bel?"), uri, spot, "bel"), /landed on file:\/\/\/local\/main\.sd line 12, not line/);
+  assert.match(dialoguePaintProblem([], uri, spot, "bel"), /landed on no line/);
+});
+
+await check("the dialogue options parse, and name the runs they report side by side", () => {
+  assert.deepEqual(parseBenchArgs(["--fixture", "--dialogue"]), { mode: "edit", samples: 12, warmup: 4, fixture: true, dialogue: true });
+  assert.throws(() => parseBenchArgs(["--project", "p", "--line", "3", "--dialogue"]), /--line and --word/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--dialogue", "--structural"]), /exclusive/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--dialogue", "--mode", "preview"]), /--dialogue measures the edit mode alone/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--dialogue", "--accept", "{tr}"]), /--accept <opening> and --options/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--dialogue", "--options", "a"]), /--accept <opening> and --options/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--dialogue", "--accept", "{a}", "--options", "{a}"]), /differs from --accept/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--accept", "{tr}", "--options", "{trust}"]), /--accept needs --dialogue/);
+  assert.throws(() => parseBenchArgs(["--fixture", "--beside", "portrait"]), /--beside needs --dialogue/);
+  assert.throws(() => parseBenchArgs(["--project", "p", "--line", "3", "--word", "w", "--dialogue", "--beside", "portrait"]), /--beside portrait needs --fixture/);
+  const runs = (args) => {
+    const options = parseBenchArgs(["--fixture", ...args]);
+    return bench.benchRuns({ ...options, beside: options.beside && { line: target.line, word: target.word } }, { ...bench.benchTarget(options, target), source: files.get("main.sd"), fileNames: [...files.keys()] });
+  };
+  assert.deepEqual(runs(["--dialogue"]).map((r) => [r.name, r.config.line, r.config.dialogue.words]), [["dialogue", target.dialogue.line, ["imagine", "believe", "suppose", "realize"]]]);
+  assert.deepEqual(runs(["--dialogue", "--text", "know"])[0].config.dialogue.words, ["know", "understand"]);
+  assert.deepEqual(runs(["--dialogue", "--accept", "{tr}", "--options", "{trust}"]).map((r) => r.name), ["dialogue-accepted"]);
+  const beside = runs(["--dialogue", "--accept", "{tr}", "--options", "{trust}", "--beside", "portrait"]);
+  assert.deepEqual(beside.map((r) => [r.name, r.config.line, r.config.mode]), [
+    ["dialogue", target.dialogue.line, "edit"],
+    ["dialogue-accepted", target.dialogue.line, "edit"],
+    ["edit", target.line, "edit"],
+    ["preview", target.line, "preview"],
+  ]);
+  assert.ok(beside[2].config.options.includes("hero_angry"));
+});
 
 await check("the structural-edit option parses, rejects missing text, and changes the fixture's line count and back (#1672)", () => {
   assert.equal(typeof bench.structuralEdits, "function", "preview-bench.mjs exports no structuralEdits");
@@ -502,6 +563,37 @@ if (!esbuildInstalled) {
       for (const s of report.perSample) assert.match(s.path, /^(beat|full: \w+)$/);
       for (const phase of ["program/resolve", "program/chunks", "program/changes", "game/setStartFrom", "game/routeResumption"]) assert.ok(report.phases[phase], `no ${phase} among ${Object.keys(report.phases).join(", ")}`);
       assert.ok(report.wall["worker compile, game and route"] && report.wall["total without the DOM"]);
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  await check("the benchmark's dialogue edit types into the fixture's line and accepts a suggestion there, beside the portrait swap, and gives the document back", () => {
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-dialogue-"));
+    try {
+      const json = path.join(scratch, "report");
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--dialogue", "--accept", "{tr}", "--options", "{trust}", "--beside", "portrait", "--samples", "3", "--warmup", "0", "--json", json], { encoding: "utf8", timeout: 1_200_000, windowsHide: true });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      const report = (name) => JSON.parse(fs.readFileSync(`${json}.${name}.json`, "utf8"));
+      const typed = report("dialogue");
+      assert.equal(typed.line, target.dialogue.line);
+      assert.deepEqual(typed.perSample.map((s) => [s.key, s.lineText]), [
+        ["i", "      _Do you i_?"],
+        ["m", "      _Do you im_?"],
+        ["a", "      _Do you ima_?"],
+      ]);
+      assert.equal(typed.restoredMatches, true);
+      assert.equal(typed.acceptsPreview, undefined);
+      const accepted = report("dialogue-accepted");
+      assert.deepEqual(accepted.perSample.map((s) => s.lineText), Array(3).fill("      _Do you {trust}_?"));
+      assert.equal(accepted.acceptsPreview, true);
+      assert.equal(accepted.restoredMatches, true);
+      assert.equal(report("edit").line, target.line);
+      assert.equal(report("preview").line, target.line);
+      const table = run.stdout.slice(run.stdout.indexOf("worker time side by side"));
+      assert.match(table, /dialogue typed +dialogue suggestion accepted +portrait swap accepted +portrait suggestion highlighted/);
+      for (const row of ["compile", "incrementalParse", "ink/parse", "populateMorphChannel", "route", "connect", "display", "total without the DOM"]) assert.match(table, new RegExp(`^ +${row}( +\\d+\\.\\d){4}$`, "m"));
+      for (const phase of ["incrementalParse", "ink/parse"]) assert.ok(typed.phases[phase], `no ${phase} among ${Object.keys(typed.phases).join(", ")}`);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

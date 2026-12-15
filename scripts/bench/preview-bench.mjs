@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleBench, count, value } from "./benchLauncher.mjs";
+import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueSpot, resolveBeside } from "./dialogue-edit.mjs";
 import { STRUCTURAL_TEXT, buildLoopFixture, writePreviewFixture } from "./preview-fixture.mjs";
 
 const IMAGE_RE = /\.(png|apng|jpeg|jpg|gif|bmp|svg|webp)$/i;
@@ -47,6 +48,15 @@ export function parseBenchArgs(args) {
         break;
       case "--structural":
         out.structural = true;
+        break;
+      case "--dialogue":
+        out.dialogue = true;
+        break;
+      case "--accept":
+        out.accept = value(args, i++, name);
+        break;
+      case "--beside":
+        out.beside = besideTarget(value(args, i++, name));
         break;
       case "--text":
         out.text = value(args, i++, name);
@@ -98,7 +108,18 @@ export function parseBenchArgs(args) {
     if (out.project && out.line == null) throw new Error("--project --mode select needs --line");
     if (out.from === out.line) throw new Error("--from names the line the caret leaves, so it differs from --line");
   }
-  if (out.text != null && !out.structural) throw new Error("--text needs --structural");
+  if (out.text != null && !out.structural && !out.dialogue) throw new Error("--text needs --structural or --dialogue");
+  if (out.accept != null && !out.dialogue) throw new Error("--accept needs --dialogue");
+  if (out.beside && !out.dialogue) throw new Error("--beside needs --dialogue");
+  if (out.beside === FIXTURE_PORTRAIT && !out.fixture) throw new Error("--beside portrait needs --fixture");
+  if (out.dialogue) {
+    if (out.structural) throw new Error("--dialogue and --structural are exclusive");
+    if (out.mode !== "both" && out.mode !== "edit") throw new Error("--dialogue measures the edit mode alone");
+    if ((out.accept != null) !== (out.options != null)) throw new Error("--accept <opening> and --options <accepted text>,... go together: the benchmark has no completion list to read");
+    if (out.accept != null && out.text != null && !out.beside) throw new Error("--text is what the typed form types, and --accept measures the accepted form");
+    if (out.options?.some((option) => option === out.accept)) throw new Error("--options names what accepting a suggestion leaves, so it differs from --accept");
+    out.mode = "edit";
+  }
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
   if (out.structural) {
     if (out.mode !== "both" && out.mode !== "edit") throw new Error("--structural measures the edit mode alone");
@@ -109,6 +130,7 @@ export function parseBenchArgs(args) {
 }
 
 export function benchTarget(options, target) {
+  if (options.dialogue) return { line: options.line ?? target.dialogue.line, word: options.word ?? target.dialogue.word };
   const line = options.line ?? target.line;
   if (options.mode === "select" && options.from === line) throw new Error(`--from names the line the caret leaves, so it differs from the fixture's target line ${line}; pass another --line`);
   return { line, word: options.mode === "select" ? options.word : (options.word ?? target.word) };
@@ -127,6 +149,54 @@ export function structuralEdits(documentText, line, text, indent) {
     insert: { range: { start: end, end }, text: eol + inserted },
     remove: { range: { start: end, end: { line, character: inserted.length } }, text: "" },
   };
+}
+
+const typedWords = (word, text) => (text != null ? [text, word] : DIALOGUE_WORDS.filter((w) => w !== word));
+
+export function benchRuns(options, { line, word, source, fileNames }) {
+  const portrait = (at, modes) => {
+    const lineText = source.split(/\r?\n/)[at.line - 1] ?? "";
+    const around = tokenAround(lineText, at.word);
+    if (!around) throw new Error(`"${at.word}" is not on line ${at.line}: ${JSON.stringify(lineText)}`);
+    const replacements = (!options.dialogue && options.options) || imageOptions(fileNames, around.prefix, around.token);
+    if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
+    return modes.map((mode) => ({ name: mode, config: { ...at, mode, options: replacements } }));
+  };
+  if (options.structural) return [{ name: "edit", config: { line, word, mode: "edit", options: [], structural: structuralEdits(source, line, options.text ?? STRUCTURAL_TEXT, options.indent) } }];
+  if (options.mode === "select") return [{ name: "select", config: { line, word, mode: "select", options: [] } }];
+  if (!options.dialogue) return portrait({ line, word }, options.mode === "both" ? ["preview", "edit"] : [options.mode]);
+  const spot = dialogueSpot(source, line, word);
+  const runs = [];
+  if (options.accept == null || options.beside) runs.push({ name: "dialogue", label: "dialogue typed", config: { line, word, mode: "edit", options: [], dialogue: { spot, words: typedWords(word, options.text) } } });
+  if (options.accept != null) runs.push({ name: "dialogue-accepted", label: "dialogue suggestion accepted", config: { line, word, mode: "edit", options: [], dialogue: { spot, words: options.options, opening: options.accept } } });
+  if (options.beside) {
+    const labels = { edit: "portrait swap accepted", preview: "portrait suggestion highlighted" };
+    runs.push(...portrait(options.beside, ["edit", "preview"]).map((run) => ({ ...run, label: labels[run.name] })));
+  }
+  return runs;
+}
+
+const BESIDE_ROWS = [
+  ["compile, game and route", (r) => r.wall["worker compile, game and route"]],
+  ["  compile", (r) => r.wall["(of which compile)"]],
+  ...["incrementalParse", "ink/parse", "populateMorphChannel"].map((name) => [`  ${name}`, (r) => r.phases[name] ?? { median: 0 }]),
+  ["  updateProgram", (r) => r.wall["(of which worker game.updateProgram)"]],
+  ["  route", (r) => r.wall["(of which route)"]],
+  ["load", (r) => r.wall["worker game.load"]],
+  ["connect", (r) => r.wall["worker connect"]],
+  ["display", (r) => r.wall["worker preview"]],
+  ["total without the DOM", (r) => r.wall["total without the DOM"]],
+];
+
+export function besideTable(reports) {
+  const width = Math.max(...reports.map((r) => r.label.length)) + 2;
+  const row = (name, cells) => `  ${name.padEnd(26)}${cells.map((cell) => cell.padStart(width)).join("")}`;
+  return [
+    "worker time side by side (medians, ms)",
+    row("", reports.map((r) => r.label)),
+    ...BESIDE_ROWS.map(([name, read]) => row(name, reports.map((r) => read(r.report).median.toFixed(1)))),
+    row("display path", reports.map((r) => Object.keys(r.report.paths).join(", "))),
+  ].join("\n");
 }
 
 export function tokenAround(lineText, word) {
@@ -163,6 +233,7 @@ async function main(args) {
       project = path.join(scratch, "fixture");
       const target = writePreviewFixture(project, options.loop != null ? buildLoopFixture({ passes: options.loop }) : undefined);
       ({ line, word } = benchTarget(options, target));
+      options.beside = resolveBeside(options.beside, target);
       console.log(`fixture: ${project}`);
     }
     project = path.resolve(project);
@@ -186,27 +257,21 @@ async function main(args) {
     }
     const cpuProf = options.cpuProf && path.resolve(options.cpuProf);
     const source = fs.readFileSync(path.join(project, "main.sd"), "utf8");
-    const lineText = source.split(/\r?\n/)[line - 1] ?? "";
-    const structural = options.structural ? structuralEdits(source, line, options.text ?? STRUCTURAL_TEXT, options.indent) : undefined;
-    let replacements = [];
-    if (!structural && options.mode !== "select") {
-      const around = tokenAround(lineText, word);
-      if (!around) throw new Error(`"${word}" is not on line ${line}: ${JSON.stringify(lineText)}`);
-      replacements = options.options ?? imageOptions(listFiles(project), around.prefix, around.token);
-      if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
-    }
+    const runs = benchRuns(options, { line, word, source, fileNames: listFiles(project) });
     const script = await bundleBench(options.mode === "packed" ? "packedProgramBench.ts" : "previewBench.ts", scratch, cpuProf);
-    const modes = options.mode === "both" ? ["preview", "edit"] : [options.mode];
+    const reports = [];
     let failed = false;
-    for (const mode of modes) {
-      const json = options.json ? path.resolve(`${options.json}.${mode}.json`) : path.join(scratch, `${mode}.json`);
-      const gaps = cpuProf ? path.join(cpuProf, `${mode}.gaps.json`) : undefined;
-      const config = { project, line, from: options.from, word, options: replacements, structural, mode, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${mode}`, windows: cpuProf && path.join(cpuProf, `${mode}.windows.json`), startingValues: options.startingValues };
-      const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${mode}.cpuprofile`] : [];
+    for (const { name, label, config: edit } of runs) {
+      const json = options.json ? path.resolve(`${options.json}.${name}.json`) : path.join(scratch, `${name}.json`);
+      const gaps = cpuProf ? path.join(cpuProf, `${name}.gaps.json`) : undefined;
+      const config = { ...edit, project, from: options.from, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${name}`, windows: cpuProf && path.join(cpuProf, `${name}.windows.json`), startingValues: options.startingValues };
+      const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${name}.cpuprofile`] : [];
       const run = spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
       if (run.status !== 0) failed = true;
+      else if (options.beside) reports.push({ label, report: JSON.parse(fs.readFileSync(json, "utf8")) });
       console.log("");
     }
+    if (reports.length) console.log(besideTable(reports));
     process.exitCode = failed ? 1 : 0;
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });

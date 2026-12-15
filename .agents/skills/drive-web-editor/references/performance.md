@@ -32,6 +32,8 @@ A performance cost the fix knowingly carries is a headline, not a footnote: put 
 
 Two committed measurements cover the Game Preview's response to a highlighted autocomplete suggestion and to an accepted edit (I-434). Every change to that pipeline reports before and after with both, taken in the same sitting, because machine load moves every figure by about a third.
 
+Every speed PR reports two edits from each tool, before and after: the portrait swap (`--edit`) and an edit to a line of dialogue (`--dialogue`). Their costs differ: the swap changes a picture and the rows compiled for it, and the dialogue edit changes only a line's text, so a change that speeds one can leave the other where it was. `--dialogue --beside <line>:<word>` takes both in one sitting and reports them side by side, the highlighted suggestion included.
+
 ### In the browser: `measure`
 
 ```bash
@@ -76,6 +78,25 @@ node scripts/bench/preview-bench.mjs --fixture --structural --line 1312 --indent
 
 Each insert there adds a third choice, `Try again`, to the preview's buttons, and its displays take `full checkpoint`.
 
+With `--dialogue` (I-3492), each sample changes the text of an existing line of dialogue, as an author does. It selects the word standing in `--word`'s place and types another over it, one key every 80 to 120 ms on `--burst`'s schedule. The words come by turns from a list of four, or with `--text` from that text and `--word`. `--line` has to be a line under a speaker's cue and `--word` a whole spoken word on it; a portrait directive, a parenthetical or narration is refused. `--fixture` measures the last line of dialogue in its scene. Each sample is timed from its last key:
+
+- `ms`: from the start of the compile that holds the last key to the first state carrying that compile's program with a position, which has to be the measured line. It is the clock `--edit` calls `ms`.
+- `msFromKey`: from the last key to the same paint. It includes the editor's debounce on typed changes.
+- `debounce`: from the last key to that compile's start. The player holds a compile until 50 ms after the edit and starts none while another is running, so on a slow compile the wait for an earlier key's compile is in this figure too.
+
+Earlier keys start compiles of their own, and a paint of one of their programs after the last key is never counted. Their cost shows only in `debounce`, so `ms` compares with the portrait swap's `ms`, and `msFromKey` is what the author waits.
+
+`--accept <opening>` measures the same edit accepted from a suggestion: each sample deletes the word, types `<opening>` in its place, waits for the completion list (pressing Ctrl+Space when typing did not open it) and for the highlighted suggestion's preview, and presses Enter. Its clocks are `--edit`'s, from the Enter key. The editor completes no plain words in dialogue text. What it completes inside a spoken line is a name in an interpolation, so the opening is one, such as `{tr` for the fixture's `{trust}`. A run whose opening gets no completion stops with that as its `error`. A typed run reports how many completions the editor offered as each sample's `offered`, and `wordCompletions` is the number Ctrl+Space offered at the end of the last word typed.
+
+Every sample compares the whole document with the one the run found: an edit that adds or removes a line, changes another line or changes anything on the measured line but the word fails the sample and stops the run. Whatever stopped it, the run puts the document back as `--structural` does and compares it byte for byte (`restoredMatches`). `--screenshots <dir>` writes `before.png`, `edited.png` and `restored.png`.
+
+`--beside <line>:<word>` runs the typed form, the accepted form when `--accept` is given, and then the portrait swap at that line and word, accepted (`--edit`) and highlighted, each in a browser and profile of its own. `summary` holds one entry per run with `ms`, `msFromKey`, `debounce` and `paths`, and `runs` holds the full reports. A highlighted suggestion's `ms` starts at its key, so it belongs beside the others' `msFromKey`. With `--fixture`, `--beside portrait` names the fixture's portrait line.
+
+```bash
+node .agents/skills/drive-web-editor/driver.mjs measure --fixture --dialogue --accept "{tr" --beside portrait
+node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --line 3519 --word looking --dialogue --beside 3516:frustrated
+```
+
 ### In the browser: a click on a line
 
 With `--click --from <N>` (I-3426), each sample times a mouse click on `--line` after the caret stood on `--from`; `--word` is not needed and nothing is edited. Before each sample the run scrolls `--line` to the middle of the editor, puts the caret on `--from` as a user's selection without scrolling, and waits until the preview stands there; it then clicks `--line` with the mouse, so the two lines may lie any distance apart. With `--fixture`, `--line` defaults to the fixture's target line, and a `--from` equal to the line clicked is refused. Per sample, timed from the click's `pointerdown`:
@@ -103,6 +124,15 @@ node scripts/bench/preview-bench.mjs --fixture
 It needs the workspace install; `test/scripts/bench/preview-fixture.test.mjs` runs it once on the fixture when that install is present. It bundles `scripts/bench/previewBench.ts` with esbuild and runs each mode (`--mode preview`, `edit` or `both`, the default) in a process of its own with a 4 GB heap; a large project does not fit under vitest's 1024 MB limit. It replays `packages/spark-web-player/src/main/workers/workspace.worker.ts` with no browser, as the player ships: the compiler configured as the player's worker configures it, the worker's `Game` and `searchRouteTo`, and the display of each result from that game. Replacements default to every image file whose name starts like the identifier around `--word`; `--options a,b,c` overrides them. The edit mode measures the acceptance of a highlighted suggestion, as `measure --edit` does: each sample first displays its replacement as the suggestion's speculative preview (`previewCompile`), untimed and outside every row, and then updates the document, compiles and displays the committed program, which the worker redisplays beat-only when the game's own checks allow it, as it does for any program. A `--structural` edit has no suggestion, so it displays only the committed program.
 
 `--structural` (I-1113) measures a structural edit in the edit mode, the only mode it runs, since a suggestion's preview compile never changes the document: the samples alternately insert a dialogue line after `--line`, at its indentation (`--text`, by default `Just one more thing.`, the line `measure --structural` inserts; `--indent <n>` as for `measure`), and remove it, each through `updateDocument` and the compile, and each previews where the editor leaves the caret, the inserted line after an insert and `--line` after a removal; `--word` and `--options` are not needed. It reports the same wall-clock rows, phases, display paths and messages as the edit mode, and lists each sample's direction, the document's line count after it, the line it previewed, its display path and its worker time. The benchmark never writes `main.sd`; it compares the compiler's document after every removal, and after the run (taking a last insert out again untimed), with its text before the first sample, prints `restoredMatches`, and exits nonzero when they differ. That text is the compiler's, whose documents hold every line break as `\n`, so a CRLF `main.sd` compares by its lines.
+
+`--dialogue` (I-3492) measures an edit to an existing line of dialogue in the edit mode, the only mode it runs, on the lines and words `measure --dialogue` takes. One sample is one key: the first key of a word replaces the word standing there and each later key adds a letter, and each is an `updateDocument`, a compile and a display, as on a machine fast enough to compile between two keys. No debounce is in any row. `--accept <opening> --options <accepted text>,...` measures the accepted form: each sample puts the opening in the line and displays it, displays the accepted text as the suggestion's speculative preview, both untimed, and then commits it. The benchmark reads no completion list, so both texts are given as the line holds them; the editor closes the brace it opens, so the opening is `{tr}` and the accepted text `{trust}`. Every sample checks that only the word changed and that the display shows the new text at the beat holding `--line`, and the run exits nonzero when one does not or when typing the word back does not give the document it started from.
+
+`--beside <line>:<word>` (with `--fixture`, `--beside portrait`) also runs the portrait swap, accepted and highlighted, each in a process of its own, and ends with one table of worker steps: `compile` with `incrementalParse`, `ink/parse` and `populateMorphChannel` inside it, `updateProgram`, `route`, `load`, `connect` and `display`.
+
+```bash
+node scripts/bench/preview-bench.mjs --fixture --dialogue --accept "{tr}" --options "{trust}" --beside portrait
+node scripts/bench/preview-bench.mjs --project <dir> --line 3519 --word looking --dialogue --beside 3516:frustrated
+```
 
 ```bash
 node scripts/bench/preview-bench.mjs --project <dir> --line 3514 --structural
