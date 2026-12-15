@@ -3,6 +3,8 @@ import type { MorphMotion } from "@impower/sparkdown/src/morph/motion";
 import type { MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import type { Animation } from "../../types/Animation";
 
+export const HIDDEN_MASK_IMAGE = "linear-gradient(transparent, transparent)";
+
 export interface PictureFraming {
   x: number;
   y: number;

@@ -305,6 +305,7 @@ import {
   type PictureFraming,
   type PictureTravel,
   type WriteImageInstruction,
+  HIDDEN_MASK_IMAGE,
   WriteImageMessage,
   type WriteImageMessageMap,
   type WriteImageParams,
@@ -3728,7 +3729,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       name: PICTURE_ELEMENT_NAME,
       type: "span",
       ...state,
-      style: { ...(state?.style || {}), [property]: background },
+      style: { ...(state?.style || {}), [property]: background || (property === "mask_image" ? HIDDEN_MASK_IMAGE : "") },
     });
     if (background) {
       this._showingContent.add(el);
