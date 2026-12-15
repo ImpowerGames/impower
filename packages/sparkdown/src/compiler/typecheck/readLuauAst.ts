@@ -97,6 +97,7 @@ import { scopeOf } from "../utils/declarationOnly";
 import { RootLocals } from "../utils/rootLocals";
 import { containsUnreadToken, UNREAD_TOKENS } from "../utils/unreadTokens";
 import { luauNameAtStart } from "../utils/luauName";
+import { MALFORMED_NUMBER } from "../utils/numberLiteralMessages";
 
 export interface LuauSyntaxError {
   location: Location;
@@ -3498,7 +3499,7 @@ class Parser {
     }
     const location = Location.span(token.location, last.location);
     const value = numberValue(text);
-    if (value === undefined) return this.reportExprError(location, [], "Malformed number");
+    if (value === undefined) return this.reportExprError(location, [], MALFORMED_NUMBER);
     return new AstExprConstantNumber(location, value);
   }
 

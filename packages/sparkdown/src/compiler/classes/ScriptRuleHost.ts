@@ -1,0 +1,61 @@
+import type { Tree } from "@lezer/common";
+import { isLuauDocument } from "../typecheck/LuauUnitNodes";
+import type { SparkDiagnostic } from "../types/SparkDiagnostic";
+import { relationOf, ruleDiagnostic, type FastTierRelation, type RuleDiagnostics } from "../utils/fastTierDiagnostics";
+import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../utils/passWork";
+import type { ScriptFacts, ScriptRule } from "../validators/contracts";
+import { SCRIPT_RULES } from "../validators/registry";
+import { ruleMark } from "./annotators/ValidationAnnotator";
+import type { ValidatedDocument } from "./ProjectValidationRunner";
+import { TreeNodeView } from "./TreeNodeView";
+
+interface Kept {
+  facts: ScriptFacts;
+  found: RuleDiagnostics;
+}
+
+const EMPTY: RuleDiagnostics = { diagnostics: [], relations: new Map() };
+
+const sameFacts = (a: ScriptFacts, b: ScriptFacts) =>
+  a.uri === b.uri && a.builtinNames === b.builtinNames && a.builtinTypes === b.builtinTypes;
+
+export class ScriptRuleHost {
+  protected _kept = new WeakMap<Tree, Kept>();
+
+  constructor(protected readonly rules: readonly ScriptRule[] = SCRIPT_RULES) {}
+
+  diagnostics(document: ValidatedDocument, tree: Tree, facts: ScriptFacts, work?: PassWorkCounter): RuleDiagnostics {
+    const uri = facts.uri;
+    if (isLuauDocument(uri) || this.rules.length === 0) {
+      return EMPTY;
+    }
+    const nodes = topLevelNodeCount(tree);
+    const kept = this._kept.get(tree);
+    if (kept && sameFacts(kept.facts, facts)) {
+      for (const rule of this.rules) {
+        if (work) work.pass(rule.name, "top-level nodes").reused += nodes;
+      }
+      return kept.found;
+    }
+    const statements = TreeNodeView.script(tree.topNode, (from, to) => document.read(from, to));
+    const diagnostics: SparkDiagnostic[] = [];
+    const relations = new Map<SparkDiagnostic, FastTierRelation>();
+    for (const rule of this.rules) {
+      const outcomes = rule.check(statements, facts);
+      if (work) evaluatedIn(work.pass(rule.name, "top-level nodes"), uri, nodes);
+      for (const outcome of outcomes) {
+        if (outcome.kind !== "diagnostic") {
+          throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
+        }
+        const mark = ruleMark(outcome);
+        const diagnostic = ruleDiagnostic(uri, document.range(outcome.from, outcome.to), outcome.code, mark.rule!);
+        diagnostics.push(diagnostic);
+        const relation = relationOf(mark.rule!);
+        if (relation) relations.set(diagnostic, relation);
+      }
+    }
+    const found = { diagnostics, relations };
+    this._kept.set(tree, { facts, found });
+    return found;
+  }
+}

@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findOwnDeclarationName } from "../lower/utils/findOwnDeclarationName";
 import {
   EXPLICIT,
@@ -89,12 +89,12 @@ const holdsStatements = (name: string): boolean =>
   !name.endsWith("Whitespace");
 
 export function misplacedDeclarations(
-  nodes: readonly SyntaxNode[],
+  statements: Iterable<SyntaxNodeLike>,
   read: (from: number, to: number) => string,
 ): MisplacedDeclaration[] {
   const found: MisplacedDeclaration[] = [];
   const report = (
-    node: SyntaxNode,
+    node: SyntaxNodeLike,
     message: string,
     statement: number | undefined,
     assignment?: (to: number) => string | undefined,
@@ -113,7 +113,7 @@ export function misplacedDeclarations(
     });
   };
 
-  const atTopLevel = (node: SyntaxNode, statement?: number) => {
+  const atTopLevel = (node: SyntaxNodeLike, statement?: number) => {
     if (EXPLICIT.has(node.name)) {
       const content = childEndingWith(node, "_content");
       const local = content && localIn(content, read);
@@ -147,7 +147,7 @@ export function misplacedDeclarations(
     }
   };
 
-  const inFlow = (node: SyntaxNode, marked: boolean) => {
+  const inFlow = (node: SyntaxNodeLike, marked: boolean) => {
     if (FUNCTIONS.has(node.name)) {
       const definition =
         node.name === "LuauFunctionAttributes"
@@ -196,7 +196,7 @@ export function misplacedDeclarations(
   };
 
   let depth = 0;
-  for (const node of nodes) {
+  for (const node of statements) {
     if (FLOWS.has(node.name)) {
       depth += 1;
     } else if (node.name === "LuauEndKeyword") {
@@ -213,14 +213,14 @@ export function misplacedDeclarations(
 }
 
 const isLocal = (
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): boolean =>
   (VARIABLE_DEFINITION_NAMES.has(node.name) || FUNCTIONS.has(node.name)) &&
   scopeOf(node, read) === "local";
 
 const localIn = (
-  content: SyntaxNode,
+  content: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): boolean => {
   for (let child = content.firstChild; child; child = child.nextSibling) {
@@ -232,7 +232,7 @@ const localIn = (
 };
 
 const asAssignment = (
-  definition: SyntaxNode,
+  definition: SyntaxNodeLike,
   to: number,
   marked: boolean,
   read: (from: number, to: number) => string,

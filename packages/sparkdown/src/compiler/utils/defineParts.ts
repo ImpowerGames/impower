@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { braceBodyHolds } from "./braceBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./findChildByName";
@@ -60,7 +61,7 @@ export function configDeclarationAt(
 }
 
 export function configDefineKind(
-  define: SyntaxNode,
+  define: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   const kind = defineKindNode(define);
@@ -69,7 +70,7 @@ export function configDefineKind(
 }
 
 export function configDefineKindAround(
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   for (let parent = node.parent; parent; parent = parent.parent) {
@@ -78,59 +79,67 @@ export function configDefineKindAround(
   return null;
 }
 
-export function defineBody(define: SyntaxNode): SyntaxNode | null {
+type NodeStep = <N extends SyntaxNodeLike>(node: N) => NodeOf<N> | null;
+
+type OptionalNodeStep = <N extends SyntaxNodeLike>(node: N | null | undefined) => NodeOf<N> | null;
+
+const bodyOf = (define: LinkedNode): LinkedNode | null => {
   const content = findChildByName(define, "LuauDefine_content");
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (child.name === "LuauDefineBody") return child;
   }
   return null;
-}
+};
 
-export function defineMemberContent(define: SyntaxNode): SyntaxNode | null {
-  const body = defineBody(define);
+const headerOf = (define: LinkedNode): LinkedNode | null => {
+  const begin = findChildByName(define, "LuauDefine_begin");
+  return (begin && getDescendent("LuauDefineNameAndInheritance", begin)) ?? null;
+};
+
+const typeOfHeader = (header: LinkedNode | null | undefined): LinkedNode | null => {
+  if (!header) return null;
+  return getDescendent("LuauDefineParentName", header) ?? getDescendent("LuauDefineKindName", header) ?? null;
+};
+
+export const defineBody = bodyOf as NodeStep;
+
+export const defineMemberContent = ((define: LinkedNode): LinkedNode | null => {
+  const body = bodyOf(define);
   return body ? findChildByName(body, "LuauDefineBody_content") : findChildByName(define, "LuauDefine_content");
-}
+}) as NodeStep;
 
-export function defineOfMemberContent(content: SyntaxNode): SyntaxNode | null {
+export const defineOfMemberContent = ((content: LinkedNode): LinkedNode | null => {
   if (content.name === "LuauDefine_content") return content.parent;
   if (content.name === "LuauDefineBody_content") return content.parent?.parent?.parent ?? null;
   return null;
-}
+}) as NodeStep;
 
-export function isDefineMemberContent(node: SyntaxNode | null | undefined): boolean {
+export function isDefineMemberContent(node: SyntaxNodeLike | null | undefined): boolean {
   return !!node && DEFINE_MEMBER_CONTENT.has(node.name);
 }
 
-export function defineHeader(define: SyntaxNode): SyntaxNode | null {
-  const begin = findChildByName(define, "LuauDefine_begin");
-  return (begin && getDescendent("LuauDefineNameAndInheritance", begin)) ?? null;
-}
+export const defineHeader = headerOf as NodeStep;
 
-export function defineKindNode(define: SyntaxNode): SyntaxNode | null {
-  const header = defineHeader(define);
+export const defineKindNode = ((define: LinkedNode): LinkedNode | null => {
+  const header = headerOf(define);
   return (header && getDescendent("LuauDefineKindName", header)) ?? null;
-}
+}) as NodeStep;
 
-export function defineParentNode(define: SyntaxNode): SyntaxNode | null {
-  const header = defineHeader(define);
+export const defineParentNode = ((define: LinkedNode): LinkedNode | null => {
+  const header = headerOf(define);
   return (header && getDescendent("LuauDefineParentName", header)) ?? null;
-}
+}) as NodeStep;
 
-export function defineTypeNode(define: SyntaxNode): SyntaxNode | null {
-  return headerTypeNode(defineHeader(define));
-}
+export const defineTypeNode = ((define: LinkedNode): LinkedNode | null => typeOfHeader(headerOf(define))) as NodeStep;
 
-export function headerTypeNode(header: SyntaxNode | null | undefined): SyntaxNode | null {
-  if (!header) return null;
-  return getDescendent("LuauDefineParentName", header) ?? getDescendent("LuauDefineKindName", header) ?? null;
-}
+export const headerTypeNode = typeOfHeader as OptionalNodeStep;
 
-export function parenKeyText(keyNode: SyntaxNode, read: (from: number, to: number) => string): string {
-  const text = getDescendent("LuauDefineParenKeyText", keyNode);
+export function parenKeyText(keyNode: SyntaxNodeLike, read: (from: number, to: number) => string): string {
+  const text = getDescendent("LuauDefineParenKeyText", keyNode as LinkedNode);
   return text ? read(text.from, text.to).trim() : "";
 }
 
-export function propertyKeyNode(property: SyntaxNode): SyntaxNode | null {
+export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
   const content = findChildByName(property, "LuauPropertyDefinition_content");
   if (!content) return null;
   const block = findChildByName(content, "LuauDefineBlockAssignment");
@@ -140,10 +149,10 @@ export function propertyKeyNode(property: SyntaxNode): SyntaxNode | null {
   }
   const paren = findChildByName(content, "LuauDefineParenKeyAssignment");
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
-}
+}) as NodeStep;
 
-export function isWithDefine(define: SyntaxNode): boolean {
-  const begin = findChildByName(define, "LuauDefine_begin");
+export function isWithDefine(define: SyntaxNodeLike): boolean {
+  const begin = findChildByName(define as LinkedNode, "LuauDefine_begin");
   return !!begin && !!getDescendent("LuauWithKeyword", begin);
 }
 

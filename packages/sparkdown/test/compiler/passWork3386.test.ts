@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
 import type { PassWork, PassWorkUnit } from "../../src/compiler/utils/passWork";
+import { SCRIPT_RULES } from "../../src/compiler/validators/registry";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -50,9 +52,6 @@ const EDITS: Record<EditName, Edit> = {
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  topLevelStatements: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  sceneStatementsAfterBranches: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  misplacedDeclarations: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSceneStructure: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateStartScene: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   populateFiles: { "story word": 30, "unread definition": 30, "scene heading": 30, function: 30, "portrait look": 30 },
@@ -65,7 +64,6 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   populateImageThings: { "story word": 334, "unread definition": 333, "scene heading": 333, function: 333, "portrait look": 333 },
   populateStyleImages: { "story word": 179, "unread definition": 178, "scene heading": 178, function: 178, "portrait look": 178 },
   morphSources: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  validateSyntax: { "story word": 1, "unread definition": 1, "scene heading": 1, function: 1, "portrait look": 1 },
   declaredParentTypes: { "unread definition": 1, "scene heading": 1, function: 1 },
   resolvedSelector: { "unread definition": 308 },
   imageOwner: { "unread definition": 307 },
@@ -86,7 +84,6 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   imageHolders: { "story word": 111, "unread definition": 110, "scene heading": 110, function: 110, "portrait look": 110 },
   validateStyleImages: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateAtRuleLists: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  validateCueVariants: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateClearTargets: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   layoutNames: { "story word": 13, "unread definition": 12, "scene heading": 12, function: 12, "portrait look": 12 },
   validateStreamLayouts: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
@@ -99,11 +96,16 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateStores: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
-  morphBindings: { "portrait look": 2 },
-  populateMorphChannel: { "portrait look": 2 },
   uiSpans: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   validateMorphs: { "portrait look": 3 },
 };
+
+const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
+  ...SCRIPT_RULES.map((rule) => rule.name),
+  "topLevelStatements",
+  "sceneStatementsAfterBranches",
+  FAST_TIER_COPY,
+]);
 
 const COUNTED_PASSES = [
   "populateFiles",
@@ -116,10 +118,10 @@ const COUNTED_PASSES = [
   "populateImplicitDefs",
   "populateStyleImages",
   "populateMorphChannel",
+  "copyFastTier",
   "morphBindings",
   "sceneAssetTexts",
   "uiSpans",
-  "validateSyntax",
   "references",
   "declaredParentTypes",
   "validateDefineKinds",
@@ -129,7 +131,6 @@ const COUNTED_PASSES = [
   "validateShowingNames",
   "validateStyleImages",
   "validateAtRuleLists",
-  "validateCueVariants",
   "validateClearTargets",
   "validateStreamLayouts",
   "validateVariantLayouts",
@@ -142,7 +143,6 @@ const COUNTED_PASSES = [
   "validateStartScene",
   "topLevelStatements",
   "sceneStatementsAfterBranches",
-  "misplacedDeclarations",
   "validateSceneStructure",
   "closeMatch",
 ];
@@ -247,6 +247,7 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     expect(Object.keys(reading).sort()).toEqual(passes);
     const over: string[] = [];
     for (const [pass, work] of Object.entries(reading)) {
+      if (EDITED_SCRIPT_ONLY.has(pass)) continue;
       const untouched = untouchedRows(work, edit);
       const ceiling = CEILINGS[pass]?.[name] ?? 0;
       if (untouched > ceiling) {
@@ -255,6 +256,27 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     }
     expect(over).toEqual([]);
   });
+
+  test.each(Object.keys(EDITS) as EditName[])(
+    "after %s, a script the edit did not touch costs no script rule, structural index or copied mark",
+    (name) => {
+      const edit = EDITS[name];
+      const run = session();
+      run.apply(edit);
+      const reading = run.compiler.validationWorkStats;
+      const elsewhere: string[] = [];
+      for (const pass of EDITED_SCRIPT_ONLY) {
+        const work = reading[pass];
+        expect(work, pass).toBeDefined();
+        const attributed = Object.values(work!.evaluatedIn).reduce((sum, rows) => sum + rows, 0);
+        const outside = Object.entries(work!.evaluatedIn).filter(([uri, rows]) => uri !== edit.uri && rows > 0);
+        if (outside.length > 0 || work!.evaluated !== attributed) {
+          elsewhere.push(`${pass} evaluated ${work!.evaluated} ${work!.unit} in ${JSON.stringify(work!.evaluatedIn)}`);
+        }
+      }
+      expect(elsewhere).toEqual([]);
+    },
+  );
 
   test("every ceiling names a pass the compiler reports", () => {
     const { compiler } = session();

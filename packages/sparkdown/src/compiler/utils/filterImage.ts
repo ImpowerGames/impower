@@ -102,7 +102,7 @@ const visibilityOf = (entry: RootMemo, derivation: AttributeDerivation) =>
     derivation.selection,
   ));
 
-const resolveChain = (context: ImageContext, struct: any): {
+export const resolveChain = (context: ImageContext, struct: any): {
   image?: any;
   attributes: string[];
   cycle?: any[];

@@ -1,4 +1,5 @@
-import type { SyntaxNode, Tree } from "@lezer/common";
+import type { Tree } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { TYPECHECK_MODE_NAMES } from "./LuauDocumentChecker";
 import { defineMemberContent, defineTypeNode } from "../utils/defineParts";
 
@@ -10,19 +11,19 @@ export interface TypecheckSetting {
 
 type Read = (from: number, to: number) => string;
 
-function descendant(node: SyntaxNode, name: string): SyntaxNode | undefined {
+function descendant<N extends SyntaxNodeLike>(node: N, name: string): N | undefined {
   for (let c = node.firstChild; c; c = c.nextSibling) {
-    if (c.name === name) return c;
-    const found = descendant(c, name);
+    if (c.name === name) return c as N;
+    const found = descendant(c as N, name);
     if (found) return found;
   }
   return undefined;
 }
 
-function descendants(node: SyntaxNode, name: string, found: SyntaxNode[] = []): SyntaxNode[] {
+function descendants<N extends SyntaxNodeLike>(node: N, name: string, found: N[] = []): N[] {
   for (let c = node.firstChild; c; c = c.nextSibling) {
-    if (c.name === name) found.push(c);
-    else descendants(c, name, found);
+    if (c.name === name) found.push(c as N);
+    else descendants(c as N, name, found);
   }
   return found;
 }
@@ -37,12 +38,18 @@ function trimmed(read: Read, from: number, to: number): TypecheckSetting {
 export function frontMatterTypecheckSetting(tree: Tree, read: Read): TypecheckSetting | undefined {
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== "FrontMatter") continue;
-    for (const field of descendants(node, "FrontMatterField")) {
-      const keyword = descendant(field, "FrontMatterFieldKeyword");
-      if (!keyword || read(keyword.from, keyword.to).trim() !== "typecheck") continue;
-      const value = descendant(field, "FrontMatterString");
-      return value ? trimmed(read, value.from, value.to) : { value: "", from: keyword.to, to: keyword.to };
-    }
+    const setting = frontMatterSetting(node, read);
+    if (setting) return setting;
+  }
+  return undefined;
+}
+
+export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): TypecheckSetting | undefined {
+  for (const field of descendants(frontMatter, "FrontMatterField")) {
+    const keyword = descendant(field, "FrontMatterFieldKeyword");
+    if (!keyword || read(keyword.from, keyword.to).trim() !== "typecheck") continue;
+    const value = descendant(field, "FrontMatterString");
+    return value ? trimmed(read, value.from, value.to) : { value: "", from: keyword.to, to: keyword.to };
   }
   return undefined;
 }

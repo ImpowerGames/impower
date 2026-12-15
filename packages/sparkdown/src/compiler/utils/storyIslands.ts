@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { eachNodeTouching } from "./eachNodeTouching";
 
 const STORY_STATEMENTS = new Set([
   "LuauSparkdownExplicitStatement",
@@ -124,17 +125,15 @@ const isCutIsland = (node: SyntaxNode, text: string): boolean =>
   (node.name === "LuauSparkdownVariableDefinition" || node.name === "LuauSparkdownReassignment") &&
   unclosedIslandEnd(node, text) !== undefined;
 
-export function cutIslands(tree: Tree, text: string): { from: number; to: number }[] {
+export function cutIslands(tree: Tree, text: string, from = 0, to = tree.length): { from: number; to: number }[] {
   const islands: { from: number; to: number }[] = [];
-  tree.iterate({
-    enter: (ref) => {
-      if (
-        (ref.name === "LuauSparkdownVariableDefinition" || ref.name === "LuauSparkdownReassignment") &&
-        isCutIsland(ref.node, text)
-      ) {
-        islands.push({ from: ref.from, to: ref.to });
-      }
-    },
+  eachNodeTouching(tree, from, to, (ref) => {
+    if (
+      (ref.name === "LuauSparkdownVariableDefinition" || ref.name === "LuauSparkdownReassignment") &&
+      isCutIsland(ref.node, text)
+    ) {
+      islands.push({ from: ref.from, to: ref.to });
+    }
   });
   return islands;
 }

@@ -258,6 +258,15 @@ export class SparkdownDocumentRegistry {
     return this._documentStates.get(uri)?.annotators.current.compilations.memoStats;
   }
 
+  revalidate(uri: string) {
+    if (!this._documentStates.get(uri)?.tree) return;
+    this.ensureParsed(uri);
+    const state = this.getDocumentState(uri);
+    if (state.tree) {
+      state.annotators.revalidate(state.tree);
+    }
+  }
+
   relowerCompilations(
     uri: string,
     ranges: readonly { from: number; to: number }[],
