@@ -78,8 +78,10 @@ describe("one compile reads each config define's body once (#3505)", () => {
     const perDefine = new Map<number, number>();
     for (const [define] of reads.mock.calls) perDefine.set(define.from, (perDefine.get(define.from) ?? 0) + 1);
     const starts = [...SCRIPT.matchAll(/^define /gm)].map((match) => match.index!);
-    expect(perDefine.get(SCRIPT.indexOf("define style.card"))).toBe(1);
-    expect(perDefine.get(SCRIPT.indexOf("define morph.blink"))).toBe(1);
+    expect({
+      style: perDefine.get(SCRIPT.indexOf("define style.card")),
+      morph: perDefine.get(SCRIPT.indexOf("define morph.blink")),
+    }).toEqual({ style: 1, morph: 1 });
     expect(starts.map((start) => perDefine.get(start) ?? 0).filter((count) => count > 1)).toEqual([]);
   });
 });
