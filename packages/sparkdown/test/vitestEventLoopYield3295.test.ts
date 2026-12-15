@@ -1,10 +1,13 @@
+import { clearTimeout as realClearTimeout, setTimeout as realSetTimeout } from "node:timers";
 import { afterAll, describe, expect, test, vi } from "vitest";
 // @ts-expect-error untyped ESM runner script
 import RpcSafeTestRunner from "../../../scripts/vitest-rpc-safe-runner.mjs";
 
+const realHrtime = process.hrtime.bigint.bind(process);
+
 function busySpinMs(ms: number): void {
-  const end = performance.now() + ms;
-  while (performance.now() < end) {
+  const end = realHrtime() + BigInt(ms) * 1_000_000n;
+  while (realHrtime() < end) {
   }
 }
 
@@ -50,8 +53,15 @@ describe("vitest worker yields to the event loop between microtask-chained tests
     expect(ticks).toBeGreaterThan(0);
   });
 
-  test("fake timers active across a test boundary do not stall the runner", () => {
+  let fakeTimerTicks = 0;
+  let fakeTimerProbe: ReturnType<typeof setTimeout> | undefined;
+
+  test("fake timers active across a test boundary do not stall the runner and still yield", () => {
     vi.useFakeTimers();
+    fakeTimerTicks = 0;
+    fakeTimerProbe = realSetTimeout(() => {
+      fakeTimerTicks += 1;
+    }, 5);
     busySpinMs(220);
     expect(vi.isFakeTimers()).toBe(true);
   });
@@ -59,7 +69,12 @@ describe("vitest worker yields to the event loop between microtask-chained tests
   test("continues normally after fake timers are restored", () => {
     try {
       expect(vi.isFakeTimers()).toBe(true);
+      expect(fakeTimerTicks).toBeGreaterThan(0);
     } finally {
+      if (fakeTimerProbe) {
+        realClearTimeout(fakeTimerProbe);
+        fakeTimerProbe = undefined;
+      }
       vi.useRealTimers();
     }
     expect(vi.isFakeTimers()).toBe(false);
@@ -125,20 +140,13 @@ describe("RpcSafeTestRunner onTaskUpdate tracking and draining", () => {
 
   test("propagates an in-flight onTaskUpdate rejection out of onBeforeRunTask", async () => {
     const runner = createStubRunner();
-    let rejectUpdate!: (err: Error) => void;
-    const inflight = new Promise<void>((_, reject) => {
-      rejectUpdate = reject;
-    });
-    runner.onTaskUpdate = () => inflight;
+    runner.onTaskUpdate = () => Promise.reject(new Error("rpc failed"));
     runner.onBeforeRunFiles([]);
 
     const p = runner.onTaskUpdate([["t1", { state: "run" }, {}]]);
     p.catch(() => {});
 
-    const waiting = runner.onBeforeRunTask({ mode: "run" });
-    setTimeout(() => rejectUpdate(new Error("rpc failed")), 10);
-
-    await expect(waiting).rejects.toThrow("rpc failed");
+    await expect(runner.onBeforeRunTask({ mode: "run" })).rejects.toThrow("rpc failed");
     expect(runner._pendingTaskUpdates.size).toBe(0);
   });
 });

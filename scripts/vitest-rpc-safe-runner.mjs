@@ -35,12 +35,16 @@ export default class RpcSafeTestRunner extends VitestTestRunner {
   }
 
   async onBeforeRunTask(test) {
+    const initial = this._pendingTaskUpdates.size > 0 ? [...this._pendingTaskUpdates] : null;
     await super.onBeforeRunTask(test);
     if (test.mode !== "run") {
       return;
     }
-    const nowNs = realHrtime();
-    if (this._pendingTaskUpdates.size > 0 || nowNs - this._lastYieldNs >= YIELD_INTERVAL_NS) {
+    if (initial) {
+      await Promise.all(initial);
+      await yieldEventLoop();
+      this._lastYieldNs = realHrtime();
+    } else if (this._pendingTaskUpdates.size === 0 && realHrtime() - this._lastYieldNs >= YIELD_INTERVAL_NS) {
       await yieldEventLoop();
       this._lastYieldNs = realHrtime();
     }
