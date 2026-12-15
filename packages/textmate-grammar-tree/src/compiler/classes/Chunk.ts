@@ -26,6 +26,7 @@ export interface ChunkResume {
 }
 
 export interface ChunkRun {
+  members: readonly Chunk[];
   versions: Int32Array;
   reused: IReusedRecords;
 }

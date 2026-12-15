@@ -69,11 +69,11 @@ function settledChunk(chunks: Chunk[]): { index: number; chunk?: Chunk } {
 
 function cachedRunEnd(chunks: Chunk[], start: number): number {
   const first = chunks[start]!;
-  if (!first.run || start + first.run.reused.members.length > chunks.length) {
+  if (!first.run || start + first.run.members.length > chunks.length) {
     return -1;
   }
-  const { versions, reused } = first.run;
-  const { members, offsets } = reused;
+  const { members, versions, reused } = first.run;
+  const { offsets } = reused;
   for (let k = 0; k < members.length; k++) {
     const chunk = chunks[start + k]!;
     if (
@@ -118,7 +118,7 @@ function runReused(
     length: chunks[end]!.to - first.from,
     previous: before?.tree ? before : before?.previous,
   };
-  first.run = { versions, reused };
+  first.run = { members, versions, reused };
   return reused;
 }
 
@@ -260,6 +260,7 @@ export class Compiler {
 
   reset() {
     this.runScan = undefined;
+    this.editedRun = undefined;
     this.aheadOutput = undefined;
     this.carried = undefined;
     this.compiled = new Int32Array(COMPILER_ARRAY_INTERVAL);
@@ -366,6 +367,7 @@ export class Compiler {
     }
     this._journal = undefined;
     this.runScan = undefined;
+    this.editedRun = undefined;
     this.aheadOutput = undefined;
     this.carried = undefined;
     for (let i = journal.undo.length - 1; i >= 0; i--) {
@@ -522,6 +524,7 @@ export class Compiler {
     this.resumeState = undefined;
     this.retokenized = undefined;
     this.ahead = undefined;
+    this.editedRun = undefined;
     this.aheadOutput = undefined;
     this.carried = undefined;
     this.packet.clearScheduledSplit();
@@ -579,7 +582,7 @@ export class Compiler {
         });
       }
       const splitAhead = right.findAheadSplitPoint(editedTo);
-      this.editedRun = right.chunks[0]?.run?.reused;
+      this.editedRun = (right.chunks[0]?.run ?? right.chunks[1]?.run)?.reused;
       if (splitAhead.chunk && splitAhead.index != null) {
         const before = right.get(splitAhead.index - 1) ?? this.packet.last;
         const aheadSplitBuffer = right.split(splitAhead.index);

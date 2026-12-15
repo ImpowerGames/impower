@@ -67,7 +67,7 @@ function unchangedBuffers(run: IReusedRecords, maxBufferLength: number): BuiltBu
   const before = built.filter((b) => b.start + b.count <= headEnd);
   const tailFrom = previous.offsets[previousCount - tail] ?? Infinity;
   const after = built.filter(
-    (b) => b.start >= Math.max(tailStart, headEnd) && b.from >= tailFrom,
+    (b) => b.start >= Math.max(tailStart, headEnd) && b.from > tailFrom,
   );
   const small = (b: BuiltBuffer | undefined) => !!b && b.buffer.length * 2 < maxBufferLength;
   if (small(before[before.length - 1])) {

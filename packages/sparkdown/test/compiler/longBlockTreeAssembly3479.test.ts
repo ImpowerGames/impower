@@ -94,14 +94,16 @@ function editInsideBlock(
   tailBeats: number,
   words: string[],
   beat = Math.floor(blockBeats / 2),
+  target?: { line: number; character: number; text: string },
 ) {
   const { text, editedLine } = story(blockBeats, tailBeats, beat);
   const reg = new SparkdownDocumentRegistry();
   const uri = "file:///long-block.sd";
   reg.set({ textDocument: { uri, text, version: 1, languageId: "sparkdown" } });
-  const character = EDITED.indexOf("frustrated");
+  const line = target?.line ?? editedLine;
+  const character = target?.character ?? EDITED.indexOf("frustrated");
   let before = new Set<Uint16Array>();
-  let previous = "frustrated";
+  let previous = target?.text ?? "frustrated";
   words.forEach((word, i) => {
     before = bufferArrays(reg.tree(uri)!);
     countWork();
@@ -110,8 +112,8 @@ function editInsideBlock(
       contentChanges: [
         {
           range: {
-            start: { line: editedLine, character },
-            end: { line: editedLine, character: character + previous.length },
+            start: { line, character },
+            end: { line, character: character + previous.length },
           },
           text: word,
         },
@@ -146,6 +148,15 @@ describe("tree assembly after a one-line edit inside a long block (impower-inter
   test("the tree buffers copied do not grow with the enclosing block", () => {
     const short = editInsideBlock(80, 10, ["concerned"]);
     const long = editInsideBlock(320, 10, ["concerned"]);
+    expect(long.incremental).toBe(long.cold);
+    expect(long.copied).toBeGreaterThan(0);
+    expect(long.copied).toBeLessThanOrEqual(short.copied * 2);
+  });
+
+  test("the tree buffers copied by an edit of the block's first line do not grow with the block", () => {
+    const name = { line: 0, character: "scene ".length, text: "act_two" };
+    const short = editInsideBlock(80, 10, ["act_2"], undefined, name);
+    const long = editInsideBlock(320, 10, ["act_2"], undefined, name);
     expect(long.incremental).toBe(long.cold);
     expect(long.copied).toBeGreaterThan(0);
     expect(long.copied).toBeLessThanOrEqual(short.copied * 2);
