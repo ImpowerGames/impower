@@ -742,8 +742,9 @@ async function measureRun(options, deps) {
                 await typeOnSchedule(page, options.accept);
                 await page.waitForTimeout(options.settle + 1500);
                 offered = await listed();
-                if (!offered.options) {
+                for (let attempt = 1; !offered.options && attempt <= 3; attempt++) {
                   await page.keyboard.press("Control+Space");
+                  await deps.waitLanguageSurface(page, "completion", { timeout: options.timeout });
                   await page.waitForTimeout(options.settle + 1500);
                   offered = await listed();
                 }

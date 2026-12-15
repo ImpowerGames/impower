@@ -528,6 +528,7 @@ const SPOKEN = "      Don't come looking for me.";
 const dialogueArgs = (...extra) => ["--project", "rb", "--line", "3514", "--dialogue", "--word", "looking", "--settle", "0", ...extra];
 const inSpeech = (editor, popup = { popupPresent: false }) => ({
   withEditor: async (fn) => fn({ page: editor.page, url: "http://localhost:1", consoleLines: [] }),
+  waitLanguageSurface: async () => {},
   readLanguageSurface: async () => popup,
 });
 const speechPage = (options) => structuralPage(SPOKEN, { above: "    RAFFLES:", ...options });
@@ -620,6 +621,16 @@ await check("the accepted form types its opening and takes the highlighted sugge
   assert.equal(run.report.form, "accepted");
   assert.deepEqual(run.report.samples.map((s) => [s.line, s.offered, s.ms, s.failure]), Array(2).fill(["      Don't come {trust} for me.", { options: 1, selected: "trust" }, 100, undefined]));
   assert.equal(editor.text(), editor.original());
+  const late = speechPage({ suggestion: "ust" });
+  let openings = 0;
+  const reopened = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), {
+    ...inSpeech(late),
+    waitLanguageSurface: async () => void openings++,
+    readLanguageSurface: async () => (openings < 2 ? { popupPresent: false } : { popupPresent: true, options: ["trust"], selected: "trust" }),
+  });
+  assert.equal(reopened.report.error, undefined, reopened.report.error);
+  assert.equal(openings, 2);
+  assert.equal(reopened.report.samples[0].ms, 100);
   const plain = speechPage();
   const none = await runMeasure(dialogueArgs("--accept", "loo", "--warmup", "0", "--samples", "1"), inSpeech(plain));
   assert.match(none.report.error, /the editor offers no completion after "loo" on line 3514/);
