@@ -45,6 +45,10 @@ const pixels = (value: string, theme: string, layout: string): number => {
   if (px) return Number(px[1]);
   const difference = /^calc\((var\(--[\w-]+\))\s*-\s*(var\(--[\w-]+\))\)$/.exec(resolved);
   if (difference) return pixels(difference[1], theme, layout) - pixels(difference[2], theme, layout);
+  const halfDifference = /^calc\(\((var\(--[\w-]+\))\s*-\s*(var\(--[\w-]+\))\)\s*\/\s*2\)$/.exec(resolved);
+  if (halfDifference) {
+    return (pixels(halfDifference[1], theme, layout) - pixels(halfDifference[2], theme, layout)) / 2;
+  }
   throw new Error(`cannot read ${value} as pixels: ${resolved}`);
 };
 
@@ -88,31 +92,42 @@ describe("the preview card's inset and radius tokens", () => {
     }
   });
 
-  it("compiles pt-preview-stage-gap to an 8px gap above the card in every theme", async () => {
-    const css = await compiled(["pt-preview-stage-gap"]);
-    const value = utilityValue(css, "pt-preview-stage-gap", "padding-top");
-    expect(value).not.toBe("");
+  it("compiles mt-preview-stage-gap and pt-preview-stage-gap to a 4px symmetric gap in every theme", async () => {
+    const css = await compiled(["mt-preview-stage-gap", "pt-preview-stage-gap"]);
+    const top = utilityValue(css, "mt-preview-stage-gap", "margin-top");
+    const bottom = utilityValue(css, "pt-preview-stage-gap", "padding-top");
+    expect(top).not.toBe("");
+    expect(bottom).not.toBe("");
     for (const theme of THEMES) {
-      expect(resolve(value, theme), theme).toBe("8px");
+      expect(resolve(top, theme), theme).toBe("4px");
+      expect(resolve(bottom, theme), theme).toBe("4px");
     }
   });
 
-  it("starts the game card at the script header's bottom edge where the preview sits beside the script", async () => {
-    const css = await compiled(["pt-preview-stage-gap"]);
-    const gap = utilityValue(css, "pt-preview-stage-gap", "padding-top");
+  it("centers the preview top bar and starts the game card at the script header's bottom edge on desktop", async () => {
+    const css = await compiled(["mt-preview-stage-gap", "pt-preview-stage-gap"]);
+    const top = utilityValue(css, "mt-preview-stage-gap", "margin-top");
+    const bottom = utilityValue(css, "pt-preview-stage-gap", "padding-top");
     for (const theme of THEMES) {
       const header = pixels("var(--script-header-height)", theme, "desktop");
       const bar = pixels("var(--preview-top-bar-height)", theme, "desktop");
+      const topPx = pixels(top, theme, "desktop");
+      const bottomPx = pixels(bottom, theme, "desktop");
       expect(bar, theme).toBe(52);
-      expect(bar + pixels(gap, theme, "desktop"), theme).toBe(header);
+      expect(topPx, theme).toBe(bottomPx);
+      expect(topPx + bar + bottomPx, theme).toBe(header);
     }
   });
 
-  it("keeps the 8px gap above the card in the layouts that stack the preview", async () => {
-    const css = await compiled(["pt-preview-stage-gap"]);
-    const gap = utilityValue(css, "pt-preview-stage-gap", "padding-top");
+  it("splits the 8px band gap evenly above and below the preview top bar in stacked layouts", async () => {
+    const css = await compiled(["mt-preview-stage-gap", "pt-preview-stage-gap"]);
+    const top = utilityValue(css, "mt-preview-stage-gap", "margin-top");
+    const bottom = utilityValue(css, "pt-preview-stage-gap", "padding-top");
     for (const layout of ["tablet", "compact", "phone"]) {
-      expect(pixels(gap, "charcoal", layout), layout).toBe(8);
+      const topPx = pixels(top, "charcoal", layout);
+      const bottomPx = pixels(bottom, "charcoal", layout);
+      expect(topPx, layout).toBe(4);
+      expect(bottomPx, layout).toBe(4);
     }
   });
 

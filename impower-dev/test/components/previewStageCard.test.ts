@@ -90,6 +90,8 @@ const ENDED: GameStatuses = {
 
 const card = () => document.querySelector<HTMLElement>("[data-preview-card]");
 
+const topBar = () => document.querySelector<HTMLElement>('[role="group"][aria-label="Playback controls"]');
+
 const expectInsetCard = () => {
   const frame = card();
   expect(frame).not.toBeNull();
@@ -100,6 +102,7 @@ const expectInsetCard = () => {
   expect(frame!.classList).not.toContain("bg-stage");
   expect(frame!.parentElement!.classList).toContain("px-preview-inline");
   expect(frame!.parentElement!.classList).toContain("pt-preview-stage-gap");
+  expect(topBar()!.classList).toContain("mt-preview-stage-gap");
   expect((host!.firstElementChild as HTMLElement).classList).toContain("bg-preview-mat");
   expect(frame!.querySelector('[data-stage="game"]')).not.toBeNull();
 };
@@ -143,6 +146,7 @@ describe("the preview stage's game card", () => {
       expect(frame.classList).toContain("bg-preview-frame-fill");
       expect(frame.parentElement!.classList).toContain("px-preview-inline");
       expect(frame.parentElement!.classList).toContain("pt-preview-stage-gap");
+      expect(topBar()!.classList).toContain("mt-preview-stage-gap");
       expect((host!.firstElementChild as HTMLElement).classList).toContain("bg-preview-phone-mat");
       expect(frame.querySelector('[data-stage="game"]')).not.toBeNull();
     } finally {
@@ -208,6 +212,7 @@ describe("the preview stage's game card", () => {
     expect(frame!.classList).not.toContain("shadow-preview-frame");
     expect(frame!.parentElement!.classList).not.toContain("px-preview-inline");
     expect(frame!.parentElement!.classList).not.toContain("pt-preview-stage-gap");
+    expect(topBar()!.classList).not.toContain("mt-preview-stage-gap");
   });
 
   it("keeps the full view's bars and inset card on a phone while the strip fades it out, and drops them once it has closed", async () => {
