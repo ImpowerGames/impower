@@ -25,7 +25,7 @@ export class ContinuationGroup extends Text {
   }
 }
 
-export function cueExpression(cue: DisplayCue): ObjectExpression {
+function cueExpression(cue: DisplayCue): ObjectExpression {
   const entries = [new ObjectExpressionEntry("name", new RunsExpression(pieceObjects(cue.name)))];
   if (cue.speaker) {
     entries.push(new ObjectExpressionEntry("speaker", new StringExpression([new Text(cue.speaker)])));

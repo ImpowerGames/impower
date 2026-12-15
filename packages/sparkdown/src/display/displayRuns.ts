@@ -314,12 +314,12 @@ export function canonicalDirective(value: unknown): CarriedDirective | undefined
   };
 }
 
-export function writtenTag(tag: CompiledTag): string {
+function writtenTag(tag: CompiledTag): string {
   if (tag.closes) return `</${tag.name}>`;
   return tag.argument !== undefined ? `<${tag.name}=${tag.argument}>` : `<${tag.name}>`;
 }
 
-export function shorthandTag(tag: CompiledTag, open: string[]): string {
+function shorthandTag(tag: CompiledTag, open: string[]): string {
   if (tag.closes) {
     const index = open.findLastIndex((entry) => entry.startsWith(`${tag.name}\u0000`));
     const marks = index >= 0 ? open.splice(index, 1)[0]!.slice(tag.name.length + 1) : "";

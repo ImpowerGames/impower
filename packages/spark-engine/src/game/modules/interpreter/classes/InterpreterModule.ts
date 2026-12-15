@@ -100,29 +100,68 @@ const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
 };
 
 const withoutDirectiveLineBreaks = (runs: readonly DisplayRun[]): DisplayRun[] => {
+  const out: DisplayRun[] = [];
   let directive = false;
-  for (let i = 0; i < runs.length; i += 1) {
-    const run = runs[i]!;
+  let scanning = true;
+  for (const run of runs) {
+    if (!scanning) {
+      out.push(run);
+      continue;
+    }
     if (run.kind === "directive") {
       directive = true;
+      out.push(run);
       continue;
     }
-    if (run.kind !== "text") return [...runs];
-    const at = run.text.indexOf("\n");
-    if (at < 0) {
-      if (run.text.trim()) return [...runs];
+    if (run.kind !== "text" && run.kind !== "value") {
+      scanning = false;
+      out.push(run);
       continue;
     }
-    const before = run.text.slice(0, at).replace(/\r$/, "");
-    if (!directive || before.trim()) return [...runs];
-    const text = before + run.text.slice(at + 1);
-    return withoutDirectiveLineBreaks([
-      ...runs.slice(0, i),
-      ...(text ? [{ kind: "text" as const, text }] : []),
-      ...runs.slice(i + 1),
-    ]);
+    let text = "";
+    let i = 0;
+    while (i < run.text.length) {
+      const closer =
+        run.kind !== "value"
+          ? null
+          : run.text.startsWith("[[", i)
+            ? "]]"
+            : run.text.startsWith("((", i)
+              ? "))"
+              : null;
+      if (closer) {
+        const end = run.text.indexOf(closer, i + 2);
+        if (end < 0) {
+          scanning = false;
+          break;
+        }
+        text += run.text.slice(i, end + 2);
+        directive = true;
+        i = end + 2;
+        continue;
+      }
+      const char = run.text[i]!;
+      if (char === "\n") {
+        if (!directive) {
+          scanning = false;
+          break;
+        }
+        text = text.replace(/\r$/, "");
+        directive = false;
+        i += 1;
+        continue;
+      }
+      if (char.trim()) {
+        scanning = false;
+        break;
+      }
+      text += char;
+      i += 1;
+    }
+    text += run.text.slice(i);
+    if (text) out.push({ kind: run.kind, text });
   }
-  return [...runs];
+  return out;
 };
 
 const withoutCueDirectives = (cue: Cue): Cue => ({

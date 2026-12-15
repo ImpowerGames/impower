@@ -250,6 +250,30 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   });
 
   test.each([
+    ["an empty value", 'store empty = ""', "{empty}\n    second."],
+    ["two empty values", 'store empty = ""', "{empty}\n    {empty}\n    second."],
+    ["a written line break", "", "\\ \n    second."],
+  ])("a directive-only first line leaves the line breaks of a following line holding %s as they are without it", async (_label, prelude, rest) => {
+    const body = (directive: boolean) =>
+      `${prelude}\nscene start\n  ADA:\n    First. .. >\n    .. ${directive ? "[[show illustration picture]]\n    " : ""}${rest}\nend\n`;
+    const { beats: without } = await playCarried(body(false), 2);
+    const { beats, carriedParses } = await playCarried(body(true), 2);
+    expect(text(without[1], "dialogue")).toContain("\n");
+    expect(text(beats[1], "dialogue")).toBe(text(without[1], "dialogue"));
+    expect(carriedParses).toHaveLength(1);
+  });
+
+  test.each([
+    ["a value holding a directive", 'store d = "[[show illustration picture]]"', "{d}\n    second."],
+    ["a value holding a directive and the next line", 'store d = "[[show illustration picture]]\\nsecond."', "{d}"],
+    ["a value holding a directive, above a directive line", 'store d = "[[show illustration picture]]"', "{d}\n    [[show illustration picture]]\n    second."],
+    ["a directive, above a value holding a directive", 'store d = "[[show illustration picture]]"', "[[show illustration picture]]\n    {d}\n    second."],
+  ])("a continuation whose first lines hold only %s adds no line break", async (_label, prelude, rest) => {
+    const { beats } = await playCarried(`${prelude}\nscene start\n  ADA:\n    First. .. >\n    .. ${rest}\nend\n`, 2);
+    expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["First.", "First. second."]);
+  });
+
+  test.each([
     [
       "a continuation whose first line holds only a directive",
       "    First. .. >\n    .. [[show illustration picture]]\n    second. .. >\n    .. third.",
