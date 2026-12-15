@@ -2,12 +2,12 @@ import { testCompiler, testStory } from "../engineUnderTest";
 import { MAIN_FILE, type DiagnosticRecord, type Layer, type StepRecord } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { compileMessages } from "../runtime/runtimeTestHarness";
-import { OK_MARKER_WRITTEN, PREAMBLE_LINE_COUNT, wrapConformanceSource } from "./conformanceWrapper";
+import { OK_MARKER_SHOWN, PREAMBLE_LINE_COUNT, wrapConformanceSource } from "./conformanceWrapper";
 
 export {
   EPILOGUE,
   OK_MARKER,
-  OK_MARKER_WRITTEN,
+  OK_MARKER_SHOWN,
   PREAMBLE,
   wrapConformanceSource,
 } from "./conformanceWrapper";
@@ -44,7 +44,7 @@ export function runConformanceSource(fixtureSource: string, context: RecordingCo
     errorMessages,
     warningMessages,
     output,
-    returnedOK: output.includes(OK_MARKER_WRITTEN),
+    returnedOK: output.includes(OK_MARKER_SHOWN),
   };
 }
 
@@ -98,6 +98,6 @@ export function runConformanceSourceInternally(
     errorMessages,
     warningMessages,
     output,
-    returnedOK: output.includes(OK_MARKER_WRITTEN),
+    returnedOK: output.includes(OK_MARKER_SHOWN),
   };
 }

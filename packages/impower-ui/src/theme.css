@@ -509,7 +509,7 @@
   --toast-radius: 10px;
   --preview-frame-radius: 10px;
   --preview-inline-padding: 10px;
-  --preview-stage-gap: 8px;
+  --preview-stage-gap: 4px;
   --toolbar-menu-radius: 10px;
   --toolbar-menu-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
   --raised-shadow: none;
@@ -538,7 +538,7 @@
 }
 
 :root[data-layout="desktop"] {
-  --preview-stage-gap: calc(var(--script-header-height) - var(--preview-top-bar-height));
+  --preview-stage-gap: calc((var(--script-header-height) - var(--preview-top-bar-height)) / 2);
 }
 
 [data-layout="compact"],

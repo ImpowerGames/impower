@@ -12,9 +12,9 @@ async function chunksOf(line: string): Promise<{ audio: string[]; image: string[
     ["createImageChunk", seen.image],
   ] as const) {
     const original = interpreter[name].bind(interpreter);
-    interpreter[name] = (content: string) => {
-      list.push(content);
-      return original(content);
+    interpreter[name] = (directive: { assets: string[] }) => {
+      list.push(...directive.assets);
+      return original(directive);
     };
   }
   await harness.preview(0);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { script, vmOf } from "./storyVmHarness";
+import { plainText } from "../../src/display/displayRuns";
 
 const DECLARATIONS = [
   "store meta = {",
@@ -108,7 +109,7 @@ describe("a metamethod the story's own code triggers counts its visit (I-3462)",
     if (ran.stop.kind !== "beat") throw new Error(`the story stopped with ${ran.stop.kind}`);
     const visits = vm.takeWriteSummary().visits;
     vm.run();
-    return { text: ran.stop.beat.text.trim(), visits: visits.length, plain: vm.takeWriteSummary().visits.length };
+    return { text: plainText(ran.stop.beat.runs).trim(), visits: visits.length, plain: vm.takeWriteSummary().visits.length };
   };
 
   test.each(EXPRESSIONS.filter(([, expression]) => expression !== "tostring(a)"))("%s in a story line", (_name, expression) => {

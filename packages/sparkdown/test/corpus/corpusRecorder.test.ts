@@ -1,3 +1,4 @@
+import { plainText, type DisplayRun } from "../../src/display/displayRuns";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -122,10 +123,10 @@ describe("recording a case from a test", () => {
     expect(names).toContain(`${name}-2`);
     expect(names).not.toContain(`${name}-3`);
     expect(readCase(corpusRoot, caseNamed(name)).expected.at(-1)).toMatchObject({
-      stop: { beat: { text: "First.\n" } },
+      stop: { beat: { runs: [{ kind: "text", text: "First.\n" }] } },
     });
     expect(readCase(corpusRoot, caseNamed(`${name}-2`)).expected.at(-1)).toMatchObject({
-      stop: { beat: { text: "Second.\n" } },
+      stop: { beat: { runs: [{ kind: "text", text: "Second.\n" }] } },
     });
   });
 
@@ -536,7 +537,18 @@ describe("recording a test's externals and what reaches the machine", () => {
     expect(
       story.edit(project("external price(item)", "scene start", '  It costs {price("lamp")}.', "  Again.", "end")),
     ).toMatchObject({ ok: true });
-    expect(story.perform({ op: "run" })).toMatchObject({ stop: { kind: "beat", beat: { text: "It costs 15.\n" } } });
+    expect(story.perform({ op: "run" })).toMatchObject({
+      stop: {
+        kind: "beat",
+        beat: {
+          runs: [
+            { kind: "text", text: "It costs " },
+            { kind: "value", text: "15" },
+            { kind: "text", text: ".\n" },
+          ],
+        },
+      },
+    });
   });
 
   test("a test that gives its external half of a surrogate pair", (context) => {
@@ -863,7 +875,7 @@ describe("a case with an edit step", () => {
       declarations: "carried",
       diagnostics: [],
     });
-    expect(corpusCase.expected[4]).toMatchObject({ stop: { beat: { text: "Once more.\n" } } });
+    expect(corpusCase.expected[4]).toMatchObject({ stop: { beat: { runs: [{ kind: "text", text: "Once more.\n" }] } } });
     writeCase(corpusRoot, corpusCase);
     const read = readCase(corpusRoot, corpusCase);
     expect(read).toEqual(corpusCase);
@@ -892,7 +904,7 @@ describe("a recorded test that loads a save it stores and edits its project", ()
       if (record.stop.kind !== "beat") {
         break;
       }
-      shown.push(record.stop.beat.text);
+      shown.push(plainText(record.stop.beat.runs as unknown as DisplayRun[]));
     }
     expect(shown).toContain("Once more.\n");
     expect(shown).not.toContain("Again.\n");

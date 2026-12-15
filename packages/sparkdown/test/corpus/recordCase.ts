@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { stripStyleCodes } from "../../src/display/displayStyle";
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
 import type { Scalar } from "../../src/vm";
@@ -267,7 +266,7 @@ export const storyUnrecordableReason = (story: CorpusStory): string | null => {
 };
 
 const shown = (value: unknown): string =>
-  value === undefined ? "nothing" : JSON.stringify(typeof value === "string" ? stripStyleCodes(value) : value);
+  value === undefined ? "nothing" : JSON.stringify(value);
 
 export type JudgedCase =
   | { readonly kind: "unrecordable"; readonly reason: string }

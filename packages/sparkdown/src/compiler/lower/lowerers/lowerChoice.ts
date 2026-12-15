@@ -7,7 +7,6 @@ import {
   choiceTextMarkers,
   readChoiceText,
 } from "../../utils/readChoiceText";
-import { trimStyled, writesNothing } from "../../../display/displayStyle";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -41,15 +40,18 @@ import {
   displayText,
 } from "../utils/displayCall";
 import {
-  collectDisplaySpans,
-  writeStyledRange,
+  collectDisplayRuns,
+  writeRunRange,
+  type RunPiece,
 } from "../utils/displaySpans";
+import { pieceObjects } from "../utils/runObjects";
 import {
   inlineGluedAlternatorFrom,
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
 } from "./lowerDisplay";
-import { readCueSource } from "../utils/cueSource";
+import { readCueNode } from "../utils/cueSource";
+import type { DisplayCue } from "../../../display/displayRuns";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import { recordAlternatorSource } from "../utils/statementShape";
 import { statementSource } from "../utils/statementSource";
@@ -153,7 +155,7 @@ export function lowerChoice(
     },
     endsFlow,
     Boolean(carry),
-    (cue && echoWritesWords(text) && readCueSource(cue, ctx)) || undefined,
+    (cue && echoWritesWords(text) && readCueNode(cue, ctx)) || undefined,
     ctx,
   );
   if (echo) {
@@ -268,7 +270,7 @@ function chosenTextAsDisplayCall(
   relowerStart: () => ContentList,
   endsFlow: boolean,
   onward: boolean,
-  character: string | undefined,
+  cue: DisplayCue | undefined,
   ctx: LowerContext,
 ): {
   inner: ParsedObject[];
@@ -290,15 +292,15 @@ function chosenTextAsDisplayCall(
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
-  const target = character ? "dialogue" : undefined;
-  const routesIfShown = Boolean(character);
+  const target = cue ? "dialogue" : undefined;
+  const routesIfShown = Boolean(cue);
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
     const startWords = hasStart ? relowerStart().content.slice() : [];
     call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
       target,
-      character,
+      cue,
       open,
       onward,
       routesIfShown,
@@ -306,7 +308,7 @@ function chosenTextAsDisplayCall(
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
     const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(target, character, body, null, ctx, [], {
+    call = buildDisplayCall(target, cue, body, null, ctx, [], {
       open,
       onward,
       routesIfShown,
@@ -395,7 +397,7 @@ function appendNodeContent(
   from = captureNode.from,
   to = captureNode.to,
 ): boolean {
-  const spans = collectDisplaySpans(captureNode, from, to, ctx, isChoiceTextOpaque, true);
+  const spans = collectDisplayRuns(captureNode, from, to, ctx, isChoiceTextOpaque);
   const spanCursor = { code: 0, mark: 0 };
   const alternators: SyntaxNode[] = [];
   const findAlternators = (node: SyntaxNode): void => {
@@ -418,18 +420,18 @@ function appendNodeContent(
 
   let appended = false;
   let cursor = from;
-  let buffer = "";
+  let buffer: RunPiece[] = [];
   const flushBuffer = (): void => {
     const leading = trimStart && list.content.length === 0;
-    const text = leading ? trimStyled(buffer, { end: false }) : buffer;
-    buffer = "";
-    if (text.length > 0) {
-      list.AddContent(new Text(text));
-      if (!writesNothing(text)) appended = true;
+    const pieces = leading ? withoutLeadingWhitespace(buffer) : buffer;
+    buffer = [];
+    for (const obj of pieceObjects(pieces)) {
+      list.AddContent(obj);
+      appended = true;
     }
   };
   const flushText = (until: number): void => {
-    buffer += writeStyledRange(spans, cursor, until, ctx, spanCursor);
+    buffer.push(...writeRunRange(spans, cursor, until, ctx, spanCursor));
     cursor = Math.max(cursor, until);
   };
   for (const m of inRange) {
@@ -463,6 +465,19 @@ function appendNodeContent(
   flushText(to);
   flushBuffer();
   return appended;
+}
+
+function withoutLeadingWhitespace(pieces: readonly RunPiece[]): RunPiece[] {
+  const out = [...pieces];
+  while (typeof out[0] === "string") {
+    const text = out[0].trimStart();
+    if (text) {
+      out[0] = text;
+      break;
+    }
+    out.shift();
+  }
+  return out;
 }
 
 function confinedContent(list: ContentList): ContentList {

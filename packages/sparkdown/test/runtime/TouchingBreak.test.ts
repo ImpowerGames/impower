@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   collectDiagnostics,
   continueShowedSomething,
+  cueText,
+  shownRuns,
   makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory,
 } from "./runtimeRecordingHarness";
 
@@ -18,18 +20,16 @@ function steps(story: CorpusStory): Step[] {
   const out: Step[] = [];
   let guard = 0;
   while (story.canContinue && guard++ < 50) {
-    const text = story.Continue() ?? "";
+    story.Continue();
     if (!continueShowedSomething(story)) continue;
-    const step: Step = { text };
+    const step: Step = { text: shownRuns(story.currentRuns) };
     for (const table of story.currentDisplayInstructions) {
       const read = (key: string) =>
         (table.value?.get(key) as { value?: unknown } | undefined)?.value;
-      for (const key of ["target", "character"] as const) {
-        const value = read(key);
-        if (typeof value === "string" && step[key] === undefined) {
-          step[key] = value;
-        }
-      }
+      const target = read("target");
+      if (typeof target === "string" && step.target === undefined) step.target = target;
+      const character = cueText(read("cue"));
+      if (character !== undefined && step.character === undefined) step.character = character;
       for (const key of ["pause", "extend", "continues"] as const) {
         if (read(key) === true) step[key] = true;
       }
@@ -225,8 +225,8 @@ describe("a `>` break that touches the words around it", () => {
     for (const [source, shown] of [
       [`A \\> B\n`, "A > B\n"],
       [`A\\>B\n`, "A>B\n"],
-      [`Go <wait 1> now.\n`, "Go <wait 1> now.\n"],
-      [`Go <wait 1 > now.\n`, "Go <wait 1 > now.\n"],
+      [`Go <wait 1> now.\n`, "Go <wait> now.\n"],
+      [`Go <wait 1 > now.\n`, "Go <wait> now.\n"],
     ] as const) {
       expect(run(context, source).steps).toEqual([{ text: shown, target: "action" }]);
     }
@@ -295,7 +295,7 @@ describe("a `>` break that touches the words around it", () => {
   test("a cue's `[>]` is a character position, not a break", (context) => {
     const { steps: shown } = run(context, `HERO [>]:\n  Hi.\n`);
     expect(shown).toEqual([
-      { text: "Hi.\n", target: "dialogue", character: "HERO [>]" },
+      { text: "Hi.\n", target: "dialogue", character: "HERO [right]" },
     ]);
   });
 });

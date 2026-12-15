@@ -114,6 +114,7 @@ import {
   SaveRefused,
   durableAddress,
   placeDurableAddress,
+  placedAddresses,
   placeStatement,
   statementSave,
 } from "../ProgramSave";
@@ -143,6 +144,7 @@ import {
   copyIn,
   copyOut,
   copyReturned,
+  copyRuns,
   isKeyedByReference,
   isStoryTable,
   keyText,
@@ -907,6 +909,10 @@ export class StoryVm implements Vm {
     return this.operate(() => readSavedForm(() => placeDurableAddress(this._story.root, saved)));
   }
 
+  placedInstructions(addresses: readonly ProgramAddress[]): ProgramAddress[] {
+    return this.operate(() => placedAddresses(this._story.root, addresses));
+  }
+
   savedStatement(address: ProgramAddress): string | null {
     return this.operate(() => statementSave(this._story.root, address) ?? null);
   }
@@ -1605,8 +1611,7 @@ export class StoryVm implements Vm {
   protected beat(): Beat {
     const state = this._story.state;
     return {
-      text: state.currentText ?? "",
-      styledText: state.currentStyledText ?? "",
+      runs: copyRuns(state.currentRuns),
       tags: [...state.currentTags],
       display: state.currentDisplayInstructions.map((table) => copyOut(table)),
     };
@@ -1614,15 +1619,14 @@ export class StoryVm implements Vm {
 
   protected shownBeat(): Beat | null {
     const beat = this.beat();
-    return beat.text !== "" || beat.display.length > 0 || beat.tags.length > 0 ? beat : null;
+    return beat.runs.length > 0 || beat.display.length > 0 || beat.tags.length > 0 ? beat : null;
   }
 
   protected choices(): Choice[] {
     return this._story.currentChoices.map((choice, index) => ({
       index,
       address: Number(choice.sourcePath),
-      text: choice.text,
-      styledText: choice.styledText ?? choice.text,
+      runs: copyRuns(choice.runs),
       tags: [...(choice.tags ?? [])],
     }));
   }

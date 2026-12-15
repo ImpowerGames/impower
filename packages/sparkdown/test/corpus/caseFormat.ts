@@ -24,7 +24,7 @@ export const EDITS_FOLDER = "edits";
 export const SAVES_FOLDER = "saves";
 export const STORED_SAVE_EXTENSION = ".json";
 
-export const STORY_FIELDS: ReadonlySet<string> = new Set(["text", "styledText", "display", "values", "value"]);
+export const STORY_FIELDS: ReadonlySet<string> = new Set(["runs", "display", "values", "value"]);
 
 export type Layer = "story" | "luau";
 
@@ -167,8 +167,7 @@ export type StepOp = Step["op"];
 export type StepOf<Op extends StepOp> = Extract<Step, { op: Op }>;
 
 export interface BeatRecord {
-  readonly text: string;
-  readonly styledText: string;
+  readonly runs: readonly Plain[];
   readonly tags: readonly string[];
   readonly display: readonly Plain[];
 }
@@ -176,8 +175,7 @@ export interface BeatRecord {
 export interface ChoiceRecord {
   readonly index: number;
   readonly address: Position;
-  readonly text: string;
-  readonly styledText: string;
+  readonly runs: readonly Plain[];
   readonly tags: readonly string[];
 }
 
