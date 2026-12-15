@@ -175,6 +175,23 @@ ${extra}  keyframes {
     expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("none is marked `default = true`");
   });
 
+  test("a morph with a baked field left unread reports only that value, whatever else the field would have decided", () => {
+    const blend = compile(`const b = string.lower("FADE")\n${morph(`  blend = b\n  timing {\n    trigger = "change"\n  }`)}`);
+    expect(blend.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["b"]);
+    const trigger = compile(`const trig = string.lower("SPEECH")\n${morph(`  method = "match"\n  default = true\n  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }\n  timing {\n    trigger = trig\n    sync = "beep"\n  }`)}`);
+    expect(trigger.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["trig"]);
+  });
+
+  test("a morph inheriting from a morph with a baked field left unread is not told the field is missing", () => {
+    const { diagnostics } = compile(`const how = string.lower("BEND")\n${morph(`  method = how\n  timing {\n    trigger = "change"\n  }`)}define morph.child as bend {\n}\n`);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["how"]);
+  });
+
+  test("a baked field naming an undeclared variable gets only the missing-variable warning", () => {
+    const { diagnostics } = compile(morph(`  method = nowhere\n  timing {\n    trigger = "change"\n  }`));
+    expect(diagnostics.map((d: any) => [d.text, d.severity])).toEqual([["nowhere", 2]]);
+  });
+
   test("a variable in a field the runtime reads (`timing.duration`) is not reported when it has no literal initial value", () => {
     const { diagnostics } = compile(`const d = 0.1 + 0.1\n${morph(`  method = "match"\n  timing {\n    trigger = "change"\n    duration = d\n  }`)}`);
     expect(diagnostics.filter((d: any) => d.severity === 1)).toEqual([]);
