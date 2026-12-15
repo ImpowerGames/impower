@@ -241,9 +241,9 @@ export const captureProgramAssets = (
           const kind = auxOf(word0);
           const directive = kind === RunKind.Directive ? directives[arg] : undefined;
           if (directive) {
-            if (work) work.evaluated += 1;
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            lineBeat = placeBeat(capture, address, scanCarriedDirective(directive, address, capture), firstSegment) ?? lineBeat;
+            const scanned = scanCarriedDirective(directive, address, capture, work, scannedTexts);
+            lineBeat = placeBeat(capture, address, scanned, firstSegment) ?? lineBeat;
             directed = true;
           } else if (kind === RunKind.ValueOpen && directed) {
             firstSegment = false;

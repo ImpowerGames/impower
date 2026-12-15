@@ -269,50 +269,6 @@ const emptyNames = (): ScannedNames => ({
   writes: [],
 });
 
-const capturedBeat = (
-  names: ScannedNames,
-  address: ProgramAddress,
-  capture: SceneAssetCapture,
-): SceneBeat | undefined => {
-  if (
-    names.image.length === 0 &&
-    names.audio.length === 0 &&
-    names.layouts.length === 0 &&
-    names.loads.length === 0 &&
-    names.writes.length === 0
-  ) {
-    return undefined;
-  }
-  const beat: SceneBeat = { address };
-  if (names.image.length > 0) {
-    beat.image = names.image;
-  }
-  if (names.writes.length > 0) {
-    beat.writes = names.writes;
-  }
-  if (names.audio.length > 0) {
-    beat.audio = names.audio;
-  }
-  if (names.layouts.length > 0) {
-    beat.layouts = names.layouts;
-  }
-  if (names.loads.length > 0) {
-    beat.loads = names.loads;
-  }
-  capture.beats.push(beat);
-  return beat;
-};
-
-export function scanCarriedDirective(
-  directive: CarriedDirective,
-  address: ProgramAddress,
-  capture: SceneAssetCapture,
-): SceneBeat | undefined {
-  const names = emptyNames();
-  scanCarried(directive, names);
-  return capturedBeat(names, address, capture);
-}
-
 const dynamicBaseOf = (
   fragment: string,
   hasVerb: boolean,
@@ -351,26 +307,37 @@ const copyWrite = (write: SceneImageWrite): SceneImageWrite => {
   return copy;
 };
 
-export function scanAssetDirectives(
-  text: string,
+type ScanWork = { evaluated: number; reused: number };
+
+const CARRIED_KEY = "\u0000carried:";
+
+const cachedScan = (
+  key: string,
+  scan: () => ScannedText,
+  work?: ScanWork,
+  scannedTexts?: ScannedTexts,
+): ScannedText => {
+  const cached = scannedTexts?.get(key);
+  if (cached) {
+    if (work) work.reused += 1;
+    return cached;
+  }
+  const scanned = scan();
+  if (scannedTexts) {
+    if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
+      scannedTexts.clear();
+    }
+    scannedTexts.set(key, scanned);
+  }
+  if (work) work.evaluated += 1;
+  return scanned;
+};
+
+const placeScanned = (
+  scanned: ScannedText,
   address: ProgramAddress,
   capture: SceneAssetCapture,
-  work?: { evaluated: number; reused: number },
-  scannedTexts?: ScannedTexts,
-): SceneBeat | undefined {
-  let scanned = scannedTexts?.get(text);
-  if (scanned) {
-    if (work) work.reused += 1;
-  } else {
-    scanned = scanText(text);
-    if (scannedTexts) {
-      if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
-        scannedTexts.clear();
-      }
-      scannedTexts.set(text, scanned);
-    }
-    if (work) work.evaluated += 1;
-  }
+): SceneBeat | undefined => {
   if (scanned.dynamic) {
     capture.dynamic = true;
     const base = scanned.dynamicBase;
@@ -400,6 +367,42 @@ export function scanAssetDirectives(
   }
   capture.beats.push(beat);
   return beat;
+};
+
+const hasNames = (names: ScannedNames): boolean =>
+  names.image.length > 0 ||
+  names.audio.length > 0 ||
+  names.layouts.length > 0 ||
+  names.loads.length > 0 ||
+  names.writes.length > 0;
+
+export function scanAssetDirectives(
+  text: string,
+  address: ProgramAddress,
+  capture: SceneAssetCapture,
+  work?: ScanWork,
+  scannedTexts?: ScannedTexts,
+): SceneBeat | undefined {
+  return placeScanned(cachedScan(text, () => scanText(text), work, scannedTexts), address, capture);
+}
+
+export function scanCarriedDirective(
+  directive: CarriedDirective,
+  address: ProgramAddress,
+  capture: SceneAssetCapture,
+  work?: ScanWork,
+  scannedTexts?: ScannedTexts,
+): SceneBeat | undefined {
+  const scan = (): ScannedText => {
+    const names = emptyNames();
+    scanCarried(directive, names);
+    return { names: hasNames(names) ? names : undefined, dynamic: false, dynamicBase: null };
+  };
+  return placeScanned(
+    cachedScan(`${CARRIED_KEY}${JSON.stringify(directive)}`, scan, work, scannedTexts),
+    address,
+    capture,
+  );
 }
 
 function scanText(text: string): ScannedText {
