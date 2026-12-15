@@ -467,17 +467,17 @@ async function main() {
     return { previewed };
   };
   let standing: StandingDisplay | undefined;
-  const refusalFor = (game: Game, speculative: boolean, checkpoint: StoredCheckpoint | undefined) => {
-    const offered = workerBeatOnly(standing, { game, fresh: false, speculative, checkpoint });
+  const refusalFor = (game: Game, checkpoint: StoredCheckpoint | undefined) => {
+    const offered = workerBeatOnly(standing, { game, fresh: false, checkpoint });
     return offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
   };
   const showUntimed = async (game: Game, speculative: boolean, line: number) => {
     const checkpoint = searched?.checkpoint;
     lastCheckpoint = () => (checkpoint && game.checkpointJson(checkpoint)) || "";
-    const refused = refusalFor(game, speculative, checkpoint);
+    const refused = refusalFor(game, checkpoint);
     prepare(game, checkpoint, speculative);
     await display(game, refused === null, line);
-    standing = { game, speculative };
+    standing = { game };
     takeMeasures();
   };
   const acceptsPreview = config.mode === "edit" && !structural;
@@ -563,11 +563,11 @@ async function main() {
     let written: string | undefined;
     lastCheckpoint = () => (written ??= (checkpoint && workerGame?.checkpointJson(checkpoint)) || "");
     const speculative = config.mode === "preview";
-    const refused = refusalFor(game, speculative, checkpoint);
+    const refused = refusalFor(game, checkpoint);
     standing = undefined;
     prepare(game, checkpoint, speculative);
     const shown = await display(game, refused === null, previewLine);
-    standing = { game, speculative };
+    standing = { game };
     const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
     if (i < config.warmup) continue;
     const gaps = uncovered([t0, t1], [...intervals, ...gameClock.intervals]);

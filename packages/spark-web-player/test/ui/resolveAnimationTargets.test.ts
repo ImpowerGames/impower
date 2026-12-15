@@ -1,11 +1,23 @@
-import { beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { resolveAnimationTargets } from "../../../spark-dom/src/utils/resolveAnimationTargets";
+import {
+  captureProperty,
+  restoreProperty,
+  type SavedProperty,
+} from "./domGlobalsRegistry";
+
+let savedCSS: SavedProperty | undefined;
 
 beforeAll(() => {
   const g = globalThis as unknown as { CSS?: { escape?: (s: string) => string } };
+  savedCSS = captureProperty(globalThis as Record<string, unknown>, "CSS");
   if (typeof g.CSS?.escape !== "function") {
     g.CSS = { ...(g.CSS ?? {}), escape: (s: string) => s };
   }
+});
+
+afterAll(() => {
+  restoreProperty(globalThis as Record<string, unknown>, "CSS", savedCSS);
 });
 
 function el(html: string): HTMLElement {

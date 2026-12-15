@@ -65,13 +65,28 @@ const getUnrecognizedCssValue = (name: string, value: unknown): string => {
   return getCssValueText(value);
 };
 
+const SPARKLE_ALIASES: Readonly<Record<string, string>> = {
+  ...STYLE_ALIASES,
+  ...CSS_ALIASES,
+};
+
+const SPARKLE_NAME_MEMO_LIMIT = 4096;
+const sparkleNames = new Map<string, string>();
+
 export const getSparklePropertyName = (key: string): string => {
-  const aliases: Record<string, string> = {
-    ...STYLE_ALIASES,
-    ...CSS_ALIASES,
-  };
+  const known = sparkleNames.get(key);
+  if (known !== undefined) {
+    return known;
+  }
   const name = getCssPropertyName(key);
-  return aliases[name] ?? name;
+  const resolved = Object.hasOwn(SPARKLE_ALIASES, name)
+    ? SPARKLE_ALIASES[name]!
+    : name;
+  if (sparkleNames.size >= SPARKLE_NAME_MEMO_LIMIT) {
+    sparkleNames.clear();
+  }
+  sparkleNames.set(key, resolved);
+  return resolved;
 };
 
 const resolveAuthoredValue = (value: unknown): unknown => {

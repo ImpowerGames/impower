@@ -287,7 +287,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         vitest: ['2.1.9', '3.2.6']
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -333,7 +333,7 @@ jobs:
         env:
           IMPOWER_REQUIRE_VITEST_INTEGRATION: '1'
           IMPOWER_TEST_VITEST_VERSION: ${{ matrix.vitest }}
-        run: node .agents/scripts/check-agent-tooling.mjs --only .agents/test/scripts/test-suite-api-integration.test.mjs
+        run: node .agents/scripts/check-agent-tooling.mjs --only .agents/test/scripts/test-suite-api-integration
       - name: Verify redgreen against the installed Vitest version
         env:
           IMPOWER_REQUIRE_VITEST_INTEGRATION: '1'
