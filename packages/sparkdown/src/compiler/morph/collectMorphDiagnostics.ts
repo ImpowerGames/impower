@@ -252,6 +252,7 @@ export function collectMorphIssues(
   lookup?: VariableLookup,
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
+  const unchecked = new Set<string>();
   const morphs = readWrittenMorphs(scripts, lookup);
   if (morphs.length === 0) return result;
   const images = morphImages(context);
@@ -278,6 +279,7 @@ export function collectMorphIssues(
     const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
     if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
     if (morph.unread || ancestors.some((layer) => layer.written && writtenBodies.get(layer.struct)?.unread)) {
+      unchecked.add(morph.name);
       if (morph.own.issues.length > 0) result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...morph.own.issues]);
       continue;
     }
@@ -329,7 +331,7 @@ export function collectMorphIssues(
       result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...issues]);
     }
   }
-  for (const issue of ambiguityIssues(morphs, context, channel)) {
+  for (const issue of ambiguityIssues(morphs, context, channel, unchecked)) {
     result.set(issue.uri, [...(result.get(issue.uri) ?? []), issue.issue]);
   }
   return result;
@@ -339,6 +341,7 @@ function ambiguityIssues(
   morphs: readonly WrittenMorph[],
   context: Context,
   channel: MorphProgramChannel | undefined,
+  unchecked: ReadonlySet<string>,
 ): { uri: string; issue: LocatedMorphIssue }[] {
   const byMorph = new Map<string, { image: string; cluster: string[]; images: Set<string> }>();
   for (const variant of Object.keys(channel?.picks ?? {})) {
@@ -352,11 +355,10 @@ function ambiguityIssues(
   }
   const quote = (names: readonly string[]) =>
     names.length > 1 ? `${names.slice(0, -1).map((n) => `\`${n}\``).join(", ")} and \`${names.at(-1)}\`` : `\`${names[0]}\``;
-  const unread = new Set(morphs.filter((morph) => morph.unread).map((morph) => morph.name));
   const found: { uri: string; issue: LocatedMorphIssue }[] = [];
   for (const morph of morphs) {
     const entry = morph.name ? byMorph.get(morph.name) : undefined;
-    if (!entry || entry.cluster.some((name) => unread.has(name))) continue;
+    if (!entry || entry.cluster.some((name) => unchecked.has(name))) continue;
     const { image, cluster, images } = entry;
     const marked = cluster.filter((name) => channel?.speech?.[name]?.default);
     const why = marked.length === 0 ? "none is marked `default = true`" : `${quote(marked)} are all marked \`default = true\``;

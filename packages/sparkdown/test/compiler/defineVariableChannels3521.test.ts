@@ -182,6 +182,29 @@ ${extra}  keyframes {
     expect(trigger.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["trig"]);
   });
 
+  test("a speech morph inheriting an unread `default` is left out of the speech ambiguity warning", () => {
+    const keyframes = `  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }\n`;
+    const { diagnostics } = compile(`const pick = string.lower("TRUE") == "true"
+define morph.base {
+  method = "match"
+  default = pick
+  timing {
+    trigger = "speech"
+  }
+}
+define morph.talk as base {
+${keyframes}}
+define morph.chat {
+  method = "match"
+${keyframes}  timing {
+    trigger = "speech"
+  }
+}
+`);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["pick"]);
+    expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("none is marked `default = true`");
+  });
+
   test("a morph inheriting from a morph with a baked field left unread is not told the field is missing", () => {
     const { diagnostics } = compile(`const how = string.lower("BEND")\n${morph(`  method = how\n  timing {\n    trigger = "change"\n  }`)}define morph.child as bend {\n}\n`);
     expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["how"]);
