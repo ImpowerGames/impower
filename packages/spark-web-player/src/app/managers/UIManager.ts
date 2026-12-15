@@ -86,7 +86,7 @@ import type { StreamMessage } from "../../../../spark-engine/src/game/core/class
 import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
-import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureGauge } from "../morph/MorphPlayback";
+import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureBitmap, type PictureGauge } from "../morph/MorphPlayback";
 import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { inert, MeasureFrame, type Replica } from "../utils/replicate";
 import type { IApplication } from "../IApplication";
