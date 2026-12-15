@@ -392,14 +392,17 @@ describe("the editor's readers see a define of the six kinds as its keyword form
     expect(edited).toEqual(fresh);
   });
 
-  it("a style's `image` written as a bare name links to the picture as a quoted name does", () => {
+  it("a style's `image` written as a bare word names a variable, and only a quoted name links to the picture", () => {
     const pictureReads = (source: string) =>
       referencesOf(source)
         .filter((r) => r.text === "ui_box")
         .map(({ kind, symbolIds }) => ({ kind, symbolIds }));
     const quoted = pictureReads('define style.card {\n  image = "ui_box"\n}\n');
     expect(quoted.length).toBeGreaterThan(0);
-    expect(pictureReads("define style.card {\n  image = ui_box\n}\n")).toEqual(expect.arrayContaining(quoted));
+    const bare = pictureReads("define style.card {\n  image = ui_box\n}\n");
+    for (const link of quoted) expect(bare).not.toContainEqual(link);
+    const { program } = compileScript(`const ui_box = "ui_box"\ndefine style.card {\n  image = ui_box\n}\n${SCENE}`);
+    expect(diagnosticsOf(program).filter((d) => d.severity <= 2)).toEqual([]);
   });
 
   it("a style's `image` inside `= { … }` declares the filtered image it declares inside `{ … }`", () => {
