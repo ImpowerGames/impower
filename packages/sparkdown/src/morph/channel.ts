@@ -1,22 +1,22 @@
 import type { AttributeSelection, AttributeVocabulary } from "../attributes";
 import {
-  bindMorph,
+  bindLook,
   bindVariant,
-  groupHasState,
+  drawsEveryState,
   lookChoices,
   morphImages,
-  morphLooks,
   morphRequirements,
   poseSelection,
-  type MorphBindingWork,
+  requirementsKey,
+  selectionKey,
   type MorphRequirements,
 } from "../compiler/morph/bindMorph";
 import { morphChangePoses, parseMorphConditions } from "../compiler/morph/morphSchema";
-import { resolveImageAttributes } from "../compiler/utils/filterImage";
+import { resolveChain, resolveImageAttributes } from "../compiler/utils/filterImage";
 import { resolveImageReference } from "../compiler/utils/resolveImageReference";
 import { buildFilteredSrc, serializeImageFilterParam } from "../filters/filteredSvg";
 import { hashText } from "./hash";
-import { layeredMorphArtwork, layeredSizeCheck, type LayeredSizeCheck } from "./layered";
+import { layeredMorphArtwork, layeredSizeCheck, layeredSizeWarnings, type LayeredSizeCheck, type LayeredSizeWarning } from "./layered";
 import { own, table } from "./own";
 import { buildMorphRecipe, morphOverlaps, morphRestPose, parseMorphRecipe, recipeAsMorph, serializeMorphRecipe } from "./recipe";
 import { MORPH_BAKE_FORMAT, MORPH_PICK_NONE, type MorphChangePoses, type MorphConditions, type MorphProgramChannel, type MorphRecipe, type MorphRef } from "./types";
@@ -62,14 +62,12 @@ export const morphSourceToken = (context: Context | undefined, image: any): stri
   image?.$type === "layered_image" ? layeredToken(context, image) : sourceToken(image);
 
 function makeRef(
-  context: Context | undefined,
+  token: string,
   members: readonly MorphMember[],
   imageName: string,
   image: any,
   selection: Record<string, string>,
-): MorphRef | undefined {
-  const token = morphSourceToken(context, image);
-  if (!token) return undefined;
+): MorphRef {
   const canonical = canonicalSelection(selection);
   const texts = members.map((member) => member.text);
   const key = hashText(JSON.stringify([MORPH_BAKE_FORMAT, token, canonical, ...texts]));
@@ -133,89 +131,225 @@ export function chooseSpeechMorphs<T extends { name: string; groups: readonly st
 const choiceMembers = (members: readonly MorphMember[]) => members.map((member) => ({ ...member, name: member.recipe.name }));
 
 function makeRefs(
-  context: Context | undefined,
+  token: string | undefined,
   members: readonly MorphMember[],
   imageName: string,
   image: any,
   selection: Record<string, string>,
 ): MorphRef[] {
-  if (members.length === 0) return [];
+  if (!token || members.length === 0) return [];
   const sorted = [...members].sort((a, b) => (a.recipe.name < b.recipe.name ? -1 : a.recipe.name > b.recipe.name ? 1 : 0));
   const sets = morphOverlaps(sorted.map((member) => member.recipe)).length ? sorted.map((member) => [member]) : [sorted];
-  return sets.flatMap((set) => makeRef(context, set, imageName, image, selection) ?? []);
+  return sets.map((set) => makeRef(token, set, imageName, image, selection));
 }
 
-export function buildMorphChannel(
-  context: Context,
+interface BoundMember {
+  member: MorphMember;
+  requirements: MorphRequirements;
+  key: string;
+}
+
+interface BoundLook {
+  selection: AttributeSelection;
+  playing: ReadonlySet<BoundMember>;
+  refs?: VariantRefs;
+}
+
+interface BoundPicture {
+  name: string;
+  type: "image" | "layered_image";
+  struct: any;
+  vocabulary: AttributeVocabulary;
+  fitting: BoundMember[];
+  token: string | undefined;
+  sizes: LayeredSizeCheck | undefined;
+  looks: Map<string, BoundLook>;
+}
+
+interface ShownVariant {
+  name: string;
+  key: string;
+  look: BoundLook;
+}
+
+interface MaterializedMorphs {
+  channel: MorphProgramChannel;
+  warnings: LayeredSizeWarning[];
+  imageSizeRequests: string[];
+}
+
+export interface MorphChannelBase {
+  head: Omit<MorphProgramChannel, "variants" | "picks">;
+  members: BoundMember[];
+  pictures: BoundPicture[];
+  results: { shown: ShownVariant[][]; result: MaterializedMorphs }[];
+}
+
+export const keepCompiledAndLatest = <T>(kept: readonly T[], used: T, previewing: boolean): T[] => {
+  const compiled = kept[0];
+  if (compiled === used) return [...kept];
+  return previewing && compiled !== undefined ? [compiled, used] : [used, ...kept.filter((entry) => entry !== used)].slice(0, 2);
+};
+
+export interface MorphChannelResult extends MaterializedMorphs {
+  evaluatedLooks: number;
+  reusedLooks: number;
+}
+
+export function prepareMorphChannelBase(
   morphs: ReadonlyMap<string, Record<string, unknown>>,
-  onLayeredPicture?: (picture: string, check: LayeredSizeCheck) => void,
-  work?: MorphBindingWork,
-): MorphProgramChannel | undefined {
-  if (morphs.size === 0) return undefined;
-  const channel: MorphProgramChannel = { recipes: table(), variants: table() };
-  const images = morphImages(context);
-  const looks = morphLooks(context);
-  const playing = new Map<string, { image: string; type: "image" | "layered_image"; selection: Record<string, string>; members: MorphMember[] }>();
+  context: Context,
+): MorphChannelBase {
+  const head: MorphChannelBase["head"] = { recipes: table() };
+  const members: BoundMember[] = [];
   for (const [name, effective] of morphs) {
     const recipe = buildMorphRecipe(name, effective);
     const text = serializeMorphRecipe(recipe);
-    channel.recipes[name] = text;
+    head.recipes[name] = text;
     const conditions = conditionsOf(effective);
-    if (conditions) (channel.conditions ??= table())[name] = conditions;
+    if (conditions) (head.conditions ??= table())[name] = conditions;
     const timing = effective["timing"];
     const trigger = timing && typeof timing === "object" ? (timing as Record<string, unknown>)["trigger"] : undefined;
     if (trigger === "speech") {
-      (channel.speech ??= table())[name] = effective["default"] === true ? { default: true } : {};
+      (head.speech ??= table())[name] = effective["default"] === true ? { default: true } : {};
     }
     if (trigger === "change") {
-      (channel.change ??= table())[name] = morphChangePoses(effective);
+      (head.change ??= table())[name] = morphChangePoses(effective);
       continue;
     }
-    const binding = bindMorph(context, effective, images, { looks, work });
-    if (!startsEveryGroup(binding.requirements)) continue;
-    const member: MorphMember = { recipe, text, groups: [...binding.requirements.groups.keys()] };
-    for (const candidate of binding.candidates) {
-      if (!candidate.compatible) continue;
-      for (const variant of candidate.variants) {
-        if (variant.status !== "active") continue;
-        const entry = playing.get(variant.name) ?? { image: candidate.image, type: candidate.type, selection: variant.selection, members: [] };
-        entry.members.push(member);
-        playing.set(variant.name, entry);
-      }
-    }
+    const requirements = morphRequirements(effective);
+    if (!startsEveryGroup(requirements)) continue;
+    members.push({
+      member: { recipe, text, groups: [...requirements.groups.keys()] },
+      requirements,
+      key: requirementsKey(requirements),
+    });
   }
-  const checked = new Set<string>();
-  const memo = variantRefsMemo(JSON.stringify([channel.recipes, channel.speech ?? null]));
-  for (const [variant, { image, type, selection, members }] of playing) {
-    const struct = own(context[type], image);
-    if (type === "layered_image" && onLayeredPicture && !checked.has(image)) {
-      checked.add(image);
-      onLayeredPicture(image, layeredSizeCheck(context, struct));
-    }
+  const pictures = morphImages(context).flatMap(({ name, type, struct, vocabulary }): BoundPicture[] => {
+    const fitting = members.filter(({ requirements }) => drawsEveryState(vocabulary, requirements));
+    if (fitting.length === 0) return [];
     const token = morphSourceToken(context, struct);
-    const build = (): VariantRefs => {
-      const refsFor = (pick: string | undefined) =>
-        makeRefs(context, chooseSpeechMorphs(choiceMembers(members), channel.speech, pick).chosen, image, struct, selection);
-      const refs = refsFor(undefined);
-      const speech = members.map((member) => member.recipe.name).filter((name) => own(channel.speech, name) !== undefined);
-      if (speech.length === 0) return { refs };
-      const picks: Record<string, MorphRef[]> = table();
-      for (const pick of [MORPH_PICK_NONE, ...speech]) picks[pick] = refsFor(pick);
-      return { refs, picks };
-    };
-    const key = token === undefined ? undefined : variantKey(token, image, struct, selection, members);
-    let found = key === undefined ? undefined : memo.get(key);
-    if (!found) {
-      found = build();
-      if (key !== undefined) {
-        if (memo.size >= VARIANT_MEMO_LIMIT) memo.clear();
-        memo.set(key, found);
-      }
-    }
-    if (found.refs.length) channel.variants[variant] = found.refs;
-    if (found.picks) (channel.picks ??= table())[variant] = found.picks;
+    const sizes = type === "layered_image" ? layeredSizeCheck(context, struct) : undefined;
+    return [{ name, type, struct, vocabulary, fitting, token, sizes, looks: new Map() }];
+  });
+  return { head, members, pictures, results: [] };
+}
+
+export function rebaseMorphChannel(base: MorphChannelBase, context: Context): void {
+  for (const picture of base.pictures) picture.struct = own(context[picture.type], picture.name);
+}
+
+const OWN_LOOK = "";
+const IDLE_LOOKS_KEPT = 1024;
+
+const boundLook = (picture: BoundPicture, selection: AttributeSelection): BoundLook => {
+  const look = { selection, key: selectionKey(selection) };
+  const playing = picture.fitting.filter(
+    ({ requirements, key }) => bindLook(picture.vocabulary, look, requirements, key).status === "active",
+  );
+  return { selection, playing: new Set(playing) };
+};
+
+const shownAlike = (a: readonly ShownVariant[][], b: readonly ShownVariant[][]): boolean =>
+  a.every((shown, at) => {
+    const other = b[at]!;
+    return shown.length === other.length && shown.every(({ name, look }, i) => other[i]!.name === name && other[i]!.look === look);
+  });
+
+export function materializeMorphChannel(base: MorphChannelBase, context: Context, previewing = false): MorphChannelResult {
+  const implied = new Map<unknown, { name: string; struct: any; key: string }[]>(base.pictures.map((picture) => [picture.struct, []]));
+  for (const [name, struct] of Object.entries(context["filtered_image"] ?? {})) {
+    if (name.startsWith("$")) continue;
+    const { image, attributes } = resolveChain(context, struct);
+    if (image) implied.get(image)?.push({ name, struct, key: JSON.stringify(attributes) });
   }
-  return channel;
+  let evaluatedLooks = 0;
+  let reusedLooks = 0;
+  const shown = base.pictures.map((picture, at) => {
+    const lookAt = (key: string, selectionOf: () => AttributeSelection): BoundLook => {
+      const known = picture.looks.get(key);
+      if (known) {
+        reusedLooks += 1;
+        return known;
+      }
+      evaluatedLooks += 1;
+      const look = boundLook(picture, selectionOf());
+      picture.looks.set(key, look);
+      return look;
+    };
+    const variants: ShownVariant[] = [{ name: picture.name, key: OWN_LOOK, look: lookAt(OWN_LOOK, () => ({})) }];
+    for (const { name, struct, key } of implied.get(picture.struct)!) {
+      if (name === picture.name) continue;
+      const look = lookAt(key, () => resolveImageAttributes(context, struct, { visibility: false }).selection);
+      variants.push({ name, key, look });
+    }
+    if (picture.looks.size > variants.length + IDLE_LOOKS_KEPT) {
+      const kept = [...base.results.flatMap((result) => result.shown[at]!), ...variants];
+      picture.looks = new Map(kept.map(({ key, look }) => [key, look]));
+    }
+    return variants;
+  });
+  const used = base.results.find((kept) => shownAlike(shown, kept.shown)) ?? { shown, result: channelOf(base, shown) };
+  base.results = keepCompiledAndLatest(base.results, used, previewing);
+  return { ...used.result, evaluatedLooks, reusedLooks };
+}
+
+function channelOf(base: MorphChannelBase, shown: readonly ShownVariant[][]): MaterializedMorphs {
+  const channel: MorphProgramChannel = { ...base.head, variants: table() };
+  const playing = new Map<string, { picture: BoundPicture; look: BoundLook; members: MorphMember[]; shared: boolean }>();
+  for (const bound of base.members) {
+    base.pictures.forEach((picture, at) => {
+      if (!picture.fitting.includes(bound)) return;
+      for (const { name, look } of shown[at]!) {
+        if (!look.playing.has(bound)) continue;
+        const entry = playing.get(name) ?? { picture, look, members: [], shared: false };
+        entry.shared ||= entry.look !== look;
+        entry.members.push(bound.member);
+        playing.set(name, entry);
+      }
+    });
+  }
+  const memo = variantRefsMemo(JSON.stringify([channel.recipes, channel.speech ?? null]));
+  const warnings: LayeredSizeWarning[] = [];
+  const requested = new Set<string>();
+  for (const picture of new Set([...playing.values()].map((entry) => entry.picture))) {
+    if (!picture.sizes) continue;
+    warnings.push(...layeredSizeWarnings(picture.name, picture.struct?.uri, picture.sizes.mismatches));
+    for (const uri of picture.sizes.unsized) requested.add(uri);
+  }
+  for (const [variant, { picture, look, members, shared }] of playing) {
+    const refs = shared
+      ? variantRefsOf(memo, channel.speech, picture, look.selection, members)
+      : (look.refs ??= variantRefsOf(memo, channel.speech, picture, look.selection, members));
+    if (refs.refs.length) channel.variants[variant] = refs.refs;
+    if (refs.picks) (channel.picks ??= table())[variant] = refs.picks;
+  }
+  return { channel, warnings, imageSizeRequests: [...requested] };
+}
+
+function variantRefsOf(
+  memo: Map<string, VariantRefs>,
+  speechMorphs: MorphProgramChannel["speech"],
+  { name, struct, token }: BoundPicture,
+  selection: AttributeSelection,
+  members: readonly MorphMember[],
+): VariantRefs {
+  const key = token === undefined ? undefined : variantKey(token, name, struct, selection, members);
+  const known = key === undefined ? undefined : memo.get(key);
+  if (known) return known;
+  const refsFor = (pick: string | undefined) =>
+    makeRefs(token, chooseSpeechMorphs(choiceMembers(members), speechMorphs, pick).chosen, name, struct, selection);
+  const found: VariantRefs = { refs: refsFor(undefined) };
+  const speech = members.map((member) => member.recipe.name).filter((morph) => own(speechMorphs, morph) !== undefined);
+  if (speech.length > 0) {
+    found.picks = table();
+    for (const pick of [MORPH_PICK_NONE, ...speech]) found.picks[pick] = refsFor(pick);
+  }
+  if (key !== undefined) {
+    if (memo.size >= VARIANT_MEMO_LIMIT) memo.clear();
+    memo.set(key, found);
+  }
+  return found;
 }
 
 interface VariantRefs {
@@ -326,7 +460,7 @@ export function morphRefsForStruct(
   const driven = new Set(members.flatMap((member) => member.groups));
   const changes = changeMembers(context, channel, struct.$name, resolved, from, driven);
   if (changes.shared.length) onShared?.(changes.shared);
-  return changes.members.length ? makeRefs(context, [...members, ...changes.members], image.$name, image, resolved.selection) : refs;
+  return changes.members.length ? makeRefs(morphSourceToken(context, image), [...members, ...changes.members], image.$name, image, resolved.selection) : refs;
 }
 
 function refMembers(channel: MorphProgramChannel, ref: MorphRef): MorphMember[] {
@@ -441,7 +575,7 @@ function lookRefsForStruct(
   if (listed || picks) return listed ?? [];
   const { image, selection, members } = playingMembers(context, channel, struct);
   if (!image || members.length === 0) return [];
-  return makeRefs(context, chooseSpeechMorphs(choiceMembers(members), channel.speech, pick).chosen, image.$name, image, selection);
+  return makeRefs(morphSourceToken(context, image), chooseSpeechMorphs(choiceMembers(members), channel.speech, pick).chosen, image.$name, image, selection);
 }
 
 function playingMembers(
@@ -462,11 +596,7 @@ function playingMembers(
     const entry = recipeEntry(text, own(channel.conditions ?? {}, morph));
     if (!entry) continue;
     const { recipe, requirements, groups } = entry;
-    const compatible =
-      startsEveryGroup(requirements) &&
-      groups.length > 0 &&
-      groups.every((group) => [...requirements.groups.get(group)!].every((state) => groupHasState(vocabulary, group, state)));
-    if (!compatible) continue;
+    if (!startsEveryGroup(requirements) || !drawsEveryState(vocabulary, requirements)) continue;
     if (bindVariant(vocabulary, name, resolved.selection, requirements).status !== "active") continue;
     members.push({ recipe, text, groups });
   }
