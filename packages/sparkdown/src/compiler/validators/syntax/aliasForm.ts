@@ -1,7 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
 import { listValue, propertyNameNode } from "../../utils/declarationParts";
-import { defineHeader, defineKindNode, defineOfMemberContent, defineParentNode, isDefineMemberContent } from "../../utils/defineParts";
+import { defineHeader, defineKindNode, defineOfMemberContent, defineParentNode, isConfigDefineKind, isDefineMemberContent } from "../../utils/defineParts";
 import { findChildByName } from "../../utils/findChildByName";
 import { processLuauEscapes } from "../../utils/stringLiteralValue";
 import { nodeNameSet } from "../../utils/nodeNameSet";
@@ -25,8 +25,9 @@ const refusal = (from: number, to: number, message: string): Outcome => ({
 function defineTypeOf(content: NodeView): string {
   const define = defineOfMemberContent(content);
   if (!define) return "";
-  const parent = defineParentNode(define);
-  const type = parent ? parent.text().trim() : (defineKindNode(define)?.text().trim() ?? "");
+  const kind = defineKindNode(define)?.text().trim() ?? "";
+  if (isConfigDefineKind(kind)) return kind;
+  const type = defineParentNode(define)?.text().trim() ?? kind;
   if (type) return type;
   const header = defineHeader(define);
   return (header && getDescendent("LuauDefineName", header)?.text().trim()) || "";
