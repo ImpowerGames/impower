@@ -573,6 +573,47 @@ export function privateLaunch(deps, dir) {
   };
 }
 
+export const PLAYER_WORKER_LIMIT_MS = 60_000;
+
+const playerFrame = async (page) => (await page.$("#iframe"))?.contentFrame();
+const hasController = () => !!navigator.serviceWorker?.controller;
+
+const isProjectFile = (url) => URL.canParse(url) && new URL(url).pathname.startsWith("/file:/");
+
+export function notTheEditor({ controlledBefore, controlledAfter, devServerFiles }) {
+  const missing = [controlledBefore === false && "before the first sample", controlledAfter === false && "after the last sample"].filter(Boolean);
+  const causes = [
+    missing.length && `the player page had no service worker controller ${missing.join(" and ")}`,
+    devServerFiles > 0 && `the dev server answered ${devServerFiles} file request${devServerFiles === 1 ? "" : "s"} itself`,
+  ].filter(Boolean);
+  return causes.length ? `${causes.join(", and ")}: the numbers are not a measurement of the editor, so do not use them` : null;
+}
+
+const watchingPlayerWorker = (report, run) => async (session) => {
+  const { page } = session;
+  const worker = (report.serviceWorker = { controlledBefore: null, controlledAfter: null, devServerFiles: 0 });
+  page.on("response", (response) => {
+    if (!response.fromServiceWorker() && isProjectFile(response.url())) worker.devServerFiles++;
+  });
+  try {
+    await run(session);
+  } finally {
+    if (report.samples.length) {
+      worker.controlledAfter = await playerFrame(page)
+        .then((frame) => frame.evaluate(hasController))
+        .catch(() => false);
+    }
+  }
+};
+
+async function waitForPlayerWorker(page, worker) {
+  const frame = await playerFrame(page);
+  worker.controlledBefore = !!frame && (await waitInPage(frame, hasController, null, PLAYER_WORKER_LIMIT_MS));
+  if (!worker.controlledBefore) {
+    throw new Error(`${frame ? `no service worker controlled the player page within ${PLAYER_WORKER_LIMIT_MS / 1000} s` : "the page has no player frame to read a service worker controller from"}, so the dev server answers its file requests; no sample was taken`);
+  }
+}
+
 export function besideRuns(options) {
   const { beside, accept, text, screenshots, json, dialogue, line, word, ...shared } = options;
   const at = { line, word, dialogue, screenshots };
@@ -606,7 +647,7 @@ export async function measure(args, deps) {
   const summary = Object.fromEntries(
     Object.entries(runs).map(([name, { line, lineText, error, summary: s }]) => [
       name,
-      { line, lineText, ...(error ? { error } : {}), samples: s.samples, failures: s.failures + s.warmupFailures, ms: s.ms, msFromKey: s.msFromKey ?? s.ms, ...(s.debounce ? { debounce: s.debounce } : {}), paths: s.paths },
+      { line, lineText, ...(error ? { error } : {}), samples: s.samples, failures: s.failures + s.warmupFailures, ms: s.ms, msFromKey: s.msFromKey ?? s.ms, ...(s.debounce ? { debounce: s.debounce } : {}), paths: s.paths, ...(s.warning ? { warning: s.warning } : {}) },
     ]),
   );
   const report = { mode: "beside", runs, summary };
@@ -631,7 +672,7 @@ async function measureRun(options, deps) {
     }
     report.project = path.resolve(project);
     await deps.withEditor(
-      async ({ page, url, consoleLines }) => {
+      watchingPlayerWorker(report, async ({ page, url, consoleLines }) => {
         pageConsole = consoleLines;
         await deps.openEditorPage(page, url);
         await deps.waitForApp(page);
@@ -646,6 +687,7 @@ async function measureRun(options, deps) {
         const mount = await deps.waitForGame(page);
         report.gameMounted = mount.mounted;
         if (!mount.mounted) throw new Error(`the game never mounted, so the Game Preview is blank; try \`down\` then \`up\`${mount.error ? ` (on the reload retry: ${mount.error})` : ""}`);
+        await waitForPlayerWorker(page, report.serviceWorker);
         report.program = await deps.waitForProgram(page, 180_000);
         if (!report.program.loaded) throw new Error(`the player loaded no program within 180 s${report.program.errors ? `; the open document has ${report.program.errors} error(s)` : ""}`);
 
@@ -987,7 +1029,7 @@ async function measureRun(options, deps) {
             report.restoredMatches = false;
           }
         }
-      },
+      }),
       { headless: !options.headed, launch: privateLaunch(deps, path.join(scratch, "profile")) },
     );
   } catch (error) {
@@ -1005,6 +1047,11 @@ async function measureRun(options, deps) {
   report.summary = options.burst ? summarizeBurst(measured) : summarize(measured);
   if (options.structural) report.summary.byDirection = Object.fromEntries(["insert", "remove"].map((d) => [d, summarize(measured.filter((s) => s.direction === d))]));
   report.summary.warmupFailures = report.samples.filter((s) => s.warmup && s.failure).length;
+  const warning = report.serviceWorker && notTheEditor(report.serviceWorker);
+  if (warning) {
+    report.summary.warning = warning;
+    report.warning = [report.warning, warning].filter(Boolean).join("; ");
+  }
   if (options.budget != null) {
     report.budget = options.budget;
     report.overBudget = overBudget(report.summary, options.budget);
