@@ -14,10 +14,10 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import type { DisplayCue } from "../../../display/displayRuns";
+import type { StoryCue } from "../../../display/storyParts";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "./debugMetadata";
-import { pieceObjects, RunObject, RunsExpression, valueObjects } from "./runObjects";
+import { pieceObjects, PartObject, PartsExpression, valueObjects } from "./partObjects";
 
 export class ContinuationGroup extends Text {
   override get isCompilerNamed(): boolean {
@@ -25,14 +25,14 @@ export class ContinuationGroup extends Text {
   }
 }
 
-function cueExpression(cue: DisplayCue): ObjectExpression {
-  const entries = [new ObjectExpressionEntry("name", new RunsExpression(pieceObjects(cue.name)))];
+function cueExpression(cue: StoryCue): ObjectExpression {
+  const entries = [new ObjectExpressionEntry("name", new PartsExpression(pieceObjects(cue.name)))];
   if (cue.speaker) {
     entries.push(new ObjectExpressionEntry("speaker", new StringExpression([new Text(cue.speaker)])));
   }
   if (cue.parenthetical) {
     entries.push(
-      new ObjectExpressionEntry("parenthetical", new RunsExpression(pieceObjects(cue.parenthetical))),
+      new ObjectExpressionEntry("parenthetical", new PartsExpression(pieceObjects(cue.parenthetical))),
     );
   }
   if (cue.variant) {
@@ -43,7 +43,7 @@ function cueExpression(cue: DisplayCue): ObjectExpression {
 
 export function buildDisplayCall(
   target: string | undefined,
-  cue: DisplayCue | undefined,
+  cue: StoryCue | undefined,
   body: ParsedObject[],
   range: { from: number; to: number } | null,
   ctx: LowerContext,
@@ -65,7 +65,7 @@ export function buildDisplayCall(
   entries.push(
     new ObjectExpressionEntry(
       "text",
-      new RunsExpression(displayText(body)),
+      new PartsExpression(displayText(body)),
     ),
   );
   for (const flag of [
@@ -94,7 +94,7 @@ export function buildDisplayCall(
 
 function speakerEntries(
   target: string | undefined,
-  cue: DisplayCue | undefined,
+  cue: StoryCue | undefined,
 ): ObjectExpressionEntry[] {
   const entries: ObjectExpressionEntry[] = [];
   if (target) {
@@ -122,7 +122,7 @@ export function displayText(body: ParsedObject[]): ParsedObject[] {
   return body.flatMap((obj) =>
     AUTHORED_ALTERNATORS.has(obj) ||
     obj instanceof Text ||
-    obj instanceof RunObject ||
+    obj instanceof PartObject ||
     obj instanceof Tag ||
     obj instanceof LegacyTag ||
     obj instanceof ChoiceStartEcho
@@ -136,7 +136,7 @@ export function buildOrderedDisplayCall(
   ctx: LowerContext,
   options: {
     target?: string;
-    cue?: DisplayCue;
+    cue?: StoryCue;
     open?: boolean;
     onward?: boolean;
     routesIfShown?: boolean;
@@ -148,7 +148,7 @@ export function buildOrderedDisplayCall(
   for (const obj of words) {
     if (obj instanceof Tag) {
       if (obj.isStart) {
-        if (run.length > 0) parts.push(new RunsExpression(run));
+        if (run.length > 0) parts.push(new PartsExpression(run));
         run = [];
         tag = [];
       } else if (tag) {
@@ -165,7 +165,7 @@ export function buildOrderedDisplayCall(
       run.push(...displayText([obj]));
     }
   }
-  if (run.length > 0) parts.push(new RunsExpression(run));
+  if (run.length > 0) parts.push(new PartsExpression(run));
   const entries = [
     ...speakerEntries(options.target, options.cue),
     new ObjectExpressionEntry(

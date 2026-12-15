@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ScreenplayParser from "../../sparkdown-screenplay/src/classes/ScreenplayParser";
-import { plainText } from "../../sparkdown/src/display/displayRuns";
+import { plainText } from "../../sparkdown/src/display/storyParts";
 
 const rowsOf = (source: string) =>
   new ScreenplayParser()

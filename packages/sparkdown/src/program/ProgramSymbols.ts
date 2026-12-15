@@ -1,4 +1,4 @@
-import { deepFreeze, type CarriedDirective, type CompiledTag } from "../display/displayRuns";
+import { deepFreeze, type CompiledDirective, type CompiledTag } from "../display/storyParts";
 import { byteStringText, isAscii } from "./luauBytes";
 import type { ProgramTable, ProgramTableSnapshot } from "./ProgramTable";
 
@@ -120,7 +120,7 @@ export const internTag = (table: ProgramTable, tag: CompiledTag): number => {
   return id;
 };
 
-export const internDirective = (table: ProgramTable, directive: CarriedDirective): number => {
+export const internDirective = (table: ProgramTable, directive: CompiledDirective): number => {
   const key = JSON.stringify(directive);
   let id = table.directiveIds.get(key);
   if (id === undefined) {

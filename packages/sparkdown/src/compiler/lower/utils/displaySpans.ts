@@ -1,5 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
-import { carryDirective, compileTag, type DisplayRun } from "../../../display/displayRuns";
+import { compileDirective, compileTag, type StoryPart } from "../../../display/storyParts";
 import { markTags } from "../../../display/shorthandTags";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import { readDirectiveNode } from "../../utils/readDirective";
@@ -38,18 +38,18 @@ const RAW_SPANS: ReadonlySet<string> = nodeNameSet([
 
 const DIRECTIVE_NODES: ReadonlySet<string> = new Set(["ImageCommand", "AudioCommand"]);
 
-export type RunPiece = string | DisplayRun;
+export type PartPiece = string | StoryPart;
 
-export interface RunCode {
+export interface PartCode {
   at: number;
-  run: DisplayRun;
+  part: StoryPart;
   closes: boolean;
   depth: number;
   textFrom?: number;
 }
 
-export interface DisplayRunCodes {
-  codes: RunCode[];
+export interface StoryPartCodes {
+  codes: PartCode[];
   marks: { from: number; to: number }[];
 }
 
@@ -80,9 +80,9 @@ export function spanTags(node: SyntaxNode, ctx: SourceReader): { open: string; c
   return begin ? markTags(ctx.read(begin.from, begin.to)) : undefined;
 }
 
-export function directiveRun(node: SyntaxNode, ctx: SourceReader): DisplayRun | undefined {
+export function directivePart(node: SyntaxNode, ctx: SourceReader): StoryPart | undefined {
   const reading = readDirectiveNode(node, (from, to) => ctx.read(from, to));
-  return reading ? { kind: "directive", directive: carryDirective(reading) } : undefined;
+  return reading ? { kind: "directive", directive: compileDirective(reading) } : undefined;
 }
 
 const DIRECTIVE_END_MARKS: ReadonlySet<string> = new Set(["ImageEndMark", "AudioEndMark"]);
@@ -96,14 +96,14 @@ const directiveEnd = (node: SyntaxNode): number => {
   return end;
 };
 
-export function collectDisplayRuns(
+export function collectStoryParts(
   root: SyntaxNode,
   from: number,
   to: number,
   ctx: SourceReader,
   isOpaque: (node: SyntaxNode) => boolean = () => false,
-): DisplayRunCodes {
-  const codes: RunCode[] = [];
+): StoryPartCodes {
+  const codes: PartCode[] = [];
   const marks: { from: number; to: number }[] = [];
   const hide = (start: number, end: number) => {
     const clipped = { from: Math.max(start, from), to: Math.min(end, to) };
@@ -114,15 +114,15 @@ export function collectDisplayRuns(
     if (node !== root && isOpaque(node)) return;
     if (DIRECTIVE_NODES.has(node.name) && node.from >= from && node.to <= to) {
       hide(node.from, directiveEnd(node));
-      const run = directiveRun(node, ctx);
-      if (run) codes.push({ at: node.from, run, closes: false, depth });
+      const part = directivePart(node, ctx);
+      if (part) codes.push({ at: node.from, part, closes: false, depth });
       return;
     }
     if (node.name === "TextCommand" && node.from >= from && node.to <= to) {
       hide(node.from, node.to);
       const content = ctx.read(node.from + 1, node.to - 1);
       const tag = compileTag(content) ?? { name: content };
-      codes.push({ at: node.from, run: { kind: "tag", tag }, closes: false, depth });
+      codes.push({ at: node.from, part: { kind: "tag", tag }, closes: false, depth });
       return;
     }
     if (SPAN_NODES.has(node.name)) {
@@ -136,7 +136,7 @@ export function collectDisplayRuns(
           if (contentFrom < contentTo) {
             codes.push({
               at: Math.max(node.from, from),
-              run: { kind: "raw", text: ctx.read(contentFrom, contentTo) },
+              part: { kind: "raw", text: ctx.read(contentFrom, contentTo) },
               closes: false,
               depth,
               textFrom: contentFrom,
@@ -150,8 +150,8 @@ export function collectDisplayRuns(
         const open = tags && compileTag(tags.open);
         const close = tags && compileTag(tags.close);
         if (open && close && contentFrom < contentTo) {
-          codes.push({ at: contentFrom, run: { kind: "tag", tag: open }, closes: false, depth });
-          codes.push({ at: contentTo, run: { kind: "tag", tag: close }, closes: true, depth });
+          codes.push({ at: contentFrom, part: { kind: "tag", tag: open }, closes: false, depth });
+          codes.push({ at: contentTo, part: { kind: "tag", tag: close }, closes: true, depth });
           depth += 1;
         }
       }
@@ -176,12 +176,12 @@ export function collectDisplayRuns(
   return { codes, marks };
 }
 
-export interface RunCursor {
+export interface PartCursor {
   code: number;
   mark: number;
 }
 
-export function appendPiece(pieces: RunPiece[], piece: RunPiece): void {
+export function appendPiece(pieces: PartPiece[], piece: PartPiece): void {
   if (typeof piece === "string") {
     if (!piece) return;
     const last = pieces.length - 1;
@@ -193,20 +193,20 @@ export function appendPiece(pieces: RunPiece[], piece: RunPiece): void {
   pieces.push(piece);
 }
 
-export function writeRunRange(
-  { codes, marks }: DisplayRunCodes,
+export function writePartRange(
+  { codes, marks }: StoryPartCodes,
   from: number,
   to: number,
   ctx: SourceReader,
-  cursor: RunCursor = { code: 0, mark: 0 },
+  cursor: PartCursor = { code: 0, mark: 0 },
   positions?: number[],
-): RunPiece[] {
-  const pieces: RunPiece[] = [];
+): PartPiece[] {
+  const pieces: PartPiece[] = [];
   let pos = from;
-  const writeCode = (code: RunCode) => {
-    pieces.push(code.run);
-    if (positions && code.run.kind === "raw") {
-      for (let index = 0; index < code.run.text.length; index++) positions.push((code.textFrom ?? -1) + index);
+  const writeCode = (code: PartCode) => {
+    pieces.push(code.part);
+    if (positions && code.part.kind === "raw") {
+      for (let index = 0; index < code.part.text.length; index++) positions.push((code.textFrom ?? -1) + index);
     }
   };
   while (pos < to) {
@@ -232,11 +232,11 @@ export function writeRunRange(
   return pieces;
 }
 
-export function readDisplayRuns(
+export function readStoryParts(
   root: SyntaxNode,
   from: number,
   to: number,
   ctx: SourceReader,
-): RunPiece[] {
-  return writeRunRange(collectDisplayRuns(root, from, to, ctx), from, to, ctx);
+): PartPiece[] {
+  return writePartRange(collectStoryParts(root, from, to, ctx), from, to, ctx);
 }

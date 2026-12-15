@@ -1,14 +1,14 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
 import {
-  carryDirective,
+  compileDirective,
   compileTag,
-  splitRunLines,
-  trimRuns,
-  type CarriedDirective,
+  splitPartLines,
+  trimParts,
+  type CompiledDirective,
   type CompiledTag,
-  type DisplayRun,
-} from "@impower/sparkdown/src/display/displayRuns";
+  type StoryPart,
+} from "@impower/sparkdown/src/display/storyParts";
 import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
 import { EFFECT_TAGS, LOOK_TAGS, readTextCommandAt } from "@impower/sparkdown/src/display/storyTags";
 import { mergeStyles } from "../../ui/utils/parseRichText";
@@ -100,10 +100,10 @@ export interface StoryLineParseResult {
 }
 
 export interface StoryDirectiveHooks {
-  createImageChunk?: (directive: CarriedDirective) => Chunk;
-  createAudioChunk?: (directive: CarriedDirective) => Chunk;
-  createLayoutChunk?: (directive: CarriedDirective) => Chunk;
-  createCutsceneChunk?: (directive: CarriedDirective) => Chunk;
+  createImageChunk?: (directive: CompiledDirective) => Chunk;
+  createAudioChunk?: (directive: CompiledDirective) => Chunk;
+  createLayoutChunk?: (directive: CompiledDirective) => Chunk;
+  createCutsceneChunk?: (directive: CompiledDirective) => Chunk;
 }
 
 const startNewPhrase = (state: LineScanState): void => {
@@ -140,17 +140,17 @@ export class StoryLineParser {
   }
 
   parse(
-    content: readonly DisplayRun[],
+    content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
   ): StoryLineParseResult {
     const state = this.createScanState(target, options);
-    const runs: readonly DisplayRun[] = options?.shown
+    const runs: readonly StoryPart[] = options?.shown
       ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
       : (content ?? []);
-    const lines = splitRunLines(trimRuns(runs));
+    const lines = splitPartLines(trimParts(runs));
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimRuns(lines[l]!, { end: false });
+      const line = trimParts(lines[l]!, { end: false });
       resetLineTags(state);
       if (parentheticalText(line) !== undefined) {
         state.alignModifier = "center";
@@ -172,21 +172,21 @@ export class StoryLineParser {
     };
   }
 
-  createImageChunk(directive: CarriedDirective): Chunk {
+  createImageChunk(directive: CompiledDirective): Chunk {
     return this.createAssetChunk(directive, "image", "show", this._contextView.defaultLayer);
   }
 
-  createLayoutChunk(directive: CarriedDirective): Chunk {
+  createLayoutChunk(directive: CompiledDirective): Chunk {
     const layoutChunk = this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
     this.applyScreenWaitDuration(layoutChunk);
     return layoutChunk;
   }
 
-  createCutsceneChunk(directive: CarriedDirective): Chunk {
+  createCutsceneChunk(directive: CompiledDirective): Chunk {
     return this.createAssetChunk(directive, "cutscene", "play", "");
   }
 
-  createAudioChunk(directive: CarriedDirective): Chunk {
+  createAudioChunk(directive: CompiledDirective): Chunk {
     const audioChunk = this.createAssetChunk(
       directive,
       "audio",
@@ -201,7 +201,7 @@ export class StoryLineParser {
   }
 
   createAssetChunk(
-    directive: CarriedDirective,
+    directive: CompiledDirective,
     tag: string,
     defaultControl: string,
     defaultTarget: string | undefined,
@@ -289,7 +289,7 @@ export class StoryLineParser {
 
   protected appendLineBreak(
     state: LineScanState,
-    line: readonly DisplayRun[],
+    line: readonly StoryPart[],
     linePhrases: Phrase[],
   ): void {
     if (line.length > 0) {
@@ -308,7 +308,7 @@ export class StoryLineParser {
     }
   }
 
-  protected processLine(state: LineScanState, textLine: readonly DisplayRun[]): Phrase[] {
+  protected processLine(state: LineScanState, textLine: readonly StoryPart[]): Phrase[] {
     state.linePhrases = [];
     state.timing = this.resolveLineTiming(state.textTarget, state.options);
     startNewPhrase(state);
@@ -411,7 +411,7 @@ export class StoryLineParser {
       state.escaped = true;
       return startIndex;
     }
-    this.playDirective(state, carryDirective(readDirective(bracket, body.slice(0, close))));
+    this.playDirective(state, compileDirective(readDirective(bracket, body.slice(0, close))));
     let i = startIndex;
     for (let read = 0; read < close + 4; i += 1) {
       read += chars[i]!.length;
@@ -420,7 +420,7 @@ export class StoryLineParser {
     return i;
   }
 
-  protected playDirective(state: LineScanState, directive: CarriedDirective): void {
+  protected playDirective(state: LineScanState, directive: CompiledDirective): void {
     if (state.showing || state.options?.playsDirectives === false) {
       startNewPhrase(state);
       return;
@@ -432,7 +432,7 @@ export class StoryLineParser {
     startNewPhrase(state);
   }
 
-  protected directiveChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+  protected directiveChunk(state: LineScanState, directive: CompiledDirective): Chunk {
     switch (directive.kind) {
       case "load":
         return this.createAssetChunk(directive, "load", "load", "");
@@ -447,7 +447,7 @@ export class StoryLineParser {
     }
   }
 
-  protected buildCutsceneChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+  protected buildCutsceneChunk(state: LineScanState, directive: CompiledDirective): Chunk {
     const chunk = (this._hooks?.createCutsceneChunk ?? this.createCutsceneChunk.bind(this))(
       directive,
     );
@@ -455,7 +455,7 @@ export class StoryLineParser {
     return chunk;
   }
 
-  protected buildImageChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+  protected buildImageChunk(state: LineScanState, directive: CompiledDirective): Chunk {
     const chunk = (this._hooks?.createImageChunk ?? this.createImageChunk.bind(this))(directive);
     if (chunk.control !== "hide" && chunk.assets?.length) {
       state.noticedImages.push(...chunk.assets);
@@ -463,7 +463,7 @@ export class StoryLineParser {
     return chunk;
   }
 
-  protected buildAudioChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+  protected buildAudioChunk(state: LineScanState, directive: CompiledDirective): Chunk {
     const chunk = (this._hooks?.createAudioChunk ?? this.createAudioChunk.bind(this))(directive);
     if ((chunk.control === "play" || chunk.control === "queue") && chunk.assets?.length) {
       state.noticedAudio.push(...chunk.assets);

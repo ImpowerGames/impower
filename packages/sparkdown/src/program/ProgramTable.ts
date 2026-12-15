@@ -1,4 +1,4 @@
-import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
+import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 
 export interface ProgramTable {
   strings: string[];
@@ -11,7 +11,7 @@ export interface ProgramTable {
   symbolIds: Map<string, number>;
   tags: CompiledTag[];
   tagIds: Map<string, number>;
-  directives: CarriedDirective[];
+  directives: CompiledDirective[];
   directiveIds: Map<string, number>;
   countIds: number[];
   counted: number;

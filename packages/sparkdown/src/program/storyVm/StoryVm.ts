@@ -144,7 +144,7 @@ import {
   copyIn,
   copyOut,
   copyReturned,
-  copyRuns,
+  copyParts,
   isKeyedByReference,
   isStoryTable,
   keyText,
@@ -1611,7 +1611,7 @@ export class StoryVm implements Vm {
   protected beat(): Beat {
     const state = this._story.state;
     return {
-      runs: copyRuns(state.currentRuns),
+      parts: copyParts(state.currentParts),
       tags: [...state.currentTags],
       display: state.currentDisplayInstructions.map((table) => copyOut(table)),
     };
@@ -1619,14 +1619,14 @@ export class StoryVm implements Vm {
 
   protected shownBeat(): Beat | null {
     const beat = this.beat();
-    return beat.runs.length > 0 || beat.display.length > 0 || beat.tags.length > 0 ? beat : null;
+    return beat.parts.length > 0 || beat.display.length > 0 || beat.tags.length > 0 ? beat : null;
   }
 
   protected choices(): Choice[] {
     return this._story.currentChoices.map((choice, index) => ({
       index,
       address: Number(choice.sourcePath),
-      runs: copyRuns(choice.runs),
+      parts: copyParts(choice.parts),
       tags: [...(choice.tags ?? [])],
     }));
   }

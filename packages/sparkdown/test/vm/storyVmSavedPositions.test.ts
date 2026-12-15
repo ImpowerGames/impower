@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { programSession } from "../program/programHarness";
 import { testVm } from "../engineUnderTest";
 import { script } from "./storyVmHarness";
-import { plainText } from "../../src/display/displayRuns";
+import { plainText } from "../../src/display/storyParts";
 
 const STORY = script("scene start", "  First.", "  Second.", "end");
 
@@ -25,7 +25,7 @@ describe("the story VM's saved position operations over ProgramStory", () => {
     vm.start({ kind: "address", address: moved! });
     const resumed = vm.run().stop;
     expect(resumed.kind).toBe("beat");
-    expect(plainText(resumed.kind === "beat" ? resumed.beat.runs : [])).toContain("Second.");
+    expect(plainText(resumed.kind === "beat" ? resumed.beat.parts : [])).toContain("Second.");
 
     expect(vm.savedInstruction(1e9)).toBeNull();
     expect(vm.placeSavedInstruction("nonsense")).toBeNull();

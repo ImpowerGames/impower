@@ -1,4 +1,4 @@
-import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
+import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 import { byteStringText } from "./luauBytes";
 import type { PackedString } from "./packedProgram";
 import type { ProgramTableExtent, ProgramTableSnapshot } from "./ProgramTable";
@@ -8,7 +8,7 @@ export interface TableGrowth {
   readonly numbers: readonly number[];
   readonly symbols: readonly string[];
   readonly tags: readonly CompiledTag[];
-  readonly directives: readonly CarriedDirective[];
+  readonly directives: readonly CompiledDirective[];
   readonly countIds: readonly number[];
 }
 
@@ -124,7 +124,7 @@ export class LoadedTable implements ProgramTableSnapshot {
   readonly symbolIds: Map<string, number>;
   readonly tags: CompiledTag[];
   readonly tagIds: Map<string, number>;
-  readonly directives: CarriedDirective[];
+  readonly directives: CompiledDirective[];
   readonly directiveIds: Map<string, number>;
   readonly countIds: number[];
   readonly extent: ProgramTableExtent;

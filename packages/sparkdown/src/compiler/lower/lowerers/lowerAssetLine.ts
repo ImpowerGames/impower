@@ -5,8 +5,8 @@ import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotato
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { LowerContext } from "../context";
 import { buildDisplayCall } from "../utils/displayCall";
-import { directiveRun } from "../utils/displaySpans";
-import { RunObject } from "../utils/runObjects";
+import { directivePart } from "../utils/displaySpans";
+import { PartObject } from "../utils/partObjects";
 import { wrapInWeave } from "../utils/wrapInWeave";
 
 export function lowerImageLine(
@@ -34,8 +34,8 @@ function buildAssetContent(node: SyntaxNode, ctx: LowerContext): CompiledBlock {
   const content: ParsedObject[] = [];
   const commands = getDescendents(["ImageCommand", "AudioCommand"], node);
   for (const cmd of commands) {
-    const run = directiveRun(cmd, ctx);
-    if (run?.kind === "directive") content.push(new RunObject(run));
+    const run = directivePart(cmd, ctx);
+    if (run?.kind === "directive") content.push(new PartObject(run));
   }
   if (content.length === 0) {
     return wrapInWeave(content);

@@ -38,7 +38,7 @@
                       {
                         "key": "name",
                         "value": {
-                          "type": "RunsExpression",
+                          "type": "PartsExpression",
                           "content": [
                             "RAFFLES"
                           ]
@@ -50,7 +50,7 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       "Different rope!"
                     ]
@@ -92,7 +92,7 @@
                       {
                         "key": "name",
                         "value": {
-                          "type": "RunsExpression",
+                          "type": "PartsExpression",
                           "content": [
                             "RAFFLES"
                           ]
@@ -104,7 +104,7 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       "...I think."
                     ]

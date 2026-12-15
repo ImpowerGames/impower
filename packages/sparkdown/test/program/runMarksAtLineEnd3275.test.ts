@@ -24,9 +24,9 @@ const beats = (emit: (e: ProgramEmitter) => void) => {
     }),
   );
   story.Continue();
-  const first = [...story.currentRuns];
+  const first = [...story.currentParts];
   story.Continue();
-  return [first, [...story.currentRuns]];
+  return [first, [...story.currentParts]];
 };
 
 describe("run marks written after a glued line (I-3275)", () => {

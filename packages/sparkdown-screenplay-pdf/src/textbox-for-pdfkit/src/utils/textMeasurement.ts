@@ -2,7 +2,7 @@ import type PDFKit from "pdfkit";
 import { FormattedText } from "../types/FormattedText";
 import { MeasuredText } from "../types/MeasuredText";
 import { getEmojiProvider, measureEmojiWidth } from "../../../emoji/emojiText";
-import { faceRuns, fallbackRunWidth } from "../../../utils/fallbackFonts";
+import { faceSegments, fallbackTextWidth } from "../../../utils/fallbackFonts";
 
 export const measureTextWidth = (
   textChunk: FormattedText,
@@ -22,13 +22,13 @@ export const measureTextWidth = (
     doc.fontSize(textChunk.fontSize);
   }
   let width = 0;
-  const runs = faceRuns(doc, textChunk.text, textChunk.font);
+  const runs = faceSegments(doc, textChunk.text, textChunk.font);
   for (const run of runs) {
     if (run.font != null) {
       doc.font(run.font);
     }
     width += run.fallback
-      ? fallbackRunWidth(doc, run.text)
+      ? fallbackTextWidth(doc, run.text)
       : doc.widthOfString(run.text, {
           link: textChunk.link,
           align: "left",

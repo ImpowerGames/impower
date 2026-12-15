@@ -1,4 +1,4 @@
-import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
+import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 
 export interface ProgramEmitter {
   emit(op: number, arg?: number, aux?: number, flags?: number): void;
@@ -22,7 +22,7 @@ export interface ProgramEmitter {
   tableKey(key: number): void;
   number(value: number): number;
   tag(tag: CompiledTag): number;
-  directive(directive: CarriedDirective): number;
+  directive(directive: CompiledDirective): number;
   variable(name: string): number;
   recordRead(value: string): void;
   recordResolution(value: string): void;

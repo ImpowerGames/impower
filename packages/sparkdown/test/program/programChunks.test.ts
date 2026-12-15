@@ -126,7 +126,7 @@ describe("the writer", () => {
   });
 });
 
-const textRuns = (text: string) => [{ kind: "text", text }];
+const textParts = (text: string) => [{ kind: "text", text }];
 
 type Shown = string | { text: string; tags?: string[]; tables?: [string, unknown][][] };
 
@@ -137,12 +137,12 @@ const SHOWS: Record<string, [string, Shown[], string[]?]> = {
   "action and dialogue": [
     inStart("Hello there.\nBOB: Hi.\nThe end.\n"),
     [
-      { text: "Hello there.", tables: [[["target", "action"], ["text", textRuns("Hello there.")]]] },
+      { text: "Hello there.", tables: [[["target", "action"], ["text", textParts("Hello there.")]]] },
       {
         text: "Hi.",
-        tables: [[["target", "dialogue"], ["cue", [["name", textRuns("BOB")]]], ["text", textRuns("Hi.")]]],
+        tables: [[["target", "dialogue"], ["cue", [["name", textParts("BOB")]]], ["text", textParts("Hi.")]]],
       },
-      { text: "The end.", tables: [[["target", "action"], ["text", textRuns("The end.")]]] },
+      { text: "The end.", tables: [[["target", "action"], ["text", textParts("The end.")]]] },
     ],
   ],
   "a trailing-glue chain": [inStart("Some ..\n.. content ..\n.. with glue.\ndone\n"), ["Some content with glue."]],

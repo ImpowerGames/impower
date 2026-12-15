@@ -6,7 +6,7 @@ import {
   Value,
   VariablePointerValue,
 } from "../runtime/Value";
-import { RunMark, RunsValue } from "../runtime/RunsValue";
+import { PartMark, PartsValue } from "../runtime/PartsValue";
 import type {
   DeclaredGlobals,
   SnapshotBarrier,
@@ -876,7 +876,7 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
   }
   p.threads.forEach(thread);
   for (const choice of p.choices) {
-    out.add(JSON.stringify(choice.runs));
+    out.add(JSON.stringify(choice.parts));
     out.add(`${choice.tags?.length ?? -1}`);
     for (const tag of choice.tags ?? []) out.add(tag);
     out.add(`${choice.sourcePath}`);
@@ -1013,9 +1013,9 @@ class ValueHasher {
       return `M${parts.length}(${parts.map((h) => `${h.length}:${h}`).join("")})`;
     }
     const text =
-      obj instanceof RunsValue
-        ? JSON.stringify(obj.runs)
-        : obj instanceof RunMark
+      obj instanceof PartsValue
+        ? JSON.stringify(obj.parts)
+        : obj instanceof PartMark
           ? JSON.stringify(obj.mark)
           : obj instanceof Value && Object.is(obj.value, -0)
             ? "-0"

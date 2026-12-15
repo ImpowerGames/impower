@@ -79,7 +79,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
       stop: {
         kind: "beat",
         beat: {
-          runs: [{ kind: "value", text: "b\t2\tnil" }, { kind: "text", text: "\n" }],
+          parts: [{ kind: "value", text: "b\t2\tnil" }, { kind: "text", text: "\n" }],
           display: [{ text: [{ kind: "value", text: "b\t2\tnil" }] }],
         },
       },
@@ -98,7 +98,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     expect(verdict).toMatchObject({ kind: "differs", luau: { lines: ["a\nb\t1"] }, vm: { lines: ["a\nb 1"] } });
     if (verdict.kind !== "differs") return;
     expect(verdict.expected[2]).toMatchObject({
-      stop: { kind: "beat", beat: { runs: [{ kind: "value", text: "a\nb\t1" }, { kind: "text", text: "\n" }] } },
+      stop: { kind: "beat", beat: { parts: [{ kind: "value", text: "a\nb\t1" }, { kind: "text", text: "\n" }] } },
     });
   });
 
@@ -131,7 +131,7 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     if (merged.op !== "run" || merged.stop.kind !== "beat") throw new Error("expected a beat");
     const beat = {
       ...merged.stop.beat,
-      runs: [{ kind: "value", text: "a\nb" }, { kind: "text", text: "\n" }],
+      parts: [{ kind: "value", text: "a\nb" }, { kind: "text", text: "\n" }],
       display: [{ text: [{ kind: "value", text: "a\nb" }] }],
     };
     const expected = [...recorded.expected];
@@ -211,7 +211,7 @@ describe("recording a plain-Luau case", () => {
       `The TypeScript VM differs from Luau: at step ${exemption?.step}, field stop.beat.display[0].text[0].text, Luau gives "x\\t1" and the TypeScript VM gives "x 1".`,
     );
     const written = readCase(corpusRoot, { area, name: differing });
-    expect(JSON.stringify(written.expected)).toContain('"runs":[{"kind":"value","text":"x\\t1"},{"kind":"text","text":"\\n"}]');
+    expect(JSON.stringify(written.expected)).toContain('"parts":[{"kind":"value","text":"x\\t1"},{"kind":"text","text":"\\n"}]');
     replayExemptedCase(written, exemption!);
     replayCase(readCase(corpusRoot, { area, name: "a-plain-luau-test-that-agrees-with-luau" }));
   });

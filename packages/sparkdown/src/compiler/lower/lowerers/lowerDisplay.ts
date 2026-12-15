@@ -10,7 +10,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { RunObject } from "../utils/runObjects";
+import { PartObject } from "../utils/partObjects";
 import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
@@ -39,13 +39,13 @@ import {
 } from "../utils/displayCall";
 import {
   appendPiece,
-  collectDisplayRuns,
-  type RunPiece,
+  collectStoryParts,
+  type PartPiece,
 } from "../utils/displaySpans";
 import { readCueNode } from "../utils/cueSource";
 import { lowerTagContent } from "../utils/lowerTagContent";
-import { pieceObjects } from "../utils/runObjects";
-import type { DisplayCue } from "../../../display/displayRuns";
+import { pieceObjects } from "../utils/partObjects";
+import type { StoryCue } from "../../../display/storyParts";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
@@ -60,12 +60,12 @@ function buildDisplayCalls(
   mode: "inline" | "block",
   lineType: string,
   identifier: string | null,
-  cueOfLine: DisplayCue | null = null,
+  cueOfLine: StoryCue | null = null,
 ): ParsedObject[] {
   const leads = statementLeads(parent, ctx);
   const isContinuation = leads && lineType === "action";
   let target: string | undefined;
-  let cue: DisplayCue | undefined;
+  let cue: StoryCue | undefined;
   if (isContinuation) {
     target = undefined;
     cue = undefined;
@@ -152,7 +152,7 @@ function buildDisplayCalls(
       (part) => !(part instanceof Text) || part.text.trim().length > 0,
     );
     const loadArgs = lineType === "action" && body[firstContent] instanceof LoadMark
-      ? body.slice(firstContent + 1).filter((obj) => !(obj instanceof RunObject))
+      ? body.slice(firstContent + 1).filter((obj) => !(obj instanceof PartObject))
       : null;
     if (loadArgs) {
       if (trailingGlue) {
@@ -375,7 +375,7 @@ function collectBreaksInRange(
 }
 
 type BodySegment =
-  | { kind: "text"; pieces: RunPiece[]; start: number }
+  | { kind: "text"; pieces: PartPiece[]; start: number }
   | { kind: "load"; node: SyntaxNode }
   | { kind: "expr"; node: SyntaxNode }
   | { kind: "divert"; node: SyntaxNode }
@@ -503,7 +503,7 @@ function collectBodySegments(
   ctx: LowerContext,
 ): BodySegment[] {
   const injections = collectTopLevelInjections(parent, bodyStart, bodyEnd);
-  const spans = collectDisplayRuns(
+  const spans = collectStoryParts(
     parent,
     bodyStart,
     bodyEnd,
@@ -520,11 +520,11 @@ function collectBodySegments(
         )
       : undefined;
     return chain
-      ? { at: chain.from, run: code.run, beforeSpace: true }
-      : { at: code.at, run: code.run, beforeSpace: false };
+      ? { at: chain.from, run: code.part, beforeSpace: true }
+      : { at: code.at, run: code.part, beforeSpace: false };
   });
   const out: BodySegment[] = [];
-  let textBuf: RunPiece[] = [];
+  let textBuf: PartPiece[] = [];
   let textStart = bodyStart;
   let i = bodyStart;
   let idx = 0;
@@ -723,17 +723,17 @@ function collectTopLevelInjections(
   return out;
 }
 
-function isBlankPieces(pieces: readonly RunPiece[]): boolean {
+function isBlankPieces(pieces: readonly PartPiece[]): boolean {
   return pieces.every((piece) => typeof piece === "string" && piece.trim().length === 0);
 }
 
-function editLastText(pieces: RunPiece[], edit: (text: string) => string): void {
+function editLastText(pieces: PartPiece[], edit: (text: string) => string): void {
   const last = pieces.length - 1;
   if (typeof pieces[last] === "string") pieces[last] = edit(pieces[last]);
 }
 
-function withoutLineIndents(pieces: readonly RunPiece[], startsSourceLine: boolean): RunPiece[] {
-  const out: RunPiece[] = [];
+function withoutLineIndents(pieces: readonly PartPiece[], startsSourceLine: boolean): PartPiece[] {
+  const out: PartPiece[] = [];
   let lineStart = startsSourceLine;
   for (const piece of pieces) {
     if (typeof piece !== "string") {
@@ -926,7 +926,7 @@ export function continuationRoutingRead(
 function lexicalRouting(
   node: SyntaxNode,
   ctx: LowerContext,
-): { target?: string; cue?: DisplayCue } | null {
+): { target?: string; cue?: StoryCue } | null {
   let sib = precedingConstruct(node);
   while (sib) {
     const lineType = DISPLAY_LINE_TYPES[sib.name];

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
 import { characterNames, cueCharacter } from "../../src/compiler/utils/cueCharacter";
 import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
-import type { DisplayCue } from "../../src/display/displayRuns";
+import type { StoryCue } from "../../src/display/storyParts";
 import { compileScript, MAIN_URI } from "../program/programHarness";
 
 const DEFS = `define ada as character with
@@ -35,7 +35,7 @@ end
   const lineFrom = source.split("\n").slice(0, lineIndex).join("\n").length + 1;
   const lineTo = lineFrom + line.length + 2;
   const cue: Record<string, string> = {};
-  let read: DisplayCue | null = null;
+  let read: StoryCue | null = null;
   createSparkdownParser()
     .parse(source)
     .iterate({
@@ -51,7 +51,7 @@ end
         return undefined;
       },
     });
-  return { program, messages, cue, read: read as DisplayCue | null };
+  return { program, messages, cue, read: read as StoryCue | null };
 }
 
 const warnings = (messages: { message: string }[]) =>

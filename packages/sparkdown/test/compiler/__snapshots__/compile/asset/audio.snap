@@ -24,10 +24,10 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       {
-                        "run": {
+                        "part": {
                           "kind": "directive",
                           "directive": {
                             "kind": "audio",
