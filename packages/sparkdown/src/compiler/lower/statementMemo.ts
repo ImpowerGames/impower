@@ -76,6 +76,7 @@ export class StatementMemoEntry {
   chunk?: ProgramChunk;
   generation = -1;
   stale = false;
+  bounds?: { readonly length: number; readonly at: MemoPosition };
 
   constructor(
     readonly syntax: string,
@@ -162,6 +163,39 @@ const placedAt = (first: DebugMetadata, at: MemoPosition): DebugMetadata => {
   position.startCharacterNumber = at.start;
   position.endCharacterNumber = at.end;
   return position;
+};
+
+const boundsOf = (
+  entry: StatementMemoEntry,
+  from: number,
+  to: number,
+  ctx: LowerContext,
+): DebugMetadata => {
+  const line = ctx.lineNumber(from) + 1;
+  if (entry.bounds?.length !== to - from) {
+    const range = statementBounds(from, to, ctx);
+    const own = buildDebugMetadata(range.from, range.to, ctx);
+    entry.bounds = {
+      length: to - from,
+      at: {
+        line: own.startLineNumber - line,
+        endLine: own.endLineNumber - line,
+        start: own.startCharacterNumber,
+        end: own.endCharacterNumber,
+      },
+    };
+    return own;
+  }
+  const { at } = entry.bounds;
+  const own = new DebugMetadata();
+  own.startLineNumber = line + at.line;
+  own.endLineNumber = line + at.endLine;
+  own.startCharacterNumber = at.start;
+  own.endCharacterNumber = at.end;
+  if (ctx.filePath) {
+    own.filePath = ctx.filePath;
+  }
+  return own;
 };
 
 export interface MemoAssignmentGroup {
@@ -606,7 +640,14 @@ export class StatementMemoSession {
     ) {
       return undefined;
     }
-    return this.holds(entry, node, ctx, shape) ? entry : undefined;
+    const callable = new Map(shape.reads.callable);
+    const defineType = new Map(shape.reads.defineType);
+    if (!this.holds(entry, node, ctx, shape)) {
+      shape.reads.callable = callable;
+      shape.reads.defineType = defineType;
+      return undefined;
+    }
+    return entry;
   }
 
   protected holds(
@@ -615,16 +656,12 @@ export class StatementMemoSession {
     ctx: LowerContext,
     shape: StatementShape,
   ): boolean {
-    const callable = new Map(shape.reads.callable);
-    const defineType = new Map(shape.reads.defineType);
     const holds =
       readsHold(ctx, node.from, entry.reads) &&
       entry.loweringReads.every(
         (read) => this.askAgain(read.kind, read.node, node.from + read.at) === read.value,
       );
     if (!holds || (entry.owner && !this.insideHolds(entry.owner, node, ctx, shape))) {
-      shape.reads.callable = callable;
-      shape.reads.defineType = defineType;
       return false;
     }
     for (const read of entry.loweringReads) {
@@ -666,8 +703,7 @@ export class StatementMemoSession {
           : entry.stand?.kind === "gather"
             ? new MemoizedGather(entry, entry.stand)
             : new MemoizedStatement(entry);
-    const range = statementBounds(from, to, ctx);
-    statement.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
+    statement.debugMetadata = boundsOf(entry, from, to, ctx);
     if (statement instanceof MultiVariableAssignment && entry.stand?.kind === "multi") {
       placeTargets(statement, entry.stand);
     } else if (entry.stand?.kind === "group") {
