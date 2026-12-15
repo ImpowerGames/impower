@@ -705,7 +705,7 @@ async function measureRun(options, deps) {
           }
           if (options.screenshots) {
             try {
-              await select(caret, caret);
+              await select(caret, caret, { userEvent: true });
               await page.waitForTimeout(options.settle);
               await shoot("restored");
             } catch (error) {
@@ -722,6 +722,7 @@ async function measureRun(options, deps) {
           report[accepting ? "opening" : "words"] = accepting ? options.accept : words;
           const caret = spot.start + spot.word.length;
           let standing = spot.word;
+          let edited = false;
           const listed = async () => {
             const popup = await deps.readLanguageSurface(page, "completion");
             return { options: popup.popupPresent ? (popup.options?.length ?? 0) : 0, selected: popup.popupPresent ? (popup.selected ?? null) : null };
@@ -760,7 +761,6 @@ async function measureRun(options, deps) {
               }
               await page.waitForTimeout(options.settle);
               const events = await takeLog(page);
-              if (i === 0) await shoot("edited");
               const after = await readText();
               const line = after.split("\n")[options.line - 1] ?? "";
               const typed = accepting ? replacedSpan(`${lineText.slice(0, spot.start)}\n${lineText.slice(caret)}`, "\n", line)?.text : words[i % words.length];
@@ -774,6 +774,10 @@ async function measureRun(options, deps) {
               }
               const problem = typed == null ? `line ${options.line} lost the text around the word: ${JSON.stringify(line)}` : dialogueEditProblem(text, after, spot, typed);
               if (problem) sample.failure = problem;
+              if (!sample.failure && !edited) {
+                edited = true;
+                await shoot("edited");
+              }
               report.samples.push({ index: i + 1, warmup: i < options.warmup, line, offered, ...sample, events });
               if (problem) break;
               standing = typed;

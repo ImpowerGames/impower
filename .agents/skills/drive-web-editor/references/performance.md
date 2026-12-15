@@ -90,11 +90,11 @@ Earlier keys start compiles of their own, and a paint of one of their programs a
 
 Every sample compares the whole document with the one the run found: an edit that adds or removes a line, changes another line or changes anything on the measured line but the word fails the sample and stops the run. Whatever stopped it, the run puts the document back as `--structural` does and compares it byte for byte (`restoredMatches`). `--screenshots <dir>` writes `before.png`, `edited.png` and `restored.png`.
 
-`--beside <line>:<word>` runs the typed form, the accepted form when `--accept` is given, and then the portrait swap at that line and word, accepted (`--edit`) and highlighted, each in a browser and profile of its own. `summary` holds one entry per run with `ms`, `msFromKey`, `debounce` and `paths`, and `runs` holds the full reports. A highlighted suggestion's `ms` starts at its key, so it belongs beside the others' `msFromKey`. With `--fixture`, `--beside portrait` names the fixture's portrait line.
+`--beside <line>:<word>` runs the typed form, the accepted form when `--accept` is given, and then the portrait swap at that line and word, accepted (`--edit`) and highlighted, each in a browser and profile of its own. `summary` holds one entry per run with `ms`, `msFromKey`, `debounce` and `paths`, and `runs` holds the full reports. A highlighted suggestion's `ms` starts at its key, so it belongs beside the others' `msFromKey`. With `--fixture`, `--beside portrait` names the fixture's portrait line. Name a portrait line in the same beat as `--line`: the display path (`beat` or `full`) depends on the beat as well as on the edit, so figures from two beats do not compare. A beat that follows a `>` pause displays in full whichever edit is made there. `paths` shows which path each run took.
 
 ```bash
 node .agents/skills/drive-web-editor/driver.mjs measure --fixture --dialogue --accept "{tr" --beside portrait
-node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --line 3519 --word looking --dialogue --beside 3516:frustrated
+node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --line 3517 --word home --dialogue --beside 3516:frustrated
 ```
 
 ### In the browser: a click on a line
@@ -131,7 +131,7 @@ It needs the workspace install; `test/scripts/bench/preview-fixture.test.mjs` ru
 
 ```bash
 node scripts/bench/preview-bench.mjs --fixture --dialogue --accept "{tr}" --options "{trust}" --beside portrait
-node scripts/bench/preview-bench.mjs --project <dir> --line 3519 --word looking --dialogue --beside 3516:frustrated
+node scripts/bench/preview-bench.mjs --project <dir> --line 3517 --word home --dialogue --beside 3516:frustrated
 ```
 
 ```bash
