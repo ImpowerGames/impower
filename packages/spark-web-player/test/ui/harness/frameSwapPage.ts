@@ -8,6 +8,7 @@ interface Layout {
   height: number;
   letters: number;
   typed: number;
+  text: string;
 }
 
 interface Sample {
@@ -88,6 +89,10 @@ function sample(): Sample {
           }
           return true;
         }).length,
+        text: Array.from(el.querySelectorAll<HTMLElement>("*"))
+          .filter((node) => node.children.length === 0 && node.textContent)
+          .map((node) => node.textContent)
+          .join(""),
       };
     }),
   };

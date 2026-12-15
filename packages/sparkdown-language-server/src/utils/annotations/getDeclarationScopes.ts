@@ -1,7 +1,7 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/classes/annotators/DeclarationAnnotator";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { getLocalScope, getParameterScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
+import { getLocalScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/utils/localScopes";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
@@ -46,7 +46,9 @@ export const getDeclarationScopes = (
         const text = read(cur.from, cur.to);
         const type = cur.value.type;
         const localScope =
-          tree && (type === "var" || type === "function")
+          tree && (type === "var" || type === "const")
+            ? getLocalScope(tree, cur.from, read, inCursorScript, "var", localModifiers(tree.resolveInner(cur.from, 1)))
+            : tree && type === "function"
             ? getLocalScope(tree, cur.from, read, inCursorScript, type)
             : tree && type === "param"
               ? getParameterScope(tree, cur.from, read, inCursorScript)
