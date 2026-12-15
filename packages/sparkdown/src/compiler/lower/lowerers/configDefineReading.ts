@@ -1,3 +1,4 @@
+import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
@@ -13,18 +14,13 @@ export interface ConfigDefineReading extends ConfigDefineBody {
 
 type Read = (from: number, to: number) => string;
 
-const documentContext = (define: SyntaxNodeLike, read: Read): LowerContext => {
-  let top = define;
-  while (top.parent) top = top.parent;
-  let text: string | undefined;
+const documentContext = (text: string): LowerContext => {
   let starts: number[] | undefined;
-  const documentText = () => (text ??= read(0, top.to));
   const lineStarts = () => {
     if (!starts) {
-      const all = documentText();
       starts = [0];
       // value-level: document text, mapping AST line positions to offsets
-      for (let i = all.indexOf("\n"); i >= 0; i = all.indexOf("\n", i + 1)) starts.push(i + 1);
+      for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
     }
     return starts;
   };
@@ -40,19 +36,42 @@ const documentContext = (define: SyntaxNodeLike, read: Read): LowerContext => {
     return low;
   };
   return {
-    read,
-    documentText,
+    read: (from, to) => text.slice(from, to),
+    documentText: () => text,
     lineNumber,
     characterNumber: (pos) => pos - lineStarts()[lineNumber(pos)]!,
   };
 };
 
+interface TreeReadings {
+  context: LowerContext;
+  readings: Map<number, ConfigDefineReading>;
+}
+
+const treeReadings = new WeakMap<Tree, TreeReadings>();
+
+function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
+  let top = define;
+  while (top.parent) top = top.parent;
+  const { tree } = top as Partial<SyntaxNode>;
+  const known = tree ? treeReadings.get(tree) : undefined;
+  if (known) return known;
+  const created = { context: documentContext(read(0, top.to)), readings: new Map<number, ConfigDefineReading>() };
+  if (tree) treeReadings.set(tree, created);
+  return created;
+}
+
 export function readConfigDefine(define: SyntaxNodeLike, read: Read): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
   const kind = configDefineKind(define, read);
   if (!kind) return null;
-  const reading = readConfigDefineBody(define, kind, documentContext(define, read), null);
-  return { ...reading, content: defineBody(define) ? reading.content : null, kind };
+  const { context, readings } = readingsOf(define, read);
+  const known = readings.get(define.from);
+  if (known) return known;
+  const body = readConfigDefineBody(define, kind, context, null);
+  const reading = { ...body, content: defineBody(define) ? body.content : null, kind };
+  readings.set(define.from, reading);
+  return reading;
 }
 
 export interface ConfigDefineContainer {

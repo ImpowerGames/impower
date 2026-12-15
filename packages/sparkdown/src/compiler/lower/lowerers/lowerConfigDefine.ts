@@ -45,6 +45,7 @@ import {
   constantBracketKey,
   modifiersOf,
   propertyValueNodes,
+  propertyValuesOf,
   readPropertyDefinition,
   reportDefineProperty,
   reportDefineStatement,
@@ -78,6 +79,7 @@ export interface ConfigDefineBody {
   sources: WeakMap<object, StructSource>;
   issues: MorphIssue[];
   fields: ConfigField[];
+  variables: string[];
   content: SourceSpan | null;
 }
 
@@ -143,8 +145,9 @@ const bodyReports = (ctx: LowerContext, structureErrors: InkDiagnostic[]): Confi
   reading: (errors, node) => reportReadingErrors(errors, node, ctx, "expression"),
   statement: (node) => reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
   property: (node) => {
-    const readEnd = reportDefineProperty(node, ctx, structureErrors);
-    return { readEnd, prop: readPropertyDefinition(node, ctx, readEnd !== null) };
+    const valuesOf = propertyValuesOf(node, ctx);
+    const readEnd = reportDefineProperty(node, ctx, structureErrors, valuesOf);
+    return { readEnd, prop: readPropertyDefinition(node, ctx, readEnd !== null, valuesOf) };
   },
 });
 
@@ -167,12 +170,13 @@ export function readConfigDefineBody<N extends SyntaxNodeLike>(
   const contentNode = defineMemberContent(define);
   const fields = reader.members(contentNode, true);
   const sources = new WeakMap<object, StructSource>();
-  const options = { ...reader.scalarOptions(), variables: reporting !== null, lookup };
+  const named: string[] = [];
+  const options = { ...reader.scalarOptions(), variables: reporting !== null, lookup, named };
   const evaluated = evaluate(fields, options, ctx, reporting?.diagnostics, sources, "");
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues, fields, content: contentNode ? { from: contentNode.from, to: contentNode.to } : emptyBodySpan(define) };
+  return { body, sources, issues, fields, variables: named, content: contentNode ? { from: contentNode.from, to: contentNode.to } : emptyBodySpan(define) };
 }
 
 interface ScalarOptions {
@@ -181,6 +185,7 @@ interface ScalarOptions {
   literalListKeys?: ReadonlySet<string>;
   variables?: boolean;
   lookup?: VariableLookup;
+  named?: string[];
 }
 
 class ConfigBodyReader<N extends SyntaxNodeLike> {
@@ -327,8 +332,8 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
       expr = prop.value?.expr ?? null;
       reported = readEnd !== null || (prop.value?.source.errors.length ?? 0) > 0;
     } else {
-      const { consumed } = propertyValueNodes(propNode, ctx);
-      const reading = consumed.length > 0 ? readExpressionAst(consumed, ctx) : null;
+      const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
+      const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
       end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
       key = keyNode === propNode ? null : this.keyText(keyNode);
       expr = reading?.expr ?? null;
@@ -522,6 +527,7 @@ function evaluate(
         const reading = literalItems ? "literal" : options.reading;
         const name = variableName(field.value.expr, reading);
         if (name) {
+          options.named?.push(name[0]!.name);
           const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options);
           if (known !== undefined) {
             arr.push(known);
@@ -557,6 +563,7 @@ function evaluate(
     const reading = options.literalKeys?.has(key) ? "literal" : options.reading;
     const name = variableName(field.value.expr, reading);
     if (name) {
+      options.named?.push(name[0]!.name);
       const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options);
       if (known !== undefined) setStructField(obj, key, known);
       source.keys.set(key, keySpan);

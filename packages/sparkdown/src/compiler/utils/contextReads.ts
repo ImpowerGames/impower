@@ -125,21 +125,52 @@ export const holdContextReads = (context: Context, reads: ContextReads): ((other
 const entryHashes = new WeakMap<object, string>();
 let unhashable = 0;
 
+const TAG_KEY = /^\$+(?:undefined|number|bigint|map|set)$/;
+
+const escapeTagKeys = (value: object): object =>
+  Object.fromEntries(Object.entries(value).map(([key, inner]) => [TAG_KEY.test(key) ? `$${key}` : key, inner]));
+
+function tagged(this: unknown, key: string, value: unknown): unknown {
+  const original = (this as Record<string, unknown>)[key];
+  if (original === undefined) return { $undefined: true };
+  if (typeof original === "number" && !Number.isFinite(original)) return { $number: String(original) };
+  if (typeof original === "bigint") return { $bigint: String(original) };
+  if (original instanceof Map) return { $map: [...original] };
+  if (original instanceof Set) return { $set: [...original] };
+  if (typeof original === "function") throw new Error("A function holds no value to compare");
+  if (typeof original === "symbol") throw new Error("A symbol holds no value to compare");
+  if (value !== original) throw new Error("A value with its own JSON form holds no value to compare");
+  if (original !== null && typeof original === "object" && !Array.isArray(original)) {
+    const prototype = Object.getPrototypeOf(original);
+    if (prototype !== Object.prototype && prototype !== null) throw new Error("An instance holds no value to compare");
+    if (Object.keys(original).some((name) => TAG_KEY.test(name))) return escapeTagKeys(original);
+  }
+  return value;
+}
+
 const valueHash = (value: unknown): string => {
   if (value === null || typeof value !== "object") {
-    return typeof value === "function" ? "f" : `v${JSON.stringify(value) ?? "u"}`;
+    if (typeof value === "function") return "f";
+    try {
+      return `v${JSON.stringify(value, tagged)}`;
+    } catch {
+      return `x${(unhashable += 1)}`;
+    }
   }
   const known = entryHashes.get(value);
   if (known !== undefined) return known;
   let hash: string;
   try {
-    hash = `h${hashText(JSON.stringify(value) ?? "u")}`;
+    hash = `h${hashText(JSON.stringify(value, tagged))}`;
   } catch {
     hash = `x${(unhashable += 1)}`;
   }
   entryHashes.set(value, hash);
   return hash;
 };
+
+export const sameContextEntry = (a: unknown, b: unknown): boolean =>
+  a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object" && valueHash(a) === valueHash(b));
 
 const ownValueHash = (table: unknown, name: string): string =>
   table && typeof table === "object" && Object.hasOwn(table, name)
