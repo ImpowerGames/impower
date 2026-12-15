@@ -15,6 +15,7 @@ import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-p
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
 import { MAIN_URI, benchSystem, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 import { totalLength, uncovered } from "./phaseGaps.mjs";
+import { dialogueEditProblem, dialoguePaintProblem, dialogueShown } from "./dialogue-edit.mjs";
 
 interface BenchConfig {
   project: string;
@@ -22,6 +23,7 @@ interface BenchConfig {
   word: string;
   options: string[];
   structural?: { lineText: string; inserted: string; insert: ContentChange; remove: ContentChange };
+  dialogue?: { spot: { line: number; start: number; word: string; lineText: string }; words: string[]; opening?: string };
   mode: "preview" | "edit" | "cold" | "select";
   from?: number;
   samples: number;
@@ -353,12 +355,18 @@ async function main() {
   const line0 = config.line - 1;
   const lineText: string = mainFile.text.split(/\r?\n/)[line0] ?? "";
   const structural = config.structural;
+  const dialogue = config.dialogue;
   let start = 0;
   let token = "";
   let options: string[] = [];
   const selecting = config.mode === "select";
   if (selecting) {
     options = [lineText];
+  } else if (dialogue) {
+    if (dialogue.spot.lineText !== lineText) throw new Error(`line ${config.line} changed since the dialogue edit was made for it: ${JSON.stringify(lineText)}`);
+    start = dialogue.spot.start;
+    token = dialogue.spot.word;
+    options = dialogue.words;
   } else if (!structural) {
     ({ start, token, options } = tokenReplacements(lineText, config.line, config.word, config.options));
     if (config.mode !== "preview") options = committedReplacements(token, options);
@@ -480,7 +488,7 @@ async function main() {
     standing = { game };
     takeMeasures();
   };
-  const acceptsPreview = config.mode === "edit" && !structural;
+  const acceptsPreview = config.mode === "edit" && !structural && (!dialogue || dialogue.opening != null);
   const residueOf = (game: any) => ({
     state: game.state,
     simulation: game._simulation,
@@ -492,6 +500,7 @@ async function main() {
   takeMeasures();
 
   const samples: any[] = [];
+  const strayed: string[] = [];
   const heapNow = () => {
     const gc = (globalThis as { gc?: () => void }).gc;
     gc?.();
@@ -508,11 +517,28 @@ async function main() {
   let residue: any;
   let lastStream: string[] = [];
   let restoredMatches: boolean | undefined;
+  const replaceWord = (from: number, text: string): ContentChange => ({
+    range: { start: { line: line0, character: start + from }, end: { line: line0, character: start + current.length } },
+    text,
+  });
+  const keystrokes = dialogue && !dialogue.opening ? dialogue.words.flatMap((word) => [...word].map((key, at) => ({ key, word, typed: word.slice(0, at + 1) }))) : undefined;
   for (let i = 0; i < config.warmup + config.samples; i++) {
+    const untimedShown: { opening?: string; suggestion?: string } = {};
     const direction = structural ? (i % 2 === 0 ? "insert" : "remove") : undefined;
-    const option = direction ?? options[i % options.length]!;
+    const keystroke = keystrokes?.[i % keystrokes.length];
+    const option = direction ?? keystroke?.typed ?? options[i % options.length]!;
+    if (dialogue?.opening) {
+      version += 1;
+      compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges: [replaceWord(0, dialogue.opening)] } as any);
+      current = dialogue.opening;
+      compiler.compile({ textDocument: { uri: mainUri }, startFrom: { file: mainUri, line: line0 } } as any);
+      await showUntimed(workerGame!, false, line0);
+      untimedShown.opening = dialogueShown(sink.stream);
+    }
     const contentChanges = direction
       ? [structural![direction]]
+      : keystroke
+        ? [keystroke.typed.length === 1 ? replaceWord(0, keystroke.key) : replaceWord(current.length, keystroke.key)]
       : [{ range: { start: { line: line0, character: start }, end: { line: line0, character: start + current.length } }, text: option }];
     const previewLine = direction === "insert" ? line0 + 1 : line0;
     const startFrom = { file: mainUri, line: previewLine };
@@ -525,6 +551,7 @@ async function main() {
     if (acceptsPreview) {
       compiler.previewCompile({ textDocument: { uri: mainUri, version }, contentChanges, root: { uri: mainUri }, startFrom } as any);
       await showUntimed(workerGame!, true, previewLine);
+      if (dialogue) untimedShown.suggestion = dialogueShown(sink.stream);
     }
     gameClock.reset();
     routeClock.reset();
@@ -553,6 +580,7 @@ async function main() {
       edited = { lines: text.split(/\r?\n/).length };
       if (direction === "remove") restoredMatches = edited.restored = text === originalText;
     }
+    const editProblem = dialogue ? dialogueEditProblem(originalText ?? "", documentText() ?? "", dialogue.spot, option) : null;
     const store = compiler.chunkStore;
     const passes = { ...store?.passesLastBuild, initializerRuns: (store?.initializerRuns ?? 0) - runsBefore, fallback: compiler.lastProgramBuild?.unsupported?.construct ?? null };
     const resolver = compiler.programResolver?.passesLastResolve;
@@ -569,6 +597,8 @@ async function main() {
     const shown = await display(game, refused === null, previewLine);
     standing = { game };
     const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
+    const problem = dialogue ? (editProblem ?? dialoguePaintProblem(sink.stream, mainUri, dialogue.spot, keystroke ? { typed: keystroke.typed } : untimedShown)) : null;
+    if (problem) strayed.push(problem);
     if (i < config.warmup) continue;
     const gaps = uncovered([t0, t1], [...intervals, ...gameClock.intervals]);
     const route = selecting ? { wall: t1 - t0, cpu: c1 - c0 } : { wall: routeClock.wall, cpu: routeClock.cpu };
@@ -579,6 +609,8 @@ async function main() {
     samples.push({
       option,
       ...(direction ? { direction, previewLine: previewLine + 1, ...edited } : {}),
+      ...(keystroke ? { key: keystroke.key, word: keystroke.word } : {}),
+      ...(dialogue ? { lineText: documentText()?.split("\n")[line0], ...(problem ? { problem } : {}) } : {}),
       ...(selected ? { selected } : {}),
       path: refused === null ? "beat" : `full: ${refused}`,
       wall: {
@@ -621,6 +653,11 @@ async function main() {
     }
     restoredMatches = documentText() === originalText;
   }
+  if (dialogue) {
+    version += 1;
+    compiler.updateDocument({ textDocument: { uri: mainUri, version }, contentChanges: [replaceWord(0, token)] } as any);
+    restoredMatches = documentText() === originalText;
+  }
   const heapAtEnd = heapNow();
   const parsedProbe = config.heapProbe ? probeParsedObjects() : undefined;
 
@@ -636,6 +673,7 @@ async function main() {
     options,
     ...(acceptsPreview ? { acceptsPreview } : {}),
     ...(structural ? { structural: { inserted: structural.inserted, linesBefore: (originalText ?? "").split("\n").length }, restoredMatches } : {}),
+    ...(dialogue ? { dialogue: { form: dialogue.opening ? "accepted" : "typed", ...(dialogue.opening ? { opening: dialogue.opening } : {}) }, restoredMatches } : {}),
     warmup: config.warmup,
     samples: samples.length,
     routeSteps,
@@ -679,6 +717,8 @@ async function main() {
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   printReport(report);
   if (structural && !restoredMatches) throw new Error("the structural removals did not give the document back as it was");
+  if (dialogue && !restoredMatches) throw new Error("typing the word back did not give the document back as it was");
+  if (strayed.length > 0) throw new Error(`${strayed.length} of ${config.warmup + config.samples} dialogue edits, warm-up included, failed: ${strayed[0]}`);
   const missed = samples.filter((s) => s.selected && !s.selected.reached);
   if (missed.length > 0) throw new Error(`${missed.length} of ${samples.length} selections did not reach line ${config.line}: ${JSON.stringify(missed.map((s) => s.selected))}`);
 }
@@ -687,8 +727,15 @@ function printReport(report: any) {
   const row = (label: string, s: { min: number; median: number; max: number }) =>
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   const s = report.structural;
+  const d = report.dialogue;
   const out = [
-    s
+    d
+      ? `mode ${report.mode}, dialogue ${d.form}: line ${report.line} ${JSON.stringify(report.lineText)}, ${
+          d.form === "typed"
+            ? `${report.options.join(", ")} typed over ${report.token}, one key per sample`
+            : `${report.options.join(", ")} accepted after ${d.opening} in place of ${report.token}, each displayed as a speculative preview first, untimed`
+        }`
+      : s
       ? `mode ${report.mode}, structural: line ${report.line} ${JSON.stringify(report.lineText)}, inserting ${JSON.stringify(s.inserted)} after it and removing it, alternately`
       : report.mode === "select"
         ? `mode select: line ${report.line} ${JSON.stringify(report.lineText)}, selected after the caret stood on line ${report.from} ${JSON.stringify(report.fromText)}`
@@ -705,6 +752,16 @@ function printReport(report: any) {
           ...report.perSample.map(
             (p: any, i: number) =>
               `  ${String(i + 1).padStart(3)} ${p.direction.padEnd(6)} ${p.lines} lines, preview at line ${p.previewLine}, ${p.path}, worker ${p.wall["worker compile, game and route"].toFixed(1)} ms, total without the DOM ${p.wall["total without the DOM"].toFixed(1)} ms${p.restored === false ? ", NOT RESTORED" : ""}`,
+          ),
+          `restoredMatches: ${report.restoredMatches} (the compiler's document after the run against its text before the first sample; main.sd itself is never written)`,
+        ]
+      : []),
+    ...(d
+      ? [
+          "dialogue samples:",
+          ...report.perSample.map(
+            (p: any, i: number) =>
+              `  ${String(i + 1).padStart(3)} ${p.key ? `key ${JSON.stringify(p.key)}, ` : ""}${JSON.stringify(p.lineText?.trim())}, ${p.path}, worker ${p.wall["worker compile, game and route"].toFixed(1)} ms, total without the DOM ${p.wall["total without the DOM"].toFixed(1)} ms${p.problem ? `, FAILED: ${p.problem}` : ""}`,
           ),
           `restoredMatches: ${report.restoredMatches} (the compiler's document after the run against its text before the first sample; main.sd itself is never written)`,
         ]
