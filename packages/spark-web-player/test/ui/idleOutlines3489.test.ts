@@ -13,13 +13,13 @@ function outlines() {
   const { overlay, win, restore } = installJSDOM();
   cleanups.push(restore, () => win.close());
   const playback = MorphPlayback.for(overlay);
-  const encodings: { land: (megabytes: number) => void; release: ReturnType<typeof vi.fn> }[] = [];
+  const encodings: { land: (megabytes: number) => void; fail: () => void; release: ReturnType<typeof vi.fn> }[] = [];
   playback.configure({
     pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform() {}, clearRect() {}, drawImage() {} }),
     encodeOutline: () =>
-      new Promise<EncodedOutline>((resolve) => {
+      new Promise<EncodedOutline | undefined>((resolve) => {
         const release = vi.fn();
-        encodings.push({ release, land: (megabytes) => resolve({ url: `blob:${encodings.length}`, bytes: megabytes * MB, release }) });
+        encodings.push({ release, fail: () => resolve(undefined), land: (megabytes) => resolve({ url: `blob:${encodings.length}`, bytes: megabytes * MB, release }) });
       }),
   });
   const natural = { width: 2048, height: 2048 };
@@ -42,5 +42,23 @@ describe("outlines no layer shows are kept by the size of their encoded images (
     t.encodings.at(-1)!.land(4);
     await late.outline.ready;
     expect(t.encodings.map((entry) => entry.release.mock.calls.length)).toEqual([1, 0, 0, 0, 0]);
+  });
+
+  test("an outline that could not be encoded is shared, not tried again at once, and dropped for newer ones as its raw pixels would be", async () => {
+    const t = outlines();
+    const first = t.hold("shadow");
+    t.encodings[0]!.fail();
+    expect(await first.outline.ready).toBeUndefined();
+    t.hold("shadow").release();
+    expect(t.encodings).toHaveLength(1);
+    first.release();
+    t.hold("shadow").release();
+    expect(t.encodings).toHaveLength(1);
+    const newer = t.hold("newer");
+    t.encodings[1]!.land(4);
+    await newer.outline.ready;
+    newer.release();
+    t.hold("shadow");
+    expect(t.encodings).toHaveLength(3);
   });
 });

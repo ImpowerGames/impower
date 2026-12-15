@@ -1180,7 +1180,6 @@ export default class UIManager extends Manager {
     this.liftVeil();
     this._beatMarks.clear();
     this.discardAllPrepared();
-    morphs?.emptyShelf();
     MeasureFrame.release(overlay);
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;

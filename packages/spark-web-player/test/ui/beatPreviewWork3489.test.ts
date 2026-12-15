@@ -92,7 +92,7 @@ interface SetupOptions {
   pack?: (image: { pose?: number }) => Blob | undefined;
   onOpen?: () => void;
   onPose?: () => void;
-  encode?: (look: number) => Promise<void>;
+  onRaster?: (look: number) => Promise<void> | undefined;
 }
 
 async function setup(options: SetupOptions = {}) {
@@ -151,12 +151,12 @@ async function setup(options: SetupOptions = {}) {
     rasterizeSvgLayer: async (source) => {
       const rest = !!(source as { src?: string }).src;
       work[rest ? "rest" : "pose"] += 1;
-      if (!rest) options.onPose?.();
+      if (rest) await options.onRaster?.(Number(/data-look="(\d+)"/.exec(source.text)![1]));
+      else options.onPose?.();
       return { image: (rest ? {} : { pose: work.pose }) as never, release() {} };
     },
     encodeOutline: async () => {
       work.outline += 1;
-      await options.encode?.(work.outline);
       return { url: `blob:outline-${work.outline}`, bytes: 120_000, release() {} };
     },
     packDrawings: {
@@ -181,11 +181,11 @@ async function setup(options: SetupOptions = {}) {
   const apply = target.applyBeat;
   const applyOps = target.applyBeatOps;
   vi.spyOn(target, "applyBeat").mockImplementation(function (this: unknown, ...args) {
-    work[this === h.ui ? "applied" : "rehearsed"] += 1;
+    work[this === ui ? "applied" : "rehearsed"] += 1;
     return apply.apply(this, args);
   });
   vi.spyOn(target, "applyBeatOps").mockImplementation(function (this: unknown, ...args) {
-    if (this === h.ui) order.push("write");
+    if (this === ui) order.push("write");
     return applyOps.apply(this, args);
   });
   const replicate = MeasureFrame.prototype.replicate;
@@ -198,10 +198,16 @@ async function setup(options: SetupOptions = {}) {
     order.push("measure");
     return holdArea.call(this);
   });
-  cleanups.push(() => h.ui.onDispose());
+  let ui: UIManager = h.ui;
+  cleanups.push(() => ui.onDispose());
+  const restart = async () => {
+    ui.onDispose();
+    ui = new UIManager((h.ui as unknown as { app: never }).app);
+    await ui.onInit();
+  };
   let id = 0;
   const send = (look: number, morphs?: ("blink" | "talk")[]) => {
-    h.ui.onReceiveNotification({
+    ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/beat",
       params: {
@@ -223,7 +229,7 @@ async function setup(options: SetupOptions = {}) {
     return Object.fromEntries(Object.entries(work).map(([name, count]) => [name, count - before[name as keyof typeof before]])) as typeof work;
   };
   const shown = () => [...h.overlay.querySelectorAll(".portrait > .image > .instance")].length;
-  return { ui: h.ui, work, send, beat, pass, order, shown };
+  return { restart, work, send, beat, pass, order, shown };
 }
 
 describe("showing a beat in the stopped preview costs the page only the work that beat adds (#3489)", () => {
@@ -267,17 +273,19 @@ describe("showing a beat in the stopped preview costs the page only the work tha
     expect(opening).not.toContain(true);
   });
 
-  test("disposing the interface while a beat is prepared leaves nothing of that beat waiting to be packed", async () => {
-    const t = await setup({ encode: (count) => (count === 1 ? Promise.resolve() : new Promise(() => {})) });
+  test("looks drawn for one interface are shown by the next one on the same overlay without being drawn again, a beat called off while drawing among them", async () => {
+    let land: (() => void) | undefined;
+    const t = await setup({ onRaster: (look) => (look === 1 ? new Promise<void>((resolve) => (land = resolve)) : undefined) });
     await t.beat(0);
-    const drawn = t.work.pose;
+    await t.beat(2);
     t.send(1);
-    await until(() => t.work.rest === 2 && t.work.pose > drawn, "the next beat's drawings");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(t.work.applied).toBe(1);
-    const packed = t.work.packed;
-    t.ui.onDispose();
+    await until(() => !!land, "the second look's drawing to start");
+    await t.restart();
+    land!();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(t.work.packed).toBe(packed);
+    const drawn = t.work.rest;
+    await t.beat(1);
+    await t.beat(0);
+    expect(t.work.rest).toBe(drawn);
   });
 });

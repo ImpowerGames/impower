@@ -930,19 +930,18 @@ export class MorphPlayback {
         .then((encoded) => {
           canvas.width = 0;
           canvas.height = 0;
-          if (!encoded) return undefined;
           if (this.outlines.get(source.key) !== outline) {
-            encoded.release();
+            encoded?.release();
             return undefined;
           }
-          outline.url = encoded.url;
-          outline.bytes = encoded.bytes ?? bytes;
-          outline.image = encoded.image;
-          outline.release = encoded.release;
+          outline.bytes = encoded?.bytes ?? bytes;
+          outline.url = encoded?.url;
+          outline.image = encoded?.image;
+          outline.release = encoded?.release;
           this.trimOutlines();
-          return encoded.url;
+          return outline.url;
         });
-    }
+    } else outline.bytes = bytes;
     this.trimOutlines();
     return hold;
   }
@@ -1225,13 +1224,9 @@ export class MorphPlayback {
     }
   }
 
-  emptyShelf() {
-    this.shelf?.clear();
-  }
-
   protected clearDrawings() {
     for (const drawing of [...this.drawings.values()]) this.dropDrawing(drawing);
-    this.emptyShelf();
+    this.shelf?.clear();
   }
 
   protected reporting: MorphHost = {
