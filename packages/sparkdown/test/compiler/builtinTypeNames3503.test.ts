@@ -34,8 +34,8 @@ describe("only a configured builtin type's own name conflicts with a declaration
     expect(builtinConflictsOf(DECLARATIONS, builtins)).toEqual([]);
   });
 
-  test("a parameter named after an Object.prototype member draws no conflict", () => {
-    expect(builtinConflictsOf("function constructor(valueOf)\n  return valueOf\nend\n", { mia: {} })).toEqual([]);
+  test("an unnamed function's parameter named after an Object.prototype member draws no conflict", () => {
+    expect(builtinConflictsOf("store f = function(valueOf)\n  return valueOf\nend\n", { mia: {} })).toEqual([]);
   });
 
   test("a configured name still conflicts, even one Object.prototype also carries", () => {
