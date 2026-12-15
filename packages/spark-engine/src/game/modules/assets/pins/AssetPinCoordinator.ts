@@ -29,11 +29,15 @@ export interface AssetTransportHost {
   endLoading(): Promise<void>;
   nextTriggerId(): number;
   enableTrigger(id: number): void;
+  readonly epoch: number;
+  now(): number;
   setTimeout(handler: () => void, timeoutMs: number): unknown;
   emit<M extends string, P, R>(
     msg: RequestMessage<M, P, R> | NotificationMessage<M, P>,
   ): Promise<R>;
 }
+
+const MIN_PREVIEW_WAIT_SECONDS = 0.1;
 
 interface CollectedLoadPlan {
   names: string[];
@@ -58,6 +62,8 @@ export class AssetPinCoordinator {
   protected readonly _pendingBeatPins = new Set<string>();
 
   protected _restorePending = false;
+
+  protected _previewWait?: { epoch: number; since: number };
 
   protected _previewGates = 0;
 
@@ -147,6 +153,22 @@ export class AssetPinCoordinator {
     }
     this._warned.add(key);
     console.warn(`spark-engine: ${message}`);
+  }
+
+  protected waitSeconds(): number {
+    const limit = this._resolver.config.beat_timeout;
+    if (!this._host.previewing || limit === 0) {
+      return limit;
+    }
+    const { epoch } = this._host;
+    const now = this._host.now();
+    if (this._previewWait?.epoch !== epoch) {
+      this._previewWait = { epoch, since: now };
+    }
+    return Math.max(
+      MIN_PREVIEW_WAIT_SECONDS,
+      limit - (now - this._previewWait.since) / 1000,
+    );
   }
 
   ensureResident(
@@ -251,7 +273,7 @@ export class AssetPinCoordinator {
       items,
       0,
       `layout:${name}`,
-      this._resolver.config.beat_timeout,
+      this.waitSeconds(),
       `layout "${name}" fonts`,
     ).then(() => undefined);
   }
@@ -291,7 +313,7 @@ export class AssetPinCoordinator {
       items,
       0,
       "restore",
-      this._resolver.config.beat_timeout,
+      this.waitSeconds(),
       "restore",
     );
   }
@@ -319,9 +341,12 @@ export class AssetPinCoordinator {
           .filter((item) => this._host.timed || item.kind !== "video")
       : [];
     if (items.length === 0) {
+      this._previewWait = undefined;
       this.releaseAbandoned();
       return null;
     }
+    const waitSeconds = this.waitSeconds();
+    this._previewWait = undefined;
     this._previewGates += 1;
     const pin = `preview:${this._previewGates}`;
     this._previewPins.add(pin);
@@ -329,7 +354,7 @@ export class AssetPinCoordinator {
       items,
       0,
       pin,
-      this._resolver.config.beat_timeout,
+      waitSeconds,
       "preview",
       () => this._previewPins.has(pin),
     );

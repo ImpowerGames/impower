@@ -1053,6 +1053,8 @@ describe("AssetPinCoordinator", () => {
       destroyed: false,
       silent: options.silent ?? false,
       previewing: options.previewing ?? false,
+      epoch: 1,
+      now: 0,
     };
 
     const host: AssetTransportHost = {
@@ -1090,6 +1092,10 @@ describe("AssetPinCoordinator", () => {
       enableTrigger: (id) => {
         enabledTriggers.push(id);
       },
+      get epoch() {
+        return state.epoch;
+      },
+      now: () => state.now,
       setTimeout: (handler, delay) => {
         timers.push({ delay, handler });
         return timers.length;
@@ -1202,6 +1208,41 @@ describe("AssetPinCoordinator", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("gives one preview update a single limit across its fonts, restored pictures and beat, and the next one the whole limit", () => {
+    const h = createPinHarness({ previewing: true, beatTimeout: 8 });
+    const beat = {
+      image: { portrait: [{ control: "show" as const, assets: ["hero"] }] },
+      end: 0,
+    };
+    const delays = () => h.timers.splice(0).map((t) => t.delay);
+    void h.pins.prepareLayout("hud");
+    h.state.now = 3000;
+    void h.pins.gateRestore(["room"]);
+    h.state.now = 6000;
+    h.pins.gatePreviewBeat(beat);
+    expect(delays()).toEqual([8000, 5000, 2000]);
+
+    h.state.now = 9000;
+    h.pins.gatePreviewBeat(beat);
+    expect(delays()).toEqual([8000]);
+
+    h.state.now = 10000;
+    h.state.epoch = 2;
+    void h.pins.prepareLayout("hud");
+    h.state.now = 14000;
+    h.state.epoch = 3;
+    void h.pins.gateRestore(["room"]);
+    h.pins.gatePreviewBeat(beat);
+    expect(delays()).toEqual([8000, 8000, 8000]);
+
+    h.state.previewing = false;
+    h.state.now = 20000;
+    void h.pins.prepareLayout("hud");
+    h.state.now = 23000;
+    void h.pins.gateRestore(["room"]);
+    expect(delays()).toEqual([8000, 8000]);
   });
 
   it("manages runLoad progress, load_cache_size warnings, stack-drop eviction, timeouts, and releaseAll", async () => {

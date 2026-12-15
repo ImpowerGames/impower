@@ -92,6 +92,8 @@ export class AssetModule extends Module<
       endLoading: () => self._game.module.ui.endLoading(),
       nextTriggerId: () => self.nextTriggerId(),
       enableTrigger: (id) => self.enableTrigger(id),
+      get epoch() { return self._game.connection.epoch; },
+      now: () => self.context.system.now(),
       setTimeout: (fn, ms) => self.context.system.setTimeout(fn, ms),
       emit: (msg) => self.emit(msg),
     };
