@@ -309,7 +309,9 @@ const copyWrite = (write: SceneImageWrite): SceneImageWrite => {
 
 type ScanWork = { evaluated: number; reused: number };
 
-const CARRIED_KEY = "\u0000carried:";
+const TEXT_KEY = "t";
+
+const DIRECTIVE_KEY = "d";
 
 const cachedScan = (
   key: string,
@@ -383,7 +385,11 @@ export function scanAssetDirectives(
   work?: ScanWork,
   scannedTexts?: ScannedTexts,
 ): SceneBeat | undefined {
-  return placeScanned(cachedScan(text, () => scanText(text), work, scannedTexts), address, capture);
+  return placeScanned(
+    cachedScan(`${TEXT_KEY}${text}`, () => scanText(text), work, scannedTexts),
+    address,
+    capture,
+  );
 }
 
 export function scanCarriedDirective(
@@ -399,7 +405,7 @@ export function scanCarriedDirective(
     return { names: hasNames(names) ? names : undefined, dynamic: false, dynamicBase: null };
   };
   return placeScanned(
-    cachedScan(`${CARRIED_KEY}${JSON.stringify(directive)}`, scan, work, scannedTexts),
+    cachedScan(`${DIRECTIVE_KEY}${JSON.stringify(directive)}`, scan, work, scannedTexts),
     address,
     capture,
   );

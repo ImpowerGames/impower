@@ -7,6 +7,19 @@ import { addressOf, blockCount, chunkId, codeWords } from "../../src/program/Pro
 
 const STORY = script(
   "store mood = 1",
+  "store twice = function(n)",
+  "  if n > 1 then",
+  "    return n * 2",
+  "  end",
+  "  return n",
+  "end",
+  "",
+  "function count(x)",
+  "  for i = 1, 2 do",
+  "    x = x + i",
+  "  end",
+  "  return x",
+  "end",
   "",
   "scene start",
   "  First.",
@@ -42,7 +55,15 @@ const addressesOf = (root: ProgramRoot): number[] => {
       }
     }
   };
-  for (const row of root.flowSequences()) visit(row);
+  const uris = new Set<string>();
+  for (const row of root.flowSequences()) {
+    uris.add(row.uri);
+    visit(row);
+  }
+  for (const uri of uris) {
+    const declarations = root.declarations(uri);
+    if (declarations) visit(declarations);
+  }
   return out;
 };
 
