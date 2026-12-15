@@ -324,6 +324,18 @@ const BOUNDARIES = [
   { name: "Radix", file: "impower-dev/src/probe.ts", spec: "@radix-ui/react-dialog", message: /use the @impower\/impower-ui component/ },
   { name: "host-free", file: ADAPTER_PROBE, spec: "node:fs", message: /packages\/spark-debug-adapter runs in a browser page/ },
   { name: "impower-ui source", file: SRC_PROBE, spec: "../../../../../../packages/impower-ui/src/utils/cn", message: /never by relative path into packages\/impower-ui\/src/ },
+  {
+    name: "interpreter collaborator",
+    file: "packages/spark-engine/src/game/modules/interpreter/parse/probe.ts",
+    spec: "../classes/InterpreterModule",
+    message: /packages\/spark-engine\/src\/game\/modules\/interpreter\/\{context,queue,parse,timeline\}/,
+  },
+  {
+    name: "interpreter facade reverse",
+    file: "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts",
+    spec: "@impower/sparkdown/src/display/displayStyle",
+    message: /InterpreterModule\.ts is a thin coordinator facade/,
+  },
 ];
 
 for (const boundary of BOUNDARIES) {
@@ -371,6 +383,110 @@ test("the OpaquePass file, the view's own contracts and the same imports outside
   assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { ProjectReadView } from "./contracts";\nexport type V = ProjectReadView;\n'), []);
   assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/SparkProgramLike";\nexport type P = SparkProgramLike;\n'), []);
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", program), []);
+});
+
+const INTERPRETER_COLLABORATOR_DIRS = ["context", "queue", "parse", "timeline"];
+const INTERPRETER_FACADE = "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts";
+
+test("interpreter collaborators cannot import InterpreterModule, Game, Module, Connection or AssetModule", async () => {
+  const forbiddenSpecs = [
+    "../classes/InterpreterModule",
+    "../classes/InterpreterModule.ts",
+    "../../../../core/classes/Game",
+    "../../../../core/classes/Module",
+    "../../../../core/classes/Connection",
+    "../../assets/classes/AssetModule",
+    "../../audio/classes/AudioModule",
+    "../../ui/classes/UIModule",
+    "../../audio/classes/helpers/SynthBuffer",
+    "../../../../core/classes/messages/GameStartedMessage",
+  ];
+  for (const dir of INTERPRETER_COLLABORATOR_DIRS) {
+    const file = `packages/spark-engine/src/game/modules/interpreter/${dir}/probe.ts`;
+    for (const spec of forbiddenSpecs) {
+      const messages = await lint(file, `import type { X } from "${spec}";\nexport type Y = X;\n`);
+      assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/spark-engine\/src\/game\/modules\/interpreter\/\{context,queue,parse,timeline\}/);
+    }
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+    assert.deepEqual(
+      await lint(
+        file,
+        [
+          'import { Matcher } from "../classes/helpers/Matcher";',
+          'import { scanned } from "@impower/sparkdown/src/display/displayStyle";',
+          'import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";',
+          'import { readCue } from "@impower/sparkdown/src/compiler/utils/readCue";',
+          'import type { GameContext } from "../../../../core/types/GameContext";',
+          "export const probe = [Matcher, scanned, readDirective, readCue];",
+          "export type C = GameContext;",
+          "",
+        ].join("\n"),
+      ),
+      [],
+    );
+  }
+});
+
+test("InterpreterModule.ts reverse boundary forbids direct display/*, readDirective and readCue imports", async () => {
+  for (const spec of [
+    "@impower/sparkdown/src/display/displayStyle",
+    "@impower/sparkdown/src/display/storyTags",
+    "@impower/sparkdown/src/display/shorthandTags",
+    "@impower/sparkdown/src/compiler/utils/readDirective",
+    "@impower/sparkdown/src/compiler/utils/readCue",
+    "../../../../../sparkdown/src/display/displayStyle",
+    "../../../../../sparkdown/src/compiler/utils/readDirective.ts",
+    "../../../../../sparkdown/src/compiler/utils/readCue.ts",
+  ]) {
+    const messages = await lint(INTERPRETER_FACADE, `import { x } from "${spec}";\nexport const probe = x;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    assert.match(messages[0], /InterpreterModule\.ts is a thin coordinator facade/);
+  }
+  await assertRefused(INTERPRETER_FACADE, PROBE, "no-restricted-syntax");
+  assert.deepEqual(
+    await lint(
+      INTERPRETER_FACADE,
+      [
+        'import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";',
+        'import type { Value } from "@impower/sparkdown/src/vm";',
+        'import { Module } from "../../../core/classes/Module";',
+        "export const probe = [getCharacterIdentifier, Module];",
+        "export type V = Value;",
+        "",
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
+test("interpreter files enforce max-lines, max-lines-per-function, complexity and max-params with no inline override", async () => {
+  const probeFile = "packages/spark-engine/src/game/modules/interpreter/parse/probe.ts";
+  const overMaxLines = `${Array.from({ length: 901 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n`;
+  const overFnLines = `export function big(): number {\n${Array.from({ length: 100 }, (_, i) => `  const x${i} = ${i};`).join("\n")}\n  return x0;\n}\n`;
+  const overComplexity = `export function branchy(n: number): number {\n${Array.from({ length: 26 }, (_, i) => `  if (n === ${i}) return ${i};`).join("\n")}\n  return -1;\n}\n`;
+  const overParams = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
+
+  for (const [code, ruleId] of [
+    [overMaxLines, "max-lines"],
+    [overFnLines, "max-lines-per-function"],
+    [overComplexity, "complexity"],
+    [overParams, "max-params"],
+    [`// eslint-disable-next-line max-params\n${overParams}`, "max-params"],
+  ]) {
+    const messages = await lint(probeFile, code);
+    assert.equal(messages.length, 1, `${ruleId}: ${messages.join("; ")}`);
+    assert.ok(messages[0].startsWith(`${ruleId}: `), messages[0]);
+  }
+
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/interpreter/**/*.ts"]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 20, `only ${results.length} interpreter files linted`);
+  assert.deepEqual(violations, []);
 });
 
 const ASSET_COLLABORATOR_PROBES = [

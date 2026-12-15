@@ -42,6 +42,38 @@ const VALIDATOR_SYNTAX = importFormSyntax(
   "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, the document registry nor @lezer/common there. An OpaquePass file is the listed exception.",
 );
 
+const INTERPRETER_FILES = [
+  "packages/spark-engine/src/game/modules/interpreter/**/*.ts",
+];
+
+const INTERPRETER_SIZE_RULES = {
+  "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": [
+    "error",
+    { max: 100, skipBlankLines: true, skipComments: true },
+  ],
+  complexity: ["error", 25],
+  "max-params": ["error", 7],
+};
+
+const INTERPRETER_COLLABORATOR_FILES = [
+  "packages/spark-engine/src/game/modules/interpreter/{context,queue,parse,timeline}/**",
+];
+
+const INTERPRETER_COLLABORATOR_SYNTAX = importFormSyntax(
+  "/(^|\\/)(InterpreterModule|Game|Module|Connection|AssetModule|AudioModule|UIModule|WorldModule|CoreModule|SynthBuffer)(\\.[cm]?[jt]s)?$|(^|\\/)core\\/classes\\/messages(\\/|$)/",
+  "A pure collaborator under packages/spark-engine/src/game/modules/interpreter/{context,queue,parse,timeline} must stay isolated from live engine and transport classes: import neither InterpreterModule, Game, Module, Connection, AssetModule nor sibling Module/RPC message classes there.",
+);
+
+const INTERPRETER_FACADE_FILES = [
+  "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts",
+];
+
+const INTERPRETER_FACADE_SYNTAX = importFormSyntax(
+  "/^@impower\\/sparkdown\\/src\\/display(\\/|$)|(^|\\/)(sparkdown\\/src\\/display)(\\/|$)|(^|\\/)(readDirective|readCue)(\\.[cm]?[jt]s)?$/",
+  "InterpreterModule.ts is a thin coordinator facade: delegate display scanning, directive reading and cue resolution to InterpreterContextView, StoryLineParser, BeatQueueStore and BeatTimelineCompiler instead of importing @impower/sparkdown/src/display/*, readDirective or readCue directly.",
+);
+
 const ASSETS_MODULE_SIZE_RULES = {
   "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
   "max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
@@ -157,6 +189,32 @@ export default [
     ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
+    },
+  },
+  {
+    files: INTERPRETER_FILES,
+    rules: {
+      ...INTERPRETER_SIZE_RULES,
+    },
+  },
+  {
+    files: INTERPRETER_COLLABORATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...INTERPRETER_COLLABORATOR_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: INTERPRETER_FACADE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...INTERPRETER_FACADE_SYNTAX,
+      ],
     },
   },
   {
