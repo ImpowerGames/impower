@@ -5,21 +5,25 @@ export interface AudioLoad {
   promise: Promise<unknown>;
 }
 
-export interface AudioWaitListener {
-  current: () => boolean;
-  wanted: () => boolean;
+export interface AudioLoadLimitHost {
+  getEpoch(): number;
+  getPage(): number;
+  superseded(epoch: number): boolean;
+  getBeatTimeoutSeconds(): number;
+  setTimeout(handler: () => void, timeoutMs: number): unknown;
+  loadAllAudio(dataArray: LoadAudioPlayerParams[]): Promise<boolean | void>;
 }
 
 const loadId = (data: LoadAudioPlayerParams): string =>
   `${data.channel}/${data.key}/${data.src ?? ""}`;
 
 export class AudioLoadLimit {
-  private readonly _setTimeout: (handler: () => void, timeoutMs: number) => unknown;
+  private readonly _host: AudioLoadLimitHost;
 
   private _givenUp = new Set<string>();
 
-  constructor(setTimeout: (handler: () => void, timeoutMs: number) => unknown) {
-    this._setTimeout = setTimeout;
+  constructor(host: AudioLoadLimitHost) {
+    this._host = host;
   }
 
   giveUp(data: LoadAudioPlayerParams): void {
@@ -34,13 +38,19 @@ export class AudioLoadLimit {
     return this._givenUp.has(loadId(data));
   }
 
+  load(data: LoadAudioPlayerParams): AudioLoad {
+    return { data: [data], promise: this._host.loadAllAudio([data]) };
+  }
+
   whenSettled(
     loads: AudioLoad[],
-    timeoutSeconds: number,
     settled: () => void,
-    listener: AudioWaitListener,
+    wanted: () => boolean,
+    timeoutSeconds = this._host.getBeatTimeoutSeconds(),
   ): void {
     const waiting = new Set(loads.filter(({ data }) => !data.some((d) => this.hasGivenUp(d))));
+    const epoch = this._host.getEpoch();
+    const page = this._host.getPage();
     let over = false;
     const finish = () => {
       if (!over) {
@@ -61,25 +71,27 @@ export class AudioLoadLimit {
       });
     }
     if (timeoutSeconds > 0) {
-      this._setTimeout(() => {
+      this._host.setTimeout(() => {
         if (over) {
           return;
         }
-        if (listener.current()) {
-          const missing = [...waiting]
-            .flatMap(({ data }) => data)
-            .filter((d) => !this.hasGivenUp(d));
-          missing.forEach((d) => this.giveUp(d));
-          if (missing.length > 0 && listener.wanted()) {
-            console.warn(
-              `spark-engine: audio still loading after ${Math.round(timeoutSeconds * 10) / 10}s: ${missing
-                .map((d) => d.key)
-                .join(", ")}`,
-            );
-          }
+        if (!this._host.superseded(epoch) && this._host.getPage() === page) {
+          this.giveUpOverdue([...waiting], timeoutSeconds, wanted());
         }
         finish();
       }, timeoutSeconds * 1000);
+    }
+  }
+
+  private giveUpOverdue(overdue: AudioLoad[], timeoutSeconds: number, warns: boolean): void {
+    const missing = overdue.flatMap(({ data }) => data).filter((d) => !this.hasGivenUp(d));
+    missing.forEach((d) => this.giveUp(d));
+    if (missing.length > 0 && warns) {
+      console.warn(
+        `spark-engine: audio still loading after ${Math.round(timeoutSeconds * 10) / 10}s: ${missing
+          .map((d) => d.key)
+          .join(", ")}`,
+      );
     }
   }
 }

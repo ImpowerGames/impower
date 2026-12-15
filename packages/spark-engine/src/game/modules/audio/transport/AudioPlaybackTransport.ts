@@ -19,7 +19,7 @@ import type { AudioPlayerUpdate } from "../types/AudioPlayerUpdate";
 import type { ChannelState } from "../types/ChannelState";
 import type { LoadAudioPlayerParams } from "../types/LoadAudioPlayerParams";
 import type { Mixer } from "../types/Mixer";
-import { AudioLoadLimit, type AudioLoad, type AudioWaitListener } from "./AudioLoadLimit";
+import { AudioLoadLimit } from "./AudioLoadLimit";
 
 const BEAT_SCOPED_CHANNELS = new Set(["sound", "voice"]);
 
@@ -136,7 +136,7 @@ export class AudioPlaybackTransport {
 
   constructor(host: AudioTransportHost) {
     this._host = host;
-    this._limit = new AudioLoadLimit((handler, timeoutMs) => host.setTimeout(handler, timeoutMs));
+    this._limit = new AudioLoadLimit(host);
   }
 
   get outputLatency(): number {
@@ -450,25 +450,12 @@ export class AudioPlaybackTransport {
       const wait = { end: resolve };
       this._beatWait = wait;
       this._limit.whenSettled(
-        [...wanted.values()].map((d) => this.startLoad(d)),
-        timeoutSeconds,
+        [...wanted.values()].map((d) => this._limit.load(d)),
         resolve,
-        this.waitListener(() => this._beatWait === wait),
+        () => this._beatWait === wait,
+        timeoutSeconds,
       );
     });
-  }
-
-  private waitListener(wanted: () => boolean): AudioWaitListener {
-    const epoch = this._host.getEpoch();
-    const page = this._host.getPage();
-    return {
-      current: () => !this._host.superseded(epoch) && this._host.getPage() === page,
-      wanted,
-    };
-  }
-
-  private startLoad(d: LoadAudioPlayerParams): AudioLoad {
-    return { data: [d], promise: this._host.loadAllAudio([d]) };
   }
 
   private loopData(
@@ -527,12 +514,7 @@ export class AudioPlaybackTransport {
     return {
       loading,
       settled: new Promise<void>((resolve) => {
-        this._limit.whenSettled(
-          loading,
-          this._host.getBeatTimeoutSeconds(),
-          resolve,
-          this.waitListener(wanted),
-        );
+        this._limit.whenSettled(loading, resolve, wanted);
       }),
     };
   }
@@ -922,17 +904,12 @@ export class AudioPlaybackTransport {
       return;
     }
     const loads = pending.audio.map((d) => {
-      const load = this.startLoad(d);
+      const load = this._limit.load(d);
       loading.set(d.key, load.promise);
       void load.promise.then(() => loading.delete(d.key));
       return load;
     });
-    this._limit.whenSettled(
-      loads,
-      this._host.getBeatTimeoutSeconds(),
-      enable,
-      this.waitListener(wanted),
-    );
+    this._limit.whenSettled(loads, enable, wanted);
   }
 
   private startLoopsOnArrival(
