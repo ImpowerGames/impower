@@ -138,13 +138,6 @@ export function cutIslands(tree: Tree, text: string): { from: number; to: number
   return islands;
 }
 
-export function insideCutIsland(tree: Tree, text: string, at: number): boolean {
-  for (let node: SyntaxNode | null = tree.resolve(at, 1); node; node = node.parent) {
-    if (node.from <= at && at < node.to && isCutIsland(node, text)) return true;
-  }
-  return false;
-}
-
 function inMarkedStatementOrFunction(node: SyntaxNode): boolean {
   for (let n = node.parent; n; n = n.parent) {
     if (n.name === "LuauFunctionBody" || n.name === "LuauSparkdownExplicitStatement") return true;
