@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { Tree, TreeBuffer } from "@lezer/common";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import { Chunk } from "@impower/textmate-grammar-tree/src/compiler/classes/Chunk";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { stripAnsi } from "./grammarSnapshot";
@@ -81,12 +82,27 @@ const repositioning = ["offset", "rebase"] as const;
 const chunkMethods = Chunk.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 const realMethods = repositioning.map((name) => chunkMethods[name]);
 const purity = Object.getOwnPropertyDescriptor(Chunk.prototype, "endsPure")!;
+const documentMethods = Object.getPrototypeOf(TextDocument.create("", "", 0, "")) as {
+  getLineOffsets(this: { _lineOffsets?: number[] }): number[];
+};
+const getLineOffsets = documentMethods.getLineOffsets;
+let offsetReads = 0;
+let offsetScans = 0;
 let repositioned = 0;
 let purityReads = 0;
 
 function countWork() {
   repositioned = 0;
   purityReads = 0;
+  offsetReads = 0;
+  offsetScans = 0;
+  documentMethods.getLineOffsets = function () {
+    offsetReads++;
+    if (!this._lineOffsets) {
+      offsetScans++;
+    }
+    return getLineOffsets.call(this);
+  };
   Object.defineProperty(Chunk.prototype, "endsPure", {
     configurable: true,
     get(this: Chunk) {
@@ -106,6 +122,7 @@ function countWork() {
 }
 
 function stopCounting() {
+  documentMethods.getLineOffsets = getLineOffsets;
   Object.defineProperty(Chunk.prototype, "endsPure", purity);
   repositioning.forEach((name, i) => {
     if (realMethods[i]) {
@@ -171,6 +188,8 @@ function editInsideBlock(
     coldBuffers: bufferArrays(fresh.tree("file:///fresh.sd")!).size,
     repositioned,
     purityReads,
+    offsetReads,
+    offsetScans,
     incremental: stripAnsi(printTree(tree, finalText)),
     cold: stripAnsi(printTree(fresh.tree("file:///fresh.sd")!, finalText)),
   };
@@ -215,6 +234,13 @@ describe("tree assembly after a one-line edit inside a long block (impower-inter
     expect(short.purityReads).toBeGreaterThan(0);
     expect(longBlock.purityReads).toBe(short.purityReads);
     expect(longTail.purityReads).toBe(short.purityReads);
+  });
+
+  test("an edit after the first finds every line without scanning the document for line starts", () => {
+    const edited = editInsideBlock(20, 10, ["concerned", "happy"]);
+    expect(edited.incremental).toBe(edited.cold);
+    expect(edited.offsetReads).toBeGreaterThan(0);
+    expect(edited.offsetScans).toBe(0);
   });
 
   test("only the undo journal holds the buffers an edit replaced", () => {

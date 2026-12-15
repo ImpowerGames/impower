@@ -124,12 +124,7 @@ export class SparkdownDocumentRegistry {
         beforeDocument.uri,
       );
       let validationNodes = 0;
-      let changeDocument = new SparkdownDocument(
-        beforeDocument.uri,
-        beforeDocument.languageId,
-        beforeDocument.version,
-        beforeDocument.getText(),
-      );
+      const changeDocument = beforeDocument.clone();
       for (const c of changes) {
         const change: {
           range: Range;
@@ -392,12 +387,7 @@ export class SparkdownDocumentRegistry {
       this._syncedDocuments.get(td.uri) ||
       new SparkdownDocument(td.uri, LANGUAGE_ID, td.version - 1, "");
     if (syncedDocument) {
-      const beforeDocument = new SparkdownDocument(
-        syncedDocument.uri,
-        syncedDocument.languageId,
-        syncedDocument.version,
-        syncedDocument.getText(),
-      );
+      const beforeDocument = syncedDocument.clone();
       const normalizedChanges: TextDocumentContentChangeEvent[] = [];
       for (const c of changes) {
         const normalizedText = c.text.replace(NEWLINE_REGEX, "\n");
