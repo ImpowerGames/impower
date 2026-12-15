@@ -318,6 +318,8 @@ const TRIVIA: ReadonlySet<string> = new Set([
   "ExtraWhitespace",
   "OptionalWhitespace",
   "RequiredWhitespace",
+  "SparkdownBlockComment",
+  "SparkdownLineComment",
 ]);
 
 const namesOf = (node: SparkdownNode, to: number): string => {

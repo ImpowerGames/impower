@@ -10,7 +10,6 @@ import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarc
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { NUMBERED_SYNTHETIC_NAME } from "../../src/program/ProgramSymbols";
 import { loweredOutsideRebuilt } from "./memoLowering";
-import { memosOf, StatementMemoSession } from "../../src/compiler/lower/statementMemo";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -50,6 +49,7 @@ vi.resetModules();
 const { parsedChildren, ProgramResolver } = await import("../../src/program/ProgramResolver");
 const { describeRoot, MAIN_URI, programCompiler, rootChunks } = await import("./programHarness");
 const { programStatements } = await import("./programStatements");
+const { memosOf, StatementMemoSession } = await import("../../src/compiler/lower/statementMemo");
 
 function posAt(text: string, offset: number) {
   const before = text.slice(0, offset).split("\n");
