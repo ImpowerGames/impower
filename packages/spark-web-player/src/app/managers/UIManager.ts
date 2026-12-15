@@ -2215,7 +2215,7 @@ export default class UIManager extends Manager {
   }
 
   protected holdsDirect(): boolean {
-    return this._applying === 0 && !this._runningDirect && this.swapHeld();
+    return this._applying === 0 && !this._runningDirect && (this.swapHeld() || this.drawingPending());
   }
 
   protected runDirect(direct: DirectOp): void {
