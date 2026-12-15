@@ -5853,13 +5853,12 @@ export class SparkdownCompiler {
     for (const [name, fields] of effective) {
       const compiled = morphs?.[name];
       if (compiled?.["$extends"] === undefined) continue;
-      const resolved = {
+      morphs![name] = {
         ...fields,
         $type: compiled["$type"],
         $name: compiled["$name"],
         $extends: compiled["$extends"],
       };
-      if (JSON.stringify(resolved) !== JSON.stringify(compiled)) morphs![name] = resolved;
     }
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");

@@ -141,6 +141,9 @@ const valueHash = (value: unknown): string => {
   return hash;
 };
 
+export const sameContextEntry = (a: unknown, b: unknown): boolean =>
+  a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object" && valueHash(a) === valueHash(b));
+
 const ownValueHash = (table: unknown, name: string): string =>
   table && typeof table === "object" && Object.hasOwn(table, name)
     ? valueHash((table as Record<string, unknown>)[name])

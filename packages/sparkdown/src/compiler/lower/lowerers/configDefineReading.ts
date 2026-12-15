@@ -64,6 +64,11 @@ function readingsOf(define: SyntaxNode, read: Read): TreeReadings {
   return created;
 }
 
+export function configDefineTextKey(define: SyntaxNode, read: Read): string {
+  const { context } = readingsOf(define, read);
+  return `${define.from}:${context.lineNumber(define.from)}:${context.characterNumber(define.from)}:${read(define.from, define.to)}`;
+}
+
 export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
   const kind = configDefineKind(define, read);

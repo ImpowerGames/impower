@@ -5,7 +5,7 @@ import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
 import { configDefineKind, defineHeader } from "./defineParts";
-import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
+import { configDefineFields, configDefineTextKey, readConfigDefine } from "../lower/lowerers/configDefineReading";
 import { AstExprConstantString, AstExprGlobal, AstExprLocal } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
@@ -81,6 +81,26 @@ export const readStylePictureProps = (
     return prop ? [prop] : [];
   }
   if (configDefineKind(node, read) !== "style") return [];
+  const key = configDefineTextKey(node, read);
+  const known = recentDefinePictureProps.get(key);
+  if (known) {
+    recentDefinePictureProps.delete(key);
+    recentDefinePictureProps.set(key, known);
+    return known;
+  }
+  const props = readDefinePictureProps(node, read);
+  recentDefinePictureProps.set(key, props);
+  if (recentDefinePictureProps.size > RECENT_DEFINE_PICTURE_PROPS) {
+    recentDefinePictureProps.delete(recentDefinePictureProps.keys().next().value!);
+  }
+  return props;
+};
+
+const RECENT_DEFINE_PICTURE_PROPS = 4096;
+
+const recentDefinePictureProps = new Map<string, StylePictureProp[]>();
+
+const readDefinePictureProps = (node: SyntaxNode, read: (from: number, to: number) => string): StylePictureProp[] => {
   const reading = readConfigDefine(node, read);
   if (!reading) return [];
   const header = defineHeader(node);
