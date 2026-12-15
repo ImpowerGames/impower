@@ -22,7 +22,9 @@ import {
 import { isKnownSelectorState, selectorStateArguments } from "../../constants/selectorStates";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { eachNodeTouching } from "../../utils/eachNodeTouching";
 import { formatList } from "../../utils/formatList";
+import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../../utils/numberLiteralMessages";
 import { cutIslands, isStoryCondition } from "../../utils/storyIslands";
 import {
   isLineContinuation,
@@ -156,9 +158,6 @@ const BACKTICK_INTERPOLATION_ENDS = nodeNameSet([
   "LuauBacktickStringInterpolation_end",
   "LuauBacktickFunctionCallShorthand_end",
 ]);
-const MALFORMED_NUMBER = "Malformed number";
-const UNSUPPORTED_INTEGER =
-  "Luau 64-bit integer literals are not supported in Sparkdown";
 const UNFINISHED_COMMENT =
   "Expected identifier when parsing expression, got unfinished comment";
 const STRAY_OPTIONAL = "Expected type, got '?'";
@@ -500,6 +499,7 @@ const PURE_LUAU_BODY_CONTENT = nodeNameSet([
 ]);
 
 const ALTERNATOR_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
+const MEMBER_FUNCTIONS = nodeNameSet(["LuauMethodDefinition", "LuauFunctionDefinition"]);
 const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauSparkleHandlerClosure_content"]);
 
 function armNodeOf(node: SyntaxNode | null): SyntaxNode | null {
@@ -601,8 +601,9 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   ValidationAnnotatorConfig
 > {
   private diagnosticDocument?: { text: Text; source: string };
-  private cutIslandsCache?: { tree: Tree; islands: readonly { from: number; to: number }[] };
-  private hasUnreadCache?: { tree: Tree; value: boolean };
+  private walked = { from: 0, to: 0 };
+  private walkedCutIslands?: readonly { from: number; to: number }[];
+  private walkedUnreadTokens?: boolean;
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
 
@@ -613,10 +614,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
-    if (tree !== this.tree) {
-      this.cutIslandsCache = undefined;
-      this.hasUnreadCache = undefined;
-    }
     this.unreadReadings.clear();
     this.loweredReadings.clear();
     super.update(tree, text, uri);
@@ -625,6 +622,9 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   override begin(iterateFrom: number, iterateTo: number): void {
     super.begin(iterateFrom, iterateTo);
     this.plainKeyTo = -1;
+    this.walked = { from: iterateFrom, to: iterateTo };
+    this.walkedCutIslands = undefined;
+    this.walkedUnreadTokens = undefined;
     const uri = this.uri ?? "";
     const builtinNames = this.config?.builtinNames ?? NO_NAMES;
     const builtinTypes = this.config?.builtinTypes ?? NO_NAMES;
@@ -680,19 +680,28 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private inCutIsland(at: number): boolean {
     const tree = this.tree;
     if (!tree) return false;
-    if (this.cutIslandsCache?.tree !== tree) {
-      this.cutIslandsCache = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
-    }
-    return this.cutIslandsCache.islands.some((r) => r.from <= at && at < r.to);
+    this.walkedCutIslands ??= cutIslands(tree, this.statementDocumentText(), this.walked.from, this.walked.to);
+    return this.walkedCutIslands.some((island) => island.from <= at && at < island.to);
   }
 
-  private hasUnreadTokens(): boolean {
-    const tree = this.tree;
-    if (!tree) return false;
-    if (this.hasUnreadCache?.tree !== tree) {
-      this.hasUnreadCache = { tree, value: containsUnreadToken(tree.topNode) };
-    }
-    return this.hasUnreadCache.value;
+  private walksUnreadTokens(): boolean {
+    this.walkedUnreadTokens ??= this.bodiesWalkedHoldUnreadToken();
+    return this.walkedUnreadTokens;
+  }
+
+  private bodiesWalkedHoldUnreadToken(): boolean {
+    if (!this.tree) return false;
+    let found = false;
+    eachNodeTouching(this.tree, this.walked.from, this.walked.to, (nodeRef) => {
+      found ||= UNREAD_TOKENS.has(nodeRef.name);
+      if (found) return false;
+      const handler = nodeRef.name === "LuauSparkleHandlerClosure_content";
+      if (!handler && MEMBER_CONTENT.has(nodeRef.name)) return true;
+      if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) return true;
+      found = containsUnreadToken(handler ? nodeRef.node : outermostStatementOf(nodeRef.node));
+      return false;
+    });
+    return found;
   }
 
   private loweredReadingReports(message: string, from: number, to: number): boolean {
@@ -736,7 +745,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const statement = bodyStatementOf(node);
     if (!statement) return false;
     const top = outermostStatementOf(statement);
-    if (isDefineMemberContent(top.parent) && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
+    if (isDefineMemberContent(top.parent) && !MEMBER_FUNCTIONS.has(top.name)) {
       return UNREAD_TOKENS.has(statement.name);
     }
     const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;
@@ -1432,7 +1441,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     this.validateLineEndOperator(annotations, nodeRef);
-    if (nodeRef.name.startsWith("Luau") && this.hasUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
+    if (nodeRef.name.startsWith("Luau") && this.walksUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
       return annotations;
     }
     if (this.validateLuauLiteral(annotations, nodeRef)) {

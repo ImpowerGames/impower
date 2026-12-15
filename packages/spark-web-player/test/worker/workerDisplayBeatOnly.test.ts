@@ -777,10 +777,15 @@ async function player(text: string, line: number, refuse = false) {
       const { range } = rangeOf(find, after);
       await h.suggest([{ range, text: replace }], line);
     },
-    async accept(find: string, replace: string) {
+    async accept(find: string, replace: string, then?: { find: string; replace: string }) {
       const { offset, range } = rangeOf(find);
       await h.acceptSuggestion([{ range, text: replace }]);
       current = current.slice(0, offset) + replace + current.slice(offset + find.length);
+      if (then) {
+        const more = rangeOf(then.find);
+        await h.edit([{ range: more.range, text: then.replace }]);
+        current = current.slice(0, more.offset) + then.replace + current.slice(more.offset + then.find.length);
+      }
       await h.compile();
       await settle(40);
     },
@@ -1323,6 +1328,26 @@ describe("a display that connects in full", () => {
     expect(["fresh", "unshown"]).toContain(shown[0].refused);
     expect(stopped.seen.redisplays).toBeLessThanOrEqual(shown.length - 1);
   }, 120_000);
+
+  it.each([
+    { change: "an earlier line edited", find: "The first line.", replace: "The first line, edited." },
+    { change: "a line inserted before the beat", find: "The first line.", replace: "The first line.\n    An inserted line." },
+  ])(
+    "(c) connects in full when the program committed with an accepted suggestion differs from the suggestion's before the beat: $change",
+    async ({ find, replace }) => {
+      const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+        await p.suggest("The second line.", "The proposed line.");
+        const highlighted = after(p);
+        await p.accept("The second line.", "The proposed line.", { find, replace });
+        return { highlighted, committed: after(p) };
+      });
+      expectBeatOnly(a.highlighted);
+      expectFull(a.committed, "checkpoint");
+      expect(shows(a.committed.frame, "The proposed line.")).toBe(true);
+      expect(a.committed.frame).toEqual(full.committed.frame);
+    },
+    120_000,
+  );
 
   it("(c) connects in full when the checkpoint differs (an earlier line of the scene changed)", async () => {
     const p = await player(SOURCE, SECOND);

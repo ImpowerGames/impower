@@ -86,6 +86,42 @@ export const recordContextReads = <T extends Context>(
   return { view, reads };
 };
 
+const ownTable = (context: Context, type: string): Context[string] | undefined =>
+  Object.hasOwn(context, type) ? context[type] : undefined;
+
+const isTable = (table: unknown): table is Record<string, unknown> => !!table && typeof table === "object";
+
+export const holdContextReads = (context: Context, reads: ContextReads): ((other: Context) => boolean) => {
+  const kindIn = (from: Context, type: string) => {
+    const table: unknown = ownTable(from, type);
+    return isTable(table) ? "table" : table;
+  };
+  const rowsIn = (from: Context, type: string): [string, unknown][] => Object.entries(ownTable(from, type) ?? {});
+  const entryIn = (from: Context, type: string, name: string): unknown => {
+    const table: unknown = ownTable(from, type);
+    return isTable(table) && Object.hasOwn(table, name) ? table[name] : undefined;
+  };
+  const listed = reads.listed ? Object.keys(context) : undefined;
+  const kinds = [...reads.types].map((type) => ({ type, kind: kindIn(context, type) }));
+  const tables = [...reads.tables].map((type) => ({ type, rows: rowsIn(context, type) }));
+  const entries = [...reads.entries].flatMap(([type, names]) =>
+    reads.tables.has(type) ? [] : [...names].map((name) => ({ type, name, value: entryIn(context, type, name) })),
+  );
+  const listsAlike = (other: Context) => {
+    if (!listed) return true;
+    const types = Object.keys(other);
+    return types.length === listed.length && listed.every((type, at) => types[at] === type);
+  };
+  return (other) =>
+    listsAlike(other) &&
+    kinds.every(({ type, kind }) => kindIn(other, type) === kind) &&
+    entries.every(({ type, name, value }) => entryIn(other, type, name) === value) &&
+    tables.every(({ type, rows }) => {
+      const now = rowsIn(other, type);
+      return now.length === rows.length && rows.every(([name, value], at) => now[at]![0] === name && now[at]![1] === value);
+    });
+};
+
 const entryHashes = new WeakMap<object, string>();
 let unhashable = 0;
 
@@ -118,8 +154,7 @@ export const contextReadsFingerprint = (
   if (reads.listed) {
     parts.push(`L${Object.keys(context).join("\u0001")}`);
   }
-  const tableOf = (type: string) =>
-    Object.hasOwn(context, type) ? context[type] : undefined;
+  const tableOf = (type: string) => ownTable(context, type);
   for (const type of [...reads.types].sort()) {
     const table = tableOf(type);
     parts.push(

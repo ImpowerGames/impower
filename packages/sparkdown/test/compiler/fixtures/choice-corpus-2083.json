@@ -9474,7 +9474,6 @@
    "rt": [],
    "diags": [
     "1@4:12-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}"
    ],
    "scopes": "cef74d06"
@@ -11432,7 +11431,6 @@
     "1@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
     "1@4:15-4:16 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
     "1@4:21-4:33 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@4:21-4:33 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
@@ -11524,7 +11522,6 @@
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
     "1@4:10-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
@@ -11579,7 +11576,6 @@
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
     "1@4:14-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
-    "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:15-4:22 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"

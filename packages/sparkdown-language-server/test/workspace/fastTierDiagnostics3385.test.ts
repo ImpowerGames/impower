@@ -193,6 +193,29 @@ describe("the edited file's shape diagnostics are published from the language se
     workspace.open();
   }, 60_000);
 
+  it("publishes a malformed number in a define value once while typing, once settled, and after an edit on another line (I-3478)", async () => {
+    const DEFINE = "define character.hero with\n  size = 16\nend\n\nscene start\n  Hello.\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: DEFINE });
+    const malformed = () => latest(MAIN)!.diagnostics.map(described).filter((d) => /Malformed number/.test(d));
+    const once = [expect.stringMatching(/^1:9-1:13 /)];
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(1, 11), "px");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    expect(malformed()).toEqual(once);
+
+    workspace.open();
+    const typed = DEFINE.replace("16", "16px");
+    const settled = coldDiagnostics(workspace, { [MAIN]: typed }, MAIN);
+    await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(settled), { timeout: 20_000 });
+    expect(malformed()).toEqual(once);
+
+    workspace.hold();
+    await edit(workspace, MAIN, 3, { start: { line: 5, character: 7 }, end: { line: 5, character: 8 } }, " there.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
+    expect(malformed()).toEqual(once);
+    workspace.open();
+  }, 60_000);
+
   it("publishes a compile of the current version as it is, and sends no fast-tier publish after it", async () => {
     const { workspace, published, latest } = await start({ [MAIN]: TEXT });
     workspace.hold();
