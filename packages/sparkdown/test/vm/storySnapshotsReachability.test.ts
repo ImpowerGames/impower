@@ -56,4 +56,27 @@ describe("settling released story snapshots", () => {
     expect(snapshots.needs(secondIds[3]!)).toEqual([secondIds[0], secondIds[1], secondIds[2]]);
     expect(snapshots.needs(secondIds[0]!)).toEqual([firstIds[2]]);
   });
+
+  test("stops walking owned snapshots on a history change once every released snapshot is known to be needed", () => {
+    let history: ProgramSnapshot[] = [];
+    const snapshots = new StorySnapshots(() => history);
+    const deltas = chain(64);
+    const ids = deltas.map((snapshot) => snapshots.own(snapshot, false));
+    snapshots.release(ids[60]!);
+    snapshots.settle();
+    counter.parents = 0;
+    for (let i = 0; i < 10; i += 1) {
+      history = deltas.slice(0, i + 1);
+      snapshots.noteHistory();
+    }
+    expect(counter.parents).toBeLessThanOrEqual(10 * 8);
+    expect(snapshots.programSnapshot(ids[60]!)).toBe(deltas[60]);
+    snapshots.release(ids[61]!);
+    snapshots.release(ids[62]!);
+    snapshots.release(ids[63]!);
+    history = [];
+    snapshots.noteHistory();
+    expect(snapshots.programSnapshot(ids[60]!)).toBeNull();
+    expect(snapshots.programSnapshot(ids[63]!)).toBeNull();
+  });
 });

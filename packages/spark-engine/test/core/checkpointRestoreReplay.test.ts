@@ -66,9 +66,9 @@ describe("resimulating from the checkpoint the previous resimulation started at"
     const resimulate = (round: number) => {
       store.truncate(31);
       const before = reads.deltas;
-      const checkpoint = store.checkpointAt(30)!;
+      const point = store.restorePointAt(30)!;
       const restoring = reads.deltas - before;
-      live.state = RuntimeState.of(checkpoint.runtime);
+      live.state = RuntimeState.of({ pe: point.executed, ce: point.ce, cde: point.cde });
       for (let n = 0; n < 2; n += 1) {
         runBeat(live.state, 200 + round * 10 + n);
         capture();
@@ -106,5 +106,42 @@ describe("resimulating from the checkpoint the previous resimulation started at"
         expect(runtimeOf(i)).toBe(expected[i]);
       }
     }
+  });
+
+  test("keeps the restored checkpoint's collections when the next capture after a truncate is a delta", () => {
+    const { live, store, expected, capture, runtimeOf } = countedStore();
+    for (let n = 0; n < 45; n += 1) {
+      runBeat(live.state, n);
+      capture();
+    }
+    const point = store.restorePointAt(30)!;
+    store.truncate(31);
+    live.state = RuntimeState.of({ pe: point.executed, ce: point.ce, cde: point.cde });
+    expect(live.state.drainDeltas()).toBeNull();
+    for (let n = 0; n < 3; n += 1) {
+      runBeat(live.state, 300 + n);
+      capture();
+    }
+    expect(store.length).toBe(34);
+    expect(runtimeOf(30)).toBe(expected[30]);
+    for (let i = 0; i < store.length; i += 1) {
+      expect(runtimeOf(i)).toBe(expected[i]);
+    }
+  });
+
+  test("hands out a restore point whose collections a restored runtime record does not share", () => {
+    const { live, store, capture, runtimeOf } = countedStore();
+    for (let n = 0; n < 15; n += 1) {
+      runBeat(live.state, n);
+      capture();
+    }
+    const kept = runtimeOf(12);
+    const point = store.restorePointAt(12)!;
+    const restored = RuntimeState.of({ pe: point.executed, ce: point.ce, cde: point.cde });
+    restored.recordExecution(9999);
+    restored.choicesEncountered[0]!.options.push("changed");
+    restored.choicesEncountered.push({ options: ["new"], selected: 0 });
+    expect(runtimeOf(12)).toBe(kept);
+    expect(point.executed.has(9999)).toBe(false);
   });
 });

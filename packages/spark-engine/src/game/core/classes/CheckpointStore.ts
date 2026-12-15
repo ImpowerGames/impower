@@ -28,6 +28,14 @@ export interface StoredCheckpoint {
   readonly runtime: RuntimeCollections;
 }
 
+export interface RestorePoint {
+  readonly snapshot: SnapshotId;
+  readonly body: string;
+  readonly executed: ReadonlySet<RecencyEntry>;
+  readonly ce: readonly Readonly<RuntimeCollections["ce"][number]>[];
+  readonly cde: readonly Readonly<RuntimeCollections["cde"][number]>[];
+}
+
 interface CheckpointEntry {
   keyframe: boolean;
   snapshot: SnapshotId;
@@ -335,20 +343,44 @@ export class CheckpointStore {
   }
 
   checkpointAt(index: number): StoredCheckpoint | null {
-    const n = this._entries.length;
-    const i = index < 0 ? n + index : index;
-    if (!Number.isInteger(i) || i < 0 || i >= n) {
+    const i = this.liveIndex(index);
+    if (i === null) {
       return null;
     }
     const entry = this._entries[i]!;
-    if (entry.folded) {
-      return null;
-    }
-    const checkpoint: StoredCheckpoint = {
+    return this.handOut({
       snapshot: entry.snapshot,
       body: entry.body,
       runtime: this.runtimeAt(i),
-    };
+    });
+  }
+
+  restorePointAt(index: number): RestorePoint | null {
+    const i = this.liveIndex(index);
+    if (i === null) {
+      return null;
+    }
+    const entry = this._entries[i]!;
+    const chain = this.chainAt(i);
+    return this.handOut({
+      snapshot: entry.snapshot,
+      body: entry.body,
+      executed: chain.pe,
+      ce: chain.ce,
+      cde: chain.cde,
+    });
+  }
+
+  protected liveIndex(index: number): number | null {
+    const n = this._entries.length;
+    const i = index < 0 ? n + index : index;
+    if (!Number.isInteger(i) || i < 0 || i >= n || this._entries[i]!.folded) {
+      return null;
+    }
+    return i;
+  }
+
+  protected handOut<T extends { readonly snapshot: SnapshotId }>(checkpoint: T): T {
     this._handedOut.set(
       checkpoint.snapshot,
       (this._handedOut.get(checkpoint.snapshot) ?? 0) + 1,
