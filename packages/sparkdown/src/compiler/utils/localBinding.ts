@@ -5,8 +5,8 @@ import { isExplicitRuleName } from "./explicitRuleNames";
 import { findChildByName } from "./findChildByName";
 import { getLocalScope, LOCAL_SCOPE_NODES } from "./localScopes";
 import { nodeNameSet } from "./nodeNameSet";
-import { CHOOSE_BLOCKS, RootLocals, THEN_CLAUSES } from "./rootLocals";
-import { topLevelNodes } from "./topLevelNodes";
+import { CHOOSE_BLOCKS, THEN_CLAUSES } from "./rootLocalParts";
+import { rootLocalsOf } from "./rootLocals";
 import { VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./variableDefinitionNames";
 import { luauNameAtStart } from "./luauName";
 
@@ -107,8 +107,6 @@ function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables
 }
 
 export class LocalBindings {
-  private roots?: RootLocals;
-
   constructor(
     private readonly tree: Tree,
     private readonly read: Read,
@@ -116,11 +114,6 @@ export class LocalBindings {
 
   private text(node: SyntaxNode): string {
     return this.read(node.from, node.to);
-  }
-
-  private rootLocals(): RootLocals {
-    this.roots ??= new RootLocals(topLevelNodes(this.tree), this.read);
-    return this.roots;
   }
 
   private modifiers(node: SyntaxNode): ReadonlySet<string> {
@@ -202,7 +195,7 @@ export class LocalBindings {
         }
       }
       if (!scope.parent) {
-        return this.rootLocals().declarationOf(name, at);
+        return rootLocalsOf(this.tree, this.read).declarationOf(name, at);
       }
       if (forLoopContents.has(scope.name)) {
         const header = loopHeader(scope);
