@@ -40,11 +40,13 @@ function outlines() {
 }
 
 describe("eight shadow outlines no layer shows are kept, whatever they weigh (#3524)", () => {
-  test("letting a ninth go drops the one let go longest ago", async () => {
+  test("letting a ninth go drops the one asked for longest ago, even when it was let go last", async () => {
     const t = outlines();
-    for (let i = 0; i < 8; i++) await t.show(`look ${i}`);
-    expect(t.encoded.map((outline) => outline.release.mock.calls.length)).toEqual(Array(8).fill(0));
-    await t.show("look 8");
+    const first = t.hold("look 0");
+    await first.outline.ready;
+    for (let i = 1; i < 9; i++) await t.show(`look ${i}`);
+    expect(t.encoded.map((outline) => outline.release.mock.calls.length)).toEqual(Array(9).fill(0));
+    first.release();
     expect(t.encoded.map((outline) => outline.release.mock.calls.length)).toEqual([1, ...Array(8).fill(0)]);
   });
 

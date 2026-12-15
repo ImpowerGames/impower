@@ -519,13 +519,15 @@ export const browserPictureLoader: PictureLoader = async (src, doc) => {
   const img = new Img();
   img.decoding = "async";
   img.src = src;
-  const [decoded, bytes] = await Promise.all([
-    img.decode().then(
-      () => true,
-      () => false,
-    ),
-    readPictureBytes(src, view),
-  ]);
+  const decode = async () => {
+    try {
+      await img.decode();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const [decoded, bytes] = await Promise.all([decode(), readPictureBytes(src, view)]);
   const traits = bytes ? await pictureFileTraits(bytes, streamInflate(view)) : undefined;
   const svg = bytes && traits?.svg && view.DOMParser ? readSvgLayer(new TextDecoder().decode(bytes), new view.DOMParser(), { view, natural: { width: img.naturalWidth, height: img.naturalHeight } })
       : undefined;

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, firefox, webkit, type BrowserType } from "playwright";
+import { chromium, firefox, webkit, type BrowserType, type Page } from "playwright";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
@@ -50,6 +50,34 @@ describe("drawing an SVG file or a pose parses it once (#3489)", () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+describe("what a look no longer shown leaves behind (#3524)", () => {
+  const inChromium = async <T>(run: (page: Page) => Promise<T>) => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto(pageUrl);
+      return await run(page);
+    } finally {
+      await browser.close();
+    }
+  };
+
+  test("a drawing is released when its last user lets it go, and is drawn again when it is asked for again", { timeout: 60_000 }, async () => {
+    const after = await inChromium((page) => page.evaluate(() => (window as unknown as { drawTwice(): Promise<unknown> }).drawTwice()));
+    expect(after).toEqual([
+      { drawn: 1, released: 1 },
+      { drawn: 2, released: 2 },
+    ]);
+  });
+
+  test("artifacts no look uses are kept to 8 MB, the one used longest ago dropped first", { timeout: 60_000 }, async () => {
+    const asked = await inChromium((page) =>
+      page.evaluate(() => (window as unknown as { artifactsAskedFor(keys: string[], megabytes: number): Promise<string[]> }).artifactsAskedFor(["a", "b", "c", "c", "b", "a"], 3)),
+    );
+    expect(asked).toEqual(["a", "b", "c", "a"]);
   });
 });
 

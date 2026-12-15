@@ -112,9 +112,10 @@ export class CubicArc {
     const { reached, chords } = this;
     const target = fraction * reached[ARC_STEPS]!;
     for (let i = 1; i <= ARC_STEPS; i++) {
-      if (reached[i]! < target) continue;
-      const d = chords[i]!;
-      return d === 0 ? (i - 1) / ARC_STEPS : (i - 1 + (target - reached[i - 1]!) / d) / ARC_STEPS;
+      if (reached[i]! >= target) {
+        const d = chords[i]!;
+        return d === 0 ? (i - 1) / ARC_STEPS : (i - 1 + (target - reached[i - 1]!) / d) / ARC_STEPS;
+      }
     }
     return 1;
   }

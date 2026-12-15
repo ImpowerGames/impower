@@ -1,19 +1,25 @@
+import { MORPH_BAKE_FORMAT, type MorphRef } from "@impower/sparkdown/src/morph/types";
 import NOVA from "../../../../../.agents/skills/drive-vscode-web/fixtures/pacing/project/assets/nova.svg";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { browserSvgLayerRasterizer, readSvgLayer } from "../../../src/app/morph/svgLayerFile";
 
 const SIZE = { width: 640, height: 480 };
 
-async function parsesPerRaster() {
+function portrait() {
   const verdict = readSvgLayer(NOVA, new DOMParser(), { view: window });
   if (!("source" in verdict)) throw new Error("the fixture portrait is refused");
+  return verdict.source;
+}
+
+async function parsesPerRaster() {
+  const source = portrait();
   const parse = DOMParser.prototype.parseFromString;
   let parses = 0;
   DOMParser.prototype.parseFromString = function (...args) {
     parses += 1;
     return parse.apply(this, args);
   };
-  const raster = await browserSvgLayerRasterizer(verdict.source, { width: 1600, height: 1200 }, SIZE.width, SIZE.height, document).finally(() => {
+  const raster = await browserSvgLayerRasterizer(source, { width: 1600, height: 1200 }, SIZE.width, SIZE.height, document).finally(() => {
     DOMParser.prototype.parseFromString = parse;
   });
   if (!raster) throw new Error("the rasterizer refused the portrait");
@@ -53,4 +59,54 @@ async function showOutline() {
   return url;
 }
 
-Object.assign(window, { parsesPerRaster, drawOutline, showOutline });
+const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+async function drawTwice() {
+  const source = portrait();
+  const work = { drawn: 0, released: 0 };
+  const playback = MorphPlayback.for(overlay);
+  playback.configure({
+    rasterizeSvgLayer: async (...args) => {
+      const raster = await browserSvgLayerRasterizer(...args);
+      if (!raster) return undefined;
+      work.drawn += 1;
+      return {
+        image: raster.image,
+        release: () => {
+          work.released += 1;
+          raster.release();
+        },
+      };
+    },
+  });
+  const after: (typeof work)[] = [];
+  for (let i = 0; i < 2; i++) {
+    const drawing = await playback.raster(source, { width: 1600, height: 1200 }, SIZE.width, SIZE.height, document);
+    drawing!.release();
+    after.push({ ...work });
+    await settled();
+  }
+  return after;
+}
+
+async function artifactsAskedFor(keys: string[], megabytes: number) {
+  const asked: string[] = [];
+  const own = window.fetch;
+  window.fetch = async (input) => {
+    asked.push(String(input));
+    return new Response(JSON.stringify({ format: MORPH_BAKE_FORMAT, key: "", status: "live", rest: "x".repeat((megabytes * 1024 * 1024) / 2), parts: [], segments: [] }));
+  };
+  try {
+    const playback = new MorphPlayback(overlay);
+    for (const key of keys) {
+      const ref: MorphRef = { morphs: ["blink"], key, image: key, selection: "{}", groups: [], src: key };
+      playback.request([{ morph: { plays: [{ ref }] } as never }]);
+      await settled();
+    }
+  } finally {
+    window.fetch = own;
+  }
+  return asked;
+}
+
+Object.assign(window, { parsesPerRaster, drawOutline, showOutline, drawTwice, artifactsAskedFor });

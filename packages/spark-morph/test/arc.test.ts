@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ArcLoop, CubicArc, evalCubic } from "../src/geometry/cubic";
+import { ArcLoop, chainToPolyline, CubicArc, evalCubic } from "../src/geometry/cubic";
 import type { Cubic, Point } from "../src/index";
 
 const curve: Cubic = { p0: [0, 0], c1: [40, 90], c2: [120, -70], p1: [160, 20] };
@@ -33,6 +33,18 @@ describe("a cubic's arc is measured once and read at any fraction of its length"
     const arc = new CubicArc(line);
     expect([-1, 0.25, 2].map((at) => arc.tAt(at))).toEqual([0, 0.25, 1]);
     expect([-1, 0.25, 2].map((at) => arc.fractionAt(at))).toEqual([0, 0.25, 1]);
+  });
+
+  test("a curve that doubles back is read from end to end, and one of no length stays at its point", () => {
+    const back = new CubicArc({ p0: [0, 0], c1: [30, 0], c2: [-20, 0], p1: [10, 0] });
+    expect([0, 1].map((at) => back.tAt(at))).toEqual([0, 1]);
+    expect([0, 1].map((at) => back.fractionAt(at))).toEqual([0, 1]);
+    const point = new CubicArc({ p0: [5, 5], c1: [5, 5], c2: [5, 5], p1: [5, 5] });
+    expect([0, 0.5, 1].map((at) => point.pointAt(at))).toEqual([[5, 5], [5, 5], [5, 5]]);
+  });
+
+  test("a chain drawn with one point is drawn at its end", () => {
+    expect(chainToPolyline([curve], 1)).toEqual([curve.p1]);
   });
 
   test("reading a loop at many places measures each of its curves once", () => {
