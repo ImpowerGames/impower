@@ -315,6 +315,7 @@ import {
 } from "../utils/clauseWordKind";
 import { closeMatch } from "../utils/closeMatch";
 import { evaluatedIn, PassWorkCounter, topLevelNodeCount, type PassWorkReading } from "../utils/passWork";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   imageHolders,
   layoutElementNames,
@@ -2819,7 +2820,7 @@ export class SparkdownCompiler {
     this._passWork.walked("topLevelStatements", uri, tree && document ? tree : undefined);
     const topLevel =
       tree && document
-        ? topLevelStatements(tree.topNode, (from, to) =>
+        ? topLevelStatements(topLevelNodes(tree), (from, to) =>
             document.read(from, to),
           )
         : undefined;
@@ -2833,7 +2834,7 @@ export class SparkdownCompiler {
     const flowTree = hasLuauExtension(uri) ? undefined : this.documents.tree(uri);
     this._passWork.walked("sceneStatementsAfterBranches", uri, flowTree);
     const sceneResumes = new Set(
-      flowTree ? sceneStatementsAfterBranches(flowTree.topNode) : [],
+      flowTree ? sceneStatementsAfterBranches(topLevelNodes(flowTree)) : [],
     );
     const resumesScene = (from: number): boolean => sceneResumes.has(from);
     const misplacedLocals = new Set<number>();
@@ -2844,7 +2845,7 @@ export class SparkdownCompiler {
     this._passWork.walked("misplacedDeclarations", uri, placementTree && document ? placementTree : undefined);
     if (placementTree && document) {
       for (const misplaced of misplacedDeclarations(
-        placementTree.topNode,
+        topLevelNodes(placementTree),
         (from, to) => document.read(from, to),
       )) {
         if (misplaced.statement !== undefined) {
@@ -3148,7 +3149,12 @@ export class SparkdownCompiler {
           }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
         } else {
-          remapContent(content, lineNumberOffset);
+          if (
+            content !== rec.block.content ||
+            this._chunkStampOffset.get(compiledBlock) !== lineNumberOffset
+          ) {
+            remapContent(content, lineNumberOffset);
+          }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
           const flow = content[0];
           if (flow) {
