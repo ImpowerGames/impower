@@ -485,16 +485,17 @@ export class SparkdownCombinedAnnotator {
     const walkTo = window.to ?? tree.length;
     const found: SparkdownAnnotationRanges["validations"] = [];
     validations.begin(walkFrom, walkTo);
-    tree.iterate({
-      from: walkFrom,
-      to: walkTo,
-      enter: (nodeRef) => {
+    eachNodeTouching(
+      tree,
+      walkFrom,
+      walkTo,
+      (nodeRef) => {
         validations.enter(found, nodeRef, walkFrom, walkTo);
       },
-      leave: (nodeRef) => {
+      (nodeRef) => {
         validations.leave(found, nodeRef, walkFrom, walkTo);
       },
-    });
+    );
     validations.end();
     return RangeSet.of(
       found.filter((mark) => mark.to >= from && mark.from <= to),
