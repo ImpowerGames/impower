@@ -153,10 +153,10 @@ describe("tree assembly after a one-line edit inside a long block (impower-inter
     expect(long.copied).toBeLessThanOrEqual(short.copied * 2);
   });
 
-  test("the tree buffers copied by an edit of the block's first line do not grow with the block", () => {
-    const name = { line: 0, character: "scene ".length, text: "act_two" };
-    const short = editInsideBlock(80, 10, ["act_2"], undefined, name);
-    const long = editInsideBlock(320, 10, ["act_2"], undefined, name);
+  test("the tree buffers copied by an edit of the block's first choice do not grow with the block", () => {
+    const target = { line: 3, character: "    + [".length, text: "Success" };
+    const short = editInsideBlock(80, 10, ["Caught"], undefined, target);
+    const long = editInsideBlock(320, 10, ["Caught"], undefined, target);
     expect(long.incremental).toBe(long.cold);
     expect(long.copied).toBeGreaterThan(0);
     expect(long.copied).toBeLessThanOrEqual(short.copied * 2);

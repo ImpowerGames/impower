@@ -87,6 +87,16 @@ function cachedRunEnd(chunks: Chunk[], start: number): number {
   return start + members.length - 1;
 }
 
+function lastRun(chunks: readonly Chunk[], end: number): IReusedRecords | undefined {
+  for (let i = end - 1; i >= 0; i--) {
+    const run = chunks[i]!.run;
+    if (run) {
+      return run.reused;
+    }
+  }
+  return undefined;
+}
+
 function runReused(
   chunks: Chunk[],
   start: number,
@@ -582,7 +592,7 @@ export class Compiler {
         });
       }
       const splitAhead = right.findAheadSplitPoint(editedTo);
-      this.editedRun = (right.chunks[0]?.run ?? right.chunks[1]?.run)?.reused;
+      this.editedRun = lastRun(right.chunks, splitAhead.index ?? right.chunks.length);
       if (splitAhead.chunk && splitAhead.index != null) {
         const before = right.get(splitAhead.index - 1) ?? this.packet.last;
         const aheadSplitBuffer = right.split(splitAhead.index);
