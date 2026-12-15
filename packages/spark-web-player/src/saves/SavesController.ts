@@ -63,6 +63,7 @@ export class SavesController {
   protected _unsaved: Record<string, string> = {};
   protected _note: (SaveNoteState & { id?: string }) | null = null;
   protected _noteTimer?: ReturnType<typeof setTimeout>;
+  protected _disposed = false;
   protected _lastRunScenes = new Map<string, string>();
   protected _run = newId();
   protected _changes: Promise<unknown> = Promise.resolve();
@@ -248,6 +249,9 @@ export class SavesController {
   }
 
   protected showNote(note: SaveNoteState & { id?: string }) {
+    if (this._disposed) {
+      return;
+    }
     if (this._noteTimer) {
       clearTimeout(this._noteTimer);
     }
@@ -593,6 +597,7 @@ export class SavesController {
   };
 
   dispose() {
+    this._disposed = true;
     if (this._noteTimer) {
       clearTimeout(this._noteTimer);
       this._noteTimer = undefined;
