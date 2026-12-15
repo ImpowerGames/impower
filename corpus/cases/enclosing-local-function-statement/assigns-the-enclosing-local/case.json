@@ -1,0 +1,8 @@
+{
+  "area": "enclosing-local-function-statement",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/EnclosingLocalFunctionStatement.test.ts",
+    "test": "function statement naming an enclosing function's local > assigns the enclosing local"
+  }
+}

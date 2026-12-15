@@ -1,0 +1,25 @@
+store health = 100
+store armor = 5
+
+function hurt(amount)
+  local left = health - amount
+  health = left
+  return left
+end
+
+function outer()
+  local n = 0
+  local bump = function()
+    n = n + 1
+    return n
+  end
+  return bump()
+end
+
+scene start
+  First.
+  & hurt(25)
+  Hurt {health}.
+  Got {outer()}.
+  done
+end

@@ -1,0 +1,9 @@
+function f()
+  local w: number --[[a
+  b]] -- c
+  w = 5
+  return w
+end
+scene start
+  Value {f()}.
+end

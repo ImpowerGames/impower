@@ -1,6 +1,8 @@
 import { nodeNameSet } from "../utils/nodeNameSet";
 import { type SyntaxNode } from "@lezer/common";
 import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
+import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
@@ -34,6 +36,7 @@ import {
 import { lowerBranch } from "./lowerers/lowerBranch";
 import { lowerChoice } from "./lowerers/lowerChoice";
 import {
+  DISPLAY_LINE_TYPES,
   lowerBlockAction,
   lowerBlockDialogue,
   lowerBlockHeading,
@@ -52,6 +55,7 @@ import { lowerDivert } from "./lowerers/lowerDivert";
 import {
   lowerDoneStatement,
   lowerFinStatement,
+  unreachableAfter,
 } from "./lowerers/lowerDoneOrFin";
 import { lowerGlue } from "./lowerers/lowerGlue";
 import { lowerLabelAnchor } from "./lowerers/lowerLabelAnchor";
@@ -59,6 +63,8 @@ import { lowerInclude } from "./lowerers/lowerInclude";
 import { lowerRun } from "./lowerers/lowerRun";
 import { lowerLuauDefine } from "./lowerers/lowerLuauDefine";
 import { lowerLuauStyle } from "./lowerers/lowerLuauStyle";
+import { lowerConfigDefine } from "./lowerers/lowerConfigDefine";
+import { configDefineKind } from "../utils/defineParts";
 import { lowerLuauStructDefine } from "./lowerers/lowerLuauStructDefine";
 import { lowerLuauUI, lowerLuauScreen } from "./lowerers/lowerLuauUI";
 import { lowerLuauExternalDeclaration } from "./lowerers/lowerLuauExternalDeclaration";
@@ -84,7 +90,7 @@ import {
 } from "./utils/debugMetadata";
 import { CONSTRAINT_GENERATOR_RECURSION_LIMIT } from "../typecheck/ConstraintGenerator";
 import { offsetAt, readBlockAst } from "./utils/luauAst";
-import { forwardBlockDiagnostics } from "./utils/unwrapBlock";
+import { forwardBlockDiagnostics, unwrapBlockContent } from "./utils/unwrapBlock";
 import {
   closeStatement,
   openStatement,
@@ -100,6 +106,19 @@ const BLOCK_STATEMENTS: ReadonlySet<string> = nodeNameSet([
   "LuauSparkdownSequentialAlternatorBlock",
   "LuauSparkdownSingleLineSequentialAlternatorBlock",
 ]);
+
+const canLeaveFlow = (name: string): boolean =>
+  name === "Divert" || Object.hasOwn(DISPLAY_LINE_TYPES, name);
+
+function leavesFlow(block: CompiledBlock): boolean {
+  return (block.content ?? []).some((obj) =>
+    (obj instanceof Weave ? obj.content : [obj]).some(
+      (part) =>
+        part instanceof TunnelOnwards ||
+        (part instanceof Divert && !part.isTunnel && !part.isThread),
+    ),
+  );
+}
 
 export function lower(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -150,7 +169,14 @@ function lowerInner(
     const block = lowerNode(nodeRef, ctx);
     return block && { diagnostics: block.diagnostics };
   }
-  return lowerNode(nodeRef, ctx);
+  const block = lowerNode(nodeRef, ctx);
+  if (block && canLeaveFlow(nodeRef.name) && leavesFlow(block)) {
+    const unreachable = unreachableAfter(nodeRef, ctx);
+    if (unreachable) {
+      block.diagnostics = [...(block.diagnostics ?? []), unreachable];
+    }
+  }
+  return block;
 }
 
 function lowerNode(
@@ -221,8 +247,10 @@ function lowerNode(
     case "LuauSparkdownSequentialAlternatorBlock":
     case "LuauSparkdownSingleLineSequentialAlternatorBlock":
       return lowerSparkdownSequentialAlternatorBlock(nodeRef, ctx);
-    case "LuauDefine":
-      return lowerLuauDefine(nodeRef, ctx);
+    case "LuauDefine": {
+      const kind = configDefineKind(nodeRef.node, (from, to) => ctx.read(from, to));
+      return kind ? lowerConfigDefine(nodeRef, kind, ctx) : lowerLuauDefine(nodeRef, ctx);
+    }
     case "LuauStyle":
       return lowerLuauStyle(nodeRef, ctx);
     case "LuauLayout":
@@ -235,8 +263,12 @@ function lowerNode(
       return lowerLuauStructDefine(nodeRef, ctx, "animation");
     case "LuauTheme":
       return lowerLuauStructDefine(nodeRef, ctx, "theme");
+    case "LuauFraming":
+      return lowerLuauStructDefine(nodeRef, ctx, "framing");
     case "LuauMorph":
       return lowerLuauStructDefine(nodeRef, ctx, "morph");
+    case "LuauStream":
+      return lowerLuauStructDefine(nodeRef, ctx, "stream");
     case "LuauExternalDeclaration":
       return lowerLuauExternalDeclaration(nodeRef, ctx);
     case "LuauUntilCondition":
@@ -468,18 +500,5 @@ function appendBlockContent(
   ctx: LowerContext,
 ): void {
   forwardBlockDiagnostics(block, ctx);
-  if (!block.content) return;
-  for (const obj of block.content) {
-    if (obj instanceof Weave) {
-      const wrapperMetadata = obj.ownDebugMetadata;
-      for (const inner of obj.content) {
-        if (wrapperMetadata && !inner.ownDebugMetadata) {
-          inner.debugMetadata = wrapperMetadata;
-        }
-        result.push(inner);
-      }
-    } else {
-      result.push(obj);
-    }
-  }
+  result.push(...unwrapBlockContent(block));
 }

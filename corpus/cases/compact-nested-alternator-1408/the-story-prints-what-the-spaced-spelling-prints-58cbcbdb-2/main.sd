@@ -1,0 +1,8 @@
+function f()
+  local t = { cycle match("x") | x = "a" end |, 2 }
+  return #t
+end
+
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,5 @@
+scene start
+  HERO: Wait ..
+  .. right there.
+  done
+end

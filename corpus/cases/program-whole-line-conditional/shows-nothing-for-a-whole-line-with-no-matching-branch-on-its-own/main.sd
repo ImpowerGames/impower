@@ -1,0 +1,4 @@
+scene start
+  {if false then "hidden"}
+  Done.
+end

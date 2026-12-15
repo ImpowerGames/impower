@@ -1,0 +1,8 @@
+{
+  "area": "regex-literal-division",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/RegexLiteralDivision.test.ts",
+    "test": "regex literal vs division > `a / b / c` evaluates to 1"
+  }
+}

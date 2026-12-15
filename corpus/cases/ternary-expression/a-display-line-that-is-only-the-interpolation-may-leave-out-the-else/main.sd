@@ -1,0 +1,10 @@
+scene start
+  {if f() then "A"}
+  {if false then "x" elseif f() then "B"}
+end
+scene main
+  {if f() then "C"}
+end
+function f()
+  return true
+end

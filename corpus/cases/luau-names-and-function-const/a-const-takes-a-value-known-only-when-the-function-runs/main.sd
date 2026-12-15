@@ -1,0 +1,7 @@
+function run(f)
+  const thevalue = f.fn
+  return thevalue
+end
+scene start
+  Go {run({fn = 1})}.
+end

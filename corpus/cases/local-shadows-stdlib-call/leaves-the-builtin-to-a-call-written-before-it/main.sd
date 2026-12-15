@@ -1,0 +1,6 @@
+scene start
+  Before {type(7)} {math.abs(-3)}.
+  local type = function(v) return 'custom' end
+  local math = { abs = function(v) return 77 end }
+  After {type(7)} {math.abs(-3)}.
+end

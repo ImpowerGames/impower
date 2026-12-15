@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local h = function(v) return v * 3 end
+  local w = (h) (2)
+  return w
+end

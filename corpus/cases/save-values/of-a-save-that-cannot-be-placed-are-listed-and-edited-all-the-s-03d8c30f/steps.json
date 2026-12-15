@@ -1,0 +1,13 @@
+[
+  {"op":"createVm","options":{"saveHistory":1}},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"at-first"},
+  {"op":"setProgram","edit":"edit-1"},
+  {"op":"run"},
+  {"op":"loadSave","save":"at-first"},
+  {"op":"loadSaveValues","save":"at-first"},
+  {"op":"saveValues"},
+  {"op":"applySaveValues","changes":[{"key":"local:0:x","value":7}]},
+  {"op":"saveValues"},
+  {"op":"standing"}
+]

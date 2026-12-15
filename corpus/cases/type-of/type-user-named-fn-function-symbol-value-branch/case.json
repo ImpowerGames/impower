@@ -1,0 +1,8 @@
+{
+  "area": "type-of",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TypeOf.test.ts",
+    "test": "type(v) reports 'function' for callable values > type(user_named_fn) == 'function' (symbol value branch)"
+  }
+}

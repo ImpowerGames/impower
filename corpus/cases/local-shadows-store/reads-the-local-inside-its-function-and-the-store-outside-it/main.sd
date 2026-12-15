@@ -1,0 +1,8 @@
+store health = 5
+scene start
+  Value {f(2)} {health}.
+end
+function f(n)
+  local health = n
+  return health
+end

@@ -1,0 +1,2 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":false,"failure":{"kind":"newerFormat","format":4,"message":"The save is of format version 4, newer than this engine reads (3)."}}

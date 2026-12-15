@@ -1,0 +1,3 @@
+scene start
+  Value {cycle "a" | (!true) | "b" end}.
+end

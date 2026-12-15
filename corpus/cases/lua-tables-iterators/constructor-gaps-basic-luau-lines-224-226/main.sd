@@ -1,0 +1,17 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {5, 6, 7, nil, 8}
+assert(t[3] == 7)
+assert(t[4] == nil)
+assert(t[5] == 8)
+local a = ''
+for k in ipairs(t) do a = a .. k end
+assert(a == "123", "got " .. a)
+
+end

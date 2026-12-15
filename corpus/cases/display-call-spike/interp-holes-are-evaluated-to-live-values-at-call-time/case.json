@@ -1,0 +1,8 @@
+{
+  "area": "display-call-spike",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/displayCall.spike.test.ts",
+    "test": "SPIKE: display() Luau-call transport > {interp} holes are evaluated to LIVE values at call time"
+  }
+}

@@ -1,0 +1,14 @@
+function outer()
+  local math = { abs = function(v) return 77 end }
+  local type = function(v) return 'custom' end
+  local function g()
+    local c = function() return tostring(math.abs(-3)) .. ' ' .. type(7) end
+    local math = {}
+    local type = 1
+    return c()
+  end
+  return g()
+end
+scene start
+  Got {outer()}.
+end

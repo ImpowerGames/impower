@@ -1,0 +1,14 @@
+theme dawn {
+  g = 1
+}
+define thing with
+  go()
+    theme dusk {
+      g = 7
+    }
+    return 0
+  end
+end
+scene start
+  Go {thing:go()}. Registered {theme.dusk ~= nil}.
+end

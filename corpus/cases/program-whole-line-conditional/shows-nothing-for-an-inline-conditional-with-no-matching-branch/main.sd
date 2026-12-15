@@ -1,0 +1,4 @@
+scene start
+  X {if false then "inline"}.
+  Done.
+end

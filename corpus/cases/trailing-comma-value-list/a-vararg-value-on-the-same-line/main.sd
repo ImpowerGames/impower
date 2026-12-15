@@ -1,0 +1,7 @@
+function f(...)
+  local a, b = 0, ...
+  return b
+end
+scene start
+  Value {f(7, 8)}.
+end

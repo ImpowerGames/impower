@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local v = debug.info(999, "s")
+host_record(v == nil)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == true then
+  end
+  return true
+end

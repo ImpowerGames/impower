@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function g() return 1 end
+local function changeFixed() function g(...) return select("#", ...) + 3 end end
+changeFixed()
+assert(g() == 3, tostring(g()))
+assert(g(1, 2) == 5, tostring(g(1, 2)))
+
+end

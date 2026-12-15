@@ -1,0 +1,8 @@
+{
+  "area": "program-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFunctions.test.ts",
+    "test": "a function value as a table key > is a key of its own, apart from the text tostring gives it"
+  }
+}

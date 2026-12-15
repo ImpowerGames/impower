@@ -1,0 +1,9 @@
+function f(sceneValue, branchValue)
+  return (
+    sceneValue
+    + branchValue
+  )
+end
+scene start
+  Value {f(4, 5)}.
+end

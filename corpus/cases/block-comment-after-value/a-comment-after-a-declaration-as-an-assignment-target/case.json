@@ -1,0 +1,8 @@
+{
+  "area": "block-comment-after-value",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BlockCommentAfterValue.test.ts",
+    "test": "a statement after a same-line block comment after a value runs > a comment after a declaration as an assignment target"
+  }
+}

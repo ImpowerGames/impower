@@ -1,0 +1,8 @@
+{
+  "area": "choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Choices.test.ts",
+    "test": "Choices (ported from inkjs) > choice text appears in currentChoices[0].text"
+  }
+}

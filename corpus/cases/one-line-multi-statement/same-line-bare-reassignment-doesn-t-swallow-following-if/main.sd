@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+b = 1 if b == 1 then b = 99 end
+assert(b == 99, "got " .. tostring(b))
+
+end

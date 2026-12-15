@@ -1,0 +1,13 @@
+scene start
+
+  choose
+    ALICE: Pick one.
+    & ring()
+    * One
+    * Two
+  end
+end
+
+function ring(...)
+  
+end

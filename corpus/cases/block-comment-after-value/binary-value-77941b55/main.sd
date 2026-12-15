@@ -1,0 +1,8 @@
+function f()
+  local w = 2 + 3 --[[a
+  ]] print(1)
+  return w
+end
+scene start
+  Value {f()}.
+end

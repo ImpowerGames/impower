@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local a = setmetatable({}, { __tostring = function(x) return x.name end })
+local ok, err = pcall(tostring, a)
+assert(not ok and err == "'__tostring' must return a string")
+a.name = "gororoba"
+assert(tostring(a) == "gororoba")
+local n = setmetatable({}, { __tostring = function() return 42 end })
+assert(tostring(n) == "42")
+
+
+end

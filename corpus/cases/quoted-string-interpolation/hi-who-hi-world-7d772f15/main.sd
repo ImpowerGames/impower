@@ -1,0 +1,5 @@
+store who = "world"
+store n = 2
+scene start
+  {"hi {who}"}
+end

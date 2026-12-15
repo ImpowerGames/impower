@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {x = 1, y = 2}
+t.x = nil
+local a = ''
+for k in pairs(t) do a = a .. k end
+assert(a == "y", "got " .. a)
+
+end

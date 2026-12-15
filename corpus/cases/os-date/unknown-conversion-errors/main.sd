@@ -1,0 +1,14 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(os.date("!%Q", 1779287445))
+end
+
+function host_record(...)
+  if select("#", ...) < 0 then
+  end
+end

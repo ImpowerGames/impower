@@ -26,7 +26,7 @@ end
 - **Blocks** (`{ … }`) hold an element's children.
 - **Classes** (written with a dot, like `.start`) let `style` blocks target an element.
 - **Content** (in quotes) is what the player sees.
-- **Props** (`#name=value`) customize layout, style, or behavior.
+- **Props** (`#name=value`, or `#name` alone to switch one on) customize layout, style, or behavior.
 - **Events** (`@name=action`) respond to interactions.
 
 ---
@@ -59,6 +59,25 @@ function quit_game() end
 - **Everything between `{` and `}`** is the element tree.
 
 The keywords that declare configuration, `layout`, `component`, `screen`, `style`, `animation`, `theme` and `morph`, all take a brace body: `layout main { … }`. A `define` (`define hero as character with … end`) and the story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
+
+The story never falls into a scene or a branch, or out of one. A scene runs its own lines from top to bottom and skips every `branch` written in it, including what the branch holds up to its `end`; the scene's lines after that `end` run next. A branch runs only when the story goes to it, and reaching its `end` does not return to the scene. A scene that starts with a branch does not enter it, so write `-> name` where the branch should run:
+
+```sparkdown
+scene start
+  You reach the gate.
+  -> knock
+  branch knock
+    You knock twice.
+  end
+  This line never runs: the story went to the branch, which ends at its end.
+end
+```
+
+Without `-> knock`, the scene shows "You reach the gate." and then the last line, and the branch never runs.
+
+What a scene's or a branch's `end` does depends on how the story got there. Reached by a divert (`-> name`), it ends the story. Reached by a tunnel (`-> name ->`), it also ends the story: a tunnel returns to the line after it only through `->->`, so end every flow a tunnel goes to with `->->`. Reached by a thread (`<- name`), it ends the thread, and the story goes on after the `<-`.
+
+The editor marks lines the story can never run with the hint "Unreachable statement detected.", which VS Code draws faded and the web editor underlines with dots. It marks a branch that no divert, tunnel, thread or choice goes to, from its `branch` line to its `end`, and the lines after a `done`, a `fin` or a divert that leaves (`-> name`, `-> a -> b`, `->->`, or a line of text ending in one, such as `You leave. -> outside`), up to the next `label`, `branch`, choice, arm, `else`, `elseif` or `end` of the body that holds them. A tunnel that returns (`-> name ->`) and a thread (`<- name`) leave nothing marked. The mark is a hint: the script still compiles and plays. A scene is where a story can start, so a scene nothing goes to is never marked.
 
 > Layouts belong to _screens_ (navigation groups). You rarely need to think about screens until you have more than one full-screen view — [Screens & Navigation](./Screens.md) covers that.
 
@@ -239,6 +258,29 @@ row #background-color={team_color} {
 ```
 
 > Inline props take a leading `#` (`#child-gap=16`). Properties inside a `style` block use `key = value` instead (`child-gap = 16`) — see [Styling](./StyleProps.md).
+
+### `#clear`: content that lasts one line
+
+A prop written with no value, such as `#clear`, is switched on. `#clear` decides how long the content the story writes into an element lasts:
+
+```sparkdown
+layout main {
+  stage {
+    backdrop { image }
+    portrait #clear { image }
+  }
+}
+```
+
+- Without `#clear`, an element keeps its content until something replaces it or the script hides it. Here the backdrop stays up from line to line.
+- With `#clear`, its content lasts as long as the line that put it there is on screen. A line is on screen until the next line shows, and a beat that carries on in the same box after a `>` break is still the same line. Here a portrait shown for one line is gone on the next line that shows no portrait.
+- If the next line writes to the same element, the content is replaced, not emptied.
+- An element with no content is not on screen.
+- `#clear` belongs to the element it is written on: another element with the same name and no `#clear` keeps its content, while a line that writes to the name still writes to both. An element inside a component takes `#clear` the same way, and each place the component is used has its own copy.
+
+A text part that a line can leave out, such as the speaker's name or a parenthetical, needs `#clear`, or it keeps showing the last one. The built-in text box marks each of its parts `#clear`. Leaving it off gives a heading or a caption that stays until the next one.
+
+In the editor, typing `#` after an element in a layout offers `clear`, and hovering over `#clear` describes it.
 
 ---
 

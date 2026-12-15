@@ -1,23 +1,26 @@
 import { useComputed } from "@preact/signals";
 import { isScriptPath } from "../utils/scriptFiles";
-import workspace from "./WorkspaceStore";
+import { projectPath } from "./problems/problemEntries";
+import problems from "./problems/ProblemsStore";
+
+const MAIN_SCRIPT = "main.sd";
 
 export function useDiagnosticColor(filename?: string): string {
   return useComputed(() => {
-    const summary = workspace.state.value.debug?.diagnosticsSummary;
-    if (!summary) return "";
+    const summary = problems.summary.value;
     let errors = 0;
     let warnings = 0;
     for (const [uri, counts] of Object.entries(summary)) {
+      const path = projectPath(uri);
       const matches = filename
-        ? uri.endsWith("/" + filename)
-        : isScriptPath(uri) && !uri.endsWith("/main.sd");
+        ? path === filename
+        : isScriptPath(uri) && path !== MAIN_SCRIPT;
       if (!matches) continue;
       errors += counts.errors;
       warnings += counts.warnings;
     }
-    if (errors > 0) return "text-danger-500";
-    if (warnings > 0) return "text-warning-500";
+    if (errors > 0) return "text-error-strong";
+    if (warnings > 0) return "text-warning-strong";
     return "";
   }).value;
 }

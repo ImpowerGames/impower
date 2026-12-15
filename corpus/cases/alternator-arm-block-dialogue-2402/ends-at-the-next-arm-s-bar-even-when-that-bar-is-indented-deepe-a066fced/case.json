@@ -1,0 +1,8 @@
+{
+  "area": "alternator-arm-block-dialogue-2402",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/AlternatorArmBlockDialogue2402.test.ts",
+    "test": "a block dialogue opened right after an alternator arm's bar > ends at the next arm's bar even when that bar is indented deeper than the first"
+  }
+}

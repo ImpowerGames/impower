@@ -12,7 +12,9 @@ export const STRUCT_KEYWORD_BLOCK_NAMES = nodeNameSet([
   "LuauStyle",
   "LuauAnimation",
   "LuauTheme",
+  "LuauFraming",
   "LuauMorph",
+  "LuauStream",
   "LuauLayout",
   "LuauComponent",
   "LuauScreen",
@@ -84,6 +86,18 @@ export function braceBodyParts(body: SyntaxNode): {
         content: findChildByName(body, "LuauSparkleBraceBody_content"),
         end: findChildByName(body, "LuauSparkleBraceBody_end"),
       };
+    case "LuauDefineBody":
+      return {
+        begin: findChildByName(body, "LuauDefineBody_begin"),
+        content: findChildByName(body, "LuauDefineBody_content"),
+        end: findChildByName(body, "LuauDefineBody_end"),
+      };
+    case "LuauDefineBlock":
+      return {
+        begin: findChildByName(body, "LuauDefineBlock_begin"),
+        content: findChildByName(body, "LuauDefineBlock_content"),
+        end: findChildByName(body, "LuauDefineBlock_end"),
+      };
     default:
       return {
         begin: findChildByName(body, "LuauStructBlockBody_begin"),
@@ -151,6 +165,7 @@ export function sparkleElementKeyParts(element: SyntaxNode): {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       switch (child.name) {
         case "LuauSparkleElementName":
+        case "LuauSparkleEntryElementName":
         case "BuiltinComponentName":
           name ??= child;
           break;

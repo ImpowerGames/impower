@@ -1,0 +1,8 @@
+{
+  "area": "variadic-call-spread",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicCallSpread.test.ts",
+    "test": "multi-return spread at variadic call sites > concat(pcall(empty fn)) — basic.luau line 36"
+  }
+}

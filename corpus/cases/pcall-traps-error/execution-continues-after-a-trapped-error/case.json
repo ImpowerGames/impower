@@ -1,0 +1,8 @@
+{
+  "area": "pcall-traps-error",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/PcallTrapsError.test.ts",
+    "test": "pcall traps `error()` calls > execution continues after a trapped error"
+  }
+}

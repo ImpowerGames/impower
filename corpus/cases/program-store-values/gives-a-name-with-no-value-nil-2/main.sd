@@ -1,0 +1,5 @@
+store a, b = 1
+
+scene start
+  Value {a} and {b}.
+end

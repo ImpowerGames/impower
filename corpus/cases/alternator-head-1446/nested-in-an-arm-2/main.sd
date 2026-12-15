@@ -1,0 +1,3 @@
+scene start
+  Value {cycle | (queue | 'a' end) | 'b' end}.
+end

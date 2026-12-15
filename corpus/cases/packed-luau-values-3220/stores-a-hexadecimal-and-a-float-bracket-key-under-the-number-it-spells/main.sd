@@ -1,0 +1,4 @@
+scene start
+  local t = { [0x10] = "hex", [2.0] = "two" }
+  Keys {t[16]} {t[2]} {#{ "a", "b", [3] = "c" }}.
+end

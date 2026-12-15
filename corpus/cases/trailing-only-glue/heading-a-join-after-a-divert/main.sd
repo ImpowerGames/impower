@@ -1,0 +1,6 @@
+scene start
+  $: You go -> outdoors
+end
+scene outdoors
+  outside.
+end

@@ -1,0 +1,5 @@
+function run() return string.format("%d-%s", 5, "x") end
+
+scene start
+  Got {run()}.
+end

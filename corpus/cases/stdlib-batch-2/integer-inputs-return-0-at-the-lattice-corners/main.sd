@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(math.noise(0, 0, 0))
+host_record(math.noise(1, 0, 0))
+host_record(math.noise(0, 1, 0))
+host_record(math.noise(1, 1, 1))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 0 and 1 / (select(1, ...)) == 1/0 then
+  end
+  return 0
+end

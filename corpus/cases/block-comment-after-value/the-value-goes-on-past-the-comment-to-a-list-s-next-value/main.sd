@@ -1,0 +1,9 @@
+function f()
+  local t = {5 --[[a
+  ]], 6}
+  local w = t[2]
+  return w
+end
+scene start
+  Value {f()}.
+end

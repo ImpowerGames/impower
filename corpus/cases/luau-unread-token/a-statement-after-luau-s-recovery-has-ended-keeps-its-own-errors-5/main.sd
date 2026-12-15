@@ -1,0 +1,8 @@
+define X with
+  greet(c)
+    @ x = 1; local y: = 2
+  end
+end
+
+scene start
+end

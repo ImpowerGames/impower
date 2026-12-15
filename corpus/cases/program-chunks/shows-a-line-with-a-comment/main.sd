@@ -1,0 +1,4 @@
+scene start
+  A line // with a comment
+  B line
+end

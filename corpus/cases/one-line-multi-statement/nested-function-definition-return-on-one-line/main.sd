@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function f() local t = {} function t.g() return 42 end return t.g() end
+assert(f() == 42)
+
+end

@@ -1,0 +1,14 @@
+function tick()
+  n = n + 1
+  return false
+end
+store n = 0
+store seen = 0
+scene start
+  repeat
+    n = n + 1
+  until n >= 3
+  n is {n}.
+  fin
+
+end

@@ -1,0 +1,8 @@
+{
+  "area": "call-stack",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/CallStack.test.ts",
+    "test": "CallStack (ported from inkjs) > clean callstack reset on path choice (scene rewrite of `clean_callstack_reset_on_path_choice.ink`)"
+  }
+}

@@ -1,0 +1,7 @@
+scene start
+  choose
+    * Meet at 10:30
+  end
+  Done.
+  done
+end

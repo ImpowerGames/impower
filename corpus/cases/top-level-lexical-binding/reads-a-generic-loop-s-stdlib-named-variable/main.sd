@@ -1,0 +1,6 @@
+scene start
+  for _, print in {2} do
+    local f = function() return print end
+    Got {tostring(f())}.
+  end
+end

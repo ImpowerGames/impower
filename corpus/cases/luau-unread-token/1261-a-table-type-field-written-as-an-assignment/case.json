@@ -1,0 +1,8 @@
+{
+  "area": "luau-unread-token",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauUnreadToken.test.ts",
+    "test": "a function holding Luau the grammar has no rule for keeps its own end > #1261 a table type field written as an assignment"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "top-level-function-rebind",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/topLevelFunctionRebind.test.ts",
+    "test": "rebinding a top-level named function (#1591) > an assignment inside a function rebinds the global"
+  }
+}

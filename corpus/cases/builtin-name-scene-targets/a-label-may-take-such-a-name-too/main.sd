@@ -1,0 +1,11 @@
+scene start
+  label main
+  Hi.
+  & i = i + 1
+  if i < 2 then
+    -> main
+  end
+  fin
+
+end
+store i = 0

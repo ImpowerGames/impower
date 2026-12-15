@@ -1,29 +1,59 @@
 import {
   bytesToBase64,
-  composeThumbnailBlob,
+  clampCompositeEdge,
+  composeCompositeBlob,
   thumbnailCacheKey,
+  THUMB_MIN_WIDTH,
   type ThumbnailSource,
 } from "../../thumbnails/composeThumbnail";
 import {
   buildImagePreviewMarkup,
-  getImagePreviewMarkup,
   getImagePreviewSrc,
 } from "./getImagePreviewSrc";
+import type { PictureLook } from "../../morph/look";
 import { resolveImageLayers, type ImageLayer } from "./resolveImageLayers";
 
 export type ReadFileBytes = (uri: string) => Promise<string | undefined>;
 
+export type ImagePick = string | ((layer: ImageLayer) => string | undefined);
+
+const layerPick = (pick: ImagePick | undefined, layer: ImageLayer) => (typeof pick === "function" ? pick(layer) : pick);
+
 export interface ImageCompositeOptions {
   readFileBytes?: ReadFileBytes;
+  size?: number;
+  pick?: ImagePick;
   morphRest?: (
     context: { [type: string]: { [name: string]: any } } | undefined,
     struct: any,
+    pick?: string,
   ) => Promise<string | undefined>;
+  shownLayers?: (
+    context: { [type: string]: { [name: string]: any } } | undefined,
+    struct: any,
+    pick?: ImagePick,
+  ) => (ImageLayer & { shown?: true })[];
+  look?: (
+    context: { [type: string]: { [name: string]: any } } | undefined,
+    struct: any,
+    pick?: ImagePick,
+  ) => PictureLook;
 }
+
+const shownLayersOf = (
+  context: { [type: string]: { [name: string]: any } } | undefined,
+  struct: any,
+  options?: ImageCompositeOptions,
+): (ImageLayer & { shown?: true })[] =>
+  options?.look
+    ? options.look(context, struct, options.pick).rest
+    : options?.shownLayers
+      ? options.shownLayers(context, struct, options.pick)
+      : resolveImageLayers(context, struct);
 
 // workaround(vscode): the markdown hover sanitizer drops style and class, so a layered image is flattened to one <img src> instead of a CSS stack (https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/markdownRenderer.ts)
 
-const PREVIEW_WIDTH = 360;
+const HOVER_PREVIEW_EDGE = 360;
 
 // workaround(vscode): the markdown sanitizer strips vscode-vfs:, vscode-userdata: and vscode-resource: img srcs, so those are inlined as data: uris (https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/markdownRenderer.ts)
 const DIRECTLY_LOADABLE_SCHEMES = new Set(["http", "https", "data", "file"]);
@@ -117,13 +147,18 @@ export const resolvePreviewLayers = async (
   context: { [type: string]: { [name: string]: any } } | undefined,
   struct: any,
   options?: ImageCompositeOptions,
-): Promise<(ImageLayer & { rest?: true })[]> => {
-  const layers = resolveImageLayers(context, struct);
+): Promise<(ImageLayer & { rest?: true; shown?: true })[]> => restOfLayers(context, shownLayersOf(context, struct, options), options);
+
+const restOfLayers = async (
+  context: { [type: string]: { [name: string]: any } } | undefined,
+  layers: (ImageLayer & { shown?: true })[],
+  options?: ImageCompositeOptions,
+): Promise<(ImageLayer & { rest?: true; shown?: true })[]> => {
   const morphRest = options?.morphRest;
   if (!morphRest) return layers;
   return Promise.all(
     layers.map(async (layer) => {
-      const rest = layer.struct ? await morphRest(context, layer.struct) : undefined;
+      const rest = layer.struct ? await morphRest(context, layer.struct, layerPick(options?.pick, layer)) : undefined;
       return rest ? { src: `data:image/svg+xml,${encodeURIComponent(rest)}`, rest: true as const } : layer;
     }),
   );
@@ -133,14 +168,19 @@ export const getImageCompositeSrc = async (
   context: { [type: string]: { [name: string]: any } } | undefined,
   struct: any,
   options?: ImageCompositeOptions,
+): Promise<string | undefined> => compositeOfLayers(await resolvePreviewLayers(context, struct, options), options);
+
+const compositeOfLayers = async (
+  layers: (ImageLayer & { rest?: true; shown?: true })[],
+  options?: ImageCompositeOptions,
 ): Promise<string | undefined> => {
-  const layers = await resolvePreviewLayers(context, struct, options);
   if (layers.length === 0) {
     return undefined;
   }
   if (layers.length === 1 && isDirectlyLoadable(layers[0]!.src)) {
-    return layers[0]!.rest ? layers[0]!.src : undefined;
+    return layers[0]!.rest || layers[0]!.shown ? layers[0]!.src : undefined;
   }
+  const edge = clampCompositeEdge(options?.size ?? HOVER_PREVIEW_EDGE);
   const bridge = options?.readFileBytes;
   let cache = sharedCache;
   if (bridge) {
@@ -148,7 +188,7 @@ export const getImageCompositeSrc = async (
     bridgeCaches.set(bridge, cache);
   }
   const provisionalKey = layers.every(layer => layer.version !== undefined || layer.src.startsWith("data:"))
-    ? JSON.stringify(layers.map(layer => [layer.src, layer.uri, layer.version]))
+    ? JSON.stringify([edge, ...layers.map(layer => [layer.src, layer.uri, layer.version])])
     : undefined;
   const provisional = provisionalKey === undefined ? undefined : cacheGet(cache, provisionalKey);
   if (provisional !== undefined) {
@@ -164,44 +204,72 @@ export const getImageCompositeSrc = async (
   }
   const loaded = sources as ThumbnailSource[];
 
-  const key = thumbnailCacheKey(loaded, PREVIEW_WIDTH);
+  const key = thumbnailCacheKey(loaded, edge);
   const cached = cacheGet(cache, key);
   if (cached !== undefined) {
     if (provisionalKey !== undefined) cacheSet(cache, provisionalKey, cached);
     return cached || undefined;
   }
 
-  const blob = await composeThumbnailBlob(loaded, PREVIEW_WIDTH);
-  if (!blob) {
-    if (!bridge) {
-      cacheSet(cache, key, "");
-      if (provisionalKey !== undefined) cacheSet(cache, provisionalKey, "");
+  let value = "";
+  for (let fit = edge; ; ) {
+    const drawn = await composeCompositeBlob(loaded, fit);
+    if (!drawn) {
+      if (!bridge) {
+        cacheSet(cache, key, "");
+        if (provisionalKey !== undefined) cacheSet(cache, provisionalKey, "");
+      }
+      return undefined;
     }
-    return undefined;
+    const uri = toDataUri(new Uint8Array(await drawn.blob.arrayBuffer()), drawn.blob.type);
+    if (uri.length <= MAX_BYTES) {
+      value = uri;
+      break;
+    }
+    fit = Math.floor(drawn.edge * Math.min(0.9, Math.sqrt(MAX_BYTES / uri.length)));
+    if (fit < THUMB_MIN_WIDTH) {
+      break;
+    }
   }
-  const uri = toDataUri(new Uint8Array(await blob.arrayBuffer()), blob.type);
-  const value = uri.length > MAX_BYTES ? "" : uri;
   cacheSet(cache, key, value);
   if (provisionalKey !== undefined) cacheSet(cache, provisionalKey, value);
   return value || undefined;
 };
+
+export const getImagePreviewComposited = async (
+  context: { [type: string]: { [name: string]: any } } | undefined,
+  struct: any,
+  options?: ImageCompositeOptions,
+): Promise<{ src: string; composited: boolean } | undefined> => {
+  const look = options?.look?.(context, struct, options.pick);
+  const picked = look ? look.pick : layerPick(options?.pick, resolveImageLayers(context, struct)[0] ?? { src: "", struct });
+  const rest = await options?.morphRest?.(context, struct, picked);
+  if (rest) {
+    return { src: `data:image/svg+xml,${encodeURIComponent(rest)}`, composited: false };
+  }
+  const layers = await restOfLayers(context, look ? look.rest : shownLayersOf(context, struct, options), options);
+  const composite = await compositeOfLayers(layers, options);
+  if (composite !== undefined) {
+    return { src: composite, composited: true };
+  }
+  if (look ? look.empty : layers.length === 0 && resolveImageLayers(context, struct).length > 0) {
+    return undefined;
+  }
+  const single = getImagePreviewSrc(context, struct);
+  return single === undefined ? undefined : { src: single, composited: false };
+};
+
+export const getImagePreviewSrcComposited = async (
+  context: { [type: string]: { [name: string]: any } } | undefined,
+  struct: any,
+  options?: ImageCompositeOptions,
+): Promise<string | undefined> => (await getImagePreviewComposited(context, struct, options))?.src;
 
 export const getImagePreviewMarkupComposited = async (
   context: { [type: string]: { [name: string]: any } } | undefined,
   struct: any,
   options?: ImageCompositeOptions,
 ): Promise<string | undefined> => {
-  const name = struct?.["$name"] ?? "";
-  const rest = await options?.morphRest?.(context, struct);
-  if (rest) {
-    return buildImagePreviewMarkup(`data:image/svg+xml,${encodeURIComponent(rest)}`, name);
-  }
-  const composite = await getImageCompositeSrc(context, struct, options);
-  if (composite) {
-    return buildImagePreviewMarkup(composite, name);
-  }
-  if (getImagePreviewSrc(context, struct)) {
-    return getImagePreviewMarkup(context, struct);
-  }
-  return undefined;
+  const src = await getImagePreviewSrcComposited(context, struct, options);
+  return src ? buildImagePreviewMarkup(src, struct?.["$name"] ?? "") : undefined;
 };

@@ -1,0 +1,5 @@
+store t = { a = 1, f = function() return 1 end }
+
+scene start
+  Hello.
+end

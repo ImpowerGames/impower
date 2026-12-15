@@ -1,3 +1,5 @@
+import type { DiagnosticOrigin } from "./DiagnosticOrigin";
+
 export interface Position {
   line: number;
   character: number;
@@ -51,4 +53,5 @@ export interface SparkDiagnostic {
   tags?: DiagnosticTag[];
   relatedInformation?: DiagnosticRelatedInformation[];
   data?: any;
+  origin?: DiagnosticOrigin;
 }

@@ -1,0 +1,8 @@
+{
+  "area": "run",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Run.test.ts",
+    "test": "run statement > runs one file from 'two run lines in one script', once per run line"
+  }
+}

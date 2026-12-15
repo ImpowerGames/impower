@@ -1,0 +1,8 @@
+scene start
+  The gate.
+  choose
+    + *Go* [**now**] there
+      Gone.
+      done
+  end
+end

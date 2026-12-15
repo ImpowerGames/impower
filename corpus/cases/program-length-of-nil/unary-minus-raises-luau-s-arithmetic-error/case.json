@@ -1,0 +1,8 @@
+{
+  "area": "program-length-of-nil",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programLengthOfNil.test.ts",
+    "test": "the other unary operators on nil > unary minus raises Luau's arithmetic error"
+  }
+}

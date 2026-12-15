@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a = 10
+  while a
+    - 7 > 0 do
+    a = a - 1
+  end
+  return a
+end

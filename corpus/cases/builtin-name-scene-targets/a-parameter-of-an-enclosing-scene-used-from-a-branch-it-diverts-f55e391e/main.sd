@@ -1,0 +1,15 @@
+scene start
+  -> go(-> there)
+
+end
+scene go(game)
+  -> inner
+  branch inner
+    -> game
+  end
+end
+scene there
+  Arrived.
+  fin
+
+end

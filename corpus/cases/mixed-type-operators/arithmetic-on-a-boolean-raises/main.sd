@@ -1,0 +1,34 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local bad = {}
+local function check(f, want)
+  local ok, v = pcall(f)
+  if not ok and type(v) == "string" then
+    v = v:sub((v:find(": ") or -1) + 2, #v)
+  end
+  local got = tostring(ok) .. "|" .. tostring(v)
+  if got ~= want then
+    table.insert(bad, "got " .. got .. ", want " .. want)
+  end
+end
+local function done()
+  assert(#bad == 0, table.concat(bad, "; "))
+end
+
+check(function() return true + 1 end, "false|attempt to perform arithmetic (add) on boolean and number")
+check(function() return 1 - false end, "false|attempt to perform arithmetic (sub) on number and boolean")
+check(function() return true * true end, "false|attempt to perform arithmetic (mul) on boolean")
+check(function() return "2" / true end, "false|attempt to perform arithmetic (div) on string and boolean")
+check(function() return false % 2 end, "false|attempt to perform arithmetic (mod) on boolean and number")
+check(function() return 2 ^ true end, "false|attempt to perform arithmetic (pow) on number and boolean")
+check(function() return true // 1 end, "false|attempt to perform arithmetic (idiv) on boolean and number")
+check(function() local b = true return -b end, "false|attempt to perform arithmetic (unm) on boolean")
+done()
+
+end

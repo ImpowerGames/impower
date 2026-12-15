@@ -1,4 +1,4 @@
-import type { Range,TextDocumentIdentifier } from "../../types";
+import type { Position, Range, TextDocumentIdentifier } from "../../types";
 import type { NotificationMessage } from "../../types/base/NotificationMessage";
 import { MessageProtocolNotificationType } from "../MessageProtocolNotificationType";
 
@@ -8,6 +8,7 @@ export type DidSelectTextDocumentMethod =
 export interface DidSelectTextDocumentParams {
   textDocument: TextDocumentIdentifier;
   selectedRange: Range;
+  caret?: Position;
   hasFocus?: boolean;
   docChanged: boolean;
   userEvent?: boolean;

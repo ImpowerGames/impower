@@ -1,30 +1,27 @@
-import { completionKeymap } from "@codemirror/autocomplete";
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  indentWithTab,
-} from "@codemirror/commands";
-import { indentUnit } from "@codemirror/language";
-import { lintKeymap } from "@codemirror/lint";
-import { searchKeymap } from "@codemirror/search";
-import { EditorState } from "@codemirror/state";
+import { history } from "@codemirror/commands";
+import { ensureSyntaxTree, indentUnit, syntaxTree } from "@codemirror/language";
+import { EditorState, Line } from "@codemirror/state";
+import { vscodeWordSelection } from "@impower/codemirror-vscode-lsp-client/src";
+import { isExecutionGapLine } from "@impower/sparkdown/src/compiler/utils/isExecutionGapLine";
 import {
   EditorView,
   crosshairCursor,
   drawSelection,
   dropCursor,
-  highlightActiveLine,
   highlightActiveLineGutter,
-  keymap,
   lineNumbers,
   rectangularSelection,
 } from "@codemirror/view";
+import { breakpoints } from "../../../cm-breakpoints/breakpoints";
 import { highlightExtraWhitespace } from "../../../cm-highlight-extra-whitespace/highlightExtraWhitespace";
 import { highlightLines } from "../../../cm-highlight-lines/highlightLines";
-import { indentationGuides } from "../../../cm-indentation-guides/indentationGuides";
 import { indentedLineWrapping } from "../../../cm-indented-line-wrapping/indentedLineWrapping";
+import { choiceMarkers } from "../../../cm-choice-markers/choiceMarkers";
+import { lineBands } from "../../../cm-line-bands/lineBands";
 import { pinpoints } from "../../../cm-pinpoints/pinpoints";
+import { problemMarks } from "../../../cm-problem-marks/problemMarks";
+import { editorFixes } from "../utils/extensions/editorFixes";
+import { findMatches } from "../utils/extensions/findMatches";
 
 const carriesFiles = (event: DragEvent) =>
   Array.from(event.dataTransfer?.types ?? []).includes("Files");
@@ -34,35 +31,37 @@ const deferFileDropsToApp = EditorView.domEventHandlers({
   dragover: (event) => carriesFiles(event),
 });
 
+const PARSE_TIMEOUT_MS = 100;
+
+export const isExecutionGap = (line: Line, state: EditorState) =>
+  isExecutionGapLine(
+    () =>
+      ensureSyntaxTree(state, line.to, PARSE_TIMEOUT_MS) ?? syntaxTree(state),
+    line.from,
+    line.text,
+  );
+
 const EDITOR_EXTENSIONS = [
   history(),
   deferFileDropsToApp,
   pinpoints(),
+  breakpoints(),
   lineNumbers(),
   indentUnit.of("  "),
-  indentationGuides(),
   indentedLineWrapping(),
   drawSelection(),
+  lineBands(),
+  choiceMarkers(),
+  problemMarks(),
+  editorFixes(),
+  findMatches(),
   dropCursor(),
   crosshairCursor(),
   rectangularSelection(),
-  highlightActiveLine(),
+  vscodeWordSelection,
   highlightActiveLineGutter(),
   highlightExtraWhitespace(),
-  highlightLines({
-    isGap: (text: string) => {
-      const trimmedText = text.trim();
-      return !trimmedText || trimmedText.startsWith("//");
-    },
-  }),
-  keymap.of([
-    indentWithTab,
-    ...defaultKeymap,
-    ...searchKeymap,
-    ...historyKeymap,
-    ...completionKeymap,
-    ...lintKeymap,
-  ]),
+  highlightLines({ isGap: isExecutionGap }),
   EditorView.lineWrapping,
   EditorState.allowMultipleSelections.of(true),
   EditorState.phrases.of({ "No diagnostics": "No problems" }),

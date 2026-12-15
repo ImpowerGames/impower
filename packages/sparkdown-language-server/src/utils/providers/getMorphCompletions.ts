@@ -8,6 +8,7 @@ import {
 import {
   MORPH_BLENDS,
   MORPH_CLIP_FIELDS,
+  MORPH_CONDITION_FIELDS,
   MORPH_CONTAINER_FIELDS,
   MORPH_DEPTH_REST,
   MORPH_DIRECTIONS,
@@ -18,8 +19,13 @@ import {
   MORPH_METHODS,
   MORPH_PAINT_FIELDS,
   MORPH_POLICY_FIELDS,
+  MORPH_REPLAY_FIELDS,
   MORPH_ROOT_FIELDS,
+  MORPH_SYNCS,
   MORPH_TIMING_FIELDS,
+  MORPH_TRIGGERS,
+  MORPH_DEFAULT_VALUES,
+  isChangeMorph,
 } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { entryInsideQuote } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
@@ -31,7 +37,8 @@ import {
   type Position,
 } from "vscode-languageserver";
 
-const CONTAINER_KEYS = new Set(["layers", "keyframes", "timing", "clips", "paints", "between", "targets"]);
+const CONTAINER_KEYS = new Set(["layers", "keyframes", "timing", "replay", "clips", "paints", "between", "targets", "rest"]);
+const CONDITION_KEYS = new Set<string>(MORPH_CONDITION_FIELDS);
 const KEYFRAME_POSITIONS = ["from", "to"];
 
 const VALUE_CHOICES: Record<string, readonly string[]> = {
@@ -41,6 +48,9 @@ const VALUE_CHOICES: Record<string, readonly string[]> = {
   direction: MORPH_DIRECTIONS,
   easing: MORPH_EASING_KEYWORDS,
   iterations: ["infinite"],
+  trigger: MORPH_TRIGGERS,
+  sync: MORPH_SYNCS,
+  default: MORPH_DEFAULT_VALUES,
 };
 
 const EASING_FUNCTIONS = [
@@ -54,6 +64,9 @@ export interface MorphBraceContext {
   entry: string | null;
   states: { container: string; state: string }[];
   keyframes: boolean;
+  trigger?: string;
+  parent?: string | null;
+  parentTrigger?: string | null;
 }
 
 export function getMorphCompletions(
@@ -91,10 +104,11 @@ export function getMorphCompletions(
   }
   let posesFound = !!braces?.keyframes;
   const inKeyframe = path[0] === "keyframes" && path.length >= 3;
-  const container = inKeyframe ? path[path.length - 1]! : undefined;
+  const inRest = path[0] === "rest" && path.length === 2;
+  const container = inKeyframe || inRest ? path[path.length - 1]! : undefined;
   if (container) driven.add(container);
   const morphs = (context["morph"] ?? {}) as Record<string, any>;
-  let keyframeStruct: Record<string, unknown> | undefined = braces?.keyframes ? morphs[block.name] : undefined;
+  let keyframeStruct: Record<string, unknown> | undefined = braces?.keyframes ? compiledAncestor(context, block.name)?.struct : undefined;
   const seen = new Set<string>();
   let ancestor: string | undefined = morphs[block.name]?.$extends;
   while (typeof ancestor === "string" && !seen.has(ancestor)) {
@@ -117,11 +131,48 @@ export function getMorphCompletions(
     }
     ancestor = found.parent ?? struct["$extends"];
   }
-  const candidates = images.filter((image) =>
-    [...driven].some((group) => image.vocabulary.groups[group]),
-  );
+  const changeMorph = () => {
+    if (braces?.trigger !== undefined) return braces.trigger === "change";
+    if (braces?.parent !== undefined) {
+      if (braces.parent === null) return false;
+      if (braces.parentTrigger !== undefined) return braces.parentTrigger === "change";
+      return isChangeMorph(compiledAncestor(context, braces.parent)?.struct);
+    }
+    return isChangeMorph(compiledAncestor(context, block.name)?.struct);
+  };
+  const changeKeyframes = path[0] === "keyframes" && changeMorph();
+  const candidates = changeKeyframes
+    ? images
+    : images.filter((image) => [...driven].some((group) => image.vocabulary.groups[group]));
   const labelImages = candidates.length > 0 ? candidates : images;
 
+  const conditionStates = () => {
+    const states = new Map<string, string[]>();
+    for (const image of candidates.length > 0 ? candidates : images) {
+      for (const [group, { options }] of Object.entries(image.vocabulary.groups)) {
+        states.set(group, [...new Set([...(states.get(group) ?? []), ...options])]);
+      }
+    }
+    return states;
+  };
+  const conditionChoices = (key: string, typed: string, replaced: number) => {
+    const states = conditionStates();
+    const dot = typed.indexOf(".");
+    const choices =
+      dot >= 0
+        ? (states.get(typed.slice(0, dot)) ?? []).map((state) => ({ label: state, length: replaced - dot - 1 }))
+        : [...states].flatMap(([group, list]) => list.map((state) => ({ label: `${group}.${state}`, length: replaced })));
+    for (const { label, length } of choices) {
+      add({
+        label,
+        kind: CompletionItemKind.EnumMember,
+        detail: key,
+        documentation: docs(key),
+        textEdit: { range: replaceRange(length), newText: label },
+      });
+    }
+    return items;
+  };
   const labelsOf = (from: typeof images) => new Set(from.flatMap((image) => [...morphImageLabels(image.vocabulary)]));
   const items: CompletionItem[] = [];
   const add = (item: CompletionItem) => {
@@ -129,7 +180,7 @@ export function getMorphCompletions(
   };
   const inPaint = path[0] === "paints";
   const docs = (name: string) => {
-    const scoped = path[0] === "paints" || path[0] === "clips" ? MORPH_FIELD_DOCS[`${path[0]}.${name}`] : undefined;
+    const scoped = path[0] === "paints" || path[0] === "clips" || path[0] === "replay" ? MORPH_FIELD_DOCS[`${path[0]}.${name}`] : undefined;
     const doc = scoped ?? MORPH_FIELD_DOCS[name];
     return doc ? { kind: MarkupKind.Markdown, value: doc } : undefined;
   };
@@ -170,33 +221,36 @@ export function getMorphCompletions(
       const partial = dot >= 0 ? typed.slice(dot + 1) : typed;
       const having = candidates.filter((image) => image.vocabulary.groups[group]);
       const states = new Set(having.flatMap((image) => image.vocabulary.groups[group]!.options));
+      const pool = changeKeyframes ? having : candidates;
       for (const state of states) {
         const covering = having.filter((image) =>
           groupHasState(image.vocabulary, group, state),
         );
-        const everywhere = covering.length === candidates.length;
+        const everywhere = covering.length === pool.length;
+        const scope = changeKeyframes ? `images with ${group}` : "images";
         const detail = everywhere
-          ? `${group} state in every candidate image`
-          : `${group} state in ${covering.length} of ${candidates.length} candidate images: ${covering.map((c) => c.name).join(", ")}`;
+          ? `${group} state in every ${changeKeyframes ? `image with ${group}` : "candidate image"}`
+          : `${group} state in ${covering.length} of ${pool.length} candidate ${scope}: ${covering.map((c) => c.name).join(", ")}`;
         add({
           label: state,
           kind: CompletionItemKind.EnumMember,
           detail,
           labelDetails: {
             description: everywhere
-              ? "all images"
-              : `${covering.length} of ${candidates.length} images`,
+              ? `all ${scope}`
+              : `${covering.length} of ${pool.length} ${scope}`,
           },
           textEdit: { range: replaceRange(partial.length), newText: state },
         });
       }
       return items;
     }
+    if (path.length === 0 && CONDITION_KEYS.has(key)) return conditionChoices(key, typed, typed.length);
     if (inPaint && (key === "state" || key === "when")) {
       const dot = typed.indexOf(".");
       const states = new Map<string, string[]>();
       if (key === "state") {
-        const start = keyframeStruct ? morphRequirements(keyframeStruct).rest : new Map<string, string>();
+        const start = keyframeStruct ? morphRequirements(keyframeStruct).start : new Map<string, string>();
         for (const [group, list] of named) states.set(group, list.filter((state) => state !== start.get(group)));
       } else {
         for (const image of candidates) {
@@ -314,8 +368,16 @@ export function getMorphCompletions(
   const [first, second, third, fourth] = path;
   if (path.length === 0) {
     MORPH_ROOT_FIELDS.forEach(addField);
+  } else if (first !== undefined && CONDITION_KEYS.has(first) && (path.length === 1 || (path.length === 2 && second === "-"))) {
+    return conditionChoices(first, typed, typed.length);
+  } else if (first === "rest" && path.length === 1) {
+    for (const group of named.keys()) addLabel(group, containerSuffix, "attribute group");
+  } else if (first === "rest" && path.length === 2) {
+    addField("state");
   } else if (first === "timing" && path.length === 1) {
     MORPH_TIMING_FIELDS.forEach(addField);
+  } else if (first === "replay" && (path.length === 1 || (path.length === 2 && second === "-"))) {
+    MORPH_REPLAY_FIELDS.forEach(addField);
   } else if (first === "layers" && path.length === 1) {
     for (const label of labels) addLabel(label, containerSuffix, "layer label");
   } else if (first === "layers" && path.length === 2) {
@@ -340,16 +402,17 @@ export function getMorphCompletions(
     first === "keyframes" &&
     path.length === 2
   ) {
-    if (second === "-") addField("offset");
+    if (second === "-" && !changeKeyframes) addField("offset");
     const groups = new Set(
       (candidates.length > 0 ? candidates : images).flatMap((image) =>
         Object.keys(image.vocabulary.groups),
       ),
     );
-    for (const group of groups) addLabel(group, containerSuffix, "attribute group");
-    for (const label of labels) addLabel(label, containerSuffix, "layer label");
+    for (const group of groups) if (group !== "offset") addLabel(group, containerSuffix, "attribute group");
+    if (!changeKeyframes) for (const label of labels) if (label !== "offset") addLabel(label, containerSuffix, "layer label");
   } else if (first === "keyframes" && path.length === 3) {
-    MORPH_CONTAINER_FIELDS.forEach(addField);
+    if (changeKeyframes) addField("state");
+    else MORPH_CONTAINER_FIELDS.forEach(addField);
   } else if (first === "clips" && (path.length === 1 || (path.length === 2 && second === "-"))) {
     MORPH_CLIP_FIELDS.forEach(addField);
   } else if (

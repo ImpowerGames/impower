@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = { ["name"] = "Anon", ["score"] = 42 }
+assert(rawget(t, "name") == "Anon")
+assert(rawget(t, "score") == 42)
+
+end

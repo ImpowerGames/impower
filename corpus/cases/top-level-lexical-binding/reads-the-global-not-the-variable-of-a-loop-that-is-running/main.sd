@@ -1,0 +1,8 @@
+function g()
+  return i
+end
+scene start
+  for i = 1, 1 do
+    Got {tostring(g())}.
+  end
+end

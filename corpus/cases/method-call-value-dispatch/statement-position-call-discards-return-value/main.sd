@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local recorded = 0
+local a = { record = function(v) recorded = v end }
+a.record(42)
+assert(recorded == 42, "got " .. tostring(recorded))
+
+end

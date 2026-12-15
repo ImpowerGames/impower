@@ -1,0 +1,8 @@
+{
+  "area": "void-and-under-args",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VoidAndUnderArgs.test.ts",
+    "test": "under-supplied closure args pad with nil > regression: exact arg count still binds correctly"
+  }
+}

@@ -1,0 +1,7 @@
+function f()
+  export local a = 1
+  return a
+end
+scene start
+  : {f()}
+end

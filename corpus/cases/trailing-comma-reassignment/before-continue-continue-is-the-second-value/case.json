@@ -1,0 +1,8 @@
+{
+  "area": "trailing-comma-reassignment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingCommaReassignment.test.ts",
+    "test": "Luau code: a reassignment comma with nothing after it > before `continue`: `continue` is the second value"
+  }
+}

@@ -1,0 +1,8 @@
+function f()
+  local a = 55 :: types --[[c]] .ui.Button
+  return 55
+end
+
+scene start
+  Value {f()}.
+end

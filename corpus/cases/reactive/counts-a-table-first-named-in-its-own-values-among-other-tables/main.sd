@@ -1,0 +1,10 @@
+store bag = { coins = 3 }
+
+function purse()
+  local coins = bag.coins
+  return bag
+end
+
+scene start
+  done
+end

@@ -1,0 +1,12 @@
+store fs = {}
+scene start
+  -> S(1)
+end
+scene S(v)
+  local print = v
+  & fs[v] = function() return print end
+  if v == 1 then
+    -> S(2)
+  end
+  Got {fs[1]()} {fs[2]()}.
+end

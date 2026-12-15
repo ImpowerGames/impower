@@ -1,0 +1,8 @@
+{
+  "area": "property-target-function-definition",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/PropertyTargetFunctionDefinition.test.ts",
+    "test": "colon form: function a:m(...) self-bound > self + user arg (calls.luau line 36 pattern)"
+  }
+}

@@ -1,0 +1,4 @@
+scene start
+  & local v = match match("x") | x = 1 end |
+  Done.
+end

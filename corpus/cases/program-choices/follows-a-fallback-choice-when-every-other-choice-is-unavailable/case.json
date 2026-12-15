@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "choose blocks on the program engine > follows a fallback choice when every other choice is unavailable"
+  }
+}

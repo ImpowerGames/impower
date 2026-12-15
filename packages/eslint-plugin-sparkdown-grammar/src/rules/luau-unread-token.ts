@@ -17,7 +17,7 @@ export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
       "Luau read at story scope: a narrative body tiles with story text already, and an `&` statement reads what its rules cannot with `LuauInvalidStatementToken` and ends at its line, where only a bracket, which is the tiled Luau rule, carries it on",
   },
   {
-    names: /^Luau(?:Style|Animation|Theme|Morph|Layout|Screen|Component)$|^LuauStruct|^LuauSparkle(?!HandlerClosure$)/,
+    names: /^Luau(?:Style|Animation|Theme|Framing|Morph|Stream|Layout|Screen|Component)$|^LuauStruct|^LuauSparkle(?!HandlerClosure$)/,
     reason: "a struct or layout block, whose lines are the entries its lowerer reads, not Luau statements",
   },
   {
@@ -106,7 +106,7 @@ function includesUnreadToken(index: GrammarIndex, mapping: YAMLMapping, seen = n
     if (name === UNREAD_TOKEN) return true;
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const pair = index.rules.get(name);
+    const pair = index.grammar.rules.get(name);
     if (!pair || !isMapping(pair.value)) continue;
     const isSwitch = ["match", "begin", "end"].every((key) => !findPair(pair.value as YAMLMapping, key));
     if (isSwitch && includesUnreadToken(index, pair.value, seen)) return true;

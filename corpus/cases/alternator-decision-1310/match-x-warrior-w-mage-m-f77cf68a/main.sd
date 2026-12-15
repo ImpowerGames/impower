@@ -1,0 +1,5 @@
+store x = "mage"
+
+scene start
+  Value {match(x) | warrior = "w" | mage = "m"}.
+end

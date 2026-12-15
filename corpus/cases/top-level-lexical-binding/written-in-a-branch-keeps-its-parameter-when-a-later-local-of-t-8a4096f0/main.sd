@@ -1,0 +1,10 @@
+scene start
+  -> B(5)
+  branch B(x)
+    local function g()
+      return x
+    end
+    local x = 7
+    Got {g()} {x}.
+  end
+end

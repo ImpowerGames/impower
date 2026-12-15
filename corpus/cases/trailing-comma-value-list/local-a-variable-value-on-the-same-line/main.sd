@@ -1,0 +1,8 @@
+function f()
+  local b = 4
+  local a, g = 1, b
+  return g
+end
+scene start
+  Value {f()}.
+end

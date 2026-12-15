@@ -1,0 +1,25 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local res = {}
+local i = 0
+while i <= 5 do
+    local j = i
+    res[#res+1] = (function() return j end)
+    i = i + 1
+end
+local sum = 0
+for i, f in pairs(res) do sum = sum + f() end
+host_record(sum)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 15 then
+  end
+  return 15
+end

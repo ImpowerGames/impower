@@ -1,0 +1,8 @@
+{
+  "area": "multiline-type-union",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultilineTypeUnion.test.ts",
+    "test": "the code after a union that goes on to the next line still runs > after an optional type, in a local"
+  }
+}

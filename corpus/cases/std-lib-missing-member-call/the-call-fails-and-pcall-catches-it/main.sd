@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ok = pcall(function() return table.nogetn() end)
+assert(ok == false, "table.nogetn() succeeded")
+local okMath = pcall(function() return math.nosuch(1) end)
+assert(okMath == false, "math.nosuch(1) succeeded")
+local okPi = pcall(function() return math.pi() end)
+assert(okPi == false, "math.pi() succeeded")
+
+end

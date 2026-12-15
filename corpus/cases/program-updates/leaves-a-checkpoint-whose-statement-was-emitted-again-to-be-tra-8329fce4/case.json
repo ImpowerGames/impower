@@ -1,0 +1,8 @@
+{
+  "area": "program-updates",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/ProgramUpdates.test.ts",
+    "test": "a program update > leaves a checkpoint whose statement was emitted again to be translated, which an exact restore refuses"
+  }
+}

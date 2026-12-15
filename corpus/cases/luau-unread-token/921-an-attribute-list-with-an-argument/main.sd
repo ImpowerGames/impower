@@ -1,0 +1,10 @@
+function g()
+  @[deprecated{ reason = "x" }]
+  local function f()
+    return 1
+  end
+  return f()
+end
+scene start
+  Value {g()}.
+end

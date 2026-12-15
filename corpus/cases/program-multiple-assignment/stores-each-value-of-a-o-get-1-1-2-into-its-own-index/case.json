@@ -1,0 +1,8 @@
+{
+  "area": "program-multiple-assignment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programMultipleAssignment.test.ts",
+    "test": "a multiple assignment with a target that is not a name (#1299) > stores each value of `a, o:get()[1] = 1, 2` into its own index"
+  }
+}

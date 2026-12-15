@@ -1,0 +1,17 @@
+scene start
+  local x = "outer"
+  local i = 0
+  local seen = ""
+  while i < 2 do
+    i = i + 1
+    local x = "a" .. i
+    local k = 0
+    while k < 2 do
+      k = k + 1
+      local x = "b" .. k
+      seen = seen .. x
+    end
+    seen = seen .. x
+  end
+  Seen {seen} and {x}.
+end

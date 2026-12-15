@@ -1,0 +1,4 @@
+scene start
+  ALICE:
+    The car ((sfx_vroom)) drove as he ((sfx_screech)) slammed.
+end

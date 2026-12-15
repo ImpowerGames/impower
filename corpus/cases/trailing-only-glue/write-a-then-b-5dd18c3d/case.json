@@ -1,0 +1,8 @@
+{
+  "area": "trailing-only-glue",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingOnlyGlue.test.ts",
+    "test": "a trailing `..` joins the next line that begins with `..` > write: \"A ..\" then .. B"
+  }
+}

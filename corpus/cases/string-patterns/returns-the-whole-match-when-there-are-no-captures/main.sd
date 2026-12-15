@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.match("hello 42 world", "%d+"))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "42" then
+  end
+  return "42"
+end

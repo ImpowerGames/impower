@@ -1,0 +1,7 @@
+function f(n)
+  return plural(n) | one = "apple" | other = "apples" end
+end
+scene start
+  1 {f(1)}.
+  2 {f(2)}.
+end

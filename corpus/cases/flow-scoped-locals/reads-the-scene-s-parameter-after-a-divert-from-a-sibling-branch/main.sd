@@ -1,0 +1,15 @@
+scene start
+  -> S(4)
+end
+scene S(n)
+  -> A
+  branch A
+    -> B.middle
+  end
+  branch B
+    Skipped.
+    label middle
+    B {tostring(n)}.
+    done
+  end
+end

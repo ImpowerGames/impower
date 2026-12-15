@@ -1,0 +1,3 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"ended","ending":"error","last":{"text":"Sum","styledText":"Sum","tags":[],"display":[]},"address":null,"tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[{"severity":"error","message":"attempt to get length of a nil value","address":"main.sd:2:1"}],"conditions":[],"draws":0,"ambientReads":0}

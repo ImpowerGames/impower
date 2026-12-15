@@ -1,0 +1,4 @@
+const m = math.max(1, 2)
+scene start
+  Value {m}.
+end

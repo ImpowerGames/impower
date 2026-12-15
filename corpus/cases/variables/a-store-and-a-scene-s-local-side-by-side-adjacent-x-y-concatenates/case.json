@@ -1,0 +1,8 @@
+{
+  "area": "variables",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Variables.test.ts",
+    "test": "Variables (ported from inkjs) > a store and a scene's local side by side (adjacent `{x}{y}` concatenates)"
+  }
+}

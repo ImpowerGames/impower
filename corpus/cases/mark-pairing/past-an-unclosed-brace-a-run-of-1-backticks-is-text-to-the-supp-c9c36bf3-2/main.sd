@@ -1,0 +1,13 @@
+store x = "plain"
+scene start
+  choose
+    + Go [{ `a -> next b` /*
+      */ c] now
+      Body.
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

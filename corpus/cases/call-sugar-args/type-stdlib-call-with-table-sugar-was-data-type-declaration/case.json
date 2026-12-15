@@ -1,0 +1,8 @@
+{
+  "area": "call-sugar-args",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/CallSugarArgs.test.ts",
+    "test": "call-sugar arg shapes > type{} — stdlib call with table sugar (was DataTypeDeclaration)"
+  }
+}

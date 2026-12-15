@@ -1,0 +1,7 @@
+store x = 0
+scene start
+& do x = if false then 1 else 5 end
+return to the village
+Value {x}.
+done
+end

@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local table = { "a", "b", "c" }
+assert(table:len() == 3, "len got " .. tostring(table:len()))
+assert(table:at(1) == "a", "at got " .. tostring(table:at(1)))
+local string = "ab"
+assert(string:padstart(4, "-") == "--ab", "padstart got " .. tostring(string:padstart(4, "-")))
+
+end

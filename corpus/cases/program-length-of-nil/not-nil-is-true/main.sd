@@ -1,0 +1,4 @@
+scene start
+  & local t = nil
+  {not t}
+end

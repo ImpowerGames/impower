@@ -1,0 +1,5 @@
+layout hud {
+  column #__theme_size_gutter=20px {
+    text "Score" #padding="var(__theme_size_gutter)"
+  }
+}

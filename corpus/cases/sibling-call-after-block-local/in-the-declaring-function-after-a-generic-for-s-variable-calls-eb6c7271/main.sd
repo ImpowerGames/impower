@@ -1,0 +1,8 @@
+function run()
+  function foo(n, ...) return n + select("#", ...) end
+  for _, foo in ipairs({ 1 }) do end
+  return foo(1, 2)
+end
+scene start
+  Got {run()}.
+end

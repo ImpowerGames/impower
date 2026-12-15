@@ -1,0 +1,8 @@
+{
+  "area": "format-stostring-854",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FormatSTostring854.test.ts",
+    "test": "string.format `%s` and `__tostring` > a `__tostring` that returns no string is never called"
+  }
+}

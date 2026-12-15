@@ -1,0 +1,12 @@
+function run()
+  local base = 10
+  function foo(n, ...) return base + n end
+  local result = 0
+  for _, foo in ipairs({ function(u) return u.x end }) do
+    result = foo({ x = 5 })
+  end
+  return result
+end
+scene start
+  Got {run()}.
+end

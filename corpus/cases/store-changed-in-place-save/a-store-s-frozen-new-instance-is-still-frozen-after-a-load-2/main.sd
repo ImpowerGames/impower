@@ -1,0 +1,10 @@
+define Box with
+  store n = 1
+end
+store box = new Box()
+scene start
+  & table.freeze(box)
+  First.
+  Second {table.isfrozen(box)}.
+  fin
+end

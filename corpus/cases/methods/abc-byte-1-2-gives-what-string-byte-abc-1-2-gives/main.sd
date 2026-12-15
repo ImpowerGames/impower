@@ -1,0 +1,5 @@
+function run() return ("abc"):byte(1, 2) end
+
+scene start
+  Got {run()}.
+end

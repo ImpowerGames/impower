@@ -1,4 +1,5 @@
 import { historyField } from "@codemirror/commands";
+import { synthScrubbing, type SynthScrubEvent } from "../../../cm-synth-scrub/synthScrub";
 import {
   syntaxParserRunning,
   syntaxTreeAvailable,
@@ -18,31 +19,39 @@ import {
   DecorationSet,
   EditorView,
   GutterMarker,
-  panels,
+  ViewPlugin,
   ViewUpdate,
 } from "@codemirror/view";
 import {
+  type ColorPickerPresenter,
   completionPreview,
   type CompletionPreviewEvent,
-  hideContextMenu,
-  isContextMenuOpen,
+  type ContextMenuPresenter,
+  type HoverValueSource,
+  hoverExpressions,
+  hoverValues,
+  editorToolCommands,
+  type EditorToolCommands,
+  type ShortcutCombos,
   LSPClient,
-  showContextMenu,
+  onPasteRefused,
+  presentColorPicker,
+  presentContextMenu,
   Workspace,
 } from "@impower/codemirror-vscode-lsp-client/src";
-import { isMobile } from "@impower/codemirror-vscode-lsp-client/src/context";
 import {
   InitializeParams,
   InitializeResult,
   MessageConnection,
 } from "@impower/spark-editor-protocol/src/types";
-import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import {
   breakpointMarker,
   breakpointsChanged,
   breakpointsField,
+  breakpointStatesSet,
   getBreakpointLineNumbers,
 } from "../../../cm-breakpoints/breakpoints";
+import { breakpointMenu } from "../../../cm-breakpoints/breakpointMenu";
 import { foldedField } from "../../../cm-folded/foldedField";
 import {
   getHighlightLineNumbers,
@@ -57,12 +66,21 @@ import {
   pinpointsField,
 } from "../../../cm-pinpoints/pinpoints";
 import {
+  choiceMarkerActions,
+  type ChoiceMarkerHandler,
+} from "../../../cm-choice-markers/choiceMarkers";
+import {
+  diagnosticFixHandler,
+  type DiagnosticFixHandler,
+} from "@impower/codemirror-vscode-lsp-client/src";
+import {
   getRoutePins,
   routePins,
   setsRoutePins,
   type DocumentRoutePin,
 } from "../../../cm-route-pins/routePins";
-import { variableWidgets } from "../../../cm-variable-widgets/variableWidgets";
+import { scriptAppearance } from "../../../cm-script-appearance/scriptAppearance";
+import type { ScriptAppearance } from "../../../cm-script-appearance/scriptAppearanceOptions";
 import {
   lineAnchorMoves,
   lineAnchors,
@@ -76,17 +94,24 @@ import {
   SerializableFoldedState,
   SerializableHistoryState,
 } from "../types/editor";
+import { customGotoLinePanel } from "./extensions/gotoLinePanel";
 import {
-  customGotoLinePanel,
-  customSearchPanel,
-} from "./extensions/customSearch";
-import { keyboardToolbar } from "./extensions/keyboardToolbar";
-import { mobileViewportManager } from "./extensions/mobileViewportManager";
-import { platformClassManager } from "./extensions/platformClassManager";
+  keyboardToolbar,
+  type KeyboardToolbarHold,
+  type KeyboardToolbarTool,
+} from "./extensions/keyboardToolbar";
+import { scriptEditorShortcuts } from "./extensions/scriptEditorShortcuts";
+import {
+  scriptMode,
+  type ScriptModeValue,
+} from "./extensions/scriptMode";
 import { selectionClassManager } from "./extensions/selectionClassManager";
 import { sparkdownLanguageExtension } from "./extensions/sparkdownLanguageExtension";
+import { caretScrollMargin } from "./extensions/caretScrollMargin";
 import { statusPanel } from "./extensions/statusPanel";
-import { touchInputHandler } from "./extensions/touchInputHandler";
+import { scriptLabel } from "./extensions/scriptLabel";
+import { touchAffordances } from "./extensions/touchAffordances";
+import { evaluatableExpressionRange } from "@impower/sparkdown/src/compiler/utils/evaluatableExpressionRange";
 
 const NEWLINE_REGEX = /\r\n|\r|\n/g;
 
@@ -109,8 +134,6 @@ interface EditorConfig {
     left?: number;
     right?: number;
   };
-  top: number;
-  bottom: number;
   defaultState?: SerializableEditorState;
   stabilizationDuration?: number;
   breakpointLineNumbers?: number[];
@@ -118,8 +141,18 @@ interface EditorConfig {
   highlightLineNumbers?: number[];
   startingValueLines?: number[];
   routePins?: DocumentRoutePin[];
-  mobileTopContainer?: HTMLElement;
-  mobileBottomContainer?: HTMLElement;
+  coarsePointer: boolean;
+  readonly?: boolean;
+  scriptMode?: ScriptModeValue | null;
+  keyboardHold?: KeyboardToolbarHold;
+  onToolbarTool?: (tool: KeyboardToolbarTool) => void;
+  appearance: ScriptAppearance;
+  shortcuts?: ShortcutCombos;
+  onContextMenu?: ContextMenuPresenter;
+  tools?: EditorToolCommands;
+  onChangeColor?: ColorPickerPresenter;
+  onScrubSynthField?: (event: SynthScrubEvent) => void;
+  onPasteRefused?: () => void;
   scrollToLineNumber?: number;
   getEditorState?: () => SerializableEditorState;
   setEditorState?: (value: SerializableEditorState) => void;
@@ -142,7 +175,10 @@ interface EditorConfig {
   ) => void;
   onHighlightsChanged?: (update: ViewUpdate, lineNumbers: number[]) => void;
   onRoutePinsChanged?: (update: ViewUpdate, pins: DocumentRoutePin[]) => void;
+  onChoiceMark?: ChoiceMarkerHandler;
+  onFix?: DiagnosticFixHandler;
   onHeightChanged?: () => void;
+  hoverValue?: HoverValueSource;
   onCompletionPreview?: (
     event: CompletionPreviewEvent,
     state: EditorState,
@@ -167,15 +203,11 @@ const createEditorView = (
   const serverInitializeResult = config.serverInitializeResult;
   const serverWorkspace = config.serverWorkspace;
   const scrollMargin = config?.scrollMargin;
-  const top = config?.top;
-  const bottom = config?.bottom;
   const defaultState = config?.defaultState;
   const stabilizationDuration = config?.stabilizationDuration ?? 50;
   const breakpointLineNumbers = config?.breakpointLineNumbers;
   const pinpointLineNumbers = config?.pinpointLineNumbers;
   const highlightLineNumbers = config?.highlightLineNumbers;
-  const mobileTopContainer = config.mobileTopContainer;
-  const mobileBottomContainer = config.mobileBottomContainer;
   const scrollToLineNumber = config?.scrollToLineNumber;
   const onReady = config?.onReady;
   const onViewUpdate = config?.onViewUpdate;
@@ -201,10 +233,6 @@ const createEditorView = (
     defaultState?.selection != null
       ? EditorSelection.fromJSON(defaultState?.selection)
       : { anchor: 0, head: 0 };
-
-  const programContext: {
-    program?: SparkProgram;
-  } = {};
 
   let restoredState: EditorState | undefined;
   if (defaultState?.selection) {
@@ -252,9 +280,6 @@ const createEditorView = (
       )
     : undefined;
 
-  document.body.style.setProperty("--cm-top-offset", `${top}px`);
-  document.body.style.setProperty("--cm-bottom-offset", `${bottom}px`);
-
   const root = parent.getRootNode() as Document | ShadowRoot;
 
   const view: EditorView = new EditorView({
@@ -267,16 +292,18 @@ const createEditorView = (
       extensions: [
         ...restoredExtensions,
         EDITOR_EXTENSIONS,
-        panels({
-          topContainer: isMobile() ? mobileTopContainer : undefined,
-          bottomContainer: isMobile() ? mobileBottomContainer : undefined,
-        }),
-        customSearchPanel(),
+        scriptEditorShortcuts(config.shortcuts),
+        scriptAppearance(config.appearance),
         customGotoLinePanel(),
         statusPanel(),
-        keyboardToolbar(),
-        readOnlyConfig.of(EditorState.readOnly.of(false)),
-        editableConfig.of(EditorView.editable.of(true)),
+        scriptLabel(textDocument.uri),
+        scriptMode(config.scriptMode ?? null),
+        keyboardToolbar({
+          onTool: config.onToolbarTool,
+          hold: config.keyboardHold,
+        }),
+        readOnlyConfig.of(EditorState.readOnly.of(!!config.readonly)),
+        editableConfig.of(EditorView.editable.of(!config.readonly)),
         breakpointsField.init(() => {
           const gutterMarkers: Range<GutterMarker>[] =
             breakpointLineNumbers
@@ -334,6 +361,8 @@ const createEditorView = (
           return decorations;
         }),
         routePins(config?.routePins ?? [], initialText),
+        config.onChoiceMark ? choiceMarkerActions.of(config.onChoiceMark) : [],
+        config.onFix ? diagnosticFixHandler.of(config.onFix) : [],
         sparkdownLanguageExtension({
           textDocument,
           serverWorker,
@@ -342,10 +371,10 @@ const createEditorView = (
           serverInitializeResult,
           serverWorkspace,
         }),
-        variableWidgets({
-          programContext,
-        }),
         onCompletionPreview ? completionPreview(onCompletionPreview) : [],
+        config.hoverValue
+          ? [hoverValues.of(config.hoverValue), hoverExpressions.of(evaluatableExpressionRange)]
+          : [],
         EditorState.changeFilter.of(
           (tr: Transaction): boolean | readonly number[] => {
             if (changeFilter) {
@@ -372,6 +401,7 @@ const createEditorView = (
             return null;
           },
         ),
+        ViewPlugin.define(() => ({ destroy: debouncedIdle.cancel })),
         EditorView.updateListener.of((u) => {
           const parsing = syntaxParserRunning(u.view);
           if (!parsing) {
@@ -396,7 +426,9 @@ const createEditorView = (
             const head = cursorRange?.head;
             onSelectionChanged?.(u, anchor, head);
           }
-          if (u.docChanged || breakpointsChanged(u)) {
+          if (breakpointStatesSet(u)) {
+            prevBreakpointLineNumbers = getBreakpointLineNumbers(u.view);
+          } else if (u.docChanged || breakpointsChanged(u)) {
             const currentBreakpointLineNumbers = getBreakpointLineNumbers(
               u.view,
             );
@@ -445,17 +477,11 @@ const createEditorView = (
           }
           onViewUpdate?.(u);
           const snippet = Boolean(parent.querySelector(".cm-snippetField"));
-          const lint = Boolean(parent.querySelector(".cm-panel-lint"));
           if (parent) {
             if (snippet) {
               parent.classList.add("cm-snippet");
             } else {
               parent.classList.remove("cm-snippet");
-            }
-            if (lint) {
-              parent.classList.add("cm-lint");
-            } else {
-              parent.classList.remove("cm-lint");
             }
           }
           if (setEditorState) {
@@ -500,20 +526,15 @@ const createEditorView = (
             }
           }
         }),
-        scrollMarginsConfig.of(
-          EditorView.scrollMargins.of(() => ({
-            ...scrollMargin,
-            bottom: scrollMargin?.bottom,
-          })),
-        ),
-        platformClassManager(),
+        scrollMarginsConfig.of(caretScrollMargin(scrollMargin)),
         selectionClassManager(),
-        touchInputHandler({
-          showContextMenu,
-          hideContextMenu,
-          isContextMenuOpen,
-        }),
-        mobileViewportManager(),
+        touchAffordances(config.coarsePointer),
+        breakpointMenu(),
+        config.onContextMenu ? presentContextMenu(config.onContextMenu) : [],
+        config.tools ? editorToolCommands.of(config.tools) : [],
+        config.onChangeColor ? presentColorPicker(config.onChangeColor) : [],
+        config.onScrubSynthField ? synthScrubbing(config.onScrubSynthField) : [],
+        config.onPasteRefused ? onPasteRefused(config.onPasteRefused) : [],
         EditorView.theme(EDITOR_THEME, { dark: true }),
       ],
     }),

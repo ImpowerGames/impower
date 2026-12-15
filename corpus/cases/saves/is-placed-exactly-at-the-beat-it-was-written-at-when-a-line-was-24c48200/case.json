@@ -1,0 +1,8 @@
+{
+  "area": "saves",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Saves.test.ts",
+    "test": "a save loaded into an edited program > is placed exactly at the beat it was written at when a line was inserted above it"
+  }
+}

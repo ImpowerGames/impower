@@ -1,0 +1,7 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"This is the content\n","styledText":"This is the content\n","tags":["author: Joe","version: 1.0"],"display":[{"target":"action","text":"This is the content"}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"start","ok":true}
+{"op":"standing","status":"ready","untouched":false,"at":"main.sd:9:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Knot content\n","styledText":"Knot content\n","tags":["knot tag"],"display":[{"target":"action","text":"Knot content"}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:11:3","previous":"main.sd:10:1","restsAfter":"main.sd:10:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"fin","last":{"text":"","styledText":"","tags":["end of knot tag"],"display":[]},"address":"main.sd:12:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

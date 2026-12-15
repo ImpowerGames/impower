@@ -1,0 +1,8 @@
+function f()
+  local w = 5
+  local r = @/x/i --[[c]] print(1)
+  return w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,13 @@
+function run()
+  local base = 10
+  function foo(...)
+    return base
+  end
+  function bar(...)
+    return foo()
+  end
+  return bar()
+end
+scene start
+  Got {run()}.
+end

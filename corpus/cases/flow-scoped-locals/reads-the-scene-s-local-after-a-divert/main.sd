@@ -1,0 +1,10 @@
+scene start
+  local x = 3
+  -> B.middle
+  branch B
+    Skipped.
+    label middle
+    B {tostring(x)}.
+    done
+  end
+end

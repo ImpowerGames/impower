@@ -1,0 +1,11 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run","options":{"breakpoints":["main.sd:16:3"]}},
+  {"op":"threads"},
+  {"op":"frames","thread":0},
+  {"op":"setWatches","watches":[{"scope":"outer","name":"n"}]},
+  {"op":"run","options":{"watches":"check"}},
+  {"op":"run"}
+]

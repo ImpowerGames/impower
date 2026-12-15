@@ -1,0 +1,8 @@
+function change()
+  function g() return 3 end
+  return g()
+end
+scene start
+  Before {tostring(g)}.
+  Got {change()} {g()}.
+end

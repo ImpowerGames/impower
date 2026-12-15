@@ -1,0 +1,12 @@
+
+
+scene start
+  run 'helpers'	
+  done
+end
+
+function harness_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 42 then
+  end
+  return 42
+end

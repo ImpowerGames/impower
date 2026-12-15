@@ -11,6 +11,7 @@ export type CompiledProgramMethod = typeof CompiledProgramMessage.method;
 export interface CompiledProgramParams {
   textDocument: VersionedTextDocumentIdentifier;
   program: SparkProgram;
+  sources?: Record<string, number>;
   checkpoint?: string;
   simulationFailure?: SimulationFailure;
   simulatedAddress?: ProgramAddress | null;

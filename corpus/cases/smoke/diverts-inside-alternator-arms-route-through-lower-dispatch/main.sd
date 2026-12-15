@@ -1,0 +1,10 @@
+scene start
+  start
+  {chain | -> next | second visit end}
+  -> DONE
+end
+
+scene next
+  arrived
+  -> DONE
+end

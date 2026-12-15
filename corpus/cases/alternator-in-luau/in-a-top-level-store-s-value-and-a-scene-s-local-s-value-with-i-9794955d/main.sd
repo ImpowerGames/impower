@@ -1,0 +1,5 @@
+store s = match "z" | z = 3 end
+scene start
+  local v = match "b" | a = 1 | b = 2 end
+  Top {v} {s}.
+end

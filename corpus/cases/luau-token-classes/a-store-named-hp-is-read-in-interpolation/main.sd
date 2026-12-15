@@ -1,0 +1,5 @@
+store hp = 1
+
+scene start
+  You have {hp} left.
+end

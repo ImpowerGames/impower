@@ -1,0 +1,8 @@
+define cfg with
+  sameLine = if true then 10 else 0
+  nextLine =
+    if true then 10 else 0
+end
+scene start
+  Values {cfg.sameLine} {cfg.nextLine}.
+end

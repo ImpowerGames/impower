@@ -1,0 +1,8 @@
+{
+  "area": "method-call-chain",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MethodCallChain.test.ts",
+    "test": "method-call chain followed by property access > a:m(x).y in do block — subsequent fn declaration stays nested"
+  }
+}

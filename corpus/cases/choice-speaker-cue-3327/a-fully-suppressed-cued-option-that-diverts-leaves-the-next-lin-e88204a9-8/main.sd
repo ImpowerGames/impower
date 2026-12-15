@@ -1,0 +1,10 @@
+scene start
+  choose
+    * [Say nothing] # quiet -> next
+  end
+end
+
+scene next
+  RAFFLES: Someone will come.
+  done
+end

@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {}
+setmetatable(t, { __len = function() return 42 end })
+assert(#t == 42, "got " .. tostring(#t))
+
+end

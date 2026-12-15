@@ -9,10 +9,33 @@ import {
   type RoutePin,
 } from "@impower/spark-editor-protocol/src/protocols/preview/SetRoutePinsMessage";
 import { SetAnimatePortraitsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetAnimatePortraitsMessage";
+import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
+import {
+  SetSimulatedColorSchemeMessage,
+  type ColorScheme,
+} from "@impower/spark-engine/src/game/core/classes/messages/SetSimulatedColorSchemeMessage";
+import {
+  SetStartingDisplayModeMessage,
+  type StartingDisplayMode,
+} from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
+import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
+import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPlayAudioMessage";
+import { SetPreviewThemeMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPreviewThemeMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
+import { effect, type ReadonlySignal } from "@preact/signals";
 import { startingValuesFrom } from "@impower/sparkdown/src/program/startingValueLiterals";
 import workspace from "../../workspace/WorkspaceStore";
 import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
+import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
+import {
+  simulatedColorSchemeOf,
+  startingDisplayModeOf,
+  type Preferences,
+  type PreviewMotion,
+  type ProjectSettings,
+} from "../../workspace/settings/settingsSchema";
+import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
+import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/EnableGameDebugMessage";
 
 const storedRouteToggles = (): RouteTogglesParams => {
   try {
@@ -31,16 +54,52 @@ const storedRouteTab = (): "route" | "values" | undefined => {
   return tab === "route" || tab === "values" ? tab : undefined;
 };
 
+export const playerUrl = (
+  base: string,
+  theme: ReadonlySignal<string> = workspaceSettings.theme,
+) => `${base}#theme=${theme.peek()}&backdrop=game`;
+
 export const createPlayerPreferenceSync = (
   post: (message: unknown) => void,
   routePins: () => RoutePin[] = () => [],
+  theme: ReadonlySignal<string> = workspaceSettings.theme,
+  preferences: ReadonlySignal<Preferences> = workspaceSettings.preferences,
+  projectSettings: ReadonlySignal<ProjectSettings> = workspaceSettings.projectSettings,
+  motion: ReadonlySignal<PreviewMotion> = workspaceSettings.previewMotion,
 ) => {
-  const send = () => {
+  const sendTheme = (value: string) =>
+    post(SetPreviewThemeMessage.type.notification({ theme: value }));
+  const sendIdleAnimations = (enabled: boolean) =>
+    post(SetAnimatePortraitsMessage.type.request({ enabled }));
+  const autoPlayBeatsOf = () =>
+    motion.peek().autoPlayBeats && preferences.peek().previewFollowsCursor;
+  const sendAutoPlayBeats = (enabled: boolean) =>
+    post(SetAutoPlayBeatsMessage.type.request({ enabled }));
+  const sendPlayAudio = (enabled: boolean) =>
+    post(SetPlayAudioMessage.type.request({ enabled }));
+  const sendTypingPauses = (enabled: boolean) =>
     post(
-      SetAnimatePortraitsMessage.type.request({
-        enabled: workspace.animatePortraits.peek(),
-      }),
+      enabled
+        ? EnableGameDebugMessage.type.request({})
+        : DisableGameDebugMessage.type.request({}),
     );
+  const sendDisplayMode = (mode: StartingDisplayMode) =>
+    post(SetStartingDisplayModeMessage.type.request({ mode }));
+  const currentColorScheme = () =>
+    simulatedColorSchemeOf(
+      projectSettings.peek().previewColorScheme,
+      theme.peek(),
+    );
+  const sendColorScheme = (scheme: ColorScheme) =>
+    post(SetSimulatedColorSchemeMessage.type.request({ color_scheme: scheme }));
+  const send = () => {
+    sendTheme(theme.peek());
+    sendIdleAnimations(motion.peek().idleAnimations);
+    sendAutoPlayBeats(autoPlayBeatsOf());
+    sendPlayAudio(preferences.peek().previewPlayAudio);
+    sendTypingPauses(preferences.peek().previewTypingPauses);
+    sendDisplayMode(startingDisplayModeOf(preferences.peek().previewMode));
+    sendColorScheme(currentColorScheme());
     post(
       SetRouteTogglesMessage.type.request({
         toggles: storedRouteToggles(),
@@ -54,7 +113,63 @@ export const createPlayerPreferenceSync = (
     );
     post(SetRoutePinsMessage.type.request({ pins: routePins() }));
   };
+  let current = theme.peek();
+  const disposeTheme = effect(() => {
+    const value = theme.value;
+    if (value !== current) {
+      current = value;
+      sendTheme(value);
+    }
+  });
+  let idleAnimations = motion.peek().idleAnimations;
+  let autoPlayBeats = autoPlayBeatsOf();
+  let playAudio = preferences.peek().previewPlayAudio;
+  let typingPauses = preferences.peek().previewTypingPauses;
+  let displayMode = startingDisplayModeOf(preferences.peek().previewMode);
+  const disposePreferences = effect(() => {
+    const value = preferences.value;
+    const nextMotion = motion.value;
+    const nextDisplayMode = startingDisplayModeOf(value.previewMode);
+    if (nextDisplayMode !== displayMode) {
+      displayMode = nextDisplayMode;
+      sendDisplayMode(displayMode);
+    }
+    if (nextMotion.idleAnimations !== idleAnimations) {
+      idleAnimations = nextMotion.idleAnimations;
+      sendIdleAnimations(idleAnimations);
+    }
+    const nextAutoPlayBeats =
+      nextMotion.autoPlayBeats && value.previewFollowsCursor;
+    if (nextAutoPlayBeats !== autoPlayBeats) {
+      autoPlayBeats = nextAutoPlayBeats;
+      sendAutoPlayBeats(autoPlayBeats);
+    }
+    if (value.previewPlayAudio !== playAudio) {
+      playAudio = value.previewPlayAudio;
+      sendPlayAudio(playAudio);
+    }
+    if (value.previewTypingPauses !== typingPauses) {
+      typingPauses = value.previewTypingPauses;
+      sendTypingPauses(typingPauses);
+    }
+  });
+  let colorScheme = currentColorScheme();
+  const disposeColorScheme = effect(() => {
+    const next = simulatedColorSchemeOf(
+      projectSettings.value.previewColorScheme,
+      theme.value,
+    );
+    if (next !== colorScheme) {
+      colorScheme = next;
+      sendColorScheme(colorScheme);
+    }
+  });
   return {
+    dispose: () => {
+      disposeTheme();
+      disposePreferences();
+      disposeColorScheme();
+    },
     initialized: send,
     received: (message: unknown) => {
       if (
@@ -62,6 +177,9 @@ export const createPlayerPreferenceSync = (
         message.params.type === "game"
       ) {
         send();
+      }
+      if (GameStartedMessage.type.isNotification(message)) {
+        sendColorScheme(currentColorScheme());
       }
       if (DidChangeRouteTogglesMessage.type.isNotification(message)) {
         localStorage.setItem(

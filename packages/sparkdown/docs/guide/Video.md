@@ -38,9 +38,13 @@ The video plays on the `portrait` layer and loops. Everything you can write afte
 | `[[show portrait bunny_wave once]]` | Plays it through once and holds its last frame on screen. |
 | `[[show portrait bunny_idle loop]]` | Loops, which is what a layer movie does anyway. |
 | `[[show backdrop rain mute]]` | Plays it with no sound. |
-| `[[show backdrop rain with fade]]` | Fades it in, as an image would. |
+| `[[show backdrop rain using fade]]` | Fades it in, as an image would. |
+| `[[show backdrop rain once using fade with shake]]` | Plays it through once while it fades in and shakes. |
+| `[[show backdrop rain with pulse once]]` | Pulses it once and leaves the video looping. |
 | `[[animate portrait with shake]]` | Shakes the layer the movie is on, as it would an image. |
 | `[[hide portrait]]` | Stops the movie and clears the layer. |
+
+`loop` and `once` belong to the video when they come before the first `with` or after `using`, and to the `with` they follow otherwise. A line can carry any number of `with` clauses, and all of them play together, as [several animations at once](./AnimationTheme.md#several-animations-at-once) describes.
 
 A movie on a layer does not hold up the story. The next line shows when it would after an image, whether or not the movie has finished.
 
@@ -63,8 +67,10 @@ The cutscene plays once. The story goes on to the next line when the video ends,
 | --- | --- |
 | `[[play intro]]` | Plays once, ending on its own or on a click. |
 | `[[play intro loop]]` | Loops until the player clicks. |
-| `[[play intro with fade]]` | Fades the cutscene in, and fades it out when it ends. |
+| `[[play intro using fade]]` | Fades the cutscene in, and fades it out when it ends. |
 | `[[play intro mute]]` | Plays it with no sound. |
+
+`using` names the transition the cutscene arrives by, and leaves by when it ends. A `play` line takes one `using` and no `with`; the editor marks a `with` there as an error and, when its name is a transition, offers to change the word to `using`.
 
 `[[play]]` takes exactly one name, and that name has to be a video. Inside `(( ))`, `play` is still the audio verb: `((play music theme))` plays a sound.
 
@@ -100,11 +106,11 @@ end
 
 `mute` silences one movie and leaves the others alone.
 
-Movies follow the game clock. Pausing the game pauses every movie on screen, and resuming plays them on from where they stopped. Skipping ahead moves each movie forward by the time skipped. Between skips a movie plays on the browser's own clock, which can drift from the game's by a fraction of a second over a long stretch (around a tenth of a second after twelve seconds). The next skip or pause puts it back in step; moving on to the next line does not.
+Movies follow the game clock. Pausing the game pauses every movie on screen, and resuming plays them on from where they stopped. While the game plays, a movie plays on the browser's own clock, which can drift from the game's by a fraction of a second over a long stretch (around a tenth of a second after twelve seconds). The next pause puts it back in step; moving on to the next line does not.
 
 The engine loads a video before the line that shows or plays it, the way it loads images and sounds ([Loading & Preloading](./Loading.md)), and keeps the file while the movie is on screen.
 
-In the editor's Game Preview, a movie shows its first frame and does not play, and only the start of the file is read to find that frame. A cutscene in the preview shows its first frame over the scene. Press PLAY to see a movie move.
+In the editor's Game Preview, a movie shows its first frame and does not play unless the preview plays its beat, and only the start of the file is read to find that frame. A cutscene in the preview shows its first frame over the scene. Press PLAY, or play the beat in the preview ([Playing a beat](PreviewingALine.md#playing-a-beat)), to see a movie move. Turn on **Audio → Play beat audio** to hear a movie in a played beat.
 
 ## 14.5 Formats
 

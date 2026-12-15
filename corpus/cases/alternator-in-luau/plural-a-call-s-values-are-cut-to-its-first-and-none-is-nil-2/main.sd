@@ -1,0 +1,9 @@
+function pair() return "a", "b" end
+function none() end
+function f()
+  local a, b, c = plural(1) | one = pair() | other = 0 end
+  return tostring(a) .. tostring(b) .. tostring(c)
+end
+scene start
+  Values {f()}.
+end

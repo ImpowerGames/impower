@@ -1,0 +1,23 @@
+define unit with
+  power = 0
+end
+
+define sword as unit with
+  power = 5
+end
+
+define hero as unit with
+  gear = { sword, label = "main" }
+  slots = { [10] = sword }
+  mixed = { ["1"] = "a", [1] = sword }
+  marked = { ["\xff"] = sword }
+  tagged = { sword, note = "\xfe" }
+  only = { sword }
+end
+
+scene start
+  local label = unit.hero.gear.label
+  local slot = unit.hero.slots[10]
+  local note = unit.hero.tagged.note
+  Gear {label} {slot ~= nil} {#unit.hero.gear} {#note} {string.byte(note)}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "scene-level-loops",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/SceneLevelLoops.test.ts",
+    "test": "a loop in a scene > a repeat loop runs its body until its condition is true"
+  }
+}

@@ -14,7 +14,7 @@ jobs:
     uses: ./.github/workflows/changed-paths.yml
     with:
       patterns: |
-        scripts/agent-notification-alerts/**
+        .agents/scripts/agent-notification-alerts/**
         scripts/detached-launch.mjs
         .github/workflows/agent-notification-tests.yml
         .github/workflows/changed-paths.yml
@@ -30,14 +30,14 @@ jobs:
     timeout-minutes: 5
     defaults:
       run:
-        working-directory: scripts/agent-notification-alerts
+        working-directory: .agents/scripts/agent-notification-alerts
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: scripts/agent-notification-alerts/package-lock.json
+          cache-dependency-path: .agents/scripts/agent-notification-alerts/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm test
 

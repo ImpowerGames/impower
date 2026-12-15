@@ -1,0 +1,11 @@
+scene start
+  x = "a"
+  cycle
+  | match(x)
+    | a = In A.
+    | b = In B.
+    end
+  | Out.
+  end
+  After.
+end

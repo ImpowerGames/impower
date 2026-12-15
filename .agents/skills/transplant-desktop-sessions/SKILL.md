@@ -5,26 +5,27 @@ description: Move Claude desktop sessions from one account to another on Windows
 
 # Transplant Claude desktop sessions between accounts
 
-Claude desktop stores each account's Code-tab session list in `<accountId>\<orgId>` subfolders of the sessions folder inside `%APPDATA%\Claude` (the one whose name ends in `code-sessions`): one `local_<uuid>.json` per session, `archived-sessions.idx`, `deleted_*` markers and `scheduled-tasks.json`. Transcripts live in `~/.claude/projects` and are shared across accounts, so only the session list needs moving. `scripts/transplant-desktop-sessions.ps1` merges a source folder into a target folder.
+Desktop Code stores each account's Code-tab session list in `<accountId>\<orgId>` subfolders of the sessions folder. Session storage location depends on your Code version: newer installations store sessions in `%LOCALAPPDATA%`, while older ones use `%APPDATA%`. Each folder contains one `local_<uuid>.json` per session, `archived-sessions.idx`, `deleted_*` markers and `scheduled-tasks.json`. Transcripts live in `~/.claude/projects` and are shared across accounts, so only the session list needs moving. `.agents/scripts/transplant-desktop-sessions.ps1` auto-detects the location and merges sessions from one account to another.
 
 ## Steps
 
 1. Fully quit Claude desktop, including the tray icon. A running app can overwrite the copied files; the script warns when it sees the app running.
-2. Dry run from the repository root. It lists the account/org folders with session counts and modification times, picks the most recently modified folder as the target and the only other folder with sessions as the source, and prints what it would do. It fails and names the candidates when the choice is ambiguous.
+2. Run from the repository root with `-WhatIf` to see what will happen:
 
 ```sh
-pwsh -File scripts/transplant-desktop-sessions.ps1 -WhatIf
+pwsh -File .agents/scripts/transplant-desktop-sessions.ps1 -WhatIf
 ```
 
-   Windows PowerShell works too: `powershell -File scripts/transplant-desktop-sessions.ps1 -WhatIf`.
-3. Check the detected source and target and the new/updated/skipped counts. If the detection is wrong or ambiguous, name the folders:
+   Windows PowerShell works too: `powershell -File .agents/scripts/transplant-desktop-sessions.ps1 -WhatIf`.
+
+3. The script lists all accounts and orgs, marks the current account with `(current)`, and auto-detects the source (the only other folder with sessions) and target (the current account). Check the detection—it shows session counts and modification times. If the detection is wrong or ambiguous, explicitly name the folders:
 
 ```sh
-pwsh -File scripts/transplant-desktop-sessions.ps1 -SourceAccount <id> -SourceOrg <id> -TargetAccount <id> -TargetOrg <id> -WhatIf
+pwsh -File .agents/scripts/transplant-desktop-sessions.ps1 -SourceAccount <id> -SourceOrg <id> -TargetAccount <id> -TargetOrg <id> -WhatIf
 ```
 
-4. Run again without `-WhatIf`. It backs the target folder up to `%TEMP%` first and prints the backup path with the summary (new, updated, skipped, archived, total).
-5. Reopen Claude desktop.
+4. Run again without `-WhatIf` to perform the transfer. The script backs up the target folder to `%TEMP%` first and prints a summary (new, updated, skipped, archived, total).
+5. Reopen Claude desktop. The transferred sessions should appear in your session list.
 
 ## What the merge does
 

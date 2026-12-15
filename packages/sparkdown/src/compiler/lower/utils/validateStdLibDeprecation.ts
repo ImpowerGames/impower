@@ -1,5 +1,7 @@
 import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
-import { lookupStdLibDeprecation } from "../../../runtime/StdLib";
+import {
+  lookupStdLibDeprecation,
+} from "../../../runtime/StdLibSignatures";
 import type { LowerContext } from "../context";
 
 const DIAGNOSTIC_TAG_DEPRECATED = 2;

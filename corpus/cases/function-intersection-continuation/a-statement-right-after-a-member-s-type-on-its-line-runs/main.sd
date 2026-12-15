@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a = 1
+  type T = {}
+  & {}a = 9
+  return a
+end

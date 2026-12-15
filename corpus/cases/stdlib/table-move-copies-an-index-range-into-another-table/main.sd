@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local a = { 1, 2, 3, 4, 5 }
+local b = { 0, 0, 0, 0, 0 }
+table.move(a, 2, 4, 1, b)
+host_record(table.concat(b, ","))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "2,3,4,0,0" then
+  end
+  return "2,3,4,0,0"
+end

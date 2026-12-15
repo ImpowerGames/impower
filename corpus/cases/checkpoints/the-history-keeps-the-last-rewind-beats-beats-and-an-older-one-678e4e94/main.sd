@@ -1,0 +1,14 @@
+store n = 0
+store t = { a = 1 }
+
+scene start
+  One {n} {t.a}.
+  & n = n + 1
+  & t.a = t.a * 2
+  Two {n} {t.a} {math.random(1, 1000)}.
+  & n = n + 10
+  & t.a = t.a * 2
+  Three {n} {t.a}.
+  & n = n + 100
+  Four {n} {t.a}.
+end

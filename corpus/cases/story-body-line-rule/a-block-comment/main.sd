@@ -1,0 +1,5 @@
+scene start
+  local a = 0 a = --[[two
+  lines]] 2
+  Value {a}.
+end

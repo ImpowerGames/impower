@@ -5,7 +5,15 @@ import fs from "fs";
 import { createRequire } from "module";
 import path from "path";
 import glob from "tiny-glob";
-import { build, defineConfig, Plugin } from "vite";
+import { optimize } from "@tailwindcss/node";
+import tailwindcss from "@tailwindcss/vite";
+import {
+  build,
+  createServer,
+  defineConfig,
+  Plugin,
+  type ViteDevServer,
+} from "vite";
 import { filterSVG } from "../packages/sparkdown/src/compiler/utils/filterSVG";
 import {
   parseImageFilterParam,
@@ -19,6 +27,12 @@ import { MorphBakeService } from "../packages/sparkdown/src/morph/service";
 import { clampThumbnailWidth } from "../packages/sparkdown/src/thumbnails/composeThumbnail";
 import pkg from "./package.json";
 import staticallyRenderPage from "./src/build/staticallyRenderPage.js";
+import {
+  themeColors,
+  withManifestColors,
+  withThemeColor,
+  DEFAULT_DARK_THEME,
+} from "./src/build/themeColor.js";
 
 const indir = "src";
 const outdir = "out";
@@ -100,10 +114,20 @@ const ssrNoExternal: (string | RegExp)[] = [
   "@impower/sparkdown-document-views",
 ];
 
-const impowerUiStyleCss = path.join(
-  resolvePkgDir("@impower/impower-ui"),
-  "src/style.css",
+const editorTailwindCss = path.resolve(
+  indir,
+  "modules/spark-editor/styles/editor-tailwind.css",
 );
+
+const impowerUiThemeCss = path.join(
+  resolvePkgDir("@impower/impower-ui"),
+  "src/theme.css",
+);
+
+const readThemeColors = (): Record<string, string> =>
+  themeColors(fs.readFileSync(impowerUiThemeCss, "utf-8"));
+
+const readManifestColor = (): string => readThemeColors()[DEFAULT_DARK_THEME]!;
 
 const PRODUCTION = process.argv.includes("--production");
 const WATCH = process.argv.includes("--watch");
@@ -122,7 +146,7 @@ const DEV_ONLY_ENV_KEYS = new Set(["VITE_SAME_ORIGIN_PREVIEW"]);
 
 const BROWSER_VARIABLES_ENV: Record<string, string> = {};
 Object.entries(process.env).forEach(([key, value]) => {
-  if (value && (key.startsWith("BROWSER_") || key.startsWith("VITE_"))) {
+  if (value && key.startsWith("VITE_")) {
     if (PRODUCTION && DEV_ONLY_ENV_KEYS.has(key)) {
       return;
     }
@@ -182,6 +206,133 @@ const readEditorGlobalCss = (): string =>
   EDITOR_GLOBAL_CSS_FILES.map((f) =>
     fs.readFileSync(path.resolve(process.cwd(), f), "utf-8"),
   ).join("\n");
+
+const compileEditorPageCss = async (): Promise<string> => {
+  let tailwindCss = "";
+  const cssServer = await createServer({
+    configFile: false,
+    root: process.cwd(),
+    resolve: { alias, dedupe },
+    plugins: [tailwindcss()],
+    server: { middlewareMode: true, hmr: false },
+    logLevel: "warn",
+  });
+  try {
+    const tw = await cssServer.transformRequest(
+      "/@fs/" + editorTailwindCss.replace(/\\/g, "/") + "?direct",
+    );
+    if (tw?.code) tailwindCss = tw.code;
+  } catch (err) {
+    console.warn(
+      "[ssg] Failed to compile impower-ui Tailwind CSS:",
+      err instanceof Error ? err.message : err,
+    );
+  } finally {
+    await cssServer.close();
+  }
+  const css = [readEditorGlobalCss(), tailwindCss].filter(Boolean).join("\n");
+  return optimize(css, { minify: true }).code;
+};
+
+const renderBuiltPages = async (): Promise<
+  { src: string; dest: string; html: string }[]
+> => {
+  const documentHtml = withThemeColor(
+    await fs.promises.readFile(`${publicInDir}/document.html`, "utf-8"),
+    readThemeColors(),
+  );
+  const ssgCss = await compileEditorPageCss();
+  const htmlFilePaths = await glob(`${pagesInDir}/**/*.{html}`);
+  return Promise.all(
+    htmlFilePaths.map(async (entryPath) => {
+      const src = entryPath.replace("\\", "/");
+      const dest = src.replace(pagesInDir, publicOutDir);
+      const fileName = path.parse(src).name;
+      const basePath = path.dirname(dest);
+      const cssFilePath = `${basePath}/${fileName}.css`;
+      const jsFilePath = `${basePath}/${fileName}.js`;
+      const cssPath = fs.existsSync(cssFilePath)
+        ? cssFilePath.replace(publicOutDir, "")
+        : "";
+      const mjsPath = fs.existsSync(jsFilePath)
+        ? jsFilePath.replace(publicOutDir, "")
+        : "";
+      const html = await fs.promises.readFile(src, "utf-8").catch(() => "");
+      const renderedHtml = staticallyRenderPage(documentHtml, {
+        html,
+        cssPath,
+        mjsPath,
+      });
+      return { src, dest, html: staticallyStylePage(renderedHtml, ssgCss) };
+    }),
+  );
+};
+
+const renderDevPage = async (
+  server: ViteDevServer,
+  url: string,
+  requestUrl: string = url,
+): Promise<string | undefined> => {
+  const route =
+    url === "/" ? "index" : url.replace(/^\//, "").replace(".html", "");
+  const possibleHtmlPath = path.join(
+    process.cwd(),
+    "src",
+    "pages",
+    `${route}.html`,
+  );
+
+  if (!fs.existsSync(possibleHtmlPath)) return undefined;
+
+  let impowerUiTailwindCss = "";
+  try {
+    const tw = await server.transformRequest(
+      "/@fs/" + editorTailwindCss.replace(/\\/g, "/") + "?direct",
+    );
+    if (tw?.code) impowerUiTailwindCss = tw.code;
+  } catch (err) {
+    console.warn(
+      "[ssg] Failed to inline impower-ui Tailwind CSS:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  const cssPath = fs.existsSync(
+    path.join(process.cwd(), `${pagesInDir}/${route}.css`),
+  )
+    ? `/${pagesInDir}/${route}.css`
+    : "";
+
+  const mjsPath = fs.existsSync(
+    path.join(process.cwd(), `${pagesInDir}/${route}.ts`),
+  )
+    ? `/${pagesInDir}/${route}.ts`
+    : fs.existsSync(path.join(process.cwd(), `${pagesInDir}/${route}.js`))
+      ? `/${pagesInDir}/${route}.js`
+      : "";
+
+  const documentHtml = withThemeColor(
+    fs.readFileSync(
+      path.join(process.cwd(), "src", "public", "document.html"),
+      "utf-8",
+    ),
+    readThemeColors(),
+  );
+
+  const html = await fs.promises
+    .readFile(possibleHtmlPath, "utf-8")
+    .catch(() => "");
+
+  const renderedHtml = await server.transformIndexHtml(
+    requestUrl,
+    staticallyRenderPage(documentHtml, { html, cssPath, mjsPath }),
+  );
+
+  return staticallyStylePage(
+    renderedHtml,
+    [readEditorGlobalCss(), impowerUiTailwindCss].filter(Boolean).join("\n"),
+  );
+};
 
 const viteStaticallyRenderedPagesPlugin = (): Plugin => ({
   name: "vite-statically-rendered-pages",
@@ -617,74 +768,24 @@ const viteStaticallyRenderedPagesPlugin = (): Plugin => ({
           }
         }
 
-        if (url.includes(".")) return next();
-
-        const route =
-          url === "/" ? "index" : url.replace(/^\//, "").replace(".html", "");
-        const possibleHtmlPath = path.join(
-          process.cwd(),
-          "src",
-          "pages",
-          `${route}.html`,
-        );
-
-        if (!fs.existsSync(possibleHtmlPath)) return next();
-
-        const preactRegistryModule = await server.ssrLoadModule(
-          `/src/modules/spark-editor/preact-registry.ts`,
-        );
-        const rootComponent = preactRegistryModule.rootComponent;
-
-        let impowerUiTailwindCss = "";
-        try {
-          const tw = await server.transformRequest(
-            "/@fs/" + impowerUiStyleCss.replace(/\\/g, "/") + "?direct",
+        if (url === "/manifest.webmanifest") {
+          res.setHeader("Content-Type", "application/manifest+json");
+          res.end(
+            withManifestColors(
+              fs.readFileSync(
+                path.join(process.cwd(), publicInDir, "manifest.webmanifest"),
+                "utf-8",
+              ),
+              readManifestColor(),
+            ),
           );
-          if (tw?.code) impowerUiTailwindCss = tw.code;
-        } catch (err) {
-          console.warn(
-            "[ssg] Failed to inline impower-ui Tailwind CSS:",
-            err instanceof Error ? err.message : err,
-          );
+          return;
         }
 
-        const cssPath = fs.existsSync(
-          path.join(process.cwd(), `${pagesInDir}/${route}.css`),
-        )
-          ? `/${pagesInDir}/${route}.css`
-          : "";
+        if (url.includes(".")) return next();
 
-        const mjsPath = fs.existsSync(
-          path.join(process.cwd(), `${pagesInDir}/${route}.ts`),
-        )
-          ? `/${pagesInDir}/${route}.ts`
-          : fs.existsSync(path.join(process.cwd(), `${pagesInDir}/${route}.js`))
-            ? `/${pagesInDir}/${route}.js`
-            : "";
-
-        const documentHtml = fs.readFileSync(
-          path.join(process.cwd(), "src", "public", "document.html"),
-          "utf-8",
-        );
-
-        const html = await fs.promises
-          .readFile(possibleHtmlPath, "utf-8")
-          .catch(() => "");
-
-        let renderedHtml = staticallyRenderPage(
-          documentHtml,
-          { html, cssPath, mjsPath },
-          rootComponent,
-        );
-
-        renderedHtml = await server.transformIndexHtml(req.url, renderedHtml);
-
-        const styledHtml = staticallyStylePage(
-          renderedHtml,
-          [readEditorGlobalCss(), impowerUiTailwindCss]
-            .filter(Boolean)
-            .join("\n"),
-        );
+        const styledHtml = await renderDevPage(server, url, req.url);
+        if (styledHtml === undefined) return next();
 
         res.setHeader("Content-Type", "text/html");
         res.end(styledHtml);
@@ -710,7 +811,7 @@ export {
   alias,
   dedupe,
   ssrNoExternal,
-  impowerUiStyleCss,
+  editorTailwindCss,
   PRODUCTION,
   WATCH,
   MINIFY,
@@ -719,6 +820,10 @@ export {
   getServiceWorkerDefine,
   staticallyStylePage,
   readEditorGlobalCss,
+  renderBuiltPages,
+  readThemeColors,
+  readManifestColor,
+  renderDevPage,
   viteStaticallyRenderedPagesPlugin,
 };
 

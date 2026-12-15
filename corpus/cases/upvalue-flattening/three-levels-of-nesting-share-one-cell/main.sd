@@ -1,0 +1,17 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = 5
+function l1()
+  return function()
+    return function() return a end
+  end
+end
+assert(l1()()() == 5, "got " .. tostring(l1()()()))
+
+end

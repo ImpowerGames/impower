@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "the values of a save > of a save that cannot be placed are listed and edited all the same, its frames included"
+  }
+}

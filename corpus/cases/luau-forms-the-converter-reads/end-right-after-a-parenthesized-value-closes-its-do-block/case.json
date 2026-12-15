@@ -1,0 +1,8 @@
+{
+  "area": "luau-forms-the-converter-reads",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauFormsTheConverterReads.test.ts",
+    "test": "a keyword right after an operand (#922) > `end` right after a parenthesized value closes its `do` block"
+  }
+}

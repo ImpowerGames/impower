@@ -1,0 +1,4 @@
+scene start
+  Before.
+  & local n = #x
+end

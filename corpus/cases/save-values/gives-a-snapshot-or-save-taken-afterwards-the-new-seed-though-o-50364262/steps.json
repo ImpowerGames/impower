@@ -1,0 +1,15 @@
+[
+  {"op":"createVm"},
+  {"op":"capture","kind":"keyframe","as":"before"},
+  {"op":"reseed","seed":5},
+  {"op":"captureBeat","kind":"delta","as":"reseeded"},
+  {"op":"toSave","gameVersion":"","as":"saved"},
+  {"op":"saveValues"},
+  {"op":"run"},
+  {"op":"restore","snapshot":"reseeded"},
+  {"op":"run"},
+  {"op":"reset","seed":5},
+  {"op":"run"},
+  {"op":"loadSave","save":"saved"},
+  {"op":"run"}
+]

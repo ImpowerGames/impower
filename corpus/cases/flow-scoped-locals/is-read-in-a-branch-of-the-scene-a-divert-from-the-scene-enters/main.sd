@@ -1,0 +1,7 @@
+scene start
+  local a = 1
+  -> B
+  branch B
+    In B {tostring(a)}.
+  end
+end

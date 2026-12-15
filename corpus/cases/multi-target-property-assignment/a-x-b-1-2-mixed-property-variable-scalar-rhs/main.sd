@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {}
+a.x, b = 1, 2
+assert(a.x == 1 and b == 2)
+
+end

@@ -1,0 +1,10 @@
+store open = false
+scene start
+  choose
+    if true then
+      local open = true
+      * First
+    end
+    * if open Global
+  end
+end

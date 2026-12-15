@@ -1,0 +1,8 @@
+{
+  "area": "function-intersection-continuation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FunctionIntersectionContinuation.test.ts",
+    "test": "a call and assignment without the marker run in a function"
+  }
+}

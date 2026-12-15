@@ -1,0 +1,11 @@
+scene start
+  x = "a"
+  match x
+    | a = plural(2)
+      | One.
+      | Many.
+      end
+    | b = Other.
+  end
+  After.
+end

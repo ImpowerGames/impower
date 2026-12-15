@@ -1,0 +1,8 @@
+{
+  "area": "glue-join",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/glueJoin.test.ts",
+    "test": "currentText of a joined chain > continuation inside an if branch reads as the flat text did"
+  }
+}

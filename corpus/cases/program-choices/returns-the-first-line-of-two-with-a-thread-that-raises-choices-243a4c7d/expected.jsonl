@@ -1,0 +1,10 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"First line.\n","styledText":"First line.\n","tags":[],"display":[{"target":"action","text":"First line."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:1","previous":"main.sd:3:1","restsAfter":"main.sd:3:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"global","ok":true,"value":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Second line 1.\n","styledText":"Second line 1.\n","tags":[],"display":[{"target":"action","text":"Second line 1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:3","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"global","ok":true,"value":1}
+{"op":"run","stop":{"kind":"choices","site":"main.sd:7:3","caption":null,"choices":[{"index":0,"address":"main.sd:11:5","text":"Side choice","styledText":"Side choice","tags":[]}]},"standing":{"status":"choosing","untouched":false,"at":null,"previous":"main.sd:7:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"choose","ok":true}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Side choice\n","styledText":"Side choice\n","tags":[],"display":[{"text":"Side choice"}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:11:5","previous":"main.sd:11:5","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Took the side.\n","styledText":"Took the side.\n","tags":[],"display":[{"target":"action","text":"Took the side."}]}},"standing":{"status":"ready","untouched":false,"at":null,"previous":"main.sd:12:1","restsAfter":"main.sd:12:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

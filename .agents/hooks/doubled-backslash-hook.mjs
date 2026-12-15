@@ -8,9 +8,18 @@ const REASON =
   "that file, or use a shell tool the runner notes list as preserving backslashes. A lone backslash is not collapsed " +
   "and is fine.";
 
+const RULE_REASON =
+  "This shell command contains a doubled backslash. The repository's instructions keep content holding two consecutive " +
+  "backslashes out of shell commands on every runner, because some runners' shell tools collapse each pair to one. Put " +
+  "the content in a file with an editor capability and run that file. A lone backslash is fine.";
+
 export function decide(command) {
   if (typeof command !== "string" || !command.includes("\\\\")) return null;
   return REASON;
+}
+
+export function ruleReason(command) {
+  return decide(command) && RULE_REASON;
 }
 
 function deny(reason) {

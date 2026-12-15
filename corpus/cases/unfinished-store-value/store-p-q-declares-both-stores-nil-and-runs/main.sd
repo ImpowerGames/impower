@@ -1,0 +1,7 @@
+store p, q =
+scene start
+  & q = 3
+  p is {p == nil}, q is {q}.
+  Well, then,
+  Story follows.
+end

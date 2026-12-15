@@ -1,0 +1,8 @@
+{
+  "area": "reactive",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Reactive.test.ts",
+    "test": "reactive tracking > counts a table first named in its own values among other tables"
+  }
+}

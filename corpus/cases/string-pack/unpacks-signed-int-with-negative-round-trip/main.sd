@@ -1,0 +1,17 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local s = string.pack("i4", -42)
+local v = string.unpack("i4", s)
+host_record(v)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == -42 then
+  end
+  return -42
+end

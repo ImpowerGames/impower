@@ -15,6 +15,8 @@ export class Packet {
 
   protected pendingSplits: { at: number; resume: TokenizerResume }[] = [];
 
+  protected heldPureSplitAt = -1;
+
   constructor(chunks?: Chunk[]) {
     if (chunks) {
       this.chunks = chunks;
@@ -85,7 +87,7 @@ export class Packet {
       if (current && !current.endsPure && current.from < at && current.to <= at) {
         current = new Chunk(at, true);
         current.inheritFrom(this.chunks[this.chunks.length - 1]!);
-        current.resume = resume;
+        current.attachResume(resume);
         current.spliceSafe = spliceStateAccountsForSeeds(resume, current);
         this.chunks.push(current);
         newChunk = true;
@@ -100,13 +102,17 @@ export class Packet {
 
     current.add(token);
 
-    if (current.endsPure) {
+    if (current.endsPure && current.to !== this.heldPureSplitAt) {
       const splitAt = current.to;
       current = new Chunk(splitAt, true);
       this.chunks.push(current);
     }
 
     return newChunk;
+  }
+
+  holdPureSplitAt(at: number) {
+    this.heldPureSplitAt = at;
   }
 
   private searchCmp = ({ from: pos }: Chunk, target: number) =>
@@ -227,13 +233,18 @@ function spliceStateAccountsForSeeds(
     return false;
   }
   const derived: number[] = [];
-  for (const f of resume.frames) {
+  for (let i = 0; i < resume.frames.length; i++) {
+    const f = resume.frames[i]!;
     if (f.wrapperNodes) {
       for (const w of f.wrapperNodes) {
         derived.push(w);
       }
     }
-    derived.push(f.rule.node.typeIndex);
+    derived.push(
+      f.rule.nameTemplate === undefined
+        ? f.rule.node.typeIndex
+        : f.rule.nodeFor(resume.stack[i]!.beginCaptures).typeIndex,
+    );
     if (f.contentOpened) {
       derived.push(f.contentNodeIndex);
     }

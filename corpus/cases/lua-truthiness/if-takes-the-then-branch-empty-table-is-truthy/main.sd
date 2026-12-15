@@ -1,0 +1,11 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local r if {} then r = 1 else r = 2 end assert(r == 1, "got " .. tostring(r))
+
+end

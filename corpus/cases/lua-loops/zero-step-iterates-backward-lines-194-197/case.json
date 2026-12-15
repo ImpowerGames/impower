@@ -1,0 +1,8 @@
+{
+  "area": "lua-loops",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaLoops.test.ts",
+    "test": "numeric for: hidden index + Luau direction semantics > zero step iterates backward (lines 194-197)"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "joined-line-beat-2801",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/joinedLineBeat2801.test.ts",
+    "test": "a joined line's part after a click is a beat of its own (I-2801) > a join whose parts a branch separates gains no beat"
+  }
+}

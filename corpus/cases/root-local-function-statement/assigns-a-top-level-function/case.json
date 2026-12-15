@@ -1,0 +1,8 @@
+{
+  "area": "root-local-function-statement",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/RootLocalFunctionStatement.test.ts",
+    "test": "a function statement in a top-level function naming a global > assigns a top-level function"
+  }
+}

@@ -1,0 +1,8 @@
+scene start
+  local a = 7
+  local b = 2
+  Math {a + b} {a - b} {a * b} {a / b} {a % b} {a // b} {-a} {a ^ b}.
+  Compare {a == b} {a ~= b} {a < b} {a <= b} {a > b} {a >= b} {"a" < "b"}.
+  Logic {a and b} {nil or b} {not a} {false and a} {nil and a or "d"}.
+  Strings {"n" .. a} {#"four"} {a .. b}.
+end

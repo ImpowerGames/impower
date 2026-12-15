@@ -1,0 +1,8 @@
+function f()
+  return cycle |
+    @native function() return 3 end end
+end
+scene start
+  local g = f()
+  Value {type(g)} {g()}.
+end

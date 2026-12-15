@@ -1,0 +1,8 @@
+{
+  "area": "glue-join",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/glueJoin.test.ts",
+    "test": "glued display lines lower to display() calls > a trailing-glue chain is one step of three tables"
+  }
+}

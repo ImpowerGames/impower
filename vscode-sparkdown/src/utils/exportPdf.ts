@@ -1,7 +1,13 @@
-import { ExportPDFMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExportPDFMessage";
+import {
+  ExportPDFMessage,
+  type ExportPDFResult,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/ExportPDFMessage";
+import { loadFallbackFonts } from "@impower/sparkdown-screenplay-pdf/src/utils/loadFallbackFonts";
+import { unprintableNotice } from "@impower/sparkdown-screenplay-pdf/src/utils/unprintableNotice";
 import * as vscode from "vscode";
 import { SparkdownCommandTreeDataProvider } from "../providers/SparkdownCommandTreeDataProvider";
 import { getActiveSparkdownDocument } from "./getActiveSparkdownDocument";
+import { fetchFallbackFont } from "./fetchFallbackFont";
 import { getEditor } from "./getEditor";
 import { getFonts as getDefaultScreenplayFonts } from "./getDefaultScreenplayFonts";
 import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
@@ -96,14 +102,17 @@ export const exportPdf = async (
       ]);
       const config = getSparkdownPreviewConfig(uri);
       let currentPercentage = 0;
-      const defaultFonts = await getDefaultScreenplayFonts(context);
+      const [defaultFonts, fallbackFonts] = await Promise.all([
+        getDefaultScreenplayFonts(context),
+        loadFallbackFonts(scriptFiles, (url) => fetchFallbackFont(context, url)),
+      ]);
       const userFonts: {
         [name: string]: ArrayBuffer;
       } = {};
       for (const [fontName, fontBuffer] of fontFiles) {
         userFonts[fontName] = fontBuffer;
       }
-      const pdfBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const exported = await new Promise<ExportPDFResult>((resolve, reject) => {
         worker.onmessage = (e) => {
           if (!token.isCancellationRequested) {
             const message = e.data;
@@ -123,15 +132,26 @@ export const exportPdf = async (
           scripts: scriptFiles,
           config,
           fonts: { ...defaultFonts, ...userFonts },
+          fallbackFonts,
           workDoneToken: crypto.randomUUID(),
         });
-        worker.postMessage(request, Object.values(defaultFonts));
+        worker.postMessage(request, [
+          ...Object.values(defaultFonts),
+          ...fallbackFonts.flatMap((family) =>
+            family.bold ? [family.normal, family.bold] : [family.normal],
+          ),
+        ]);
       });
       if (token.isCancellationRequested) {
         return;
       }
-      await writeFile(fsPath, pdfBuffer);
+      await writeFile(fsPath, exported.pdf);
       updateCommands(uri);
+      if (exported.unprintable.length > 0) {
+        void vscode.window.showWarningMessage(
+          unprintableNotice(exported.unprintable),
+        );
+      }
     },
   );
   SparkdownCommandTreeDataProvider.instance.notifyExportEnded("pdf");

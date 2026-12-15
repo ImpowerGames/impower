@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local y = string
+    .upper("a")
+  return y
+end

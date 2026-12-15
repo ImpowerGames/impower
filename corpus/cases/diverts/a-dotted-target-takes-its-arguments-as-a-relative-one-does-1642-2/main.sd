@@ -1,0 +1,34 @@
+scene start
+  -> outer.inner(1)
+end
+scene outer
+  branch inner(a)
+    Inner {a}.
+    -> visit(a + 1, "t") ->
+    <- aside(a + 2)
+    -> second(a + 3,
+      "b")
+  end
+  branch visit(n, s)
+    Visit {n} {s}.
+    ->->
+  end
+  branch aside(m)
+    Aside {m}.
+    done
+  end
+  branch second(n, s)
+    Second {n} {s}.
+    -> leave(n) ->
+    Never shown.
+    done
+  end
+  branch leave(k)
+    Leave {k}.
+    ->-> last(k + 1)
+  end
+  branch last(z)
+    Last {z}.
+    done
+  end
+end

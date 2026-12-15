@@ -1,0 +1,10 @@
+scene start
+  local a = 7
+  if true then
+    local b = 1
+    -> B
+  end
+  branch B
+    In B {tostring(a)} {tostring(b)}.
+  end
+end

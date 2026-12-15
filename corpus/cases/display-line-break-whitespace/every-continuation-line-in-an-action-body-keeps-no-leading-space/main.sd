@@ -1,0 +1,6 @@
+scene start
+  $:
+    one
+    two
+    three
+end

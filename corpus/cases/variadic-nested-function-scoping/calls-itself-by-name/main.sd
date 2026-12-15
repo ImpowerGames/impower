@@ -1,0 +1,14 @@
+function run()
+  local sep = ","
+  function concat(...)
+    local n = select("#", ...)
+    if n == 0 then return "" end
+    if n == 1 then return tostring((...)) end
+    local head = ...
+    return tostring(head) .. sep .. concat(select(2, ...))
+  end
+  return concat(1, 2, 3)
+end
+scene start
+  Got {run()}.
+end

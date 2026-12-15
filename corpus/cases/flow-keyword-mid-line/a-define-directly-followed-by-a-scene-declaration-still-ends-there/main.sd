@@ -1,0 +1,7 @@
+
+define settings with
+  t = { x = 1 }
+scene start
+:
+  Hello.
+end

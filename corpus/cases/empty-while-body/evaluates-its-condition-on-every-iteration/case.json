@@ -1,0 +1,8 @@
+{
+  "area": "empty-while-body",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/EmptyWhileBody.test.ts",
+    "test": "while loop with an empty one-line body > evaluates its condition on every iteration"
+  }
+}

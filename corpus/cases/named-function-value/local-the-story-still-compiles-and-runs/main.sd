@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local g = function named() return 7 end
+  return g()
+end

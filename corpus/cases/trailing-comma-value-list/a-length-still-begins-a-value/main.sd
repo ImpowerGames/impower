@@ -1,0 +1,9 @@
+function f()
+  local t = { 1, 2 }
+  local a, g = 1,
+    #t
+  return g
+end
+scene start
+  Value {f()}.
+end

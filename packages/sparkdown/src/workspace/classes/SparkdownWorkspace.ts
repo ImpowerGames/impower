@@ -1,8 +1,12 @@
 import { ImageVocabularyCache, imageFileForCompiler } from "../utils/prepareImageFile";
+import { isRasterImageFile, type ImageSize } from "../utils/imageSize";
+import { fontStyleSuffixOf } from "../../attributes/fontFileName";
 import { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Port1MessageConnection";
 import { WorkerMessageConnection } from "@impower/jsonrpc/src/browser/classes/WorkerMessageConnection";
+import { globToRegex } from "@impower/jsonrpc/src/common/utils/globToRegex";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { File,Range } from "../../compiler";
+import type { MarkupContent, SparkDiagnostic } from "../../compiler/types/SparkDiagnostic";
 import { AddCompilerFileMessage } from "../../compiler/classes/messages/AddCompilerFileMessage";
 import {
   CompiledProgramMessage,
@@ -41,21 +45,12 @@ import type {
 import { type SparkProgram } from "../../compiler/types/SparkProgram";
 import { isSameProgram } from "../../compiler/utils/programSummary";
 import { playRefusalOf } from "../../compiler/utils/startScene";
+import { assetNameOf, encodedAssetNameOf } from "../../attributes/imageFileName";
 import { profile } from "../utils/logging/profile";
 import { ProgramTransportDecoder } from "../utils/programTransport";
 import { debounce } from "../utils/timing/debounce";
 
 const DEBOUNCE_DELAY = 600;
-
-const globToRegex = (glob: string) => {
-  return RegExp(
-    glob
-      .replace(/[.]/g, "[.]")
-      .replace(/[*]/g, ".*")
-      .replace(/[{](.*)[}]/g, (_match, $1) => `(${$1.replace(/[,]/g, "|")})`),
-    "i",
-  );
-};
 
 export class CompilerRestartedError extends Error {
   override name = "CompilerRestartedError";
@@ -148,6 +143,28 @@ export abstract class SparkdownWorkspace {
   protected _programStates = new Map<string, ProgramState>();
 
   protected _documentVersions = new Map<string, number>();
+
+  protected _sourceGenerations = new Map<string, number>();
+
+  sourceGeneration(uri: string) {
+    return this._sourceGenerations.get(uri) ?? 0;
+  }
+
+  protected replaceSource(uri: string) {
+    const type = this.getFileType(uri);
+    if (type && type !== "script") return;
+    this._sourceGenerations.set(uri, this.sourceGeneration(uri) + 1);
+  }
+
+  protected openDocumentText(uri: string): string | undefined {
+    return this._documentTexts.get(uri)?.getText();
+  }
+
+  protected withOpenContent<T extends { uri: string; text?: string; version?: number | null }>(file: T): T {
+    if (!this._openDocuments.has(file.uri)) return file;
+    const text = this.openDocumentText(file.uri);
+    return text === undefined ? file : { ...file, text, version: this._documentVersions.get(file.uri) ?? file.version };
+  }
 
   protected _documentSelected?: {
     file: string;
@@ -392,7 +409,7 @@ export abstract class SparkdownWorkspace {
                 type = urlResolved.type;
                 ext = urlResolved.ext;
               }
-              const [src, text, version, languageId] = await Promise.all([
+              const [src, text, version, languageId, size] = await Promise.all([
                 file.src ?? this.getFileSrc(file.uri),
                 type === "script" || type === "text" || ext.toLowerCase() === "svg"
                   ? (file.text ?? this.getFileText(file.uri))
@@ -403,6 +420,9 @@ export abstract class SparkdownWorkspace {
                 file.languageId !== undefined
                   ? file.languageId
                   : this.getFileLanguageId(file.uri),
+                file.width !== undefined && file.height !== undefined
+                  ? { width: file.width, height: file.height }
+                  : undefined,
               ]);
               const watchedFile = this._imageVocabularyCache.prepare({
                 uri,
@@ -413,6 +433,7 @@ export abstract class SparkdownWorkspace {
                 text,
                 version,
                 languageId,
+                ...size,
               });
               this._watchedFiles.set(watchedFile.uri, watchedFile);
               this.onCreatedFile(watchedFile);
@@ -514,16 +535,22 @@ export abstract class SparkdownWorkspace {
     const name = this.getFileName(file.uri);
     const type = this.getFileType(file.uri);
     const ext = this.getFileExtension(file.uri);
-    const [src, text, version, languageId] = await Promise.all([
+    const sizeRequested =
+      this._imageSizeRequests.has(file.uri) &&
+      isRasterImageFile({ type, ext });
+    const [src, text, version, languageId, size] = await Promise.all([
       this.getFileSrc(file.uri),
       type === "script" || type === "text" || ext.toLowerCase() === "svg"
         ? this.getFileText(file.uri)
         : undefined,
       this.getFileVersion(file.uri),
       this.getFileLanguageId(file.uri),
+      sizeRequested
+        ? this.readImageSize({ uri: file.uri, type, ext })
+        : undefined,
     ]);
 
-    return this._imageVocabularyCache.prepare({
+    const loaded = this._imageVocabularyCache.prepare({
       uri: file.uri,
       version,
       name,
@@ -532,7 +559,92 @@ export abstract class SparkdownWorkspace {
       src,
       text,
       languageId,
+      ...size,
     });
+    if (sizeRequested) {
+      this._imageSizesRead.add(loaded);
+    }
+    return loaded;
+  }
+
+  protected _imageSizeRequests = new Set<string>();
+
+  protected _imageSizesRead = new WeakSet<object>();
+
+  protected requestImageSizes(programs: (SparkProgram | undefined)[]) {
+    this._imageSizeRequests = new Set(
+      programs.flatMap((program) => program?.imageSizeRequests ?? []),
+    );
+    const unsized: File[] = [];
+    for (const uri of this._imageSizeRequests) {
+      const file = this._watchedFiles.get(uri);
+      if (
+        file &&
+        isRasterImageFile(file) &&
+        (file.width === undefined || file.height === undefined) &&
+        !this._imageSizesRead.has(file)
+      ) {
+        this._imageSizesRead.add(file);
+        unsized.push(file);
+      }
+    }
+    if (unsized.length > 0) {
+      this.loadImageSizes(unsized).catch((e) => console.error(e));
+    }
+  }
+
+  protected async readImageSize(file: {
+    uri: string;
+    type: string;
+    ext: string;
+  }): Promise<ImageSize | undefined> {
+    if (!isRasterImageFile(file)) return undefined;
+    try {
+      const size = await this.getFileImageSize(file.uri);
+      return size && size.width > 0 && size.height > 0
+        ? { width: size.width, height: size.height }
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  protected async loadImageSizes(unsized: File[]) {
+    const updated = await Promise.all(
+      unsized.map(async (file) => {
+        const size = await this.readImageSize(file);
+        if (!size) return false;
+        return this.trackFileUpdate(file.uri, async () => {
+          const current = this._watchedFiles.get(file.uri);
+          if (current !== file) {
+            return false;
+          }
+          if (!this._imageSizeRequests.has(file.uri)) {
+            this._imageSizesRead.delete(file);
+            return false;
+          }
+          const sized = { ...current, ...size };
+          this._watchedFiles.set(file.uri, sized);
+          await this.compilerReady();
+          await this._compilerChannelConnection
+            .sendRequest(UpdateCompilerFileMessage.type, {
+              file: imageFileForCompiler(
+                sized,
+                this._compilerConfig?.stripImageData,
+              ),
+            })
+            .catch(unlessRestarted);
+          return true;
+        });
+      }),
+    );
+    if (
+      updated.some(Boolean) &&
+      this._lastCompiledUri &&
+      this.holdsScript(this._lastCompiledUri)
+    ) {
+      await this.debouncedCompile(this._lastCompiledUri, true);
+    }
   }
 
   getDirectoryUri(uri: string): string {
@@ -543,8 +655,12 @@ export abstract class SparkdownWorkspace {
     return uri.split("/").slice(-1).join("");
   }
 
+  protected getEncodedFileName(uri: string): string {
+    return encodedAssetNameOf(uri, this.getFileType(uri));
+  }
+
   getFileName(uri: string): string {
-    return uri.split("/").slice(-1).join("").split(".")[0]!;
+    return assetNameOf(uri, this.getFileType(uri));
   }
 
   getFileType(uri: string): string {
@@ -633,9 +749,9 @@ export abstract class SparkdownWorkspace {
   }
 
   getRenamedUri(uri: string, newName: string): string {
-    const ext = this.getFileExtension(uri);
-    const directory = this.getDirectoryUri(uri);
-    return directory + "/" + newName + "." + ext;
+    const filename = this.getFilenameWithExtension(uri);
+    const tail = filename.slice(this.getEncodedFileName(uri).length);
+    return this.getDirectoryUri(uri) + "/" + newName + tail;
   }
 
   findFiles(name: string, type: string): string[] {
@@ -648,6 +764,20 @@ export abstract class SparkdownWorkspace {
       }
     }
     return matchingUris;
+  }
+
+  findFontFamilyFiles(family: string): { uri: string; suffix: string }[] {
+    const matches: { uri: string; suffix: string }[] = [];
+    for (const uri of this._watchedFiles.keys()) {
+      if (this.getFileType(uri) !== "font") {
+        continue;
+      }
+      const suffix = fontStyleSuffixOf(this.getFileName(uri), family);
+      if (suffix !== undefined) {
+        matches.push({ uri, suffix });
+      }
+    }
+    return matches;
   }
 
   getMainScriptUri(uri: string): string | undefined {
@@ -673,7 +803,11 @@ export abstract class SparkdownWorkspace {
   }
 
   textDocumentExists(uri: string) {
-    return this._documentVersions.get(uri) != null;
+    return this.textDocumentVersion(uri) != null;
+  }
+
+  textDocumentVersion(uri: string) {
+    return this._documentVersions.get(uri);
   }
 
   textDocumentIsOpen(uri: string) {
@@ -866,6 +1000,22 @@ export abstract class SparkdownWorkspace {
     });
   }
 
+  private standaloneRootsFor(uri: string): string[] {
+    const roots: string[] = [];
+    for (const [root, { program }] of this._programStates) {
+      if (program?.uri === root && Object.hasOwn(program.scripts, uri) && this.holdsScript(root)) {
+        roots.push(root);
+      }
+    }
+    return roots;
+  }
+
+  protected compileEntryFor(uri: string): string {
+    if (this.getMainScriptUri(uri)) return uri;
+    const roots = this.standaloneRootsFor(uri);
+    return roots.includes(uri) ? uri : roots[0] ?? uri;
+  }
+
   async compile(
     uri: string,
     force: boolean,
@@ -873,15 +1023,13 @@ export abstract class SparkdownWorkspace {
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
       const state = this.getProgramState(documentUri);
-      if (
-        state.compiledDocumentVersion !==
-        this._documentVersions.get(documentUri)
-      ) {
+      const current = this._documentVersions.get(documentUri);
+      if (current != null && state.compiledDocumentVersion !== current) {
         anyDocChanged = true;
       }
     }
     const state = this.getProgramState(uri);
-    if (!force && !anyDocChanged && state.program) {
+    if (!force && !anyDocChanged && state.program && this.programCurrent(state.program)) {
       const nextCompiledCallbacks = this._onNextCompiled.get(uri);
       if (nextCompiledCallbacks) {
         this._onNextCompiled.delete(uri);
@@ -902,7 +1050,7 @@ export abstract class SparkdownWorkspace {
           this._onNextCompiled.set(uri, nextCompiledCallbacks);
         },
       );
-      return program && !this.compiledCurrent(program)
+      return program && !this.programCurrent(program)
         ? this.compile(uri, false)
         : program;
     }
@@ -975,6 +1123,10 @@ export abstract class SparkdownWorkspace {
         }
         throw e;
       }
+      this.requestImageSizes([
+        mainScriptUri ? this.getProgramState(mainScriptUri).program : undefined,
+        result?.program,
+      ]);
       if (result?.program) {
         this.publishCompiled(uri, result, programUnchanged);
       }
@@ -992,8 +1144,16 @@ export abstract class SparkdownWorkspace {
     }
   }
 
-  protected compiledCurrent(program: SparkProgram): boolean {
-    return Object.entries(program.scripts ?? {}).every(([scriptUri, version]) => {
+  protected programCurrent(program: SparkProgram): boolean {
+    return (
+      this._programStates.get(program.uri)?.program === program &&
+      this._compiledFilesRevisions.get(program.uri) === this._filesRevision &&
+      this.scriptsCurrent(program.scripts)
+    );
+  }
+
+  protected scriptsCurrent(scripts: SparkProgram["scripts"] = {}): boolean {
+    return Object.entries(scripts).every(([scriptUri, version]) => {
       const current = this._documentVersions.get(scriptUri);
       return current == null || current === version;
     });
@@ -1020,6 +1180,7 @@ export abstract class SparkdownWorkspace {
             files: {},
             version: result.program.version,
             playRefusal: playRefusalOf(result.program),
+            frontMatter: result.program.frontMatter,
           },
         }
       : result;
@@ -1027,12 +1188,24 @@ export abstract class SparkdownWorkspace {
     this.onCompiledTextDocument({
       textDocument: { uri },
       program: result.program,
+      ...(notificationParams.sources ? { sources: notificationParams.sources } : {}),
     });
   }
 
+  protected _strippedMarkdown?: Map<string, string>;
+
   stripMarkdown(markdown: string): string {
     if (!markdown) return "";
+    const memo = (this._strippedMarkdown ??= new Map());
+    const known = memo.get(markdown);
+    if (known !== undefined) return known;
+    const stripped = this.strippedMarkdown(markdown);
+    if (memo.size >= 4096) memo.clear();
+    memo.set(markdown, stripped);
+    return stripped;
+  }
 
+  protected strippedMarkdown(markdown: string): string {
     let output = markdown;
 
     output = output.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
@@ -1057,41 +1230,101 @@ export abstract class SparkdownWorkspace {
     return output.trim();
   }
 
-  getDiagnostics(program: SparkProgram, uri: string) {
-    const programDiagnostics = program.diagnostics?.[uri] || [];
-    const diagnostics = this.clientCapabilities?.textDocument?.diagnostic
-      ?.markupMessageSupport
-      ? programDiagnostics
-      : programDiagnostics.map((d) => {
-          return {
-            ...d,
-            message:
-              typeof d.message === "string"
-                ? d.message
-                : this.stripMarkdown(d.message.value),
-          };
-        });
+  protected _strippedMessages?: Map<string, Map<string, MarkupContent>>;
 
-    return diagnostics;
+  strippedMessageKey(range: Range, message: string): string {
+    return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} ${message}`;
+  }
+
+  writtenMessage(uri: string, range: Range, message: string): MarkupContent | undefined {
+    const key = this.strippedMessageKey(range, message);
+    return (
+      this._strippedMessages?.get(`push ${uri}`)?.get(key) ?? this._strippedMessages?.get(`pull ${uri}`)?.get(key)
+    );
+  }
+
+  protected forgetWrittenMessages(uri: string, delivery?: "push" | "pull") {
+    if (delivery !== "pull") {
+      this._strippedMessages?.delete(`push ${uri}`);
+    }
+    if (delivery !== "push") {
+      this._strippedMessages?.delete(`pull ${uri}`);
+    }
+  }
+
+  protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {
+    return this.writtenMessagesIn(program.diagnostics?.[uri] ?? []);
+  }
+
+  protected writtenMessagesIn(diagnostics: readonly SparkDiagnostic[]): Map<string, MarkupContent> {
+    const written = new Map<string, MarkupContent>();
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return written;
+    }
+    for (const d of diagnostics) {
+      if (typeof d.message !== "string") {
+        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message.value)), d.message);
+      }
+    }
+    return written;
+  }
+
+  protected rememberWrittenMessages(program: SparkProgram, uri: string, delivery: "push" | "pull") {
+    this.rememberWrittenIn(uri, delivery, program.diagnostics?.[uri] ?? []);
+  }
+
+  protected rememberWrittenIn(
+    uri: string,
+    delivery: "push" | "pull",
+    diagnostics: readonly SparkDiagnostic[],
+    written: Map<string, MarkupContent> = this.writtenMessagesIn(diagnostics),
+  ) {
+    if (written.size > 0) {
+      (this._strippedMessages ??= new Map()).set(`${delivery} ${uri}`, written);
+    } else {
+      this._strippedMessages?.delete(`${delivery} ${uri}`);
+    }
+  }
+
+  getDiagnostics(program: SparkProgram, uri: string) {
+    return this.withPlainMessages(program.diagnostics?.[uri] || []);
+  }
+
+  protected withPlainMessages(diagnostics: SparkDiagnostic[]): SparkDiagnostic[] {
+    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
+      return diagnostics;
+    }
+    return diagnostics.map((d) =>
+      typeof d.message === "string" ? d : { ...d, message: this.stripMarkdown(d.message.value) },
+    );
   }
 
   protected async compileDocument(uri: string) {
     await this.compilerReady();
     await this._documentUpdatesPosted;
     this._lastCompiledUri = uri;
+    const filesRevision = this._fileUpdatesByUri.size ? undefined : this._filesRevision;
     const startFrom = this.compileStartFrom();
     this._lastCompileStartFrom = startFrom;
-    const result = await this._compilerChannelConnection.sendRequest(
-      CompileProgramMessage.type,
-      {
-        textDocument: { uri },
-        startFrom,
-      },
-    );
+    const generations = new Map(this._sourceGenerations);
+    const updating = new Set(this._fileUpdatesByUri.keys());
+    const result: CompileProgramResult & Pick<CompiledProgramParams, "sources"> =
+      await this._compilerChannelConnection.sendRequest(
+        CompileProgramMessage.type,
+        {
+          textDocument: { uri },
+          startFrom,
+        },
+      );
     if (!result.program?.summary) {
       this._programTransport.decode(result.program);
     }
-    return result;
+    this._compiledFilesRevisions.set(uri, filesRevision);
+    const scripts = Object.keys(result.program?.scripts ?? {}).filter((script) => !updating.has(script));
+    return {
+      ...result,
+      sources: Object.fromEntries(scripts.map((script) => [script, generations.get(script) ?? 0])),
+    };
   }
 
   locatorOf(program: SparkProgram): AsyncProgramLocator {
@@ -1171,6 +1404,37 @@ export abstract class SparkdownWorkspace {
     return this.getProgramState(uri).program;
   }
 
+  protected _compiledFilesRevisions = new Map<string, number | undefined>();
+
+  protected _currentCompiles = new Map<string, { revision: number; program: Promise<SparkProgram | undefined> }>();
+
+  async currentProgram(uri: string): Promise<SparkProgram | undefined> {
+    await this._fileUpdates;
+    uri = this.compileEntryFor(uri);
+    const revision = this._filesRevision;
+    const program = this.program(uri);
+    if (program && this._compiledFilesRevisions.get(uri) === revision && this.scriptsCurrent(program.scripts)) {
+      return program;
+    }
+    const pending = this._currentCompiles.get(uri);
+    if (pending?.revision === revision) {
+      return pending.program;
+    }
+    const compiling = this.compile(uri, true);
+    this._currentCompiles.set(uri, { revision, program: compiling });
+    const forget = () => {
+      if (this._currentCompiles.get(uri)?.program === compiling) {
+        this._currentCompiles.delete(uri);
+      }
+    };
+    compiling.then(forget, forget);
+    return compiling;
+  }
+
+  protected holdsScript(uri: string) {
+    return this.textDocumentExists(uri) || this._watchedFiles.has(uri);
+  }
+
   async openTextDocument(params: {
     textDocument: {
       uri: string;
@@ -1209,6 +1473,7 @@ export abstract class SparkdownWorkspace {
   }) {
     const textDocument = params.textDocument;
     this._openDocuments.delete(textDocument.uri);
+    this.replaceSource(textDocument.uri);
     this.onCloseTextDocument(params);
   }
 
@@ -1230,16 +1495,16 @@ export abstract class SparkdownWorkspace {
     this.updateCompilerDocument(textDocument, contentChanges).catch((e) =>
       console.error(e),
     );
-    this.scheduleChangeCompile(
-      textDocument.uri,
-      this.debouncesFromEdit ? params.changedAt : undefined,
-    );
+    const roots = this.getMainScriptUri(textDocument.uri) ? [] : this.standaloneRootsFor(textDocument.uri);
+    for (const uri of roots.length ? roots : [textDocument.uri]) {
+      this.scheduleChangeCompile(uri, this.debouncesFromEdit ? params.changedAt : undefined);
+    }
     this.onChangeTextDocument(params);
   }
 
   async compileTextDocument(params: { textDocument: { uri: string } }) {
     const { textDocument } = params;
-    this.compile(textDocument.uri, true);
+    this.compile(this.compileEntryFor(textDocument.uri), true);
   }
 
   async selectTextDocument(params: {
@@ -1287,20 +1552,25 @@ export abstract class SparkdownWorkspace {
   }
 
   async createFile(uri: string) {
+    if (!this._openDocuments.has(uri)) this.replaceSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
-      if (this.getFileType(uri) === "script") {
+      if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
         this._documentVersions.set(uri, 0);
       }
       this._configuredDocumentVersions.delete(uri);
       const file = await this.loadFile({ uri });
       this._watchedFiles.set(uri, file);
-      this.onCreatedFile(file);
+      const applied = this.withOpenContent(file);
+      if (this.getFileType(uri) === "script" && !this._openDocuments.has(uri)) {
+        this._documentVersions.set(uri, file.version ?? 0);
+      }
+      this.onCreatedFile(applied);
       await this.compilerReady();
       await this._compilerChannelConnection
         .sendRequest(AddCompilerFileMessage.type, {
           file: imageFileForCompiler(
-            file,
+            applied,
             this._compilerConfig?.stripImageData,
           ),
         })
@@ -1309,7 +1579,7 @@ export abstract class SparkdownWorkspace {
     });
     if (
       this._lastCompiledUri &&
-      this.textDocumentExists(this._lastCompiledUri)
+      this.holdsScript(this._lastCompiledUri)
     ) {
       await this.debouncedCompile(this._lastCompiledUri, true);
     }
@@ -1325,6 +1595,7 @@ export abstract class SparkdownWorkspace {
     if (this._projectLoaded && !this.changesFromFile(uri)) {
       return this._watchedFiles.get(uri);
     }
+    this.replaceSource(uri);
     const file = await this.trackFileUpdate(uri, async () => {
       if (!this._projectLoaded) {
         await this.projectLoaded();
@@ -1332,16 +1603,19 @@ export abstract class SparkdownWorkspace {
           return undefined;
         }
       }
-      this._documentTexts.delete(uri);
       const file = await this.loadFile({ uri });
       this._watchedFiles.set(uri, file);
-      this._documentVersions.set(uri, file.version ?? 0);
-      this.onChangedFile(file);
+      const applied = this.withOpenContent(file);
+      if (!this._openDocuments.has(uri)) {
+        this._documentTexts.delete(uri);
+        this._documentVersions.set(uri, file.version ?? 0);
+      }
+      this.onChangedFile(applied);
       await this.compilerReady();
       await this._compilerChannelConnection
         .sendRequest(UpdateCompilerFileMessage.type, {
           file: imageFileForCompiler(
-            file,
+            applied,
             this._compilerConfig?.stripImageData,
           ),
         })
@@ -1353,7 +1627,7 @@ export abstract class SparkdownWorkspace {
     }
     if (
       this._lastCompiledUri &&
-      this.textDocumentExists(this._lastCompiledUri)
+      this.holdsScript(this._lastCompiledUri)
     ) {
       await this.debouncedCompile(this._lastCompiledUri, true);
     }
@@ -1361,8 +1635,14 @@ export abstract class SparkdownWorkspace {
   }
 
   async deleteFile(uri: string) {
+    this.replaceSource(uri);
+    const generation = this.sourceGeneration(uri);
     const deletedFile = await this.trackFileUpdate(uri, async () => {
       await this.projectLoaded();
+      if (this._openDocuments.has(uri) && this.sourceGeneration(uri) !== generation) {
+        this._watchedFiles.delete(uri);
+        return undefined;
+      }
       const deletedFile = this._watchedFiles.get(uri);
       this._imageVocabularyCache.delete(uri);
       this._watchedFiles.delete(uri);
@@ -1386,7 +1666,7 @@ export abstract class SparkdownWorkspace {
     });
     if (
       this._lastCompiledUri &&
-      this.textDocumentExists(this._lastCompiledUri)
+      this.holdsScript(this._lastCompiledUri)
     ) {
       await this.debouncedCompile(this._lastCompiledUri, true);
     }
@@ -1419,6 +1699,7 @@ export abstract class SparkdownWorkspace {
   onCompiledTextDocument(_params: {
     textDocument: { uri: string };
     program: SparkProgram;
+    sources?: Record<string, number>;
   }) {}
 
   onDeletedFile(_file: File) {}
@@ -1446,6 +1727,10 @@ export abstract class SparkdownWorkspace {
   abstract getFileLanguageId(uri: string): Promise<string>;
 
   async getFileBytes(_uri: string): Promise<string | undefined> {
+    return undefined;
+  }
+
+  async getFileImageSize(_uri: string): Promise<ImageSize | null | undefined> {
     return undefined;
   }
 }

@@ -1,0 +1,8 @@
+{
+  "area": "lua-loops",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaLoops.test.ts",
+    "test": "one-line loop statements > one-line repeat-until + trailing return (line 165)"
+  }
+}

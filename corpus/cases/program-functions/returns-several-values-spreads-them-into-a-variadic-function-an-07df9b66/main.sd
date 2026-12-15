@@ -1,0 +1,20 @@
+store s = ""
+scene start
+  s = run()
+  Got {s}.
+  done
+end
+
+function pair()
+  return 1, 2
+end
+
+function count(...)
+  return select("#", ...)
+end
+
+function run()
+  local a, b = pair()
+  local packed = table.pack(pair())
+  return a .. "," .. b .. "," .. count(pair()) .. "," .. count(a, pair()) .. "," .. packed.n
+end

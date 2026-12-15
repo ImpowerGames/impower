@@ -1,0 +1,8 @@
+store destination = -> place
+scene start
+& destination = -> place
+-> destination
+end
+scene place
+Reached.
+end

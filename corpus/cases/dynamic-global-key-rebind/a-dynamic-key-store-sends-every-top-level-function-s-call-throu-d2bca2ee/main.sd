@@ -1,0 +1,7 @@
+function f() return 7 end
+function h() return 5 end
+scene start
+  & local k = 'f'
+  & _G[k] = function() return 2 end
+  f is {f()}, h is {h()}.
+end

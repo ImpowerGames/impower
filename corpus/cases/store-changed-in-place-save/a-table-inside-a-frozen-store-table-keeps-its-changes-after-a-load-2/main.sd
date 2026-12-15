@@ -1,0 +1,7 @@
+store t = table.freeze({ inner = { n = 0 } })
+scene start
+  & t.inner.n = 4
+  First.
+  Second {t.inner.n}.
+  fin
+end

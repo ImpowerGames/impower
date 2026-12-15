@@ -1,0 +1,389 @@
+sparkdown [0..186]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ Choice [12..44]
+ │   ├─ Choice_begin [12..16]
+ │   │   ├─ Choice_begin_c1 [12..14]
+ │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   ├─ Choice_begin_c2 [14..16]
+ │   │   │   └─ ChoiceMark [14..16]: "+ "
+ │   │   ├─ Choice_begin_c3 16
+ │   │   ├─ Choice_begin_c4 16
+ │   │   ├─ Choice_begin_c5 16
+ │   │   ├─ Choice_begin_c6 16
+ │   │   └─ Choice_begin_c7 16
+ │   ├─ Choice_content [16..44]
+ │   │   └─ ChoiceSuppression [16..44]
+ │   │       ├─ ChoiceSuppression_begin [16..17]
+ │   │       │   ├─ ChoiceSuppression_begin_c1 [16..17]: "["
+ │   │       │   └─ ChoiceSuppression_begin_c4 17
+ │   │       ├─ ChoiceSuppression_content [17..44]
+ │   │       │   ├─ ChoiceOnlyText [17..27]
+ │   │       │   │   ├─ ChoiceOnlyText_begin 17
+ │   │       │   │   ├─ ChoiceOnlyText_content [17..27]
+ │   │       │   │   │   └─ ChoiceOnlyTextContent [17..27]
+ │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [17..27]
+ │   │       │   │   │           ├─ Word [17..19]: "Go"
+ │   │       │   │   │           ├─ Space [19..20]: " "
+ │   │       │   │   │           ├─ Punctuation [20..21]: ">"
+ │   │       │   │   │           ├─ Space [21..22]: " "
+ │   │       │   │   │           └─ Word [22..27]: "there"
+ │   │       │   │   └─ ChoiceOnlyText_end 27
+ │   │       │   └─ ChoiceInnerText [27..44]
+ │   │       │       ├─ ChoiceInnerText_begin [27..28]
+ │   │       │       │   └─ ChoiceInnerText_begin_c1 [27..28]: "]"
+ │   │       │       ├─ ChoiceInnerText_content [28..44]
+ │   │       │       │   └─ ChoiceInnerTextContent [28..44]
+ │   │       │       │       └─ ChoiceInnerTextContent_c1 [28..44]
+ │   │       │       │           ├─ Space [28..29]: " "
+ │   │       │       │           ├─ Word [29..32]: "You"
+ │   │       │       │           ├─ Space [32..33]: " "
+ │   │       │       │           ├─ Word [33..35]: "go"
+ │   │       │       │           ├─ Space [35..36]: " "
+ │   │       │       │           ├─ Punctuation [36..37]: ">"
+ │   │       │       │           ├─ Space [37..38]: " "
+ │   │       │       │           ├─ Word [38..43]: "there"
+ │   │       │       │           └─ Punctuation [43..44]: "."
+ │   │       │       └─ ChoiceInnerText_end 44
+ │   │       └─ ChoiceSuppression_end 44
+ │   └─ Choice_end 44
+ ├─ Newline [44..45]: "\n"
+ ├─ InlineDialogue [45..76]
+ │   ├─ InlineDialogue_begin [45..53]
+ │   │   ├─ InlineDialogue_begin_c1 [45..47]
+ │   │   │   └─ OptionalWhitespace [45..47]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [47..51]
+ │   │   │   └─ DialogueCharacter [47..51]
+ │   │   │       ├─ DialogueCharacter_c1 47
+ │   │   │       ├─ DialogueCharacter_c2 47
+ │   │   │       ├─ DialogueCharacter_c3 47
+ │   │   │       ├─ DialogueCharacter_c4 [47..51]
+ │   │   │       │   └─ DialogueCharacterName [47..51]
+ │   │   │       │       └─ DialogueCharacterName_c1 [47..51]
+ │   │   │       │           └─ Word [47..51]: "HERO"
+ │   │   │       ├─ DialogueCharacter_c5 51
+ │   │   │       ├─ DialogueCharacter_c6 51
+ │   │   │       ├─ DialogueCharacter_c7 51
+ │   │   │       ├─ DialogueCharacter_c8 51
+ │   │   │       ├─ DialogueCharacter_c9 51
+ │   │   │       ├─ DialogueCharacter_c10 51
+ │   │   │       ├─ DialogueCharacter_c11 51
+ │   │   │       ├─ DialogueCharacter_c12 51
+ │   │   │       └─ DialogueCharacter_c13 51
+ │   │   ├─ InlineDialogue_begin_c3 [51..52]
+ │   │   │   └─ ColonSeparator [51..52]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [52..53]
+ │   │   │   └─ RequiredWhitespace [52..53]: " "
+ │   │   └─ InlineDialogue_begin_c5 53
+ │   ├─ InlineDialogue_content [53..76]
+ │   │   └─ LineEnd [53..76]
+ │   │       ├─ LineEnd_begin 53
+ │   │       │   └─ LineEnd_begin_c1 53
+ │   │       │       └─ OptionalWhitespace 53
+ │   │       ├─ LineEnd_content [53..76]
+ │   │       │   ├─ LuauInterpolatedStringExpression [53..60]
+ │   │       │   │   ├─ LuauInterpolatedStringExpression_begin [53..54]
+ │   │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [53..54]
+ │   │       │   │   │       └─ PunctuationBraceOpen [53..54]: "{"
+ │   │       │   │   ├─ LuauInterpolatedStringExpression_content [54..59]
+ │   │       │   │   │   ├─ LuauAccessPath [54..56]
+ │   │       │   │   │   │   ├─ LuauAccessPath_begin 54
+ │   │       │   │   │   │   ├─ LuauAccessPath_content [54..55]
+ │   │       │   │   │   │   │   └─ LuauAccessPart [54..55]
+ │   │       │   │   │   │   │       └─ LuauVariable [54..55]
+ │   │       │   │   │   │   │           └─ LuauVariable_c1 [54..55]
+ │   │       │   │   │   │   │               └─ LuauVariableName [54..55]: "a"
+ │   │       │   │   │   │   └─ LuauAccessPath_end [55..56]
+ │   │       │   │   │   │       └─ LuauAccessPath_end_c1 [55..56]
+ │   │       │   │   │   │           └─ LuauAccessPath_end_c1 [55..56]
+ │   │       │   │   │   │               └─ OptionalWhitespace [55..56]: " "
+ │   │       │   │   │   └─ LuauCompareOperation [56..59]
+ │   │       │   │   │       ├─ LuauCompareOperation_begin 56
+ │   │       │   │   │       │   └─ LuauCompareOperation_begin_c1 56
+ │   │       │   │   │       ├─ LuauCompareOperation_content [56..59]
+ │   │       │   │   │       │   ├─ LuauCompareOperator [56..58]
+ │   │       │   │   │       │   │   ├─ LuauCompareOperator_begin [56..58]
+ │   │       │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c1 56
+ │   │       │   │   │       │   │   │   │   └─ OptionalWhitespace 56
+ │   │       │   │   │       │   │   │   ├─ LuauCompareOperator_begin_c2 [56..57]: ">"
+ │   │       │   │   │       │   │   │   └─ LuauCompareOperator_begin_c3 [57..58]
+ │   │       │   │   │       │   │   │       └─ LuauCompareOperator_begin_c3 [57..58]
+ │   │       │   │   │       │   │   │           └─ OptionalWhitespace [57..58]: " "
+ │   │       │   │   │       │   │   └─ LuauCompareOperator_end 58
+ │   │       │   │   │       │   └─ LuauAccessPath [58..59]
+ │   │       │   │   │       │       ├─ LuauAccessPath_begin 58
+ │   │       │   │   │       │       ├─ LuauAccessPath_content [58..59]
+ │   │       │   │   │       │       │   └─ LuauAccessPart [58..59]
+ │   │       │   │   │       │       │       └─ LuauVariable [58..59]
+ │   │       │   │   │       │       │           └─ LuauVariable_c1 [58..59]
+ │   │       │   │   │       │       │               └─ LuauVariableName [58..59]: "b"
+ │   │       │   │   │       │       └─ LuauAccessPath_end 59
+ │   │       │   │   │       │           └─ LuauAccessPath_end_c1 59
+ │   │       │   │   │       └─ LuauCompareOperation_end 59
+ │   │       │   │   └─ LuauInterpolatedStringExpression_end [59..60]
+ │   │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [59..60]
+ │   │       │   │           └─ PunctuationBraceClose [59..60]: "}"
+ │   │       │   └─ TextChunk [60..76]
+ │   │       │       ├─ TextChunk_begin 60
+ │   │       │       ├─ TextChunk_content [60..76]
+ │   │       │       │   ├─ Space [60..61]: " "
+ │   │       │       │   ├─ Word [61..64]: "and"
+ │   │       │       │   ├─ Space [64..65]: " "
+ │   │       │       │   ├─ ImageCommand [65..75]
+ │   │       │       │   │   ├─ ImageCommand_begin [65..67]
+ │   │       │       │   │   │   ├─ ImageCommand_begin_c1 [65..67]
+ │   │       │       │   │   │   │   └─ ImageBeginMark [65..67]: "[["
+ │   │       │       │   │   │   └─ ImageCommand_begin_c2 67
+ │   │       │       │   │   ├─ ImageCommand_content [67..73]
+ │   │       │       │   │   │   └─ ImageCommandContent [67..73]
+ │   │       │       │   │   │       └─ ImageCommandContent_c1 [67..73]
+ │   │       │       │   │   │           └─ AssetCommandNamesFirst [67..73]
+ │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c1 [67..73]
+ │   │       │       │   │   │               │   ├─ AssetCommandName [67..69]
+ │   │       │       │   │   │               │   │   └─ AssetCommandName_c1 [67..69]
+ │   │       │       │   │   │               │   │       └─ AssetCommandFileName [67..69]: "cg"
+ │   │       │       │   │   │               │   ├─ AssetCommandSeparator [69..70]
+ │   │       │       │   │   │               │   │   └─ AssetCommandSeparator_c1 [69..70]
+ │   │       │       │   │   │               │   │       └─ RequiredWhitespace [69..70]: " "
+ │   │       │       │   │   │               │   ├─ AssetCommandName [70..71]
+ │   │       │       │   │   │               │   │   └─ AssetCommandName_c1 [70..71]
+ │   │       │       │   │   │               │   │       └─ IllegalChar [70..71]: ">"
+ │   │       │       │   │   │               │   ├─ AssetCommandSeparator [71..72]
+ │   │       │       │   │   │               │   │   └─ AssetCommandSeparator_c1 [71..72]
+ │   │       │       │   │   │               │   │       └─ RequiredWhitespace [71..72]: " "
+ │   │       │       │   │   │               │   └─ AssetCommandName [72..73]
+ │   │       │       │   │   │               │       └─ AssetCommandName_c1 [72..73]
+ │   │       │       │   │   │               │           └─ AssetCommandFileName [72..73]: "x"
+ │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c2 73
+ │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c3 73
+ │   │       │       │   │   │               └─ AssetCommandNamesFirst_c4 73
+ │   │       │       │   │   └─ ImageCommand_end [73..75]
+ │   │       │       │   │       ├─ ImageCommand_end_c1 73
+ │   │       │       │   │       ├─ ImageCommand_end_c2 [73..75]
+ │   │       │       │   │       │   └─ ImageEndMark [73..75]: "]]"
+ │   │       │       │   │       └─ ImageCommand_end_c3 75
+ │   │       │       │   │           └─ ImageCommand_end_c3 75
+ │   │       │       │   │               └─ OptionalWhitespace 75
+ │   │       │       │   └─ Punctuation [75..76]: "."
+ │   │       │       └─ TextChunk_end 76
+ │   │       └─ LineEnd_end 76
+ │   └─ InlineDialogue_end 76
+ ├─ Newline [76..77]: "\n"
+ ├─ InlineDialogue [77..100]
+ │   ├─ InlineDialogue_begin [77..85]
+ │   │   ├─ InlineDialogue_begin_c1 [77..79]
+ │   │   │   └─ OptionalWhitespace [77..79]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [79..83]
+ │   │   │   └─ DialogueCharacter [79..83]
+ │   │   │       ├─ DialogueCharacter_c1 79
+ │   │   │       ├─ DialogueCharacter_c2 79
+ │   │   │       ├─ DialogueCharacter_c3 79
+ │   │   │       ├─ DialogueCharacter_c4 [79..83]
+ │   │   │       │   └─ DialogueCharacterName [79..83]
+ │   │   │       │       └─ DialogueCharacterName_c1 [79..83]
+ │   │   │       │           └─ Word [79..83]: "HERO"
+ │   │   │       ├─ DialogueCharacter_c5 83
+ │   │   │       ├─ DialogueCharacter_c6 83
+ │   │   │       ├─ DialogueCharacter_c7 83
+ │   │   │       ├─ DialogueCharacter_c8 83
+ │   │   │       ├─ DialogueCharacter_c9 83
+ │   │   │       ├─ DialogueCharacter_c10 83
+ │   │   │       ├─ DialogueCharacter_c11 83
+ │   │   │       ├─ DialogueCharacter_c12 83
+ │   │   │       └─ DialogueCharacter_c13 83
+ │   │   ├─ InlineDialogue_begin_c3 [83..84]
+ │   │   │   └─ ColonSeparator [83..84]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [84..85]
+ │   │   │   └─ RequiredWhitespace [84..85]: " "
+ │   │   └─ InlineDialogue_begin_c5 85
+ │   ├─ InlineDialogue_content [85..100]
+ │   │   └─ LineEnd [85..100]
+ │   │       ├─ LineEnd_begin 85
+ │   │       │   └─ LineEnd_begin_c1 85
+ │   │       │       └─ OptionalWhitespace 85
+ │   │       ├─ LineEnd_content [85..100]
+ │   │       │   └─ TextChunk [85..100]
+ │   │       │       ├─ TextChunk_begin 85
+ │   │       │       ├─ TextChunk_content [85..100]
+ │   │       │       │   ├─ Word [85..87]: "It"
+ │   │       │       │   ├─ Space [87..88]: " "
+ │   │       │       │   ├─ Word [88..92]: "goes"
+ │   │       │       │   └─ Divert [92..100]
+ │   │       │       │       ├─ Divert_begin [92..95]
+ │   │       │       │       │   ├─ Divert_begin_c1 [92..93]
+ │   │       │       │       │   │   └─ OptionalWhitespace [92..93]: " "
+ │   │       │       │       │   └─ Divert_begin_c2 [93..95]
+ │   │       │       │       │       └─ DivertMark [93..95]: "->"
+ │   │       │       │       ├─ Divert_content [95..100]
+ │   │       │       │       │   └─ DivertTarget [95..100]
+ │   │       │       │       │       ├─ DivertTarget_begin [95..96]
+ │   │       │       │       │       │   └─ DivertTarget_begin_c1 [95..96]
+ │   │       │       │       │       │       └─ DivertTarget_begin_c1 [95..96]
+ │   │       │       │       │       │           └─ OptionalWhitespace [95..96]: " "
+ │   │       │       │       │       ├─ DivertTarget_content [96..100]
+ │   │       │       │       │       │   └─ DivertPath [96..100]
+ │   │       │       │       │       │       ├─ DivertPath_begin 96
+ │   │       │       │       │       │       ├─ DivertPath_content [96..100]
+ │   │       │       │       │       │       │   └─ DivertPart [96..100]
+ │   │       │       │       │       │       │       └─ DivertPartName [96..100]: "knot"
+ │   │       │       │       │       │       └─ DivertPath_end 100
+ │   │       │       │       │       └─ DivertTarget_end 100
+ │   │       │       │       └─ Divert_end 100
+ │   │       │       └─ TextChunk_end 100
+ │   │       └─ LineEnd_end 100
+ │   └─ InlineDialogue_end 100
+ ├─ Newline [100..101]: "\n"
+ ├─ InlineDialogue [101..125]
+ │   ├─ InlineDialogue_begin [101..122]
+ │   │   ├─ InlineDialogue_begin_c1 [101..103]
+ │   │   │   └─ OptionalWhitespace [101..103]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [103..120]
+ │   │   │   └─ DialogueCharacter [103..120]
+ │   │   │       ├─ DialogueCharacter_c1 103
+ │   │   │       ├─ DialogueCharacter_c2 103
+ │   │   │       ├─ DialogueCharacter_c3 103
+ │   │   │       ├─ DialogueCharacter_c4 [103..120]
+ │   │   │       │   └─ DialogueCharacterName [103..120]
+ │   │   │       │       └─ DialogueCharacterName_c1 [103..120]
+ │   │   │       │           ├─ Word [103..107]: "HERO"
+ │   │   │       │           ├─ Space [107..108]: " "
+ │   │   │       │           ├─ Punctuation [108..109]: "("
+ │   │   │       │           ├─ Word [109..117]: "cheerful"
+ │   │   │       │           ├─ Punctuation [117..118]: ")"
+ │   │   │       │           ├─ Space [118..119]: " "
+ │   │   │       │           └─ Punctuation [119..120]: ">"
+ │   │   │       ├─ DialogueCharacter_c5 120
+ │   │   │       ├─ DialogueCharacter_c6 120
+ │   │   │       ├─ DialogueCharacter_c7 120
+ │   │   │       ├─ DialogueCharacter_c8 120
+ │   │   │       ├─ DialogueCharacter_c9 120
+ │   │   │       ├─ DialogueCharacter_c10 120
+ │   │   │       ├─ DialogueCharacter_c11 120
+ │   │   │       ├─ DialogueCharacter_c12 120
+ │   │   │       └─ DialogueCharacter_c13 120
+ │   │   ├─ InlineDialogue_begin_c3 [120..121]
+ │   │   │   └─ ColonSeparator [120..121]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [121..122]
+ │   │   │   └─ RequiredWhitespace [121..122]: " "
+ │   │   └─ InlineDialogue_begin_c5 122
+ │   ├─ InlineDialogue_content [122..125]
+ │   │   └─ LineEnd [122..125]
+ │   │       ├─ LineEnd_begin 122
+ │   │       │   └─ LineEnd_begin_c1 122
+ │   │       │       └─ OptionalWhitespace 122
+ │   │       ├─ LineEnd_content [122..125]
+ │   │       │   └─ TextChunk [122..125]
+ │   │       │       ├─ TextChunk_begin 122
+ │   │       │       ├─ TextChunk_content [122..125]
+ │   │       │       │   ├─ Word [122..124]: "Hi"
+ │   │       │       │   └─ Punctuation [124..125]: "."
+ │   │       │       └─ TextChunk_end 125
+ │   │       └─ LineEnd_end 125
+ │   └─ InlineDialogue_end 125
+ ├─ Newline [125..126]: "\n"
+ ├─ LuauEndKeyword [126..129]: "end"
+ ├─ Newline [129..130]: "\n"
+ ├─ LuauStyle [130..185]
+ │   ├─ LuauStyle_begin [130..136]
+ │   │   ├─ LuauStyle_begin_c1 130
+ │   │   │   └─ OptionalWhitespace 130
+ │   │   ├─ LuauStyle_begin_c2 [130..135]
+ │   │   │   └─ LuauStyleKeyword [130..135]: "style"
+ │   │   └─ LuauStyle_begin_c3 [135..136]
+ │   │       └─ LuauStyle_begin_c3 [135..136]
+ │   │           └─ OptionalWhitespace [135..136]: " "
+ │   ├─ LuauStyle_content [136..185]
+ │   │   ├─ LuauStyleNameAndInheritance [136..141]
+ │   │   │   ├─ LuauStyleNameAndInheritance_begin [136..140]
+ │   │   │   │   └─ LuauStyleNameAndInheritance_begin_c1 [136..140]
+ │   │   │   │       └─ LuauDefineName [136..140]: "list"
+ │   │   │   └─ LuauStyleNameAndInheritance_end [140..141]
+ │   │   │       └─ LuauStyleNameAndInheritance_end_c1 [140..141]
+ │   │   │           └─ Whitespace [140..141]: " "
+ │   │   └─ LuauStructBraceBody [141..185]
+ │   │       ├─ LuauStructBraceBody_begin [141..142]
+ │   │       │   └─ LuauStructBraceBody_begin_c1 [141..142]
+ │   │       │       └─ LuauStructBlockOpen [141..142]: "{"
+ │   │       ├─ LuauStructBraceBody_content [142..184]
+ │   │       │   ├─ Newline [142..143]: "\n"
+ │   │       │   ├─ Whitespace [143..145]: "  "
+ │   │       │   ├─ LuauStructBlock [145..183]
+ │   │       │   │   ├─ LuauStructBlock_begin [145..159]
+ │   │       │   │   │   ├─ LuauStructBlock_begin_c1 [145..158]
+ │   │       │   │   │   │   └─ LuauStructBlockKey [145..158]
+ │   │       │   │   │   │       └─ LuauStructBlockKey_c1 [145..158]
+ │   │       │   │   │   │           ├─ SelectorOperator [145..146]: ">"
+ │   │       │   │   │   │           ├─ RequiredWhitespace [146..147]: " "
+ │   │       │   │   │   │           ├─ BuiltinComponentName [147..151]: "list"
+ │   │       │   │   │   │           ├─ RequiredWhitespace [151..152]: " "
+ │   │       │   │   │   │           ├─ SelectorOperator [152..153]: ">"
+ │   │       │   │   │   │           ├─ RequiredWhitespace [153..154]: " "
+ │   │       │   │   │   │           └─ BuiltinComponentName [154..158]: "item"
+ │   │       │   │   │   └─ LuauStructBlock_begin_c2 [158..159]
+ │   │       │   │   │       └─ Whitespace [158..159]: " "
+ │   │       │   │   ├─ LuauStructBlock_content [159..183]
+ │   │       │   │   │   └─ LuauStructBlockBody [159..183]
+ │   │       │   │   │       ├─ LuauStructBlockBody_begin [159..160]
+ │   │       │   │   │       │   └─ LuauStructBlockBody_begin_c1 [159..160]
+ │   │       │   │   │       │       └─ LuauStructBlockOpen [159..160]: "{"
+ │   │       │   │   │       ├─ LuauStructBlockBody_content [160..182]
+ │   │       │   │   │       │   ├─ Newline [160..161]: "\n"
+ │   │       │   │   │       │   ├─ Whitespace [161..165]: "    "
+ │   │       │   │   │       │   ├─ LuauStructBlockProperty [165..179]
+ │   │       │   │   │       │   │   ├─ LuauStructBlockProperty_c1 [165..172]
+ │   │       │   │   │       │   │   │   └─ StylingDeclarationScalarPropertyName [165..172]
+ │   │       │   │   │       │   │   │       └─ StylingDeclarationScalarPropertyName_c1 [165..172]
+ │   │       │   │   │       │   │   │           └─ DeclarationScalarPropertyKey [165..172]: "display"
+ │   │       │   │   │       │   │   ├─ LuauStructBlockProperty_c2 [172..175]
+ │   │       │   │   │       │   │   │   └─ AssignEqualOperator [172..175]
+ │   │       │   │   │       │   │   │       ├─ AssignEqualOperator_c1 [172..173]
+ │   │       │   │   │       │   │   │       │   └─ AssignEqualOperator_c1 [172..173]
+ │   │       │   │   │       │   │   │       │       └─ OptionalSeparator [172..173]: " "
+ │   │       │   │   │       │   │   │       ├─ AssignEqualOperator_c2 [173..174]
+ │   │       │   │   │       │   │   │       │   └─ EqualOperator [173..174]: "="
+ │   │       │   │   │       │   │   │       └─ AssignEqualOperator_c3 [174..175]
+ │   │       │   │   │       │   │   │           └─ AssignEqualOperator_c3 [174..175]
+ │   │       │   │   │       │   │   │               └─ OptionalSeparator [174..175]: " "
+ │   │       │   │   │       │   │   ├─ LuauStructBlockProperty_c3 [175..179]
+ │   │       │   │   │       │   │   │   └─ StylingValue [175..179]
+ │   │       │   │   │       │   │   │       ├─ StylingValue_c1 175
+ │   │       │   │   │       │   │   │       ├─ StylingValue_c2 175
+ │   │       │   │   │       │   │   │       ├─ StylingValue_c3 175
+ │   │       │   │   │       │   │   │       ├─ StylingValue_c4 [175..179]
+ │   │       │   │   │       │   │   │       │   └─ StylingValueContent [175..179]
+ │   │       │   │   │       │   │   │       │       └─ StylingValueContent_c1 [175..179]
+ │   │       │   │   │       │   │   │       │           └─ StylingStringIdentifier [175..179]: "flex"
+ │   │       │   │   │       │   │   │       ├─ StylingValue_c5 179
+ │   │       │   │   │       │   │   │       ├─ StylingValue_c6 179
+ │   │       │   │   │       │   │   │       └─ StylingValue_c7 179
+ │   │       │   │   │       │   │   └─ LuauStructBlockProperty_c4 179
+ │   │       │   │   │       │   ├─ Newline [179..180]: "\n"
+ │   │       │   │   │       │   └─ Whitespace [180..182]: "  "
+ │   │       │   │   │       └─ LuauStructBlockBody_end [182..183]
+ │   │       │   │   │           └─ LuauStructBlockBody_end_c1 [182..183]
+ │   │       │   │   │               └─ LuauStructBlockClose [182..183]: "}"
+ │   │       │   │   └─ LuauStructBlock_end 183
+ │   │       │   └─ Newline [183..184]: "\n"
+ │   │       └─ LuauStructBraceBody_end [184..185]
+ │   │           └─ LuauStructBraceBody_end_c1 [184..185]
+ │   │               └─ LuauStructBlockClose [184..185]: "}"
+ │   └─ LuauStyle_end 185
+ │       ├─ LuauStyle_end_c1 185
+ │       │   └─ LuauStyle_end_c1 185
+ │       │       └─ OptionalWhitespace 185
+ │       ├─ LuauStyle_end_c2 185
+ │       └─ LuauStyle_end_c3 185
+ └─ Newline [185..186]: "\n"

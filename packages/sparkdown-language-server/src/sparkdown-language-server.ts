@@ -15,11 +15,21 @@ import type {
   AddressQuery,
   ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import {
+  FindTextMessage,
+  type FindTextParams,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/FindTextMessage";
+import {
+  PreviewLineMessage,
+  type PreviewLineParams,
+} from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
+import { SynthFieldsMessage, type SynthFieldsParams, type SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
+import { getSynthFields } from "./utils/providers/getSynthFields";
 import { SparkdownLanguageServerWorkspace } from "./classes/SparkdownLanguageServerWorkspace";
 import { createImageCompositeOptions } from "./utils/providers/imagePreviewOptions";
+import { getVariantPicture, type ImageVariant } from "./utils/providers/getVariantPicture";
 import { profiled } from "./utils/logging/profiled";
 import { canRename } from "./utils/providers/canRename";
-import { getCodeActions } from "./utils/providers/getCodeActions";
 import { getCodeLenses } from "./utils/providers/getCodeLenses";
 import { getColorPresentations } from "./utils/providers/getColorPresentations";
 import { getAnnotatedScripts } from "./utils/annotations/getAnnotatedScripts";
@@ -33,11 +43,15 @@ import { getDocumentFormattingEdits } from "./utils/providers/getDocumentFormatt
 import { applyTextEdits } from "./utils/providers/getFormatDirtyRange";
 import { getDocumentLinks } from "./utils/providers/getDocumentLinks";
 import { getDocumentSymbols } from "./utils/providers/getDocumentSymbols";
-import { getFileReferences } from "./utils/providers/getFileReferences";
+import { findWorkspaceText } from "./utils/providers/findWorkspaceText";
+import { getAssetUsage, getFileReferences } from "./utils/providers/getFileReferences";
+import { getScriptReferences } from "./utils/providers/getScriptReferences";
 import { getFileRenameEdits } from "./utils/providers/getFileRenameEdits";
 import { getFoldingRanges } from "./utils/providers/getFoldingRanges";
 import { getHover } from "./utils/providers/getHover";
 import { getOffsetSourceLocation } from "./utils/providers/getOffsetSourceLocation";
+import { answerPreviewLine } from "./utils/providers/answerPreviewLine";
+import { getDefinition } from "./utils/providers/getDefinition";
 import { getReferences } from "./utils/providers/getReferences";
 import { getRenameEdits } from "./utils/providers/getRenameEdits";
 import {
@@ -90,7 +104,6 @@ try {
         "#",
         ":",
         "+",
-        "~",
         "-",
         `"`,
         `=`,
@@ -150,6 +163,11 @@ try {
     connection.sendRequest(DiagnosticRefreshRequest.type).catch(ignoreRefusal);
   });
 
+  connection.onDidChangeConfiguration(async () => {
+    const settings = await connection.workspace.getConfiguration("sparkdown");
+    workspace.loadConfiguration(settings);
+  });
+
   const foldingRangeCache = new Map<
     string,
     { documentVersion: number; programVersion: number | undefined; result: any }
@@ -186,11 +204,11 @@ try {
     return result;
   });
 
-  connection.onDocumentColor((params) => {
+  connection.onDocumentColor(async (params) => {
     const uri = params.textDocument.uri;
+    const program = await workspace.currentProgram(uri);
     const document = workspace.document(uri);
     const annotations = workspace.annotations(uri);
-    const program = workspace.program(uri);
     const result = profiled("lsp: onDocumentColor", uri, () =>
       getDocumentColors(document, annotations, program),
     );
@@ -381,10 +399,47 @@ try {
 
   connection.onRequest(
     "sparkdown/fileReferences",
-    (params: { uri: string }) => {
+    async (params: { uri: string }) => {
       const mainUri = workspace.getMainScriptUri(params.uri);
-      const program = workspace.program(mainUri ?? params.uri);
+      const program = await workspace.currentProgram(mainUri ?? params.uri);
       return getFileReferences(workspace, program, params.uri)?.references ?? [];
+    },
+  );
+  connection.onRequest(
+    "sparkdown/fileReferencesAll",
+    async (params: { uri: string }) => {
+      const mainUri = workspace.getMainScriptUri(params.uri);
+      if (!mainUri) {
+        return null;
+      }
+      const program = await workspace.currentProgram(mainUri);
+      return getAssetUsage(workspace, program, mainUri);
+    },
+  );
+  connection.onRequest(
+    "sparkdown/variantPicture",
+    async (params: { uri: string; variant: ImageVariant; size?: number }) => {
+      const mainUri = workspace.getMainScriptUri(params.uri);
+      if (!mainUri) {
+        return null;
+      }
+      const program = await workspace.currentProgram(mainUri);
+      return getVariantPicture(program?.context, params.variant, { ...imageCompositeOptions, size: params.size });
+    },
+  );
+  connection.onRequest(FindTextMessage.method, (params: FindTextParams) =>
+    profiled("lsp: onFindText", params.query, () =>
+      findWorkspaceText(workspace.scriptTexts(), params),
+    ),
+  );
+  connection.onRequest(
+    "sparkdown/scriptReferences",
+    async (params: { uri: string }) => {
+      const mainUri = workspace.getMainScriptUri(params.uri);
+      return getScriptReferences(
+        workspace,
+        await workspace.currentProgram(mainUri ?? params.uri),
+      );
     },
   );
   connection.onRequest(
@@ -400,6 +455,20 @@ try {
         params.offset,
       );
     },
+  );
+  connection.onRequest(PreviewLineMessage.method, (params: PreviewLineParams) =>
+    answerPreviewLine(
+      {
+        document: (uri) => workspace.document(uri),
+        documentVersion: (uri) => workspace.textDocumentVersion(uri),
+        tree: (uri) => workspace.tree(uri),
+        currentProgram: (uri) => workspace.currentProgram(uri),
+      },
+      params,
+    ),
+  );
+  connection.onRequest(SynthFieldsMessage.method, (params: SynthFieldsParams): Promise<SynthFieldsResult> =>
+    profiled("lsp: synthFields", params.textDocument.uri, () => getSynthFields(workspace, params.textDocument.uri)),
   );
   connection.onRequest(
     "sparkdown/addressAt",
@@ -435,7 +504,7 @@ try {
       const settings = await connection.workspace.getConfiguration("sparkdown");
       workspace.loadConfiguration(settings);
       const mainUri = workspace.getMainScriptUri(params.oldUri);
-      const program = workspace.program(mainUri ?? params.oldUri);
+      const program = await workspace.currentProgram(mainUri ?? params.oldUri);
       return getFileRenameEdits(
         workspace,
         program,
@@ -483,16 +552,9 @@ try {
     const document = workspace.document(uri);
     const tree = workspace.tree(uri);
     const program = workspace.program(uri);
-    const { references } = profiled("lsp: onDefinition", uri, () =>
-      getReferences(document, tree, program, workspace, params.position, {
-        searchOtherFiles: true,
-        includeDeclaration: true,
-        excludeUses: true,
-        includeInterdependent: false,
-        includeLinks: false,
-      }),
+    return profiled("lsp: onDefinition", uri, () =>
+      getDefinition(document, tree, program, workspace, params.position),
     );
-    return references;
   });
 
   connection.onDocumentLinks((params) => {
@@ -573,15 +635,7 @@ try {
 
   connection.onCodeAction((params) => {
     const uri = params.textDocument.uri;
-    const document = workspace.document(uri);
-    const result = profiled("lsp: onCodeAction", uri, () =>
-      getCodeActions(
-        document,
-        params.context.diagnostics,
-        workspace.startSceneMissingIn(uri),
-      ),
-    );
-    return result;
+    return profiled("lsp: onCodeAction", uri, () => workspace.codeActions(params));
   });
 
   workspace.listen();

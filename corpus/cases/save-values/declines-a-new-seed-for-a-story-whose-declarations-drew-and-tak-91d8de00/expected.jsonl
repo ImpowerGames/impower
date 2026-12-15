@@ -1,0 +1,7 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"reseed","ok":false,"failure":{"kind":"drawn"}}
+{"op":"reseed","ok":true}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Rolled 597.\n","styledText":"Rolled 597.\n","tags":[],"display":[{"target":"action","text":"Rolled 597."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"reset","diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Rolled 597.\n","styledText":"Rolled 597.\n","tags":[],"display":[{"target":"action","text":"Rolled 597."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

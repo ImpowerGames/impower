@@ -1,0 +1,13 @@
+function run()
+  local base = 10
+  function foo(n, ...) return base + n end
+  local count = 0
+  repeat
+    count = count + 1
+    local foo = function(u) return u.x == 5 end
+  until foo({ x = 5 })
+  return count
+end
+scene start
+  Got {run()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "extend-after-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ExtendAfterBreak.test.ts",
+    "test": "a `..` on each side of a break carries on in the box after the click > a cue's parenthetical rides the table's cue"
+  }
+}

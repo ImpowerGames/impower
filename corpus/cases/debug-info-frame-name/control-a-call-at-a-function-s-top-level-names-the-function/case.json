@@ -1,0 +1,8 @@
+{
+  "area": "debug-info-frame-name",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/DebugInfoFrameName.test.ts",
+    "test": "debug.info and debug.traceback name the frame's function > control: a call at a function's top level names the function"
+  }
+}

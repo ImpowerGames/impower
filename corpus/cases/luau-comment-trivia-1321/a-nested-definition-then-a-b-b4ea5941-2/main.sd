@@ -1,0 +1,4 @@
+function m() local function n() return 1 end return n() end --[====[a]=====]b]====]
+scene start
+  Values {m()}.
+end

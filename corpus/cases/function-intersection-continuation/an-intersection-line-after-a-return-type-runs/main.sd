@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local function g(): { x: number }
+    & { y: string }
+    return { x = 7, y = "ok" }
+  end
+  return g().x
+end

@@ -1,0 +1,21 @@
+function run()
+  local base = 10
+  function foo(n, ...)
+    return base + n + select("#", ...)
+  end
+  local a = foo(1, 2, 3)
+  local b = 0
+  do
+    local function foo(u) return u.x end
+    b = foo({ x = 5 })
+  end
+  local d = 0
+  do
+    local foo = function(u) return u * 2 end
+    d = foo(4)
+  end
+  return a .. "," .. b .. "," .. d
+end
+scene start
+  Got {run()}.
+end

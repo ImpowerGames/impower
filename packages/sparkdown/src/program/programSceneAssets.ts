@@ -3,7 +3,10 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives } from "../compiler/utils/scanAssetDirectives";
+import {
+  scanAssetDirectives,
+  showsText,
+} from "../compiler/utils/scanAssetDirectives";
 import { CALL_TUNNEL, Op, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
@@ -30,7 +33,98 @@ const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
     }
     into[key] = merged;
   }
+  if (from.writes) {
+    into.writes = [...(into.writes ?? []), ...from.writes];
+  }
 };
+
+interface DisplayValue {
+  text?: string;
+  shows: boolean;
+  table?: [string | undefined, DisplayValue][];
+}
+
+const OUTPUT_PLACEHOLDER = "?";
+
+class DisplayCallReader {
+  private readonly stack: DisplayValue[] = [];
+  private depth = 0;
+  private built = "";
+  private unknown = false;
+  private result: boolean | undefined;
+
+  read(op: number, arg: number, text: string | undefined): boolean {
+    if (this.depth > 0) {
+      if (op === Op.BeginString) {
+        this.depth += 1;
+      } else if (op === Op.EndString) {
+        this.depth -= 1;
+        if (this.depth === 0) {
+          this.stack.push({ text: this.built, shows: showsText(this.built) });
+          this.built = "";
+        }
+      } else if (op === Op.Str || op === Op.Text) {
+        this.built += text ?? "";
+      } else if (op === Op.Out) {
+        this.built += OUTPUT_PLACEHOLDER;
+      }
+      return true;
+    }
+    switch (op) {
+      case Op.BeginString:
+        this.depth = 1;
+        return true;
+      case Op.Str:
+        this.stack.push({ text, shows: text !== undefined && showsText(text) });
+        return true;
+      case Op.Int:
+      case Op.Const:
+        this.stack.push({ shows: false });
+        return true;
+      case Op.MakeTable:
+        return this.makeTable(arg);
+      case Op.CallStd:
+        if (text === "display") {
+          this.result = this.displays(this.stack.at(-1));
+          return false;
+        }
+        break;
+    }
+    this.unknown = true;
+    return false;
+  }
+
+  shows(): boolean {
+    return this.unknown || (this.result ?? true);
+  }
+
+  private makeTable(pairs: number): boolean {
+    if (this.stack.length < pairs * 2) {
+      this.unknown = true;
+      return false;
+    }
+    const items = this.stack.splice(this.stack.length - pairs * 2);
+    const table: [string | undefined, DisplayValue][] = [];
+    for (let i = 0; i < items.length; i += 2) {
+      table.push([items[i]!.text, items[i + 1]!]);
+    }
+    this.stack.push({ shows: false, table });
+    return true;
+  }
+
+  private displays(value: DisplayValue | undefined): boolean {
+    const table = value?.table;
+    if (!table) {
+      return true;
+    }
+    return table.some(
+      ([key, entry]) =>
+        (key === "text" && entry.shows) ||
+        (key === "parts" &&
+          (entry.table ?? []).some(([, part]) => !part.table && part.shows)),
+    );
+  }
+}
 
 export const captureProgramAssets = (
   root: ProgramRoot,
@@ -44,6 +138,7 @@ export const captureProgramAssets = (
     }
     return name.split(".")[0] || undefined;
   };
+  const scopes: [number, number][] = [];
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
     const words = codeWords(chunk);
@@ -55,17 +150,50 @@ export const captureProgramAssets = (
       visited.add(k);
       const body = root.body(chunk, k);
       if (body) {
+        scopes.push([id, k]);
         visitSequence(body, capture);
+        scopes.pop();
       }
     };
     let beat = -1;
+    let lineBeat: SceneBeat | undefined;
+    let shown = false;
+    let call: DisplayCallReader | undefined;
+    const finishLine = () => {
+      if (call) {
+        shown = call.shows();
+        call = undefined;
+      }
+      if (beat >= 0 && shown) {
+        const address = addressOf(id, beat);
+        if (lineBeat?.address === address) {
+          lineBeat.text = true;
+        } else {
+          const plain: SceneBeat = { address, text: true };
+          if (scopes.length > 0) {
+            plain.scope = scopes.map(([decision, arm]) => [decision, arm]);
+          }
+          capture.beats.push(plain);
+        }
+      }
+      lineBeat = undefined;
+      shown = false;
+    };
     for (let offset = 0; offset < words; offset += 2) {
       const word0 = chunk[HEADER_WORDS + offset]!;
       const arg = chunk[HEADER_WORDS + offset + 1]!;
-      switch (opOf(word0)) {
-        case Op.LineStart:
-          beat = offset;
-          break;
+      const op = opOf(word0);
+      if (op === Op.LineStart) {
+        finishLine();
+        beat = offset;
+        call = new DisplayCallReader();
+        continue;
+      }
+      if (call && !call.read(op, arg, strings[arg])) {
+        shown = call.shows();
+        call = undefined;
+      }
+      switch (op) {
         case Op.EnterBlock:
           visitBody(arg);
           break;
@@ -76,9 +204,15 @@ export const captureProgramAssets = (
             const address = addressOf(id, beat >= 0 ? beat : offset);
             const before = capture.beats.at(-1);
             const scanned = scanAssetDirectives(text, address, capture);
+            if (scanned && scopes.length > 0) {
+              scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
+            }
             if (scanned && before?.address === address) {
               capture.beats.pop();
               mergeBeat(before, scanned);
+              lineBeat = before;
+            } else if (scanned) {
+              lineBeat = scanned;
             }
           }
           break;
@@ -114,6 +248,7 @@ export const captureProgramAssets = (
           break;
       }
     }
+    finishLine();
     for (let k = 0; k < blockCount(chunk); k += 1) {
       visitBody(k);
     }

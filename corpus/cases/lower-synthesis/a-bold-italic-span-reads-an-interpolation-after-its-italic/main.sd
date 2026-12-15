@@ -1,0 +1,5 @@
+store x = "v"
+scene start
+  A */a/ {x}* end
+  done
+end

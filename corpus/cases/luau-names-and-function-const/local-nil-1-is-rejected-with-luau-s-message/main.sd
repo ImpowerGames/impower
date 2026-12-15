@@ -1,0 +1,7 @@
+function f()
+  local nil = 1
+  return 1
+end
+scene start
+  Go {f()}.
+end

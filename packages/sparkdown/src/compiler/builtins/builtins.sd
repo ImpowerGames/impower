@@ -46,6 +46,7 @@ end
 define ui as config with
   styles_element_name = "styles"
   layouts_element_name = "layouts"
+  layouts_initial = { "textbox" }
   breakpoints = { xs = 400, sm = 640, md = 768, lg = 1024, xl = 1280 }
   -- Base size that every `rem` in a style resolves against. Empty means "leave
   -- the host document alone", which is what a game embedded in someone else's
@@ -56,6 +57,7 @@ define ui as config with
   -- Prefer a percentage over px so a reader who has raised their browser's
   -- default font size keeps that adjustment.
   root_text_size = ""
+  color_scheme = "system"
   -- Transition the `ending` layout opens with when the story ends with `fin`.
   ending_transition = "fade"
 end
@@ -92,6 +94,9 @@ define assets as config with
   -- callstack. A scene beyond it pins what fits in flow order and streams the
   -- rest as it is reached. 0 means no cap: a `load` keeps the whole scene.
   load_cache_size = 0
+  -- Whether each layer file of a layered picture is cut to its painted box
+  -- when it loads, and counted at that size. Pictures look the same either way.
+  trim_layers = true
   -- Beats of a scene a `load` waits for before the loading screen closes.
   -- 0 means the whole scene.
   load_distance = 0
@@ -1264,6 +1269,7 @@ style main {
 // to `& >> …` descendant rules, since the element itself is positioned by the
 // engine with inline styles.
 style layouts {
+  isolation = isolate
   -- HANDLERS. The ui marks every element it attaches an event handler to with
   -- `data-ui-handler`, and this rule opts it into the pointer, which the
   -- overlay leaves off by default (see spark-web-player.css). `:where()` keeps
@@ -1408,7 +1414,7 @@ style layouts {
       -- The track stays absent regardless -- that is the reference's shape,
       -- not a workaround.)
       border-color = transparent
-      border-top-color = var(--spinner-color, var(--theme-color-slate_65))
+      border-top-color = var(__spinner_color, var(__theme_color_slate_65))
       animation-name = spin
       animation-duration = 0.75s
       animation-timing-function = linear
@@ -1530,11 +1536,34 @@ style image {
     background_size = auto 100%
     will_change = transform
     min_width = 100%
+    > object {
+      position = absolute
+      top = 0
+      left = 50%
+      transform = translateX(-50%)
+    }
+  }
+  > framed {
+    right = auto
+    width = fit-content
+    min_width = 0
+    > object {
+      position = relative
+      display = block
+      left = 0
+      transform = none
+    }
+  }
+  > framed:empty {
+    right = 0
+    width = auto
   }
 }
 
 style object {
   height = 100%
+  max_width = none
+  max_height = none
   object_fit = cover
   visibility = hidden
 }
@@ -1546,6 +1575,7 @@ style mask {
   inset = 0
   isolation = isolate
   will_change = transform
+  container_type = size
   > * {
     mix_blend_mode = plus-lighter
     position = absolute
@@ -1554,6 +1584,26 @@ style mask {
     mask_repeat = no-repeat
     mask_size = auto 100%
     will_change = transform
+    > object {
+      position = absolute
+      top = 0
+      left = 50%
+      transform = translateX(-50%)
+    }
+  }
+  > framed {
+    right = auto
+    width = fit-content
+    > object {
+      position = relative
+      display = block
+      left = 0
+      transform = none
+    }
+  }
+  > framed:empty {
+    right = 0
+    width = auto
   }
 }
 
@@ -1583,6 +1633,7 @@ style loading_content {
   align_items = center
   gap = 1rem
   width = min(60%, 320px)
+  color = white
 }
 
 style loading_bar {
@@ -1638,8 +1689,45 @@ style screen {
 style stage {
   position = absolute
   inset = 0
+  z_index = -2
   display = flex
   flex_direction = column
+}
+
+style screen_textbox {
+  z_index = -1
+}
+
+style layout_dialogue {
+  position = static
+}
+
+style layout_action {
+  position = static
+}
+
+style layout_title {
+  position = static
+}
+
+style layout_heading {
+  position = static
+}
+
+style layout_transitional {
+  position = static
+}
+
+style layout_choices {
+  z_index = -1
+}
+
+style layout_textbox {
+  z_index = -1
+}
+
+style layout_textstream {
+  z_index = -1
 }
 
 // The style named after each of the story's display targets (`backdrop`,
@@ -1679,6 +1767,19 @@ style portrait {
   }
 }
 
+style cast {
+  position = absolute
+  inset = 0
+  > * {
+    position = absolute
+    top = 0
+    bottom = 0
+    left = 50%
+    width = 50%
+    margin_left = -25%
+  }
+}
+
 style choices {
   position = relative
   flex = 1
@@ -1705,6 +1806,7 @@ style choice {
     width = 90%
     max_width = 800px
     background_color = rgb(0 0 0 / 65%)
+    color = white
     padding = 8px
     border_radius = 8px
     border = 1px solid
@@ -1715,6 +1817,10 @@ style choice {
     @hovered {
       background_color = black
       transition = all 0.15s linear
+    }
+    &:where(#data-focused) {
+      outline = 2px solid
+      outline_offset = 2px
     }
   }
 }
@@ -1764,8 +1870,8 @@ style button {
   cursor = pointer
   transition = all 0.2s ease-in-out
   @hovered, @pressed, @focused {
-    background-color = sky_50
-    border-color = sky_50
+    background-color = sky_30
+    border-color = sky_30
   }
   -- Variants as COMPOUND selectors (`&.secondary`), so they compose: `outline`
   -- combined with a colour variant takes that variant's colour. A CSS custom
@@ -2026,7 +2132,7 @@ style input {
     }
     @focused {
       border-color = sky_40
-      shadow = 0 0 0 0.0625rem var(--theme-color-sky_40)
+      shadow = 0 0 0 0.0625rem var(__theme_color_sky_40)
     }
     @disabled {
       opacity = 0.5
@@ -2177,7 +2283,7 @@ style textarea {
   }
   @focused {
     border-color = sky_40
-    shadow = 0 0 0 0.0625rem var(--theme-color-sky_40)
+    shadow = 0 0 0 0.0625rem var(__theme_color_sky_40)
   }
   @disabled {
     opacity = 0.5
@@ -2234,7 +2340,7 @@ style slider {
       -- `sky_40` is the progress bar's fill (`progress @fill`). A slider and a
       -- progress bar are the same picture -- a filled proportion of a track --
       -- so they should not be two different blues.
-      background-image = linear-gradient(to right, var(--theme-color-sky_40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))
+      background-image = linear-gradient(to right, var(__theme_color_sky_40) var(--_fill-percentage, 0%), transparent var(--_fill-percentage, 0%))
     }
     @thumb {
       appearance = none
@@ -2388,7 +2494,7 @@ style dropdown {
   }
   @focused {
     border-color = sky_40
-    shadow = 0 0 0 0.0625rem var(--theme-color-sky_40)
+    shadow = 0 0 0 0.0625rem var(__theme_color_sky_40)
   }
   @disabled {
     opacity = 0.5
@@ -2509,6 +2615,46 @@ style h6 {
 
 style muted {
   text-color = slate_60
+  @theme(dark) {
+    text-color = slate_70
+  }
+}
+
+// The colour roles of the Interactive Fiction page (`layout textstream`): the
+// page's ground, its text, the accent of names and options, and the alert of a
+// story an error stopped, beside `muted` above. Every textstream element takes
+// its colour from one of these five, so a game re-themes the page by redefining
+// them.
+style paper {
+  background-color = neutral_99
+  text-color = slate_20
+  color-scheme = light
+  @theme(dark) {
+    background-color = neutral_10
+    text-color = slate_90
+    color-scheme = dark
+  }
+}
+
+style ink {
+  text-color = slate_20
+  @theme(dark) {
+    text-color = slate_90
+  }
+}
+
+style accent {
+  text-color = orange_30
+  @theme(dark) {
+    text-color = orange_80
+  }
+}
+
+style alert {
+  text-color = red_40
+  @theme(dark) {
+    text-color = red_80
+  }
 }
 
 // A document paragraph, and the one block builtin that keeps a MARGIN.
@@ -2587,6 +2733,7 @@ style code {
   font-family = ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace
   text-size = 0.875rem
   background-color = slate_30
+  text-color = slate_80
   corner = 0.25rem
   padding = 0.125rem 0.375rem
 }
@@ -2935,6 +3082,7 @@ style menu {
     border-style = solid
     border-color = slate_40
     background-color = slate_30
+    text-color = slate_80
   }
   > list > item {
     margin-top = 0
@@ -3095,6 +3243,7 @@ style article {
   display = block
   margin-bottom = 1rem
   background-color = slate_30
+  text-color = slate_80
   corner = 0.25rem
   padding = 1rem
   -- A header/footer is a SECTIONING band, not a divided-off box. Pico gives it
@@ -3260,6 +3409,7 @@ style card {
   child-layout = column
   child-gap = 1rem
   background-color = slate_30
+  text-color = slate_80
   corner = 0.5rem
   padding = 1.5rem
   border-width = 0.0625rem
@@ -3305,7 +3455,7 @@ style badge {
   child-justify = center
   padding = 0.125rem 0.5rem
   corner = 1rem
-  background-color = sky_60
+  background-color = sky_40
   text-color = white
   text-size = 0.75rem
   text-weight = 600
@@ -3404,7 +3554,7 @@ style progress {
   -- No `value` at all means indeterminate: Pico sweeps a coloured segment
   -- across the track instead of showing a fill.
   @indeterminate {
-    background-image = linear-gradient(to right, var(--theme-color-sky_40) 30%, var(--theme-color-slate_30) 30%)
+    background-image = linear-gradient(to right, var(__theme_color_sky_40) 30%, var(__theme_color_slate_30) 30%)
     background-size = 150% 150%
     animation-name = progress_indeterminate
     animation-duration = 1s
@@ -3624,6 +3774,239 @@ style action {
   }
 }
 
+style exchange_names {
+  display = flex
+  flex_direction = row
+  width = 100%
+  max_width = 640px
+  margin = 0 auto
+}
+
+style exchange_name {
+  #variant=right {
+    margin_left = auto
+  }
+}
+
+style exchange_lines {
+  display = flex
+  flex_direction = column
+  gap = 8px
+  width = 100%
+  max_width = 640px
+  margin = 0 auto
+  padding_bottom = 24px
+}
+
+style exchange_line {
+  max_width = 60%
+  opacity = 0.5
+  > dialogue {
+    width = auto
+    margin = 0
+  }
+  @latest {
+    opacity = 1
+  }
+  #variant=left {
+    align_self = flex-start
+    text_align = left
+  }
+  #variant=right {
+    align_self = flex-end
+    text_align = right
+  }
+}
+
+style chat_window {
+  position = absolute
+  inset = 0
+  display = flex
+  flex_direction = column
+  width = 100%
+  max_width = 480px
+  margin = 0 auto
+  background_color = slate_10
+  color = slate_95
+  text_size = 1rem
+  text_leading = 1.4
+}
+
+style chat_thread {
+  flex = 1
+  min_height = 0
+  display = flex
+  flex_direction = column
+  gap = 8px
+  padding = 16px
+  overflow_y = auto
+  pointer_events = auto
+}
+
+style chat_message {
+  display = flex
+  flex_direction = column
+  align_items = flex-start
+  align_self = flex-start
+  max_width = 80%
+  opacity = 1
+  transition_property = opacity, translate, layout
+  transition_duration = 0.38s
+  @initial {
+    opacity = 0
+    translate = 0 12px
+  }
+  @hide {
+    opacity = 0
+    transition_duration = 0.22s
+  }
+  @typing {
+    > chat_row > chat_body > chat_bubble > chat_typing {
+      display = flex
+    }
+    > chat_row > chat_body > chat_bubble > chat_text {
+      visibility = hidden
+    }
+  }
+  @speaker_repeated {
+    > chat_row > chat_body > chat_name {
+      display = none
+    }
+  }
+  #variant=send {
+    align_items = flex-end
+    align_self = flex-end
+    > chat_row > chat_avatar {
+      display = none
+    }
+    > chat_row > chat_body {
+      align_items = flex-end
+    }
+    > chat_row > chat_body > chat_name {
+      display = none
+    }
+    > chat_row > chat_body > chat_bubble {
+      background_color = sky_40
+      color = white
+    }
+  }
+}
+
+style chat_body {
+  display = flex
+  flex_direction = column
+  align_items = flex-start
+  min_width = 0
+}
+
+style chat_name {
+  margin_bottom = 2px
+  text_size = 0.75rem
+  text_weight = 600
+  opacity = 0.7
+}
+
+style chat_row {
+  display = flex
+  flex_direction = row
+  align_items = flex-end
+  gap = 8px
+}
+
+style chat_avatar {
+  position = relative
+  flex_shrink = 0
+  width = 36px
+  height = 36px
+  border_radius = 50%
+  overflow = hidden
+  > image >> * {
+    background_size = cover
+  }
+}
+
+style chat_bubble {
+  position = relative
+  padding = 8px 12px
+  border_radius = 16px
+  background_color = slate_30
+  color = slate_95
+  overflow_wrap = anywhere
+}
+
+style chat_typing {
+  display = none
+  position = absolute
+  inset = 0
+  flex_direction = row
+  align_items = center
+  gap = 4px
+  padding = inherit
+}
+
+style chat_dot {
+  width = 0
+  height = 0
+  border = 3px solid
+  border_radius = 50%
+  opacity = 0.4
+  animation = 1s infinite chat_dot_pulse
+  @nth-child(2) {
+    animation_delay = 0.15s
+  }
+  @nth-child(3) {
+    animation_delay = 0.3s
+  }
+}
+
+style chat_note {
+  align_self = center
+  max_width = 80%
+  padding = 4px 0
+  text_align = center
+  text_size = 0.8rem
+  font_style = italic
+  opacity = 0.7
+  transition_property = opacity, layout
+  transition_duration = 0.38s
+  @initial {
+    opacity = 0
+  }
+  @hide {
+    opacity = 0
+    transition_duration = 0.22s
+  }
+}
+
+style chat_replies {
+  display = flex
+  flex_direction = row
+  flex_wrap = wrap
+  justify_content = flex-end
+  align_items = flex-end
+  gap = 8px
+  min_height = 56px
+  padding = 8px 16px 12px
+  border_top = 1px solid slate_30
+  pointer_events = auto
+}
+
+style chat_reply {
+  width = auto
+  max_width = 100%
+  padding = 8px 14px
+  border_radius = 16px
+  border = 1px solid sky_70
+  background_color = transparent
+  color = sky_80
+  text_align = left
+  cursor = pointer
+  @hovered {
+    background_color = sky_40
+    color = white
+  }
+}
+
 style continue_indicator {
   opacity = 0
   line_height = 1
@@ -3658,6 +4041,103 @@ style end_mark {
   color = white
 }
 
+style textstream {
+  position = absolute
+  inset = 0
+  overflow_y = auto
+  pointer_events = auto
+  container_type = inline-size
+}
+
+style textstream_column {
+  max_width = 36em
+  margin = 0 auto
+  padding = clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px
+  text-font = "Georgia, serif"
+  text-size = clamp(14px, 3.2cqi, 17px)
+  text-leading = 1.65
+  text-weight = 400
+  cursor = default
+}
+
+style textstream_action {
+  margin = 1.5em 0
+  font_style = italic
+}
+
+style textstream_dialogue {
+  margin = 0 4em
+}
+
+style textstream_name {
+  display = block
+  margin_top = 1.5em
+  font_variant_caps = all-small-caps
+  letter_spacing = 0.05em
+  font_weight = 700
+}
+
+style textstream_heading {
+  margin = 0
+  text_align = center
+  font_variant_caps = all-small-caps
+  letter_spacing = 0.1em
+}
+
+style textstream_rule {
+  margin = 1.5em 0
+  border = 0
+  border_top = 1px solid
+  opacity = 0.3
+}
+
+style textstream_options {
+  display = grid
+  gap = 6px
+  margin = 1em 0 1.2em
+}
+
+style textstream_option {
+  min_height = 44px
+  padding = 8px 14px
+  text_align = left
+  font = inherit
+  line_height = 1.4
+  color = inherit
+  background = none
+  border = 1px solid color-mix(in srgb, currentColor 20%, transparent)
+  border_radius = 9px
+  cursor = pointer
+  @hovered {
+    background_color = color-mix(in srgb, currentColor 6%, transparent)
+  }
+  &:where(#data-focused) {
+    outline = 2px solid
+    outline_offset = 2px
+  }
+}
+
+style textstream_chosen {
+  display = flex
+  flex_direction = row
+  align_items = baseline
+  margin = 0
+  font_style = italic
+  @before {
+    content = "▸"
+    margin_right = 0.35em
+    font_style = normal
+  }
+}
+
+style textstream_end {
+  margin = 1em 0
+  text_align = center
+  font_size = 0.8em
+  font_variant_caps = all-small-caps
+  letter_spacing = 0.1em
+}
+
 define screen with
   ["$recursive"] = true
 end
@@ -3673,7 +4153,7 @@ layout loading {
 
 layout ending {
   end_mark {
-    text = ■
+    text "■"
   }
 }
 
@@ -3681,72 +4161,188 @@ layout main {
   stage {
     animation
     backdrop {
-      image = transparent
+      image "transparent"
     }
-    portrait {
+    portrait #clear {
       image
-    }
-  }
-  choices {
-    choice.0 {
-      text
-    }
-    choice.1 {
-      text
-    }
-    choice.2 {
-      text
-    }
-    choice.3 {
-      text
-    }
-    choice.4 {
-      text
-    }
-    choice.5 {
-      text
-    }
-  }
-  textbox {
-    textbox_background
-    textbox_content {
-      character_info {
-        character_name {
-          stroke
-          text
-        }
-        character_parenthetical {
-          stroke
-          text
-        }
-      }
-      title {
-        stroke
-        text
-      }
-      heading {
-        stroke
-        text
-      }
-      transitional {
-        stroke
-        text
-      }
-      dialogue {
-        stroke
-        text
-      }
-      action {
-        stroke
-        text
-      }
-    }
-    continue_indicator {
-      text = ▼
     }
   }
   screen {
     animation
+  }
+}
+
+screen textbox {
+  textbox {
+    textbox_background
+    textbox_content {
+      slot
+    }
+    continue_indicator {
+      text "▼"
+    }
+  }
+}
+
+layout dialogue in textbox {
+  character_info {
+    character_name #clear {
+      stroke
+      text
+    }
+    character_parenthetical #clear {
+      stroke
+      text
+    }
+  }
+  dialogue #clear {
+    stroke
+    text
+  }
+}
+
+layout action in textbox {
+  action #clear {
+    stroke
+    text
+  }
+}
+
+layout title in textbox {
+  title #clear {
+    stroke
+    text
+  }
+}
+
+layout heading in textbox {
+  heading #clear {
+    stroke
+    text
+  }
+}
+
+layout transitional in textbox {
+  transitional #clear {
+    stroke
+    text
+  }
+}
+
+layout exchange in textbox {
+  exchange_names {
+    character_name.exchange_name #variant=left {
+      stroke
+      text
+    }
+    character_name.exchange_name #variant=right {
+      stroke
+      text
+    }
+  }
+  stream.exchange_lines {
+    template.dialogue.exchange_line #variant=left {
+      stroke
+      text
+    }
+    template.dialogue.exchange_line #variant=right {
+      stroke
+      text
+    }
+  }
+}
+
+stream exchange {
+  advance = auto
+}
+
+layout chat {
+  chat_window {
+    stream.chat_thread {
+      template.dialogue.chat_message {
+        chat_row {
+          avatar.chat_avatar {
+            image
+          }
+          chat_body {
+            chat_name {
+              character_name {
+                text
+              }
+            }
+            chat_bubble {
+              chat_typing {
+                chat_dot
+                chat_dot
+                chat_dot
+              }
+              chat_text {
+                dialogue {
+                  text
+                }
+              }
+            }
+          }
+        }
+      }
+      template.action.chat_note {
+        text
+      }
+    }
+    chat_replies {
+      choice.0.chat_reply #clear {
+        text
+      }
+      choice.1.chat_reply #clear {
+        text
+      }
+      choice.2.chat_reply #clear {
+        text
+      }
+      choice.3.chat_reply #clear {
+        text
+      }
+      choice.4.chat_reply #clear {
+        text
+      }
+      choice.5.chat_reply #clear {
+        text
+      }
+    }
+  }
+}
+
+stream chat {
+  advance = auto
+  stack = bottom
+}
+
+layout choices {
+  choices {
+    choice.0 #clear {
+      text
+    }
+    choice.1 #clear {
+      text
+    }
+    choice.2 #clear {
+      text
+    }
+    choice.3 #clear {
+      text
+    }
+    choice.4 #clear {
+      text
+    }
+    choice.5 #clear {
+      text
+    }
+  }
+}
+
+layout textstream {
+  textstream.paper.ink {
+    textstream_column
   }
 }
 
@@ -3761,6 +4357,57 @@ end
 
 define object as layer with
 end
+
+define framing with
+  x = "50%"
+  y = "50%"
+  zoom = 1
+end
+
+framing left {
+  x = 0%
+  y = 50%
+}
+
+framing center {
+  x = 50%
+  y = 50%
+}
+
+framing right {
+  x = 100%
+  y = 50%
+}
+
+framing top {
+  x = 50%
+  y = 0%
+}
+
+framing bottom {
+  x = 50%
+  y = 100%
+}
+
+framing top_left {
+  x = 0%
+  y = 0%
+}
+
+framing top_right {
+  x = 100%
+  y = 0%
+}
+
+framing bottom_left {
+  x = 0%
+  y = 100%
+}
+
+framing bottom_right {
+  x = 100%
+  y = 100%
+}
 
 define animation with
   target = layer.self
@@ -3796,57 +4443,6 @@ animation hide {
     delay = 0
     duration = 0
     easing = "linear"
-    iterations = 1
-    fill = "both"
-    direction = "normal"
-  }
-}
-
-animation align_left {
-  target = layer.instance
-  keyframes {
-    {
-      translate = "calc(0 * (100cqw - 100%)) 0"
-    }
-  }
-  timing {
-    delay = 0
-    duration = 0
-    easing = "ease-in-out"
-    iterations = 1
-    fill = "both"
-    direction = "normal"
-  }
-}
-
-animation align_center {
-  target = layer.instance
-  keyframes {
-    {
-      translate = "calc(0.5 * (100cqw - 100%)) 0"
-    }
-  }
-  timing {
-    delay = 0
-    duration = 0
-    easing = "ease-in-out"
-    iterations = 1
-    fill = "both"
-    direction = "normal"
-  }
-}
-
-animation align_right {
-  target = layer.instance
-  keyframes {
-    {
-      translate = "calc(1 * (100cqw - 100%)) 0"
-    }
-  }
-  timing {
-    delay = 0
-    duration = 0
-    easing = "ease-in-out"
     iterations = 1
     fill = "both"
     direction = "normal"
@@ -3989,6 +4585,32 @@ animation bounce {
     delay = 0
     duration = 0
     easing = "ease"
+    iterations = "infinite"
+    fill = "none"
+    direction = "normal"
+  }
+}
+
+animation chat_dot_pulse {
+  target = layer.self
+  keyframes {
+    {
+      opacity = 0.4
+      transform = "none"
+    }
+    {
+      opacity = 1
+      transform = "translateY(-3px)"
+    }
+    {
+      opacity = 0.4
+      transform = "none"
+    }
+  }
+  timing {
+    delay = 0
+    duration = 0
+    easing = "ease-in-out"
     iterations = "infinite"
     fill = "none"
     direction = "normal"
@@ -4535,7 +5157,15 @@ define morph with
   keyframes = {}
   clips = {}
   paints = {}
-  timing = { delay = 0, duration = 0.25, easing = "ease-out", iterations = 1, direction = "normal" }
+  timing = { trigger = "appear", delay = 0, duration = 0.25, easing = "ease-out", frame_rate = 60, iterations = 1, direction = "normal" }
+end
+
+define stream with
+  advance = "click"
+  pause = "0.4s"
+  clear = "never"
+  carry = 0
+  stack = "top"
 end
 
 define transition with
@@ -4779,12 +5409,13 @@ define synth with
   shape = "triangle"
   phase = 0
   volume = 0.5
-  envelope = { offset = 0, attack = 0.007, decay = 0.003, sustain = 0.035, release = 0.01, level = 0.5 }
+  envelope = { offset = 0, attack = 0.007, decay = 0.003, sustain = 0.035, release = 0.01, level = 0.5, points = {} }
+  bandpass = { on = false, frequency = 1600, q = 1 }
   pitch = { frequency = 440, frequency_ramp = 0, frequency_torque = 0, frequency_jerk = 0 }
   vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0, 4, 7 }, levels = {}, shapes = {}, phases = {} }
+  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -4806,7 +5437,7 @@ define none as synth with
   vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0, 4, 7 }, levels = {}, shapes = {}, phases = {} }
+  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -4828,7 +5459,7 @@ define character as synth with
   vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0, 4, 7 }, levels = {}, shapes = {}, phases = {} }
+  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -4847,9 +5478,9 @@ define typewriter as synth with
   volume = 0.5
   envelope = { offset = 0, attack = 0.01, decay = 0.003, sustain = 0.04, release = 0.01, level = 0.15 }
   pitch = { frequency = 3465, frequency_ramp = 0, frequency_torque = 0, frequency_jerk = 0 }
-  highpass = { on = true, cutoff = 6600, cutoff_ramp = 0 }
+  highpass = { on = false, cutoff = 2000, cutoff_ramp = 0 }
   vibrato = { on = true, rate = 55, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
-  arpeggio = { on = true, rate = 100, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", tones = { 0 }, levels = { 0.2, 1, 0.1, 0.05, 0.01, 1, 0 }, shapes = {}, phases = {} }
+  arpeggio = { on = true, rate = 100, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { level = 0.2 }, { level = 1 }, { level = 0.1 }, { level = 0.05 }, { level = 0.01 }, { level = 1 }, { level = 0 } } }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
   tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
@@ -4859,7 +5490,7 @@ define typewriter as synth with
   bitcrush = { on = false, crush = 0.5, crush_ramp = 0, skip = 0.5, skip_ramp = 0 }
   delay = { on = false, length = 0.15, strength = 0.5, feedback = 0.75 }
   reverb = { on = false, room_size = 0.5, mix = 0.5, damping = 0.5 }
-  lowpass = { on = false, cutoff = 4000, cutoff_ramp = 0, resonance = 0.5 }
+  lowpass = { on = true, cutoff = 6600, cutoff_ramp = 0, resonance = 0 }
 end
 
 define mixer with
@@ -4937,7 +5568,17 @@ define typewriter with
   letter_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
+  bold_pitch_scale = 1
+  bold_pause_scale = 10
+  italic_pitch_scale = 0.5
+  italic_pause_scale = 10
+  underline_pitch_scale = 0.5
+  underline_pause_scale = 10
+  strikethrough_pitch_scale = 0
+  strikethrough_pause_scale = 0
+  yelled_pitch_scale = 0.5
+  yelled_pause_scale = 0
+  lilt_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -4952,7 +5593,6 @@ define title as typewriter with
   letter_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -4967,7 +5607,6 @@ define heading as typewriter with
   letter_pause = 0.025
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -4982,7 +5621,6 @@ define transitional as typewriter with
   letter_pause = 0.025
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -4997,7 +5635,6 @@ define dialogue as typewriter with
   letter_pause = 0.025
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -5012,7 +5649,6 @@ define action as typewriter with
   letter_pause = 0.025
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -5027,7 +5663,6 @@ define character_name as typewriter with
   letter_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -5042,7 +5677,6 @@ define character_parenthetical as typewriter with
   letter_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -5057,7 +5691,6 @@ define portrait as typewriter with
   letter_pause = 0
   phrase_pause_scale = 5
   em_dash_pause_scale = 16
-  stressed_pause_scale = 10
   punctuated_pause_scale = 15
   min_syllable_length = 3
   voiced = @/([\p{L}\p{N}']+)/u
@@ -5068,6 +5701,8 @@ end
 define character with
   ["$link"] = { image = {}, audio = {}, synth = {}, typewriter = {}, inflection = {}, prosody = {} }
   name = ""
+  avatar = ""
+  aliases = {}
 end
 
 define prosody with

@@ -1,0 +1,8 @@
+{
+  "area": "thread-upvalue-cells",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ThreadUpvalueCells.test.ts",
+    "test": "closures over a variable an inner local of the same name shadows > a closure over the shadowing local gets a cell of its own"
+  }
+}

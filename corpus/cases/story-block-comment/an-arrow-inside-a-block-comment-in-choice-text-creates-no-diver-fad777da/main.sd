@@ -1,0 +1,11 @@
+scene start
+  choose
+    + Go /* -> next */ home
+      Body.
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

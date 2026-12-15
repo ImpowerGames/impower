@@ -1,0 +1,6 @@
+scene start
+  $:
+    alpha
+    beta
+    gamma
+end

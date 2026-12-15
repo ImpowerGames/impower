@@ -1,0 +1,5 @@
+store x = "plain"
+scene start
+  Alt .. cycle |a|b .. now
+  done
+end

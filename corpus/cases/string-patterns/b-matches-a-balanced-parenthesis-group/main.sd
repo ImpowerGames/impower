@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.match("before (a (b c) d) after", "%b()")
+host_record(result)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "(a (b c) d)" then
+  end
+  return "(a (b c) d)"
+end

@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local y = 1
+    :: types
+    .Button
+  return y
+end

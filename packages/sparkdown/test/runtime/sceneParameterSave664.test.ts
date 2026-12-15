@@ -1,0 +1,89 @@
+import { describe, expect, test } from "vitest";
+import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+
+const compile = (context: RecordingContext, source: string) =>
+  makeRuntimeStoryFromSource(`${source}scene start\nend\n`, context);
+
+const enter = (context: RecordingContext, source: string, args: unknown[] = []) => {
+  const ctx = compile(context, source);
+  expect(ctx.errorMessages).toEqual([]);
+  ctx.story.ChoosePathString("entry", true, args);
+  const text = ctx.story.ContinueMaximally();
+  return { ctx, text, save: () => ctx.story.state.ToJson() as string };
+};
+
+describe("entering a scene by name binds its parameters", () => {
+  test("control: a scene without parameters saves after it runs", (context) => {
+    const { text, save } = enter(context, "scene entry\n  Hello.\nend\n");
+    expect(text).toBe("Hello.\n");
+    expect(save).not.toThrow();
+  });
+
+  test("a scene entered without its argument runs with it nil and saves", (context) => {
+    const { text, save } = enter(context, "scene entry(first: string)\n  Hello {first}.\nend\n");
+    expect(text).toBe("Hello nil.\n");
+    expect(save).not.toThrow();
+  });
+
+  test("a scene entered without its variadic arguments runs with `...` empty and saves", (context) => {
+    const { text, save } = enter(context,
+      'scene entry(...: string)\n  local first = ...\n  Hello {first}, {select("#", ...)}.\nend\n',
+    );
+    expect(text).toBe("Hello nil, 0.\n");
+    expect(save).not.toThrow();
+  });
+
+  test("a scene entered with fewer arguments than parameters gives the rest nil and saves", (context) => {
+    const { text, save } = enter(context,
+      "scene entry(first: string, second: string)\n  {first} and {second}.\nend\n",
+      ["Ann"],
+    );
+    expect(text).toBe("Ann and nil.\n");
+    expect(save).not.toThrow();
+  });
+
+  test("a scene entered with its argument binds it", (context) => {
+    const { text, save } = enter(context, "scene entry(first: string)\n  Hello {first}.\nend\n", ["Ann"]);
+    expect(text).toBe("Hello Ann.\n");
+    expect(save).not.toThrow();
+  });
+
+  test("a variadic scene entered with arguments takes them all in `...`", (context) => {
+    const { text, save } = enter(context,
+      'scene entry(...: string)\n  local first = ...\n  Hello {first}, {select("#", ...)}.\nend\n',
+      ["Ann", "Bo"],
+    );
+    expect(text).toBe("Hello Ann, 2.\n");
+    expect(save).not.toThrow();
+  });
+
+  test("the durable save of a scene entered without its argument writes, loads and runs on", (context) => {
+    const source = "scene entry(first: string)\n  Hello {first}.\n  Bye {first}.\nend\n";
+    const ctx = compile(context, source);
+    expect(ctx.errorMessages).toEqual([]);
+    ctx.story.ChoosePathString("entry");
+    expect(ctx.story.Continue()).toBe("Hello nil.\n");
+    const standing = ctx.story.perform({ op: "standing" });
+    const saved = ctx.story.state.ToJson();
+    const other = compile(context, source);
+    const name = other.story.store("durable", saved);
+    expect(other.story.perform({ op: "loadSave", save: name })).toMatchObject({
+      ok: true,
+      report: { exact: true, chosen: null },
+    });
+    expect(other.story.perform({ op: "standing" })).toMatchObject({
+      status: standing.status,
+      at: standing.at,
+      restsAfter: standing.restsAfter,
+      callDepth: standing.callDepth,
+    });
+    expect(other.story.Continue()).toBe("Bye nil.\n");
+  });
+
+  test("the save of a scene entered without its argument loads", (context) => {
+    const { save } = enter(context, "scene entry(first: string)\n  Hello {first}.\nend\n");
+    const saved = save();
+    const other = compile(context, "scene entry(first: string)\n  Hello {first}.\nend\n");
+    expect(() => other.story.state.LoadJson(saved)).not.toThrow();
+  });
+});

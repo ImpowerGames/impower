@@ -1,0 +1,8 @@
+{
+  "area": "choice-trailing-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChoiceTrailingComment.test.ts",
+    "test": "trailing `//` comment after a choice's text > is dropped after suppressed text"
+  }
+}

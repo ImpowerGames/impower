@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local s = string.find("abc", "xyz", 1, true)
+if s == nil then
+host_record("nil")
+end
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "nil" then
+  end
+  return "nil"
+end

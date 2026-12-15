@@ -1,0 +1,9 @@
+
+function echo(scene)
+  local branch = scene
+  return branch
+end
+scene start
+:
+  Got {echo("ok")}.
+end

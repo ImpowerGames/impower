@@ -1,0 +1,12 @@
+scene start
+  Value {f(false)} {f(true)}.
+end
+function f(c)
+  local y = if c
+    or false
+    then 5
+      and 6
+    else nil
+      or 7
+  return y
+end

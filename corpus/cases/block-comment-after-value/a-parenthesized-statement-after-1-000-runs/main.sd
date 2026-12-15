@@ -1,0 +1,10 @@
+function f()
+  local w = 5
+  local t = {1}
+  local g = function() end
+  local r = 1_000 --[[c]] (function() print(1) end)()
+  return w
+end
+scene start
+  Value {f()}.
+end

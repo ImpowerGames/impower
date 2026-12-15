@@ -1,0 +1,12 @@
+scene start
+  choose
+    + Go /*one*//*two*/ home
+      done
+    + Go /*one*/ /*two*/ /*three*/ home
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

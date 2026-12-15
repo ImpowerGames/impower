@@ -1,0 +1,13 @@
+store f = nil
+scene start
+  & local x = 1
+  <- side
+  First.
+  Result {f()}.
+  fin
+end
+scene side
+  & local x = 2
+  & f = function() return x end
+  done
+end

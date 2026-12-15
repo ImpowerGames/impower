@@ -1,0 +1,15 @@
+scene start
+  label top
+  choose
+    * Once
+      Took once.
+    + Sticky
+      Took sticky.
+    * Leave
+      -> out
+  end
+  -> top
+end
+scene out
+  Out.
+end

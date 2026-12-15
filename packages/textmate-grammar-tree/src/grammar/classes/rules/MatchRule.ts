@@ -7,13 +7,22 @@
 * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { MatchRuleDefinition } from "../../types/GrammarDefinition";
 import type { Rule } from "../../types/Rule";
+import {
+  expandCaptureReferences,
+  hasCaptureReferences,
+} from "../../utils/captureReferences";
 import { createID } from "../../utils/createID";
 import { isSwitchRuleDefinition } from "../../utils/isSwitchRuleDefinition";
 import { GrammarNode } from "../GrammarNode";
 import type { GrammarRepository } from "../GrammarRepository";
 import { GrammarState } from "../GrammarState";
 import { Matched } from "../Matched";
-import { RegExpMatcher, type RegExpMatchResult } from "../RegExpMatcher";
+import {
+  RegExpMatcher,
+  sliceWithTextRange,
+  type RegExpMatchResult,
+} from "../RegExpMatcher";
+import { ResumableTokenizer } from "../ResumableTokenizer";
 import { SwitchRule } from "./SwitchRule";
 
 export class MatchRule implements Rule {
@@ -27,6 +36,16 @@ export class MatchRule implements Rule {
 
   declare captures: (GrammarNode | SwitchRule)[];
 
+  nameTemplate: string | undefined;
+
+  captureTemplates: (string | undefined)[] | undefined;
+
+  captureContents: (GrammarNode | undefined)[] | undefined;
+
+  captureContentTemplates: (string | undefined)[] | undefined;
+
+  readonly skipped = false;
+
   constructor(repo: GrammarRepository, def: MatchRuleDefinition) {
     this.repo = repo;
 
@@ -35,8 +54,12 @@ export class MatchRule implements Rule {
     this.node = new GrammarNode(
       repo.nextTypeIndex(),
       def,
-      repo.grammar.declarator,
+      repo.declarator,
     );
+    this.nameTemplate = hasCaptureReferences(def.name) ? def.name : undefined;
+    this.captureTemplates = undefined;
+    this.captureContents = undefined;
+    this.captureContentTemplates = undefined;
 
     this.matcher = new RegExpMatcher(def.match, def.flags);
 
@@ -49,12 +72,37 @@ export class MatchRule implements Rule {
           const captureId = this.id + `_c${index}`;
           if (isSwitchRuleDefinition(value)) {
             this.captures[index] = repo.add(value, captureId);
+            if (value.contentName) {
+              this.captureContents ??= [];
+              this.captureContents[index] = repo.add(
+                { name: value.contentName },
+                captureId + "_content",
+              );
+              if (hasCaptureReferences(value.contentName)) {
+                this.captureContentTemplates ??= [];
+                this.captureContentTemplates[index] = value.contentName;
+              }
+            }
           } else {
             this.captures[index] = repo.add(value, captureId);
+          }
+          if (hasCaptureReferences(value.name)) {
+            this.captureTemplates ??= [];
+            this.captureTemplates[index] = value.name;
           }
         }
       }
     }
+  }
+
+  private expanded(
+    base: GrammarNode,
+    template: string | undefined,
+    result: RegExpMatchResult,
+  ) {
+    return template === undefined
+      ? base
+      : this.repo.expand(base, expandCaptureReferences(template, result));
   }
 
   match(state: GrammarState, from: number) {
@@ -65,10 +113,9 @@ export class MatchRule implements Rule {
     state: GrammarState,
     from: number,
   ): { matched: Matched; groups: RegExpMatchResult } | null {
-    if (state.possibleStackOverflow(this.id, from)) {
+    if (state.exceedsDepth()) {
       return null;
     }
-    state.enter(this.id, from);
     state.line(from);
     const lineStart = state.lineStart;
     const lineText = state.lineText;
@@ -77,16 +124,15 @@ export class MatchRule implements Rule {
       from - lineStart,
       this.matcher.hasAnchor && state.isAnchor(from),
     );
-    if (!result) {
-      state.exit(this.id, from);
+    const total = result?.[0];
+    if (!result || total == null) {
       return null;
     }
-    const total = result[0];
-    if (total == null) {
-      state.exit(this.id, from);
-      return null;
-    }
-    const matched = Matched.create(this.node, from, total.length);
+    const matched = Matched.create(
+      this.expanded(this.node, this.nameTemplate, result),
+      from,
+      total.length,
+    );
     if (this.captures) {
       if (result.indices) {
         this.placeFromIndices(
@@ -95,6 +141,7 @@ export class MatchRule implements Rule {
           result.indices,
           lineStart,
           lineText,
+          state,
         );
       } else {
         let pos = from;
@@ -102,10 +149,21 @@ export class MatchRule implements Rule {
         result.forEach((resultStr, resultIndex) => {
           const capture = this.captures?.[resultIndex];
           if (capture) {
-            matched.children ??= [];
-            matched.children.push(
-              this.capture(capture, resultStr, pos, lineStart, lineText),
+            const captured = this.capture(
+              capture,
+              resultIndex,
+              result,
+              resultStr,
+              pos,
+              lineStart,
+              lineText,
+              state,
             );
+            matched.children ??= [];
+            matched.children.push(captured);
+            if (captured.length < (resultStr?.length ?? 0)) {
+              uncovered = true;
+            }
           } else if (resultIndex > 0 && resultStr) {
             uncovered = true;
           }
@@ -119,7 +177,6 @@ export class MatchRule implements Rule {
       }
     }
 
-    state.exit(this.id, from);
     return { matched, groups: result };
   }
 
@@ -129,6 +186,7 @@ export class MatchRule implements Rule {
     indices: ([number, number] | undefined)[],
     lineStart: number,
     lineText: string,
+    state: GrammarState,
   ) {
     const parents = this.matcher.groupParents;
     const captures = this.captures;
@@ -165,10 +223,13 @@ export class MatchRule implements Rule {
       }
       const captureMatched = this.capture(
         capture,
+        i,
+        result,
         result[i],
         start,
         lineStart,
         lineText,
+        state,
       );
       host.children ??= [];
       host.children.push(captureMatched);
@@ -183,50 +244,52 @@ export class MatchRule implements Rule {
 
   private capture(
     capture: GrammarNode | SwitchRule,
+    index: number,
+    result: RegExpMatchResult,
     resultStr: string | undefined,
     pos: number,
     lineStart: number,
     lineText: string,
+    state: GrammarState,
   ) {
     const resultStrLength = resultStr?.length ?? 0;
     if (!(capture instanceof SwitchRule)) {
-      return Matched.create(capture, pos, resultStrLength);
+      return Matched.create(
+        this.expanded(capture, this.captureTemplates?.[index], result),
+        pos,
+        resultStrLength,
+      );
+    }
+    const node = this.expanded(
+      capture.node,
+      this.captureTemplates?.[index],
+      result,
+    );
+    if (resultStr == null) {
+      return Matched.create(node, pos, 0);
     }
     const start = pos - lineStart;
-    const state = GrammarState.ofLine(
-      lineText.slice(0, start + resultStrLength),
+    const { tokens, to } = ResumableTokenizer.tokenizeCapture(
+      this.repo.grammar,
+      [capture],
+      sliceWithTextRange(lineText, start + resultStrLength),
+      start,
+      lineStart,
+      state.enclosingAt(lineStart, capture.id, pos),
     );
-    const children: Matched[] = [];
-    if (resultStr != null && resultStr.length === 0) {
-      const matched = capture.match(state, start);
-      if (matched) {
-        matched.offset(pos);
-        children.push(matched);
-      }
+    if (tokens.length === 0) {
+      return Matched.create(node, pos, 0);
     }
-    let i = 0;
-    while (i < resultStrLength) {
-      const matched = capture.match(state, start + i);
-      if (matched?.length) {
-        matched.offset(pos + i);
-        children.push(matched);
-        i += matched.length;
-      } else {
-        const noneMatched = Matched.create(
-          GrammarNode.Unrecognized,
-          pos + i,
-          1,
-        );
-        children.push(noneMatched);
-        i += 1;
-      }
+    const content = this.captureContents?.[index];
+    if (content) {
+      return Matched.tokenized(
+        this.expanded(content, this.captureContentTemplates?.[index], result),
+        pos,
+        to - start,
+        tokens,
+      ).wrap(node);
     }
-    return Matched.create(
-      capture.node,
-      pos,
-      resultStrLength,
-      children.length > 0 ? children : undefined,
-    );
+    return Matched.tokenized(node, pos, to - start, tokens);
   }
 }
 

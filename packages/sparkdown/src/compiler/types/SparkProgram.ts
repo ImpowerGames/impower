@@ -1,6 +1,7 @@
 import type { MorphProgramChannel } from "../../morph/types";
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import { type File } from "./File";
+import type { StyleImageConditions } from "../utils/styleImageConditions";
 import type { ProgramChangeSummary } from "./ProgramChangeSummary";
 import { type SceneAssets } from "./SceneAssets";
 import type { Range,SparkDiagnostic } from "./SparkDiagnostic";
@@ -18,6 +19,11 @@ export type ScriptLocation = [
   endColumn: number,
 ];
 
+export interface DefineSite {
+  uri: string;
+  line: number;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -30,6 +36,8 @@ export interface SparkProgram {
     [type: string]: { [name: string]: any };
   };
   contextRevision?: string;
+  defineBindings?: ReadonlyMap<string, { parent: string; site?: DefineSite }>;
+  authoredDefaultSynth?: DefineSite;
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };
@@ -41,6 +49,7 @@ export interface SparkProgram {
   };
   assets?: { [type: string]: { [name: string]: any } };
   morphs?: MorphProgramChannel;
+  imageSizeRequests?: string[];
   diagnostics?: {
     [uri: string]: SparkDiagnostic[];
   };
@@ -62,6 +71,12 @@ export interface SparkProgram {
   flowEnds?: {
     [uri: string]: [headerLine: number, endLine: number][];
   };
+  sceneSpans?: {
+    [uri: string]: [headerLine: number, lastLine: number][];
+  };
+  uiSpans?: {
+    [uri: string]: [firstLine: number, lastLine: number][];
+  };
   labelLocations?: {
     [name: string]: ScriptLocation;
   };
@@ -69,9 +84,12 @@ export interface SparkProgram {
     [name: string]: string;
   };
   sceneAssets?: { [flowName: string]: SceneAssets };
+  imageThings?: { [imageName: string]: string };
+  styleImages?: { [elementName: string]: StyleImageConditions };
   version?: number;
   filesEpoch?: number;
   summary?: true;
   runnable?: boolean;
   playRefusal?: string;
+  frontMatter?: { [keyword: string]: string[] };
 }

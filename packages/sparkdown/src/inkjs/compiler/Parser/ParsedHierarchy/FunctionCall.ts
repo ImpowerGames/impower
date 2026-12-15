@@ -1,4 +1,4 @@
-import { lookupStateAwareStdLib } from "../../../../runtime/StdLib";
+import { isStateAwareStdLib } from "../../../../runtime/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
@@ -12,6 +12,7 @@ import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_DISCARD,
   CALL_OPEN,
+  CALL_STYLED,
   COUNT_TURNS,
   ConstValue,
   NATIVE_CALL_ARGS,
@@ -43,12 +44,7 @@ export class FunctionCall extends Expression {
       name === "TURNS_SINCE" ||
       name === "READ_COUNT" ||
       INK_LIST_BUILTINS.has(name) ||
-      // State-aware Luau globals + namespaced state-aware functions
-      // (e.g. `plural.category`, `math.random`, `assert`, ...)
-      // registered in `STDLIB` in StdLib.ts. Adding a new
-      // entry there immediately makes it a recognized builtin here
-      // — no list to update.
-      lookupStateAwareStdLib(name) !== null
+      isStateAwareStdLib(name)
     );
   };
 
@@ -88,12 +84,8 @@ export class FunctionCall extends Expression {
     return this.name === "READ_COUNT";
   }
 
-  // True when `this.name` is registered as a state-aware global in
-  // `STDLIB` (StdLib.ts). Used by `EmitExpression` to route the call
-  // through the generic `CallStd` dispatch instead of treating it as a
-  // user-defined knot reference.
   get isStateAwareStdLib(): boolean {
-    return lookupStateAwareStdLib(this.name) !== null;
+    return isStateAwareStdLib(this.name);
   }
 
   /** Whether the call calls a function of the story, or what a variable of
@@ -109,12 +101,24 @@ export class FunctionCall extends Expression {
   }
 
   public shouldPopReturnedValue: boolean = false;
+  public carriesStyleCodes: boolean = false;
 
   constructor(functionName: Identifier, args: Expression[]) {
     super();
 
     this.identifier = functionName;
     this._proxyDivert = new Divert([functionName], args);
+    this._proxyDivert.isFunctionCall = true;
+    this.AddContent(this._proxyDivert);
+  }
+
+  protected retarget(functionName: Identifier): void {
+    const at = this.content.indexOf(this._proxyDivert);
+    if (at >= 0) {
+      this.content.splice(at, 1);
+    }
+    this.identifier = functionName;
+    this._proxyDivert = new Divert([functionName], []);
     this._proxyDivert.isFunctionCall = true;
     this.AddContent(this._proxyDivert);
   }
@@ -309,6 +313,9 @@ export class FunctionCall extends Expression {
       let flags = this.shouldPopReturnedValue ? CALL_DISCARD : 0;
       if (this.name === "display" && displayLeavesLineOpen(this.args)) {
         flags |= CALL_OPEN;
+      }
+      if (this.name === "display" && this.carriesStyleCodes) {
+        flags |= CALL_STYLED;
       }
       emitter.emit(
         Op.CallStd,

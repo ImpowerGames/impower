@@ -1,3 +1,5 @@
+import type { WithInstruction } from "../../../core/types/Instruction";
+
 export interface Chunk {
   tag?: string;
   control?: string;
@@ -7,9 +9,12 @@ export interface Chunk {
   clauses?: {
     after?: number;
     over?: number;
-    to?: number;
+    to?: number | string;
+    at?: string;
     with?: string;
+    using?: string;
     ease?: string;
+    morph?: string;
     wait?: boolean;
     loop?: boolean;
     once?: boolean;
@@ -17,9 +22,11 @@ export interface Chunk {
     unmute?: boolean;
     now?: boolean;
   };
+  with?: WithInstruction[];
 
   voicedSyllable?: boolean;
   punctuatedSyllable?: boolean;
+  timingContinues?: boolean;
   pitch?: number;
 
   speed: number;
@@ -36,6 +43,9 @@ export interface Chunk {
   bolded?: number;
   italicized?: number;
   underlined?: number;
+  struck?: number;
   wavy?: number;
   shaky?: number;
+
+  look?: Record<string, string>;
 }

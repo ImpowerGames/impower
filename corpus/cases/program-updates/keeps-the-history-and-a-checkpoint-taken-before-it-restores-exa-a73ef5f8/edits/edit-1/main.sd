@@ -1,0 +1,20 @@
+store n = 0
+store boosted = boost()
+
+function boost()
+  return 2
+end
+
+scene start
+  One {n} {boosted}.
+  & n = n + 1
+  Two {n}.
+  & n = n + 10
+  Three {n}.
+  & n = n + 100
+  Four {n}.
+end
+
+scene other
+  Somewhere else.
+end

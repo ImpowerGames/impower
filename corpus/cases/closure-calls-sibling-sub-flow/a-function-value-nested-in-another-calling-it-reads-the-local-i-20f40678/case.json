@@ -1,0 +1,8 @@
+{
+  "area": "closure-calls-sibling-sub-flow",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ClosureCallsSiblingSubFlow.test.ts",
+    "test": "a closure that calls a variadic function of the same function > a function value nested in another calling it reads the local it closes over"
+  }
+}

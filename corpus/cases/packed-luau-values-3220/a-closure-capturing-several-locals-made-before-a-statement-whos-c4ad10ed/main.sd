@@ -1,0 +1,14 @@
+store x = 0
+store t = nil
+scene start
+  local a = 2
+  local b = 30
+  local c = 400
+  local f = function() return a + b + c end
+  & x = apply(f)
+  After {x}.
+end
+function apply(f)
+  display("Applying")
+  return f() + 1
+end

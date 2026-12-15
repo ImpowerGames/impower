@@ -1,0 +1,7 @@
+function f(c)
+  local w = --[[ c ]] --[[ d ]] 5
+  return w
+end
+scene start
+  Value {f(true)}.
+end

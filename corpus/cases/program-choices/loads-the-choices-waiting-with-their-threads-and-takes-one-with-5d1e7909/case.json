@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "a state saved at a waiting menu > loads the choices waiting with their threads, and takes one with the thread's locals"
+  }
+}

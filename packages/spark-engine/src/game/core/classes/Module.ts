@@ -36,8 +36,6 @@ export abstract class Module<
     this._game = game;
   }
 
-  abstract getBuiltins(): B;
-
   abstract getStored(): string[];
 
   onInit() {}
@@ -107,6 +105,12 @@ export abstract class Module<
     callback?: (time?: number) => void,
   ) {
     this._triggerReady.set(triggerId, callback ?? true);
+  }
+
+  releaseTriggers(triggerIds: number[]): void {
+    for (const id of triggerIds) {
+      this._triggerReady.delete(id);
+    }
   }
 
   isReady(triggerId: number) {

@@ -1,0 +1,10 @@
+scene start
+  choose
+    + Go [left /* ] */ way
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

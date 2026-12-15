@@ -1,0 +1,6 @@
+store t = setmetatable({ ["#mt"] = { n = 1 }, ["@mt"] = { n = 3 } }, { n = 2 })
+scene start
+  First.
+  Second {t["#mt"].n} {t["@mt"].n} {getmetatable(t).n} {rawequal(t["#mt"], getmetatable(t))}.
+  fin
+end

@@ -1,0 +1,8 @@
+{
+  "area": "closure-capture-scopes",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ClosureCaptureScopes.test.ts",
+    "test": "a closure captures the outer local it reads > a nested function declares a local of the same name"
+  }
+}

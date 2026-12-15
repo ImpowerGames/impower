@@ -1,0 +1,8 @@
+{
+  "area": "program-method-call",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programMethodCall.test.ts",
+    "test": "a save written before colon calls named their method > resumes inside the statement whose colon call the frame returns to"
+  }
+}

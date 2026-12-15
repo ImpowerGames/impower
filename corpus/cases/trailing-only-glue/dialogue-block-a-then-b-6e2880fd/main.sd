@@ -1,0 +1,5 @@
+scene start
+  ALICE:
+    A ..   
+    .. B
+end

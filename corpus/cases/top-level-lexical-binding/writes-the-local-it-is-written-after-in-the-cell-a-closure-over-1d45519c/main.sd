@@ -1,0 +1,10 @@
+scene start
+  local a = 1
+  local c = function() return a end
+  local function set(v)
+    a = v
+  end
+  local a = 2
+  & set(5)
+  Got {c()} {a}.
+end

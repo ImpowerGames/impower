@@ -1,0 +1,8 @@
+{
+  "area": "multi-return",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultiReturn.test.ts",
+    "test": "stdlib multi-return > single-target assignment auto-unwraps to first value"
+  }
+}

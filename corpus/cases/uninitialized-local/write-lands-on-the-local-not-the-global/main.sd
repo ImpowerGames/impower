@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+g = 7
+local function f() local g if g == nil then g = 1 end return g end
+assert(f() == 1, "f=" .. tostring(f()))
+assert(g == 7, "g=" .. tostring(g))
+
+end

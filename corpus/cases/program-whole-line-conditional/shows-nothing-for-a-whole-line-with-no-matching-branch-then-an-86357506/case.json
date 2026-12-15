@@ -1,0 +1,8 @@
+{
+  "area": "program-whole-line-conditional",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programWholeLineConditional.test.ts",
+    "test": "a whole-line inline conditional (#1103) > shows nothing for a whole line with no matching branch, then an inline one"
+  }
+}

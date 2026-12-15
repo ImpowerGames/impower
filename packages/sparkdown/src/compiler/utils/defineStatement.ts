@@ -6,6 +6,7 @@ import { followsDanglingDot, followsMissingValue, TRIVIA_BEFORE_STATEMENT } from
 import { isDefineMethodCall } from "./defineMethodCall";
 import { nodeNameSet } from "./nodeNameSet";
 import { REASSIGNMENT_NAMES } from "./reassignmentNames";
+import { defineOfMemberContent, isDefineMemberContent } from "./defineParts";
 import { UNREAD_TOKENS } from "./unreadTokens";
 
 const DEFINE_STATEMENT_STARTS = nodeNameSet([
@@ -14,8 +15,6 @@ const DEFINE_STATEMENT_STARTS = nodeNameSet([
   "LuauInterpolatedString", "LuauBoolean", "LuauNil", "LuauTable",
   "LuauLengthOperation", "LuauLogicalOperation", "LuauParenthetical", "LuauUnitKeywords",
 ]);
-
-const DEFINE_CONTENT = "LuauDefine_content";
 
 export const DEFINE_MEMBERS = nodeNameSet(["LuauPropertyDefinition", "LuauMethodDefinition", "LuauFunctionDefinition"]);
 
@@ -45,7 +44,9 @@ function finishesReadLine(start: SyntaxNode, read: (from: number, to: number) =>
   if (!finishesLineBefore(start, read)) return false;
   let prev = start.prevSibling;
   while (prev && TRIVIA_BEFORE_STATEMENT.has(prev.name)) prev = prev.prevSibling;
-  const define = start.parent?.name === DEFINE_CONTENT ? start.parent.parent : null;
+  const content = start.parent;
+  if (content?.name === "LuauDefineBody_content") return true;
+  const define = content && isDefineMemberContent(content) ? defineOfMemberContent(content) : null;
   return !prev || !define || read(define.from, prev.from).includes("\n");
 }
 
@@ -119,7 +120,7 @@ export function readsDefineProperty(property: SyntaxNode): boolean {
       operator = cursor.node;
       break;
     }
-    if (cursor.name === "LuauBracketKeyAssignment" || cursor.name === "LuauDefineKeywordKey" || cursor.name === "LuauAccessModifier") return false;
+    if (READ_ELSEWHERE.has(cursor.name)) return false;
   } while (cursor.next() && cursor.from < property.to);
   let lineBreak = false;
   for (let next = operator?.nextSibling ?? null; next; next = next.nextSibling) {
@@ -136,19 +137,24 @@ export function readsDefineProperty(property: SyntaxNode): boolean {
   return false;
 }
 
+const READ_ELSEWHERE = nodeNameSet([
+  "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineBlockAssignment", "LuauDefineKeywordKey", "LuauAccessModifier",
+]);
+
 const PROPERTY_VALUE_TRIVIA = nodeNameSet([
   "ExtraWhitespace", "Whitespace", "OptionalWhitespace", "RequiredWhitespace", "Newline", "LuauAssignmentLineBreak",
 ]);
 
 function defineReadingOf(node: SyntaxNode | null, read: (from: number, to: number) => string): SyntaxNode | null {
   let top = node;
-  while (top?.parent && top.parent.name !== DEFINE_CONTENT) {
+  while (top?.parent && !isDefineMemberContent(top.parent)) {
     if (top.name === "LuauDanglingAccessor") return null;
     top = top.parent;
   }
   if (!top?.parent) return null;
-  const define = top.parent.parent;
-  const onHeader = (n: SyntaxNode) => !!define && !read(define.from, n.from).includes("\n");
+  const inBody = top.parent.name === "LuauDefineBody_content";
+  const define = defineOfMemberContent(top.parent);
+  const onHeader = (n: SyntaxNode) => !inBody && !!define && !read(define.from, n.from).includes("\n");
   if (onHeader(top)) return null;
   let start = lineFirst(top);
   if (onHeader(start)) {

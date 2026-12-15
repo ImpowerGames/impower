@@ -1,0 +1,8 @@
+{
+  "area": "story-body-line-rule",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/storyBodyLineRule.test.ts",
+    "test": "a story loop header ends at its line > `& for i = 1, 3` before a story line reports Luau's error at its line's end"
+  }
+}

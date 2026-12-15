@@ -1,0 +1,7 @@
+function f()
+  local w = 7 - -2
+  return w
+end
+scene start
+  Value {f()}.
+end

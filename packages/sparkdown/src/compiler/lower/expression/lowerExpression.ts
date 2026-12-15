@@ -29,10 +29,13 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { ErrorType } from "../../../runtime/Error";
 import {
-  isBuiltinMethod,
   lookupStdLibConstant,
   METHOD_PREFIX,
 } from "../../../runtime/StdLib";
+import {
+  isBuiltinMethod,
+  lookupGlobalStdLibBuiltin,
+} from "../../../runtime/StdLibSignatures";
 import {
   AstExpr,
   AstExprBinary,
@@ -84,7 +87,6 @@ import {
   type LuauSource,
 } from "../utils/luauAst";
 import { reportValueInVain } from "../utils/lineContinuation";
-import { lookupGlobalStdLibBuiltin } from "../../../runtime/StdLib";
 import { mapStdLibCallToBuiltin } from "../utils/stdlibMapping";
 import { validateStdLibDeprecation } from "../utils/validateStdLibDeprecation";
 import {
@@ -97,10 +99,11 @@ import { lowerTable } from "./lowerTable";
 import { lowerAlternatorValue, soleLocalAlternators } from "../utils/alternatorValue";
 import { numberLiteralValue } from "../../utils/numberLiteralValue";
 import {
-  processLuauEscapes,
-  stringLiteralValue,
+  luauEscapedBytes,
+  stringLiteralBytes,
   stripQuotes,
 } from "../../utils/stringLiteralValue";
+import { latin1Bytes } from "../../../program/luauBytes";
 
 const FUNCTION_CALL_SHORTHAND_NODE_LIST: SparkdownNodeName[] = [
   "LuauFunctionCallShorthand",
@@ -334,7 +337,7 @@ function lowerMalformedString(
   }
   const range = rangeOf(expr.location, ctx);
   const text = stripQuotes(ctx.read(range.from, range.to).trim());
-  return new StringExpression([new Text(processLuauEscapes(text))]);
+  return new StringExpression([Text.ofBytes(luauEscapedBytes(text))]);
 }
 
 const MALFORMED_STRING = "String literal contains malformed escape sequence";
@@ -398,7 +401,10 @@ function lowerNamePath(
       );
     }
     if (typeof constVal === "string") {
-      return new StringExpression([new Text(constVal)]);
+      const bytes = latin1Bytes(constVal);
+      return new StringExpression([
+        bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(constVal),
+      ]);
     }
     if (typeof constVal === "boolean") {
       return new NumberExpression(constVal, "bool");
@@ -466,7 +472,7 @@ function lowerCall(
     const callee = lowerExpression(func, source, ctx);
     return callee ? new CallValueExpression(callee, args) : null;
   }
-  if (callsLocal(name, args.length, offsetAt(call.location.begin, ctx), ctx)) {
+  if (callsLocal(name, offsetAt(call.location.begin, ctx), ctx)) {
     return new CallValueExpression(
       new VariableReference([new Identifier(name)]),
       args,
@@ -484,13 +490,12 @@ function lowerCall(
 
 function callsLocal(
   name: string,
-  argCount: number,
   at: number,
   ctx: LowerContext,
 ): boolean {
   if (resolveCallableBinding(name, ctx) === "local") return true;
   return (
-    lookupGlobalStdLibBuiltin(name, argCount) !== null &&
+    lookupGlobalStdLibBuiltin(name) !== null &&
     localHidesStdLib(name, ctx, at)
   );
 }
@@ -574,6 +579,19 @@ function lowerMethodCall(
   }
 
   const key = new StringExpression([new Text(methodName)]);
+  if (isColonForm && func.expr instanceof AstExprLocal && !func.expr.upvalue) {
+    const lookup = lowerExpression(func.expr, source, ctx);
+    if (!lookup) return null;
+    if (stdlibMember && lookup instanceof VariableReference) {
+      lookup.unresolvedMember = stdlibMember;
+    }
+    return new CallValueExpression(
+      new IndexExpression(lookup, key),
+      [receiver, ...args],
+      methodName,
+      true,
+    );
+  }
   if (isColonForm) {
     const tempName = `__mcall_${syntheticId(offsetAt(func.opPosition, ctx), ctx)}`;
     return new CallValueExpression(
@@ -608,7 +626,7 @@ function coerceFunctionCallShorthand(
     const path = expr.pathIdentifiers;
     if (path.length === 1 && path[0]?.name) {
       const nameStr = path[0].name;
-      if (callsLocal(nameStr, 0, range.from, ctx)) {
+      if (callsLocal(nameStr, range.from, ctx)) {
         return new CallValueExpression(
           new VariableReference([new Identifier(nameStr)]),
           [],
@@ -695,11 +713,11 @@ function lowerString(
   ctx: LowerContext,
 ): Expression {
   const range = rangeOf(expr.location, ctx);
-  const value = stringLiteralValue(
+  const bytes = stringLiteralBytes(
     ctx.read(range.from, range.to),
     expr.quoteStyle === QuoteStyle.QuotedRaw,
   );
-  return new StringExpression([new Text(value)]);
+  return new StringExpression([Text.ofBytes(bytes)]);
 }
 
 const INTERPOLATION_NODES = nodeNameSet([
@@ -734,7 +752,7 @@ function lowerInterpolatedString(
   let textBuf = "";
   const flush = () => {
     if (textBuf.length > 0) {
-      parts.push(new Text(processLuauEscapes(textBuf)));
+      parts.push(Text.ofBytes(luauEscapedBytes(textBuf)));
       textBuf = "";
     }
   };

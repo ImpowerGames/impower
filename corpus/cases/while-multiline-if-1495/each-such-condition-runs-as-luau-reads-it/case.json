@@ -1,0 +1,8 @@
+{
+  "area": "while-multiline-if-1495",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/whileMultilineIf1495.test.ts",
+    "test": "a multiline if expression after a keyword that begins a condition (#1495) > each such condition runs as Luau reads it"
+  }
+}

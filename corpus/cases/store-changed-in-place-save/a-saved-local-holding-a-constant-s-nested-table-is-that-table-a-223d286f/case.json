@@ -1,0 +1,8 @@
+{
+  "area": "store-changed-in-place-save",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoreChangedInPlaceSave.test.ts",
+    "test": "a store table changed in place > a saved local holding a constant's nested table is that table after a load"
+  }
+}

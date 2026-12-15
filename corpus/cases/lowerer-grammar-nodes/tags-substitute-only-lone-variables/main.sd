@@ -1,0 +1,5 @@
+store amount = 8
+scene start
+  Text # {amount} { amount } {amount + 1} {amount.value} {amount[1]} {fn()}
+  done
+end

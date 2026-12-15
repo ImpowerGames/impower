@@ -1,0 +1,6 @@
+scene start
+  local n = 0
+  local inc = function() n = n + 1 return n end
+  local r = inc()
+  Got {r} {n}.
+end

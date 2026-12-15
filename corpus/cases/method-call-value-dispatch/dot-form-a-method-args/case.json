@@ -1,0 +1,8 @@
+{
+  "area": "method-call-value-dispatch",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MethodCallValueDispatch.test.ts",
+    "test": "user-defined method dispatch > dot-form `a.method(args)`"
+  }
+}

@@ -1,0 +1,13 @@
+scene start
+  -> s.world
+end
+
+scene s
+  local function less(a, b)
+    return a < b
+  end
+  branch world
+    Nested {tostring(less)}.
+    fin
+  end
+end

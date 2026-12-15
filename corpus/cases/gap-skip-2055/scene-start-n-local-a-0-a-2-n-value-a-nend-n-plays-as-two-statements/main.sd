@@ -1,0 +1,4 @@
+scene start
+  local a = 0 & a = 2
+  Value {a}.
+end

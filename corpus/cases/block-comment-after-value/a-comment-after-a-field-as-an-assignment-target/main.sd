@@ -1,0 +1,9 @@
+function f()
+  local t = {}
+  t.x --[[c]] = 5
+  local w = t.x
+  return w
+end
+scene start
+  Value {f()}.
+end

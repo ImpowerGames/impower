@@ -1,0 +1,7 @@
+const C = { sub = { n = 1 } }
+scene start
+  & local alias = C.sub
+  First.
+  Second {alias.n} {rawequal(alias, C.sub)}.
+  fin
+end

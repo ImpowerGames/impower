@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local x = "outer"
+while true do
+  local x = "inner"
+  assert(x == "inner", "inner x is " .. tostring(x))
+  break
+end
+assert(x == "outer", "outer x replaced: " .. tostring(x))
+
+
+end

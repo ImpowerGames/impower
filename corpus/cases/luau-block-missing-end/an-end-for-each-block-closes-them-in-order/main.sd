@@ -1,0 +1,10 @@
+function f()
+  if true then
+    local a = 1
+  local b = 2
+end
+end
+
+scene main
+  Hello there.
+end

@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+hp = 11
+local key = "hp"
+assert(_G[key] == 11)
+_G[key] = 12
+assert(hp == 12, "got " .. tostring(hp))
+
+end

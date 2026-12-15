@@ -1,0 +1,8 @@
+{
+  "area": "arm-divert-tag-629",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ArmDivertTag629.test.ts",
+    "test": "a tag after an alternator arm's divert > inline form loads, plays the divert and keeps the tag"
+  }
+}

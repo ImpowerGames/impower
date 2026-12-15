@@ -1,0 +1,13 @@
+scene start
+  choose
+    Outer.
+    if true then
+      choose
+        Inner.
+        & print("Aside.")
+        * Inner choice
+      end
+    end
+    * Outer choice
+  end
+end

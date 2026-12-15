@@ -14,7 +14,7 @@ sparkdown-script-editor {
 
 .sparkdown-script-editor-root * {
   overscroll-behavior: none;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .sparkdown-script-editor-root > .main {
@@ -31,8 +31,7 @@ sparkdown-script-editor {
   bottom: 0;
   left: 0;
   opacity: 0;
-  transition: opacity 0.25s;
-  background-color: var(--theme-color-editor-bg);
+  background-color: var(--workspace);
 }
 
 .sparkdown-script-editor-root .placeholder {
@@ -56,39 +55,23 @@ sparkdown-script-editor {
   flex: 0 0 auto;
 }
 
-.sparkdown-script-editor-root *::-webkit-scrollbar {
-  width: var(--theme-scrollbar-size, 8px);
-  height: var(--theme-scrollbar-size, 8px);
-}
-
-.sparkdown-script-editor-root *::-webkit-scrollbar-thumb:hover {
-  background-color: var(
-    --theme-color-scrollbar-thumb-hover,
-    hsl(0 0% 0% / 50%)
-  );
-}
-
-.sparkdown-script-editor-root *::-webkit-scrollbar-thumb {
-  background-color: var(--theme-color-scrollbar-thumb, hsl(0 0% 0% / 25%));
-  border-radius: 9999px;
-}
-
-.sparkdown-script-editor-root *::-webkit-scrollbar-track {
-  background-color: var(--theme-color-scrollbar-track, hsl(0 0% 0% / 15%));
-}
-
-.sparkdown-script-editor-root *::-webkit-scrollbar-button {
-  display: none;
-}
-
-.sparkdown-script-editor-root *::-webkit-scrollbar-corner {
-  display: none;
-}
-
 .sparkdown-script-editor-root * {
-  scrollbar-width: var(--theme-scrollbar-thickness, thin);
-  scrollbar-color: var(--theme-color-scrollbar-thumb, hsl(0 0% 0% / 25%))
-    var(--theme-color-scrollbar-track, hsl(0 0% 0% / 15%));
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) var(--scrollbar-track, transparent);
+}
+
+.sparkdown-script-editor-root .cm-scroller {
+  scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkdown-script-editor-root,
+  .sparkdown-script-editor-root *,
+  .sparkdown-script-editor-root *::before,
+  .sparkdown-script-editor-root *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 .sparkdown-script-editor-root [hidden] {

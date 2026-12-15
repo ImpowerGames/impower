@@ -105,6 +105,7 @@ const open = async (
       },
     },
     onDidDispose: () => ({ dispose: () => {} }),
+    onDidChangeViewState: () => ({ dispose: () => {} }),
   };
   await manager.initializePanel(panel, extensionContext, undefined);
   const initializations = () =>

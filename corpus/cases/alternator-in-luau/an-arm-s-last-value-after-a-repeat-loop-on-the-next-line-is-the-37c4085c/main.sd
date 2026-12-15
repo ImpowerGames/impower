@@ -1,0 +1,7 @@
+function f()
+  return cycle | local n = 0 repeat n = n + 1 until n == 2
+    n end
+end
+scene start
+  Value {f()}.
+end

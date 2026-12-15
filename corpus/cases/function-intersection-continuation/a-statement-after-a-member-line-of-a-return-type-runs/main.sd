@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local function g(): number
+    & number return 8
+  end
+  return g()
+end

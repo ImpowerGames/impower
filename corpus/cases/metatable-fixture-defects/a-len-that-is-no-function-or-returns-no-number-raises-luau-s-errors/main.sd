@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local t = setmetatable({1}, { __len = 42 })
+local ok, err = pcall(function() return #t end)
+assert(not ok and err:match("attempt to call a number value"))
+setmetatable(t, { __len = function() end })
+ok, err = pcall(function() return #t end)
+assert(not ok and err:match("'__len' must return a number"))
+
+
+end

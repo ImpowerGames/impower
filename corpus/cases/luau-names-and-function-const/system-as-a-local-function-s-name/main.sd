@@ -1,0 +1,9 @@
+function f()
+  local function system()
+    return 3
+  end
+  return system()
+end
+scene start
+  Go {f()}.
+end

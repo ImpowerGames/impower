@@ -1,0 +1,10 @@
+function run()
+  local function two()
+    return 1, 2
+  end
+  const X, Y, Z = two()
+  return X .. ":" .. Y .. ":" .. tostring(Z)
+end
+scene start
+  Go {run()}.
+end

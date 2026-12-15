@@ -1,0 +1,8 @@
+{
+  "area": "glue",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Glue.test.ts",
+    "test": "Glue (ported from inkjs) > multi-line content inside `if cond then ... end` (left-right glue)"
+  }
+}

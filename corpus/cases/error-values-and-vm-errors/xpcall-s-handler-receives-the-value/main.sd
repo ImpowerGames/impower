@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {1}
+local ok, err = xpcall(function() error(t) end, function(e) return e == t end)
+assert(not ok and err == true)
+local ok2, err2 = xpcall(function() error(t) end, function(e) return e end)
+assert(not ok2 and err2 == t)
+
+end

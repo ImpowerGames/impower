@@ -1,0 +1,8 @@
+scene start
+  1 {cycle | "a" | "b" end}.
+  2 {queue | "a" end}.
+  cycle
+    | A.
+    | B.
+  end
+end

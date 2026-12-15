@@ -1,0 +1,8 @@
+scene start
+  local g = 1
+  local function change()
+    function g() return 3 end
+  end
+  & change()
+  Got {g()}.
+end

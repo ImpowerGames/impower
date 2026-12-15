@@ -1,0 +1,10 @@
+function f()
+  local match = function(n) return n end
+  match(1)
+  return 7
+end
+
+scene start
+  Value {f()}.
+  After.
+end

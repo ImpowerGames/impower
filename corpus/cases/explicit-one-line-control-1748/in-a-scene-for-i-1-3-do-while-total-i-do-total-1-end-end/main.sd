@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & for i = 1, 3 do while total < i do total += 1 end end
+  after
+end

@@ -1,0 +1,12 @@
+store x = "plain"
+scene start
+  choose
+    + Go `far { ({ { {x} } })[1] } away` now
+      Body.
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

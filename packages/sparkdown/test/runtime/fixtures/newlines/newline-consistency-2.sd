@@ -1,0 +1,12 @@
+scene start
+  -> main
+end
+scene main
+  choose
+    * hello -> there
+  end
+end
+scene there
+  world
+  done
+end

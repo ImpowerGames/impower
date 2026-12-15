@@ -1,0 +1,10 @@
+store keep = nil
+scene start
+  local a = 4
+  & keep = function() return a end
+  -> T
+end
+scene T
+  local a = 9
+  Kept {keep()} {a}.
+end

@@ -1,0 +1,8 @@
+function f()
+  match function() return 1 end| other = print(2) end local after = 7
+  return after
+end
+
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,8 @@
+function g<T>() end
+function f()
+  g<<number | string>>()
+  return 1
+end
+scene start
+  Value {f()}.
+end

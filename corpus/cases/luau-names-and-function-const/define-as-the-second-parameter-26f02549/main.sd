@@ -1,0 +1,6 @@
+function f(a, DEFINE)
+  return a + DEFINE
+end
+scene start
+  Go {f(1, 2)}.
+end

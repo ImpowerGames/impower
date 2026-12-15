@@ -1,0 +1,8 @@
+scene start
+  Before.
+  /* first hidden line
+  second hidden line
+  third hidden line */
+  After.
+  done
+end

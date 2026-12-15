@@ -1,5 +1,7 @@
 import { RESERVED } from "../compiler/utils/luauReservedWords";
+import { isLuauName, LUAU_NAME_SOURCE } from "../compiler/utils/luauName";
 import { numberLiteralValue } from "../compiler/utils/numberLiteralValue";
+import { luauNumberText, quoteLuauString } from "../compiler/utils/luauLiteralText";
 import {
   processLuauEscapes,
   stringLiteralValue,
@@ -19,6 +21,15 @@ export const visitsKey = (name: string) => `visits:${name}`;
 
 export const placeKey = (uri: string, line: number, index = 0) =>
   `place:${index}:${line}:${uri}`;
+
+export const FORM_KEY_PREFIX = "form:";
+
+export const isPlaceKey = (key: string): boolean => key.startsWith("place:");
+
+export const isFormKey = (key: string): boolean => key.startsWith(FORM_KEY_PREFIX);
+
+export const isWholeCount = (value: unknown): boolean =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 export interface PlaceKey {
   uri: string;
@@ -176,36 +187,85 @@ export const literalTypeOf = (value: Literal): LiteralType =>
           ? "string"
           : "table";
 
-export const literalTableFields = (
-  table: LiteralTable,
-): Map<string, { key: Exclude<Literal, null>; value: Exclude<Literal, null> }> => {
-  const fields = new Map<
-    string,
-    { key: Exclude<Literal, null>; value: Exclude<Literal, null> }
-  >();
+export type FieldKey = Exclude<Literal, null | LiteralTable>;
+
+export const fieldId = (key: FieldKey): string =>
+  typeof key === "string" ? `s:${key}` : `${typeof key}:${String(key)}`;
+
+export const fieldAccessor = (key: FieldKey): string =>
+  typeof key === "string" && isLuauName(key) && !RESERVED.has(key)
+    ? `.${key}`
+    : `[${formatLiteral(key)}]`;
+
+export const fieldKeyOf = (accessor: string): FieldKey | undefined => {
+  if (accessor.startsWith(".")) {
+    const name = accessor.slice(1);
+    return isLuauName(name) && !RESERVED.has(name) ? name : undefined;
+  }
+  if (!accessor.startsWith("[") || !accessor.endsWith("]")) {
+    return undefined;
+  }
+  const parsed = parseLiteral(accessor.slice(1, -1));
+  if (
+    !parsed.ok ||
+    parsed.value === null ||
+    isLiteralTable(parsed.value) ||
+    Number.isNaN(parsed.value)
+  ) {
+    return undefined;
+  }
+  return fieldAccessor(parsed.value) === accessor ? parsed.value : undefined;
+};
+
+export const fieldPath = (store: string, key: FieldKey): string =>
+  `${store}${fieldAccessor(key)}`;
+
+export const splitFieldPath = (
+  path: string,
+): { store: string; key: FieldKey } | undefined => {
+  const bracket = path.indexOf("[");
+  const at = bracket >= 0 ? bracket : path.lastIndexOf(".");
+  if (at <= 0) {
+    return undefined;
+  }
+  const key = fieldKeyOf(path.slice(at));
+  return key === undefined ? undefined : { store: path.slice(0, at), key };
+};
+
+export interface LiteralTableField {
+  key: Exclude<Literal, null>;
+  value: Exclude<Literal, null>;
+  item: boolean;
+}
+
+export const literalTableFields = (table: LiteralTable): Map<string, LiteralTableField> => {
+  const fields = new Map<string, LiteralTableField>();
   let position = 1;
   for (const [index, entry] of table.entries.entries()) {
-    const key = "key" in entry ? entry.key : position++;
-    const id =
-      typeof key === "string"
-        ? `s:${key}`
-        : typeof key === "object"
-          ? `table:${index}`
-          : `${typeof key}:${String(key)}`;
+    const item = !("key" in entry);
+    const key = item ? position++ : entry.key;
+    const id = isLiteralTable(key) ? `table:${index}` : fieldId(key);
     if (entry.value === null) {
       fields.delete(id);
     } else {
-      fields.set(id, { key, value: entry.value });
+      fields.set(id, { key, value: entry.value, item });
     }
   }
   return fields;
 };
 
+export const storeFieldsOf = (
+  table: LiteralTable,
+): { key: FieldKey; value: Exclude<Literal, null> }[] =>
+  [...literalTableFields(table).values()].flatMap(({ key, value, item }) =>
+    item || isLiteralTable(key) ? [] : [{ key, value }],
+  );
+
 export type ParsedLiteral =
   | { ok: true; value: Literal }
   | { ok: false; error: string };
 
-const NAME = /[A-Za-z_][A-Za-z0-9_]*/y;
+const NAME = new RegExp(LUAU_NAME_SOURCE, "y");
 const NUMBER =
   /-?(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|(?:[0-9][0-9_]*(?:\.[0-9_]*)?|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?)/y;
 const UNWRITTEN_NUMBER = /-?math\.huge(?![\w.])|0\/0(?![\w.])/y;
@@ -472,32 +532,6 @@ export const parseLiteral = (text: string): ParsedLiteral => {
   }
 };
 
-const quote = (s: string) =>
-  `"${s.replace(/[\\"\n\r\t\u0000-\u001f]/g, (c) =>
-    c === "\\"
-      ? "\\\\"
-      : c === '"'
-        ? '\\"'
-        : c === "\n"
-          ? "\\n"
-          : c === "\r"
-            ? "\\r"
-            : c === "\t"
-              ? "\\t"
-              : `\\${String(c.charCodeAt(0)).padStart(3, "0")}`,
-  )}"`;
-
-const formatNumber = (n: number) =>
-  Number.isNaN(n)
-    ? "0/0"
-    : n === Infinity
-      ? "math.huge"
-      : n === -Infinity
-        ? "-math.huge"
-        : Object.is(n, -0)
-          ? "-0"
-          : String(n);
-
 export const formatLiteral = (value: Literal): string => {
   if (value === null) {
     return "nil";
@@ -506,21 +540,21 @@ export const formatLiteral = (value: Literal): string => {
     return String(value);
   }
   if (typeof value === "number") {
-    return formatNumber(value);
+    return luauNumberText(value);
   }
   if (typeof value === "string") {
-    return quote(value);
+    return quoteLuauString(value);
   }
   const entries = value.entries.map((entry) => {
     if (!("key" in entry)) {
       return formatLiteral(entry.value);
     }
     const { key } = entry;
-    return typeof key === "string" &&
-      /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) &&
-      !RESERVED.has(key)
-      ? `${key} = ${formatLiteral(entry.value)}`
-      : `[${formatLiteral(key)}] = ${formatLiteral(entry.value)}`;
+    if (isLiteralTable(key)) {
+      return `[${formatLiteral(key)}] = ${formatLiteral(entry.value)}`;
+    }
+    const accessor = fieldAccessor(key);
+    return `${accessor.startsWith(".") ? accessor.slice(1) : accessor} = ${formatLiteral(entry.value)}`;
   });
   if (value.partial) {
     entries.push("…");
@@ -630,3 +664,56 @@ export const unresolvedName = (key: string): string => {
   }
   return key.slice(key.indexOf(":") + 1);
 };
+
+export interface StartSetting {
+  readonly from: string;
+  readonly seed: number;
+  readonly values: readonly { readonly key: string; readonly value: Literal }[];
+  readonly args?: readonly Literal[];
+}
+
+const PRESET_PREFIXES = ["store:", "visits:", "place:"];
+
+export const startSettingOf = (
+  from: string,
+  set: Readonly<StartingValueSet> | undefined,
+  parameters: readonly string[],
+): StartSetting => {
+  let seed = 0;
+  const values: { key: string; value: Literal }[] = [];
+  const args: Literal[] = [];
+  let lastArg = -1;
+  for (const [key, text] of Object.entries(set ?? {})) {
+    const parsed = parseLiteral(text);
+    if (!parsed.ok) {
+      continue;
+    }
+    const value = parsed.value;
+    if (key === SEED_KEY) {
+      if (typeof value === "number" && Number.isInteger(value)) {
+        seed = value;
+      }
+    } else if (key.startsWith("param:")) {
+      const param = parameters.findIndex((name) => paramKey(name) === key);
+      if (param >= 0) {
+        args[param] = value;
+        lastArg = Math.max(lastArg, param);
+      }
+    } else if (PRESET_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+      values.push({ key, value });
+    }
+  }
+  return {
+    from,
+    seed,
+    values,
+    ...(lastArg >= 0 ? { args: Array.from({ length: lastArg + 1 }, (_, i) => args[i] ?? null) } : {}),
+  };
+};
+
+export const startSettingKey = (setting: StartSetting | null | undefined): string =>
+  JSON.stringify(setting ?? null, (_key, value) =>
+    typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0))
+      ? { number: formatLiteral(value) }
+      : value,
+  );

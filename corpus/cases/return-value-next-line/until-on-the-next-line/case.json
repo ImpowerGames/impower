@@ -1,0 +1,8 @@
+{
+  "area": "return-value-next-line",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ReturnValueNextLine.test.ts",
+    "test": "a return with nothing before the end of its block returns nothing > until on the next line"
+  }
+}

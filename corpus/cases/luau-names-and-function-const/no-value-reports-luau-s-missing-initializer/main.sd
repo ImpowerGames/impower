@@ -1,0 +1,7 @@
+function run()
+  const X
+  return 1
+end
+scene start
+  Go {run()}.
+end

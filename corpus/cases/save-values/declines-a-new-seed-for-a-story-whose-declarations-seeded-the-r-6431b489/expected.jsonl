@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"saveValues","values":[{"key":"seed","value":42},{"key":"store:pinned","value":1},{"key":"visits:start","value":0}],"frames":[{"flow":"start","address":"main.sd:9:1","scopes":[[],[]],"scopeFlows":["start"],"links":[]}]}
+{"op":"reseed","ok":false,"failure":{"kind":"drawn"}}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Drew 383.\n","styledText":"Drew 383.\n","tags":[],"display":[{"target":"action","text":"Drew 383."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:10:1","previous":"main.sd:9:1","restsAfter":"main.sd:9:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":1,"ambientReads":0}
+{"op":"reset","diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Drew 383.\n","styledText":"Drew 383.\n","tags":[],"display":[{"target":"action","text":"Drew 383."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:10:1","previous":"main.sd:9:1","restsAfter":"main.sd:9:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":1,"ambientReads":0}

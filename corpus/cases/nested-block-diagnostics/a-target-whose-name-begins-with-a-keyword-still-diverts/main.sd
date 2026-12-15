@@ -1,0 +1,9 @@
+scene start
+  Two {queue | -> end-game end} tail
+  fin
+end
+
+scene end-game
+  Over.
+  fin
+end

@@ -1,0 +1,7 @@
+function f()
+  local x: number | string = 2
+  return x
+end
+scene start
+  Value {f()} {queue | "a" | "b" end}.
+end

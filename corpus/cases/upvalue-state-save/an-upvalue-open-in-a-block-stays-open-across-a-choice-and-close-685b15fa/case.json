@@ -1,0 +1,8 @@
+{
+  "area": "upvalue-state-save",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/UpvalueStateSave.test.ts",
+    "test": "closures across a save and load > an upvalue open in a block stays open across a choice and closes at the block end, with and without a save at the choice"
+  }
+}

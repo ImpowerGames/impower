@@ -1,0 +1,12 @@
+store goal = -> after
+scene start
+  -> tunnel ->
+end
+scene tunnel
+  In the tunnel.
+  ->-> goal("onward")
+end
+scene after(how)
+  After by {how}.
+  done
+end

@@ -1,0 +1,11 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"savedKey","key":"place:0:7:inmemory:///main.sd","as":"once"},
+  {"op":"applySaveValues","changes":[{"form":"once","value":"never"},{"key":"store:n","value":5}]},
+  {"op":"saveValues"}
+]

@@ -1,0 +1,7 @@
+store x = 0
+scene start
+& do x = (5 :: number) end
+return to the village
+Value {x}.
+done
+end

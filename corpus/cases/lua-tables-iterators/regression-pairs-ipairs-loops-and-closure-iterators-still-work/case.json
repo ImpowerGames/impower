@@ -1,0 +1,8 @@
+{
+  "area": "lua-tables-iterators",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTablesIterators.test.ts",
+    "test": "iterator protocol > regression: pairs/ipairs loops and closure iterators still work"
+  }
+}

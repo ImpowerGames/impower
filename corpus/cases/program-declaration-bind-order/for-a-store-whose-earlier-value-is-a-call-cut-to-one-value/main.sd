@@ -1,0 +1,13 @@
+function readX()
+  return tostring(x)
+end
+
+function pair()
+  return 2, 3
+end
+
+store x, y, z = pair(), 1, readX()
+
+scene start
+  Value {x}, {y} and {z}.
+end

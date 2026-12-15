@@ -1,0 +1,8 @@
+[
+  {"op":"createVm"},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
+  {"op":"extendDecisions","verdicts":[{"kind":"condition","site":"main.sd:7:3","value":false}]},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
+  {"op":"extendDecisions","verdicts":[{"kind":"condition","site":"main.sd:12:3","value":true},{"kind":"condition","site":"main.sd:7:3","value":true}]},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}}
+]

@@ -1,0 +1,10 @@
+function f()
+  cycle |
+    @native function g() return 3 end
+    print(g())
+  end
+  return ""
+end
+scene start
+  Value {f()}.
+end

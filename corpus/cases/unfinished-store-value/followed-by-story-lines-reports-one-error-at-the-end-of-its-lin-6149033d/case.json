@@ -1,0 +1,8 @@
+{
+  "area": "unfinished-store-value",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/UnfinishedStoreValue.test.ts",
+    "test": "an unfinished `store` value > followed by story lines reports one error at the end of its line and runs (LF)"
+  }
+}

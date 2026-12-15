@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local calls = 0
+local t = setmetatable({}, { __eq = function() calls = calls + 1 return false end })
+assert(t ~= t)
+assert(calls == 1)
+
+
+end

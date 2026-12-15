@@ -1,0 +1,7 @@
+function f()
+  local a = 55 :: (number | string) < 56
+  return a
+end
+scene start
+  Value {f()}.
+end

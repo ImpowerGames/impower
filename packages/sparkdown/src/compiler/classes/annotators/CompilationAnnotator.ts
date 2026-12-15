@@ -37,6 +37,7 @@ import {
 } from "../../utils/variableDefinitionNames";
 import { RootLocals } from "../../utils/rootLocals";
 import { scopeOf } from "../../utils/declarationOnly";
+import { topLevelNodes } from "../../utils/topLevelNodes";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import {
   SparkdownAnnotator,
@@ -45,6 +46,7 @@ import {
 
 export interface InkDiagnostic {
   message: string;
+  code?: string;
   severity: ErrorType;
   source: SourceMetadata | null;
   tags?: number[];
@@ -231,11 +233,8 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const set = new Set<string>();
     const tree = this.tree;
     if (tree) {
-      const cursor = tree.cursor();
-      if (cursor.firstChild()) {
-        do {
-          this.collectGlobalNameAt(cursor.node, set);
-        } while (cursor.nextSibling());
+      for (const node of topLevelNodes(tree)) {
+        this.collectGlobalNameAt(node, set);
       }
     }
     this._globalCallableNames = set;
@@ -298,7 +297,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const tree = this.tree;
     if (!tree) return undefined;
     if (this._rootLocalsTree !== tree || !this._rootLocals) {
-      this._rootLocals = new RootLocals(tree.topNode, (a, b) => this.read(a, b));
+      this._rootLocals = new RootLocals(topLevelNodes(tree), (a, b) => this.read(a, b));
       this._rootLocalsTree = tree;
     }
     return this._rootLocals;

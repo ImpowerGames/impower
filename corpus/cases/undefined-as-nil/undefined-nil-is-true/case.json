@@ -1,0 +1,8 @@
+{
+  "area": "undefined-as-nil",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/UndefinedAsNil.test.ts",
+    "test": "undefined variables resolve to nil > undefined == nil is true"
+  }
+}

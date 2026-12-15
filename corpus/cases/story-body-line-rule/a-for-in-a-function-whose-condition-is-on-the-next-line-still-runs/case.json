@@ -1,0 +1,8 @@
+{
+  "area": "story-body-line-rule",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/storyBodyLineRule.test.ts",
+    "test": "a story loop header ends at its line > a `for` in a function, whose condition is on the next line still runs"
+  }
+}

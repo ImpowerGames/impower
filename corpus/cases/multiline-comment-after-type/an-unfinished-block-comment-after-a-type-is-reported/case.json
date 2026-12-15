@@ -1,0 +1,8 @@
+{
+  "area": "multiline-comment-after-type",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/MultilineCommentAfterType.test.ts",
+    "test": "an unfinished block comment after a type is reported"
+  }
+}

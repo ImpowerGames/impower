@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local f = nil
+do local a = 1 f = function() return a end end
+host_record(f())
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 1 then
+  end
+  return 1
+end

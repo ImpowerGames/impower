@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 0, 0
+  local t = { a = 0, g = 0 }
+  local calls = 0
+  local function key() calls = calls * 10 + 1 return "g" end
+  local function bump() calls = calls * 10 + 2 return 9 end
+  t[key()] = 1, bump()
+  return calls
+end

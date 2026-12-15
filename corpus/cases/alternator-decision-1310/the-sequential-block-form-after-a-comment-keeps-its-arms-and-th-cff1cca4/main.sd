@@ -1,0 +1,10 @@
+function f()
+  shuffle cycle -- note
+    | print(1)
+  end
+  return 3
+end
+
+scene start
+  Value {f()}.
+end

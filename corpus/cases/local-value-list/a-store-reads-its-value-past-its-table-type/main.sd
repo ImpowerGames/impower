@@ -1,0 +1,4 @@
+store S: typeof({ k = 1 }) = 9
+scene start
+  Value {S}.
+end

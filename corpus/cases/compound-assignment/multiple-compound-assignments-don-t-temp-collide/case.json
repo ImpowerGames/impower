@@ -1,0 +1,8 @@
+{
+  "area": "compound-assignment",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/CompoundAssignment.test.ts",
+    "test": "compound assignment > multiple compound assignments don't temp-collide"
+  }
+}

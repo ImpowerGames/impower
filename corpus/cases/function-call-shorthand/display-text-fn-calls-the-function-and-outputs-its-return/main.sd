@@ -1,0 +1,8 @@
+scene start
+  The hero yells {{shout}}!
+end
+
+function shout()
+  return "HEY"
+end
+

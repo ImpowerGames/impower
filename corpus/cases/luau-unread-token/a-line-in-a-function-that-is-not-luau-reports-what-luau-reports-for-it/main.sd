@@ -1,0 +1,7 @@
+function greet(n)
+  Hello there, friend.
+  return n
+end
+scene start
+  Value {greet(1)}.
+end

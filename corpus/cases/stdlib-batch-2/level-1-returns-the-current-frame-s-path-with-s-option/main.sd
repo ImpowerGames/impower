@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local src = debug.info(1, "s")
+host_record(type(src))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "string" then
+  end
+  return "string"
+end

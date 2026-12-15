@@ -1,0 +1,8 @@
+{
+  "area": "error-values-and-vm-errors",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ErrorValuesAndVmErrors.test.ts",
+    "test": "error with a non-string value > pcall(error, t) returns the table"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "top-level-local-capture",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelLocalCapture.test.ts",
+    "test": "a closure and a plain local in a scene > writes it"
+  }
+}

@@ -1,0 +1,10 @@
+function f()
+  local define = 1
+  define = define + 1
+  local function g() return 2 end
+  local t = {define = g}
+  return define + t.define()
+end
+scene start
+  Go {f()}.
+end

@@ -1,0 +1,13 @@
+store f = nil
+scene start
+  local a = 9
+  -> S
+end
+scene S
+  if false then
+    local a = 2
+  elseif true then
+    & f = function() return a end
+  end
+  Got {tostring(f())}.
+end

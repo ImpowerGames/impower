@@ -1,0 +1,5 @@
+function run() local t = { x = 1, a = { x = "a", b = { 5, 6 } } } local o = {} function o:get() return t end function o.dot() return t end local v = 0 v = o:get().x + 1 return v end
+
+scene start
+  Got {run()}.
+end

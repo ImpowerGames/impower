@@ -1,0 +1,8 @@
+{
+  "area": "save-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/SaveValues.test.ts",
+    "test": "the values of a save > list a store whose table holds an entry with no literal form as a partial table"
+  }
+}

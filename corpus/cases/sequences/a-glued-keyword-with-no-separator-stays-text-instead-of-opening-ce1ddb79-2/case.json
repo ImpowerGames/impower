@@ -1,0 +1,8 @@
+{
+  "area": "sequences",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Sequences.test.ts",
+    "test": "Sequences — inline-glued form (`..keyword|a|b|c..`) > a glued keyword with no `|` separator stays text instead of opening an alternator (#1706)"
+  }
+}

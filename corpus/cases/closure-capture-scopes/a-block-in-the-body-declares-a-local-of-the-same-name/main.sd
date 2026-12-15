@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local x = 7
+local f = function()
+  do
+    local x = 3
+  end
+  return x
+end
+assert(f() == 7)
+
+
+end

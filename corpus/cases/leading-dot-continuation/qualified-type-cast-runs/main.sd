@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { Button = 7 }
+  local y = t :: types
+    .Button
+  return type(y)
+end

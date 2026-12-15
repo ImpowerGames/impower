@@ -1,0 +1,6 @@
+store count = 0
+run "helper"
+
+scene start
+  Count {count}.
+end

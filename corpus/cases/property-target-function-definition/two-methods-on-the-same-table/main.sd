@@ -1,0 +1,15 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {}
+function a.f (p) return p + 1 end
+function a.g (p) return p + 2 end
+assert(a.f(5) == 6)
+assert(a.g(5) == 7)
+
+end

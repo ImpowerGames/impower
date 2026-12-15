@@ -1,0 +1,21 @@
+function f()
+  local const = 3
+  return
+    const --[[ note
+    ]]
+end
+function g()
+  local const = 3
+  return 1 +
+    const --[[ note
+    ]]
+end
+function h()
+  local a,
+    const --[[ note
+    ]] = 1, 2
+  return a + const
+end
+scene start
+  Go {f()} {g()} {h()}.
+end

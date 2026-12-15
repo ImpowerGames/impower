@@ -1,0 +1,7 @@
+scene start
+  local x: number
+  local function f()
+    return 5
+  end
+  Hello {f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "lua-loops",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaLoops.test.ts",
+    "test": "upvalue capture from for-loop header expressions > step expression referencing an outer local captures it (lines 196-197)"
+  }
+}

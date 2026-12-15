@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > in choice text, a divert and on a chain line, a comment is read as one unit before the line is split > a bracket or an arrow inside a line comment in choice text creates no suppression or divert"
+  }
+}

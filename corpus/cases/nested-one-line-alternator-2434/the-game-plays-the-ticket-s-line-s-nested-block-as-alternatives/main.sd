@@ -1,0 +1,5 @@
+scene start
+  Before.
+  queue | queue | In A. | In B. end | Out. end queue | Three. | Four. end
+  After.
+end

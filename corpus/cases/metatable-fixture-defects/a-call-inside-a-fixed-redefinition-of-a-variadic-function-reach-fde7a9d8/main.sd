@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+function f(...) return 1 end
+function f(n)
+  if n == 0 then return 2 end
+  return f(n - 1)
+end
+assert(f(1) == 2, tostring(f(1)))
+
+
+end

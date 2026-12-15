@@ -46,7 +46,7 @@ import { memoGatherOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Me
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { DebugMetadata } from "../runtime/DebugMetadata";
-import type { SourceMetadata } from "../runtime/Error";
+import type { DiagnosticDetail, SourceMetadata } from "../runtime/Error";
 import { structDefinitionTable } from "../runtime/StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import { NUMBERED_SYNTHETIC_NAME } from "./ProgramSymbols";
@@ -113,6 +113,7 @@ type ResolutionEvent =
       isWarning: boolean;
       position: DebugMetadata | null;
       copy: boolean;
+      detail?: DiagnosticDetail | null;
     }
   | { kind: "declare"; declaration: VariableAssignment }
   | { kind: "external"; declaration: ExternalDeclaration }
@@ -135,7 +136,6 @@ interface UnitShape {
 interface UnitRecord {
   members: ParsedObject[];
   context: string;
-  index: number;
   anchor: DebugMetadata | null;
   anchorLine: number;
   shape: UnitShape;
@@ -283,6 +283,10 @@ interface MemoTally {
   declares: string[];
 }
 
+const UNIT_PLACE = "@unit";
+
+const placed = (how: string, unit: Unit) => how.replaceAll(UNIT_PLACE, `@${unit.index}`);
+
 const sameMembers = (a: readonly ParsedObject[], b: readonly ParsedObject[]) =>
   a.length === b.length && a.every((obj, i) => obj === b[i]);
 
@@ -341,7 +345,7 @@ export class ProgramResolver {
   >();
 
   protected _story!: Story;
-  protected _buffer: { message: string; type: ErrorType; metadata: SourceMetadata | null }[] = [];
+  protected _buffer: { message: string; type: ErrorType; metadata: SourceMetadata | null; detail?: DiagnosticDetail | null }[] = [];
   protected _recording: {
     unit: Unit | null;
     record: UnitRecord | null;
@@ -382,7 +386,6 @@ export class ProgramResolver {
     unit.next = {
       members: unit.members,
       context: unit.context,
-      index: unit.index,
       anchor,
       anchorLine: anchor?.startLineNumber ?? 0,
       shape,
@@ -439,6 +442,7 @@ export class ProgramResolver {
       message: string,
       type: ErrorType,
       metadata: SourceMetadata | null,
+      detail?: DiagnosticDetail | null,
     ) => void,
   ): ProgramStoryTables {
     this._compile += 1;
@@ -507,7 +511,7 @@ export class ProgramResolver {
 
     const shapes = new Map<Unit, UnitShape>();
     const declared = new Map<string, string[]>();
-    const declare = (defs: Map<string, string[]>, sign: "+" | "-") => {
+    const declare = (unit: Unit, defs: Map<string, string[]>, sign: "+" | "-") => {
       for (const [name, how] of defs) {
         let list = declared.get(name);
         if (!list) {
@@ -515,7 +519,7 @@ export class ProgramResolver {
           declared.set(name, list);
         }
         for (const h of how) {
-          list.push(`${sign}${h}`);
+          list.push(`${sign}${placed(h, unit)}`);
         }
       }
     };
@@ -525,14 +529,14 @@ export class ProgramResolver {
     this.decideWrites(fresh, shapes);
     for (const unit of fresh) {
       const shape = shapes.get(unit)!;
-      declare(shape.defs, "+");
+      declare(unit, shape.defs, "+");
       if (unit.record && !cold) {
-        declare(unit.record.shape.defs, "-");
+        declare(unit, unit.record.shape.defs, "-");
       }
     }
     for (const unit of dropped) {
       if (unit.record) {
-        declare(unit.record.shape.defs, "-");
+        declare(unit, unit.record.shape.defs, "-");
       }
     }
     const changed: string[] = [];
@@ -620,8 +624,8 @@ export class ProgramResolver {
       }
     };
     try {
-      story.BeginResolution((message, type, metadata) =>
-        this.reported(message, type, metadata),
+      story.BeginResolution((message, type, metadata, detail) =>
+        this.reported(message, type, metadata, detail),
       );
 
       const consts: ConstantDeclaration[] = [];
@@ -747,6 +751,19 @@ export class ProgramResolver {
 
     this.retarget(story);
 
+    if (this._staleMemos.size > 0) {
+      for (const [entry, tally] of this._tallies) {
+        const made = entry.resolution;
+        if (
+          made &&
+          (made.resolver !== this._id ||
+            made.context !== tally.context ||
+            made.reads.some((name) => this.readsOtherwise(name, made.at)))
+        ) {
+          this._staleMemos.add(entry);
+        }
+      }
+    }
     this.staleMemosLastResolve = [...this._staleMemos];
     if (!passes.stopped) {
       for (const [entry, tally] of this._tallies) {
@@ -761,8 +778,8 @@ export class ProgramResolver {
     this._tallies = new Map();
     this._frames = [];
 
-    for (const { message, type, metadata } of this._buffer) {
-      onDiagnostic(message, type, metadata);
+    for (const { message, type, metadata, detail } of this._buffer) {
+      onDiagnostic(message, type, metadata, detail);
     }
     this._buffer = [];
     if (ProgramResolver.verifyFacts) {
@@ -817,7 +834,7 @@ export class ProgramResolver {
     const declareWrite = (unit: Unit, name: string, bound: boolean) => {
       const shape = shapes?.get(unit);
       if (shape) {
-        const how = `write:${bound ? "local" : "global"}:${unit.context}@${unit.index}`;
+        const how = `write:${bound ? "local" : "global"}:${unit.context}${UNIT_PLACE}`;
         for (const key of [name, "*vars"]) {
           const list = shape.defs.get(key) ?? [];
           list.push(key === "*vars" ? `${name}|${how}` : how);
@@ -1228,10 +1245,10 @@ export class ProgramResolver {
           kinded(
             "vars",
             name,
-            `temp:${context}@${unit.index}:${openLocals.has(name) ? "open" : "closed"}`,
+            `temp:${context}${UNIT_PLACE}:${openLocals.has(name) ? "open" : "closed"}`,
           );
         } else if (!obj.isPropertyDeclaration) {
-          kinded("vars", name, `bare:${context}@${unit.index}`);
+          kinded("vars", name, `bare:${context}${UNIT_PLACE}`);
         }
         declared(obj, obj.identifier);
       } else if (obj instanceof ConstantDeclaration) {
@@ -1571,8 +1588,9 @@ export class ProgramResolver {
     message: string,
     type: ErrorType,
     metadata: SourceMetadata | null,
+    detail?: DiagnosticDetail | null,
   ): void {
-    this._buffer.push({ message, type, metadata });
+    this._buffer.push({ message, type, metadata, detail });
     for (const frame of this._frames) {
       const { tally } = frame;
       const { line, endLine } = tally.candidate;
@@ -1591,6 +1609,7 @@ export class ProgramResolver {
         endLine: metadata.endLineNumber - line,
         startCharacter: metadata.startCharacterNumber,
         endCharacter: metadata.endCharacterNumber,
+        ...(detail ? { detail } : {}),
       });
     }
   }
@@ -1753,13 +1772,23 @@ export class ProgramResolver {
     }
     if (phase === "generate") {
       this.passesLastResolve.memoized += 1;
-      if (
-        !recording?.unit ||
-        resolution.resolver !== this._id ||
-        recording.unit.context !== resolution.context ||
-        resolution.reads.some((name) => this.readsOtherwise(name, resolution.at))
-      ) {
+      const stale = (memo: StatementMemoEntry): boolean => {
+        const made = memo.resolution;
+        return (
+          !made ||
+          !recording?.unit ||
+          made.resolver !== this._id ||
+          recording.unit.context !== made.context ||
+          made.reads.some((name) => this.readsOtherwise(name, made.at))
+        );
+      };
+      if (stale(entry)) {
         this._staleMemos.add(entry);
+        for (const descendant of entry.owner?.descendants ?? []) {
+          if (stale(descendant)) {
+            this._staleMemos.add(descendant);
+          }
+        }
       }
     }
     if (recording?.record) {
@@ -1781,7 +1810,7 @@ export class ProgramResolver {
       position.endLineNumber = (at?.startLineNumber ?? 0) + report.endLine;
       position.startCharacterNumber = report.startCharacter;
       position.endCharacterNumber = report.endCharacter;
-      statement.Error(report.message, position, report.type === ErrorType.Warning);
+      statement.Error(report.message, position, report.type === ErrorType.Warning, statement, report.detail ?? undefined);
     }
     if (phase === "generate" && entry.owner) {
       for (const held of statement.content) {
@@ -1811,6 +1840,7 @@ export class ProgramResolver {
     isWarning: boolean,
     position: DebugMetadata | null,
     emitted: boolean,
+    detail?: DiagnosticDetail | null,
   ): void {
     const recording = this._recording;
     if (!recording || recording.suppress > 0) {
@@ -1835,7 +1865,7 @@ export class ProgramResolver {
       !!position &&
       this._copies.has(position) &&
       !(source instanceof ParsedObject);
-    recording.events.push({ kind: "diagnostic", raiser, message, source, isWarning, position, copy });
+    recording.events.push({ kind: "diagnostic", raiser, message, source, isWarning, position, copy, detail });
     if (position && !this._copies.has(position)) {
       this.dependOn(position);
     }
@@ -1875,9 +1905,11 @@ export class ProgramResolver {
           event.message,
           source,
           event.isWarning,
+          raiser,
+          event.detail ?? undefined,
         );
       } else {
-        story.Error(event.message, source, event.isWarning, raiser ?? undefined);
+        story.Error(event.message, source, event.isWarning, raiser ?? undefined, event.detail ?? undefined);
       }
     } finally {
       this._recording = recording;
@@ -1932,8 +1964,8 @@ export class ProgramResolver {
     external: (declaration, register) => this.event({ kind: "external", declaration: declaration as ExternalDeclaration }, register),
     autoGlobal: (assignment, register) => this.event({ kind: "autoGlobal", assignment: assignment as VariableAssignment }, register),
     builtinDivert: (entry, register) => this.event({ kind: "builtinDivert", entry: entry as Story["builtinGlobalDiverts"][number] }, register),
-    diagnostic: (raiser, message, source, isWarning, position, emitted) =>
-      this.raised(raiser, message, source, isWarning, position, emitted),
+    diagnostic: (raiser, message, source, isWarning, position, emitted, detail) =>
+      this.raised(raiser, message, source, isWarning, position, emitted, detail),
     declaredLocals: (obj) => this._locals.get(obj),
     unplaced: (obj) => this._unplaced.get(obj),
     left: (obj, generated) => {

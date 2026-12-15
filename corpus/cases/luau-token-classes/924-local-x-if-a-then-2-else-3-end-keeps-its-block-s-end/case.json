@@ -1,0 +1,8 @@
+{
+  "area": "luau-token-classes",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauTokenClasses.test.ts",
+    "test": "a reserved word is never a name > #924 `local x = if a then 2 else 3 end` keeps its block's end"
+  }
+}

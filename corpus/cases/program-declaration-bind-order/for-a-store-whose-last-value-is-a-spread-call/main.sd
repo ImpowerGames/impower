@@ -1,0 +1,13 @@
+function readX()
+  return tostring(x)
+end
+
+function g()
+  return readX(), 7
+end
+
+store x, y, z = 1, g()
+
+scene start
+  Value {x}, {y} and {z}.
+end

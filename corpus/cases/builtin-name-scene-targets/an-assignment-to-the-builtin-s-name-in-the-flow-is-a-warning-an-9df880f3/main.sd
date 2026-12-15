@@ -1,0 +1,13 @@
+scene start
+  -> s
+end
+scene s
+  & game = -> there
+  -> game
+
+end
+scene there
+  Arrived.
+  fin
+
+end

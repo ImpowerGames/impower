@@ -1,0 +1,15 @@
+scene start
+  label alpha
+  & n = n + 1
+  label beta
+  if n < 3 then
+    -> alpha
+  end
+  if n < 4 then
+    & n = n + 1
+    -> beta
+  end
+  Counted {start.alpha}.
+  done
+end
+store n = 0

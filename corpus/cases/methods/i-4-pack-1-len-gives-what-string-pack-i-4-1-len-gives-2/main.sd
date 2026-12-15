@@ -1,0 +1,5 @@
+function run() return string.pack("i4", 1):len() end
+
+scene start
+  Got {run()}.
+end

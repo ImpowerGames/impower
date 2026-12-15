@@ -1,0 +1,9 @@
+scene start
+  choose
+    * [Take]
+      Before.
+      return 1, 2
+      After.
+      done
+  end
+end

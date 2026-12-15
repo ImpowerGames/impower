@@ -1,0 +1,8 @@
+store a = 1
+scene start
+  Value {f().a}.
+end
+function f(): {}
+& {}--[[c]]a = 9
+return {a = a}
+end

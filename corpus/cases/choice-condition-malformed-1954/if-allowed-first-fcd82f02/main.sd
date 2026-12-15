@@ -1,0 +1,13 @@
+store has_key = true
+store you = true
+store a = false
+store b = true
+function allowed()
+  return true
+end
+scene start
+  choose
+    + if allowed( First
+    * Fallback
+  end
+end

@@ -1,0 +1,3 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":{"text":"x In c.\n","styledText":"x In c.\n","tags":[],"display":[{"target":"action","text":"In c."}]},"address":"main.sd:16:3","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:16:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

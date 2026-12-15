@@ -1,0 +1,11 @@
+function change()
+  local function inner()
+    function g() return 3 end
+  end
+  inner()
+end
+function call() return g() end
+scene start
+  & change()
+  Got {call()}.
+end

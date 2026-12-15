@@ -1,0 +1,9 @@
+function f()
+  local cycle = function(s) return if type(s) == "table" then "table" else s end
+  local s = cycle("a")
+  return s .. "b"
+end
+
+scene start
+  Value {f()}.
+end

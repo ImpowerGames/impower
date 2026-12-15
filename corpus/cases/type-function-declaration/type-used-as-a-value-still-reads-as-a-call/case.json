@@ -1,0 +1,8 @@
+{
+  "area": "type-function-declaration",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TypeFunctionDeclaration.test.ts",
+    "test": "type function declaration > type used as a value still reads as a call"
+  }
+}

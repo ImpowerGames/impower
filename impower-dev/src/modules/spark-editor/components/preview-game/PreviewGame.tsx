@@ -1,23 +1,32 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useComputed } from "@preact/signals";
+import { useEffect, useRef, useState } from "preact/hooks";
+import workspace, { takeRequestedDefinitionPreviews } from "../../workspace/WorkspaceStore";
+import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
+import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
+import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
+import { previewAspectRatioFor } from "../../workspace/previewAspectRatio";
+import { createAspectRatioSync } from "./aspectRatioSync";
 import { showSnackbar } from "../../utils/snackbar";
-import { createPlayerPreferenceSync } from "./playerPreferences";
-import PreviewGameToolbar from "../preview-game-toolbar/PreviewGameToolbar";
+import { createPlayerPreferenceSync, playerUrl } from "./playerPreferences";
 import { installPreviewInspector } from "./previewInspect";
+import { ApplyDefinitionEdit, ConfigureDefinitionPreview, EditDefinitionInPreview } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import { applyDefinitionEdit } from "../../workspace/applyDefinitionEdit";
 
 const SPARKDOWN_PLAYER_ORIGIN =
   import.meta.env.VITE_SPARKDOWN_PLAYER_ORIGIN || "";
 
 const SAME_ORIGIN_PREVIEW = !!import.meta.env.VITE_SAME_ORIGIN_PREVIEW;
+const PLAYER_CONTROLS = "?host-display";
 const PLAYER_SRC = SAME_ORIGIN_PREVIEW
-  ? "/__player/"
-  : `${SPARKDOWN_PLAYER_ORIGIN}/`;
+  ? `/__player/${PLAYER_CONTROLS}`
+  : `${SPARKDOWN_PLAYER_ORIGIN}/${PLAYER_CONTROLS}`;
 const PLAYER_TARGET_ORIGIN = SAME_ORIGIN_PREVIEW
   ? typeof window !== "undefined"
     ? window.location.origin
     : ""
   : SPARKDOWN_PLAYER_ORIGIN;
 
-export const propDefaults = {};
+export const propDefaults = { visible: true };
 export type PreviewGameProps = Partial<typeof propDefaults>;
 
 const STYLE = `
@@ -34,22 +43,37 @@ const STYLE = `
   }
 `;
 
-export default function PreviewGame(_props: PreviewGameProps) {
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const previewRef = useRef<HTMLDivElement | null>(null);
+const createGate = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+};
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default function PreviewGame({ visible = true }: PreviewGameProps) {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [playerSrc] = useState(() => playerUrl(PLAYER_SRC));
+  const title = useComputed(
+    () =>
+      `${workspace.state.value.project?.name || WorkspaceConstants.DEFAULT_PROJECT_NAME} game preview`,
+  ).value;
+
   const iframeChannelRef = useRef<any>(null);
   const initializedRef = useRef(false);
-  const initializingResolveRef = useRef<(() => void) | null>(null);
-  const initializingRef = useRef<Promise<void>>(
-    new Promise<void>((res) => {
-      initializingResolveRef.current = res;
-    }),
-  );
+  const initializingRef = useRef<{ promise: Promise<void>; resolve: () => void }>();
+  initializingRef.current ??= createGate();
 
   const onLoadRef = useRef<(() => void) | null>(null);
   const loadedBeforeReadyRef = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const preferences = workspaceSettings.preferences.value;
+  const requestedDefinitions = workspace.requestedDefinitionPreviews.value;
+  const configureInspectorRef = useRef<() => void>();
+  useEffect(() => {
+    configureInspectorRef.current?.();
+  }, [visible, preferences.previewFollowsCursor, preferences.previewPlayInspectorAudio, requestedDefinitions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,8 +86,6 @@ export default function PreviewGame(_props: PreviewGameProps) {
     Promise.all([
       import("@impower/jsonrpc/src/browser/classes/IFrameMessageConnection"),
       import("@impower/jsonrpc/src/browser/classes/Port1MessageConnection"),
-      import("@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorBreakpointsMessage"),
-      import("@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorPinpointsMessage"),
       import("@impower/spark-editor-protocol/src/protocols/InitializeMessage"),
       import("@impower/spark-editor-protocol/src/protocols/MessageProtocol"),
       import("@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage"),
@@ -75,15 +97,20 @@ export default function PreviewGame(_props: PreviewGameProps) {
       import("@impower/spark-editor-protocol/src/protocols/preview/WriteSaveMessage"),
       import("@impower/spark-editor-protocol/src/protocols/preview/RenameSaveMessage"),
       import("@impower/spark-editor-protocol/src/protocols/preview/DeleteSavesMessage"),
-      import("@impower/spark-engine/src/game/core/classes/messages/EnterGameFullscreenModeMessage"),
-      import("@impower/spark-engine/src/game/core/classes/messages/ExitGameFullscreenModeMessage"),
+      import("@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage"),
+      import("@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage"),
+      import("@impower/spark-engine/src/game/core/classes/messages/StartGameMessage"),
+      import("@preact/signals"),
       import("@impower/spark-engine/src/game/core/classes/messages/FetchGameAssetMessage"),
       import("@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage"),
       import("@impower/spark-engine/src/game/core/classes/messages/GameEndedMessage"),
       import("@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage"),
+      import("@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage"),
       import("@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage"),
-      import("@impower/spark-engine/src/game/core/classes/messages/GameToggledFullscreenModeMessage"),
       import("@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage"),
+      import("@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage"),
+      import("@impower/spark-engine/src/game/core/classes/messages/GameAwaitingInteractionMessage"),
+      import("@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage"),
       import("@impower/spark-engine/src/game/core/utils/executedLineRanges"),
       import("@impower/spark-engine/src/game/modules/DEFAULT_DESCRIPTION_DEFINITIONS"),
       import("@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS"),
@@ -93,8 +120,6 @@ export default function PreviewGame(_props: PreviewGameProps) {
       async ([
         { IFrameMessageConnection },
         { Port1MessageConnection },
-        { ChangedEditorBreakpointsMessage },
-        { ChangedEditorPinpointsMessage },
         { InitializeMessage },
         { MessageProtocol, sendProtocolMessage },
         { ExecuteCommandMessage },
@@ -106,15 +131,20 @@ export default function PreviewGame(_props: PreviewGameProps) {
         { WriteSaveMessage },
         { RenameSaveMessage },
         { DeleteSavesMessage },
-        { EnterGameFullscreenModeMessage },
-        { ExitGameFullscreenModeMessage },
+        { SkipBeatMessage },
+        { DidSelectTextDocumentMessage },
+        { StartGameMessage },
+        { effect },
         { FetchGameAssetMessage },
         { GameExecutedMessage },
         { GameEndedMessage },
         { GameExitedMessage },
+        { GameResizedMessage },
         { GameStartedMessage },
-        { GameToggledFullscreenModeMessage },
         { GameWorkerRestartedMessage },
+        { ResizeGameMessage },
+        { GameAwaitingInteractionMessage },
+        { GameChosePathToContinueMessage },
         { expandLineRanges },
         { DEFAULT_DESCRIPTION_DEFINITIONS },
         { DEFAULT_OPTIONAL_DEFINITIONS },
@@ -127,7 +157,7 @@ export default function PreviewGame(_props: PreviewGameProps) {
           const editor = Workspace.window.getActiveEditorForPane("logic");
           if (!editor) return {};
           const { uri, selectedRange } = editor;
-          const startLine = selectedRange?.start?.line ?? 0;
+          const startLine = selectedRange?.end?.line ?? 0;
           return {
             workspace: Workspace.window.store.project.directory,
             startFrom: { file: uri, line: startLine },
@@ -135,14 +165,71 @@ export default function PreviewGame(_props: PreviewGameProps) {
           };
         };
 
+        const skipBeat = (direction: -1 | 1, to?: "choice") =>
+          Workspace.window.skipBeat(direction, to);
+
+        let heldSelection: unknown = null;
+        const releaseHeldSelection = () => {
+          if (heldSelection) {
+            iframeChannelRef.current?.postMessage(heldSelection);
+            heldSelection = null;
+            Workspace.window.syncHeldStart(null);
+          }
+        };
+        const disposeFollowsCursor = effect(() => {
+          if (workspaceSettings.preferences.value.previewFollowsCursor) {
+            releaseHeldSelection();
+          }
+        });
+
         const preferences = createPlayerPreferenceSync(
           (message) => iframeChannelRef.current?.postMessage(message),
           () => Workspace.window.getRoutePins(),
+        );
+        const sendRequestedDefinitions = () => {
+          const connection = iframeChannelRef.current;
+          if (!connection || !initializedRef.current || !visibleRef.current || !workspace.requestedDefinitionPreviews.peek().length) return;
+          for (const point of takeRequestedDefinitionPreviews()) connection.postMessage(EditDefinitionInPreview.notification(point));
+        };
+        const configureInspector = (sendRequested = true) => {
+          const current = workspaceSettings.preferences.peek();
+          const connection = iframeChannelRef.current;
+          if (!connection || !initializedRef.current) return;
+          const editor = Workspace.window.getActiveEditorForPane("logic");
+          connection.postMessage(ConfigureDefinitionPreview.notification({
+            visible: visibleRef.current,
+            followsCursor: current.previewFollowsCursor,
+            playInspectorAudio: current.previewPlayInspectorAudio,
+            ...(editor ? {
+              caret: {
+                uri: editor.uri,
+                line: editor.selectedRange?.end?.line ?? 0,
+                character: editor.selectedRange?.end?.character ?? 0,
+              },
+            } : {}),
+          }));
+          if (sendRequested) sendRequestedDefinitions();
+        };
+        configureInspectorRef.current = configureInspector;
+
+        const aspectRatioSync = createAspectRatioSync(
+          previewAspectRatioFor(
+            workspaceSettings.projectSettings,
+            workspaceSettings.preferences,
+          ),
+          (ratio) =>
+            void iframeChannelRef.current?.sendRequest(ResizeGameMessage.type, {
+              aspectRatio: ratio,
+            }),
         );
 
         const onChannelMessage = async (e: MessageEvent) => {
           const message = e.data;
           preferences.received(message);
+          if (ApplyDefinitionEdit.isRequest(message)) {
+            iframeChannelRef.current?.sendResponse(message, () => applyDefinitionEdit(message.params));
+            return;
+          }
           if (ChangeStartingValuesMessage.type.isRequest(message)) {
             const { start, changes } = message.params;
             Workspace.window.changeStartingValues(start, changes);
@@ -183,6 +270,12 @@ export default function PreviewGame(_props: PreviewGameProps) {
             });
             return;
           }
+          if (SkipBeatMessage.type.isRequest(message)) {
+            iframeChannelRef.current?.sendResponse(message, async () => ({
+              moved: await skipBeat(message.params.direction),
+            }));
+            return;
+          }
           if (ExecuteCommandMessage.type.is(message)) {
             const result = await Workspace.fs.executeCommand(message.params);
             iframeChannelRef.current?.sendResponse(message, result);
@@ -212,6 +305,11 @@ export default function PreviewGame(_props: PreviewGameProps) {
           if (!iframe) return;
           if (setupInFlight) return;
           setupInFlight = true;
+          if (initializedRef.current) {
+            initializedRef.current = false;
+            initializingRef.current = createGate();
+          }
+          Workspace.window.disconnectPlayer();
           if (iframeChannelRef.current) {
             iframeChannelRef.current.removeEventListener?.(
               "message",
@@ -233,11 +331,12 @@ export default function PreviewGame(_props: PreviewGameProps) {
           const projectId = Workspace.window.store.project.id;
           if (!projectId) {
             console.error("No project loaded");
+            setupInFlight = false;
             return;
           }
           const files = await Workspace.fs.getFiles(projectId);
-          const uri = Workspace.window.getOpenedDocumentUri();
           const projectPath = await Workspace.fs.getDirectoryUri(projectId);
+          const uri = Workspace.window.getOpenedDocumentUri();
           await connection.sendRequest(InitializeMessage.type, {
             rootUri: projectPath,
             processId: 0,
@@ -261,8 +360,16 @@ export default function PreviewGame(_props: PreviewGameProps) {
           });
           preferences.initialized();
           initializedRef.current = true;
-          initializingResolveRef.current?.();
+          configureInspector(false);
+          aspectRatioSync.initialized();
+          const gate = initializingRef.current!;
+          gate.resolve();
+          await gate.promise;
+          if (!cancelled) sendRequestedDefinitions();
           setupInFlight = false;
+          if (!cancelled) {
+            Workspace.window.connectPlayer();
+          }
         };
 
         const onProtocol = async (e: Event) => {
@@ -279,52 +386,82 @@ export default function PreviewGame(_props: PreviewGameProps) {
                 !("id" in message) &&
                 message.method !== "textDocument/didSave"))
           ) {
-            if (!initializedRef.current) {
-              await initializingRef.current;
+            while (!initializedRef.current) {
+              await initializingRef.current!.promise;
             }
-            iframeChannelRef.current?.postMessage(message);
+            if (
+              DidSelectTextDocumentMessage.type.isNotification(message) &&
+              !workspaceSettings.preferences.peek().previewFollowsCursor
+            ) {
+              heldSelection = message;
+              const { textDocument, caret, selectedRange, userEvent } = message.params;
+              Workspace.window.syncHeldStart(
+                userEvent
+                  ? { file: textDocument.uri, line: (caret ?? selectedRange.start).line }
+                  : null,
+              );
+            } else {
+              if (StartGameMessage.type.isRequest(message)) {
+                releaseHeldSelection();
+              }
+              iframeChannelRef.current?.postMessage(message);
+            }
           }
 
           if (GameStartedMessage.type.is(message)) {
-            Workspace.window.startGame();
+            Workspace.window.syncGameStarted();
           }
-          if (GameToggledFullscreenModeMessage.type.is(message)) {
-            if (document.fullscreenElement) {
-              document.exitFullscreen();
-            } else {
-              previewRef.current?.requestFullscreen();
-            }
+          if (GameResizedMessage.type.isNotification(message)) {
+            const { width, height, aspectRatio } = message.params;
+            Workspace.window.syncGameSize({ width, height, aspectRatio });
           }
           if (GameExecutedMessage.type.is(message)) {
             const { executedLines, state, restarted } = message.params;
+            const last = message.params.lastLocation;
+            if (last) {
+              Workspace.window.syncGamePosition({
+                uri: last.uri,
+                line: last.range.end.line,
+              });
+            }
             const executedMap: Record<string, number[]> = {};
             for (const [uri, lines] of Object.entries(executedLines ?? {})) {
               executedMap[uri] = expandLineRanges(lines.ranges);
             }
             Workspace.window.setHighlights(executedMap);
             if (state === "running" && !restarted) {
-              const editor = Workspace.window.getActiveEditorForPane("logic");
-              if (editor) {
-                const { uri } = editor;
-                const lastExecutedLine = executedLines?.[uri]?.last;
-                if (lastExecutedLine != null) {
-                  Workspace.window.showDocument(
-                    uri,
-                    {
-                      start: { line: lastExecutedLine, character: 0 },
-                      end: { line: lastExecutedLine, character: 0 },
-                    },
-                    false,
-                  );
-                }
-              }
+              Workspace.window.followExecutedLines(executedLines);
             }
+          }
+          if (GameAwaitingInteractionMessage.type.isNotification(message)) {
+            Workspace.window.syncGameChoosing(!!message.params.choices);
+          }
+          if (GameChosePathToContinueMessage.type.isNotification(message)) {
+            const { option } = message.params;
+            Workspace.window.syncGameChose(
+              option
+                ? { uri: option.uri, line: option.range.start.line }
+                : undefined,
+            );
           }
           if (GameEndedMessage.type.is(message)) {
             Workspace.window.syncGameEnded(true);
           }
           if (DidChangeGameStateMessage.type.is(message)) {
-            const { launchState } = message.params;
+            workspace.previewInspectingDefinition.value = message.params.inspectingDefinition === true;
+            const {
+              launchState,
+              paused,
+              beat,
+              shownBeatDescription,
+              startRefusal,
+            } = message.params;
+            Workspace.window.syncGamePaused(paused);
+            Workspace.window.syncShownBeatDescription(shownBeatDescription ?? null);
+            Workspace.window.syncStartRefusal(startRefusal ?? null);
+            if (beat) {
+              Workspace.window.syncPreviewBeat(beat);
+            }
             if (launchState === "ended") {
               Workspace.window.syncGameEnded(true);
             } else if (launchState === "play" || launchState === "pause") {
@@ -333,7 +470,7 @@ export default function PreviewGame(_props: PreviewGameProps) {
           }
           if (GameExitedMessage.type.is(message)) {
             Workspace.window.setHighlights({});
-            Workspace.window.endGame();
+            Workspace.window.syncGameExited();
           }
           if (GameWorkerRestartedMessage.type.isNotification(message)) {
             const { location } = message.params;
@@ -343,63 +480,34 @@ export default function PreviewGame(_props: PreviewGameProps) {
                 ? {
                     actionLabel: "Show line",
                     onAction: () => {
-                      Workspace.window.showDocument(
+                      void Workspace.window.revealDocument(
                         location.uri,
                         location.range,
-                        true,
                       );
                     },
                   }
                 : {}),
             });
           }
-          if (ChangedEditorBreakpointsMessage.type.is(message)) {
-          }
-          if (ChangedEditorPinpointsMessage.type.is(message)) {
-          }
         };
 
-        const onFullscreenChange = async () => {
-          if (!initializedRef.current) return;
-          if (document.fullscreenElement) {
-            await iframeChannelRef.current?.sendRequest(
-              EnterGameFullscreenModeMessage.type,
-              {},
-            );
-          } else {
-            await iframeChannelRef.current?.sendRequest(
-              ExitGameFullscreenModeMessage.type,
-              {},
-            );
-          }
-        };
-
-        const onKeyDown = async (e: KeyboardEvent) => {
-          const editor = Workspace.window.getActiveEditorForPane("logic");
-          if (!editor) return;
-          if (e.key !== "PageUp" && e.key !== "PageDown") return;
-          const { uri, selectedRange } = editor;
-          const currLine = selectedRange?.start.line ?? 0;
-          const target = await Workspace.ls.getOffsetSourceLocation(
-            uri,
-            currLine,
-            e.key === "PageUp" ? -1 : 1,
-          );
-          if (target && target.file === uri) {
-            Workspace.window.showDocument(
-              uri,
-              {
-                start: { line: target.line, character: 0 },
-                end: { line: target.line, character: 0 },
-              },
-              true,
-            );
+        const onKeyDown = (e: KeyboardEvent) => {
+          if (workspaceShortcuts.matches(e, "previousBeat")) {
+            void skipBeat(-1);
+          } else if (workspaceShortcuts.matches(e, "nextBeat")) {
+            void skipBeat(1);
+          } else if (workspaceShortcuts.matches(e, "previousChoice")) {
+            void skipBeat(-1, "choice");
+          } else if (workspaceShortcuts.matches(e, "nextChoice")) {
+            void skipBeat(1, "choice");
+          } else if (workspaceShortcuts.matches(e, "replayBeat")) {
+            e.preventDefault();
+            Workspace.window.playBeat();
           }
         };
 
         window.addEventListener(MessageProtocol.event, onProtocol);
         window.addEventListener("keydown", onKeyDown);
-        document.addEventListener("fullscreenchange", onFullscreenChange);
 
         onLoadRef.current = onLoad;
         iframeRef.current?.addEventListener("load", onLoad);
@@ -409,9 +517,14 @@ export default function PreviewGame(_props: PreviewGameProps) {
         }
 
         cleanup = () => {
+          workspace.previewInspectingDefinition.value = false;
+          configureInspectorRef.current = undefined;
+          Workspace.window.disconnectPlayer();
+          preferences.dispose();
+          disposeFollowsCursor();
+          aspectRatioSync.dispose();
           window.removeEventListener(MessageProtocol.event, onProtocol);
           window.removeEventListener("keydown", onKeyDown);
-          document.removeEventListener("fullscreenchange", onFullscreenChange);
           iframeRef.current?.removeEventListener("load", onLoad);
           onLoadRef.current = null;
           iframeChannelRef.current?.removeEventListener?.(
@@ -432,12 +545,12 @@ export default function PreviewGame(_props: PreviewGameProps) {
   return (
     <>
       <style>{STYLE}</style>
-      <PreviewGameToolbar />
-      <div ref={previewRef} class="pg-iframe-wrap" id="preview">
+      <div class="pg-iframe-wrap">
         <iframe
           ref={iframeRef}
           id="iframe"
-          src={PLAYER_SRC}
+          title={title}
+          src={playerSrc}
           sandbox="allow-scripts allow-forms allow-same-origin"
           allow="autoplay"
           referrerpolicy="no-referrer"

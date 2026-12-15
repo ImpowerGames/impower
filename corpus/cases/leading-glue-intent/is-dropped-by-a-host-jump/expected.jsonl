@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"A\n","styledText":"A\n","tags":[],"display":[{"target":"action","text":"A ","pause":true,"extend":true}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:5","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"start","ok":true}
+{"op":"standing","status":"ready","untouched":false,"at":"main.sd:7:5","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"C\n","styledText":"C\n","tags":[],"display":[{"text":"C","group":"__group$elsewhere$0"}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:8:1","previous":"main.sd:7:5","restsAfter":"main.sd:7:5","callDepth":1},"diagnostics":[{"severity":"warning","message":"This line begins with `..`, but the line shown before it does not end with `..`, so it does not join it.","address":"main.sd:7:5"}],"conditions":[],"draws":0,"ambientReads":0}

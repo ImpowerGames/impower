@@ -1,232 +1,125 @@
-import { closeLintPanel } from "@codemirror/lint";
-import { combineConfig, Extension, Facet } from "@codemirror/state";
+import { Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
-import { closeReferencePanel } from "@impower/codemirror-vscode-lsp-client/src";
-import { closeKeyboardToolbar, openKeyboardToolbar } from "./keyboardToolbar";
-
-const isTouchEnvironment = () =>
-  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-    navigator.userAgent,
-  ) ||
-  (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-  navigator.maxTouchPoints > 0;
+import { fitToKeyboard, keyboard } from "@impower/impower-ui/layout";
+import {
+  closeKeyboardToolbar,
+  hasScriptMode,
+  openKeyboardToolbar,
+} from "./keyboardToolbar";
+import { raiseCaretOnScreen } from "../caretOnScreen";
+import { fitCoveredBottom } from "./caretScrollMargin";
 
 const viewportTheme = EditorView.baseTheme({
   "&": {
     overscrollBehavior: "none !important",
-    touchAction: "pan-y !important",
+    touchAction: "pan-y pinch-zoom !important",
   },
   "& *": {
     overscrollBehavior: "none !important",
-    touchAction: "pan-y !important",
+    touchAction: "pan-y pinch-zoom !important",
   },
   ".cm-scroller": {
     WebkitOverflowScrolling: "touch !important",
   },
 });
 
-const CLOSE_KEYBOARD_DELAY = 150;
-
 const viewportPlugin = ViewPlugin.fromClass(
   class {
     view: EditorView;
-    closeTimeout?: ReturnType<typeof setTimeout>;
+    frame?: number;
     destroyed = false;
-    lockedLayout = false;
+    ready = false;
+    releaseFit: () => void;
 
     constructor(view: EditorView) {
       this.view = view;
+      this.releaseFit = fitToKeyboard(() => this.onKeyboardFit());
       this.bind();
-      this.onVisualViewportUpdate();
+      this.ready = true;
+      this.onKeyboardUpdate();
     }
 
-    openKeyboardUI(keyboardHeight: number) {
-      requestAnimationFrame(() => {
-        if (this.destroyed) return;
-        document.body.style.setProperty(
-          "--keyboard-height",
-          `${keyboardHeight}px`,
-        );
-        document.documentElement.classList.add("keyboard-open");
-        this.view.dom.classList.add("keyboard-open");
-        openKeyboardToolbar(this.view);
-        closeLintPanel(this.view);
-        closeReferencePanel(this.view);
-      });
-    }
-
-    closeKeyboardUI() {
-      requestAnimationFrame(() => {
-        if (this.destroyed) return;
-        this.lockedLayout = false;
-        document.body.style.height = "";
-        document.documentElement.classList.remove("keyboard-open");
-        this.view.dom.classList.remove("keyboard-open");
-        closeKeyboardToolbar(this.view);
-      });
-    }
-
-    onVisualViewportUpdate = (e?: Event) => {
-      const config = this.view.state.facet(mobileViewportManagerConfig);
-
-      if (!config.isTouchEnvironment()) {
-        return;
-      }
-
-      const vv = window.visualViewport;
-      if (!vv) return;
-
-      window.scrollTo(0, 0);
-
-      const root = this.view.dom.getRootNode() as Document | ShadowRoot;
-
-      const activeElt = root.activeElement;
-      const isActiveEltEditable =
-        activeElt &&
-        (activeElt instanceof HTMLInputElement ||
-          activeElt instanceof HTMLTextAreaElement ||
-          (activeElt as HTMLElement).isContentEditable);
-      const isEditorInputFocused =
-        this.view.hasFocus ||
-        (activeElt && this.view.dom.contains(activeElt) && isActiveEltEditable);
-
-      const isFocusEvent = e?.type === "focusin" || e?.type === "focus";
-
-      const isBlurEvent = e?.type === "focusout" || e?.type === "blur";
-
-      const keyboardHeight = window.innerHeight - vv.height;
-
-      if (
-        keyboardHeight > 0 &&
-        !isFocusEvent &&
-        (isBlurEvent || !isEditorInputFocused)
-      ) {
-        if (!this.closeTimeout) {
-          this.closeTimeout = setTimeout(() => {
-            this.closeKeyboardUI();
-            this.closeTimeout = undefined;
-          }, CLOSE_KEYBOARD_DELAY);
+    onKeyboardFit() {
+      if (this.ready && !this.destroyed && keyboard().open) {
+        if (this.editorFocused()) {
+          this.view.dom.classList.add("keyboard-open");
         }
-        return;
+        if (this.view.hasFocus) {
+          raiseCaretOnScreen(this.view);
+        }
       }
+      this.onKeyboardUpdate();
+    }
 
-      if (this.closeTimeout) {
-        clearTimeout(this.closeTimeout);
-        this.closeTimeout = undefined;
+    editorFocused() {
+      const root = this.view.dom.getRootNode() as Document | ShadowRoot;
+      const active = root.activeElement;
+      return (
+        this.view.hasFocus ||
+        (active != null &&
+          this.view.dom.contains(active) &&
+          (active instanceof HTMLInputElement ||
+            active instanceof HTMLTextAreaElement ||
+            (active as HTMLElement).isContentEditable))
+      );
+    }
+
+    apply() {
+      const open = keyboard().open && this.editorFocused();
+      this.view.dom.classList.toggle("keyboard-open", open);
+      if (!hasScriptMode(this.view.state)) {
+        if (open) openKeyboardToolbar(this.view);
+        else closeKeyboardToolbar(this.view);
       }
-
-      this.lockedLayout = true;
-      document.body.style.height = `${vv.height}px`;
-
-      const isKeyboardVisible = keyboardHeight > 0;
-
-      if (isKeyboardVisible) {
-        this.openKeyboardUI(keyboardHeight);
+      if (open && this.view.hasFocus) {
+        raiseCaretOnScreen(this.view);
       } else {
-        this.closeKeyboardUI();
+        fitCoveredBottom(this.view);
       }
+    }
 
-      if (isKeyboardVisible && this.view.hasFocus) {
-        requestAnimationFrame(() => {
-          this.view.dispatch({
-            effects: EditorView.scrollIntoView(this.view.state.selection.main, {
-              y: "nearest",
-            }),
-          });
-        });
-      }
+    onKeyboardUpdate = () => {
+      if (this.frame != null) return;
+      this.frame = requestAnimationFrame(() => {
+        this.frame = undefined;
+        if (!this.destroyed) this.apply();
+      });
     };
 
     bind() {
-      window.visualViewport?.addEventListener(
-        "resize",
-        this.onVisualViewportUpdate,
-      );
-      window.visualViewport?.addEventListener(
-        "scroll",
-        this.onVisualViewportUpdate,
-      );
-      window.addEventListener("focusout", this.onVisualViewportUpdate);
-      this.view.scrollDOM.addEventListener(
-        "focus",
-        this.onVisualViewportUpdate,
-      );
-      this.view.scrollDOM.addEventListener("blur", this.onVisualViewportUpdate);
+      window.addEventListener("focusout", this.onKeyboardUpdate);
+      this.view.scrollDOM.addEventListener("focus", this.onKeyboardUpdate);
+      this.view.scrollDOM.addEventListener("blur", this.onKeyboardUpdate);
     }
 
     unbind() {
-      window.visualViewport?.removeEventListener(
-        "resize",
-        this.onVisualViewportUpdate,
-      );
-      window.visualViewport?.removeEventListener(
-        "scroll",
-        this.onVisualViewportUpdate,
-      );
-      window.removeEventListener("focusout", this.onVisualViewportUpdate);
-      this.view.scrollDOM.removeEventListener(
-        "focus",
-        this.onVisualViewportUpdate,
-      );
-      this.view.scrollDOM.removeEventListener(
-        "blur",
-        this.onVisualViewportUpdate,
-      );
-      if (this.closeTimeout) {
-        clearTimeout(this.closeTimeout);
+      window.removeEventListener("focusout", this.onKeyboardUpdate);
+      this.view.scrollDOM.removeEventListener("focus", this.onKeyboardUpdate);
+      this.view.scrollDOM.removeEventListener("blur", this.onKeyboardUpdate);
+      if (this.frame != null) {
+        cancelAnimationFrame(this.frame);
       }
     }
 
     destroy() {
       this.destroyed = true;
       this.unbind();
-      if (this.lockedLayout) {
-        document.body.style.height = "";
-        document.documentElement.classList.remove("keyboard-open");
-      }
+      this.releaseFit();
+      this.view.dom.classList.remove("keyboard-open");
     }
   },
 );
 
-export interface MobileViewportManagerOptions {
-  isTouchEnvironment?: () => boolean;
-}
-
-export interface MobileViewportManagerConfig extends MobileViewportManagerOptions {
-  isTouchEnvironment: () => boolean;
-}
-
-const mobileViewportManagerConfig = Facet.define<
-  MobileViewportManagerConfig,
-  MobileViewportManagerConfig
->({
-  combine(configs) {
-    return combineConfig(configs, {});
-  },
-});
-
-export function mobileViewportManager(
-  options: MobileViewportManagerOptions = {},
-): Extension {
-  const config: MobileViewportManagerConfig = {
-    isTouchEnvironment,
-    ...options,
-  };
-
-  if (!config.isTouchEnvironment()) {
-    return [];
-  }
-
+export function mobileViewportManager(): Extension {
   return [
     viewportTheme,
     viewportPlugin,
-    mobileViewportManagerConfig.of(config),
     EditorView.domEventObservers({
-      focus: (e, view) => {
-        view.plugin(viewportPlugin)?.onVisualViewportUpdate(e);
+      focus: (_, view) => {
+        view.plugin(viewportPlugin)?.onKeyboardUpdate();
       },
-      blur: (e, view) => {
-        view.plugin(viewportPlugin)?.onVisualViewportUpdate(e);
+      blur: (_, view) => {
+        view.plugin(viewportPlugin)?.onKeyboardUpdate();
       },
     }),
   ];

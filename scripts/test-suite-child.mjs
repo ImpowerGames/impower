@@ -40,6 +40,9 @@ export function assertAttemptBinding(expected,{id,directory}={}) {
     throw new Error('Supervisor proof does not match the enclosing attempt');
 }
 
+export const confirmedNoHelper = evidence => evidence?.helperLaunched === false && evidence.launchAuthorized === false
+  && evidence.exitConfirmed === true && evidence.status === 'not-run';
+
 export function readTreeProof(expected,{identify=processIdentity,close}={}) {
   if(!identity(expected.launcher))throw new Error('Recorded launcher identity is missing or invalid');
   if(expected.platform==='linux'&&!same(expected.launcher,expected.helper))throw new Error('Linux launcher/helper identity differs');
@@ -476,7 +479,7 @@ export async function runOwnedChild({prepared,reservationToken,env=process.env,i
       const launcherNow=identity(expected.launcher)?identify(expected.launcher.pid):undefined;
       confirmed=helperNow===null&&launcherNow===null;
     } catch(error) {protocolError??=error.message;}
-    return {...expected,status:confirmed?'not-run':'unknown',exit:null,signal:null,exitConfirmed:confirmed,
+    return {...expected,helper:confirmed?helper:expected.helper,status:confirmed?'not-run':'unknown',exit:null,signal:null,exitConfirmed:confirmed,
       launchAuthorized:false,launcherClose:close,helperExitEvidence:confirmed?{identity:helper,observation:'original-identity-absent'}:null,
       launchError,coordinationError,protocolError,diagnostics};
   }

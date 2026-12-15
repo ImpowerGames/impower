@@ -1,0 +1,20 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  choose
+    * [Choice 1]
+    * [Choice 2]
+    * if false Impossible choice
+    * -> default
+  then
+    After choice
+  end
+  -> again
+
+end
+scene default
+  This is default.
+  done
+end

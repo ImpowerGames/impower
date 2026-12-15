@@ -1,5 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { TYPECHECK_MODE_NAMES } from "./LuauDocumentChecker";
+import { defineMemberContent, defineTypeNode } from "../utils/defineParts";
 
 export interface TypecheckSetting {
   value: string;
@@ -50,9 +51,11 @@ export function configTypecheckSetting(tree: Tree, read: Read): TypecheckSetting
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== "LuauDefine") continue;
     const name = descendant(node, "LuauDefineName");
-    const parent = descendant(node, "LuauDefineParentName");
+    const parent = defineTypeNode(node);
     if (!name || !parent || read(name.from, name.to) !== "typecheck" || read(parent.from, parent.to) !== "config") continue;
-    for (const property of descendants(node, "LuauPropertyDefinition")) {
+    const members = defineMemberContent(node);
+    for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
+      if (property.name !== "LuauPropertyDefinition") continue;
       const variable = descendant(property, "LuauVariableName");
       const assignment = descendant(property, "LuauAssignmentOperation");
       if (!variable || !assignment || read(variable.from, variable.to) !== "mode") continue;

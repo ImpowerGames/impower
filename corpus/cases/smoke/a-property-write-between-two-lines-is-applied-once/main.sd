@@ -1,0 +1,7 @@
+store t = { value = 5 }
+scene start
+  {t.value}
+  & t.value = t.value * t.value
+  {t.value}
+  -> DONE
+end

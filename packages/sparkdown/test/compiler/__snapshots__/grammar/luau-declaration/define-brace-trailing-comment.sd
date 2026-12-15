@@ -1,0 +1,4 @@
+define shadow.soft {} -- note
+define shadow.hard {
+  blur = 0
+} --[[ a ]] -- b

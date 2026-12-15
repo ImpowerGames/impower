@@ -1,0 +1,8 @@
+{
+  "area": "first-class-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FirstClassFunctions.test.ts",
+    "test": "bare knot names as values > pass bare knot name as a function argument"
+  }
+}

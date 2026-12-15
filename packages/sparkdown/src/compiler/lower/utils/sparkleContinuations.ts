@@ -28,6 +28,7 @@ const INVALID_ENTRY_NAMES = nodeNameSet([
   "LuauStructInvalidHeader",
   "LuauStructBlockItemMark",
   "LuauSparkleBlockUnknown",
+  "LuauSparkleBlockAssign",
   "LuauStructStrayBlockClose",
 ]);
 
@@ -82,9 +83,6 @@ export function joinSparkleContinuations(
             joins.joined.add(node.from);
           }
           blockEntries(node);
-          state.open = null;
-          break;
-        case "LuauStructBlockProperty":
           state.open = null;
           break;
         default:

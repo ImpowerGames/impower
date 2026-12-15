@@ -1,0 +1,12 @@
+scene start
+  choose
+    HERO: A .. >
+    if true then
+      .. B ..
+    end
+    .. C
+    + [Yes]
+      Fine.
+  end
+  After.
+end

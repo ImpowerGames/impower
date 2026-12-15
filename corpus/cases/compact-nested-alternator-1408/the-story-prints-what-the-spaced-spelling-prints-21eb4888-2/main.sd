@@ -1,0 +1,8 @@
+function f(c)
+  if c then local v = cycle match("x") | x = "a" end | else end
+  return 3
+end
+
+scene start
+  Value {f(true)}.
+end

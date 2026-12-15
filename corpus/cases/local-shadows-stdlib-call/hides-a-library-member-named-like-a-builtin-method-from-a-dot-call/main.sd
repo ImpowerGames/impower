@@ -1,0 +1,4 @@
+scene start
+  local string = { upper = function(s) return 'mine' end }
+  Got {string.upper('a')}.
+end

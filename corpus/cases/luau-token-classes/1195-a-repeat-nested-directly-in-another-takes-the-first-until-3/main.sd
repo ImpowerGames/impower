@@ -1,0 +1,7 @@
+store n = 0
+scene start
+  repeat
+    repeat n = n + 1 until true
+  until n >= 1
+  Count {n}.
+end

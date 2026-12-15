@@ -1,4 +1,7 @@
+import type { ThemeVariables } from "../../../sparkle-style-transformer/src/types/themeVariables";
 import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { sparkleBlockPreludes } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { escapeCssIdentifier, getThemeVariableName } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { type SparkleNode } from "../parser/parser";
 import { builtins } from "./builtins";
 import { sparkleSelectorToCssSelector } from "./css";
@@ -6,6 +9,7 @@ import { VElement, VNode } from "./vnode";
 
 export interface RendererOptions {
   breakpoints: Record<string, number>;
+  theme: ThemeVariables;
   attrAliases?: Record<string, string>;
   cssAliases?: Record<string, string>;
   interpolate?: (template: string, context: Record<string, any>) => string;
@@ -23,6 +27,7 @@ export interface RenderContext {
   state: Record<string, any>;
   scope?: Record<string, any>;
   options: RendererOptions;
+  afterCombinator?: boolean;
 }
 
 export function renderCssVDOM(
@@ -265,19 +270,19 @@ export function renderVNode(
       };
     }
     if (type === "property" && args?.["key"]) {
-      return sparklePropertyToCssProperty(args?.["key"], args?.["value"], cssAliases);
+      return sparklePropertyToCssProperty(args?.["key"], args?.["value"], ctx.options.theme, cssAliases);
     }
-    const selector = sparkleSelectorToCssSelector(type, breakpoints);
-    const selfTargetedSelector =
-      selector.startsWith("[") || selector.startsWith(":")
-        ? "&" + selector
-        : selector;
+    const selector = sparkleSelectorToCssSelector(type, breakpoints, ctx.afterCombinator);
+    if (selector === undefined) {
+      return "";
+    }
+    const blockCtx = selector.afterCombinator ? { ...ctx, afterCombinator: true } : ctx;
     const blockContent = (children ?? [])
       .map((c, i) => {
-        return renderVNode(c, ctx, el, i) as string;
+        return renderVNode(c, blockCtx, el, i) as string;
       })
       .join(" ");
-    return `${selfTargetedSelector} { ${blockContent} }`;
+    return sparkleBlockPreludes(selector).reduceRight((inner, prelude) => `${prelude} { ${inner} }`, blockContent);
   }
 
   if (el.root === "animation") {
@@ -292,7 +297,7 @@ export function renderVNode(
       };
     }
     if (type === "property" && args?.["key"]) {
-      return sparklePropertyToCssProperty(args?.["key"], args?.["value"], cssAliases);
+      return sparklePropertyToCssProperty(args?.["key"], args?.["value"], ctx.options.theme, cssAliases);
     }
     if (type === "keyframes" && children?.length) {
       const max = children.length - 1;
@@ -308,7 +313,7 @@ export function renderVNode(
         })
         .join(" ");
       const name = parent?.args?.["name"];
-      return `@keyframes ${name} { ${styleContent} }`;
+      return `@keyframes ${escapeCssIdentifier(name ?? "")} { ${styleContent} }`;
     }
     if (type === "timing" && children?.length) {
       const name = parent?.args?.["name"];
@@ -349,38 +354,27 @@ export function renderVNode(
         timing.iterations,
         timing.direction,
         timing.fill,
-        name,
+        name && escapeCssIdentifier(name),
       ]
         .filter(Boolean)
         .join(" ");
-      const animationDeclaration = `--theme-animation-${name}: ${shorthand};`;
+      const animationDeclaration = `${escapeCssIdentifier(getThemeVariableName("animation", name))}: ${shorthand};`;
       return `:is(:root,:host) { ${animationDeclaration} }`;
     }
 
     return "";
   }
 
-  if (el.root === "theme") {
-    if (type === "theme") {
-      const styleContent = (children ?? [])
-        .map((c, i) => "--theme-" + renderVNode(c, ctx, el, i))
-        .join("");
-      const name = el.args?.["name"];
-      return {
-        tag: "style",
-        props: {},
-        children: [
-          `:is([theme="${name}"],.theme-${name}) > * { ${styleContent} }`,
-        ],
-      };
-    }
-    if (type === "property" && args?.["key"]) {
-      return sparklePropertyToCssProperty(args?.["key"], args?.["value"], cssAliases);
-    }
-    const content = (children ?? [])
-      .map((c, i) => renderVNode(c, ctx, el, i) as string)
-      .join("");
-    return `${type}-${content}`;
+  if (el.root === "theme" && type === "theme") {
+    const styleContent = themeDeclarations(children ?? [], [], ctx.options.theme, cssAliases).join(" ");
+    const name = escapeCssIdentifier(el.args?.["name"] ?? "");
+    return {
+      tag: "style",
+      props: {},
+      children: [
+        `:is([theme="${name}"],.theme-${name}) > * { ${styleContent} }`,
+      ],
+    };
   }
 
   console.warn("Unhandled node type:", type, el);
@@ -443,7 +437,7 @@ function renderBuiltinVNode(
 
     const styleEntries: [string, string][] = [];
     for (const [k, v] of Object.entries(spreadProps)) {
-      styleEntries.push(...getCssEquivalent(k, v, false));
+      styleEntries.push(...getCssEquivalent(k, v, ctx.options.theme, false));
     }
 
     if (!Number.isNaN(Number(spreadProps["value"]))) {
@@ -638,11 +632,34 @@ function defaultInterpolate(
 function sparklePropertyToCssProperty(
   key: string,
   value: unknown,
+  theme: ThemeVariables,
   cssAliases?: Record<string, string>,
 ) {
   let aliasedKey = cssAliases?.[key] ?? key;
-  const cssEntries = getCssEquivalent(aliasedKey, value);
+  const cssEntries = getCssEquivalent(aliasedKey, value, theme);
   return cssEntries.map(([k, v]) => `${k}:${v};`).join(" ");
+}
+
+function themeDeclarations(
+  nodes: SparkleNode[],
+  path: string[],
+  theme: ThemeVariables,
+  cssAliases?: Record<string, string>,
+): string[] {
+  return nodes.flatMap((node) => {
+    if (node.type !== "property") {
+      return themeDeclarations(node.children ?? [], [...path, node.type], theme, cssAliases);
+    }
+    const key = node.args?.["key"];
+    if (!key) {
+      return [];
+    }
+    return getCssEquivalent(cssAliases?.[key] ?? key, node.args?.["value"], theme).map(([property, value]) => {
+      const [type, ...names] = [...path, property];
+      const variable = names.length > 0 ? getThemeVariableName(type!, names.join("-")) : `--theme-${type}`;
+      return `${escapeCssIdentifier(variable)}:${value};`;
+    });
+  });
 }
 
 function getInheritanceChain(

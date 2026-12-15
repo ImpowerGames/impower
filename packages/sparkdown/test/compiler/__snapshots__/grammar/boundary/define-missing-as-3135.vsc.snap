@@ -1,0 +1,23 @@
+text.source.sparkdown [0..57]
+ ├─ meta.function.luau [0..30]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.luau [7..14]: "display"
+ │   ├─ punctuation.whitespace.optional.sd [14..15]: " "
+ │   ├─ entity.name.type.define.parent.luau [15..25]: "typewriter"
+ │   ├─ punctuation.whitespace.optional.sd [25..26]: " "
+ │   └─ keyword.control.as.luau [26..30]: "with"
+ ├─ Newline [30..31]: "\n"
+ ├─ meta.function.luau [31..52]
+ │   └─ meta.embedded.block.luau [31..52]
+ │       ├─ punctuation.whitespace.optional.sd [31..33]: "  "
+ │       ├─ variable.other.readwrite.luau [33..45]: "letter_pause"
+ │       ├─ punctuation.whitespace.optional.sd [45..46]: " "
+ │       ├─ keyword.operator.assignment.luau [46..47]: "="
+ │       ├─ punctuation.whitespace.optional.sd [47..48]: " "
+ │       └─ constant.numeric.decimal.luau [48..52]: "0.04"
+ ├─ Newline [52..53]: "\n"
+ ├─ meta.function.luau [53..56]
+ │   └─ meta.embedded.block.luau [53..56]
+ │       └─ keyword.control.end.luau [53..56]: "end"
+ └─ Newline [56..57]: "\n"

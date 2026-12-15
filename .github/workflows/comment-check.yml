@@ -2,7 +2,7 @@ name: Comment Check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
 
 concurrency:
   group: comment-check-${{ github.ref }}
@@ -77,7 +77,8 @@ jobs:
           COMMENT_POLICY_REQUIRE_TYPESCRIPT: "1"
           COMMENT_POLICY_REQUIRE_YAML: "1"
           MERGE_BASE: ${{ steps.merge-base.outputs.sha }}
-        run: node .github/scripts/check-comments.mjs --files "$RUNNER_TEMP/pull-request-files.json" --merge-base "$MERGE_BASE"
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/check-comments.mjs --files "$RUNNER_TEMP/pull-request-files.json" --merge-base "$MERGE_BASE" --head "$HEAD_SHA"
 
   comment-check:
     needs: [changes, comments]

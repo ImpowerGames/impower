@@ -1,0 +1,8 @@
+{
+  "area": "stdlib-batch-1",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/StdlibBatch1.test.ts",
+    "test": "utf8.codes > empty string yields nothing"
+  }
+}

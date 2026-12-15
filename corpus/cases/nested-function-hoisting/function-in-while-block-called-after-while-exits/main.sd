@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local i = 0
+while i < 1 do
+  function inner(n) return n - 1 end
+  i = i + 1
+end
+assert(inner(10) == 9, "got " .. tostring(inner(10)))
+
+end

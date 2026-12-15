@@ -1,0 +1,9 @@
+function f()
+  local x: typeof({ k = 1 }) =
+    { k = 2 }
+  return x.k
+end
+
+scene start
+  {f()}
+end

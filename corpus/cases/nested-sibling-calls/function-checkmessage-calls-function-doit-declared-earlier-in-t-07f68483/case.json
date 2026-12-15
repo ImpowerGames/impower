@@ -1,0 +1,8 @@
+{
+  "area": "nested-sibling-calls",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/NestedSiblingCalls.test.ts",
+    "test": "nested-function siblings capture each other as upvalues > function checkmessage() calls function doit() declared earlier in the same scope"
+  }
+}

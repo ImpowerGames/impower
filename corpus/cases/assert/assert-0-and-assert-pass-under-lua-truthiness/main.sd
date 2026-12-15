@@ -1,0 +1,9 @@
+scene start
+  & run()
+  done
+end
+
+function run()
+assert(0)
+assert("")
+end

@@ -1,9 +1,11 @@
-import { openSearchPanel } from "@codemirror/search";
 import { EditorState } from "@codemirror/state";
 import { EditorView, showPanel } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
 import EDITOR_THEME from "../src/modules/script-editor/constants/EDITOR_THEME";
-import { customSearchPanel } from "../src/modules/script-editor/utils/extensions/customSearch";
+import {
+  customGotoLinePanel,
+  openCustomGotoLinePanel,
+} from "../src/modules/script-editor/utils/extensions/gotoLinePanel";
 
 const HOST_CHROME_Z_MIN = 10;
 const HOST_CHROME_Z_MAX = 20;
@@ -91,16 +93,17 @@ describe("editor panel layering vs the host app's chrome (#337)", () => {
     );
   });
 
-  it("keeps the open search panel above the host's header band", () => {
-    const view = mount(customSearchPanel());
-    openSearchPanel(view);
+  it("keeps the open go-to-line panel above the host's header band", () => {
+    const view = mount(customGotoLinePanel());
+    openCustomGotoLinePanel(view);
 
     const panels = view.dom.querySelector(".cm-panels-top");
-    const panel = view.dom.querySelector<HTMLElement>(".cm-panel.cm-search");
+    const panel = view.dom.querySelector<HTMLElement>(".cm-panel.cm-gotoLine");
     expect(panels).toBeTruthy();
     expect(panel).toBeTruthy();
 
-    expect(resolved(panel!, "margin-top")).toBe("-48px");
+    expect(resolved(panel!, "margin-top") ?? "0").not.toMatch(/^-/);
+    expect(resolved(panels!, "top")).toBeNull();
 
     const z = resolvedZ(panels!);
     expect(z).not.toBeNull();
@@ -114,6 +117,22 @@ describe("editor panel layering vs the host app's chrome (#337)", () => {
     const tooltipZ = resolvedZ(tooltip);
     expect(tooltipZ).not.toBeNull();
     expect(z!).toBeLessThan(tooltipZ!);
+  });
+
+  it("starts every top panel at the editor's top edge, below the host's title bar (#2211)", () => {
+    const view = mount(
+      showPanel.of(() => ({
+        dom: Object.assign(document.createElement("div"), {
+          className: "cm-probe-top",
+        }),
+        top: true,
+      }))
+    );
+
+    const panel = view.dom.querySelector<HTMLElement>(".cm-panel.cm-probe-top");
+    expect(panel).toBeTruthy();
+    expect(resolved(panel!, "margin-top") ?? "0").not.toMatch(/^-/);
+    expect(resolved(panel!, "transform")).toBeNull();
   });
 
   it("leaves bottom panels below the whole host chrome band", () => {
@@ -133,5 +152,32 @@ describe("editor panel layering vs the host app's chrome (#337)", () => {
     expect(z).not.toBeNull();
     expect(Number.isFinite(z)).toBe(true);
     expect(z!).toBeLessThan(HOST_CHROME_Z_MIN);
+  });
+});
+
+const bottomPanel = (className: string, hidden = false) =>
+  showPanel.of(() => {
+    const dom = document.createElement("div");
+    dom.className = className;
+    dom.hidden = hidden;
+    return { dom, top: false };
+  });
+
+describe("the line above the writer bar (I-2716)", () => {
+  it("draws no edge on the bottom panels' container, so a hidden status line and a hidden toolbar add nothing to the bar's own border", () => {
+    const view = mount(
+      bottomPanel("cm-toolbar cm-status", true),
+      bottomPanel("cm-toolbar cm-keyboard-toolbar")
+    );
+    const panels = view.dom.querySelector(".cm-panels-bottom")!;
+    expect(resolved(panels, "border-top") ?? "none").not.toMatch(/solid/);
+  });
+
+  it("puts the divider on the status line itself, the one bottom panel without an edge of its own", () => {
+    const view = mount(bottomPanel("cm-toolbar cm-status"));
+    const status = view.dom.querySelector(".cm-panels-bottom > .cm-status")!;
+    expect(resolved(status, "border-top")).toBe(
+      "1px solid var(--editor-panel-edge)"
+    );
   });
 });

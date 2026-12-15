@@ -5,7 +5,7 @@ import { resolve, dirname, relative, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { readReports } from './feedback-reports.mjs';
-import { hydrateReports, persistReports, prepareReports, inspectReportsArchive } from './feedback-archive.mjs';
+import { hydrateReports, persistReports, prepareReports, inspectReportsArchive, ReportsIndexResolutionError } from './feedback-archive.mjs';
 import { readRepos, ticketsRepo } from '../../repos.mjs';
 
 const REPOS = readRepos();
@@ -250,21 +250,38 @@ export async function readPlan(api) {
   return { ...makePlan(body, comments, references, ledger), archive: { index: archive.index, chunks: archive.chunks, superseded: archive.superseded } };
 }
 
-export async function lookupReports(api, problemId) {
+export async function lookupReports(api, problemId, { checkIndex = false } = {}) {
   const body = (await api.inbox()).body;
   const comments = await api.comments();
-  const archive = inspectReportsArchive(body, comments, fencedAt);
-  if (problemId && !Object.hasOwn(archive.problems, problemId)) throw new Error(`Unknown archived problem ${problemId}; inspect pending intake or run reports without an ID.`);
+  let archive;
+  let warning;
+  try {
+    archive = inspectReportsArchive(body, comments, fencedAt);
+  } catch (error) {
+    if (!(error instanceof ReportsIndexResolutionError) || checkIndex) throw error;
+    warning = `${error.message} Showing pending intake only.`;
+  }
+  if (checkIndex) {
+    if (archive.index === null) throw new Error('The inbox does not have a reports index pointer.');
+    return { inbox: `${REPO}#${INBOX}`, index: archive.index, chunks: archive.chunks.length };
+  }
+  const problems = archive?.problems ?? {};
+  if (archive && problemId && !Object.hasOwn(problems, problemId)) throw new Error(`Unknown archived problem ${problemId}; inspect pending intake or run reports without an ID.`);
   const pending = comments.flatMap(comment => {
+    let intake;
     let reason;
-    try { if (!parseIntake(comment)) return []; } catch (error) { reason = error.message; }
-    if (problemId && !new RegExp(`\\b${problemId}\\b`).test(comment.body)) return [];
+    try {
+      intake = parseIntake(comment);
+      if (!intake) return [];
+    } catch (error) { reason = error.message; }
+    if (problemId && intake?.problemId !== problemId && !new RegExp(`\\b${problemId}\\b`).test(comment.body)) return [];
     const points = Array.from(comment.body);
     return [{ id: comment.id, html_url: comment.html_url, body: problemId ? comment.body : points.slice(0, 1200).join(''), ...(points.length > 1200 && !problemId ? { truncated: true } : {}), ...(reason ? { reason } : {}) }];
   });
+  if (warning) return { reports: [], pending, archive: null, warning };
   const reports = problemId
-    ? [{ ...archive.problems[problemId], task: taskOf(archive.problems[problemId].status) }]
-    : Object.values(archive.problems).map(row => ({ problemId: row.problemId, task: taskOf(row.status), skill: row.skill, status: row.status, reports: row.sessions.length, historyIncomplete: row.historyIncomplete, friction: reportExcerpt(row.friction), edit: reportExcerpt(row.edit) }));
+    ? [{ ...problems[problemId], task: taskOf(problems[problemId].status) }]
+    : Object.values(problems).map(row => ({ problemId: row.problemId, task: taskOf(row.status), skill: row.skill, status: row.status, reports: row.sessions.length, historyIncomplete: row.historyIncomplete, friction: reportExcerpt(row.friction), edit: reportExcerpt(row.edit) }));
   return { reports, pending, archive: { index: archive.index, chunks: archive.chunks, superseded: archive.superseded } };
 }
 
@@ -478,10 +495,13 @@ export function github(scratch, run = args => execFileSync('gh', args, { encodin
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     const [command, file, ...extra] = process.argv.slice(2);
-    const usage = 'Usage: node triage-skill-feedback.mjs reports [F-id] | plan|preview|apply <absolute-plan.json>';
+    const usage = 'Usage: node triage-skill-feedback.mjs reports [F-id | --check-index] | plan|preview|apply <absolute-plan.json>';
     if (command === 'reports') {
-      if (extra.length || (file && !/^F-[1-9]\d*$/.test(file))) throw new Error(usage);
-      console.log(JSON.stringify(await lookupReports(github(tmpdir()), file), null, 2));
+      const checkIndex = file === '--check-index';
+      if (extra.length || (file && !checkIndex && !/^F-[1-9]\d*$/.test(file))) throw new Error(usage);
+      const result = await lookupReports(github(tmpdir()), checkIndex ? undefined : file, { checkIndex });
+      if (result.warning) console.warn(result.warning);
+      console.log(JSON.stringify(result, null, 2));
     } else {
     if (!['plan', 'preview', 'apply'].includes(command) || !file || extra.length) throw new Error(usage);
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(file)) throw new Error('Use an absolute plan path outside the checkout.');

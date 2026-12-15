@@ -1,0 +1,10 @@
+store t = {3, 1, 2}
+function less(a, b)
+  return a < b
+end
+
+scene start
+  A
+  B
+  C
+end

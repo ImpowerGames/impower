@@ -1,0 +1,6 @@
+const LIMIT = 5
+
+scene start
+  ALICE:
+    The limit is {LIMIT + 1} tonight.
+end

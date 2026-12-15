@@ -1,0 +1,26 @@
+function f()
+  local n = 0
+  local function store(x) n = n + #x end
+  store "abc"
+  store {1, 2}
+  store --[[ note ]] ("de")
+  return n
+end
+function g()
+  local store = 3
+  return
+    store
+end
+function h()
+  local store = 4
+  return store --[[ note
+  ]]
+end
+function k()
+  local store --[[ note
+  ]] = 5
+  return store
+end
+scene start
+  Go {f()} {g()} {h()} {k()}.
+end

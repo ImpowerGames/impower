@@ -1,0 +1,10 @@
+scene start
+  label here
+  Here {here}.
+  if not again then
+    & again = true
+    -> here
+  end
+  done
+end
+store again = false

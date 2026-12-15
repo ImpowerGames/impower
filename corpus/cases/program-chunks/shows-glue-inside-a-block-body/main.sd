@@ -1,0 +1,6 @@
+scene start
+  HERO:
+    First ..
+    .. second.
+  done
+end

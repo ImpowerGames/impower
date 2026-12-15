@@ -1,0 +1,11 @@
+function f()
+  repeat
+    if true then
+      local y = 1
+  until true
+end
+
+scene start
+  Closing line.
+  done
+end

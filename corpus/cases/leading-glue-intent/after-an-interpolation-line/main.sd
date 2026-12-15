@@ -1,0 +1,5 @@
+store n = 3
+scene start
+  {n}
+  .. B
+end

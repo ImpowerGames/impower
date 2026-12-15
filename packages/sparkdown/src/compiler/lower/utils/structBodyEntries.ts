@@ -53,8 +53,6 @@ function elementEntries(nodes: SyntaxNode[], joins: SparkleJoins): StructEntry[]
         children, continuations: joins.continuations.get(node.from)?.flatMap(sparklePartNodes),
       });
       else if (children) entries.push(...children);
-    } else if (node.name === "LuauStructBlockProperty") {
-      entries.push({ kind: "property", shape: node, line: node, children: null });
     } else {
       for (const branch of sparkleControlBranches(node)) {
         entries.push(...elementEntries(sparkleBlockEntries(branch.content), joins));

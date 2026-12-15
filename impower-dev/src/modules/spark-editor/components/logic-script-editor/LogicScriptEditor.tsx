@@ -1,8 +1,32 @@
+import { useCoarsePointer } from "@impower/impower-ui/layout";
+import type { ApplyEditorEditResult } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
 import SparkdownScriptEditor from "@impower/sparkdown-document-views/src/modules/script-editor/SparkdownScriptEditor";
 import { useComputed } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { debounce } from "../../utils/debounce";
+import { showSnackbar } from "../../utils/snackbar";
+import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
+import { editorAtSend } from "../../workspace/editorAtSend";
+import { useScriptMode, useScriptReadonly } from "../../workspace/useActiveEditor";
+import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
 import workspace from "../../workspace/WorkspaceStore";
+import { toggleAddPanel } from "../add-panel";
+import ScriptHeader from "../script-header/ScriptHeader";
+import WriterBar from "../writer-bar/WriterBar";
+import {
+  keepsTypingOver,
+  reloadsForWrite,
+  rewritesTypingAfter,
+} from "./reloadsForWrite";
+
+type WorkspaceWindow =
+  (typeof import("../../workspace/Workspace"))["Workspace"]["window"];
+
+const withWindow = (act: (win: WorkspaceWindow) => void) => {
+  void import("../../workspace/Workspace").then(({ Workspace }) =>
+    act(Workspace.window),
+  );
+};
 
 export const propDefaults = {
   filename: "",
@@ -10,8 +34,14 @@ export const propDefaults = {
 export type LogicScriptEditorProps = Partial<typeof propDefaults>;
 
 const AUTOSAVE_DELAY = 200;
+const APPLY_TIMEOUT = 3000;
 
 let editorCount = 0;
+
+const showPasteRefused = () =>
+  showSnackbar({
+    message: "Allow clipboard access to paste text copied outside the editor.",
+  });
 
 export default function LogicScriptEditor({
   filename = "",
@@ -22,21 +52,36 @@ export default function LogicScriptEditor({
 
   const filenameRef = useRef(filename);
   filenameRef.current = filename;
+  const scriptName = () =>
+    (filenameRef.current || "main.sd").split("/").pop() || "main.sd";
   const loadFileRef = useRef<() => Promise<void>>(async () => {});
 
-  const textPulledAt = useComputed(
-    () => workspace.state.value.sync?.textPulledAt || "",
+  const coarsePointer = useCoarsePointer();
+
+  const appearance = workspaceSettings.scriptAppearance.value;
+
+  const shortcuts = workspaceShortcuts.editorCombos.value;
+
+  const scriptBusy = useScriptReadonly();
+  const scriptMode = useScriptMode();
+  const readonly = scriptBusy || scriptMode === "reading";
+  const held = useComputed(() => workspace.keyboardPanels.value.length > 0)
+    .value;
+  const headed = useComputed(() =>
+    workspace.keyboardPanels.value.some((panel) => panel.heading),
   ).value;
 
-  const readonly = useComputed(() => {
-    const status = workspace.state.value.sync?.status;
-    return (
-      status === "syncing" ||
-      status === "loading" ||
-      status === "importing" ||
-      status === "exporting"
-    );
-  }).value;
+  const openTool = (tool: "writingTools" | "add") => {
+    if (tool === "writingTools") {
+      withWindow((win) =>
+        workspace.state.peek().screen?.writingTools
+          ? win.closeWritingTools()
+          : win.openWritingTools(),
+      );
+    } else {
+      toggleAddPanel();
+    }
+  };
 
   useEffect(() => {
     let disposed = false;
@@ -51,6 +96,7 @@ export default function LogicScriptEditor({
         { DidSaveTextDocumentMessage },
         { DidDeleteFilesMessage },
         { DidWriteFilesMessage },
+        { ApplyEditorEditMessage },
       ] = await Promise.all([
         import(
           "@impower/spark-editor-protocol/src/protocols/editor/ConnectedEditorMessage"
@@ -71,6 +117,9 @@ export default function LogicScriptEditor({
         import(
           "@impower/spark-editor-protocol/src/protocols/workspace/DidWriteFilesMessage"
         ),
+        import(
+          "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage"
+        ),
       ]);
       if (disposed) return;
 
@@ -78,6 +127,7 @@ export default function LogicScriptEditor({
       let connection = 0;
       let sentOnConnection = -1;
       let pendingLoad: Promise<void> = Promise.resolve();
+      const storedTexts = new Map<string, string>();
 
       const sendLoadEditor = async () => {
         const { Workspace } = await import("../../workspace/Workspace");
@@ -101,24 +151,32 @@ export default function LogicScriptEditor({
         const languageServerInitializeResult =
           await Workspace.ls.getInitializeResult();
         if (disposed) return;
+        if ((filenameRef.current || "main.sd") !== fn) {
+          loadFile();
+          return;
+        }
 
         uriRef.current = uri;
         versionRef.current = version;
         textRef.current = text;
+        storedTexts.set(uri, text);
 
+        const current =
+          editorAtSend(uri, () => Workspace.window.getActiveEditorForFile(fn)) ??
+          editor;
         const detail = LoadEditorMessage.type.request({
           textDocument: { uri, languageId, version, text },
-          focused: editor.focused,
-          visibleRange: editor.visibleRange,
-          selectedRange: editor.selectedRange,
-          breakpointLines: editor.breakpointLines,
-          pinpointLines: editor.pinpointLines,
-          highlightLines: editor.highlightLines,
-          startingValueLines: editor.startingValueLines,
-          routePins: editor.routePins,
+          focused: current.focused,
+          visibleRange: current.visibleRange,
+          selectedRange: current.selectedRange,
+          breakpointLines: current.breakpointLines,
+          pinpointLines: current.pinpointLines,
+          highlightLines: current.highlightLines,
+          startingValueLines: current.startingValueLines,
+          routePins: current.routePins,
           languageServerInitializeParams,
           languageServerInitializeResult,
-          preserveEditor: Boolean(editor.originalFilename),
+          preserveEditor: Boolean(current.originalFilename),
         });
         sentOnConnection = connection;
         sendProtocolMessage(detail);
@@ -126,21 +184,86 @@ export default function LogicScriptEditor({
       const loadFile = () => (pendingLoad = sendLoadEditor());
       loadFileRef.current = loadFile;
 
+      let saves = 0;
+      let keptAfterSave = 0;
+
       const debouncedSave = debounce(async () => {
         if (uriRef.current && versionRef.current && textRef.current != null) {
           const { Workspace } = await import("../../workspace/Workspace");
           if (disposed) return;
+          const uri = uriRef.current;
+          const text = textRef.current;
+          if (!uri || text == null) return;
+          const save = ++saves;
           await Workspace.fs.writeTextDocument({
             textDocument: {
-              uri: uriRef.current,
+              uri,
               version: versionRef.current,
-              text: textRef.current,
+              text,
             },
             origin,
           });
-          await Workspace.window.recordScriptChange();
+          if (save > keptAfterSave) {
+            storedTexts.set(uri, text);
+          }
         }
       }, AUTOSAVE_DELAY);
+
+      let otherWrites = 0;
+
+      const useOtherTabText = (uri: string, text: string, seen: number) => {
+        const leftAsItIs = () =>
+          showSnackbar({
+            message: `${scriptName()} changed again, so it was left as it is.`,
+          });
+        const held = textRef.current;
+        if (disposed || uriRef.current !== uri || otherWrites !== seen || held == null) {
+          leftAsItIs();
+          return;
+        }
+        const request = ApplyEditorEditMessage.type.request({
+          label: "Use other tab's",
+          edit: {},
+          replace: { uri, expected: held, text },
+        });
+        const stop = onProtocolMessage(
+          {
+            is: (m: unknown): m is { result?: ApplyEditorEditResult } =>
+              ApplyEditorEditMessage.type.isResponse(m, request.id),
+          },
+          (message) => {
+            const result = "result" in message ? message.result : undefined;
+            if (result?.applied.includes(uri)) {
+              finish();
+            } else if (result?.refused?.includes(uri)) {
+              finish();
+              leftAsItIs();
+            }
+          },
+        );
+        const timer = setTimeout(() => {
+          finish();
+          leftAsItIs();
+        }, APPLY_TIMEOUT);
+        const finish = () => {
+          clearTimeout(timer);
+          stop();
+        };
+        sendProtocolMessage(request);
+      };
+
+      const announceKeptTyping = (uri: string, text: string | undefined) => {
+        const seen = otherWrites;
+        showSnackbar({
+          message: `${scriptName()} changed in another tab. Your typing here is kept.`,
+          ...(text == null
+            ? {}
+            : {
+                actionLabel: "Use other tab's",
+                onAction: () => void useOtherTabText(uri, text, seen),
+              }),
+        });
+      };
 
       const disposers = [
         onProtocolMessage(DidChangeTextDocumentMessage.type, (message) => {
@@ -158,12 +281,28 @@ export default function LogicScriptEditor({
           if (!changed) {
             return;
           }
-          const diverged =
-            changed.text != null &&
-            textRef.current != null &&
-            changed.text !== textRef.current;
-          if (params.remote || (diverged && params.origin !== origin)) {
+          const write = {
+            text: changed.text,
+            remote: params.remote,
+            origin: params.origin,
+            restored: params.restored?.includes(changed.uri) ?? false,
+          };
+          const script = {
+            text: textRef.current,
+            stored: storedTexts.get(changed.uri) ?? null,
+            origin,
+          };
+          if (write.remote || write.origin !== origin) {
+            otherWrites += 1;
+          }
+          if (reloadsForWrite(write, script)) {
             loadFile();
+          } else if (rewritesTypingAfter(write, script)) {
+            keptAfterSave = saves;
+            debouncedSave();
+            if (keepsTypingOver(write, script)) {
+              announceKeptTyping(changed.uri, changed.text);
+            }
           }
         }),
         onProtocolMessage(DidDeleteFilesMessage.type, (message) => {
@@ -208,11 +347,32 @@ export default function LogicScriptEditor({
   useEffect(() => {
     if (!uriRef.current) return;
     loadFileRef.current?.();
-  }, [filename, textPulledAt]);
+  }, [filename]);
 
   return (
-    <div class="relative flex flex-1 flex-col min-h-0 bg-engine-950">
-      <SparkdownScriptEditor readonly={readonly} top="0px" bottom="60px" />
+    <div
+      data-script-column
+      class="relative flex flex-1 flex-col min-h-0 bg-workspace"
+    >
+      <ScriptHeader filename={filename || "main.sd"} />
+      <div class="relative flex flex-1 flex-col min-h-0">
+        <SparkdownScriptEditor
+          readonly={readonly}
+          coarsePointer={coarsePointer}
+          appearance={appearance}
+          shortcuts={shortcuts}
+          onPasteRefused={showPasteRefused}
+          scriptMode={scriptMode ?? null}
+          keyboardHold={{ held, headed }}
+          onToolbarTool={openTool}
+          onChangeColor={(range, value, color) =>
+            withWindow((win) =>
+              win.openChangeColor(filename || "main.sd", range, value, color),
+            )
+          }
+        />
+      </div>
+      <WriterBar filename={filename || "main.sd"} canEdit={!readonly} />
     </div>
   );
 }

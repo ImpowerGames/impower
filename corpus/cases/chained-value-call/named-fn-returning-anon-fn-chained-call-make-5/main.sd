@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function make() return function(n) return n end end
+local t = make()(5)
+assert(t == 5, "got " .. tostring(t))
+
+end

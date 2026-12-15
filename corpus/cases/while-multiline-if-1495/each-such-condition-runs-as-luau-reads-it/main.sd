@@ -1,0 +1,55 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function whileCount()
+  local n = 0
+  while if n < 2 then
+    true
+  else false do
+    n += 1
+  end
+  return n
+end
+local function untilCount()
+  local n = 0
+  repeat
+    n += 1
+  until if n >= 3 then
+    true
+  else false
+  return n
+end
+local function ifPick(c)
+  if if c then
+    false
+  else true then
+    return "then"
+  elseif if c then
+    true
+  else false then
+    return "elseif"
+  end
+  return "none"
+end
+local function forSum(c)
+  local sum = 0
+  for _, value in if c then
+    {1, 2, 3}
+  else {10} do
+    sum += value
+  end
+  return sum
+end
+assert(whileCount() == 2)
+assert(untilCount() == 3)
+assert(ifPick(false) == "then")
+assert(ifPick(true) == "elseif")
+assert(forSum(true) == 6)
+assert(forSum(false) == 10)
+
+end

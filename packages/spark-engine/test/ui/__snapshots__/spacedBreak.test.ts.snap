@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`spaced \`>\` break > a lone \`>\` leaves a \`#clear\` text element unwritten and waits for a click 1`] = `[]`;

@@ -1,6 +1,7 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
+import type { ShownBeatDescription } from "@impower/spark-engine/src/game/core/types/ShownBeatDescription";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 
 export type DisplayPreviewMethod = typeof DisplayPreviewMessage.method;
@@ -13,6 +14,7 @@ export interface DisplayPreviewParams {
   keep?: string;
   real?: string;
   fresh?: boolean;
+  playId?: number;
 }
 
 export interface DisplayPreviewResult {
@@ -22,6 +24,10 @@ export interface DisplayPreviewResult {
   path?: "beat" | "full" | "repeat";
   refused?: string;
   ending?: GameEnding;
+  playing?: boolean;
+  beatRefusal?: string;
+  shownBeatDescription?: ShownBeatDescription | null;
+  shownAddress?: number;
 }
 
 export class DisplayPreviewMessage {

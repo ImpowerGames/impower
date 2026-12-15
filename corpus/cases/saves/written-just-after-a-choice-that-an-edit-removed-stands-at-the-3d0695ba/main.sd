@@ -1,0 +1,19 @@
+store rounds = 0
+
+scene start
+  Round {rounds} {cycle|"a"|"b"|"c"}.
+  & rounds = rounds + 1
+  choose
+    * [Once]
+      Took it once.
+    + [Again]
+      Took it again.
+    * [Leave]
+      -> done
+  end
+  -> start
+end
+
+scene done
+  Left after {rounds}.
+end

@@ -1,0 +1,8 @@
+store a = 1
+scene start
+  local f = function()
+    return a
+  end
+  local a = 2
+  Got {tostring(f())}.
+end

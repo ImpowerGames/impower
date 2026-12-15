@@ -2,7 +2,7 @@
   "autoMode": {
     "allow": [
       "$defaults",
-      "Running node scripts/agent-handoff.mjs to launch the repository's independent Codex reviewer with its documented full-access sandbox arguments, and spawning or messaging writer subagents that do so, is authorized by the maintainer."
+      "Running node .agents/scripts/agent-handoff.mjs to launch the repository's independent Codex reviewer with its documented full-access sandbox arguments, and spawning or messaging writer subagents that do so, is authorized by the maintainer."
     ]
   },
   "permissions": {
@@ -12,9 +12,9 @@
       "PowerShell(Start-Process node *agent-handoff.mjs*)",
       "Edit(../impower.review-jobs/**)",
       "Bash(rm -rf /home/user/impower.review-jobs/*)",
-      "Bash(node scripts/agent-handoff.mjs *)",
-      "Bash(node scripts/reviewer-defaults.mjs *)",
-      "Bash(node scripts/build-review-prompt.mjs *)",
+      "Bash(node .agents/scripts/agent-handoff.mjs *)",
+      "Bash(node .agents/scripts/reviewer-defaults.mjs *)",
+      "Bash(node .agents/scripts/build-review-prompt.mjs *)",
       "Agent",
       "SendMessage"
     ]
@@ -36,6 +36,10 @@
           {
             "type": "command",
             "command": "p=$(cat); case \"$p\" in *[gG][hH]*|*[cC][uU][rR][lL]*|*[iI][rR][mM]*|*[iI][wW][rR]*|*[iI][nN][vV][oO][kK][eE]-*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/typed-issue-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"typed-issue hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'typed-issue hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" || { printf '%s\\n' 'typed-issue hook: the check itself failed, so the command is refused' >&2; exit 2; };; esac"
+          },
+          {
+            "type": "command",
+            "command": "p=$(cat); case \"$p\" in *[gG][hH]*|*[cC][uU][rR][lL]*|*[iI][rR][mM]*|*[iI][wW][rR]*|*[iI][nN][vV][oO][kK][eE]-*) f=\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/maintainer-request-hook.mjs\"; [ -f \"$f\" ] || { printf '%s\\n' \"maintainer-request hook: $f not found; set CLAUDE_PROJECT_DIR to the checkout root\" >&2; exit 2; }; command -v node >/dev/null 2>&1 || { printf '%s\\n' 'maintainer-request hook: node is not on PATH, so the command cannot be checked' >&2; exit 2; }; printf '%s' \"$p\" | node \"$f\" || { printf '%s\\n' 'maintainer-request hook: the check itself failed, so the command is refused' >&2; exit 2; };; esac"
           },
           {
             "type": "command",

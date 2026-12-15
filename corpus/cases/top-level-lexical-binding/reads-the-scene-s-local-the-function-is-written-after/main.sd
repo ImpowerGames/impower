@@ -1,0 +1,13 @@
+scene start
+  local x = 3
+  local function install()
+    define thing with
+      function get()
+        return x
+      end
+    end
+  end
+  local x = 4
+  & install()
+  Got {tostring(thing.get())} {x}.
+end

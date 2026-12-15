@@ -1,0 +1,17 @@
+scene start
+  <- side
+  Hub {side}.
+  choose
+    * Hub choice
+      In the hub.
+  end
+  Hub after.
+end
+scene side
+  choose
+    * Side choice
+      In the side {side} {start}.
+  end
+  Side after.
+  done
+end

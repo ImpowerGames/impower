@@ -1,0 +1,8 @@
+{
+  "area": "lua-tables-iterators",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTablesIterators.test.ts",
+    "test": "nil entries don't exist > t[k] = nil deletes the key"
+  }
+}

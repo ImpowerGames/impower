@@ -1,0 +1,8 @@
+{
+  "area": "for-loop-var-capture",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ForLoopVarCapture.test.ts",
+    "test": "for-loop variable is treated as locally bound > nested for-loops in closure body compile cleanly"
+  }
+}

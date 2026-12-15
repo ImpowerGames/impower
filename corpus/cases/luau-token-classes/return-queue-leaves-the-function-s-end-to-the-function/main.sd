@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local queue = 7
+  return queue
+end
+
+scene after
+  After.
+end

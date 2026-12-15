@@ -1,0 +1,14 @@
+animation still {
+  duration = 1
+}
+function f()
+  if true then
+    animation wobble {
+      duration = 7
+    }
+  end
+  return 0
+end
+scene start
+  Go {f()}. Registered {animation.wobble ~= nil}.
+end

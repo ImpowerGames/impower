@@ -1,0 +1,10 @@
+scene start
+  local g = 1
+  local function first() return g end
+  local g = 2
+  local function change()
+    function g() return 3 end
+  end
+  & change()
+  Got {first()} {g()}.
+end

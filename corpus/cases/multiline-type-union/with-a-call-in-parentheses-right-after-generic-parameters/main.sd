@@ -1,0 +1,4 @@
+scene start
+  Value {f(1)}.
+end
+function f<T>(a: T)(function() print(a) end)() return 5 end

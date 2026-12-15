@@ -1,0 +1,8 @@
+scene start
+  local a = 1
+  for a = 2, 2 do
+    local f = function() return a end
+    Got {f()}.
+  end
+  local a = 3
+end

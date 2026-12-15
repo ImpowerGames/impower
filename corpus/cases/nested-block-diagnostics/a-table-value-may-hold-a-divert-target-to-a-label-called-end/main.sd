@@ -1,0 +1,11 @@
+scene start
+  choose
+    + (end) Pick
+  then
+    local targets = { -> end }
+    if targets[1] == -> end then
+      Same.
+    end
+    fin
+  end
+end

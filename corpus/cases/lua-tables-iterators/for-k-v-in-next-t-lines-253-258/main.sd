@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = ''
+for k in next,{5, 6, 7} do a = a .. k end
+assert(a == "123", "got " .. a)
+local s = ''
+for k,v in next,{5, 6, 7} do s = s .. v end
+assert(s == "567", "got " .. s)
+local t = {}
+for k,v in next,{a=1, b=2, c=3} do t[k] = v end
+assert(t.a + t.b + t.c == 6)
+
+end

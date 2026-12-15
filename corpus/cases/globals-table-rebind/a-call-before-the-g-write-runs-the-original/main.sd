@@ -1,0 +1,6 @@
+function f() return 7 end
+scene start
+  before {f()}.
+  & _G.f = function() return 2 end
+  after {f()}.
+end

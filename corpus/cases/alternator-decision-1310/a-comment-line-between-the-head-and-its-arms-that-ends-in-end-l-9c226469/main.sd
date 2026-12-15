@@ -1,0 +1,11 @@
+function f(n)
+  match n
+    -- the end
+    | a = print(1)
+  end
+  return 3
+end
+
+scene start
+  Value {f(1)}.
+end

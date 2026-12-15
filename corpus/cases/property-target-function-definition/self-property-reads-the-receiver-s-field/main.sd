@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {i = 10}
+function a:m () return self.i end
+assert(a:m() == 10)
+
+end

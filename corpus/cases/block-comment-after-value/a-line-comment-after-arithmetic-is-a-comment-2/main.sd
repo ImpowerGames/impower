@@ -1,0 +1,8 @@
+function f()
+  local a, b = 3, 4
+  local w = a * b -- a note
+  return w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "local-shadows-store",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/localShadowsStore.test.ts",
+    "test": "a local or parameter that shares a store's name > reads the local inside its function and the store outside it"
+  }
+}

@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a = 10
+  if a
+    - 3 == 7 then
+    return 1
+  end
+  return 2
+end

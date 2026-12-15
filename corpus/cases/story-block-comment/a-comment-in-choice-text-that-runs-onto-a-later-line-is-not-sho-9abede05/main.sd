@@ -1,0 +1,12 @@
+scene start
+  choose
+    + Go /* draft
+      hidden */ left
+      Gone.
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

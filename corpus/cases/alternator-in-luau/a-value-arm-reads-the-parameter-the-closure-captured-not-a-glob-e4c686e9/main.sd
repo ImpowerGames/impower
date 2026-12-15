@@ -1,0 +1,10 @@
+store x = 99
+function make(x)
+  return function()
+    return cycle | x end
+  end
+end
+scene start
+  local g = make(7)
+  Value {g()}.
+end

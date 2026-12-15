@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ok, a, b = pcall(function() return 1, 2 end)
+assert(ok == true)
+assert(a == 1 and b == 2, "a=" .. tostring(a) .. " b=" .. tostring(b))
+
+end

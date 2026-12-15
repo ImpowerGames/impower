@@ -1,0 +1,17 @@
+scene start
+  choose
+    choose
+      choose
+        * Inner
+      then
+        Inner then.
+      end
+      * Middle
+    then
+      Middle then.
+    end
+    * Outer
+  then
+    Outer then.
+  end
+end

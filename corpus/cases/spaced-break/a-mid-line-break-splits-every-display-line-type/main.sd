@@ -1,0 +1,7 @@
+scene start
+  A > B
+  ^: C > D
+  $: E > F
+  %: G > H
+  @ portrait: I > J
+end

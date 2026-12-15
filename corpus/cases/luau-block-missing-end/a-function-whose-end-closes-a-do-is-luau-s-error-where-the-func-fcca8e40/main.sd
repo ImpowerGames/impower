@@ -1,0 +1,7 @@
+function f()
+  do
+    local a = 1
+end
+
+Hello there.
+done

@@ -1,4 +1,8 @@
 import type { SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
+import type {
+  DocumentDiagnosticReport,
+  DocumentSymbol,
+} from "vscode-languageserver-protocol";
 import { DiagnosticTag } from "@impower/spark-editor-protocol/src/enums/DiagnosticTag";
 import {
   InitializeMessage,
@@ -7,12 +11,28 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/InitializeMessage";
 import { InitializedMessage } from "@impower/spark-editor-protocol/src/protocols/InitializedMessage";
 import type { WorkspaceEdit } from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
+import {
+  FindTextMessage,
+  type FindTextParams,
+  type FindTextResult,
+} from "@impower/spark-editor-protocol/src/protocols/workspace/FindTextMessage";
+import type {
+  Location,
+  LocationLink,
+  Position,
+  Range,
+} from "vscode-languageserver-protocol";
 import { sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import {
+  PreviewLineMessage,
+  type PreviewLineResult,
+} from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import {
   PublishDiagnosticsMessage,
   type PublishDiagnosticsParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PublishDiagnosticsMessage";
 import { ConfigurationMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ConfigurationMessage";
+import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeConfigurationMessage";
 import {
   ClientCapabilities,
   ConfigurationParams,
@@ -34,8 +54,11 @@ import {
 } from "vscode-jsonrpc/browser";
 import type { SparkProgram } from "../../../../../packages/sparkdown/src/compiler/types/SparkProgram";
 import ConsoleLogger from "./ConsoleLogger";
+import type { AssetUseRole } from "./assetUsage";
+import problems from "./problems/ProblemsStore";
 import type WorkspaceConfiguration from "./WorkspaceConfiguration";
 import type WorkspaceWindow from "./WorkspaceWindow";
+import { getWorkerUrl } from "../../../workers/workerUrl";
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   workspace: {
     didChangeConfiguration: {
@@ -140,6 +163,12 @@ export interface FileReferenceLocation {
   };
 }
 
+export interface AssetUsageAnswer {
+  version: number | undefined;
+  uses: Record<string, (FileReferenceLocation & { role: AssetUseRole; text: string })[]>;
+  scripts: { from: string; to: string; divert: boolean }[];
+}
+
 export default class WorkspaceLanguageServer {
   protected _worker: Worker;
   get worker() {
@@ -206,7 +235,9 @@ export default class WorkspaceLanguageServer {
     window: WorkspaceWindow;
   }) {
     this._workspace = workspace;
-    this._worker = new Worker("/sparkdown-language-server.js");
+    this._worker = new Worker(
+      getWorkerUrl("sparkdown-language-server", import.meta.env.BUILD_ID),
+    );
     this._worker.onerror = (e) => {
       console.error(e);
     };
@@ -247,7 +278,7 @@ export default class WorkspaceLanguageServer {
     this._connection.onNotification(
       PublishDiagnosticsMessage.method,
       (params: PublishDiagnosticsParams) => {
-        this._workspace.window.recordPublishedDiagnostics(params);
+        problems.record(params);
         for (const listener of this._publishedDiagnosticsListeners) {
           listener(params);
         }
@@ -257,6 +288,14 @@ export default class WorkspaceLanguageServer {
       this.stop();
     });
     this._connection.listen();
+    this._workspace.configuration.onDidChange((params) => {
+      if (this._initializeResult) {
+        this._connection.sendNotification(
+          DidChangeConfigurationMessage.method,
+          params,
+        );
+      }
+    });
   }
 
   async start(
@@ -346,6 +385,32 @@ export default class WorkspaceLanguageServer {
     );
   }
 
+  async pullDiagnostics(uri: string) {
+    await this.initialization();
+    const report = await this._connection.sendRequest<DocumentDiagnosticReport | null>(
+      "textDocument/diagnostic",
+      { textDocument: { uri } },
+    );
+    if (report?.kind !== "full") {
+      return null;
+    }
+    const version = Number(report.resultId);
+    return {
+      diagnostics: report.items,
+      version: Number.isInteger(version) && version >= 0 ? version : undefined,
+    };
+  }
+
+  async getDocumentSymbols(uri: string): Promise<DocumentSymbol[]> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<DocumentSymbol[] | null>(
+        "textDocument/documentSymbol",
+        { textDocument: { uri } },
+      )) ?? []
+    );
+  }
+
   async getFileReferences(uri: string): Promise<FileReferenceLocation[]> {
     await this.initialization();
     return (
@@ -353,6 +418,99 @@ export default class WorkspaceLanguageServer {
         "sparkdown/fileReferences",
         { uri },
       )) ?? []
+    );
+  }
+
+  async getAssetUsage(uri: string): Promise<AssetUsageAnswer | null> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<AssetUsageAnswer | null>(
+        "sparkdown/fileReferencesAll",
+        { uri },
+      )) ?? null
+    );
+  }
+
+  async getVariantPicture(
+    uri: string,
+    variant: { image: string; attributes: readonly string[] },
+    size: number,
+  ): Promise<{ src: string; layers: (string | null)[] } | null> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<{ src: string; layers: (string | null)[] } | null>(
+        "sparkdown/variantPicture",
+        { uri, variant, size },
+      )) ?? null
+    );
+  }
+
+  async getScriptReferences(
+    uri: string,
+  ): Promise<{ from: string; to: string; divert: boolean }[]> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<
+        { from: string; to: string; divert: boolean }[]
+      >("sparkdown/scriptReferences", { uri })) ?? []
+    );
+  }
+
+  async findText(params: FindTextParams): Promise<FindTextResult> {
+    await this.initialization();
+    return this._connection.sendRequest<FindTextResult>(
+      FindTextMessage.method,
+      params,
+    );
+  }
+
+  async getReferences(uri: string, position: Position): Promise<Location[]> {
+    await this.initialization();
+    return (
+      (await this._connection.sendRequest<Location[] | null>(
+        "textDocument/references",
+        {
+          textDocument: { uri },
+          position,
+          context: { includeDeclaration: true },
+        },
+      )) ?? []
+    );
+  }
+
+  async getDefinitions(uri: string, position: Position): Promise<Location[]> {
+    await this.initialization();
+    const result = await this._connection.sendRequest<
+      Location | Location[] | LocationLink[] | null
+    >("textDocument/definition", { textDocument: { uri }, position });
+    const list = result == null ? [] : Array.isArray(result) ? result : [result];
+    return list.map((l) =>
+      "targetUri" in l
+        ? { uri: l.targetUri, range: l.targetSelectionRange }
+        : l,
+    );
+  }
+
+  async prepareRename(uri: string, position: Position): Promise<Range | null> {
+    await this.initialization();
+    const result = await this._connection.sendRequest<
+      Range | { range: Range } | { defaultBehavior: boolean } | null
+    >("textDocument/prepareRename", { textDocument: { uri }, position });
+    if (!result || "defaultBehavior" in result) {
+      return null;
+    }
+    return "range" in result ? result.range : result;
+  }
+
+  async getRenameEdits(
+    uri: string,
+    position: Position,
+    newName: string,
+  ): Promise<WorkspaceEdit | null> {
+    await this.initialization();
+    return this._connection.sendRequest<WorkspaceEdit | null>(
+      "textDocument/rename",
+      { textDocument: { uri }, position, newName },
     );
   }
 
@@ -376,6 +534,14 @@ export default class WorkspaceLanguageServer {
     return this._connection.sendRequest<{ file: string; line: number } | null>(
       "sparkdown/offsetSourceLocation",
       { uri, line, offset },
+    );
+  }
+
+  async getPreviewLine(uri: string, line: number): Promise<PreviewLineResult> {
+    await this.initialization();
+    return this._connection.sendRequest<PreviewLineResult>(
+      PreviewLineMessage.method,
+      { textDocument: { uri }, line },
     );
   }
 

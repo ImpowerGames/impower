@@ -1,0 +1,6 @@
+function f() return 7 end
+scene start
+  & local g = f
+  & f = function() return 2 end
+  g is {g()}, f is {f()}.
+end

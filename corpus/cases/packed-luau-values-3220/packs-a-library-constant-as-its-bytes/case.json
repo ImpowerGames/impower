@@ -1,0 +1,8 @@
+{
+  "area": "packed-luau-values-3220",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/packedLuauValues3220.test.ts",
+    "test": "a Luau string constant packs as its exact bytes (I-3220) > packs a library constant as its bytes"
+  }
+}

@@ -1,0 +1,7 @@
+[
+  {"op":"createVm"},
+  {"op":"trackChanges","tracking":"on"},
+  {"op":"variables","scope":{"kind":"globals"},"as":"globals"},
+  {"op":"callTracked","name":"worth","args":[],"as":"worth"},
+  {"op":"callTracked","name":"same","args":[{"kind":"table","table":"globals-1"}],"as":"same"}
+]

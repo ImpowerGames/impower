@@ -1,0 +1,21 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+define thing with
+  function change()
+    local math = nil
+    local function inner()
+      function math() return 3 end
+    end
+    inner()
+    return math()
+  end
+end
+assert(thing.change() == 3)
+
+end

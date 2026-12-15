@@ -1,0 +1,8 @@
+scene start
+  -> assets
+end
+scene assets
+  Hello from assets.
+  fin
+
+end

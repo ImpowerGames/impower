@@ -289,6 +289,10 @@ export const CSS_UTILITIES = {
     "": { "caret-color": "" },
   },
 
+  image: {
+    "": { "--image": "" },
+  },
+
   "spinner-color": {
     "": { "--spinner-color": "" },
   },
@@ -436,6 +440,12 @@ export const CSS_UTILITIES = {
     "": { "transform-origin": "" },
   },
 
+  transition: {
+    "": { transition: "" },
+  },
+  "transition-property": {
+    "": { "transition-property": "" },
+  },
   "transition-delay": {
     "": { "transition-delay": "" },
   },

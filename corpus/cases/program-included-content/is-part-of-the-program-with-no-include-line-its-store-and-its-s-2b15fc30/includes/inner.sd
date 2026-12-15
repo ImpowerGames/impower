@@ -1,0 +1,8 @@
+store t2 = 5
+
+The value in the inner file is { t2 }.
+
+scene knot
+  From the knot, { t2 }.
+  fin
+end

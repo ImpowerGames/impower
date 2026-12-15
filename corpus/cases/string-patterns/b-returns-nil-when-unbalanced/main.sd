@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.match("(unbalanced", "%b()") == nil)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == true then
+  end
+  return true
+end

@@ -1,0 +1,8 @@
+function f()
+  local t = {DEFINE = 4}
+  t.DEFINE = t.DEFINE + 1
+  return t.DEFINE
+end
+scene start
+  Go {f()}.
+end

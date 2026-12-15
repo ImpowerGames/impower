@@ -28,21 +28,26 @@ import {
   BUILTIN_ITER_TAG,
   GLOBALS_PROXY_TAG,
   firstMissingStdLibArg,
-  isPureNumberStdLibOp,
-  isStdLibFunctionName,
-  isStdLibNamespaceName,
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
-  stdLibRequiredArgs,
   stepBuiltinIterator,
   unwrapArgsForPureStdLibFn,
   type StdLibEntry,
 } from "./StdLib";
+import {
+  isPureNumberStdLibOp,
+  isStdLibFunctionName,
+  isStdLibNamespaceName,
+  missingStdLibArgMessage,
+  stdLibRequiredArgs,
+} from "./StdLibSignatures";
 import { callBuiltinMethod, METHOD_PREFIX } from "./MethodDispatch";
 import { drawStoryRandom } from "./StoryRandom";
+import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
 import { PRNG } from "./PRNG";
+import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { StringBuilder } from "./StringBuilder";
 import { asOrNull } from "./TypeAssertion";
 
@@ -129,19 +134,11 @@ function luauIndexError(baseType: string, key: unknown): string {
     : `attempt to index ${baseType} with ${luauTypeOf(key)}`;
 }
 
-const TABLE_IDENTITY_IDS = new WeakMap<object, number>();
-let nextTableIdentityId = 1;
-function luauMapKeyString(v: any): string {
+function luauMapKeyString(context: VmContext, v: any): string {
   if (v instanceof ObjectValue && v.value) {
     const builtinName = stdLibMarkerName(v);
     if (builtinName !== null) return `__stdlibfn:${builtinName}`;
-    const map = v.value as Map<string, AbstractValue>;
-    let id = TABLE_IDENTITY_IDS.get(map);
-    if (id === undefined) {
-      id = nextTableIdentityId++;
-      TABLE_IDENTITY_IDS.set(map, id);
-    }
-    return `__tableid:${id}`;
+    return `__tableid:${context.tableKey(v.value)}`;
   }
   return v?.toString() ?? "";
 }
@@ -165,8 +162,7 @@ function indexThroughMetatable(
   key: AbstractValue | null = null,
   depth: number = 0,
 ): AbstractValue | null {
-  const MAX_DEPTH = 32;
-  if (depth > MAX_DEPTH) return null;
+  if (depth > INDEX_DEPTH_LIMIT) return null;
   if (!(base instanceof ObjectValue)) return null;
   const direct = base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
@@ -318,8 +314,7 @@ export function tryInvokeStdLibMarkerValue(
     args.length < stdLibRequiredArgs(entry) &&
     !(entry as { validatesArgs?: boolean }).validatesArgs
   ) {
-    const short = builtinName.slice(builtinName.lastIndexOf(".") + 1);
-    story.Error(`missing argument #${args.length + 1} to '${short}'`);
+    story.Error(missingStdLibArgMessage(builtinName, args.length + 1));
   }
   const callArgs = unwrapArgsForPureStdLibFn(
     entry,
@@ -688,14 +683,12 @@ function runBuiltinCall(
   if (!entry.pure) {
     const missing = firstMissingStdLibArg(entry, args);
     if (missing) {
-      const short = name.slice(name.lastIndexOf(".") + 1);
-      story.Error(`missing argument #${missing} to '${short}'`);
+      story.Error(missingStdLibArgMessage(name, missing));
     }
   }
   const values = unwrapArgsForPureStdLibFn(entry, args, story, name);
   if (values.length < stdLibRequiredArgs(entry) && isPureNumberStdLibOp(name)) {
-    const short = name.slice(name.lastIndexOf(".") + 1);
-    story.Error(`missing argument #${values.length + 1} to '${short}'`);
+    story.Error(missingStdLibArgMessage(name, values.length + 1));
   }
   pushStdLibResult(story, entry.fn(story, values));
   return true;
@@ -1012,8 +1005,10 @@ function rawStore(
 }
 
 export function tableFromPairs(
+  context: VmContext,
   between: readonly InkObject[],
   first: number,
+  spreadsLast = false,
 ): ObjectValue {
   const entries = new Map<string, AbstractValue>();
   const pairEnd = between.length - 1;
@@ -1026,7 +1021,7 @@ export function tableFromPairs(
       rawKey instanceof StringValue
         ? rawKey
         : rawKey != null && !(rawKey instanceof NullValue)
-          ? new StringValue(luauMapKeyString(rawKey))
+          ? new StringValue(luauMapKeyString(context, rawKey))
           : null;
     let valObj =
       between[i + 1] instanceof AbstractValue
@@ -1035,6 +1030,7 @@ export function tableFromPairs(
     if (!keyObj || keyObj.value === null || !valObj) continue;
     const isLast = i + 1 === pairEnd;
     if (
+      spreadsLast &&
       isLast &&
       valObj instanceof MultiValue &&
       /^[1-9]\d*$/.test(keyObj.value)
@@ -1073,7 +1069,7 @@ export function indexValue(
   indexBase = oneValue(indexBase);
   indexKey = oneValue(indexKey);
   let resolved: InkObject | null = null;
-  const keyStr = luauMapKeyString(indexKey);
+  const keyStr = luauMapKeyString(story.context, indexKey);
   if (
     indexBase instanceof ObjectValue &&
     indexBase.value?.has(GLOBALS_PROXY_TAG)
@@ -1143,7 +1139,7 @@ export function storeIndex(
   }
   if (storeBase instanceof ObjectValue && !isStdLibMarker(storeBase)) {
     const invalidKey = invalidKeyMessage(storeKey);
-    const keyStr = invalidKey === null ? luauMapKeyString(storeKey!) : null;
+    const keyStr = invalidKey === null ? luauMapKeyString(story.context, storeKey!) : null;
     const val = asOrNull(storeValue, AbstractValue);
     if (storeBase.value && val !== null) {
       if (newindexThroughMetatable(story, storeBase, storeKey, keyStr, val)) {
@@ -1341,7 +1337,7 @@ export function callNativeFunction(
   }
   if (fname === RANDOM_METHOD) {
     return callBuiltinMethod(fname, funcParams, () =>
-      drawStoryRandom(story.state),
+      drawStoryRandom(story.context, story.state),
     );
   }
   const result = func.Call(funcParams);

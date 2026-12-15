@@ -1,0 +1,8 @@
+{
+  "area": "first-class-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FirstClassFunctions.test.ts",
+    "test": "closures (capture-by-value) > simple capture: function() return n + 1 end"
+  }
+}

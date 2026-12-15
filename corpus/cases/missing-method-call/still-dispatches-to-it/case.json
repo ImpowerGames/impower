@@ -1,0 +1,8 @@
+{
+  "area": "missing-method-call",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MissingMethodCall.test.ts",
+    "test": "a colon call of a method that exists > still dispatches to it"
+  }
+}

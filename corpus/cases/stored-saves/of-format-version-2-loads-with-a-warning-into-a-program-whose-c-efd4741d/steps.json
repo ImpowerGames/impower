@@ -1,0 +1,4 @@
+[
+  {"op":"createVm"},
+  {"op":"loadSave","save":"format-2"}
+]

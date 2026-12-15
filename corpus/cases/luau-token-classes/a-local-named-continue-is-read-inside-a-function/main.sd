@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local continue = 7
+  local y = continue
+  return y
+end

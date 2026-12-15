@@ -1,0 +1,11 @@
+scene start
+  Go {f()}.
+end
+
+function f()
+  local a = 1
+  layout form {
+    button "Go" @click={ local h = function() a = 2 end h() }
+  }
+  return a
+end

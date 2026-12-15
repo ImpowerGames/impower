@@ -1,0 +1,8 @@
+function f(x)
+  return match x | a = "A" | b = "B" end
+end
+scene start
+  1 {f("a")}.
+  2 {f("b")}.
+  3 {f("z")}.
+end

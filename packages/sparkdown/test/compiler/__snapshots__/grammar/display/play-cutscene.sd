@@ -1,0 +1,7 @@
+scene start
+  [[play intro]]
+  [[play intro loop]]
+  [[play intro using fade]]
+  [[play intro loop mute using fade over 1s]]
+  ((play music theme loop))
+end

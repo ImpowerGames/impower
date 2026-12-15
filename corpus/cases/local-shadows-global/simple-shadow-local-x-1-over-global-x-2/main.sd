@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+x = 2
+do
+  local x = 1
+  assert(x == 1)
+end
+assert(x == 2)
+
+end

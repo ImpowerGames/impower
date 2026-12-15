@@ -1,0 +1,8 @@
+{
+  "area": "program-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFunctions.test.ts",
+    "test": "functions on the program engine > returns several values, spreads them into a variadic function and packs its extras"
+  }
+}

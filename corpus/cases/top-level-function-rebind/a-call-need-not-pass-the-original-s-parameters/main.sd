@@ -1,0 +1,5 @@
+function f(x) return x end
+scene start
+  & f = function() return 2 end
+  f is {f()}.
+end

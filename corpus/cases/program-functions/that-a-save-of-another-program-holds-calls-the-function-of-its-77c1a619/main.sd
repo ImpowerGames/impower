@@ -1,0 +1,14 @@
+store held = 0
+scene start
+  held = second
+  Saved.
+  done
+end
+
+function first()
+  return 1
+end
+
+function second()
+  return 2
+end

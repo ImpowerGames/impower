@@ -1,0 +1,8 @@
+{
+  "area": "handler-closure-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/HandlerClosureFunctions.test.ts",
+    "test": "a function in a handler of a layout in a function > a function value fails nothing but the layout's own placement"
+  }
+}

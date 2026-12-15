@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {n = 100}
+function a:get () return self.n end
+function a:set (v) self.n = v end
+assert(a:get() == 100)
+a:set(42)
+assert(a:get() == 42)
+
+end

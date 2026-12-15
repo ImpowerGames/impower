@@ -1,0 +1,4 @@
+scene start
+  {if true then "shown"}
+  Done.
+end

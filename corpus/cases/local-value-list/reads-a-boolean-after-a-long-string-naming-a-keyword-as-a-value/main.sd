@@ -1,0 +1,7 @@
+function f()
+  local k, b = [[the store]], true
+  return tostring(b)
+end
+scene start
+  Value {f()}.
+end

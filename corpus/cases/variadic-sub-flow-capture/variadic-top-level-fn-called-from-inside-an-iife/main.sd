@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function concat(head, ...) return tostring(head) end
+assert((function() function foo(...) return ... end return concat(foo(1, 2, 3)) end)() == "1")
+
+end

@@ -1,0 +1,9 @@
+scene start
+  A -> later // note
+end
+
+scene later
+  Later.
+  fin
+
+end

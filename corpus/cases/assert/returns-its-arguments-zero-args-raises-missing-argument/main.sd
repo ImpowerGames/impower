@@ -1,0 +1,17 @@
+scene start
+  & run()
+  done
+end
+
+function run()
+assert(assert(1) == 1)
+assert(type(assert({})) == 'table')
+assert(select('#', assert(1, 2, 3)) == 3)
+assert(table.concat(table.pack(assert(1, 2, 3)), "") == "123")
+local ok, err = pcall(function() assert() end)
+assert(not ok)
+assert(err:find("missing argument #1") ~= nil)
+local ok2, err2 = pcall(function() assert(nil) end)
+assert(not ok2)
+assert(err2:find("assertion failed!", 1, true) ~= nil)
+end

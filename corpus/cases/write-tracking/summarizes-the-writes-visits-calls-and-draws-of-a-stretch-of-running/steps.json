@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"variables","scope":{"kind":"globals"},"as":"globals"},
+  {"op":"trackWrites","tracking":"on"},
+  {"op":"run"},
+  {"op":"takeWriteSummary"},
+  {"op":"run"},
+  {"op":"takeWriteSummary"},
+  {"op":"takeWriteSummary"}
+]

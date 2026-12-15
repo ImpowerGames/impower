@@ -1,0 +1,17 @@
+scene start
+  -> a ->
+  done
+
+end
+scene a
+  In a.
+  ->->
+end
+scene b
+  In b.
+  ->->
+end
+scene c
+  In c.
+  done
+end

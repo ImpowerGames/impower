@@ -1,0 +1,196 @@
+sparkdown [0..106]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..46]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..46]
+ │   │   └─ ActionLineEnd [14..46]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..46]
+ │   │       │   └─ TextChunk [14..46]
+ │   │       │       ├─ TextChunk_begin 14
+ │   │       │       ├─ TextChunk_content [14..46]
+ │   │       │       │   ├─ Word [14..17]: "The"
+ │   │       │       │   ├─ Space [17..18]: " "
+ │   │       │       │   ├─ Word [18..22]: "hero"
+ │   │       │       │   ├─ Space [22..23]: " "
+ │   │       │       │   ├─ Word [23..28]: "yells"
+ │   │       │       │   ├─ Space [28..29]: " "
+ │   │       │       │   ├─ LuauFunctionCallShorthand [29..38]
+ │   │       │       │   │   ├─ LuauFunctionCallShorthand_begin [29..31]
+ │   │       │       │   │   │   ├─ LuauFunctionCallShorthand_begin_c1 [29..30]
+ │   │       │       │   │   │   │   └─ PunctuationBraceOpen [29..30]: "{"
+ │   │       │       │   │   │   └─ LuauFunctionCallShorthand_begin_c2 [30..31]
+ │   │       │       │   │   │       └─ PunctuationBraceOpen [30..31]: "{"
+ │   │       │       │   │   ├─ LuauFunctionCallShorthand_content [31..36]
+ │   │       │       │   │   │   └─ LuauAccessPath [31..36]
+ │   │       │       │   │   │       ├─ LuauAccessPath_begin 31
+ │   │       │       │   │   │       ├─ LuauAccessPath_content [31..36]
+ │   │       │       │   │   │       │   └─ LuauAccessPart [31..36]
+ │   │       │       │   │   │       │       └─ LuauVariable [31..36]
+ │   │       │       │   │   │       │           └─ LuauVariable_c1 [31..36]
+ │   │       │       │   │   │       │               └─ LuauVariableName [31..36]: "shout"
+ │   │       │       │   │   │       └─ LuauAccessPath_end 36
+ │   │       │       │   │   │           └─ LuauAccessPath_end_c1 36
+ │   │       │       │   │   └─ LuauFunctionCallShorthand_end [36..38]
+ │   │       │       │   │       ├─ LuauFunctionCallShorthand_end_c1 [36..37]
+ │   │       │       │   │       │   └─ PunctuationBraceClose [36..37]: "}"
+ │   │       │       │   │       └─ LuauFunctionCallShorthand_end_c2 [37..38]
+ │   │       │       │   │           └─ PunctuationBraceClose [37..38]: "}"
+ │   │       │       │   ├─ Space [38..39]: " "
+ │   │       │       │   ├─ Word [39..45]: "loudly"
+ │   │       │       │   └─ Punctuation [45..46]: "."
+ │   │       │       └─ TextChunk_end 46
+ │   │       └─ ActionLineEnd_end 46
+ │   └─ ImplicitAction_end 46
+ ├─ Newline [46..47]: "\n"
+ ├─ InlineDialogue [47..89]
+ │   ├─ InlineDialogue_begin [47..57]
+ │   │   ├─ InlineDialogue_begin_c1 [47..49]
+ │   │   │   └─ OptionalWhitespace [47..49]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [49..55]
+ │   │   │   └─ DialogueCharacter [49..55]
+ │   │   │       ├─ DialogueCharacter_c1 49
+ │   │   │       ├─ DialogueCharacter_c2 49
+ │   │   │       ├─ DialogueCharacter_c3 49
+ │   │   │       ├─ DialogueCharacter_c4 [49..55]
+ │   │   │       │   └─ DialogueCharacterName [49..55]
+ │   │   │       │       └─ DialogueCharacterName_c1 [49..55]
+ │   │   │       │           └─ Word [49..55]: "Damage"
+ │   │   │       ├─ DialogueCharacter_c5 55
+ │   │   │       ├─ DialogueCharacter_c6 55
+ │   │   │       ├─ DialogueCharacter_c7 55
+ │   │   │       ├─ DialogueCharacter_c8 55
+ │   │   │       ├─ DialogueCharacter_c9 55
+ │   │   │       ├─ DialogueCharacter_c10 55
+ │   │   │       ├─ DialogueCharacter_c11 55
+ │   │   │       ├─ DialogueCharacter_c12 55
+ │   │   │       └─ DialogueCharacter_c13 55
+ │   │   ├─ InlineDialogue_begin_c3 [55..56]
+ │   │   │   └─ ColonSeparator [55..56]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [56..57]
+ │   │   │   └─ RequiredWhitespace [56..57]: " "
+ │   │   └─ InlineDialogue_begin_c5 57
+ │   ├─ InlineDialogue_content [57..89]
+ │   │   └─ LineEnd [57..89]
+ │   │       ├─ LineEnd_begin 57
+ │   │       │   └─ LineEnd_begin_c1 57
+ │   │       │       └─ OptionalWhitespace 57
+ │   │       ├─ LineEnd_content [57..89]
+ │   │       │   ├─ LuauFunctionCallShorthand [57..81]
+ │   │       │   │   ├─ LuauFunctionCallShorthand_begin [57..59]
+ │   │       │   │   │   ├─ LuauFunctionCallShorthand_begin_c1 [57..58]
+ │   │       │   │   │   │   └─ PunctuationBraceOpen [57..58]: "{"
+ │   │       │   │   │   └─ LuauFunctionCallShorthand_begin_c2 [58..59]
+ │   │       │   │   │       └─ PunctuationBraceOpen [58..59]: "{"
+ │   │       │   │   ├─ LuauFunctionCallShorthand_content [59..79]
+ │   │       │   │   │   ├─ ExtraWhitespace [59..60]: " "
+ │   │       │   │   │   ├─ LuauAccessPath [60..78]
+ │   │       │   │   │   │   ├─ LuauAccessPath_begin 60
+ │   │       │   │   │   │   ├─ LuauAccessPath_content [60..78]
+ │   │       │   │   │   │   │   └─ LuauAccessPart [60..78]
+ │   │       │   │   │   │   │       └─ LuauFunctionCall [60..78]
+ │   │       │   │   │   │   │           ├─ LuauFunctionCall_begin [60..67]
+ │   │       │   │   │   │   │           │   ├─ LuauFunctionCall_begin_c1 [60..67]
+ │   │       │   │   │   │   │           │   │   └─ LuauFunctionName [60..67]: "compute"
+ │   │       │   │   │   │   │           │   └─ LuauFunctionCall_begin_c2 67
+ │   │       │   │   │   │   │           ├─ LuauFunctionCall_content [67..78]
+ │   │       │   │   │   │   │           │   └─ LuauFunctionCallParameters [67..78]
+ │   │       │   │   │   │   │           │       ├─ LuauFunctionCallParameters_begin [67..68]
+ │   │       │   │   │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [67..68]
+ │   │       │   │   │   │   │           │       │       └─ PunctuationParenOpen [67..68]: "("
+ │   │       │   │   │   │   │           │       ├─ LuauFunctionCallParameters_content [68..77]
+ │   │       │   │   │   │   │           │       │   ├─ LuauNumericDecimal [68..69]
+ │   │       │   │   │   │   │           │       │   │   ├─ LuauNumericDecimal_c1 [68..69]: "5"
+ │   │       │   │   │   │   │           │       │   │   └─ LuauNumericDecimal_c2 69
+ │   │       │   │   │   │   │           │       │   ├─ LuauCommaSeparator [69..71]
+ │   │       │   │   │   │   │           │       │   │   ├─ LuauCommaSeparator_c1 69
+ │   │       │   │   │   │   │           │       │   │   ├─ LuauCommaSeparator_c2 [69..70]: ","
+ │   │       │   │   │   │   │           │       │   │   └─ LuauCommaSeparator_c3 [70..71]
+ │   │       │   │   │   │   │           │       │   │       └─ LuauCommaSeparator_c3 [70..71]
+ │   │       │   │   │   │   │           │       │   │           └─ OptionalWhitespace [70..71]: " "
+ │   │       │   │   │   │   │           │       │   └─ LuauDoubleQuotedString [71..77]
+ │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_begin [71..72]
+ │   │       │   │   │   │   │           │       │       │   └─ LuauDoubleQuotedString_begin_c1 [71..72]
+ │   │       │   │   │   │   │           │       │       │       └─ PunctuationStringDoubleQuoteOpen [71..72]: "\""
+ │   │       │   │   │   │   │           │       │       ├─ LuauDoubleQuotedString_content [72..76]
+ │   │       │   │   │   │   │           │       │       │   └─ Word [72..76]: "fire"
+ │   │       │   │   │   │   │           │       │       └─ LuauDoubleQuotedString_end [76..77]
+ │   │       │   │   │   │   │           │       │           ├─ LuauDoubleQuotedString_end_c1 [76..77]
+ │   │       │   │   │   │   │           │       │           │   └─ PunctuationStringDoubleQuoteClose [76..77]: "\""
+ │   │       │   │   │   │   │           │       │           └─ LuauDoubleQuotedString_end_c2 77
+ │   │       │   │   │   │   │           │       └─ LuauFunctionCallParameters_end [77..78]
+ │   │       │   │   │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [77..78]
+ │   │       │   │   │   │   │           │               └─ PunctuationParenClose [77..78]: ")"
+ │   │       │   │   │   │   │           └─ LuauFunctionCall_end 78
+ │   │       │   │   │   │   └─ LuauAccessPath_end 78
+ │   │       │   │   │   │       └─ LuauAccessPath_end_c1 78
+ │   │       │   │   │   └─ ExtraWhitespace [78..79]: " "
+ │   │       │   │   └─ LuauFunctionCallShorthand_end [79..81]
+ │   │       │   │       ├─ LuauFunctionCallShorthand_end_c1 [79..80]
+ │   │       │   │       │   └─ PunctuationBraceClose [79..80]: "}"
+ │   │       │   │       └─ LuauFunctionCallShorthand_end_c2 [80..81]
+ │   │       │   │           └─ PunctuationBraceClose [80..81]: "}"
+ │   │       │   └─ TextChunk [81..89]
+ │   │       │       ├─ TextChunk_begin 81
+ │   │       │       ├─ TextChunk_content [81..89]
+ │   │       │       │   ├─ Space [81..82]: " "
+ │   │       │       │   ├─ Word [82..88]: "points"
+ │   │       │       │   └─ Punctuation [88..89]: "."
+ │   │       │       └─ TextChunk_end 89
+ │   │       └─ LineEnd_end 89
+ │   └─ InlineDialogue_end 89
+ ├─ Newline [89..90]: "\n"
+ ├─ ImplicitAction [90..101]
+ │   ├─ ImplicitAction_begin [90..92]
+ │   │   └─ ImplicitAction_begin_c1 [90..92]
+ │   │       └─ OptionalWhitespace [90..92]: "  "
+ │   ├─ ImplicitAction_content [92..101]
+ │   │   └─ ActionLineEnd [92..101]
+ │   │       ├─ ActionLineEnd_begin 92
+ │   │       │   └─ ActionLineEnd_begin_c1 92
+ │   │       │       └─ OptionalWhitespace 92
+ │   │       ├─ ActionLineEnd_content [92..101]
+ │   │       │   └─ LuauFunctionCallShorthand [92..101]
+ │   │       │       ├─ LuauFunctionCallShorthand_begin [92..94]
+ │   │       │       │   ├─ LuauFunctionCallShorthand_begin_c1 [92..93]
+ │   │       │       │   │   └─ PunctuationBraceOpen [92..93]: "{"
+ │   │       │       │   └─ LuauFunctionCallShorthand_begin_c2 [93..94]
+ │   │       │       │       └─ PunctuationBraceOpen [93..94]: "{"
+ │   │       │       ├─ LuauFunctionCallShorthand_content [94..99]
+ │   │       │       │   └─ LuauAccessPath [94..99]
+ │   │       │       │       ├─ LuauAccessPath_begin 94
+ │   │       │       │       ├─ LuauAccessPath_content [94..99]
+ │   │       │       │       │   └─ LuauAccessPart [94..99]
+ │   │       │       │       │       └─ LuauVariable [94..99]
+ │   │       │       │       │           └─ LuauVariable_c1 [94..99]
+ │   │       │       │       │               └─ LuauVariableName [94..99]: "shout"
+ │   │       │       │       └─ LuauAccessPath_end 99
+ │   │       │       │           └─ LuauAccessPath_end_c1 99
+ │   │       │       └─ LuauFunctionCallShorthand_end [99..101]
+ │   │       │           ├─ LuauFunctionCallShorthand_end_c1 [99..100]
+ │   │       │           │   └─ PunctuationBraceClose [99..100]: "}"
+ │   │       │           └─ LuauFunctionCallShorthand_end_c2 [100..101]
+ │   │       │               └─ PunctuationBraceClose [100..101]: "}"
+ │   │       └─ ActionLineEnd_end 101
+ │   └─ ImplicitAction_end 101
+ ├─ Newline [101..102]: "\n"
+ ├─ LuauEndKeyword [102..105]: "end"
+ └─ Newline [105..106]: "\n"

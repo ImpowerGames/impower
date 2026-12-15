@@ -1,0 +1,8 @@
+{
+  "area": "nested-sibling-calls",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/NestedSiblingCalls.test.ts",
+    "test": "nested-function siblings capture each other as upvalues > stdlib calls inside nested function bodies stay routed to stdlib"
+  }
+}

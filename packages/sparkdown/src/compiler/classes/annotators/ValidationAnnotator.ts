@@ -7,12 +7,19 @@ import { Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getContextNames } from "@impower/textmate-grammar-tree/src/tree/utils/getContextNames";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
+import {
+  LAYOUT_VERBS,
+  LayoutVerb,
+} from "../../../../language/sparkdown.layout-verbs";
 import VALID_STYLE_PROPS_DATA from "../../constants/validStyleProps.json";
+import { hyphenateName } from "../../../../../sparkle-style-transformer/src/utils/hyphenateName";
 import {
   CUSTOM_PROPERTY_ALIASES,
+  ENGINE_PROPS,
   isAliasedAttributeProp,
   isReservedAttribute,
 } from "../../constants/dataAttributeProps";
+import { isKnownSelectorState, selectorStateArguments } from "../../constants/selectorStates";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { formatList } from "../../utils/formatList";
@@ -22,6 +29,7 @@ import {
   TYPE_NAME_EXTRA_QUALIFIER,
 } from "../../lower/utils/lineContinuation";
 import { FIELD_COLON } from "../../lower/utils/fieldColon";
+import { readStoryTag, storyTagLevel } from "../../../display/storyTags";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../lower/utils/validateAssignmentValue";
 import { luauPositionOffset, readLuauBlock, readLuauExpressionAfter, readLuauMethod, readLuauStatements } from "../../typecheck/readLuauAst";
 import { closureReadingErrors } from "../../typecheck/closureReading";
@@ -40,35 +48,55 @@ import {
 } from "../../lower/utils/structBodyEntries";
 import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
+import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
+import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
+import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../utils/stylePictureProp";
+import { configDefineKindAround, isDefineMemberContent } from "../../utils/defineParts";
+import {
+  DIRECTIVE_CLAUSE_WORDS,
+  DIRECTIVE_FLAG_WORDS,
+  DIRECTIVE_NODE_BRACKETS,
+  DIRECTIVE_TIMING_WORDS,
+  directiveClauseWords,
+  directiveOwners,
+  directiveValueKind,
+  readSourceDirective,
+  type SourceDirective,
+} from "../../utils/readDirective";
+
+const UNCLOSED_DIRECTIVE_CLOSERS: Readonly<Record<string, string>> = { "[[": "]]", "((": "))" };
+
+const unclosedDirectiveMessage = (opener: string, closer: string) =>
+  `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`;
 
 const IMAGE_CONTROL_KEYWORDS =
   GRAMMAR_DEFINITION.variables.IMAGE_CONTROL_KEYWORDS || [];
 const AUDIO_CONTROL_KEYWORDS =
   GRAMMAR_DEFINITION.variables.AUDIO_CONTROL_KEYWORDS || [];
-const LAYOUT_CONTROL_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LAYOUT_CONTROL_KEYWORDS || [];
 const LOAD_CONTROL_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LOAD_CONTROL_KEYWORDS || [];
 const MOVIE_CONTROL_KEYWORDS: string[] =
   GRAMMAR_DEFINITION.variables.MOVIE_CONTROL_KEYWORDS || [];
 const BRACKET_CONTROL_KEYWORDS = [
   ...IMAGE_CONTROL_KEYWORDS,
-  ...LAYOUT_CONTROL_KEYWORDS,
+  ...LAYOUT_VERBS,
   ...LOAD_CONTROL_KEYWORDS,
   ...MOVIE_CONTROL_KEYWORDS,
 ];
 const PLAY_ONE_VIDEO =
-  "`play` takes one video name\n> e.g. `[[play intro]]`, `[[play intro loop with fade]]`";
+  "`play` takes one video name\n> e.g. `[[play intro]]`, `[[play intro loop using fade]]`";
 
 const ASSET_COMMAND = nodeNameSet(["ImageCommand", "AudioCommand"]);
-const ASSET_COMMAND_CONTROL = nodeNameSet(["AssetCommandControl"]);
-const ASSET_COMMAND_INSTRUCTION = nodeNameSet(["AssetCommandInstruction"]);
-const ASSET_COMMAND_TARGET = nodeNameSet(["AssetCommandTarget"]);
-const NAME_VALUE_CLAUSE_KEYWORDS: ReadonlySet<string> = new Set(["with", "ease"]);
-const ASSET_COMMAND_EXTRA_NAME = nodeNameSet([
-  "AssetCommandName",
-  "AssetCommandAddOperator",
-]);
+const NAME_VALUE_CLAUSE_KEYWORDS: ReadonlySet<string> = new Set(["with", "using", "ease"]);
+
+const USING_REFUSAL_MESSAGES: Readonly<Record<UsingRefusal, string>> = {
+  sound:
+    "`using` names how a picture arrives or leaves, so it does not belong on a sound line\n> e.g. `[[show portrait hero using fade]]`",
+  clear:
+    "`using` names how a layout arrives or leaves, and `clear` opens and closes none\n> e.g. `[[close inventory using fade]]`",
+  animate:
+    "`using` names how the picture an `animate` adds arrives, and this `animate` names no picture\n> e.g. `[[animate backdrop dusk using fade]]`",
+};
 
 const VALID_SPARKLE_EVENTS = new Set([
   "click", "mousedown", "mouseenter", "mouseleave", "mousemove", "mouseout",
@@ -133,8 +161,15 @@ const MISSING_EXPRESSION = "Expected identifier when parsing expression";
 const LINE_BREAK_BINARY_OPERATORS = new Set(
   ["LuauArithmeticOperator", "LuauCompareOperator", "LuauConcatOperator", "LuauLogicalOperator"].flatMap(explicitRuleNames),
 );
+const TREE_LINE_FORM =
+  "A line in a layout, component or screen is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).";
+const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const TREE_LINE_OPERATOR = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
+const TREE_LINE_NAME = nodeNameSet(["LuauSparkleBlockAssignName"]);
 const UNCLOSED_STRUCT_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the declaration's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
+const UNCLOSED_BLOCK_COMMENT =
+  "This comment is missing its closing `*/`. Without it, the rest of the script is read as part of this comment.";
 const INVALID_STRUCT_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet([
   "LuauStructStrayBlockClose",
   "LuauStructBlockItemMark",
@@ -188,13 +223,12 @@ const TYPE_COLON_BEGINS = nodeNameSet([
 ]);
 const LUAU_TYPE_LITERAL = nodeNameSet(["LuauTypeLiteral"]);
 const LUAU_NAME_START = /[A-Za-z_]/;
-const LUAU_NAME = /^[A-Za-z_]\w*/;
 const LUAU_NON_TYPE_KEYWORDS = new Set<string>(
   GRAMMAR_DEFINITION.variables.LUAU_NON_TYPE_KEYWORDS,
 );
 const LUAU_TRIVIA = /\s+|--\[(=*)\[[\s\S]*?\]\1\]|--(?!\[=*\[)[^\n]*/y;
 const LUAU_BLOCK_COMMENT_OPENER = /--\[=*\[/y;
-const LUAU_TOKEN = /[A-Za-z_]\w*|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/%^]=|\S/y;
+const LUAU_TOKEN = new RegExp(String.raw`${LUAU_NAME_SOURCE}|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/%^]=|\S`, "y");
 const RUN_WRAPPER_END = RUN_WRAPPER_SUFFIX.slice("\n".length);
 const STRAY_CLOSING_BRACKET =
   "Expected identifier when parsing expression, got ']'";
@@ -244,6 +278,13 @@ const IF_CONDITION_TRIVIA = nodeNameSet([
   "Newline",
 ]);
 const LUAU_IF_KEYWORD = nodeNameSet(["LuauIfKeyword"]);
+const LAYOUT_NAMES = nodeNameSet(["LuauLayout"]);
+const ELEMENT_NAME_NODES = nodeNameSet([
+  "LuauSparkleElementName",
+  "LuauSparkleEntryElementName",
+  "BuiltinComponentName",
+  "CustomComponentName",
+]);
 const LUAU_THEN_KEYWORD = nodeNameSet(["LuauThenKeyword"]);
 const LUAU_UNTIL_KEYWORD = nodeNameSet(["LuauUntilKeyword"]);
 const LUAU_ELSE_KEYWORD = nodeNameSet(["LuauElseKeyword"]);
@@ -263,12 +304,23 @@ const IF_CLAUSE_TRIVIA = new Set([
   "Newline",
 ]);
 const LUAU_BINDING_INTERPOLATION_HOSTS = nodeNameSet([
-  "LuauPropAttribute",
   "LuauSparklePropAttribute",
   "LuauSparklePropClosureAttribute",
   "LuauSparklePropParenAttribute",
   "StringFieldValueInterpolated",
   "LuauElementContentStringInterpolated",
+]);
+
+const LUAU_SPARKLE_PROP_ATTRIBUTES = nodeNameSet([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
+const PROP_ATTRIBUTE_NAME = nodeNameSet(["StyleAttributeName"]);
+const BOUND_PROP_VALUE = nodeNameSet([
+  "LuauSparklePropClosure",
+  "LuauInterpolatedStringExpression",
+  "LuauFunctionCallShorthand",
 ]);
 
 function isInlineConditional(node: any): boolean {
@@ -411,8 +463,22 @@ function firstDescendant(node: any, names: Set<string>): any {
   return null;
 }
 
+const PAREN_CLOSED_LISTS = nodeNameSet([
+  "RecursiveSelectorFunctionParameters",
+  "NthSelectorFunction",
+  "SimpleSelectorFunctionParameters",
+  "SelectorAtRuleGroup",
+  "SelectorSupportsAtRuleGroup",
+  "StylingFunctionParameters",
+]);
+
+const PAREN_OPEN = nodeNameSet(["PunctuationParenOpen"]);
+
+const PAREN_CLOSE = nodeNameSet(["PunctuationParenClose"]);
+
 const PURE_LUAU_BODY_CONTENT = nodeNameSet([
   "LuauDefine_content",
+  "LuauDefineBody_content",
   "LuauMethodDefinition_content",
   "LuauSparkleHandlerClosure_content",
   "LuauFunctionDefinition_content",
@@ -429,7 +495,7 @@ const PURE_LUAU_BODY_CONTENT = nodeNameSet([
 ]);
 
 const ALTERNATOR_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
-const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauSparkleHandlerClosure_content"]);
+const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauSparkleHandlerClosure_content"]);
 
 function armNodeOf(node: SyntaxNode | null): SyntaxNode | null {
   while (node && !ALTERNATOR_CONTENT.has(node.parent?.name ?? "")) node = node.parent;
@@ -461,6 +527,7 @@ function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
 }
 
 export interface Diagnostic {
+  code?: string;
   message?: string;
   severity?: "info" | "warning" | "error";
 }
@@ -469,23 +536,58 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<Diagnostic>
 > {
   private diagnosticDocument?: { text: Text; source: string };
+  private cutIslandsCache?: { tree: Tree; islands: readonly { from: number; to: number }[] };
+  private hasUnreadCache?: { tree: Tree; value: boolean };
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
 
-  private cutIslandRanges?: { tree: Tree; islands: readonly { from: number; to: number }[] };
 
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
+    if (tree !== this.tree) {
+      this.cutIslandsCache = undefined;
+      this.hasUnreadCache = undefined;
+    }
     this.unreadReadings.clear();
     this.loweredReadings.clear();
     super.update(tree, text, uri);
   }
 
+  private elementBeforeOnLine(name: SyntaxNode): SyntaxNode | null {
+    let element: SyntaxNode | null = name.parent;
+    while (element && element.name !== "LuauSparkleElement") element = element.parent;
+    let before = element?.prevSibling ?? null;
+    while (before && before.name === "Whitespace") before = before.prevSibling;
+    if (before?.name !== "LuauSparkleElement") return null;
+    const begin = childNamed(before, "LuauSparkleElement_begin");
+    return begin ? firstDescendant(begin, ELEMENT_NAME_NODES) : null;
+  }
+
+  private deadSelectorStateConsequence(node: SyntaxNode): string {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (parent.name === "RecursiveSelectorFunction" && /^@(?:is|where)\(/.test(this.read(parent.from, parent.from + 7))) {
+        return "this alternative never matches";
+      }
+    }
+    return "this block never applies";
+  }
+
   private inCutIsland(at: number): boolean {
     const tree = this.tree;
     if (!tree) return false;
-    if (this.cutIslandRanges?.tree !== tree) this.cutIslandRanges = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
-    return this.cutIslandRanges.islands.some((island) => at >= island.from && at < island.to);
+    if (this.cutIslandsCache?.tree !== tree) {
+      this.cutIslandsCache = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
+    }
+    return this.cutIslandsCache.islands.some((r) => r.from <= at && at < r.to);
+  }
+
+  private hasUnreadTokens(): boolean {
+    const tree = this.tree;
+    if (!tree) return false;
+    if (this.hasUnreadCache?.tree !== tree) {
+      this.hasUnreadCache = { tree, value: containsUnreadToken(tree.topNode) };
+    }
+    return this.hasUnreadCache.value;
   }
 
   private loweredReadingReports(message: string, from: number, to: number): boolean {
@@ -529,7 +631,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const statement = bodyStatementOf(node);
     if (!statement) return false;
     const top = outermostStatementOf(statement);
-    if (top.parent?.name === "LuauDefine_content" && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
+    if (isDefineMemberContent(top.parent) && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
       return UNREAD_TOKENS.has(statement.name);
     }
     const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;
@@ -566,27 +668,218 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     return this.diagnosticDocument.source;
   };
 
-  protected hasNavigateDestination(commandNode: any): boolean {
-    const search = (node: any): boolean => {
-      if (node.name === "NameValue") {
-        const clauseKeywordNode = node.prevSibling?.prevSibling;
-        const clauseKeyword = clauseKeywordNode
-          ? this.read(clauseKeywordNode.from, clauseKeywordNode.to)
-          : "";
-        if (clauseKeyword === "to") {
-          return true;
+  protected directiveIssues(
+    annotations: Range<SparkdownAnnotation<Diagnostic>>[],
+    directive: SourceDirective,
+  ): void {
+    const { bracket, kind, control, target, names } = directive;
+    const issue = (message: string, from: number, to: number, severity?: "error" | "warning") =>
+      annotations.push(
+        SparkdownAnnotation.mark<Diagnostic>({ message, ...(severity ? { severity } : {}) }).range(from, to),
+      );
+    const navigate = kind === "layout" && control?.text === LayoutVerb.navigate;
+    if (control && bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
+      issue(
+        `Unrecognized command: \`[[ ]]\` commands only support ${formatList(BRACKET_CONTROL_KEYWORDS)}`,
+        control.from,
+        control.to,
+      );
+    } else if (control && bracket === "audio" && !AUDIO_CONTROL_KEYWORDS.includes(control.text)) {
+      issue(
+        `Unrecognized audio control: Audio commands only support ${formatList(AUDIO_CONTROL_KEYWORDS)}`,
+        control.from,
+        control.to,
+      );
+    } else if (control && navigate) {
+      if (!directive.destination) {
+        issue(
+          "Incomplete \`navigate\`: name the destination screen\n> e.g. \`[[navigate menu to settings]]\`",
+          control.from,
+          control.to,
+          "warning",
+        );
+      }
+    } else if (control && kind === "cutscene") {
+      if (!target) {
+        this.error(annotations, PLAY_ONE_VIDEO, control.from, control.to);
+      } else if (target.text.includes("+")) {
+        this.error(annotations, PLAY_ONE_VIDEO, target.from, names.at(-1)?.to ?? target.to);
+      } else {
+        if (names.length > 0) this.error(annotations, PLAY_ONE_VIDEO, names[0]!.from, names.at(-1)!.to);
+        for (const clause of directive.clauses) {
+          const stray = clause.takesValue
+            ? NAME_VALUE_CLAUSE_KEYWORDS.has(clause.word.text)
+              ? undefined
+              : clause.value
+            : DIRECTIVE_CLAUSE_WORDS.includes(clause.word.text)
+              ? undefined
+              : clause.word;
+          if (stray && directiveValueKind(stray.text) === "name") {
+            this.error(annotations, PLAY_ONE_VIDEO, stray.from, stray.to);
+          }
         }
       }
-      let c = node.firstChild;
-      while (c) {
-        if (search(c)) {
-          return true;
+    }
+    if (bracket === "image" && kind === "image") {
+      for (const name of names) {
+        if (/^[:~]/.test(name.text)) {
+          issue(
+            `An image name can't start with \`${name.text[0]}\`: write the picture's name first, then its filters\n> e.g. \`[[portrait~happy]]\``,
+            name.from,
+            name.to,
+            "error",
+          );
         }
-        c = c.nextSibling;
       }
-      return false;
-    };
-    return search(commandNode);
+      this.framingClauseIssues(issue, directive);
+      this.untimedLineClauseIssues(issue, directive);
+    } else {
+      for (const { word } of directive.clauses) {
+        if (word.text !== "at") continue;
+        issue(
+          "`at` places a picture as it is shown, so it belongs on `show` or a bare picture line\n> e.g. `[[show backdrop bg_apartment at right]]`",
+          word.from,
+          word.to,
+        );
+      }
+    }
+    if (bracket === "audio") {
+      for (const { word } of directive.clauses.filter((clause) => clause.word.text === "with").slice(1)) {
+        issue("A sound line takes one `with`\n> e.g. `((play music theme with echo))`", word.from, word.to, "error");
+      }
+    }
+    this.usingClauseIssues(issue, directive);
+    directive.clauses.forEach((clause, index) => {
+      const keyword = clause.word.text;
+      const value = clause.value;
+      const valueKind = value ? directiveValueKind(value.text) : undefined;
+      const missingAt = this.getNextNonWhitespacePos(clause.word.to);
+      const expect = (message: string) => {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({ message, severity: "error" }).range(
+            value ? value.from : missingAt,
+            value ? value.to : missingAt,
+          ),
+        );
+      };
+      if (!clause.takesValue) {
+        const next = directive.clauses[index + 1];
+        const nextKind = next ? directiveValueKind(next.word.text) : undefined;
+        if (
+          DIRECTIVE_FLAG_WORDS.includes(keyword) &&
+          next &&
+          !next.takesValue &&
+          !DIRECTIVE_CLAUSE_WORDS.includes(next.word.text) &&
+          (nextKind === "time" || nextKind === "number")
+        ) {
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: `\`${keyword}\` is a flag and cannot take an argument`,
+              severity: "error",
+            }).range(clause.word.from, next.word.to),
+          );
+        }
+        return;
+      }
+      if ((keyword === "after" || keyword === "over") && valueKind !== "time" && valueKind !== "number") {
+        expect(`\`${keyword}\` should be followed by a time value\n> e.g. \`${keyword} 2\`, \`${keyword} 2s\`, \`${keyword} 200ms\``);
+      } else if (keyword === "with" && bracket === "image" && valueKind !== "name") {
+        expect("\`with\` should be followed by the name of an animation\n> e.g. \`with shake\`");
+      } else if (keyword === "using" && valueKind !== "name") {
+        expect("\`using\` should be followed by the name of a transition\n> e.g. \`using fade\`");
+      } else if (keyword === "with" && bracket === "audio" && valueKind !== "name") {
+        expect("\`with\` should be followed by the name of a modulation\n> e.g. \`with echo\`");
+      } else if (keyword === "ease" && bracket === "image" && valueKind !== "name") {
+        expect("\`ease\` should be followed by the name of an ease\n> e.g. \`ease linear\`");
+      } else if ((keyword === "at" || keyword === "to") && bracket === "image" && kind === "image") {
+        if (valueKind !== "name") {
+          expect(`\`${keyword}\` should be followed by the name of a framing\n> e.g. \`${keyword} left\`, \`${keyword} sofa\``);
+        }
+      } else if (keyword === "to" && !navigate && (valueKind !== "number" || Number(value!.text) < 0)) {
+        expect("\`to\` should be followed by a number greater than 0\n> e.g. \`to 0\`, \`to 0.5\`, \`to 1\`");
+      }
+    });
+  }
+
+  protected framingClauseIssues(
+    issue: (message: string, from: number, to: number) => void,
+    directive: SourceDirective,
+  ): void {
+    const control = directive.control?.text;
+    const shows = control === undefined || control === "show";
+    for (const clause of directive.clauses) {
+      const { word } = clause;
+      if (word.text === "at" && !shows) {
+        issue(
+          `\`at\` places a picture as it is shown, so it belongs on \`show\` or a bare picture line, not on \`${control}\`\n> To move a layer's picture, write \`to\`: \`[[animate backdrop to left over 2s]]\``,
+          word.from,
+          word.to,
+        );
+      } else if (word.text === "at" && directive.names.length === 0) {
+        issue(
+          "`at` places the picture this line shows, and this line names no picture\n> e.g. `[[show backdrop bg_apartment at right]]`",
+          word.from,
+          word.to,
+        );
+      } else if (word.text === "to" && control !== "animate") {
+        issue(
+          `\`to\` moves a layer's picture, so it belongs on \`animate\`, not on ${control ? `\`${control}\`` : "a bare picture line"}\n> e.g. \`[[animate backdrop to sofa over 1s]]\`; to place a picture as it is shown, write \`at\``,
+          word.from,
+          word.to,
+        );
+      }
+    }
+    const first = directive.names[0];
+    const last = directive.names.at(-1);
+    if (control === "animate" && first && last && directive.clauses.some((clause) => clause.word.text === "to")) {
+      issue(
+        "`to` moves the picture the layer already shows, so an `animate … to` line names no picture\n> e.g. `[[animate backdrop to sofa over 1s]]`",
+        first.from,
+        last.to,
+      );
+    }
+  }
+
+  protected usingClauseIssues(
+    issue: (message: string, from: number, to: number, severity?: "error" | "warning") => void,
+    directive: SourceDirective,
+  ): void {
+    const usings = directive.clauses.filter((clause) => clause.word.text === "using").map((clause) => clause.word);
+    if (usings.length === 0) return;
+    const control = directive.control?.text;
+    const refusal = usingRefusalOf(directive);
+    const misplaced = refusal ? USING_REFUSAL_MESSAGES[refusal] : undefined;
+    if (misplaced) {
+      for (const word of usings) issue(misplaced, word.from, word.to, "error");
+      return;
+    }
+    const oneUsing =
+      directive.kind === "layout"
+        ? control === LayoutVerb.navigate
+          ? "navigate main to inventory using fade with shake"
+          : `${control ?? LayoutVerb.open} inventory using fade with shake`
+        : "show portrait hero using fade with shake";
+    for (const word of usings.slice(1)) {
+      issue(`A line takes one \`using\`\n> e.g. \`[[${oneUsing}]]\``, word.from, word.to, "error");
+    }
+  }
+
+  protected untimedLineClauseIssues(
+    issue: (message: string, from: number, to: number, severity?: "error" | "warning") => void,
+    directive: SourceDirective,
+  ): void {
+    if (directive.control?.text !== "animate" || directive.names.length > 0) return;
+    if (directive.clauses.some((clause) => clause.word.text === "to")) return;
+    for (const clause of directiveOwners(directive.kind, directive.clauses).line) {
+      const keyword = clause.word.text;
+      if (!DIRECTIVE_TIMING_WORDS.includes(keyword)) continue;
+      issue(
+        `\`${keyword}\` times nothing here: this line has no show, hide or travel of its own. Write it after the \`with\` it should time.`,
+        clause.word.from,
+        clause.value?.to ?? clause.word.to,
+        "warning",
+      );
+    }
   }
 
   protected conditionExpressionEnd(condition: any): number {
@@ -597,7 +890,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const content = childNamed(condition, `${condition.name}_content`);
     let end = content?.from ?? condition.from;
     for (let c = content?.firstChild; c; c = c.nextSibling) {
-      if (c.name === "ERROR_INCOMPLETE") break;
+      if (c.type.isError) break;
       if (!IF_CONDITION_TRIVIA.has(c.name)) end = c.to;
     }
     return end;
@@ -650,8 +943,19 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       this.error(annotations, "Invalid syntax", nodeRef.from, nodeRef.to);
       return true;
     }
+    if (nodeRef.name === "LuauSparkleBlockAssign") {
+      const name = firstDescendant(nodeRef.node, TREE_LINE_NAME);
+      const operator = firstDescendant(nodeRef.node, TREE_LINE_OPERATOR);
+      this.error(annotations, TREE_LINE_FORM, name?.from ?? nodeRef.from, operator?.to ?? nodeRef.to);
+      return true;
+    }
+    if (nodeRef.name === "LuauSparkleElementEqual") {
+      this.error(annotations, TREE_LINE_FORM, nodeRef.from, nodeRef.to);
+      return true;
+    }
     if (nodeRef.name === "LuauStructInvalidColon") {
-      this.error(annotations, FIELD_COLON, nodeRef.from, nodeRef.to);
+      const inTree = getContextNames(nodeRef.node).some((name) => TREE_DECLARATIONS.has(name));
+      this.error(annotations, inTree ? TREE_LINE_FORM : FIELD_COLON, nodeRef.from, nodeRef.to);
       return true;
     }
     if (INVALID_STRUCT_BLOCK_TOKENS.has(nodeRef.name)) {
@@ -773,7 +1077,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
           return char;
         }
         const lineTo = Math.min(to, this.text?.lineAt(pos).to ?? pos + 1);
-        return this.read(pos, lineTo).match(LUAU_NAME)?.[0] ?? char;
+        return luauNameAtStart(this.read(pos, lineTo)) ?? char;
       }
       pos = node.to;
     }
@@ -983,15 +1287,53 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     }
   }
 
+  private unclosedDirectiveIssue(annotations: Range<SparkdownAnnotation<Diagnostic>>[], from: number, to: number): void {
+    const opener = this.read(from, to);
+    if (!Object.hasOwn(UNCLOSED_DIRECTIVE_CLOSERS, opener)) return;
+    annotations.push(
+      SparkdownAnnotation.mark<Diagnostic>({
+        message: unclosedDirectiveMessage(opener, UNCLOSED_DIRECTIVE_CLOSERS[opener]!),
+        severity: "warning",
+      }).range(from, to),
+    );
+  }
+
+  private plainKeyTo = -1;
+
+  override begin(iterateFrom: number, iterateTo: number): void {
+    super.begin(iterateFrom, iterateTo);
+    this.plainKeyTo = -1;
+  }
+
   override enter(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Diagnostic>>[] {
+    if (nodeRef.from < this.plainKeyTo) {
+      return annotations;
+    }
+    if (nodeRef.name === "LuauDefineParenKeyText" && !configDefineKindAround(nodeRef.node, (from, to) => this.read(from, to) ?? "")) {
+      this.plainKeyTo = nodeRef.to;
+      return annotations;
+    }
+    if (nodeRef.name === "SparkdownBlockComment") {
+      if (!childNamed(nodeRef.node, "SparkdownBlockComment_end")) {
+        const begin = childNamed(nodeRef.node, "SparkdownBlockComment_begin");
+        const opener = begin && childNamed(begin, "SparkdownBlockComment_begin_c2");
+        this.error(
+          annotations,
+          UNCLOSED_BLOCK_COMMENT,
+          opener?.from ?? nodeRef.from,
+          opener?.to ?? nodeRef.from + 2,
+        );
+      }
+      return annotations;
+    }
     if (nodeRef.name.startsWith("Luau") && this.inCutIsland(nodeRef.from)) {
       return annotations;
     }
     this.validateLineEndOperator(annotations, nodeRef);
-    if (nodeRef.name.startsWith("Luau") && this.ownedByUnreadReading(nodeRef.node)) {
+    if (nodeRef.name.startsWith("Luau") && this.hasUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
       return annotations;
     }
     if (this.validateLuauLiteral(annotations, nodeRef)) {
@@ -1350,112 +1692,10 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         );
       }
     }
-    if (nodeRef.name === "AssetCommandControl") {
-      const context = getContextNames(nodeRef.node);
-      if (
-        context.includes("ImageCommand") &&
-        !BRACKET_CONTROL_KEYWORDS.includes(this.read(nodeRef.from, nodeRef.to))
-      ) {
-        const message = `Unrecognized command: \`[[ ]]\` commands only support ${formatList(
-          BRACKET_CONTROL_KEYWORDS,
-        )}`;
-        annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>({ message }).range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
-      }
-      if (
-        context.includes("AudioCommand") &&
-        !AUDIO_CONTROL_KEYWORDS.includes(this.read(nodeRef.from, nodeRef.to))
-      ) {
-        const message = `Unrecognized audio control: Audio commands only support ${formatList(
-          AUDIO_CONTROL_KEYWORDS,
-        )}`;
-        annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>({ message }).range(
-            nodeRef.from,
-            nodeRef.to,
-          ),
-        );
-        return annotations;
-      }
-      if (
-        context.includes("ImageCommand") &&
-        this.read(nodeRef.from, nodeRef.to) === "navigate"
-      ) {
-        const command = ancestorMatching(nodeRef.node, ASSET_COMMAND);
-        if (command && !this.hasNavigateDestination(command)) {
-          const message = `Incomplete \`navigate\`: name the destination screen\n> e.g. \`[[navigate menu to settings]]\``;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "warning",
-            }).range(nodeRef.from, nodeRef.to),
-          );
-          return annotations;
-        }
-      }
-      if (
-        context.includes("ImageCommand") &&
-        MOVIE_CONTROL_KEYWORDS.includes(this.read(nodeRef.from, nodeRef.to))
-      ) {
-        const instruction = ancestorMatching(
-          nodeRef.node,
-          ASSET_COMMAND_INSTRUCTION,
-        );
-        const target = instruction
-          ? firstDescendant(instruction, ASSET_COMMAND_TARGET)
-          : null;
-        const targetText = target ? this.read(target.from, target.to) : "";
-        let extraFrom: number | undefined;
-        let extraTo: number | undefined;
-        const findExtra = (node: SyntaxNode) => {
-          for (let c = node.firstChild; c; c = c.nextSibling) {
-            if (ASSET_COMMAND_EXTRA_NAME.has(c.name)) {
-              extraFrom ??= c.from;
-              extraTo = c.to;
-            } else {
-              findExtra(c);
-            }
-          }
-        };
-        if (instruction) findExtra(instruction);
-        if (!target || !targetText.trim()) {
-          this.error(annotations, PLAY_ONE_VIDEO, nodeRef.from, nodeRef.to);
-          return annotations;
-        }
-        if (targetText.includes("+")) {
-          this.error(annotations, PLAY_ONE_VIDEO, target.from, extraTo ?? target.to);
-          return annotations;
-        }
-        if (extraFrom !== undefined && extraTo !== undefined) {
-          this.error(annotations, PLAY_ONE_VIDEO, extraFrom, extraTo);
-        }
-        const command = ancestorMatching(nodeRef.node, ASSET_COMMAND);
-        const findStrayValue = (node: SyntaxNode) => {
-          for (let c = node.firstChild; c; c = c.nextSibling) {
-            if (c.name === "NameValue") {
-              const keyword = c.prevSibling?.prevSibling;
-              const keywordText = keyword
-                ? this.read(keyword.from, keyword.to)
-                : "";
-              if (
-                keyword?.name !== "AssetCommandClauseKeyword" ||
-                !NAME_VALUE_CLAUSE_KEYWORDS.has(keywordText)
-              ) {
-                this.error(annotations, PLAY_ONE_VIDEO, c.from, c.to);
-              }
-            } else {
-              findStrayValue(c);
-            }
-          }
-        };
-        if (command) findStrayValue(command);
-        return annotations;
-      }
+    if (nodeRef.name === "LiteralDirectiveOpener") this.unclosedDirectiveIssue(annotations, nodeRef.from, nodeRef.to);
+    if (Object.hasOwn(DIRECTIVE_NODE_BRACKETS, nodeRef.name)) {
+      const directive = readSourceDirective(nodeRef, (from, to) => this.read(from, to));
+      if (directive) this.directiveIssues(annotations, directive);
     }
     if (nodeRef.name === "EventAttributeName") {
       const name = this.read(nodeRef.from, nodeRef.to).trim();
@@ -1539,12 +1779,39 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       );
       return annotations;
     }
+    if (nodeRef.name === "TextCommand") {
+      const content = this.read(nodeRef.from + 1, nodeRef.to - 1);
+      const tag = readStoryTag(content);
+      const problem = storyTagLevel(tag)?.problem;
+      if (problem) {
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: problem,
+            severity: "warning",
+          }).range(nodeRef.from, nodeRef.to),
+        );
+        return annotations;
+      }
+      if (!tag.known) {
+        const [, before, after] = /^([^:]*):(.*)$/s.exec(content) ?? [];
+        const equalsForm =
+          before !== undefined && readStoryTag(`${before}=${after}`).known
+            ? `\n> A tag's value follows an equals sign: \`<${before}=${after}>\``
+            : "";
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: `Unknown tag \`<${content}>\`; the player removes it from the text and does nothing else${equalsForm}`,
+            severity: "warning",
+          }).range(nodeRef.from, nodeRef.to),
+        );
+        return annotations;
+      }
+    }
     if (nodeRef.name === "SparkleRichTextTagUnknown") {
       const raw = this.read(nodeRef.from, nodeRef.to).trim();
       const name = raw.replace(/^<\/?/, "").replace(/[=>].*$/s, "");
       const context = getContextNames(nodeRef.node);
       const inPropValue =
-        context.includes("LuauPropAttribute") ||
         context.includes("LuauSparklePropAttribute") ||
         context.includes("LuauSparklePropClosureAttribute") ||
         context.includes("LuauSparklePropParenAttribute");
@@ -1559,14 +1826,71 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         return annotations;
       }
     }
-    if (nodeRef.name === "StyleAttributeName") {
+    if (
+      nodeRef.name === "LuauSparkleElementName" &&
+      this.read(nodeRef.from, nodeRef.to) === "clear"
+    ) {
+      const before = this.elementBeforeOnLine(nodeRef.node);
+      if (before && ancestorMatching(nodeRef.node, LAYOUT_NAMES, Infinity)) {
+        const name = this.read(before.from, before.to);
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message: `\`clear\` here starts a second element named \`clear\`, so \`${name}\` keeps its content after its line\n> Write \`${name} #clear\` to empty \`${name}\` after its line, or put a \`;\` between two elements on one line`,
+            severity: "warning",
+          }).range(nodeRef.from, nodeRef.to),
+        );
+        return annotations;
+      }
+    }
+    if (STYLE_PICTURE_HOSTS.has(nodeRef.name)) {
+      for (const prop of readStylePictureProps(nodeRef.node, (from, to) => this.read(from, to))) {
+        if (prop.property === "image" && prop.bound) {
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: "`image` takes a written picture, not a bound value.",
+              severity: "warning",
+            }).range(prop.bound.from, prop.bound.to),
+          );
+        }
+        if (prop.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+              severity: "warning",
+            }).range(prop.value.from, prop.value.to),
+          );
+        }
+      }
+    }
+    if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(nodeRef.name)) {
+      const nameNode = firstDescendant(nodeRef.node, PROP_ATTRIBUTE_NAME);
+      const bound = firstDescendant(nodeRef.node, BOUND_PROP_VALUE);
+      if (
+        nameNode &&
+        bound &&
+        this.read(nameNode.from, nameNode.to).trim().replace(/^#/, "") === "clear"
+      ) {
+        this.error(
+          annotations,
+          "`#clear` takes no bound value; the mark is read once when the layout is built, so this element is never emptied after its line. Write `#clear` bare, or `#clear=true` or `#clear=false`.",
+          nodeRef.from,
+          nodeRef.to,
+        );
+      }
+    }
+    if (
+      nodeRef.name === "StyleAttributeName" &&
+      !getContextNames(nodeRef.node).includes("StyleAttribute")
+    ) {
       const raw = this.read(nodeRef.from, nodeRef.to).trim();
       const name = raw.replace(/^#/, "");
+      const hyphenated = hyphenateName(name);
       const isPassThrough =
-        name.startsWith("--") ||
-        (name.startsWith("data-") && !isReservedAttribute(name)) ||
-        name.startsWith("aria-") ||
+        (name.length > 2 && (name.startsWith("--") || name.startsWith("__"))) ||
+        (hyphenated.startsWith("data-") && !isReservedAttribute(hyphenated)) ||
+        hyphenated.startsWith("aria-") ||
         isAliasedAttributeProp(name) ||
+        ENGINE_PROPS.has(name) ||
         CUSTOM_PROPERTY_ALIASES.has(normalizeStylePropName(name));
       if (
         name &&
@@ -1574,7 +1898,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         !VALID_STYLE_PROPS.has(name) &&
         !VALID_STYLE_PROPS.has(normalizeStylePropName(name))
       ) {
-        const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are CSS-style names (\`background-color\`, \`gap\`, \`padding\`) or short aliases; use \`#--${name}\` for a custom CSS variable`;
+        const customName = name.replace(/^[_-]+/, "") || "name";
+        const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are style property names (\`background_color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${customName}\` for a custom CSS variable`;
         annotations.push(
           SparkdownAnnotation.mark<Diagnostic>({
             message,
@@ -1584,8 +1909,115 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         return annotations;
       }
     }
+    if (
+      nodeRef.name === "LuauStructBlockProperty" &&
+      getContextNames(nodeRef.node).includes("LuauStyle")
+    ) {
+      let next = nodeRef.node.nextSibling;
+      while (next?.name === "Whitespace") next = next.nextSibling;
+      if (next?.name === "LuauStructListBlock") {
+        const key = this.read(nodeRef.from, nodeRef.to).trim();
+        const attribute = key.replace(/\s*=\s*/, "=");
+        const message = `\`${key}\` is not a selector, so this block never applies\n> Write \`#${attribute}\` or \`[${attribute}]\` to match the attribute`;
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message,
+            severity: "warning",
+          }).range(nodeRef.from, nodeRef.to),
+        );
+        return annotations;
+      }
+    }
+    if (nodeRef.name === "SelectorStateName") {
+      const state = this.read(nodeRef.from, nodeRef.to);
+      if (!isKnownSelectorState(state)) {
+        const message = `\`@${state}\` is not a known state, so ${this.deadSelectorStateConsequence(nodeRef.node)}\n> States are the player's names such as \`@hovered\`, \`@focused\`, \`@pressed\`, \`@first\` and \`@before\``;
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message,
+            severity: "warning",
+          }).range(nodeRef.from - 1, nodeRef.to),
+        );
+      } else if (state !== "theme") {
+        const takes = selectorStateArguments(state);
+        const called = this.read(nodeRef.to, nodeRef.to + 1) === "(";
+        const empty =
+          takes === "required" && called && /^\(\s*\)/.test(this.read(nodeRef.to, nodeRef.to + 200));
+        const problem =
+          takes === "required" && !called
+            ? `needs its arguments in parentheses right after it`
+            : empty
+              ? `needs an argument between its parentheses`
+              : takes === "none" && called
+              ? `takes no arguments`
+              : undefined;
+        if (problem) {
+          const argument = called
+            ? /^\(\s*([\p{L}\p{N}_@-]+)\s*\)/u.exec(this.read(nodeRef.to, nodeRef.to + 200))?.[1]
+            : undefined;
+          const hint = state === "show" && argument
+            ? `> Write \`@showing(${argument})\` to apply while \`${argument}\` is on screen, or remove the parentheses after \`@show\``
+            : empty
+            ? `> e.g. \`@${state}(…)\`, with the argument between the parentheses`
+            : called
+            ? `> Remove the parentheses after \`@${state}\``
+            : `> e.g. \`@${state}(…)\`, with no space before \`(\``;
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: `\`@${state}\` ${problem}, so ${this.deadSelectorStateConsequence(nodeRef.node)}\n${hint}`,
+              severity: "warning",
+            }).range(nodeRef.from - 1, nodeRef.to),
+          );
+        }
+      }
+    }
+    if (
+      nodeRef.name === "SelectorStateName" &&
+      this.read(nodeRef.from, nodeRef.to) === "theme"
+    ) {
+      const parameters = /^\(([^()\r\n]*)\)?/.exec(
+        this.read(nodeRef.to, nodeRef.to + 64),
+      );
+      const scheme = parameters?.[1]?.trim();
+      const unclosed = parameters != null && !parameters[0].endsWith(")");
+      if (!unclosed && scheme !== "light" && scheme !== "dark") {
+        const to = nodeRef.to + (parameters?.[0].length ?? 0);
+        const given = parameters ? `, not \`${parameters[0]}\`` : " right after it";
+        const message = `\`@theme\` takes \`(light)\` or \`(dark)\`${given}, so ${this.deadSelectorStateConsequence(nodeRef.node)}\n> e.g. \`@theme(dark) { text-color = slate_90 }\``;
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message,
+            severity: "warning",
+          }).range(nodeRef.from - 1, to),
+        );
+      }
+    }
+    if (PAREN_CLOSED_LISTS.has(nodeRef.name)) {
+      const end = childNamed(nodeRef.node, `${nodeRef.name}_end`);
+      if (!end || !firstDescendant(end, PAREN_CLOSE)) {
+        const message =
+          nodeRef.name !== "StylingFunctionParameters"
+            ? "Missing ')' to close the selector's parameter list"
+            : /^[ \t]*;/.test(this.read(nodeRef.to, nodeRef.to + 64))
+              ? "Missing ')' to close the function's parameter list before ';', which ends the property"
+              : "Missing ')' to close the function's parameter list";
+        const begin = childNamed(nodeRef.node, `${nodeRef.name}_begin`);
+        const open = (begin && firstDescendant(begin, PAREN_OPEN)) ?? nodeRef;
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>({
+            message,
+            severity: "error",
+          }).range(open.from, open.from + 1),
+        );
+      }
+    }
     if (nodeRef.name === "IllegalChar") {
       const context = getContextNames(nodeRef.node);
+      const command = ancestorMatching(nodeRef.node, ASSET_COMMAND);
+      const directive = command ? readSourceDirective(command, (from, to) => this.read(from, to)) : undefined;
+      if (directive && directiveClauseWords(directive).some((word) => word.from <= nodeRef.from && nodeRef.to <= word.to)) {
+        return annotations;
+      }
       if (context.includes("ImageCommand")) {
         const message = `Invalid syntax`;
         annotations.push(
@@ -1605,177 +2037,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
           }).range(nodeRef.from, nodeRef.to),
         );
         return annotations;
-      }
-    }
-    if (nodeRef.name === "AssetCommandClauseKeyword") {
-      const text = this.read(nodeRef.from, nodeRef.to);
-      const nextNonWhitespacePos = this.getNextNonWhitespacePos(nodeRef.to);
-      const nextValueNode = nodeRef.node.nextSibling?.node.nextSibling;
-      const nextValueNodeType = (
-        nextValueNode ? nextValueNode.type.name : ""
-      ) as SparkdownNodeName;
-      const nextValueNodeText = nextValueNode
-        ? this.read(nextValueNode.from, nextValueNode.to)
-        : "";
-      if (text === "after") {
-        if (
-          nextValueNodeType !== "TimeValue" &&
-          nextValueNodeType !== "NumberValue"
-        ) {
-          const message = `\`${text}\` should be followed by a time value\n> e.g. \`after 2\`, \`after 2s\`, \`after 200ms\``;
-          const errorFrom = nextValueNode
-            ? nextValueNode.from
-            : nextNonWhitespacePos;
-          const errorTo = nextValueNode
-            ? nextValueNode.to
-            : nextNonWhitespacePos;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(errorFrom, errorTo),
-          );
-          return annotations;
-        }
-      }
-      if (text === "over") {
-        if (
-          nextValueNodeType !== "TimeValue" &&
-          nextValueNodeType !== "NumberValue"
-        ) {
-          const message = `\`${text}\` should be followed by a time value\n> e.g. \`over 2\`, \`over 2s\`, \`over 200ms\``;
-          const errorFrom = nextValueNode
-            ? nextValueNode.from
-            : nextNonWhitespacePos;
-          const errorTo = nextValueNode
-            ? nextValueNode.to
-            : nextNonWhitespacePos;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(errorFrom, errorTo),
-          );
-          return annotations;
-        }
-      }
-      if (text === "with") {
-        const context = getContextNames(nodeRef.node);
-        if (
-          context.includes("ImageCommand") &&
-          nextValueNodeType !== "NameValue"
-        ) {
-          const message = `\`${text}\` should be followed by the name of a transition or animation\n> e.g. \`with shake\``;
-          const errorFrom = nextValueNode
-            ? nextValueNode.from
-            : nextNonWhitespacePos;
-          const errorTo = nextValueNode
-            ? nextValueNode.to
-            : nextNonWhitespacePos;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(errorFrom, errorTo),
-          );
-          return annotations;
-        }
-        if (
-          context.includes("AudioCommand") &&
-          nextValueNodeType !== "NameValue"
-        ) {
-          const message =
-            "\`with\` should be followed by the name of a modulation\n> e.g. \`with echo\`";
-          const errorFrom = nextValueNode
-            ? nextValueNode.from
-            : nextNonWhitespacePos;
-          const errorTo = nextValueNode
-            ? nextValueNode.to
-            : nextNonWhitespacePos;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(errorFrom, errorTo),
-          );
-          return annotations;
-        }
-      }
-      if (text === "ease") {
-        const context = getContextNames(nodeRef.node);
-        if (
-          context.includes("ImageCommand") &&
-          nextValueNodeType !== "NameValue"
-        ) {
-          const message = `\`${text}\` should be followed by the name of an ease\n> e.g. \`ease linear\``;
-          const errorFrom = nextValueNode
-            ? nextValueNode.from
-            : nextNonWhitespacePos;
-          const errorTo = nextValueNode
-            ? nextValueNode.to
-            : nextNonWhitespacePos;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(errorFrom, errorTo),
-          );
-          return annotations;
-        }
-      }
-      if (text === "to") {
-        const command = ancestorMatching(nodeRef.node, ASSET_COMMAND);
-        const controlNode = command
-          ? firstDescendant(command, ASSET_COMMAND_CONTROL)
-          : null;
-        const control = controlNode
-          ? this.read(controlNode.from, controlNode.to).trim()
-          : "";
-        if (
-          control !== "navigate" &&
-          (nextValueNodeType !== "NumberValue" ||
-            (nextValueNodeType === "NumberValue" &&
-              Number(nextValueNodeText) < 0))
-        ) {
-          const message = `\`${text}\` should be followed by a number greater than 0\n> e.g. \`to 0\`, \`to 0.5\`, \`to 1\``;
-          const errorFrom = nextValueNode
-            ? nextValueNode.from
-            : nextNonWhitespacePos;
-          const errorTo = nextValueNode
-            ? nextValueNode.to
-            : nextNonWhitespacePos;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(errorFrom, errorTo),
-          );
-          return annotations;
-        }
-      }
-      if (
-        text === "wait" ||
-        text === "loop" ||
-        text === "once" ||
-        text === "mute" ||
-        text === "unmute" ||
-        text === "now"
-      ) {
-        if (
-          nextValueNode &&
-          (nextValueNodeType === "TimeValue" ||
-            nextValueNodeType === "NumberValue")
-        ) {
-          const message = `\`${text}\` is a flag and cannot take an argument`;
-          const nodeCharacterOffset = nextValueNode.to - nodeRef.to;
-          annotations.push(
-            SparkdownAnnotation.mark<Diagnostic>({
-              message,
-              severity: "error",
-            }).range(nodeRef.from, nodeRef.to + nodeCharacterOffset),
-          );
-          return annotations;
-        }
       }
     }
     return annotations;

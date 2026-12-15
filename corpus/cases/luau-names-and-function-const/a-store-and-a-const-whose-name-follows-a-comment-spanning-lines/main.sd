@@ -1,0 +1,10 @@
+function f()
+  store --[[ declaration name
+  ]] tally = 2
+  const --[[ declaration name
+  ]] bonus = 3
+  return tally + bonus
+end
+scene start
+  Go {f()}.
+end

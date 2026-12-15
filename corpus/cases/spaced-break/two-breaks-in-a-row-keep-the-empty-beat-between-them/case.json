@@ -1,0 +1,8 @@
+{
+  "area": "spaced-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/SpacedBreak.test.ts",
+    "test": "spaced `>` break > two breaks in a row keep the empty beat between them"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "VariableAssignment",
+          "kind": "global",
+          "name": "x",
+          "expression": {
+            "type": "NumberExpression",
+            "value": 5,
+            "subtype": "int"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "VariableAssignment",
+          "kind": "temp",
+          "name": "y",
+          "expression": {
+            "type": "NumberExpression",
+            "value": 4,
+            "subtype": "int"
+          }
+        }
+      ]
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "FunctionCall",
+          "name": "display",
+          "args": [
+            {
+              "type": "ObjectExpression",
+              "entries": [
+                {
+                  "key": "target",
+                  "value": {
+                    "type": "StringExpression",
+                    "content": [
+                      "action"
+                    ]
+                  }
+                },
+                {
+                  "key": "text",
+                  "value": {
+                    "type": "StringExpression",
+                    "content": [
+                      "",
+                      {
+                        "type": "VariableReference",
+                        "path": [
+                          "x"
+                        ]
+                      },
+                      "",
+                      "",
+                      {
+                        "type": "VariableReference",
+                        "path": [
+                          "y"
+                        ]
+                      },
+                      ""
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}

@@ -1,0 +1,7 @@
+function f()
+  return (cycle match("x") | x = "a" end |)
+end
+
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,6 @@
+scene start
+  local n = 5
+  local get = function() return n + 1 end
+  local r = get()
+  Got {r}.
+end

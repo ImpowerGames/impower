@@ -1,0 +1,9 @@
+function f()
+  local y = if true then
+1
+  else 2
+  return y
+end
+scene start
+  Sum {f()}.
+end

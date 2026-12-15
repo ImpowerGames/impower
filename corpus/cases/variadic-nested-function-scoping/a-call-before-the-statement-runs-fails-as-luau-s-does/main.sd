@@ -1,0 +1,14 @@
+function run()
+  local foo
+  local bar = function()
+    return foo()
+  end
+  local ok, err = pcall(bar)
+  function foo(...)
+    return 1
+  end
+  return tostring(ok) .. " " .. tostring(string.find(err, "attempt to call a nil value", 1, true) ~= nil) .. " " .. bar()
+end
+scene start
+  Got {run()}.
+end

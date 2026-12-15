@@ -1,0 +1,8 @@
+{
+  "area": "closure-capture-scopes",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ClosureCaptureScopes.test.ts",
+    "test": "a function of the same name declared elsewhere is another variable > a returned closure keeps the outer cell"
+  }
+}

@@ -1,0 +1,19 @@
+store visits = 0
+scene start
+  -> interrogation("nine")
+end
+scene interrogation(hour)
+  local tries = 0
+  label hub
+  INSPECTOR:
+    Where were you at {hour}? ({tries})
+  visits += 1
+  if visits < 3 then
+    -> pressing
+  end
+  done
+  branch pressing
+    tries += 1
+    -> hub
+  end
+end

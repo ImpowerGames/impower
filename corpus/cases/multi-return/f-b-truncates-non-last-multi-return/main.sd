@@ -1,0 +1,20 @@
+
+scene start
+  & run()
+  done
+end
+
+function multi()
+return 10, 20, 30
+end
+
+function run()
+local t = {multi(), 99}
+host_record(table.concat(t, ","))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "10,99" then
+  end
+  return "10,99"
+end

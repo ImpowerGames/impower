@@ -1,4 +1,6 @@
-export const MORPH_BAKE_FORMAT = 25;
+export const MORPH_BAKE_FORMAT = 29;
+
+export const MORPH_DEFAULT_FRAME_RATE = 60;
 
 export type MorphBlend = "morph" | "fade" | "cut" | "scale";
 export type MorphFallback = "fade" | "cut" | "scale";
@@ -22,6 +24,7 @@ export interface MorphRecipe {
   spread?: number;
   layers: Record<string, MorphPolicy>;
   keyframes: { offset: number; states: Record<string, string> }[];
+  rest?: Record<string, string>;
   clips: { between: string[]; targets: string[]; spread?: number }[];
   paints?: MorphPaintEntry[];
   motion?: string[];
@@ -38,27 +41,56 @@ export interface MorphPaintEntry {
 }
 
 export interface MorphRef {
-  morph: string;
+  morphs: string[];
   key: string;
   image: string;
   selection: string;
   groups: string[];
   src?: string;
+  layered?: true;
+  recipes?: Record<string, string>;
+  source?: string;
 }
 
 export interface MorphTiming {
+  trigger?: "appear" | "speech" | "change";
+  sync?: "none" | "beep";
   duration: number;
   delay: number;
   easing: string;
+  frame_rate?: number;
   iterations: number | "infinite";
   direction: "normal" | "reverse" | "alternate" | "alternate-reverse";
   iteration_delay_min?: number;
   iteration_delay_max?: number;
+  replay?: MorphReplay[];
 }
+
+export interface MorphReplay {
+  from: number;
+  to: number;
+  chance: number;
+  count: number;
+  delay_min?: number;
+  delay_max?: number;
+}
+
+export interface MorphConditions {
+  when?: string[];
+  unless?: string[];
+}
+
+export const MORPH_PICK_NONE = "none";
+
+export type MorphChangePoses = Partial<Record<"from" | "to", Record<string, string>>>;
 
 export interface MorphProgramChannel {
   recipes: Record<string, string>;
   variants: Record<string, MorphRef[]>;
+  conditions?: Record<string, MorphConditions>;
+  speech?: Record<string, { default?: true }>;
+  change?: Record<string, MorphChangePoses>;
+  picks?: Record<string, Record<string, MorphRef[]>>;
 }
 
 export type MorphDiagnosticCode =
@@ -90,7 +122,7 @@ export interface MorphBakeDiagnostic {
   severity: "warning" | "error";
   message: string;
   uri?: string;
-  morph: string;
+  morphs: string[];
   variant?: string;
   layer?: string;
   path?: string;
@@ -126,6 +158,7 @@ export type MorphTransition =
       gradients?: { fill?: MorphGradientBlend; stroke?: MorphGradientBlend };
       partner?: true;
       spread?: number;
+      overshoot?: true | "above" | "below";
     }
   | { kind: "fade"; from?: string; to?: string; spread?: number }
   | { kind: "cut"; from?: string; to?: string }
@@ -215,13 +248,15 @@ export interface MorphSpreadNode {
 export interface MorphArtifact {
   format: number;
   key: string;
-  morph: string;
+  morphs: string[];
+  groups: Record<string, string>;
   variant?: string;
   status: "live" | "static";
   viewBox?: string;
   width?: string;
   height?: string;
   rest: string;
+  rests?: Record<string, string>;
   idPrefix: string;
   parts: MorphPart[];
   visibility: Record<string, Record<string, string[]>>;

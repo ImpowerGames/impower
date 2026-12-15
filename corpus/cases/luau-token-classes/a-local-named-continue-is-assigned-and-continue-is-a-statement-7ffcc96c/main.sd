@@ -1,0 +1,16 @@
+scene start
+  Value {f()} {g()}.
+end
+function f()
+  local continue = 1
+  continue = continue + 1
+  return continue
+end
+function g()
+  local n = 0
+  for i = 1, 3 do
+    if i == 2 then continue end
+    n = n + i
+  end
+  return n
+end

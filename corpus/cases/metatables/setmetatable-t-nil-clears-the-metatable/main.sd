@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = setmetatable({}, { x = 1 })
+host_record(getmetatable(t) ~= nil)
+setmetatable(t, nil)
+host_record(getmetatable(t) == nil)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == true then
+  end
+  return true
+end

@@ -1,4 +1,11 @@
+import { matchesSelector } from "@impower/sparkdown/src/compiler/utils/elementMatch";
+
 export class Element {
+  protected static _revision = 0;
+  static get revision() {
+    return Element._revision;
+  }
+
   protected _parent: Element | null;
   get parent() {
     return this._parent;
@@ -58,11 +65,7 @@ export class Element {
   }
 
   isMatch(selector: string): boolean {
-    if (this.name === selector) {
-      return true;
-    }
-    const classes = selector.split(" ");
-    return classes.every((c) => this.name.split(" ").includes(c));
+    return matchesSelector(this.name, selector);
   }
 
   findChild(selector: string): Element | undefined {
@@ -84,11 +87,13 @@ export class Element {
   }
 
   appendChild(child: Element): Element {
+    Element._revision += 1;
     this._children.push(child);
     return child;
   }
 
   insertChildBefore(child: Element, before: Element | null): Element {
+    Element._revision += 1;
     const at = before ? this._children.indexOf(before) : -1;
     if (at < 0) {
       this._children.push(child);
@@ -103,6 +108,7 @@ export class Element {
     if (childIndex < 0) {
       return false;
     }
+    Element._revision += 1;
     this._children.splice(childIndex, 1);
     return true;
   }
@@ -112,6 +118,7 @@ export class Element {
     if (from < 0) {
       return false;
     }
+    Element._revision += 1;
     this._children.splice(from, 1);
     const insertAt = before ? this._children.indexOf(before) : -1;
     if (insertAt < 0) {

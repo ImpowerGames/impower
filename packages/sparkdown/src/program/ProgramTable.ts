@@ -1,6 +1,8 @@
 export interface ProgramTable {
   strings: string[];
   stringIds: Map<string, number>;
+  byteStrings: Map<number, Uint8Array>;
+  byteStringIds: Map<string, number>;
   numbers: number[];
   numberIds: Map<number, number>;
   symbols: string[];
@@ -10,9 +12,21 @@ export interface ProgramTable {
   generation: number;
 }
 
+export interface ProgramTableExtent {
+  readonly strings: number;
+  readonly numbers: number;
+  readonly symbols: number;
+}
+
+export interface ProgramTableSnapshot extends ProgramTable {
+  readonly extent: ProgramTableExtent;
+}
+
 export const createProgramTable = (): ProgramTable => ({
   strings: [],
   stringIds: new Map(),
+  byteStrings: new Map(),
+  byteStringIds: new Map(),
   numbers: [],
   numberIds: new Map(),
   symbols: [],
@@ -40,6 +54,8 @@ export const reseedProgramTable = (
   const oldCountIds = table.countIds;
   table.strings = [];
   table.stringIds = new Map();
+  table.byteStrings = new Map();
+  table.byteStringIds = new Map();
   table.numbers = [];
   table.numberIds = new Map();
   table.symbols = [];

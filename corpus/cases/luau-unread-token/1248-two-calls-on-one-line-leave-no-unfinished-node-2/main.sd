@@ -1,0 +1,7 @@
+function greet(x) end
+function f()
+  greet "x" greet "y"
+end
+
+scene start
+end

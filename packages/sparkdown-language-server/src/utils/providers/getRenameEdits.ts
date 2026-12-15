@@ -1,9 +1,14 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { type Reference } from "@impower/sparkdown/src/compiler/classes/annotators/ReferenceAnnotator";
 import { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/utils/characterAliasOwners";
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
   AnnotatedTextEdit,
+  ErrorCodes,
+  ResponseError,
+  type Location,
   type CreateFile,
   type DeleteFile,
   type Position,
@@ -18,8 +23,73 @@ import {
 } from "vscode-languageserver-textdocument";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { SparkdownConfiguration } from "../../types/SparkdownConfiguration";
-import { getReferences } from "./getReferences";
+import { getReferences, linkedTypes } from "./getReferences";
+import { getRenameRefusal } from "./getRenameRefusal";
 import { getSymbol } from "./getSymbol";
+
+const RUN_FILE_NAME =
+  /^[^\s./\\"'\p{C}\p{Zl}\p{Zp}](?:[^./\\"'\p{C}\p{Zl}\p{Zp}]*[^\s./\\"'\p{C}\p{Zl}\p{Zp}])?$/u;
+
+const isCharacterNameText = (reference: Reference): boolean =>
+  reference.declaration === "character_name" ||
+  !!reference.symbolIds?.some((id) => id.startsWith(CHARACTER_ALIAS_ID));
+
+const characterNameQuotes = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): Set<string> | undefined => {
+  if (!references?.length) {
+    return undefined;
+  }
+  const quotes = new Set<string>();
+  for (const { uri, range } of references) {
+    const document = workspace.document(uri);
+    if (!document) {
+      return undefined;
+    }
+    const from = document.offsetAt(range.start);
+    const to = document.offsetAt(range.end);
+    let found = false;
+    const r = workspace.annotations(uri)?.references.iter(from);
+    while (r?.value && r.from <= from) {
+      if (r.from === from && r.to === to && isCharacterNameText(r.value.type)) {
+        found = true;
+        break;
+      }
+      r.next();
+    }
+    if (!found) {
+      return undefined;
+    }
+    const before = document.read(from - 1, from);
+    if (before === `"` || before === "'") {
+      quotes.add(before);
+    }
+  }
+  return quotes;
+};
+
+const anyInChoiceCue = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): boolean =>
+  (references ?? []).some(({ uri, range }) => {
+    const document = workspace.document(uri);
+    const tree = workspace.tree(uri);
+    if (!document || !tree) {
+      return false;
+    }
+    for (
+      let node: SyntaxNode | null = tree.resolveInner(document.offsetAt(range.start), 1);
+      node;
+      node = node.parent
+    ) {
+      if (node.name === "ChoiceCue") {
+        return true;
+      }
+    }
+    return false;
+  });
 
 export const getRenameEdits = (
   settings: SparkdownConfiguration | undefined,
@@ -68,6 +138,21 @@ export const getRenameEdits = (
 
   const currentName = document?.getText(nameRange) || "";
 
+  if (symbol.name !== "RunContent") {
+    const refusal = getRenameRefusal(
+      workspace,
+      program,
+      currentName,
+      newName,
+      resolvedSymbolIds,
+      characterNameQuotes(workspace, references),
+      anyInChoiceCue(workspace, references),
+    );
+    if (refusal) {
+      throw new ResponseError(ErrorCodes.InvalidRequest, refusal);
+    }
+  }
+
   const renameSymbol = (uri: string, range: Range) => {
     changes[uri] ??= [];
     changes[uri].push({
@@ -85,15 +170,12 @@ export const getRenameEdits = (
   };
 
   const renameFileByType = (type: string) => {
-    const possibleNameSuffixes =
+    const files =
       type === "font"
-        ? ["", "__bolditalic", "__bold_italic", "__bold", "__italic"]
-        : [""];
-    for (const suffix of possibleNameSuffixes) {
-      for (const oldUri of workspace.findFiles(currentName + suffix, type)) {
-        const newUri = workspace.getRenamedUri(oldUri, newName + suffix);
-        renameFile(oldUri, newUri);
-      }
+        ? workspace.findFontFamilyFiles(currentName)
+        : workspace.findFiles(currentName, type).map((uri) => ({ uri, suffix: "" }));
+    for (const { uri, suffix } of files) {
+      renameFile(uri, workspace.getRenamedUri(uri, newName + suffix));
     }
   };
 
@@ -104,17 +186,19 @@ export const getRenameEdits = (
   }
 
   if (settings?.editor?.autoRenameFiles) {
-    if (resolvedSymbolIds?.includes(`image.${currentName}`)) {
-      renameFileByType("image");
+    const types = new Set<string>();
+    for (const id of resolvedSymbolIds ?? []) {
+      const dot = id.indexOf(".");
+      if (dot > 0 && id.slice(dot + 1) === currentName) {
+        const type = id.slice(0, dot);
+        types.add(type);
+        linkedTypes(program, type).forEach((linked) => types.add(linked));
+      }
     }
-    if (resolvedSymbolIds?.includes(`audio.${currentName}`)) {
-      renameFileByType("audio");
-    }
-    if (resolvedSymbolIds?.includes(`video.${currentName}`)) {
-      renameFileByType("video");
-    }
-    if (resolvedSymbolIds?.includes(`font.${currentName}`)) {
-      renameFileByType("font");
+    for (const type of ["image", "audio", "video", "font"]) {
+      if (types.has(type)) {
+        renameFileByType(type);
+      }
     }
   }
 
@@ -128,6 +212,19 @@ export const getRenameEdits = (
       const folder = oldUri.slice(0, oldUri.lastIndexOf("/") + 1);
       const file = oldUri.slice(folder.length);
       const newUri = folder + newName + file.slice(file.indexOf("."));
+      const refuse = (reason: string) =>
+        new ResponseError(ErrorCodes.InvalidRequest, reason);
+      const invalid = `${newName || "An empty name"} is not a valid script name.`;
+      if (!RUN_FILE_NAME.test(newName)) {
+        throw refuse(invalid);
+      }
+      if (
+        newUri !== oldUri &&
+        (workspace.hasFile(newUri) ||
+          workspace.runNameTaken(document.uri, newName, oldUri))
+      ) {
+        throw refuse(`${newName} is already a script in this story.`);
+      }
       for (const uri of workspace.uris()) {
         const script = workspace.document(uri);
         const links = workspace.annotations(uri)?.links.iter();

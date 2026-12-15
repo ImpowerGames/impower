@@ -1,0 +1,8 @@
+{
+  "area": "colon-call-receiver-order",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ColonCallReceiverOrder.test.ts",
+    "test": "a colon call's receiver order > an upvalue receiver is read before the arguments"
+  }
+}

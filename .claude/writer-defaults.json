@@ -9,7 +9,11 @@
         "confirm": { "where": { "env": "CLAUDE_CODE_ENTRYPOINT", "equals": "claude-desktop" }, "logs": ["%LOCALAPPDATA%/Claude/Logs/main.log", "%LOCALAPPDATA%/Claude/Logs/main1.log", "%LOCALAPPDATA%/Claude/Logs/main2.log", "%LOCALAPPDATA%/Claude/Logs/main3.log", "%LOCALAPPDATA%/Claude/Logs/main4.log"], "line": "Session {session} cron {job} confirmed" } }
     },
     "codex": {
-      "model": "gpt-6.1-sol",
+      "model": "gpt-6.2-sol",
+      "checkIn": null
+    },
+    "antigravity": {
+      "model": "gemini-4-neon",
       "checkIn": null
     }
   },
@@ -21,7 +25,8 @@
         "turns": "Your process exits when your turn ends, and only the coordinator resuming your session with its answer starts it again. Never end a turn waiting on a background task, a reviewer journal or CI: wait in the foreground inside one tool call (a polling loop on the journal or output file with a bounded sleep), or repeat foreground checks within the same turn. End a turn only for a decision request to the coordinator, a blocker or completion, each sent by message first.",
         "reports": {
           "claude": { "mechanism": "SendMessage with to set to the coordinator's current ListAgents title, using its listed ref to distinguish matching titles; the session id is an identity cross-check only" },
-          "codex": { "unsupported": "a Claude session cannot message a Codex thread" }
+          "codex": { "unsupported": "a Claude session cannot message a Codex thread" },
+          "antigravity": { "unsupported": "a Claude session cannot message an Antigravity conversation" }
         }
       }
     ],
@@ -31,7 +36,8 @@
         "selfCheck": "the latest turn_context row of your rollout reports the model and effort",
         "reports": {
           "claude": { "unsupported": "a Codex writer cannot message a Claude session" },
-          "codex": { "unsupported": "no message from a Codex writer to another Codex thread has been verified" }
+          "codex": { "unsupported": "no message from a Codex writer to another Codex thread has been verified" },
+          "antigravity": { "unsupported": "a Codex writer cannot message an Antigravity conversation" }
         }
       },
       {
@@ -39,7 +45,20 @@
         "selfCheck": "the latest turn_context row of your rollout reports the model and effort",
         "reports": {
           "claude": { "unsupported": "a Codex writer cannot message a Claude session" },
-          "codex": { "mechanism": "when launched as a native child of this coordinator, use collaboration.send_message to the parent native task address supplied at launch (normally /root); confirm that parent identity before sending, never use the desktop UUID or title as a native target; outside that native tree, report in your transcript for the coordinator's periodic check-in" }
+          "codex": { "mechanism": "when launched as a native child of this coordinator, use collaboration.send_message to the parent native task address supplied at launch (normally /root); confirm that parent identity before sending, never use the desktop UUID or title as a native target; outside that native tree, report in your transcript for the coordinator's periodic check-in" },
+          "antigravity": { "unsupported": "a Codex writer cannot message an Antigravity conversation" }
+        }
+      }
+    ],
+    "gemini": [
+      {
+        "route": "agy-cli",
+        "selfCheck": "the latest PLANNER_RESPONSE row of your transcript (<ANTIGRAVITY_APP_DATA_DIR>/brain/<ANTIGRAVITY_CONVERSATION_ID>/.system_generated/logs/transcript.jsonl) reports your model with its effort",
+        "turns": "Your process exits when your turn ends, and only the coordinator resuming your session with --conversation starts it again. Never end a turn waiting on a background task, a reviewer journal or CI: a command that moves past WaitMsBeforeAsync wakes this same turn reactively when you stop calling tools, or you can poll in the foreground inside one tool call. End a turn only for a decision request to the coordinator, a blocker or completion, each written as your last message first.",
+        "reports": {
+          "claude": { "unsupported": "a headless Antigravity CLI writer cannot message a Claude session" },
+          "codex": { "unsupported": "a headless Antigravity CLI writer cannot message a Codex thread" },
+          "antigravity": { "unsupported": "a headless Antigravity CLI writer cannot message another Antigravity conversation" }
         }
       }
     ]

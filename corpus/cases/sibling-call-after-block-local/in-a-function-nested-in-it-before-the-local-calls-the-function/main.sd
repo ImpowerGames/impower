@@ -1,0 +1,12 @@
+function run()
+  function foo(n, ...) return n + select("#", ...) end
+  local function g()
+    local r = foo(1, 2)
+    local foo = 1
+    return r
+  end
+  return g()
+end
+scene start
+  Got {run()}.
+end

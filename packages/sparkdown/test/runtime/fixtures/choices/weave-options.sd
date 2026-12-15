@@ -1,0 +1,9 @@
+scene start
+  -> test
+end
+scene test
+  choose
+    * Hello[.], world.
+  end
+  done
+end

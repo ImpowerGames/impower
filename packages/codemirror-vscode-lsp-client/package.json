@@ -3,6 +3,9 @@
   "displayName": "Codemirror VSCode LSP Client",
   "description": "Use vscode .language-grammar.json and .language-config.json files to power codemirror 6 syntax highlighting, indentation, bracket matching, on-enter rules, and more.",
   "version": "1.0.0",
+  "dependencies": {
+    "@impower/sparkdown": "file:../sparkdown"
+  },
   "peerDependencies": {
     "@codemirror/autocomplete": "^6.20.0",
     "@codemirror/commands": "^6.10.3",
@@ -13,9 +16,15 @@
     "@codemirror/view": "^6.37.0",
     "@lezer/highlight": "^1.2.1",
     "marked": "^17.0.4",
-    "vscode-languageserver-protocol": "^3.17.5"
+    "vscode-languageserver-protocol": "^3.17.5",
+    "w3c-keyname": "^2.2.4"
   },
   "scripts": {
+    "test": "vitest run",
     "typecheck": "node ../../scripts/typecheck.mjs packages/codemirror-vscode-lsp-client/"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.1",
+    "vitest": "^2.1.9"
   }
 }

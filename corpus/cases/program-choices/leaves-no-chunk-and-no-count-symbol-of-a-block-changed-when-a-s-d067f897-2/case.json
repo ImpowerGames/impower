@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "the counts of choices > leaves no chunk and no count symbol of a block changed when a second block is inserted above it, and a once-only choice taken stays hidden"
+  }
+}

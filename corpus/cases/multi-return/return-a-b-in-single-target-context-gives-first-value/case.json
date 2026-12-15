@@ -1,0 +1,8 @@
+{
+  "area": "multi-return",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultiReturn.test.ts",
+    "test": "user-defined multi-return > return a, b in single-target context gives first value"
+  }
+}

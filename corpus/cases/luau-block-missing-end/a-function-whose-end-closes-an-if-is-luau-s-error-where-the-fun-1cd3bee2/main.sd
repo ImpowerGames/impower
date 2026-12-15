@@ -1,0 +1,7 @@
+function f()
+  if true then
+    local a = 1
+end
+
+Hello there.
+done

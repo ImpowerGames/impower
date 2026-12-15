@@ -1,7 +1,13 @@
-import { Button, Link, X } from "@impower/impower-ui/components";
-import { createPortal } from "preact/compat";
+import {
+  Button,
+  CloseIcon,
+  Dialog,
+  DialogActions,
+  DialogDescription,
+  DialogTitle,
+  TextField,
+} from "@impower/impower-ui/components";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { useMountTransition } from "../../hooks/useMountTransition";
 
 export type AddUrlDialogProps = {
   open: boolean;
@@ -9,12 +15,19 @@ export type AddUrlDialogProps = {
   onSubmit: (url: string, name: string) => void;
 };
 
+export const ADDRESS_REQUIRED_MESSAGE =
+  "Enter a full address starting with http:// or https://.";
+
 const deriveName = (url: string): string => {
   const path = url.split(/[?#]/)[0] ?? "";
   const base = path.split("/").filter(Boolean).pop() ?? "";
   const dot = base.lastIndexOf(".");
   return (dot > 0 ? base.slice(0, dot) : base).trim();
 };
+
+const isWebAddress = (url: string) => /^https?:\/\/\S+$/.test(url);
+
+const labelClass = "mt-[14px] mb-[5px] block text-[13px]/[1.5] text-muted";
 
 export default function AddUrlDialog({
   open,
@@ -24,129 +37,108 @@ export default function AddUrlDialog({
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
+  const [error, setError] = useState("");
   const urlRef = useRef<HTMLInputElement | null>(null);
-  const { mounted, visible } = useMountTransition(open, 200);
 
   useEffect(() => {
     if (!open) return;
     setUrl("");
     setName("");
     setNameEdited(false);
-    const id = requestAnimationFrame(() => urlRef.current?.focus());
-    return () => cancelAnimationFrame(id);
+    setError("");
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!mounted || typeof document === "undefined") {
-    return null;
-  }
 
   const trimmedUrl = url.trim();
   const displayName = nameEdited ? name : deriveName(url);
-  const canSubmit = !!trimmedUrl;
 
   const submit = () => {
-    if (!canSubmit) return;
-    onSubmit(trimmedUrl, displayName.trim() || "asset");
+    if (!isWebAddress(trimmedUrl)) {
+      setError(ADDRESS_REQUIRED_MESSAGE);
+      return;
+    }
+    onSubmit(trimmedUrl, displayName.trim() || deriveName(trimmedUrl) || "link");
     onClose();
   };
 
-  const inputClass =
-    "h-9 w-full select-text rounded-md bg-foreground/5 px-3 text-sm text-foreground outline-none placeholder:text-foreground/40 focus:bg-foreground/10";
+  const submitOnEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submit();
+    }
+  };
 
-  return createPortal(
-    <div
-      class={`fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 transition-opacity duration-200 ${
-        visible ? "opacity-100" : "opacity-0"
-      }`}
-      onClick={onClose}
-      role="presentation"
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      initialFocus={urlRef}
+      size="form"
     >
-      <div
-        class={`w-full max-w-sm select-none rounded-lg bg-engine-800 p-5 text-foreground shadow-2xl ring-1 ring-foreground/10 transition-all duration-200 ease-out ${
-          visible ? "scale-100 opacity-100" : "scale-95 opacity-0"
-        }`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add URL"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div class="mb-4 flex flex-row items-center gap-2">
-          <Link class="size-5 text-foreground/70" />
-          <h2 class="flex-1 text-base font-semibold">Add URL</h2>
-          <Button
-            variant="ghost"
-            aria-label="Close"
-            onClick={onClose}
-            class="size-7 rounded-full p-0 text-foreground/60 hover:text-foreground"
-          >
-            <X class="size-4" />
-          </Button>
-        </div>
-
-        <label class="mb-1 block text-xs font-medium text-foreground/60">
-          URL
-        </label>
-        <input
-          ref={urlRef}
-          value={url}
-          onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder="https://cdn.example.com/image.png"
-          class={`mb-3 ${inputClass}`}
-        />
-
-        <label class="mb-1 block text-xs font-medium text-foreground/60">
-          Name
-        </label>
-        <input
-          value={displayName}
-          onInput={(e) => {
-            setNameEdited(true);
-            setName((e.target as HTMLInputElement).value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder="asset"
-          class={`mb-5 ${inputClass}`}
-        />
-
-        <div class="flex flex-row justify-end gap-2">
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            class="h-9 px-4 text-sm font-normal text-foreground/70 hover:text-foreground"
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!canSubmit}
-            onClick={submit}
-            class="h-9 px-4 text-sm font-normal"
-          >
-            Add
-          </Button>
-        </div>
+      <div class="mb-[18px] flex flex-row items-center gap-3">
+        <DialogTitle class="flex-1 text-[20px] font-semibold">Add a link</DialogTitle>
+        <Button
+          variant="quiet"
+          aria-label="Close"
+          onClick={onClose}
+          size="icon"
+          class="text-muted"
+        >
+          <CloseIcon class="size-4" />
+        </Button>
       </div>
-    </div>,
-    document.body,
+
+      <DialogDescription class="text-[12px]/[1.6] text-muted">
+        A link keeps a file that lives on the web, such as a picture you host
+        elsewhere. It is listed with files of its kind.
+      </DialogDescription>
+
+      <label for="add-url-address" class={labelClass}>
+        Address
+      </label>
+      <TextField
+        id="add-url-address"
+        ref={urlRef}
+        purpose="url"
+        size="dialog"
+        width="full"
+        value={url}
+        onValueChange={setUrl}
+        onKeyDown={submitOnEnter}
+        placeholder="https://"
+      />
+
+      <label for="add-url-name" class={labelClass}>
+        Name
+      </label>
+      <TextField
+        id="add-url-name"
+        purpose="literal"
+        size="dialog"
+        width="full"
+        suffix=".url"
+        value={displayName}
+        placeholder={deriveName(url)}
+        onValueChange={(next) => {
+          setNameEdited(true);
+          setName(next);
+        }}
+        onKeyDown={submitOnEnter}
+      />
+
+      {error && (
+        <p role="alert" class="mt-3 text-[13px] text-error">
+          {error}
+        </p>
+      )}
+
+      <DialogActions class="mt-6 gap-2.5">
+        <Button variant="quiet" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" onClick={submit}>
+          Add link
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }

@@ -1,102 +1,116 @@
+import { LiveRegion, SplitPane } from "@impower/impower-ui/components";
 import {
-  Bolt,
-  BoltFill,
-  Photo,
-  PhotoFill,
-  Router,
-  Share,
-  ShareFill,
-  SplitPane,
-  Tab,
-  Tabs,
-} from "@impower/impower-ui/components";
+  useCoarsePointer,
+  useKeyboardFit,
+  useLayout,
+} from "@impower/impower-ui/layout";
+import type { PaneType } from "@impower/spark-editor-protocol/src/types";
 import { useComputed } from "@preact/signals";
-import { startTransition } from "preact/compat";
+import { useScriptFocus } from "../../utils/useScriptFocus";
+import {
+  routeOfState,
+  routeShowsCompactStrip,
+  type Route,
+} from "../../workspace/routes";
+import { WorkspaceConstants } from "../../workspace/WorkspaceConstants";
 import workspace from "../../workspace/WorkspaceStore";
-import { inspectedAsset } from "../../utils/assetInspector";
-import AssetInspectorPane from "../asset-inspector/AssetInspectorPane";
-import Assets from "../assets/Assets";
+import { InspectorDock, InspectorDockProvider } from "../asset-inspector";
+import Assets from "../assets";
+import { useFocusRule, WorkspaceShell } from "../desktop-shell";
 import FileDropzone from "../file-dropzone/FileDropzone";
-import HeaderNavigation from "../header-navigation/HeaderNavigation";
+import { useFindShortcut } from "../find-references-rename";
 import Logic from "../logic/Logic";
-import Preview from "../preview/Preview";
-import SharePanel from "../share/Share";
-
-type PaneType = "logic" | "assets" | "share";
+import { StoryPreview } from "../preview-strip";
+import { SettingsPage } from "../settings";
+import { SharePage } from "../share";
+import { useWorkspaceSession } from "./useWorkspaceSession";
 
 export const propDefaults = {};
 export type MainWindowProps = Partial<typeof propDefaults>;
 
+function PaneContent({ pane, settings }: { pane: PaneType; settings: boolean }) {
+  if (settings) return <SettingsPage key="settings" />;
+  if (pane === "assets") return <Assets key="assets" />;
+  if (pane === "share") return <SharePage key="share" />;
+  return <Logic key="logic" />;
+}
+
+const TABLET_STRIP = {
+  panel: "end",
+  size: "var(--preview-strip-tablet-height)",
+} as const;
+
+const PANE_DIVIDER_LABELS: Record<Route, string> = {
+  story: "Resize script and preview panes",
+  scripts: "Resize scripts and preview panes",
+  assets: "Resize page and preview panes",
+  share: "Resize page and preview panes",
+  settings: "Resize page and preview panes",
+};
+
 export default function MainWindow(_props: MainWindowProps) {
-  const pane = workspace.signals.pane.value as PaneType;
-  const previewActive = useComputed(() =>
-    workspace.state.value.preview?.revealed ? "end" : "start",
-  ).value;
-
-  const onPaneChange = (next: string) => {
-    startTransition(() => {
-      void import("../../workspace/Workspace").then(({ Workspace }) => {
-        Workspace.window.openPane(next as PaneType);
-      });
-    });
-  };
-
+  useWorkspaceSession();
+  useFocusRule();
+  useFindShortcut();
+  const keyboard = useKeyboardFit(useCoarsePointer());
+  const writing = useScriptFocus();
+  const scriptOnly =
+    writing &&
+    keyboard.open &&
+    keyboard.visibleHeight < WorkspaceConstants.SCRIPT_ONLY_BELOW_HEIGHT;
+  const layout = useLayout();
   const isSSR = typeof window === "undefined";
+  const desktop = !isSSR && layout === "desktop";
+  const phone = isSSR || layout === "phone";
+  const compact = !isSSR && layout === "compact";
+  const pane = workspace.signals.pane.value as PaneType;
+  const settings = useComputed(
+    () => !!workspace.state.value.screen?.settingsOpen,
+  ).value;
+  const route = useComputed(() => routeOfState(workspace.state.value)).value;
+
+  const content = (
+    <main data-toast-pane class="relative flex h-full w-full flex-col">
+      <PaneContent pane={pane} settings={settings} />
+    </main>
+  );
 
   return (
-    <div class="flex flex-col w-full h-full min-h-0">
-      <HeaderNavigation />
-      <div class="relative flex flex-1 min-h-0">
+    <WorkspaceShell
+      phone={phone}
+      strip={phone && <StoryPreview />}
+      scriptOnly={scriptOnly}
+    >
+      <div class="relative flex h-full min-h-0 flex-1">
         {!isSSR && (
-          <>
+          <InspectorDockProvider>
             <SplitPane
-              activePanel={previewActive}
-              minSize="320px"
-              collapseBelow={960}
-              start={
-                <div class="relative flex flex-col w-full h-full">
-                  <Router active={pane} mode="zoom">
-                    <Logic key="logic" />
-                    <Assets key="assets" />
-                    <SharePanel key="share" />
-                  </Router>
-                </div>
-              }
+              orientation={compact ? "vertical" : "horizontal"}
+              reverse={compact}
+              solo={scriptOnly || (compact && !routeShowsCompactStrip(route))}
+              fixed={compact ? TABLET_STRIP : undefined}
+              label={PANE_DIVIDER_LABELS[route]}
+              class="[--split-start-surface:var(--color-workspace)] [--split-end-surface:var(--color-preview-mat)]"
+              defaultSizes={[53, 47]}
+              minSize={desktop ? ["280px", "336px"] : "320px"}
+              start={content}
               end={
-                <div class="relative flex flex-col w-full h-full bg-black">
-
-                  <Preview />
-                  {pane === "assets" && inspectedAsset.value && (
-                    <div class="absolute inset-0 z-10">
-                      <AssetInspectorPane />
-                    </div>
-                  )}
-                </div>
+                !phone && (
+                  <aside
+                    aria-label="Preview"
+                    class="relative flex h-full w-full flex-col bg-stage"
+                  >
+                    <StoryPreview size="tablet" docked={desktop} />
+                    <InspectorDock />
+                  </aside>
+                )
               }
             />
-
             <FileDropzone />
-          </>
+            <LiveRegion />
+          </InspectorDockProvider>
         )}
       </div>
-
-      <div class="relative flex-none h-[60px] bg-engine-800 text-foreground [&>*]:h-full [.keyboard-open_&]:hidden">
-
-        <div class="absolute inset-x-0 top-0 !h-px bg-white/[0.06] z-10" />
-        {!isSSR && (
-          <Tabs value={pane} onChange={onPaneChange} indicator="none">
-            <Tab value="logic" icon={Bolt} activeIcon={BoltFill}>
-              Logic
-            </Tab>
-            <Tab value="assets" icon={Photo} activeIcon={PhotoFill}>
-              Assets
-            </Tab>
-            <Tab value="share" icon={Share} activeIcon={ShareFill}>
-              Share
-            </Tab>
-          </Tabs>
-        )}
-      </div>
-    </div>
+    </WorkspaceShell>
   );
 }

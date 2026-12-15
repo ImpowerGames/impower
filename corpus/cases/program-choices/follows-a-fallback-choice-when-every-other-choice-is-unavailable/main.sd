@@ -1,0 +1,18 @@
+store has_key = false
+scene start
+  label top
+  choose
+    if has_key then
+      * Unlock
+    end
+    * Look
+      Looked.
+    * ->
+  then
+    Given up {top}.
+  end
+  if top < 3 then
+    -> top
+  end
+  Gone.
+end

@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function helper()
+return 42
+end
+host_record(helper())
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 42 then
+  end
+  return 42
+end

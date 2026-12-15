@@ -1,0 +1,8 @@
+{
+  "area": "top-level-function-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelFunctionLocals.test.ts",
+    "test": "a define written in a function > has methods that reach the function's local through a call"
+  }
+}

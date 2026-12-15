@@ -53,5 +53,8 @@ const getLimitedHtml = (textbox: FormattedText): string => {
   if (textbox.underline) {
     text = `<u>${text}</u>`;
   }
+  if (textbox.strike) {
+    text = `<s>${text}</s>`;
+  }
   return text;
 };

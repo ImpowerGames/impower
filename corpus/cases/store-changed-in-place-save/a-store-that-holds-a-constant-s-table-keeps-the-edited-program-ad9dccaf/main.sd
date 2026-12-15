@@ -1,0 +1,7 @@
+const C = { n = 1 }
+store alias = C
+scene start
+  First.
+  Second {C.n} {rawequal(alias, C)}.
+  fin
+end

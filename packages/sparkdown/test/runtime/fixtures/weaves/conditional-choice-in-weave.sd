@@ -1,0 +1,13 @@
+scene start
+  start
+  gather should be seen
+  choose
+    + if true [go to a stitch] -> a_stitch
+  end
+  done
+end
+
+scene a_stitch
+  result
+  fin
+end

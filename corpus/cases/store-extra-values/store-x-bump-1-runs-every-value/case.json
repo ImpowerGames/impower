@@ -1,0 +1,8 @@
+{
+  "area": "store-extra-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoreExtraValues.test.ts",
+    "test": "a store's values after its last name > store x = bump(), 1 runs every value"
+  }
+}

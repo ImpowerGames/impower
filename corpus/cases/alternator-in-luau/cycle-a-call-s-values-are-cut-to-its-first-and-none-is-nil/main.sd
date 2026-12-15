@@ -1,0 +1,12 @@
+function pair() return "a", "b" end
+function none() end
+function f()
+  return select("#", (cycle | pair() end)) .. " " .. select("#", cycle | pair() end) .. " " .. tostring(cycle | pair() end)
+end
+function g()
+  return select("#", (cycle | none() end)) .. " " .. select("#", cycle | none() end) .. " " .. tostring(cycle | none() end)
+end
+scene start
+  Several {f()}.
+  None {g()}.
+end

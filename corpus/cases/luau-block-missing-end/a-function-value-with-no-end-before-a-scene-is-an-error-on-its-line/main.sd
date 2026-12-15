@@ -1,0 +1,6 @@
+store f = function()
+  local x = 1
+
+scene start
+  Hi.
+end

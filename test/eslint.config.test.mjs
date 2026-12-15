@@ -1,0 +1,633 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const PROBE = 'import { Dialog } from "@radix-ui/react-dialog";\nexport const probe = Dialog;\n';
+const SCRIPT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+
+const eslint = () => new ESLint({ cwd: ROOT, allowInlineConfig: false });
+
+const lint = async (relativePath, code = PROBE) => {
+  const [result] = await eslint().lintText(code, { filePath: path.join(ROOT, relativePath) });
+  return result.messages.map((m) => `${m.ruleId}: ${m.message}`);
+};
+
+const assertRefused = async (relativePath, code, ruleId) => {
+  const messages = await lint(relativePath, code);
+  assert.equal(messages.length, 1, `${relativePath}: ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith(`${ruleId}: `), messages[0]);
+  assert.match(messages[0], /packages\/impower-ui/);
+};
+
+test("a @radix-ui import outside packages/impower-ui fails with a message naming the package", async () => {
+  for (const file of [
+    "impower-dev/src/probe.ts",
+    "impower-dev/src/probe.tsx",
+    "impower-dev/src/build/probe.ts",
+    "impower-dev/test/build/probe.test.ts",
+    "packages/spark-web-player/src/probe.ts",
+  ]) {
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+  }
+});
+
+test("a @radix-ui re-export, type import, import-equals and deep subpath outside the package also fail", async () => {
+  for (const code of [
+    'export { Root } from "@radix-ui/react-tabs";\n',
+    'import dialog = require("@radix-ui/react-dialog");\nexport const probe = dialog;\n',
+    'import type { DialogProps } from "@radix-ui/react-dialog";\nexport type P = DialogProps;\n',
+    'import "@radix-ui/react-slot/dist/index.mjs";\n',
+  ]) {
+    await assertRefused("impower-dev/src/probe.ts", code, "no-restricted-syntax");
+  }
+});
+
+test("a dynamic import, require or import type of @radix-ui outside the package fails", async () => {
+  for (const code of [
+    'export const load = () => import("@radix-ui/react-dialog");\n',
+    "export const load = () => import(`@radix-ui/react-dialog`);\n",
+    'const dialog = require("@radix-ui/react-dialog");\nmodule.exports = dialog;\n',
+    'export type Dialog = typeof import("@radix-ui/react-dialog");\n',
+  ]) {
+    await assertRefused("impower-dev/src/probe.ts", code, "no-restricted-syntax");
+  }
+});
+
+test("the same imports inside packages/impower-ui pass", async () => {
+  assert.deepEqual(await lint("packages/impower-ui/src/probe.ts"), []);
+  assert.deepEqual(await lint("packages/impower-ui/src/components/dialog/Dialog.tsx"), []);
+  assert.deepEqual(
+    await lint("packages/impower-ui/src/probe.ts", 'export const load = () => import("@radix-ui/react-dialog");\n'),
+    [],
+  );
+});
+
+test("an unrelated package whose name starts with @radix-ui passes", async () => {
+  assert.deepEqual(
+    await lint("impower-dev/src/probe.ts", 'export const load = () => import("@radix-uix/thing");\n'),
+    [],
+  );
+});
+
+test("an inline disable comment cannot lift the boundary", async () => {
+  await assertRefused("impower-dev/src/probe.ts", `// eslint-disable-next-line no-restricted-syntax\n${PROBE}`, "no-restricted-syntax");
+});
+
+test("no tracked script file is ignored by the lint", async () => {
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 })
+    .split("\0")
+    .filter((file) => SCRIPT.test(file));
+  assert.ok(tracked.length > 1000, `only ${tracked.length} tracked script files`);
+  const linter = eslint();
+  const ignored = [];
+  for (const file of tracked) {
+    if (await linter.isPathIgnored(path.join(ROOT, file))) {
+      ignored.push(file);
+    }
+  }
+  assert.deepEqual(ignored, []);
+});
+
+test("no directive in the React trees names a rule the root config does not define", async () => {
+  const results = await new ESLint({ cwd: ROOT }).lintFiles([
+    "impower-dev/src/modules/spark-editor/components",
+    "packages/impower-ui/src/components/router",
+    "packages/sparkdown-document-views/src/modules/script-editor",
+  ]);
+  const undefinedRules = results.flatMap((result) =>
+    result.messages
+      .filter((m) => /^Definition for rule '.+' was not found/.test(m.message))
+      .map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.message}`),
+  );
+  assert.deepEqual(undefinedRules, []);
+});
+
+const ADAPTER_PROBE = "packages/spark-debug-adapter/src/probe.ts";
+
+const assertHostRefused = async (code, ruleId) => {
+  const messages = await lint(ADAPTER_PROBE, code);
+  assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith(`${ruleId}: `), messages[0]);
+  assert.match(messages[0], /packages\/spark-debug-adapter runs in a browser page/);
+};
+
+test("a vscode or Node built-in import under packages/spark-debug-adapter fails", async () => {
+  for (const code of [
+    'import * as vscode from "vscode";\nexport const probe = vscode;\n',
+    'import type { Uri } from "vscode";\nexport type U = Uri;\n',
+    'import { readFile } from "fs";\nexport const probe = readFile;\n',
+    'import { readFile } from "node:fs";\nexport const probe = readFile;\n',
+    'import { readFile } from "fs/promises";\nexport const probe = readFile;\n',
+    'import path from "path";\nexport const probe = path;\n',
+    'export { spawn } from "child_process";\n',
+    'import process from "process";\nexport const probe = process;\n',
+  ]) {
+    await assertHostRefused(code, "no-restricted-syntax");
+  }
+});
+
+test("a dynamic import, require or import type of vscode or a Node built-in under the package fails", async () => {
+  for (const code of [
+    'export const load = () => import("vscode");\n',
+    'export const load = () => import("node:path");\n',
+    "export const load = () => import(`os`);\n",
+    'const fs = require("fs");\nmodule.exports = fs;\n',
+    'const fs = require("fs/promises");\nmodule.exports = fs;\n',
+    'export type Fs = typeof import("node:fs");\n',
+    'export type Vscode = typeof import("vscode");\n',
+  ]) {
+    await assertHostRefused(code, "no-restricted-syntax");
+  }
+});
+
+test("the debug adapter's own dependencies and look-alike names pass under the package", async () => {
+  for (const code of [
+    'import { LoggingDebugSession } from "@vscode/debugadapter";\nexport const probe = LoggingDebugSession;\n',
+    'import type { DebugProtocol } from "@vscode/debugprotocol";\nexport type P = DebugProtocol.Request;\n',
+    'import { Connection } from "@impower/spark-engine/src/game/core/classes/Connection";\nexport const probe = Connection;\n',
+    'import { RequestType } from "vscode-jsonrpc";\nexport const probe = RequestType;\n',
+    'export const load = () => import("./fsHelpers");\n',
+  ]) {
+    assert.deepEqual(await lint(ADAPTER_PROBE, code), [], code);
+  }
+});
+
+test("vscode and Node built-ins stay allowed outside packages/spark-debug-adapter", async () => {
+  for (const file of ["vscode-sparkdown/src/debugger/probe.ts", "packages/spark-engine/src/probe.ts"]) {
+    assert.deepEqual(await lint(file, 'import * as vscode from "vscode";\nimport fs from "node:fs";\nexport const probe = [vscode, fs];\n'), []);
+  }
+});
+
+test("the Radix boundary still holds under packages/spark-debug-adapter", async () => {
+  await assertRefused(ADAPTER_PROBE, PROBE, "no-restricted-syntax");
+  await assertRefused(ADAPTER_PROBE, 'export const load = () => import("@radix-ui/react-dialog");\n', "no-restricted-syntax");
+});
+
+test("an inline disable comment cannot lift the debug adapter boundary", async () => {
+  await assertHostRefused('// eslint-disable-next-line no-restricted-syntax\nimport fs from "fs";\nexport const probe = fs;\n', "no-restricted-syntax");
+});
+
+const FORM_PROBE = (element) => `export const Probe = () => ${element};\n`;
+
+test("a bare input, select or textarea in impower-dev fails with a message naming the package", async () => {
+  for (const element of [
+    "<input />",
+    '<input type="text" value="a" />',
+    '<input type="checkbox" role="switch" />',
+    "<select><option>a</option></select>",
+    "<textarea />",
+  ]) {
+    await assertRefused("impower-dev/src/modules/spark-editor/components/probe/Probe.tsx", FORM_PROBE(element), "no-restricted-syntax");
+  }
+});
+
+test("a hidden file picker, the package's own controls and components with the same names pass", async () => {
+  for (const element of ['<input type="file" hidden />', "<TextField />", "<Select options={[]} />", "<Switch />"]) {
+    assert.deepEqual(await lint("impower-dev/src/modules/spark-editor/components/probe/Probe.tsx", FORM_PROBE(element)), []);
+  }
+  assert.deepEqual(await lint("packages/impower-ui/src/components/probe/Probe.tsx", FORM_PROBE("<input />")), []);
+});
+
+const BUTTON_DIALOG_FILES = [
+  "impower-dev/src/modules/spark-editor/components/probe/Probe.tsx",
+  "impower-dev/test/components/probePage.tsx",
+];
+
+test("a bare button or a hand-written dialog or menu role in impower-dev fails with a message naming the package", async () => {
+  for (const file of BUTTON_DIALOG_FILES) {
+    for (const element of [
+      "<button />",
+      '<button type="button" onClick={() => {}}>Go</button>',
+      '<section role="dialog" aria-label="Add" />',
+      '<div role="menu" />',
+      '<div role="menuitem">Open</div>',
+      '<div role={"dialog"} />',
+      "<div role={`menu`} />",
+    ]) {
+      await assertRefused(file, FORM_PROBE(element), "no-restricted-syntax");
+    }
+  }
+});
+
+test("impower-ui's Button and Dialog, other roles, role selectors in strings and the package's own button pass", async () => {
+  for (const file of BUTTON_DIALOG_FILES) {
+    for (const element of [
+      '<Button variant="bare">Go</Button>',
+      "<Dialog open onOpenChange={() => {}} />",
+      "<DockedDialog open onOpenChange={() => {}} />",
+      '<div role="status" />',
+      '<div role="group" />',
+      '<div role="menubar" />',
+      '<div role="menuitemradio" />',
+      '<div data-role="dialog" />',
+    ]) {
+      assert.deepEqual(await lint(file, FORM_PROBE(element)), []);
+    }
+    assert.deepEqual(
+      await lint(
+        file,
+        "export const surface = (target: Element) =>\n  target.closest('[role=\"menu\"], [role=\"dialog\"], [role=\"alertdialog\"]');\n",
+      ),
+      [],
+    );
+  }
+  assert.deepEqual(await lint("packages/impower-ui/src/components/probe/Probe.tsx", FORM_PROBE("<button />")), []);
+  assert.deepEqual(
+    await lint("packages/impower-ui/src/components/probe/Probe.tsx", FORM_PROBE('<section role="dialog" />')),
+    [],
+  );
+});
+
+test("no tracked impower-dev TSX file has a bare button or a hand-written dialog or menu role", async () => {
+  const results = await eslint().lintFiles(["impower-dev/src/**/*.tsx", "impower-dev/test/**/*.tsx"]);
+  const refused = results.flatMap((result) =>
+    result.messages
+      .filter((m) => m.message.startsWith("Render buttons, dialogs and menus only inside packages/impower-ui"))
+      .map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}`),
+  );
+  assert.ok(results.length > 100, `only ${results.length} impower-dev TSX files linted`);
+  assert.deepEqual(refused, []);
+});
+
+test("the Radix boundary still holds in impower-dev's TSX files", async () => {
+  await assertRefused(
+    "impower-dev/src/modules/spark-editor/components/probe/Probe.tsx",
+    'export const load = () => import("@radix-ui/react-dialog");\n',
+    "no-restricted-syntax",
+  );
+});
+
+const SRC_PROBE = "impower-dev/src/modules/spark-editor/components/probe/Probe.tsx";
+const assertImpowerUiSrcRefused = async (code, ruleId) => {
+  const messages = await lint(SRC_PROBE, code);
+  assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith(`${ruleId}: `), messages[0]);
+  assert.match(messages[0], /@impower\/impower-ui/);
+};
+
+test("a relative import into packages/impower-ui/src from impower-dev/src fails", async () => {
+  for (const code of [
+    'import { cn } from "../../../../../../packages/impower-ui/src/utils/cn";\nexport const probe = cn;\n',
+    'export { cn } from "../../../../../../packages/impower-ui/src/utils/cn";\n',
+    'import type { ButtonProps } from "../../../../../../packages/impower-ui/src/components/button/Button";\nexport type P = ButtonProps;\n',
+    'import "../../../../../../packages/impower-ui/src/style.css";\n',
+  ]) {
+    await assertImpowerUiSrcRefused(code, "no-restricted-syntax");
+  }
+  for (const code of [
+    'export const load = () => import("../../../../../../packages/impower-ui/src/utils/cn");\n',
+    'export type B = typeof import("../../../../../../packages/impower-ui/src/components/button/Button");\n',
+    "export const load = () => import(`../../../../../../packages/impower-ui/src/utils/cn`);\n",
+    'const cn = require("../../../../../../packages/impower-ui/src/utils/cn");\nmodule.exports = cn;\n',
+    "const cn = require(`../../../../../../packages/impower-ui/src/utils/cn`);\nmodule.exports = cn;\n",
+  ]) {
+    await assertImpowerUiSrcRefused(code, "no-restricted-syntax");
+  }
+});
+
+test("impower-dev/src imports impower-ui through its package entries", async () => {
+  assert.deepEqual(
+    await lint(SRC_PROBE, 'import { Button, cn } from "@impower/impower-ui/components";\nexport const probe = [Button, cn];\n'),
+    [],
+  );
+  await assertRefused(SRC_PROBE, PROBE, "no-restricted-syntax");
+});
+
+test("no tracked impower-dev/src file reaches into packages/impower-ui/src", async () => {
+  const { readFileSync } = await import("node:fs");
+  const offenders = execFileSync("git", ["ls-files", "-z", "impower-dev/src"], { cwd: ROOT, encoding: "utf8", windowsHide: true })
+    .split("\0")
+    .filter((file) => SCRIPT.test(file))
+    .filter((file) => /packages\/impower-ui\/src/.test(readFileSync(path.join(ROOT, file), "utf8")));
+  assert.deepEqual(offenders, []);
+});
+
+const IMPORT_FORMS = (spec) => [
+  `import probe from "${spec}";\nexport { probe };\n`,
+  `import type { P } from "${spec}";\nexport type Q = P;\n`,
+  `import "${spec}";\n`,
+  `export { probe } from "${spec}";\n`,
+  `export * from "${spec}";\n`,
+  `import probe = require("${spec}");\nexport const p = probe;\n`,
+  `export const load = () => import("${spec}");\n`,
+  `export const load = () => import(\`${spec}\`);\n`,
+  `const probe = require("${spec}");\nmodule.exports = probe;\n`,
+  `const probe = require(\`${spec}\`);\nmodule.exports = probe;\n`,
+  `export type T = typeof import("${spec}");\n`,
+];
+
+const BOUNDARIES = [
+  { name: "Radix", file: "impower-dev/src/probe.ts", spec: "@radix-ui/react-dialog", message: /use the @impower\/impower-ui component/ },
+  { name: "host-free", file: ADAPTER_PROBE, spec: "node:fs", message: /packages\/spark-debug-adapter runs in a browser page/ },
+  { name: "impower-ui source", file: SRC_PROBE, spec: "../../../../../../packages/impower-ui/src/utils/cn", message: /never by relative path into packages\/impower-ui\/src/ },
+  {
+    name: "interpreter collaborator",
+    file: "packages/spark-engine/src/game/modules/interpreter/parse/probe.ts",
+    spec: "../classes/InterpreterModule",
+    message: /packages\/spark-engine\/src\/game\/modules\/interpreter\/\{context,queue,parse,timeline\}/,
+  },
+  {
+    name: "interpreter facade reverse",
+    file: "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts",
+    spec: "@impower/sparkdown/src/display/displayStyle",
+    message: /InterpreterModule\.ts is a thin coordinator facade/,
+  },
+];
+
+for (const boundary of BOUNDARIES) {
+  test(`the ${boundary.name} boundary refuses every import form`, async () => {
+    for (const code of IMPORT_FORMS(boundary.spec)) {
+      const messages = await lint(boundary.file, code);
+      assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), `${code}: ${messages[0]}`);
+      assert.match(messages[0], boundary.message, code);
+    }
+  });
+}
+
+const VALIDATOR_PROBE = "packages/sparkdown/src/compiler/validators/probe.ts";
+
+const assertValidatorRefused = async (code, file = VALIDATOR_PROBE) => {
+  const messages = await lint(file, code);
+  assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+  assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+  assert.match(messages[0], /reaches the project only through the ProjectReadView/);
+};
+
+test("a file under the validators directory that imports SparkProgram, SparkdownCompiler, the document registry or @lezer/common fails", async () => {
+  for (const code of [
+    'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n',
+    'import { SparkdownCompiler } from "../classes/SparkdownCompiler";\nexport const probe = SparkdownCompiler;\n',
+    'import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";\nexport type R = SparkdownDocumentRegistry;\n',
+    'import type { SyntaxNode } from "@lezer/common";\nexport type N = SyntaxNode;\n',
+    'export type Tree = import("@lezer/common").Tree;\n',
+    'export const load = () => import("../classes/SparkdownCompiler");\n',
+    'export { SparkdownCompiler } from "../classes/SparkdownCompiler.ts";\n',
+  ]) {
+    await assertValidatorRefused(code);
+  }
+  await assertValidatorRefused('import type { SparkProgram } from "../../types/SparkProgram";\nexport type P = SparkProgram;\n', "packages/sparkdown/src/compiler/validators/tables/probe.ts");
+});
+
+test("an inline disable comment cannot lift the validators boundary", async () => {
+  await assertValidatorRefused('// eslint-disable-next-line no-restricted-syntax\nimport type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n');
+});
+
+test("the OpaquePass file, the view's own contracts and the same imports outside the validators directory pass", async () => {
+  const program = 'import type { SparkProgram } from "../types/SparkProgram";\nexport type P = SparkProgram;\n';
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/OpaquePass.ts", program), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { ProjectReadView } from "./contracts";\nexport type V = ProjectReadView;\n'), []);
+  assert.deepEqual(await lint(VALIDATOR_PROBE, 'import type { SparkProgramLike } from "../types/SparkProgramLike";\nexport type P = SparkProgramLike;\n'), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", program), []);
+});
+
+const INTERPRETER_COLLABORATOR_DIRS = ["context", "queue", "parse", "timeline"];
+const INTERPRETER_FACADE = "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts";
+
+test("interpreter collaborators cannot import InterpreterModule, Game, Module, Connection or AssetModule", async () => {
+  const forbiddenSpecs = [
+    "../classes/InterpreterModule",
+    "../classes/InterpreterModule.ts",
+    "../../../../core/classes/Game",
+    "../../../../core/classes/Module",
+    "../../../../core/classes/Connection",
+    "../../assets/classes/AssetModule",
+    "../../audio/classes/AudioModule",
+    "../../ui/classes/UIModule",
+    "../../audio/classes/helpers/SynthBuffer",
+    "../../../../core/classes/messages/GameStartedMessage",
+  ];
+  for (const dir of INTERPRETER_COLLABORATOR_DIRS) {
+    const file = `packages/spark-engine/src/game/modules/interpreter/${dir}/probe.ts`;
+    for (const spec of forbiddenSpecs) {
+      const messages = await lint(file, `import type { X } from "${spec}";\nexport type Y = X;\n`);
+      assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      assert.match(messages[0], /packages\/spark-engine\/src\/game\/modules\/interpreter\/\{context,queue,parse,timeline\}/);
+    }
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+    assert.deepEqual(
+      await lint(
+        file,
+        [
+          'import { Matcher } from "../classes/helpers/Matcher";',
+          'import { scanned } from "@impower/sparkdown/src/display/displayStyle";',
+          'import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";',
+          'import { readCue } from "@impower/sparkdown/src/compiler/utils/readCue";',
+          'import type { GameContext } from "../../../../core/types/GameContext";',
+          "export const probe = [Matcher, scanned, readDirective, readCue];",
+          "export type C = GameContext;",
+          "",
+        ].join("\n"),
+      ),
+      [],
+    );
+  }
+});
+
+test("InterpreterModule.ts reverse boundary forbids direct display/*, readDirective and readCue imports", async () => {
+  for (const spec of [
+    "@impower/sparkdown/src/display/displayStyle",
+    "@impower/sparkdown/src/display/storyTags",
+    "@impower/sparkdown/src/display/shorthandTags",
+    "@impower/sparkdown/src/compiler/utils/readDirective",
+    "@impower/sparkdown/src/compiler/utils/readCue",
+    "../../../../../sparkdown/src/display/displayStyle",
+    "../../../../../sparkdown/src/compiler/utils/readDirective.ts",
+    "../../../../../sparkdown/src/compiler/utils/readCue.ts",
+  ]) {
+    const messages = await lint(INTERPRETER_FACADE, `import { x } from "${spec}";\nexport const probe = x;\n`);
+    assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+    assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    assert.match(messages[0], /InterpreterModule\.ts is a thin coordinator facade/);
+  }
+  await assertRefused(INTERPRETER_FACADE, PROBE, "no-restricted-syntax");
+  assert.deepEqual(
+    await lint(
+      INTERPRETER_FACADE,
+      [
+        'import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";',
+        'import type { Value } from "@impower/sparkdown/src/vm";',
+        'import { Module } from "../../../core/classes/Module";',
+        "export const probe = [getCharacterIdentifier, Module];",
+        "export type V = Value;",
+        "",
+      ].join("\n"),
+    ),
+    [],
+  );
+});
+
+test("interpreter files enforce max-lines, max-lines-per-function, complexity and max-params with no inline override", async () => {
+  const probeFile = "packages/spark-engine/src/game/modules/interpreter/parse/probe.ts";
+  const overMaxLines = `${Array.from({ length: 901 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n`;
+  const overFnLines = `export function big(): number {\n${Array.from({ length: 100 }, (_, i) => `  const x${i} = ${i};`).join("\n")}\n  return x0;\n}\n`;
+  const overComplexity = `export function branchy(n: number): number {\n${Array.from({ length: 26 }, (_, i) => `  if (n === ${i}) return ${i};`).join("\n")}\n  return -1;\n}\n`;
+  const overParams = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
+
+  for (const [code, ruleId] of [
+    [overMaxLines, "max-lines"],
+    [overFnLines, "max-lines-per-function"],
+    [overComplexity, "complexity"],
+    [overParams, "max-params"],
+    [`// eslint-disable-next-line max-params\n${overParams}`, "max-params"],
+  ]) {
+    const messages = await lint(probeFile, code);
+    assert.equal(messages.length, 1, `${ruleId}: ${messages.join("; ")}`);
+    assert.ok(messages[0].startsWith(`${ruleId}: `), messages[0]);
+  }
+
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/interpreter/**/*.ts"]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 20, `only ${results.length} interpreter files linted`);
+  assert.deepEqual(violations, []);
+});
+
+const ASSET_COLLABORATOR_PROBES = [
+  "packages/spark-engine/src/game/modules/assets/resolve/probe.ts",
+  "packages/spark-engine/src/game/modules/assets/predict/probe.ts",
+  "packages/spark-engine/src/game/modules/assets/pins/probe.ts",
+];
+
+const ASSET_PURE_PROBES = [
+  "packages/spark-engine/src/game/modules/assets/resolve/probe.ts",
+  "packages/spark-engine/src/game/modules/assets/predict/probe.ts",
+];
+
+const ASSET_MODULE_FILE = "packages/spark-engine/src/game/modules/assets/classes/AssetModule.ts";
+
+test("asset collaborators cannot import AssetModule, Game, UIModule, AudioModule or WorldModule", async () => {
+  for (const file of ASSET_COLLABORATOR_PROBES) {
+    for (const spec of [
+      "../classes/AssetModule",
+      "../../../core/classes/Game",
+      "../../ui/classes/UIModule",
+      "../../audio/classes/AudioModule",
+      "../../world/classes/WorldModule",
+      "../classes/AssetModule.ts",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} ${code}: ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    const disabled = await lint(
+      file,
+      '// eslint-disable-next-line no-restricted-syntax\nimport type { Game } from "../../../core/classes/Game";\nexport type G = Game;\n',
+    );
+    assert.equal(disabled.length, 1, `${file}: ${disabled.join("; ")}`);
+  }
+});
+
+test("pure asset collaborators cannot import Connection, Module or runtime message classes except type-only DrawAheadPicture", async () => {
+  for (const file of ASSET_PURE_PROBES) {
+    for (const spec of [
+      "../../../core/classes/Connection",
+      "../../../core/classes/Module",
+      "@impower/jsonrpc/src/common/types/NotificationMessage",
+      "../classes/messages/LoadAssetsMessage",
+      "../classes/messages/PrefetchAssetsMessage",
+      "../classes/messages/ReleaseAssetsMessage",
+      "../classes/messages/ConfigureAssetsMessage",
+      "../classes/messages/AssetsProgressMessage",
+      "../../ui/classes/messages/WriteImageMessage",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} ${code}: ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    for (const badDrawAhead of [
+      'import { DrawAheadMessage } from "../classes/messages/DrawAheadMessage";\nexport const m = DrawAheadMessage;\n',
+      'import type { DrawAheadMessage } from "../classes/messages/DrawAheadMessage";\nexport type M = DrawAheadMessage;\n',
+      'import { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport const p = DrawAheadPicture;\n',
+      'import type { DrawAheadPicture, DrawAheadParams } from "../classes/messages/DrawAheadMessage";\nexport type P = [DrawAheadPicture, DrawAheadParams];\n',
+      'import "../classes/messages/DrawAheadMessage";\n',
+      'export type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\n',
+      'export * from "../classes/messages/DrawAheadMessage";\n',
+      'export const load = () => import("../classes/messages/DrawAheadMessage");\n',
+      'export type T = typeof import("../classes/messages/DrawAheadMessage");\n',
+      '// eslint-disable-next-line no-restricted-syntax\nimport { DrawAheadMessage } from "../classes/messages/DrawAheadMessage";\nexport const m = DrawAheadMessage;\n',
+    ]) {
+      const messages = await lint(file, badDrawAhead);
+      assert.ok(messages.length >= 1, `${file} should refuse: ${badDrawAhead}`);
+      assert.ok(messages.every((m) => m.startsWith("no-restricted-syntax: ")), messages.join("; "));
+    }
+    for (const allowedDrawAhead of [
+      'import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport type P = DrawAheadPicture;\n',
+      'import { type DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport type P = DrawAheadPicture;\n',
+      'export type P = import("../classes/messages/DrawAheadMessage").DrawAheadPicture;\n',
+    ]) {
+      assert.deepEqual(await lint(file, allowedDrawAhead), [], `${file}: ${allowedDrawAhead}`);
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/assets/pins/probe.ts",
+      'import { LoadAssetsMessage } from "../classes/messages/LoadAssetsMessage";\nexport const m = LoadAssetsMessage;\n',
+    ),
+    [],
+  );
+});
+
+test("AssetModule.ts reverse boundary forbids direct loadingBeats, pictureRuns and previewWindow imports", async () => {
+  for (const spec of [
+    "../utils/loadingBeats",
+    "../utils/pictureRuns",
+    "../utils/previewWindow",
+    "../utils/loadingBeats.ts",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(ASSET_MODULE_FILE, code);
+      assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+  const disabled = await lint(
+    ASSET_MODULE_FILE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { loadingBeats } from "../utils/loadingBeats";\nexport const b = loadingBeats;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  assert.deepEqual(
+    await lint(
+      ASSET_MODULE_FILE,
+      'import { AssetItemResolver } from "../resolve/AssetItemResolver";\nimport { SceneAssetPredictor } from "../predict/SceneAssetPredictor";\nimport { AssetPinCoordinator } from "../pins/AssetPinCoordinator";\nexport const c = [AssetItemResolver, SceneAssetPredictor, AssetPinCoordinator];\n',
+    ),
+    [],
+  );
+});
+
+test("modules/assets enforces max-lines 900, max-lines-per-function 100, complexity 25 and max-params 7 across all files", async () => {
+  const probe = "packages/spark-engine/src/game/modules/assets/resolve/probe.ts";
+  const tooLongFile = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+  assert.ok((await lint(probe, tooLongFile)).some((m) => m.startsWith("max-lines: ")));
+
+  const tooLongFn = ["export function big() {", ...Array.from({ length: 102 }, (_, i) => `  const x${i} = ${i};`), "  return x0;", "}"].join("\n") + "\n";
+  assert.ok((await lint(probe, tooLongFn)).some((m) => m.startsWith("max-lines-per-function: ")));
+
+  const tooComplex = [
+    "export function branchy(n: number) {",
+    ...Array.from({ length: 26 }, (_, i) => `  if (n === ${i}) return ${i};`),
+    "  return -1;",
+    "}",
+  ].join("\n") + "\n";
+  assert.ok((await lint(probe, tooComplex)).some((m) => m.startsWith("complexity: ")));
+
+  const tooManyParams = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
+  assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${tooManyParams}`)).some((m) => m.startsWith("max-params: ")));
+
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/assets/**/*.ts"]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 16, `only ${results.length} assets TypeScript files linted`);
+  assert.deepEqual(violations, []);
+});

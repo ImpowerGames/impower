@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {f=5}
+function t:get() return self.f end
+assert(t:get() == 5)
+
+end

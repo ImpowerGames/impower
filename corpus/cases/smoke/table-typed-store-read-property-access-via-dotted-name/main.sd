@@ -1,0 +1,10 @@
+store t = { value = 10 }
+scene start
+  {t.value}
+  & mutate(t)
+  {t.value}
+  -> DONE
+end
+function mutate(x)
+  x.value = 99
+end

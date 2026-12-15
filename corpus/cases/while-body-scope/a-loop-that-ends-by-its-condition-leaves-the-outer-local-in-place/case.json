@@ -1,0 +1,8 @@
+{
+  "area": "while-body-scope",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/WhileBodyScope.test.ts",
+    "test": "while body scope > a loop that ends by its condition leaves the outer local in place"
+  }
+}

@@ -1,0 +1,13 @@
+scene F
+  Before.
+  Also before.
+  -> side ->
+  Back in the scene.
+  ->->
+end
+
+scene side
+  Side one.
+  Side two.
+  ->->
+end

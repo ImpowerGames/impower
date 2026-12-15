@@ -1,0 +1,7 @@
+function f()
+  local EXTERNAL = 1
+  return EXTERNAL
+end
+scene start
+  Go {f()}.
+end

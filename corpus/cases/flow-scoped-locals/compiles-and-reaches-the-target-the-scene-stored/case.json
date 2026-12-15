@@ -1,0 +1,8 @@
+{
+  "area": "flow-scoped-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/flowScopedLocals.test.ts",
+    "test": "a scene's local a branch diverts to > compiles and reaches the target the scene stored"
+  }
+}

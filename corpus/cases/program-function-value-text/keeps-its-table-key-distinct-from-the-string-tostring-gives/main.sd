@@ -1,0 +1,9 @@
+function f()
+  return 1
+end
+
+scene start
+  local t = { [f] = 42, [tostring(f)] = 99 }
+  Keys {t[f]} and {t[tostring(f)]}.
+  done
+end

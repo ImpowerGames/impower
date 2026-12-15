@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":0,"beats":1,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}
+{"op":"global","ok":true,"value":null}
+{"op":"toSave","ok":true}

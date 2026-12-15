@@ -1,0 +1,18 @@
+store passes = 0
+scene start
+  -> S
+end
+scene S
+  local foo = 1
+  & passes = passes + 1
+  if passes < 2 then
+    -> T
+  end
+  branch B
+    local f = function() return tostring(foo) end
+    Got {f()}.
+  end
+end
+scene T
+  -> S.B
+end

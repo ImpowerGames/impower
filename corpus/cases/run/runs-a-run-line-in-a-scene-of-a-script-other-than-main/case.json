@@ -1,0 +1,8 @@
+{
+  "area": "run",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Run.test.ts",
+    "test": "run statement > runs a run line in a scene of a script other than main"
+  }
+}

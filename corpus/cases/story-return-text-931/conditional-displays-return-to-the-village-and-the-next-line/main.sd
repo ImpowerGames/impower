@@ -1,0 +1,8 @@
+scene start
+  if true then
+    Before.
+    return to the village
+    After.
+  end
+  done
+end

@@ -1,0 +1,9 @@
+scene start
+  choose
+    Pick.
+    if true then
+      * One
+    end
+    * Two
+  end
+end

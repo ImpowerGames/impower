@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run","options":{"breakpoints":["main.sd:5:3"]}},
+  {"op":"run"}
+]

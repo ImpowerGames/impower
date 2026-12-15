@@ -49,6 +49,7 @@ export const Op = {
   Tag: 48,
   Choice: 49,
   DeclareValue: 51,
+  MakeClosure: 52,
 } as const;
 
 export type Opcode = (typeof Op)[keyof typeof Op];
@@ -66,12 +67,16 @@ export const ConstValue = {
 
 export const NUM_FLOAT = 1;
 
+export const TABLE_SPREAD = 1;
+
 export const CALL_DISCARD = 1;
 export const CALL_OPEN = 2;
+export const CALL_STYLED = 4;
 
 export const NATIVE_CALL_ARGS = 1;
 
 export const KEEP_OR = 1;
+export const KEEP_DECISION = 2;
 
 export const JUMP_LUAU = 1;
 export const JUMP_DECISION = 2;
@@ -89,6 +94,7 @@ export const SET_ROOT_SLOTTED = 16;
 export const CALL_ARGS_UNKNOWN = 0xffff;
 
 export const CALL_METHOD = 1;
+export const CALL_RECEIVER_LAST = 2;
 
 export const LEAVE_CONTINUE = 1;
 
@@ -106,6 +112,11 @@ export const CHOICE_ONCE = 16;
 export const CHOICE_DECISION = 32;
 
 export const DONE_HOLD = 1;
+
+export const LINE_START_CONTINUES = 1;
+
+export const operandInLayout = (op: number, arg: number): number =>
+  op === Op.Done ? 0 : arg;
 
 export const AUX_MAX = 0xffff;
 

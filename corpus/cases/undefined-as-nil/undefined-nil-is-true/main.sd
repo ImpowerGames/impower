@@ -1,0 +1,11 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+assert(undefined_var == nil)
+
+end

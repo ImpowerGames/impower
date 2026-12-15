@@ -1,34 +1,28 @@
 import { redo, selectAll, undo } from "@codemirror/commands";
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorSelection, EditorState, Extension, Facet } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { jumpToDefinition, jumpToDefinitionKeymap } from "./definition";
-import { formatDocument, formatKeymap } from "./formatting";
-import { findReferences, findReferencesKeymap } from "./references";
-import { renameKeymap, renameSymbol } from "./rename";
+import { changeableColorAt, changeColor } from "./color";
+import { jumpToDefinition } from "./definition";
+import { coarsePointer } from "./pointer";
+import { findReferences } from "./tools";
+import { renameSymbol } from "./rename";
+import { shortcutCommandFor } from "./shortcuts";
+import { EDITOR_SHORTCUT_ROWS, type EditorShortcutId } from "./shortcutTable";
+import { wordAt } from "../../codemirror-vscode-language/src/utils/wordAt";
 
 export type ContextMenuItem =
   | {
       label?: string;
       icon?: string;
-      shortcut?: string;
+      shortcut?: EditorShortcutId;
       command: (view: EditorView) => void;
+      when?: (state: EditorState, pos: number) => boolean;
       needsSelection?: boolean;
       keepsMenuOpen?: boolean;
+      keepsSelection?: boolean;
       disabled?: () => boolean;
     }
   | { type: "separator" };
-
-export function getShortcutLabel(key: string) {
-  return key
-    .split("-")
-    .map((k) => {
-      if (k === "Mod") {
-        return /Mac/.test(navigator.platform) ? "Cmd" : "Ctrl";
-      }
-      return k.length === 1 ? k.toUpperCase() : k;
-    })
-    .join("+");
-}
 
 let menuClipboard: { pieces: string[]; linewise: boolean } | null = null;
 
@@ -86,7 +80,7 @@ export function copy(view: EditorView) {
     return;
   }
   copySelection(view, pieces);
-  if (isMobile()) {
+  if (view.state.facet(coarsePointer)) {
     view.dispatch({
       selection: EditorSelection.create(
         selection.ranges.map((r) => EditorSelection.cursor(r.to)),
@@ -97,19 +91,79 @@ export function copy(view: EditorView) {
   }
 }
 
+const pasteRefusedHandler = Facet.define<
+  (view: EditorView) => void,
+  ((view: EditorView) => void) | null
+>({
+  combine: (values) => values.at(-1) ?? null,
+});
+
+export function onPasteRefused(handler: (view: EditorView) => void): Extension {
+  return pasteRefusedHandler.of(handler);
+}
+
+const systemClipboard = () =>
+  typeof navigator.clipboard?.readText === "function"
+    ? navigator.clipboard
+    : null;
+
+export function pasteAvailable() {
+  return systemClipboard() != null || menuClipboard !== null;
+}
+
+function bufferText(state: EditorState) {
+  return menuClipboard ? menuClipboard.pieces.join(state.lineBreak) : null;
+}
+
 export function paste(view: EditorView) {
+  const clipboard = systemClipboard();
+  if (!clipboard) {
+    pasteBuffer(view);
+    return;
+  }
+  clipboard.readText().then(
+    (text) => {
+      const buffered = bufferText(view.state);
+      if (
+        buffered !== null &&
+        (text === buffered || text === buffered + view.state.lineBreak)
+      ) {
+        pasteBuffer(view);
+      } else if (text) {
+        pastePieces(view, view.state.toText(text).toJSON(), false, true);
+      }
+    },
+    () => {
+      view.state.facet(pasteRefusedHandler)?.(view);
+      pasteBuffer(view);
+    },
+  );
+}
+
+function pasteBuffer(view: EditorView) {
   if (!menuClipboard) {
     return;
   }
+  pastePieces(view, menuClipboard.pieces, menuClipboard.linewise, false);
+}
+
+function pastePieces(
+  view: EditorView,
+  copied: readonly string[],
+  copiedLinewise: boolean,
+  fromSystem: boolean,
+) {
   const { state } = view;
   const pieces = filterPieces(
     state,
     state.facet(EditorView.clipboardInputFilter),
-    menuClipboard.pieces,
+    [...copied],
   );
-  const linewise = menuClipboard.linewise && pieces === menuClipboard.pieces;
+  const linewise = copiedLinewise && pieces.length === copied.length && pieces.every((p, i) => p === copied[i]);
   const joined = pieces.join(state.lineBreak);
-  const perRange = pieces.length === state.selection.ranges.length;
+  const perRange =
+    pieces.length === state.selection.ranges.length &&
+    (!fromSystem || pieces.length > 1);
   let i = 0;
   const pieceFor = () => (perRange ? pieces[i++]! : joined);
   let spec;
@@ -145,12 +199,12 @@ export const historyContextMenuItems: ContextMenuItem[] = [
   {
     label: "Undo",
     command: undo,
-    shortcut: getShortcutLabel("Mod-z"),
+    shortcut: "undo",
   },
   {
     label: "Redo",
     command: redo,
-    shortcut: getShortcutLabel("Mod-y"),
+    shortcut: "redo",
   },
 ];
 
@@ -158,50 +212,79 @@ export const textContextMenuItems: ContextMenuItem[] = [
   {
     label: "Cut",
     command: cut,
-    shortcut: getShortcutLabel("Mod-x"),
+    shortcut: "cut",
     needsSelection: true,
   },
   {
     label: "Copy",
     command: copy,
-    shortcut: getShortcutLabel("Mod-c"),
+    shortcut: "copy",
     needsSelection: true,
   },
   {
     label: "Paste",
     command: paste,
-    shortcut: getShortcutLabel("Mod-v"),
-    disabled: () => menuClipboard === null,
+    shortcut: "paste",
+    disabled: () => !pasteAvailable(),
   },
   {
-    label: "Select All",
+    label: "Select all",
     command: selectAll,
-    shortcut: getShortcutLabel("Mod-a"),
+    shortcut: "selectAll",
     keepsMenuOpen: true,
   },
 ];
 
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+const onName = (state: EditorState, pos: number) => {
+  const word = wordAt(state, pos);
+  if (!word) {
+    return false;
+  }
+  const hash = state.sliceDoc(word.from - 1, word.from) === "#" ? word.from - 1 : word.from;
+  return !HEX_COLOR.test(state.sliceDoc(hash, word.to));
+};
+
+const shortcutContextMenuItem = (
+  id: EditorShortcutId,
+  when: (state: EditorState, pos: number) => boolean,
+): ContextMenuItem => ({
+  label: EDITOR_SHORTCUT_ROWS.find((row) => row.id === id)?.name,
+  shortcut: id,
+  command: (view) => shortcutCommandFor(view.state, id)?.(view),
+  when,
+  keepsSelection: true,
+});
+
 export const lspContextMenuItems: ContextMenuItem[] = [
   {
-    label: "Rename Symbol",
+    label: "Rename",
     command: renameSymbol,
-    shortcut: getShortcutLabel(renameKeymap[0]?.key!),
+    shortcut: "rename",
+    when: onName,
   },
-  {
-    label: "Format Document",
-    command: formatDocument,
-    shortcut: getShortcutLabel(formatKeymap[0]?.key!),
-  },
+  shortcutContextMenuItem("format", (state) => !state.readOnly),
   { type: "separator" },
   {
-    label: "Find References",
+    label: "Find references",
     command: findReferences,
-    shortcut: getShortcutLabel(findReferencesKeymap[0]?.key!),
+    shortcut: "references",
+    when: onName,
   },
   {
-    label: "Go to Definition",
+    label: "Go to definition",
     command: jumpToDefinition,
-    shortcut: getShortcutLabel(jumpToDefinitionKeymap[0]?.key!),
+    shortcut: "definition",
+    when: onName,
+  },
+];
+
+export const colorContextMenuItems: ContextMenuItem[] = [
+  {
+    label: "Change color",
+    command: changeColor,
+    when: (state, pos) => changeableColorAt(state, pos) != null,
   },
 ];
 
@@ -209,22 +292,6 @@ export const defaultContextMenuItems: ContextMenuItem[] = [
   ...textContextMenuItems,
   { type: "separator" },
   ...lspContextMenuItems,
+  { type: "separator" },
+  ...colorContextMenuItems,
 ];
-
-export function isMobile() {
-  return (
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-      navigator.userAgent,
-    ) ||
-    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-    navigator.maxTouchPoints > 0
-  );
-}
-
-export function isIOS() {
-  return isMobile() && /iPad|iPhone|iPod/.test(navigator.userAgent);
-}
-
-export function isAndroid() {
-  return isMobile() && !isIOS();
-}

@@ -1,0 +1,648 @@
+# 20. Streams and Casts
+
+A `text` element holds one line, and the next line replaces it. A `stream` keeps every line that goes to it: for each one, it adds a copy of a `template` written inside it after the copies before. Each copy is an entry. A message thread, a log or a page of narration is a stream. A `cast` keeps one entry per character instead (see [A cast keeps one entry per character](#a-cast-keeps-one-entry-per-character)).
+
+## A stream adds an entry for each line
+
+```sparkdown
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+
+style bubble {
+  text-color = white
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  BUNNY: Anything you can do about it?
+  [[clear phone]]
+  RAFFLES: maybe
+  [[close phone]]
+end
+```
+
+The `template` elements written directly inside a `stream` are its templates. A template takes the lines of every kind it carries as a class and of every kind named by an element inside it, at any depth, by the same rule that sends a line to a box: `dialogue` takes dialogue lines, `action` takes action lines, and a name you write to with `@name:` takes those lines. A template that carries a kind as a class, such as `template.dialogue.bubble`, writes the line to its own `text`, as an element named after the kind does. A stream may hold a template for each kind it shows, or one template that takes several:
+
+```sparkdown
+layout log {
+  stream {
+    template.said {
+      character_name { text }
+      dialogue { text }
+    }
+    template.action.narrated { text }
+  }
+}
+```
+
+Here dialogue lines make `said` entries, with the name and the line in their own elements, and action lines make `narrated` entries. A template holding both `dialogue { text }` and `action { text }` would take lines of either kind.
+
+Only a `template` makes entries. Any other element written directly inside a stream makes none, and the editor warns on it with the `template.` form to write instead: for `dialogue.bubble { text }`, "A stream makes its entries only from `template` elements, so `dialogue.bubble` makes none. Write `template.dialogue.bubble`." A template that carries no kind and holds no element named after one can take no line, and the editor warns on it too. A `template` anywhere outside a stream or a cast is ignored, with a warning.
+
+A template can be limited to a variant or a speaker ([Variants](./Variants.md)). A line makes its entry from the template whose `#variant` and `#speaker` both match it, then one whose `#variant` matches and that has no `#speaker`, then one whose `#speaker` matches and that has no `#variant`, and then one with neither. Between two templates that fit equally, the first written wins. A template with no `#variant` therefore takes every line that no template limited to its variant takes:
+
+```sparkdown
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send { text }
+      template.dialogue.bubble { text }
+    }
+  }
+}
+```
+
+Here `RAFFLES [receive]:` makes an incoming bubble, `BUNNY [send]:` an outgoing one, and a line with any other variant, or none, a plain bubble. Without the last template those lines would add nothing. Every entry carries `#variant` and `#speaker` for its own line, whichever template made it, so `#variant=send { … }` and `#speaker=bunny { … }` in a style select it.
+
+A line of a kind with no template adds nothing to the stream. Each line adds one entry after the last, and types into its entry as it would into a box: the speaker's name goes to a `character_name` inside the entry, the line to a `text` directly inside the element that takes it, and a click finishes the typing. A template built from a component names the kind once, on the element directly around the `text`, as in `template.bubble { framed { dialogue { text } } }`: the template takes dialogue lines because of the `dialogue` inside it, and each line shows in that `dialogue`, inside `framed` ([A layout for each kind of text](./Screens.md#a-layout-for-each-kind-of-text)). Each line waits for a click before the next one, as a line in a box does, unless the stream advances by itself (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+
+Whatever a line writes into its entry stays there as long as the entry does. Entries stay until `[[clear phone]]` or `[[close phone]]`. After a clear, the line the clear is on becomes the first entry, after any entries the stream's `carry` keeps (see [Clearing at each run](#clearing-at-each-run)); after a close, the layout opens empty the next time. `clear` works on any layout that holds a stream, and on `textstream` (see [Screens & Navigation](./Screens.md)). On a layout with no stream, the editor warns "`card` has no stream to clear." and the game ignores it.
+
+An entry appears and leaves as any element does (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)): a new entry arrives from its `@initial` look, and a clear plays each entry's `@hide` before removing it. A line that extends the line before it adds to that entry, which stays on screen.
+
+The newest entry is `@latest`, so a style can set it apart from the entries before it:
+
+```sparkdown
+style bubble {
+  text-color = white
+  opacity = 0.5
+  @latest { opacity = 1 }
+}
+```
+
+A stream is an element like any other, so it takes classes and props, and a `style stream` block or a class styles it. It scrolls to keep its newest entry in view, as the text page does, when the stream or the element around it is given a height and lets its content scroll:
+
+```sparkdown
+layout phone {
+  stream.thread #height=240px {
+    template.dialogue.bubble { text }
+  }
+}
+
+style thread {
+  overflow-y = auto
+  pointer-events = auto
+}
+```
+
+`pointer-events = auto` lets the reader scroll the stream with the wheel or a finger. Scroll up to reread, and it stays where you are until you scroll back to the bottom. A stream with `stack = bottom`, [described below](#stacking-from-the-bottom), scrolls the same way: its first entry can be scrolled into view, it stays at its end as each line lands, and the entries you are rereading stay where they are while a run makes room for its lines and while those lines land. Each new line lands at the bottom, so the stream holds its end without scrolling, even when its style asks for smooth scrolling. An `order` you give the entries can place the newest one above the end, and the stream still holds its end.
+
+While you reread, the stream's own entries keep your place. When the element that scrolls holds other content beside the stream, such as a heading or a footer, and no entry of the stream is in view, that content isn't tracked: a run that makes room in the stream can move it.
+
+Only your own scrolling of the thread decides whether it follows its end: the wheel, a finger, dragging its scrollbar, or a scroll key while the thread has focus. When something else scrolls the thread, such as a button or a resized window, the stream keeps your place and doesn't start following. Scroll the thread to its end yourself to have it follow the newest entry again.
+
+Saves and checkpoints keep the entries. The preview on a line and a step back show the entries the game would have at that line.
+
+With the text box and a stream both open, a line shows in both.
+
+## A stream that advances by itself
+
+A `stream NAME { }` block sets the streams in the layout of that name. It is written on its own, outside the layout:
+
+```sparkdown
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  BUNNY: Anything you can do about it? >
+  RAFFLES: maybe
+  BUNNY: You know how to pick locks?? >
+end
+```
+
+| Setting | Values | Built-in value | Meaning |
+| --- | --- | --- | --- |
+| `advance` | `click`, `auto` | `click` | Whether each line waits for a click or follows the one before it. |
+| `pause` | a time | `0.4s` | With `auto`, how long after a line finishes typing the next one starts. |
+| `clear` | `never`, `run` | `never` | With `run`, the entries of earlier runs leave when a new run starts. |
+| `carry` | a count | `0` | How many of the newest entries stay through a clear. |
+| `stack` | `top`, `bottom` | `top` | With `bottom`, each line arrives at the bottom of the stream and the entries before it move up. |
+
+The block is the only way to write these settings: `define phone as stream` is refused, as it is for styles, layouts, animations and morphs. A block that names no layout gets the warning "No layout is named `phnoe`."
+
+A stream that advances by itself starts each line `pause` after the one before it finishes typing. It waits for a click at the last line before the story leaves the stream, where the next line goes elsewhere, a menu comes up or the story ends, and at any line that ends with `>`, the mark that already means "wait for a click". A click before a wait shows every line up to that wait at once. A line that ends with `>>` is followed at once by the next one, with no `pause` (see [Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)).
+
+### Runs are gathered
+
+A run is every line a stream shows from one wait to the next. The game reads a run's lines before it shows any of them, as it reads a menu's options, makes room for all of them, and then shows them in order. The stream has the size its gathered entries need before the first line shows, and each entry takes its place when its line starts, so a box around the stream is sized once rather than growing with each line. The stream's `stack` setting decides where each line lands: with `top` each entry takes its own place in the room kept for the run, and with `bottom` each line lands under the entries already shown, which move up to make room (see [Stacking from the bottom](#stacking-from-the-bottom)).
+
+- A stream in a layout that opened by itself (see [Screens & Navigation](./Screens.md)) is gathered to that layout's close, so its box is sized once even when each line waits for a click or a line ends with `>`.
+- A stream in a layout you opened with `[[open NAME]]` is gathered to its next wait.
+- With `advance = click` in a layout you opened, each line is a run of its own, so a page of text still grows line by line.
+- With `clear = run`, a stream is gathered to its next clear, in a layout that opened by itself as well as in one you opened, so each page is sized on its own.
+- A line that ends with `>>` is not a wait, so a run is gathered through it, in a stream that waits for a click as well.
+- Reading stops at a menu.
+- The game reads at most 100 lines ahead. A longer run, such as lines written in an endless loop, is gathered in parts of up to 100 lines, and each part makes its room when its first line starts, so the stream grows once at the 101st line, once at the 201st, and so on. A stream that advances by itself goes on into the next part with no click. A click shows the lines up to the end of the part on screen, not past it, and a click on a part's last line moves to the next line as at a wait. In a stream that waits for a click, a run gathered through lines that end with `>>` waits at its hundredth line, and that wait ends the run.
+
+Pictures, sounds and directives written on a line happen when that line starts, not when it is read. Game logic between gathered lines runs before the first of them shows; to make a line wait for that logic, end the line before it with `>`.
+
+An empty element beside the stream holds room the same way for the run's next line that writes to it. The line has to be one the stream takes: a line the stream has no template for goes elsewhere, so the run ends before it and nothing holds room for it. A reply strip therefore holds room for a `[send]` reply only when the stream also has a template for that variant, such as `template.dialogue.bubble.outgoing #variant=send { text }` beside `template.dialogue.bubble.incoming #variant=receive { text }`. From the start of the run, or from the moment it becomes empty during the run, the element takes the size that line's words will take, with nothing visible, so a reply strip under a thread is already as tall as a reply that wraps, and the messages above it do not move when the reply starts. When the line starts, its words show in the room already there and the element keeps its size. The element plays `@initial` and `@show` when the line starts, not when the room is held, and nothing inside it, such as a rule drawn in a reply strip, shows while the room is held. An element that still holds an earlier line's words gets no room until it is empty, for example when `#clear` empties it. Room is held for words only: a picture written to an element is placed when its line starts. A run that is not gathered holds no room, so with `advance = click` in a layout you opened, the element is written when its line starts; a line before it that ends with `>>` gathers the run through it, and then the element holds its room from that earlier line. In the built-in `exchange` layout the second speaker's name holds its room from the run's first line.
+
+Each wait is one step: stepping back from a line after a run returns to the wait before it, and a save taken at a wait loads with the lines shown up to it. The preview on a line inside a run makes room for every gathered line, holds the room an element beside the stream would hold there, and shows the lines up to the one you picked. A click during a run shows every line up to its wait and leaves no room held.
+
+### Clearing at each run
+
+With `clear = run`, a stream turns to a fresh page at each new run: when the first line of a run starts, the entries of the runs before it leave. `carry` keeps that many of the newest entries through the clear, so a thread can start its next page with the last message at the top:
+
+```sparkdown
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  clear = run
+  carry = 1
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @show { transition-duration = 0.2s }
+  @hide { opacity = 0; transition-duration = 0.22s }
+  @carried { background-color = neutral_95 }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  BUNNY: Anything you can do about it? >
+  RAFFLES: maybe
+  BUNNY: You know how to pick locks?? >
+end
+```
+
+When `RAFFLES: maybe` starts, the first two messages fade over 220ms, BUNNY's question rises to the top over 380ms with the look of a carried entry, and then the next messages arrive. The fades need `opacity` in the transition's properties: a transition that names only `layout` moves the entries but lets their `@initial` and `@hide` looks change at once.
+
+The order of a clear is fixed. The leaving entries play their `@hide` and are removed, the carried entries then move to their new place by their `layout` transition (see [Appearing and leaving](./StyleProps.md#appearing-and-leaving)), and then the next line starts. No separate clear transition exists: `@hide` on the entries is it.
+
+The stream's box changes size once at a clear. It keeps the leaving page's size while those entries leave, then takes the new page's size while the carried entries move, so a box that fits its stream never holds both pages at once. The next run's entries join the stream at that moment, and `@carried` and `@latest` move to their new entries with them, so a style on those states, or one that counts entries such as `@last`, changes as the page turns, not while the old page leaves. A line that continues the carried entry adds to it at that moment too, and the entry moves to its new place as any carried entry does; a continuation that changes the entry's speaker or variant is built anew from its template at its new place instead, since the template reads those labels. The entries' own `@hide` and `@initial` looks still apply: a look that changes an entry's size, such as a padding in `@hide`, changes the box with it while that entry leaves or arrives.
+
+- `[[clear NAME]]` keeps the newest entries `carry` names too, with either value of `clear`. `[[close NAME]]` always empties the stream.
+- `@carried` is true on an entry that was kept through a clear, and on no other. A carried entry keeps what its line wrote and the template it was made from, and it is no longer `@latest` once a newer entry arrives.
+- With `advance = click`, every line that does not end with `>>` waits for a click, so each such line ends a run, and `clear = run` clears at the line after it.
+- In a stream that advances by itself, a run longer than 100 lines keeps one page: the 101st line adds to it rather than turning to a fresh one. In a stream that waits for a click, the wait at the hundredth line of a run gathered through `>>` lines ends that run, so the line after it starts a fresh page.
+- A line that continues the newest entry (see [Joining Lines](./JoiningLines.md)) keeps that entry through the clear and adds to it, even with `carry = 0`; the entry is then `@carried`.
+- A picture or name a cast shows with a line stays while that line's entry is carried.
+- A carry larger than the number of entries keeps all of them.
+
+The preview on a line, a step back and a loaded save show the entries the game would have at that line: the carried ones and the run's lines up to it.
+
+### Stacking from the bottom
+
+With `stack = bottom`, each line arrives at the bottom of the stream and the entries before it move up, as messages do in a phone's chat:
+
+```sparkdown
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  stack = bottom
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+}
+
+scene start
+  [[open phone]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  RAFFLES: any ideas
+end
+```
+
+The thread has the height of all three bubbles from the start. "slight problem" lands at the bottom, "doors locked" lands under it as it moves up, and "any ideas" lands under both.
+
+- A gathered run still makes room for every line before the first one shows. The room for the lines that have not started sits above every shown entry, including the entries of earlier runs when the stream does not clear, so the shown entries are together at the bottom.
+- A new entry arrives at its own place from its `@initial` look. It never travels down from the room that was kept for it. The entries above it move up by their `layout` transition when they have one, and jump when they have none.
+- The entries stay in line order, so a style that counts them, such as `@nth-child(2)` or the `+` selector, counts them as the script wrote them. An `order` you give the entries still applies: the room for the lines that have not started stays above every shown entry, and the shown entries are placed by your `order`, so `@nth-child(2) { order = -1 }` puts the second line above the first once it shows.
+- A stream taller than its entries holds them at its bottom, whether or not it is gathered. A style on the stream that sets its own alignment, such as `justify-content = flex-start`, wins. A stream whose entries overflow it can still be scrolled back to its first entry.
+- At a clear (see [Clearing at each run](#clearing-at-each-run)), the first line of the new run holds its room at the bottom while the carried entries move, and the carried entries go straight to the place just above that room, in line order, in one move. The first line then arrives without moving them, and each later line pushes them up, so they are at the top of the page once the run's last line has landed. The preview on a line inside the run, a step back and a loaded save show the carried entries and the run's lines up to that line at the bottom, with the room for the later lines above them.
+- A click during a run shows the remaining lines at once, settled.
+- The built-in `exchange` layout fills from the top.
+
+### Adding an entry when its line ends
+
+A template with `#add=after` adds its entry when its line ends instead of when it starts. While the line is on screen it shows wherever else an element is named for it, such as a reply strip under a thread, and when the story moves on its entry joins the stream, so a reply typed in the strip joins the thread when it is sent:
+
+```sparkdown
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+      continue_indicator "▶"
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  clear = run
+  stack = bottom
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+style draft {
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  MIA [receive]: could try picking it
+  SAM [send]: Got it. > >
+  [[close phone]]
+  Sam puts the phone away.
+end
+```
+
+SAM's question types in the draft, and the thread holds nothing for it. A click on it empties the draft, fades the two messages, and the question's bubble arrives at the place above the bottom slot, where "maybe" then arrives.
+
+A line ends when the story moves on from it: when the next beat starts, whether that beat is another line, a directive such as `[[close phone]]`, or the end of the scene. A line that has finished typing and waits at a `>` has not ended.
+
+- The entry holds the whole line as it was shown, with its `#variant` and `#speaker`. Nothing is typed again.
+- The entry takes its place in line order and belongs to the run in which it joins. With `clear = run` it joins the new page as its first entry, the page's box is sized with it included, and it leaves at the clear after that unless `carry` keeps it. With `clear = never` it joins after the entries already shown.
+- A run holds no room for the line it ends on, since that line's entry joins the next run. When the line is followed by more lines of the same run, as when it does not end with `>` in a stream that advances by itself, the entry joins part-way through the run, and the run's box holds room for it from the start.
+- It arrives at its own place by `@initial` and `@show`, as any entry does, whether or not its transition names `layout`.
+- At a clear, the leaving entries play `@hide` and are removed; then the box moves to its new size, the carried entries move and the entry arrives, together; then the next line starts. Without a clear, the entry arrives and then the next line starts.
+- It is `@latest` only while no newer entry exists, and `@carried` when a clear keeps it, as any entry is.
+
+The join comes before whatever takes the stream away. When the next beat closes the stream's layout, or the story ends, the entry joins at once and complete, with no `@initial` or `@show` of its own, and the draft is emptied with it: a reply written `SAM [send]: Got it. >` and followed by `[[close phone]]` shows the click, the bubble in the thread and the strip empty, and then the phone closing by its own exit. A join at a close or at the end of the story never clears, whatever the stream's `clear` and `carry`: the entry joins after the entries already shown, and the whole thread stays, at a close until the layout's exit takes it. When the next beat clears the stream with `[[clear phone]]`, the entry joins the fresh page as at any clear.
+
+A reply written with a second wait, `SAM [send]: Got it. > >`, as in the example, waits twice: after the first click the reply is a bubble on a fresh page, the strip is empty and the arrow waits in it, and the second click moves on. The part between the two `>` is a beat with no words, and two rules make that ending clean:
+
+- A beat with no words adds no entry to a stream, for any template, with or without `#add=after`. It still ends the line before it.
+- An element marked `#clear` counts as empty during a beat that writes no words to it, so it leaves by its `@hide` as it does when `#clear` empties it. The rule drawn inside the draft therefore fades out at that click as it does at any send.
+
+The preview on a line, a step back and a loaded save show an `#add=after` entry for every line that has ended by that point, settled, and none for the line shown. A click during a run leaves every entry that would have joined by the run's end in place.
+
+`#add` takes one value, `after`; without it the entry is added when its line starts. `#add` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies, and any other value gets "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts".
+
+#### A visible backlog
+
+An ordinary box and a stream whose templates carry `#add=after` make a backlog: the box shows the line being read, and the stream above it keeps every line that has been read, each added as the story moves past it:
+
+```sparkdown
+layout main {
+  backlog {
+    stream.history {
+      template.dialogue.said #add=after {
+        character_name { text }
+        dialogue { text }
+      }
+      template.action.narrated #add=after { text }
+    }
+  }
+  box {
+    character_name { text }
+    dialogue { text }
+    action { text }
+  }
+}
+
+style history {
+  overflow-y = auto
+  pointer-events = auto
+}
+```
+
+The line in the box is never in the backlog at the same time, so the backlog holds only what the reader has already passed.
+
+### Starting level with another element
+
+A template with `#from=NAME` makes its entry start level with the element `NAME` names and move to its own place, so a reply added with `#add=after` rises from the strip it was typed in:
+
+```sparkdown
+layout phone {
+  handset {
+    stream.thread {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear {
+        rule
+        text
+      }
+      continue_indicator "▶"
+    }
+  }
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  clear = run
+  stack = bottom
+}
+
+style bubble {
+  transition-property = opacity, translate, layout
+  transition-duration = 0.38s
+  @initial { opacity = 0; translate = 0 12px }
+  @hide { opacity = 0; transition-duration = 0.22s }
+}
+
+style outgoing {
+  @initial { opacity = 1; translate = 0 0 }
+}
+
+style draft {
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: slight problem
+  MIA [receive]: doors locked
+  SAM [send]: Anything you can do about it? >
+  MIA [receive]: maybe
+  MIA [receive]: could try picking it
+  SAM [send]: Got it. > >
+  [[close phone]]
+  Sam puts the phone away.
+end
+```
+
+A click on the first reply empties the draft, fades the two messages, and the bubble rises from the strip to the place above the bottom slot, where "maybe" then arrives. The `outgoing` style sets `@initial` to the settled look, so the rise is a sent bubble's only motion.
+
+The word names an element by its name or by one of its classes, as a `style NAME` block does (see [Names and plain containers](./Structure.md#names-and-plain-containers)): `draft` names `dialogue.draft`, and `compose` would name the strip. The element is the first in layout order, in the stream's own layout, that carries the word; the entry itself does not count.
+
+- The entry starts at the place the element had just before the entry arrived, so an element the same beat empties still gives its place. At a send, the click that adds the bubble also empties the `#clear` draft, and the bubble starts where the draft was.
+- On the stream's stacking direction the entry's centre starts at that element's centre. Across the stream it is at its own place throughout, and it has its final size throughout.
+- The move takes the duration, easing and delay of the entry's `layout` transition. With no `layout` in its transition the entry is at its own place at once.
+- The entry's `@initial` and `@show` play as any entry's do.
+- When the element was not on screen just before the entry arrived, the entry arrives as any entry does.
+
+With `#add=after` the entry moves when it is added, which is when its line ends. At a clear the leaving entries play `@hide` and are removed; then the box moves to its new size, the carried entries move and the entry travels from the named element, together; then the next line starts. A close of the stream's layout starts after the move ends, so `SAM [send]: Got it. >` followed by `[[close phone]]` shows the bubble rise into the thread before the phone closes.
+
+A template without `#add=after` moves its entry when its line starts. In a gathered run the room kept for the entry stays at the entry's place, and the entry travels to it. Here each of SAM's lines types in a status bar at the top of the screen and drops from it into the log:
+
+```sparkdown
+layout log {
+  screen_top {
+    status.typing #variant=send { text }
+  }
+  stream.history {
+    template.dialogue.said #variant=send #from=typing { text }
+    template.dialogue.heard #variant=receive { text }
+  }
+}
+
+style said {
+  transition-property = layout
+  transition-duration = 0.3s
+}
+```
+
+The preview on a line, a step back and a loaded save show the entry at its own place with no move, and a click during a run leaves it at its own place.
+
+`#from` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies. `#from` with no value, or with a word that no element written in the same layout carries, gets a warning such as "No element in `phone` has the name or class `drft`."
+
+## A cast keeps one entry per character
+
+A stream keeps one copy of a template for each line; a `cast` keeps one for each character. Each copy is an entry, and it belongs to its character for as long as it stays:
+
+```sparkdown
+layout main {
+  stage {
+    backdrop { image }
+    cast {
+      template.actor {
+        portrait #clear { image }
+      }
+    }
+  }
+}
+```
+
+Each entry is a copy of a `template` written directly inside the cast, so `cast { template.actor { portrait { image }; character_name { text } } }` gives each character a picture and a name. The template is chosen once, when the character's entry is made: a template with `#speaker=mia` makes Mia's entry, and the first template without `#speaker` makes every other character's. A character with no template of their own and no template without `#speaker` gets no entry. A cast does not choose its template by `#variant`, because a character's variant changes while the entry lasts, so `#variant`, `#add` and `#from` on a cast's template get a warning; `#variant=` in a style still selects an entry by its character's newest line. As in a stream, only a `template` makes entries, and the editor warns on any other element written directly inside a cast.
+
+```sparkdown
+layout main {
+  stage {
+    cast {
+      template.actor { portrait #clear { image } }
+      template.actor.tall #speaker=mia { portrait #clear { image } }
+    }
+  }
+}
+```
+
+Here Mia's entry is a tall actor and every other character's is a plain one. A picture goes to the entry of the character it shows. The name before `@` already says whose picture it is, so `[[mia@happy]]` goes to Mia's entry, making one if she has none, and a later `[[mia@sad]]` changes her picture in place. A picture shown on a line nobody speaks makes an entry too. A name written to a text element inside the cast, such as a `character_name`, goes to the entry of the line's speaker. An element of the same name outside the cast shows the picture or the name as it would without one.
+
+### Hiding and animating one character
+
+`hide` and `animate` take a character's name wherever they take a layer's name, and act on that character's entry alone:
+
+```sparkdown
+scene start
+  [[mia@happy at left]]
+  [[sam@calm at right]]
+  MIA: You came.
+  [[animate mia to center over 1s]]
+  SAM: I said I would.
+  [[animate sam with shake]]
+  [[hide mia]]
+  SAM: Fine. Go.
+  [[hide portrait]]
+end
+```
+
+`[[hide mia]]` removes Mia's entry, which plays its `@hide`, and leaves Sam's. `[[animate mia to center over 1s]]` moves only Mia's picture, and `[[animate sam with shake]]` shakes only Sam's. A layer's name reaches every entry in a cast that holds that layer: `[[animate portrait with shake]]` shakes them all, and `[[hide portrait]]` removes them all. A character with no entry on screen is left alone, as hiding an empty layer is.
+
+Each entry is its own layer for [framings](./Framings.md), so `[[mia@happy at left]]` frames only Mia's picture and `[[sam@calm at right]]` frames only Sam's. A framing moves the picture inside its own element, and a style places the element, so the two add up. A character keeps their framing in the cast: a later picture of Mia with no `at` stays at `left`, so a side written once lasts through every line after it. The framing changes only when a line writes `at` again for that character or moves them with `[[animate mia to right]]`, and it ends when the script hides the character or the layer, with `[[hide mia]]` or `[[hide portrait]]`. To put a character back at the default, write `at center`: the built-in `center` draws the same view as the default, centred at zoom 1. A plain layer outside a cast works differently, and a picture shown on it without `at` is at the default framing.
+
+A character also keeps the pose a `with` leaves them in. An animation whose `fill` is `"both"` or `"forwards"` holds the frame its play ends on, and when that frame differs from the one the play starts on, or the play stops partway because `iterations` is a fraction, the animation is a pose: after `[[mia@happy with crouch]]`, a later `[[mia@sad]]` with no `with` arrives already lowered, with no motion, and so does each picture of Mia after it. An animation that ends where it started, such as `shake` or `whitepulse`, plays once on the line that writes it. A looping animation, written with `loop` or declared with `iterations = "infinite"`, is kept like a pose and goes on running on each later picture. `once` sets the count to a single play, and that play is then judged like any other animation: `with bob once`, which ends where it started, leaves nothing kept, while `with crouch once` still leaves Mia lowered. A later picture whose `with` names an animation replaces the kept pose with what that animation leaves, so `[[mia@sad with flip]]` holds the flip instead, and `[[mia@sad with shake]]` shakes her and leaves her at rest. A picture brought in by a transition and no `with`, such as `[[mia@sad using fade]]`, arrives with the pose still held. Hiding the character or the layer ends the pose, as it ends the framing.
+
+When a character and a layer share a name, the layer wins, and the editor warns "`mia` names a layer and a character. `hide` and `animate` use the layer." After `hide` and `animate`, the editor offers the characters that have pictures beside the layers.
+
+### What a style can tell about an entry
+
+- `#speaker=mia` selects the entry Mia's pictures go to, whether or not she has spoken. It takes the character's define name.
+- `#variant=left` selects an entry whose character's newest line is labelled `[left]` (see [Variants](./Variants.md)). It changes when that character next speaks.
+- `@latest` is true on the entry of whoever is speaking now, and on none during a line with no speaker or one whose speaker has no entry.
+
+```sparkdown
+style actor {
+  left = 62%
+  transition-property = left, translate
+  transition-duration = 0.18s
+  @initial { translate = 64px 0 }
+  #variant=left {
+    left = 24%
+    scale = -1 1
+    @initial { translate = -64px 0 }
+  }
+  #variant=right { left = 76% }
+  @latest { > portrait { filter = none } }
+}
+
+style portrait {
+  filter = brightness(55%) saturate(85%)
+  transition = filter 0.26s
+}
+```
+
+With this style a single speaker stands at one spot, the two speakers of an exchange stand left and right with the one not speaking dimmed, and a speaker who carries on after the exchange slides from their exchange spot to the single spot, because it is the same entry.
+
+### How long an entry stays
+
+An entry is on screen while it has content, and [`#clear`](./Structure.md#clear-content-that-lasts-one-line) on its picture says how long that is:
+
+- Without `#clear`, the picture stays until the script hides it. This suits a game that keeps several characters on screen.
+- With `#clear`, the picture lasts as long as the line that showed it is on screen: one line in a dialogue box, and as long as that line's entry stays in a stream, which keeps both speakers of an exchange up.
+- If the next line shows a picture of the same character, the picture is replaced, not emptied, so the entry stays and only its `#variant` changes.
+
+An emptied entry stays, unseen, until another character's entry arrives or the script hides it. The character's framing and pose outlast both the emptied entry and its removal by another character's arrival, so when Mia returns after Sam's lines with a picture that writes no `at` and no `with`, her new entry is at the side and in the pose she last held. Only hiding her or the layer ends it. With the two-level template above, a speaker who returns after a line of narration appears in place at once, as any picture does when it is shown, and a different speaker slides in, because the new entry's `@initial` plays. A property named in an `@initial` block moves only when the element's transition names it, as `translate` is named here. A one-level template, `cast { template.portrait #clear { image } }`, suits a game where every appearance should slide.
+
+Saves and checkpoints keep the entries, with each character's framing and pose. The preview on a line and a step back show the cast the game would have at that line, with each kept pose already reached.
+
+The built-in `main` layout keeps its plain `portrait` slot. Write a `layout main` of your own to use a cast.
+
+## The built-in chat
+
+`chat` is a built-in layout for a story told as a phone conversation. Open it, give each character an `avatar` picture, and write ordinary lines:
+
+```sparkdown
+define RAFFLES as character with
+  name = "Raffles"
+  avatar = "raffles_face"
+end
+
+define BUNNY as character with
+  name = "Bunny"
+  avatar = "bunny_face"
+end
+
+scene start
+  [[open chat]]
+  RAFFLES: slight problem
+  RAFFLES: doors locked
+  The lights flicker.
+  BUNNY [send]: Anything you can do about it?
+  choose
+    * [Pick the lock]
+      BUNNY [send]: Pick the lock.
+    * [Wait for help]
+      BUNNY [send]: Someone will come.
+  end
+end
+```
+
+- The thread scrolls, with the newest message at the bottom. Its stream advances by itself and stacks from the bottom (see [Stacking from the bottom](#stacking-from-the-bottom)), so every message stays, the thread follows the newest one, and it stays where the reader is while they scroll up to reread.
+- Each message slides up into place and the messages above it move up.
+- A line is not typed letter by letter. While it would be typing, its bubble shows three moving dots, and when the line has typed, the whole message replaces them. The bubble already has its message's size while the dots show, so nothing in the thread moves when the words appear. A click shows the whole message at once, as it shows a whole line anywhere.
+- A `[send]` line is the player's own message: it sits on the right, with no name and no avatar. Every other speaker's line sits on the left, with the speaker's `avatar` beside the bubble and the speaker's name above it. The name shows only when the speaker changes, so two messages in a row from Raffles show his name once.
+- A line with no speaker shows as a small centred note with no bubble.
+- A menu's options show as replies in a strip under the thread. The strip keeps the height of one reply when it is empty, so the thread does not move when replies appear. Write the reply the player sends as a `[send]` line under its option, with the option's own text in brackets so it is not shown twice.
+
+A character's `avatar` names a picture, as `[[show portrait raffles_face]]` would, either quoted (`avatar = "raffles_face"`) or as the picture itself (`avatar = image.raffles_face`). A quoted name no picture has gets the warning "Cannot find image named `raffles_fcae`". A character with no `avatar` has an empty space where it would be, so their bubbles still line up with everyone else's.
+
+`chat` is opened like any layout, and closed with `[[close chat]]`. While it is open it takes every line of dialogue and narration and every menu, so the text box does not show for them.
+
+### Restyling the chat
+
+Each part of the chat is an element with a style of its own, and a `style` block with the same name changes it, as for any built-in layout:
+
+```sparkdown
+style chat_bubble {
+  background-color = #3a3a3c
+  padding = 10px 16px
+}
+
+style chat_avatar {
+  width = 48px
+  height = 48px
+}
+
+style chat_thread {
+  gap = 12px
+}
+```
+
+| Style | What it is |
+| --- | --- |
+| `chat_window` | The whole chat: its width, background and text colour. |
+| `chat_thread` | The stream that holds the messages: its spacing and padding. |
+| `chat_message` | One message: its side, its arrival and its states. |
+| `chat_row` | The avatar and the message, side by side. |
+| `chat_body` | The speaker's name above the bubble, so the name lines up with the bubble whatever size the avatar is. |
+| `chat_name` | The speaker's name above an incoming message. |
+| `chat_avatar` | The speaker's picture. |
+| `chat_bubble` | The bubble around the message. |
+| `chat_typing` | The row of dots shown while a line types. |
+| `chat_dot` | One dot. Its motion is the `chat_dot_pulse` animation. |
+| `chat_text` | The message's words. |
+| `chat_note` | A line with no speaker. |
+| `chat_replies` | The strip of replies under the thread. |
+| `chat_reply` | One reply. |
+
+A `stream chat { }` block changes how the thread advances, such as a longer `pause` between messages (see [A stream that advances by itself](#a-stream-that-advances-by-itself)).
+
+The chat's look comes from three states of an entry, which any stream's entries have:
+
+- `@typing` holds on an entry while its line types, from the moment the line starts until its last letter is typed or a click shows the whole line. The chat shows `chat_typing` over the bubble and hides `chat_text` under it, keeping its room.
+- `@speaker_repeated` holds on an entry whose speaker is the speaker of the entry just before it. The chat hides `chat_name` under it. An entry after a line with no speaker is never `@speaker_repeated`.
+- `#variant=send` selects the player's own messages.
+
+An element named `avatar` in any stream's template shows the picture its entry's speaker names with `avatar`, so a thread of your own can show avatars too: `template.dialogue.bubble { avatar { image }; text }`.

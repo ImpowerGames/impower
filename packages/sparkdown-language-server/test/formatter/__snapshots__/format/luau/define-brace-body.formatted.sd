@@ -1,0 +1,29 @@
+define character.companion {
+  store trust = 0
+}
+
+define character.O as companion { name = "O", color = "teal" }
+
+define shadow.soft {
+  layers {
+    { x = 0, y = 1, blur = 3 }
+    { x = 0, y = 4, blur = 8 }
+  }
+  timing {
+    delay = 0
+    duration = 1
+  }
+  (> text) {
+    a = 1
+  }
+  wrap = { a = 1, b = 2 }
+}
+
+define Lamp {
+  lit = false
+  toggle()
+    self.lit = not self.lit
+  end
+}
+
+define character.empty {}

@@ -1,0 +1,8 @@
+{
+  "area": "bounded-explicit-block-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BoundedExplicitBlock931.test.ts",
+    "test": "nested markers remain inside their bounded conditional > while x < 2 do & x += 1 end"
+  }
+}

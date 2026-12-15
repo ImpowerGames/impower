@@ -1,0 +1,15 @@
+store trail = ""
+function add(s)
+  trail = trail .. s
+end
+function f(n)
+  plural(n)
+    | one = add("1")
+    | other = add("n")
+  end
+end
+scene start
+  & f(1)
+  & f(3)
+  Log {trail}.
+end

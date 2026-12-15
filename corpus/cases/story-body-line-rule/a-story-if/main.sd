@@ -1,0 +1,5 @@
+scene start
+  local a = 0 if true then
+    Yes.
+  end
+end

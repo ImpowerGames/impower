@@ -1,0 +1,5 @@
+scene start
+  local print = 5
+  local f = function() return print end
+  Got {f()}.
+end

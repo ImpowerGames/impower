@@ -1,0 +1,19 @@
+store gold = 1
+store bag = { coins = 3 }
+store label = "purse"
+
+function worth()
+  return gold + bag.coins
+end
+
+function same(t)
+  return t
+end
+
+scene start
+  & gold = gold + 1
+  Gold {gold}.
+  & bag.coins = 10
+  Coins {bag.coins}.
+  done
+end

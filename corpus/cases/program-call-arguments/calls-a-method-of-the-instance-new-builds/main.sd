@@ -1,0 +1,11 @@
+define Point with
+  init(a, b)
+    self.s = tostring(a) .. "/" .. tostring(b)
+  end
+  function get()
+    return self.s
+  end
+end
+scene start
+  Got {new Point(3, 4):get()}.
+end

@@ -1,0 +1,4 @@
+scene start
+  local --[[c]]r = 1
+  Value {r}.
+end

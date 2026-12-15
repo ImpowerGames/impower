@@ -1,0 +1,8 @@
+{
+  "area": "quoted-string-interpolation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/QuotedStringInterpolation.test.ts",
+    "test": "single-quoted and `[[...]]` stay literal > '{x {y} z}' -> {x {y} z}"
+  }
+}

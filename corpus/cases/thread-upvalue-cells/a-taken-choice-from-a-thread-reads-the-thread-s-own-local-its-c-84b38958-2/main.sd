@@ -1,0 +1,18 @@
+store f = nil
+scene start
+  & local x = 1
+  <- side
+  Main {f()}.
+  done
+end
+scene side
+  & local x = 2
+  & f = function() return x end
+  choose
+    * Pick
+      & x = 7
+      Result {f()}.
+      fin
+  end
+  done
+end

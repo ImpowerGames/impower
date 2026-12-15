@@ -1,0 +1,8 @@
+{
+  "area": "attributed-functions",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/AttributedFunctions.test.ts",
+    "test": "an attributed function runs > two attributes"
+  }
+}

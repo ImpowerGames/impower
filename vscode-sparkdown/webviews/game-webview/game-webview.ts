@@ -11,10 +11,18 @@ import {
   whenControllerListening,
 } from "@impower/spark-web-player/src/index.js";
 import { installWorkspaceWorker } from "@impower/spark-web-player/src/main/workers/installWorkspaceWorker";
+import { ensureStylesheet } from "@impower/spark-web-player/src/utils/useStylesheet";
+import impowerUiCss from "../../../packages/spark-web-player/src/impower-ui.css?tw";
 import { previewedDocumentUri } from "./previewedDocumentUri";
 import { revealsPreview } from "./revealsPreview";
+import {
+  replayBeatShortcut,
+  systemMotionReport,
+} from "../../src/utils/gamePreviewWebview";
 
 console.log("running game-webview");
+
+ensureStylesheet(document, "spark-web-player-impower-ui-css", impowerUiCss);
 
 declare var acquireVsCodeApi: any;
 
@@ -63,16 +71,28 @@ window.addEventListener(MessageProtocol.event, (e) => {
       }
     }
     if (GameResizedMessage.type.isNotification(message)) {
-      const { height } = message.params;
-      state.canvasHeight = height;
-      vscode.setState(state);
+      const { height, fit } = message.params;
+      const canvasHeight = fit === "height" ? height : undefined;
+      if (canvasHeight !== state.canvasHeight) {
+        state.canvasHeight = canvasHeight;
+        vscode.setState(state);
+      }
     }
   }
 });
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const reportMotion = () =>
+  vscode.postMessage(systemMotionReport(reducedMotion.matches));
+reducedMotion.addEventListener("change", reportMotion);
+
 const load = async () => {
   setWorkspace(workspaceState.workspace);
+  document
+    .querySelector("spark-web-player")
+    ?.setAttribute("replay-shortcut", replayBeatShortcut(navigator.userAgent));
   vscode.postMessage({});
+  reportMotion();
   await Promise.allSettled([SparkWebPlayerElement.register()]);
 };
 

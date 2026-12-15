@@ -1,0 +1,8 @@
+{
+  "area": "program-empty-alternator",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programEmptyAlternator.test.ts",
+    "test": "an alternator keyword with no arms (#1617) > reports the missing arm and does not throw out of Continue: shuffle x after a line that reads the scene's count"
+  }
+}

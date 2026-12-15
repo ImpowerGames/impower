@@ -1,0 +1,4 @@
+scene start
+  You feel {if 2 > 1 then "great" else "bad"} today.
+  done
+end

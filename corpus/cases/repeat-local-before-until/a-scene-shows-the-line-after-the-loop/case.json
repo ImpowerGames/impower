@@ -1,0 +1,8 @@
+{
+  "area": "repeat-local-before-until",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/RepeatLocalBeforeUntil.test.ts",
+    "test": "a repeat loop whose body ends with a local declaration > a scene shows the line after the loop"
+  }
+}

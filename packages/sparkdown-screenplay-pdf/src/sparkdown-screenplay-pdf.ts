@@ -59,15 +59,14 @@ onmessage = async (e) => {
             });
           }
         } else {
-          const arrayBuffer = await buildPDF(
+          const result = await buildPDF(
             scripts,
             config,
             fonts,
             onProgress,
+            params.fallbackFonts,
           );
-          postMessage({ jsonrpc: "2.0", method, id, result: arrayBuffer }, [
-            arrayBuffer,
-          ]);
+          postMessage({ jsonrpc: "2.0", method, id, result }, [result.pdf]);
         }
       }
     }

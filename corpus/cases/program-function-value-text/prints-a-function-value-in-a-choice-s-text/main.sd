@@ -1,0 +1,17 @@
+function f()
+  return 1
+end
+
+function pair()
+  return f, 2
+end
+
+scene start
+  choose
+    + Use {f}
+      ok
+    + Use {pair()}
+      ok
+  end
+  done
+end

@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"reset"},
+  {"op":"run"},
+  {"op":"reset"},
+  {"op":"applySaveValues","changes":[{"key":"seed","value":5}]},
+  {"op":"saveValues"},
+  {"op":"run"}
+]

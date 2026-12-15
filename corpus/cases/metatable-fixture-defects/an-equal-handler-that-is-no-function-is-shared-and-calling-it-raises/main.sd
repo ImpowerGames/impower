@@ -1,0 +1,20 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local lt = function() return false end
+local a = setmetatable({}, { __le = 42, __lt = lt })
+local b = setmetatable({}, { __le = 42, __lt = lt })
+local ok, err = pcall(function() return a <= b end)
+assert(not ok and err:match("attempt to call a number value"))
+local c = setmetatable({}, { __eq = 42 })
+local d = setmetatable({}, { __eq = 42 })
+assert(not pcall(function() return c == d end))
+
+
+end

@@ -1,0 +1,8 @@
+{
+  "area": "choose-then-tag-body",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChooseThenTagBody.test.ts",
+    "test": "choose…then…end tag body > a `##` tag line in the then-body parses as a Tag and runs"
+  }
+}

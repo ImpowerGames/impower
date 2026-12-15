@@ -23,7 +23,7 @@ function VariablesStateAccessor<T>(): new () => Pick<T, keyof T> {
 
 type VariableStateValue = boolean | string | number | null;
 
-export interface ImageBarrier {
+export interface SnapshotBarrier {
   table(table: ObjectValue): void;
   prepare(table: ObjectValue): void;
   global(name: string): void;
@@ -81,6 +81,17 @@ export class VariablesState extends VariablesStateAccessor<
       }
     }
     this._changedVariablesForBatchObs = null;
+  }
+
+  public ObservedVariableChanges(): ReadonlySet<string> | null {
+    return this._batchObservingVariableChanges && this._changedVariablesForBatchObs
+      ? new Set(this._changedVariablesForBatchObs)
+      : null;
+  }
+
+  public ResumeVariableObservation(changed: ReadonlySet<string> | null): void {
+    this._batchObservingVariableChanges = changed !== null;
+    this._changedVariablesForBatchObs = changed ? new Set(changed) : null;
   }
 
   public DiscardVariableObservation(): boolean {
@@ -194,7 +205,7 @@ export class VariablesState extends VariablesStateAccessor<
           tokenInkObject instanceof ObjectValue &&
           varValValue instanceof ObjectValue
         ) {
-          this.imageBarrier?.prepare(varValValue);
+          this.snapshotBarrier?.prepare(varValValue);
           const target = varValValue.value as Map<string, AbstractValue>;
           for (const [k, v] of tokenInkObject.value as Map<
             string,
@@ -309,8 +320,14 @@ export class VariablesState extends VariablesStateAccessor<
     name: string | null,
     contextIndex: number = -1,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ): InkObject | null {
-    let varValue = this.GetRawVariableWithName(name, contextIndex, scopeIndex);
+    let varValue = this.GetRawVariableWithName(
+      name,
+      contextIndex,
+      scopeIndex,
+      cell,
+    );
 
     let varPointer = asOrNull(varValue, VariablePointerValue);
     if (varPointer !== null) {
@@ -347,6 +364,7 @@ export class VariablesState extends VariablesStateAccessor<
     name: string | null,
     contextIndex: number,
     scopeIndex: number = -1,
+    cell: VariablePointerValue | null = null,
   ) {
     let varValue: InkObject | null = null;
 
@@ -354,6 +372,7 @@ export class VariablesState extends VariablesStateAccessor<
       name,
       contextIndex,
       scopeIndex,
+      cell,
     );
     if (varValue != null) return varValue;
 
@@ -382,6 +401,7 @@ export class VariablesState extends VariablesStateAccessor<
       pointer.variableName,
       pointer.contextIndex,
       pointer.scopeIndex,
+      pointer,
     );
   }
 
@@ -392,6 +412,7 @@ export class VariablesState extends VariablesStateAccessor<
     }
     let contextIndex = -1;
     let scopeIndex = -1;
+    let cell: VariablePointerValue | null = null;
 
     let setGlobal = false;
     if (varAss.isNewDeclaration) {
@@ -414,7 +435,7 @@ export class VariablesState extends VariablesStateAccessor<
       let existingPointer = null;
       do {
         existingPointer = asOrNull(
-          this.GetRawVariableWithName(name, contextIndex, scopeIndex),
+          this.GetRawVariableWithName(name, contextIndex, scopeIndex, cell),
           VariablePointerValue,
         );
         if (existingPointer != null) {
@@ -427,6 +448,7 @@ export class VariablesState extends VariablesStateAccessor<
           name = existingPointer.variableName;
           contextIndex = existingPointer.contextIndex;
           scopeIndex = existingPointer.scopeIndex;
+          cell = existingPointer;
           setGlobal = contextIndex == 0;
         }
       } while (existingPointer != null);
@@ -442,6 +464,7 @@ export class VariablesState extends VariablesStateAccessor<
         name,
         contextIndex,
         scopeIndex,
+        cell,
       ) === null
     ) {
       this.SetGlobal(name, value);
@@ -453,6 +476,7 @@ export class VariablesState extends VariablesStateAccessor<
       varAss.isNewDeclaration,
       contextIndex,
       scopeIndex,
+      cell,
     );
     if (
       this.writeWatch !== null &&
@@ -494,6 +518,7 @@ export class VariablesState extends VariablesStateAccessor<
         name,
         value.contextIndex,
         value.scopeIndex,
+        value,
       );
       if (found === null) {
         return { binding: null, name };
@@ -570,6 +595,57 @@ export class VariablesState extends VariablesStateAccessor<
       VariablePointerValue,
       string
     >;
+  }
+
+  public AdoptDeclaredStores(from: DeclaredGlobals): boolean {
+    let roots: Map<string, ObjectValue> | null = null;
+    let adopted: Set<string> | null = null;
+    for (const [name, root] of from.roots) {
+      if (this.constantNames.has(name) || this._initRoots.get(name)?.value === root.value) {
+        continue;
+      }
+      roots ??= new Map(this._initRoots);
+      adopted ??= new Set();
+      roots.set(name, root);
+      adopted.add(name);
+    }
+    if (!roots || !adopted) return false;
+    const own = this.Declared;
+    const tablePaths = new Map<object, string>();
+    const edges = new Map<object, ReadonlyMap<string, ObjectValue>>();
+    const cellEdges = new Map<object, ReadonlyMap<string, VariablePointerValue>>();
+    const cellPaths = new Map<VariablePointerValue, string>();
+    for (const [name, root] of roots) {
+      const source = adopted.has(name) ? from : own;
+      const queue: ObjectValue[] = [root];
+      for (let i = 0; i < queue.length; i++) {
+        const map = queue[i]!.value!;
+        const path = source.tablePaths.get(map);
+        if (path === undefined || tablePaths.has(map)) continue;
+        tablePaths.set(map, path);
+        const children = source.edges.get(map);
+        if (children) {
+          edges.set(map, children);
+          queue.push(...children.values());
+        }
+        const cells = source.cellEdges.get(map);
+        if (cells) {
+          cellEdges.set(map, cells);
+          for (const cell of cells.values()) {
+            const cellPath = source.cellPaths.get(cell);
+            if (cellPath !== undefined && !cellPaths.has(cell)) {
+              cellPaths.set(cell, cellPath);
+            }
+          }
+        }
+      }
+    }
+    this._initRoots = roots;
+    this._initTablePaths = tablePaths;
+    this._initEdges = edges as Map<object, Map<string, ObjectValue>>;
+    this._initCellEdges = cellEdges as Map<object, Map<string, VariablePointerValue>>;
+    this._initCellPaths = cellPaths;
+    return true;
   }
 
   private SnapshotInitTables() {
@@ -712,7 +788,7 @@ export class VariablesState extends VariablesStateAccessor<
     }
 
     this._globalVariables.set(variableName, value);
-    this.imageBarrier?.global(variableName);
+    this.snapshotBarrier?.global(variableName);
     this.writeWatch?.(null, variableName);
 
     this.recordReactiveGlobalChange(variableName);
@@ -739,15 +815,20 @@ export class VariablesState extends VariablesStateAccessor<
       return varPointer;
     }
     let contextIndex = varPointer.contextIndex;
+    let cell: VariablePointerValue | null = varPointer;
 
-    if (contextIndex == -1)
+    if (contextIndex == -1) {
       contextIndex = this.GetContextIndexOfVariableNamed(
         varPointer.variableName,
       );
+      cell = null;
+    }
 
     let valueOfVariablePointedTo = this.GetRawVariableWithName(
       varPointer.variableName,
       contextIndex,
+      varPointer.scopeIndex,
+      cell,
     );
 
     let doubleRedirectionPointer = asOrNull(
@@ -837,12 +918,12 @@ export class VariablesState extends VariablesStateAccessor<
   }
 
   public trackWrites = false;
-  public imageBarrier: ImageBarrier | null = null;
+  public snapshotBarrier: SnapshotBarrier | null = null;
   private _writtenTables = new Set<ObjectValue>();
   private _writtenCells = new Set<VariablePointerValue>();
 
   public WriteBarrier(table: ObjectValue): void {
-    this.imageBarrier?.table(table);
+    this.snapshotBarrier?.table(table);
     if (this.trackWrites) {
       this._writtenTables.add(table);
     }
@@ -850,7 +931,7 @@ export class VariablesState extends VariablesStateAccessor<
   }
 
   public PrepareTableWrite(table: ObjectValue): void {
-    this.imageBarrier?.prepare(table);
+    this.snapshotBarrier?.prepare(table);
     this.watchConstantWrite(table);
   }
 

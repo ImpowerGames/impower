@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(utf8.codepoint("\xC3\xA9"))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 233 then
+  end
+  return 233
+end

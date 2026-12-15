@@ -1,0 +1,8 @@
+function f()
+  return cycle | "a" | | "c" end
+end
+scene start
+  1 {f()}.
+  2 {f()}.
+  3 {f()}.
+end

@@ -1,0 +1,8 @@
+function readX()
+  return tostring(x)
+end
+store x, y = 1, readX()
+
+scene start
+  Value {y} then {x}.
+end

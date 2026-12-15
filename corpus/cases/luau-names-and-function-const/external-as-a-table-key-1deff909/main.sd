@@ -1,0 +1,8 @@
+function f()
+  local t = {EXTERNAL = 4}
+  t.EXTERNAL = t.EXTERNAL + 1
+  return t.EXTERNAL
+end
+scene start
+  Go {f()}.
+end

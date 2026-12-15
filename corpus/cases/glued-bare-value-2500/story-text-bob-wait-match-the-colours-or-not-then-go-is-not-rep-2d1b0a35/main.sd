@@ -1,0 +1,7 @@
+store n = 2
+store mood = "happy"
+store player = { mood = "happy" }
+
+scene start
+  @ Bob: Wait .. match the colours | or not .. then go.
+end

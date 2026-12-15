@@ -1,0 +1,8 @@
+{
+  "area": "sequences",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Sequences.test.ts",
+    "test": "Sequences — inline-glued form (`..keyword|a|b|c..`) > inline-glued plain shuffle shows one arm per pass, never its source text (#1706)"
+  }
+}

@@ -1,0 +1,12 @@
+scene start
+  & local x = 1
+  & local get = function() return x end
+  <- side
+  & x = 5
+  Result {get()}.
+  fin
+end
+scene side
+  & local x = 2
+  done
+end

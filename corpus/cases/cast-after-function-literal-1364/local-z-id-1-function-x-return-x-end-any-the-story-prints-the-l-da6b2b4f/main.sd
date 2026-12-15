@@ -1,0 +1,5 @@
+scene start
+  local z, id = 1, function(x) return x end :: any
+  local w = 5
+  Value {id(w)}.
+end

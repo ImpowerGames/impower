@@ -1,0 +1,12 @@
+function f(n)
+  match n
+
+  -- the arms
+    | 1 = print(1)
+  end
+  return 3
+end
+
+scene start
+  Value {f(1)}.
+end

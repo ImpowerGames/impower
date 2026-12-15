@@ -1,0 +1,20 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = ''
+for k, v in ipairs({9, 8, 7}) do a = a .. k .. v end
+assert(a == "192837", "got " .. a)
+local function range(n)
+  local i = 0
+  return function() i = i + 1 if i <= n then return i end end
+end
+local s = 0
+for x in range(4) do s = s + x end
+assert(s == 10)
+
+end

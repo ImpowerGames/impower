@@ -1,0 +1,6 @@
+scene start
+  In the scene.
+  BOB:
+    (quietly)
+    Hello.
+end

@@ -1,0 +1,8 @@
+scene start
+  choose
+    * Pick the lock
+    * [Wait] Let's wait.
+  end
+  Done.
+  done
+end

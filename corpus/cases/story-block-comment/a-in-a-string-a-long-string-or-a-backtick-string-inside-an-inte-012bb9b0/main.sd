@@ -1,0 +1,18 @@
+scene start
+  choose
+    + Go {"/*"} home
+      done
+    + Go {if true then "/*" else tostring({})} home
+      done
+    + Go {[[/*]]} far
+      done
+    + Go {`/*{1}`} near
+      done
+    + Go {#{"/*"}} count
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

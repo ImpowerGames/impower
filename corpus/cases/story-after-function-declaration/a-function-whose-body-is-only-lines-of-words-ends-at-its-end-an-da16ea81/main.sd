@@ -1,0 +1,8 @@
+function greet
+  Hello there.
+  How are you?
+end
+
+scene start
+  After it.
+end

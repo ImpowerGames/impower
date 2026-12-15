@@ -3,6 +3,7 @@ import type { Color } from "./Color";
 import type { Ease } from "./Ease";
 import type { FilteredImage } from "./FilteredImage";
 import type { Font } from "./Font";
+import type { Framing } from "./Framing";
 import type { Gradient } from "./Gradient";
 import type { Graphic } from "./Graphic";
 import type { Image } from "./Image";
@@ -15,8 +16,10 @@ import type { Transition } from "./Transition";
 export interface UIConfig {
   styles_element_name: string;
   layouts_element_name: string;
+  layouts_initial: string[];
   breakpoints: Record<string, number>;
   root_text_size: string;
+  color_scheme: string;
   ending_transition: string;
 }
 
@@ -40,6 +43,7 @@ export interface UIBuiltins {
   layer: Record<string, {}>;
   animation: Record<string, Animation>;
   morph: Record<string, Morph>;
+  framing: Record<string, Framing>;
   transition: Record<string, Transition>;
   font: Record<string, Font>;
   shadow: Record<string, Shadow>;

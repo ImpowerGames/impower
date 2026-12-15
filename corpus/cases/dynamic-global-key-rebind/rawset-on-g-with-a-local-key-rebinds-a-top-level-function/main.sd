@@ -1,0 +1,6 @@
+function f() return 7 end
+scene start
+  & local k = 'f'
+  & rawset(_G, k, function() return 2 end)
+  f is {f()}.
+end

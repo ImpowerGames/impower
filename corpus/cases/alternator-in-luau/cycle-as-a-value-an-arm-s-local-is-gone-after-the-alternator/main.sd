@@ -1,0 +1,7 @@
+function f(x)
+  local v = cycle | local x = 3 x end
+  return tostring(v) .. tostring(x)
+end
+scene start
+  Value {f(7)}.
+end

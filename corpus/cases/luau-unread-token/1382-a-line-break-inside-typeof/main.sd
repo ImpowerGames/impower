@@ -1,0 +1,8 @@
+function f()
+  type T = typeof(1
+  )
+  return 1
+end
+scene start
+  Value {f()}.
+end

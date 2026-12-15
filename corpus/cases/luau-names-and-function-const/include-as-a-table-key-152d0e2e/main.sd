@@ -1,0 +1,8 @@
+function f()
+  local t = {INCLUDE = 4}
+  t.INCLUDE = t.INCLUDE + 1
+  return t.INCLUDE
+end
+scene start
+  Go {f()}.
+end

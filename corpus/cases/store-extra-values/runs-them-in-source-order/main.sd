@@ -1,0 +1,11 @@
+store calls = 0
+store x = 1, first(), second()
+function first()
+  calls = calls * 10 + 1
+end
+function second()
+  calls = calls * 10 + 2
+end
+scene start
+  Value {calls}.
+end

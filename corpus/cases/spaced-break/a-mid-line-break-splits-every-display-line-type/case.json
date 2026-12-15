@@ -1,0 +1,8 @@
+{
+  "area": "spaced-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/SpacedBreak.test.ts",
+    "test": "spaced `>` break > a mid-line break splits every display line type"
+  }
+}

@@ -1,0 +1,4 @@
+scene start
+  while
+  The hero waits.
+end

@@ -1,0 +1,8 @@
+function f()
+  local t = {1}
+  local a: typeof(t[t[1]]), b: number = 1, 2
+  return b
+end
+scene start
+  Value {f()}.
+end

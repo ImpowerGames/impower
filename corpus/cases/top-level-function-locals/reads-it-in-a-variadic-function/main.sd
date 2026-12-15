@@ -1,0 +1,7 @@
+scene start
+  local a = 1
+  local function g(...)
+    return a + select('#', ...)
+  end
+  Got {g(1, 2)}.
+end

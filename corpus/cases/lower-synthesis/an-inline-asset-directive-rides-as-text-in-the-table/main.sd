@@ -1,0 +1,7 @@
+define BG as image with
+  src = "x"
+end
+scene start
+  The sun rises. [[show backdrop BG]]
+  done
+end

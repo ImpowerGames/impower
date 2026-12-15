@@ -1,0 +1,7 @@
+function f(c, t)
+  local t = { 1 ? 2 }
+  return 1
+end
+scene start
+  Value {f(true, {})}.
+end

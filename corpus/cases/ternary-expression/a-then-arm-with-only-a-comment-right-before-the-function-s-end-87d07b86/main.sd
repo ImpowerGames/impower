@@ -1,0 +1,10 @@
+function f()
+  local y = if true
+    then -- still writing
+end
+function g()
+  return 6
+end
+scene start
+  Sum {g()}.
+end

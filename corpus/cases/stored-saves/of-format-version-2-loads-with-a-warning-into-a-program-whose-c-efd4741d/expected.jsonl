@@ -1,0 +1,2 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":2,"beats":3,"exact":true,"warnings":["A function value of the save (an anonymous function) names nothing in this program.","A function value of the save (an anonymous function) names nothing in this program."],"chosen":null},"chose":null,"diagnostics":[]}

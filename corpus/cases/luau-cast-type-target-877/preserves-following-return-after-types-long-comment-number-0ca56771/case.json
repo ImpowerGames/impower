@@ -1,0 +1,8 @@
+{
+  "area": "luau-cast-type-target-877",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauCastTypeTarget877.test.ts",
+    "test": "Luau casts to type targets (#877) > preserves following return after types --[====[long\ncomment]====] .Number?"
+  }
+}

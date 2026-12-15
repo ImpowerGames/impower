@@ -1,0 +1,10 @@
+scene start
+  local x = "outer"
+  local i = 0
+  while i < 3 do
+    i = i + 1
+    local x = i
+    Inner {x}.
+  end
+  Outer {x} after {i}.
+end

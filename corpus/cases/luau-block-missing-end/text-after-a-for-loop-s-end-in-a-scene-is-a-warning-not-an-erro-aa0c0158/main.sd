@@ -1,0 +1,5 @@
+scene start
+  for k, v in pairs({}) do
+    x = 1
+  end of story.
+end

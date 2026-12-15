@@ -1,0 +1,8 @@
+{
+  "area": "top-level-local-capture",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelLocalCapture.test.ts",
+    "test": "a closure in a scene and a top-level declaration > reads a store"
+  }
+}

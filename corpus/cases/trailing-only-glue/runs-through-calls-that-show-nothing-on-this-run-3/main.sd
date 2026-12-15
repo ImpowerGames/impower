@@ -1,0 +1,13 @@
+scene start
+  choose
+    Pick.
+    & pcall(aside)
+    * One
+  end
+end
+function quiet()
+  local x = 1
+end
+function aside()
+  print("Aside.")
+end

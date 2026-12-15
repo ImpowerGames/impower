@@ -1,0 +1,7 @@
+scene start
+  choose
+    * [Say nothing]
+  end
+  Done.
+  done
+end

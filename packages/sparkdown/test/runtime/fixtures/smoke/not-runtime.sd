@@ -1,0 +1,4 @@
+store x = false
+scene start
+  {not x and "yes" or "no"}
+end

@@ -1,0 +1,14 @@
+scene start
+  -> outer(1)
+end
+scene outer(a)
+  -> inner
+  branch inner
+    Inner {a}.
+    -> second(a + 1, "b")
+  end
+  branch second(n, s)
+    Second {n} {s}.
+    done
+  end
+end

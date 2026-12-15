@@ -36,7 +36,14 @@ export function sampleAt(samples: number[][], ref: Pick<MorphGeometryRef, "rever
   return a.map((v, k) => v + (b[k]! - v) * f);
 }
 
-const fmt = (n: number) => String(Math.round(n * 1000) / 1000 || 0);
+function sampleBeyond(samples: number[][], ref: Pick<MorphGeometryRef, "reversed">, progress: number): number[] {
+  const first = samples[0]!;
+  const last = samples[samples.length - 1]!;
+  const [start, end] = ref.reversed ? [last, first] : [first, last];
+  return start.map((v, k) => v + (end[k]! - v) * progress);
+}
+
+const fmt = (n: number) => (Number.isFinite(n * 1000) ? String(Math.round(n * 1000) / 1000 || 0) : String(n));
 
 export function framePathData(frames: MorphFrames, values: number[]): string {
   let d = "";
@@ -186,9 +193,6 @@ export function apertureReachPathData(
   return loopsPathData(rings.map((flat) => (signedArea(flat) < 0 ? reverseFlat(flat) : flat)));
 }
 
-export const namespaceMorphMarkup = (svg: string, idPrefix: string, occurrencePrefix: string): string =>
-  svg.split(idPrefix).join(occurrencePrefix);
-
 const elementsOf = (children: Node[]) => children.filter((c): c is Element => !!c && typeof c === "object");
 
 function* walk(element: Element): Generator<Element> {
@@ -277,10 +281,12 @@ export function poseGradient(element: Element, state: MorphGradientState) {
 
 export type MorphGroupPose = { state: string; last?: number } | { segment: number; progress: number };
 
-export function morphPosesAt(artifact: MorphArtifact, offset: number): Record<string, MorphGroupPose> {
-  const at = clamp01(offset);
+export function morphPosesAt(artifact: MorphArtifact, offset: number | Readonly<Record<string, number>>): Record<string, MorphGroupPose> {
   const poses: Record<string, MorphGroupPose> = table();
   for (const [group, entries] of Object.entries(artifact.schedules)) {
+    const driven = typeof offset === "number" ? offset : own(offset, own(artifact.groups, group) ?? "");
+    if (driven === undefined) continue;
+    const at = clamp01(driven);
     let last: number | undefined;
     let pose: MorphGroupPose | undefined;
     for (const [index, segment] of artifact.segments.entries()) {
@@ -298,6 +304,13 @@ export function morphPosesAt(artifact: MorphArtifact, offset: number): Record<st
     if (!pose) {
       const held = entries.filter((e) => e.offset <= at).pop() ?? entries[0];
       pose = { state: held?.state ?? "", ...(last === undefined ? {} : { last }) };
+    }
+    if (driven > 1 || driven < 0) {
+      const indices = artifact.segments.flatMap((segment, index) => (segment.group === group ? [index] : []));
+      const index = driven > 1 ? indices[indices.length - 1] : indices[0];
+      const segment = index === undefined ? undefined : artifact.segments[index];
+      const span = segment ? segment.to.offset - segment.from.offset : 0;
+      if (index !== undefined && span > 0) pose = { segment: index, progress: driven > 1 ? 1 + (driven - 1) / span : driven / span };
     }
     poses[group] = pose;
   }
@@ -331,6 +344,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     masks: new Map(),
   };
   const { shown, hidden, geometry, opacity, spread } = state;
+  const overshot = new Set<string>();
   const alphas = new Map<string, number>();
   const show = (node: string | undefined) => {
     if (!node) return;
@@ -373,7 +387,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     const pose = own(poses, group);
     const segment = pose && "segment" in pose ? artifact.segments[pose.segment] : undefined;
     if (!segment || !pose || !("segment" in pose)) {
-      const held = pose && "state" in pose ? pose.state : own(artifact.schedules, group)?.[0]?.state;
+      const held = pose && "state" in pose ? pose.state : (own(artifact.rests ?? {}, group) ?? own(artifact.schedules, group)?.[0]?.state);
       const all = new Set(Object.values(states).flat());
       for (const node of all) (own(states, held ?? "")?.includes(node) ? shown : hidden).add(node);
       const last = pose && "state" in pose ? pose.last : undefined;
@@ -384,6 +398,9 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
       continue;
     }
     const p = clamp01(pose.progress);
+    const past = pose.progress < 0 || pose.progress > 1;
+    const beyond = new Map<string, string>();
+    const side = pose.progress > 1 ? "above" : "below";
     const before = new Set(own(states, segment.from.state) ?? []);
     const after = new Set(own(states, segment.to.state) ?? []);
     for (const node of new Set(Object.values(states).flat())) {
@@ -392,25 +409,33 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     for (const t of segment.transitions) {
       switch (t.kind) {
         case "morph": {
-          if (p >= 1) {
+          const frames = artifact.frames[t.frames.index]!;
+          const extended = past && (t.overshoot === true || t.overshoot === side) ? sampleBeyond(frames.frames, t.frames, pose.progress) : undefined;
+          const over = !!extended && extended.every(Number.isFinite);
+          if (p >= 1 && !over) {
             show(t.to);
             break;
           }
-          if (p <= 0) {
+          if (p <= 0 && !over) {
             show(t.from);
             break;
           }
           show(t.draw);
-          spreadAt(t.draw, t.spread);
-          const frames = artifact.frames[t.frames.index]!;
-          geometry.set(t.draw, framePathData(frames, sampleAt(frames.frames, t.frames, p)));
+          if (over) {
+            beyond.set(t.draw, framePathData(frames, extended!));
+            overshot.add(t.draw);
+          }
+          else {
+            spreadAt(t.draw, t.spread);
+            geometry.set(t.draw, framePathData(frames, sampleAt(frames.frames, t.frames, p)));
+          }
           const values = t.paint ? paintAt(t.paint, p) : table<string>();
           for (const name of ["fill", "stroke"] as const) {
             const gradient = t.gradients?.[name];
             if (!gradient) continue;
             values[name] = `url(#${gradient.id})`;
             const blended = gradientBlendAt(gradient, p);
-            const grows = name === "fill" && t.spread !== undefined && t.spread > 0;
+            const grows = name === "fill" && !over && t.spread !== undefined && t.spread > 0;
             if (grows) alphas.set(gradient.id, blended.stops[0]?.[1][3] ?? 1);
             state.gradients.set(gradient.id, gradientAttributes(grows ? { ...blended, stops: blended.stops.map(([offset, color]) => [offset, opaque(color)]) } : blended));
           }
@@ -465,10 +490,11 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
     }
     if (p <= 0) showShapes(segment.carry?.from, segment.spread);
     if (p >= 1) showShapes(segment.carry?.to, segment.spread);
+    for (const [node, d] of beyond) geometry.set(node, d);
     holdApertures(artifact, group, pose.segment, writeClip);
     for (const clip of segment.clips) writeClip(clip.clip, clip.loops, p, clip.reach);
   }
-  for (const entry of artifact.paints ?? []) paintPose(artifact, entry, own(poses, entry.group), state);
+  for (const entry of artifact.paints ?? []) paintPose(artifact, entry, own(poses, entry.group), state, overshot);
   for (const [node, amount] of spread) {
     const record = own(artifact.spreads ?? {}, node);
     if (!shown.has(node) || hidden.has(node) || !record) continue;
@@ -503,7 +529,7 @@ export function morphFrameState(artifact: MorphArtifact, poses: Readonly<Record<
   return state;
 }
 
-function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGroupPose | undefined, state: MorphFrameState) {
+function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGroupPose | undefined, state: MorphFrameState, overshot: ReadonlySet<string>) {
   if (!pose) return;
   const colors: ["fill" | "stroke", MorphColor][] = [];
   if (entry.fill) colors.push(["fill", entry.fill]);
@@ -532,6 +558,7 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
   const leaving = segment.from.state === entry.state;
   if (!arriving && !leaving) return;
   const p = clamp01(pose.progress);
+  const past = pose.progress < 0 || pose.progress > 1;
   const ramp = (q: number) => (entry.span > 0 ? clamp01((q - (1 - entry.span)) / entry.span) : q >= 1 ? 1 : 0);
   const w = arriving && leaving ? 1 : arriving ? ramp(p) : ramp(1 - p);
   const states = own(artifact.visibility, entry.group) ?? {};
@@ -549,6 +576,15 @@ function paintPose(artifact: MorphArtifact, entry: MorphPaintPose, pose: MorphGr
     if (t.kind !== "scale" || !(t.node in entry.nodes) || !drawing.has(t.draw)) continue;
     if (posed.has(t.node)) write(t.draw, undefined, 1);
     else write(t.draw, entry.nodes[t.node], w);
+  }
+  if (past) {
+    for (const t of segment.transitions) {
+      if (t.kind !== "morph" || !overshot.has(t.draw) || t.draw in entry.nodes) continue;
+      const end = pose.progress > 1 ? t.to : t.from;
+      if (!(end in entry.nodes)) continue;
+      const both = !switched.has(end) || (before.has(end) && after.has(end)) || !posed.has(end);
+      write(t.draw, entry.nodes[end], both ? w : 1);
+    }
   }
   if (p <= 0 || p >= 1) return;
   for (const track of entry.tracks) {
@@ -585,12 +621,12 @@ export function renderMorphFrame(artifact: MorphArtifact, pose: MorphPose): stri
   if (!segment) return artifact.rest;
   const poses: Record<string, MorphGroupPose> = table();
   for (const group of Object.keys(artifact.visibility)) {
-    poses[group] = group === segment.group ? pose : { state: own(artifact.schedules, group)?.[0]?.state ?? "" };
+    poses[group] = group === segment.group ? pose : { state: own(artifact.rests ?? {}, group) ?? own(artifact.schedules, group)?.[0]?.state ?? "" };
   }
   return renderMorphState(artifact, morphFrameState(artifact, poses));
 }
 
-export function renderMorphAt(artifact: MorphArtifact, offset: number): string {
+export function renderMorphAt(artifact: MorphArtifact, offset: number | Readonly<Record<string, number>>): string {
   if (artifact.status !== "live") return artifact.rest;
   return renderMorphState(artifact, morphFrameState(artifact, morphPosesAt(artifact, offset)));
 }

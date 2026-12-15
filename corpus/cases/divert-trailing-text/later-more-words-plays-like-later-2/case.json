@@ -1,0 +1,8 @@
+{
+  "area": "divert-trailing-text",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/DivertTrailingText.test.ts",
+    "test": "text after a divert on the same line > \"-> later more words\" plays like \"-> later\""
+  }
+}

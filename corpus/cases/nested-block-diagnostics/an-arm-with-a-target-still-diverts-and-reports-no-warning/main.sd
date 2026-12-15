@@ -1,0 +1,11 @@
+store n = 0
+scene start
+  Two {queue | -> t | "b" end} tail
+  Done.
+  fin
+end
+
+scene t
+  Target.
+  fin
+end

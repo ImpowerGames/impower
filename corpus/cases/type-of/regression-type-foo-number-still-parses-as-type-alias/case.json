@@ -1,0 +1,8 @@
+{
+  "area": "type-of",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TypeOf.test.ts",
+    "test": "type(v) reports 'function' for callable values > regression: type Foo = number still parses as type alias"
+  }
+}

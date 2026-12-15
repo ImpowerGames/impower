@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local x: types
+    .Button
+  x = 1
+  return x
+end

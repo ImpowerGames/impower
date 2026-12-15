@@ -1,0 +1,20 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local t = {}
+function f (t, i) return 1 end
+t.__index = f
+function f (t, ...) return 2 end
+t.__call = f
+assert(t.__index() == 1)
+assert(t.__call() == 2)
+assert(f() == 2)
+
+
+end

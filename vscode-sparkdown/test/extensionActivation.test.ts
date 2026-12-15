@@ -50,9 +50,6 @@ vi.mock("../src/utils/activateInspector", () => ({
 vi.mock("../src/utils/activateLanguageClient", () => ({
   activateLanguageClient: () => state.activated.push("activateLanguageClient"),
 }));
-vi.mock("../src/utils/activateNewlineHelper", () => ({
-  activateNewlineHelper: () => state.activated.push("activateNewlineHelper"),
-}));
 vi.mock("../src/utils/activateOutlineView", () => ({
   activateOutlineView: () => state.activated.push("activateOutlineView"),
 }));
@@ -75,9 +72,16 @@ vi.mock("../src/utils/activateVirtualDeclarations", () => ({
   activateVirtualDeclarations: () =>
     state.activated.push("activateVirtualDeclarations"),
 }));
+vi.mock("../src/utils/activateAddAsset", () => ({
+  activateAddAsset: () => state.activated.push("activateAddAsset"),
+}));
 vi.mock("../src/utils/activatePortraitNormalization", () => ({
   activatePortraitNormalization: () =>
     state.activated.push("activatePortraitNormalization"),
+}));
+vi.mock("../src/utils/activateSynthValueNudge", () => ({
+  activateSynthValueNudge: () =>
+    state.activated.push("activateSynthValueNudge"),
 }));
 
 describe("the extension", () => {
@@ -88,5 +92,6 @@ describe("the extension", () => {
     expect(state.activated).toContain("activateLanguageClient");
     expect(state.activated).toContain("activatePreviewGamePanel");
     expect(state.activated).toContain("activateRuntimeDiagnostics");
+    expect(state.activated).toContain("activateSynthValueNudge");
   });
 });

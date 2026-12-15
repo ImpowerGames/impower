@@ -11,6 +11,8 @@ import {
   sparklePartNodes,
 } from "../utils/sparkleBlockEntries";
 import { unescapeString } from "../utils/unescapeString";
+import { structReference } from "../utils/structReference";
+import { setStructField } from "../../../runtime/StructDefinition";
 
 const FIELD_VALUE_NAMES: ReadonlySet<string> = nodeNameSet([
   "StringFieldValueInterpolated",
@@ -46,7 +48,6 @@ function firstDescendant(
 
 const ATTRIBUTE_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauEventAttribute",
-  "LuauPropAttribute",
   "LuauSparkleEventAttribute",
   "LuauSparklePropAttribute",
   "LuauSparkleEventClosureAttribute",
@@ -237,9 +238,13 @@ function evaluateElement(
       ),
     );
   if (entry.kind === "header") {
-    obj[keyOf(null)] = entry.children
+    const value = entry.children
       ? evaluate(entry.children, ctx, elementKeys)
       : {};
+    if (!Array.isArray(value) && holdsClearProp(segments, ctx)) {
+      value["$clear"] = true;
+    }
+    setStructField(obj, keyOf(null), value);
     return;
   }
   let valueNode: SyntaxNode | null = null;
@@ -251,7 +256,39 @@ function evaluateElement(
   }
   const key = keyOf(valueNode);
   if (!key) return;
-  obj[key] = valueNode ? parseScalar(readValue(valueNode, ctx)) : {};
+  setStructField(
+    obj,
+    key,
+    valueNode
+      ? readScalar(valueNode, ctx)
+      : holdsClearProp(segments, ctx)
+        ? { $clear: true }
+        : {},
+  );
+}
+
+const CLEAR_PROP_NAMES: ReadonlySet<string> = nodeNameSet(["LuauSparklePropAttribute"]);
+const PROP_NAME_NAMES: ReadonlySet<string> = nodeNameSet(["StyleAttributeName"]);
+const PROP_ASSIGN_NAMES: ReadonlySet<string> = nodeNameSet(["EqualOperator"]);
+const PROP_BOOLEAN_NAMES: ReadonlySet<string> = nodeNameSet(["InlinePropBooleanValue"]);
+
+function holdsClearProp(segments: ElementSegment[], ctx: LowerContext): boolean {
+  const found = new Map<number, SyntaxNode>();
+  const walk = (n: SyntaxNode) => {
+    if (CLEAR_PROP_NAMES.has(n.name)) {
+      const name = firstDescendant(n, PROP_NAME_NAMES);
+      if (name && ctx.read(name.from, name.to) === "clear") found.set(n.from, n);
+      return;
+    }
+    if (n.name === "LuauSparkleElementBlock") return;
+    for (let c = n.firstChild; c; c = c.nextSibling) walk(c);
+  };
+  for (const segment of segments) walk(segment.node);
+  const last = [...found.values()].sort((a, b) => a.from - b.from).at(-1);
+  if (!last) return false;
+  if (!firstDescendant(last, PROP_ASSIGN_NAMES)) return true;
+  const value = firstDescendant(last, PROP_BOOLEAN_NAMES);
+  return !!value && ctx.read(value.from, value.to) === "true";
 }
 
 function evaluate(
@@ -272,20 +309,22 @@ function evaluate(
         arr.push(evaluate(entry.children, ctx, elementKeys));
       } else {
         const valueNode = firstDescendant(shape, FIELD_VALUE_NAMES);
-        if (valueNode) arr.push(parseScalar(readValue(valueNode, ctx)));
+        if (valueNode) arr.push(readScalar(valueNode, ctx));
       }
     } else if (entry.kind === "header") {
       const key = entry.key
         ? textWithoutAttributes(entry.key, ctx).trim()
         : "";
-      obj[key] = entry.children
-        ? evaluate(entry.children, ctx, elementKeys)
-        : {};
+      setStructField(
+        obj,
+        key,
+        entry.children ? evaluate(entry.children, ctx, elementKeys) : {},
+      );
     } else if (entry.kind === "property") {
       const keyNode = firstDescendant(shape, KEY_TOKEN_NAMES);
       const valueNode = firstDescendant(shape, FIELD_VALUE_NAMES);
       const key = keyNode ? ctx.read(keyNode.from, keyNode.to).trim() : "";
-      if (key) obj[key] = parseScalar(valueNode ? readValue(valueNode, ctx) : "");
+      if (key) setStructField(obj, key, valueNode ? readScalar(valueNode, ctx) : parseScalar(""));
     }
   }
   return arr ?? obj;
@@ -317,8 +356,9 @@ function readValue(value: SyntaxNode, ctx: LowerContext): string {
   return ctx.read(node.from, node.to).trim();
 }
 
-const STRUCT_REFERENCE_RE =
-  /^([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)$/;
+function readScalar(value: SyntaxNode, ctx: LowerContext): unknown {
+  return structReference(structValueNode(value), ctx) ?? parseScalar(readValue(value, ctx));
+}
 
 function parseScalar(raw: string): unknown {
   const s = raw.trim();
@@ -330,10 +370,6 @@ function parseScalar(raw: string): unknown {
   }
   if (s === "false") {
     return false;
-  }
-  const ref = STRUCT_REFERENCE_RE.exec(s);
-  if (ref) {
-    return { $type: ref[1], $name: ref[2] };
   }
   return s;
 }

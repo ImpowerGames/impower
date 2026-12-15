@@ -1,0 +1,12 @@
+scene start
+  choose
+    * [Say nothing] */* note */* -> next
+  end
+  Done.
+  done
+end
+
+scene next
+  RAFFLES: Later.
+  done
+end

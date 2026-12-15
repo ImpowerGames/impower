@@ -1,0 +1,6 @@
+scene start
+  & local y =
+  y is {y == nil}.
+  Well, then,
+  Story follows.
+end

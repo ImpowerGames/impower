@@ -1,0 +1,17 @@
+scene start
+  x .. queue|-> a -> c > y|b .. z
+  done
+
+end
+scene a
+  In a.
+  ->->
+end
+scene b
+  In b.
+  ->->
+end
+scene c
+  In c.
+  done
+end

@@ -6,6 +6,14 @@ import PdfWriteStream from "./classes/PdfWriteStream";
 import ScreenplayPrinter from "./classes/ScreenplayPrinter";
 import EmojiSvgProvider from "./emoji/EmojiSvgProvider";
 import { setEmojiProvider } from "./emoji/emojiText";
+import { startUnprintableLog } from "./utils/unprintableCharacters";
+import { registerFallbackFonts } from "./utils/fallbackFonts";
+import type { FallbackFontFaces } from "./utils/fallbackFontSources";
+
+export interface BuiltPDF {
+  pdf: ArrayBuffer;
+  unprintable: string[];
+}
 
 export const buildPDF = async (
   scripts: string[],
@@ -24,7 +32,8 @@ export const buildPDF = async (
     message?: string;
     percentage?: number;
   }) => void,
-) => {
+  fallbackFonts?: FallbackFontFaces[],
+): Promise<BuiltPDF> => {
   let currentProgress = 0;
 
   const progress = (kind: "begin" | "report" | "end", percentage: number) => {
@@ -66,6 +75,8 @@ export const buildPDF = async (
       }
       doc.registerFont(fontName, fontBuffer);
     }
+    const { emoji: _emoji, ...faces } = fonts;
+    registerFallbackFonts(doc, faces, fallbackFonts);
     if (fonts.normal) {
       doc.font(fonts.normal);
     }
@@ -84,6 +95,7 @@ export const buildPDF = async (
 
   progress("report", 5);
 
+  const unprintable = startUnprintableLog(doc);
   const progressBeforeGenerate = currentProgress;
   const printer = new ScreenplayPrinter(
     doc,
@@ -110,9 +122,9 @@ export const buildPDF = async (
   const arrayBuffer = array.buffer.slice(
     array.byteOffset,
     array.byteLength + array.byteOffset,
-  );
+  ) as ArrayBuffer;
 
   progress("end", 100);
 
-  return arrayBuffer;
+  return { pdf: arrayBuffer, unprintable: [...unprintable] };
 };

@@ -1,0 +1,57 @@
+function outer(v)
+  local a = v
+  define d0 with
+    function get()
+      define d1 with
+        function get()
+          define d2 with
+            function get()
+              define d3 with
+                function get()
+                  define d4 with
+                    function get()
+                      define d5 with
+                        function get()
+                          define d6 with
+                            function get()
+                              define d7 with
+                                function get()
+                                  define d8 with
+                                    function get()
+                                      define d9 with
+                                        function get()
+                                          return a
+                                        end
+                                      end
+                                      return d9.get()
+                                    end
+                                  end
+                                  return d8.get()
+                                end
+                              end
+                              return d7.get()
+                            end
+                          end
+                          return d6.get()
+                        end
+                      end
+                      return d5.get()
+                    end
+                  end
+                  return d4.get()
+                end
+              end
+              return d3.get()
+            end
+          end
+          return d2.get()
+        end
+      end
+      return d1.get()
+    end
+  end
+  return d0.get()
+end
+scene start
+  Got {outer(7)}.
+end

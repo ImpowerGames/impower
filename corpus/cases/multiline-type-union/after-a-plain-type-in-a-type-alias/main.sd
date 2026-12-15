@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  type T = number
+    | string
+  return 5
+end

@@ -1,0 +1,11 @@
+scene start
+  local foo = 1
+  -> b ->
+  After {foo}.
+  done
+  branch b
+    local bump = function() foo = foo + 1 end
+    & bump()
+    ->->
+  end
+end

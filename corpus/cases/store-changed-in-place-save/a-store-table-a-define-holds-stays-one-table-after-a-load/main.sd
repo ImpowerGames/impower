@@ -1,0 +1,10 @@
+store t = { n = 1 }
+define Holder with
+  alias = t
+end
+scene start
+  First.
+  & t.n = 2
+  Second {Holder.alias.n} {rawequal(Holder.alias, t)}.
+  fin
+end

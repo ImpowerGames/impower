@@ -1,0 +1,8 @@
+{
+  "area": "unresolved-divert-loads",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/UnresolvedDivertLoads.test.ts",
+    "test": "a program with an unresolved divert target > runs the content that does not reach the unresolved divert"
+  }
+}

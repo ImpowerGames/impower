@@ -1,0 +1,6 @@
+[
+  {"op":"createVm","options":{"collapseWhitespace":false}},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"}
+]

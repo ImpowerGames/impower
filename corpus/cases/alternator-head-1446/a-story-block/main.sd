@@ -1,0 +1,6 @@
+scene start
+  chain x
+  | A
+  | B
+  end
+end

@@ -1,0 +1,8 @@
+{
+  "area": "multiline-type-union",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultilineTypeUnion.test.ts",
+    "test": "a type in Luau code goes on past comments > a block comment after a return type leaves the call after it a statement"
+  }
+}

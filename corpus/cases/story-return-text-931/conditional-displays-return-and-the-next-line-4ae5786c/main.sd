@@ -1,0 +1,8 @@
+scene start
+  if true then
+    Before.
+    return
+    After.
+  end
+  done
+end

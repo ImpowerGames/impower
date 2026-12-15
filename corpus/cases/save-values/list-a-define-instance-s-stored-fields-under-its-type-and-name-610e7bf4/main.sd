@@ -1,0 +1,10 @@
+define hero as character with
+  name = "Hero"
+  store hp = 7
+end
+
+scene start
+  Health {character.hero.hp}.
+  & character.hero.hp = character.hero.hp - 2
+  Health {character.hero.hp}.
+end

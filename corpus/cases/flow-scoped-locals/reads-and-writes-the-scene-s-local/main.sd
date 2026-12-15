@@ -1,0 +1,7 @@
+scene start
+  local a = 1
+  local get = function() return a end
+  local set = function(v) a = v end
+  & set(7)
+  Got {get()} {a}.
+end

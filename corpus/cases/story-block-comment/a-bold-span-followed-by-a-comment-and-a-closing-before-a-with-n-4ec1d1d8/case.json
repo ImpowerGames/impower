@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > a comment inside a styled span > a bold span followed by a comment, and a closing `*` before a `/` with no comment, read as they do without the rule"
+  }
+}

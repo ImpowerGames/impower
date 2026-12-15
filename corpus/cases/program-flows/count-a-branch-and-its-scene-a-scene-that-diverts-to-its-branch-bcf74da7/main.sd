@@ -1,0 +1,16 @@
+store spot = -> hall.lobby
+scene start
+  -> hall.lobby ->
+  -> hall.lobby ->
+  -> hall ->
+  Lobby {hall.lobby}, hall {hall}, turns {count.turns(-> hall.lobby)}, read {READ_COUNT(spot)} {count.visits(-> hall)} {count.visited(-> hall.lobby)}.
+  done
+end
+
+scene hall
+  -> lobby
+  branch lobby
+    In the lobby.
+    ->->
+  end
+end

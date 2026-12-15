@@ -1,0 +1,8 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Intro.\n","styledText":"Intro.\n","tags":[],"display":[{"target":"action","text":"Intro."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"W1.\n","styledText":"W1.\n","tags":[],"display":[{"target":"action","text":"W1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"toSave","ok":true}
+{"op":"setProgram","ok":true,"declarations":"carried","diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":0,"beats":1,"exact":false,"warnings":["In 'start', at statement 1: a frame inside the loop resumes after it, since the loop's code differs."],"chosen":null},"chose":null,"diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Outro.\n","styledText":"Outro.\n","tags":[],"display":[{"target":"action","text":"Outro."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:13:1","previous":"main.sd:12:1","restsAfter":"main.sd:12:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:13:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:13:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

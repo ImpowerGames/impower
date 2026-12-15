@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+_G.score = 42
+assert(score == 42, "got " .. tostring(score))
+
+end

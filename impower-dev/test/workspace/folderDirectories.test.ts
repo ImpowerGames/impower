@@ -5,9 +5,10 @@ import {
   makeMemoryDirectory,
   memoryRoot,
   writeMemoryFile,
-  type MemoryDirectory,
+  MemoryDirectory,
+  MemoryFile,
+  memoryLocks,
 } from "../../../packages/opfs-workspace/test/memoryOpfs";
-import { buildFileTree } from "../../src/modules/spark-editor/utils/fileTree";
 import type WorkspaceFileSystemType from "../../src/modules/spark-editor/workspace/WorkspaceFileSystem";
 
 const PROJECT = "local";
@@ -33,26 +34,6 @@ afterEach(() => {
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-
-const memoryLocks = () => {
-  const tails = new Map<string, Promise<void>>();
-  return {
-    request: async <T>(name: string, task: () => Promise<T>): Promise<T> => {
-      const previous = tails.get(name) ?? Promise.resolve();
-      let release!: () => void;
-      const done = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      tails.set(name, previous.then(() => done));
-      await previous;
-      try {
-        return await task();
-      } finally {
-        release();
-      }
-    },
-  };
-};
 
 async function setup(root: MemoryDirectory) {
   vi.resetModules();
@@ -113,7 +94,7 @@ async function setup(root: MemoryDirectory) {
     start: async () => {},
   };
   const make = (Ctor: typeof WorkspaceFileSystem = WorkspaceFileSystem) =>
-    new Ctor(ls as never, { settings } as never);
+    new Ctor(ls as never, { settings, onDidChange: () => () => {} } as never);
   return { WorkspaceFileSystem, make };
 }
 
@@ -131,14 +112,22 @@ const relativeFiles = async (fs: WorkspaceFileSystemType) =>
     .sort();
 
 const shownTree = async (fs: WorkspaceFileSystemType) => {
-  const show = (nodes: ReturnType<typeof buildFileTree>): unknown[] =>
-    nodes.map((n) => (n.isDirectory ? { [n.name]: show(n.children) } : n.name));
-  return show(
-    buildFileTree(
-      (await relativeFiles(fs)).filter((p) => !p.startsWith(".")),
-      { folders: await fs.getFolders(PROJECT) },
-    ),
-  );
+  const files = (await relativeFiles(fs)).filter((p) => !p.startsWith("."));
+  const folders = await fs.getFolders(PROJECT);
+  const parentOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+  const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  const allFolders = new Set(folders);
+  for (const p of [...files, ...folders]) {
+    for (let f = parentOf(p); f; f = parentOf(f)) allFolders.add(f);
+  }
+  const extOf = (p: string) => (nameOf(p).lastIndexOf(".") > 0 ? nameOf(p).slice(nameOf(p).lastIndexOf(".") + 1) : "");
+  const byName = (a: string, b: string) => nameOf(a).toLowerCase().localeCompare(nameOf(b).toLowerCase());
+  const byExtension = (a: string, b: string) => extOf(a).localeCompare(extOf(b)) || byName(a, b);
+  const show = (at: string): unknown[] => [
+    ...[...allFolders].filter((f) => parentOf(f) === at).sort(byName).map((f) => ({ [nameOf(f)]: show(f) })),
+    ...files.filter((p) => parentOf(p) === at).sort(byExtension).map(nameOf),
+  ];
+  return show("");
 };
 
 const seed = (files: Record<string, string>, folders: string[] = []) => {
@@ -230,6 +219,26 @@ describe("empty folders are directories in the workspace store", () => {
     ]);
   });
 
+  it("moves nothing when one file of a folder move would land on an existing file", async () => {
+    const root = seed(
+      {
+        ...MIGRATED,
+        "main.sd": "x",
+        "assets/source/occupied.png": "S",
+        "assets/source/other.png": "O",
+        "assets/target/occupied.png": "T",
+      },
+      [],
+    );
+    const fs = await load(root);
+    const before = stored(root);
+    await expect(fs.moveFolder(PROJECT, "assets/source", "assets/target")).rejects.toThrow(
+      /already exists/,
+    );
+    await settle();
+    expect(stored(root)).toEqual(before);
+  });
+
   it("undoes and redoes a folder move exactly", async () => {
     const root = seed({ ...MIGRATED, "main.sd": "x", "assets/a/x.png": "p" }, [
       "assets/a/inner",
@@ -239,7 +248,6 @@ describe("empty folders are directories in the workspace store", () => {
     vi.doMock("../../src/modules/spark-editor/workspace/Workspace", () => ({
       Workspace: {
         fs,
-        window: { recordScriptChange: async () => {}, recordAssetChange: async () => {} },
       },
     }));
     vi.doMock("../../src/modules/spark-editor/utils/snackbar", () => ({ showSnackbar() {} }));
@@ -261,6 +269,38 @@ describe("empty folders are directories in the workspace store", () => {
     expect(stored(root)).toEqual(moved);
     vi.doUnmock("../../src/modules/spark-editor/workspace/Workspace");
     vi.doUnmock("../../src/modules/spark-editor/utils/snackbar");
+  });
+
+  it("moves a folder of pictures with one storage request, moving each file in place (I-2242)", async () => {
+    const pictures = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`assets/Crowd/p${i}.png`, `P${i}`]),
+    );
+    const root = seed({ ...MIGRATED, "main.sd": "x", ...pictures }, ["assets/Cast"]);
+    const fileIn = (path: string) =>
+      `${PROJECT}/${path}`
+        .split("/")
+        .reduce<MemoryDirectory | MemoryFile | undefined>(
+          (entry, name) => (entry instanceof MemoryDirectory ? entry.entries.get(name) : undefined),
+          root,
+        );
+    const before = Object.keys(pictures).map(fileIn);
+    const fs = await load(root);
+    const requests: string[] = [];
+    const handle = (globalThis as any).onmessage;
+    (globalThis as any).onmessage = (event: { data: { method?: string } }) => {
+      requests.push(event.data?.method ?? "");
+      return handle(event);
+    };
+    await fs.moveFolder(PROJECT, "assets/Crowd", "assets/Cast/Crowd");
+    await settle();
+    expect(requests.filter((method) => method === "workspace/willRenameFiles")).toHaveLength(1);
+    Object.keys(pictures).forEach((path, i) => {
+      const moved = fileIn(path.replace("assets/Crowd/", "assets/Cast/Crowd/"));
+      expect(moved).toBe(before[i]);
+      expect(dec.decode((moved as MemoryFile).bytes)).toBe(`P${i}`);
+    });
+    expect(stored(root).filter((p) => p.startsWith("assets/Crowd"))).toEqual([]);
+    expect((await relativeFiles(fs)).filter((p) => p.startsWith("assets/Cast/Crowd/"))).toHaveLength(30);
   });
 
   it("deletes a folder's files and its directories, and reports the folders removed", async () => {
@@ -431,7 +471,7 @@ describe("zip export and import carry empty folders", () => {
   });
 });
 
-describe("dotfiles inside folders are ordinary files in exports, imports and Drive sync", () => {
+describe("dotfiles inside folders are ordinary files in exports and imports", () => {
   it("exports a .folder file inside a folder, leaves out the project's own metadata, and an import replaces it", async () => {
     const source = await load(
       seed({
@@ -470,20 +510,6 @@ describe("dotfiles inside folders are ordinary files in exports, imports and Dri
     ).toBe("keep me");
   });
 
-  it("carries a .folder file inside a folder through the Drive text bundle", async () => {
-    const local = await load(
-      seed({ ...MIGRATED, "main.sd": "x", ".name": "Game", "assets/notes/.folder": "keep me" }),
-    );
-    const bundle = await local.readProjectScriptBundle(PROJECT);
-    expect(bundle).toContain("assets/notes/.folder");
-    expect(bundle).not.toContain(".name");
-    const remoteRoot = seed({ ...MIGRATED, "main.sd": "old", "scripts/gone.txt": "g" });
-    const remote = await load(remoteRoot);
-    await remote.writeProjectScriptBundle(PROJECT, bundle);
-    await settle();
-    expect(stored(remoteRoot)).toContain("assets/notes/.folder");
-    expect(stored(remoteRoot)).not.toContain("scripts/gone.txt");
-  });
 });
 
 describe("importing a zip without the layout marker", () => {
@@ -568,17 +594,9 @@ describe("authors' folders and files survive migrations, imports and other tabs"
     );
     expect(stored(root)).toContain("assets/picture.png");
     expect(stored(root)).not.toContain("assets/picture.png/");
-    await fs.createFolder(PROJECT, "scripts/notes.txt");
-    expect(stored(root)).toContain("scripts/notes.txt/");
-    await fs.writeProjectScriptBundle(
-      PROJECT,
-      ["new", "//// scripts/notes.txt ////", "hello"].join("\n\n"),
-    );
-    expect(stored(root)).toContain("scripts/notes.txt");
-    expect(stored(root)).not.toContain("scripts/notes.txt/");
   });
 
-  it("exports and syncs a .folder file the author keeps at the project root", async () => {
+  it("exports a .folder file the author keeps at the project root", async () => {
     const root = seed({ ...MIGRATED, "main.sd": "old" });
     const before = await load(root);
     await before.writeProjectZip(
@@ -667,27 +685,5 @@ describe("authors' folders and files survive migrations, imports and other tabs"
       dec.decode(await later.readFile({ file: { uri: "file://local/assets/empty/.folder" } })),
     ).toBe("author data");
     expect(openedWhileMigrating).toBe(false);
-  });
-});
-
-describe("Drive sync's asset bundle carries empty folders", () => {
-  it("pushes empty folders as directory entries and a pull creates and removes them", async () => {
-    const local = await load(
-      seed({ "main.sd": "x", ...MIGRATED, "assets/x.png": "p" }, ["assets/empty"]),
-    );
-    const bundle = await local.readProjectAssetBundle(PROJECT);
-    expect(Object.keys(unzipSync(new Uint8Array(bundle)))).toContain("assets/empty/");
-    const remoteRoot = seed(
-      { "main.sd": "x", ...MIGRATED, "scripts/s.sd": "s" },
-      ["assets/gone"],
-    );
-    const remote = await load(remoteRoot);
-    await remote.writeProjectAssetBundle(PROJECT, bundle);
-    expect(await remote.getFolders(PROJECT)).toEqual([
-      "assets",
-      "assets/empty",
-      "scripts",
-    ]);
-    expect(stored(remoteRoot)).toContain("scripts/s.sd");
   });
 });

@@ -1,0 +1,8 @@
+{
+  "area": "ternary-expression",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TernaryExpression.test.ts",
+    "test": "if expression as a statement condition > issue sources through the conformance harness"
+  }
+}

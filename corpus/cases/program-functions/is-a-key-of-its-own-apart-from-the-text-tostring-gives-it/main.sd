@@ -1,0 +1,10 @@
+store t = nil
+
+scene start
+  & t = { [f] = 42, [tostring(f)] = 99 }
+  Keys {t[f]} and {t[tostring(f)]}.
+end
+
+function f()
+  return 1
+end

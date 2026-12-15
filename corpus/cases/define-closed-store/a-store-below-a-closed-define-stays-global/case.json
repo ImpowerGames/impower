@@ -1,0 +1,8 @@
+{
+  "area": "define-closed-store",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/DefineClosedStore.test.ts",
+    "test": "a store below a closed define stays global"
+  }
+}

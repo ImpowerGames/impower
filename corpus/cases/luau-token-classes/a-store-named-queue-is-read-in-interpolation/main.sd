@@ -1,0 +1,5 @@
+store queue = 1
+
+scene start
+  You have {queue} left.
+end

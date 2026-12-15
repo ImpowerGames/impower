@@ -1,0 +1,6 @@
+store n = 5
+scene start
+  ALICE:
+    The limit is {n} tonight.
+    Sleep well.
+end

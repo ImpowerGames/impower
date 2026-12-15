@@ -1,0 +1,19 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local obj = newproxy(true)
+local t = {}
+setmetatable(t, { __call = function(self1, self2, arg) return 42 + arg end })
+getmetatable(obj).__namecall = t
+host_record(obj:Foo(10))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 52 then
+  end
+  return 52
+end

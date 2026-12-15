@@ -1,0 +1,8 @@
+{
+  "area": "glue-join",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/glueJoin.test.ts",
+    "test": "step boundaries around glue > an empty continuation keeps the step open for the next line only"
+  }
+}

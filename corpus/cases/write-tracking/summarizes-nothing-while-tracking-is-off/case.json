@@ -1,0 +1,8 @@
+{
+  "area": "write-tracking",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/WriteTracking.test.ts",
+    "test": "write tracking > summarizes nothing while tracking is off"
+  }
+}

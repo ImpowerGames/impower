@@ -1,0 +1,8 @@
+{
+  "area": "stored-saves",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/StoredSaves.test.ts",
+    "test": "a save of each format version that shipped > that another engine wrote is refused as unreadable, by a load and by a load of its values"
+  }
+}

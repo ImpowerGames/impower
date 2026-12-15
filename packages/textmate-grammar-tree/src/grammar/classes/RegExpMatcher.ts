@@ -8,7 +8,15 @@
 import type { Matcher } from "../types/Matcher";
 import { analyzeCaptureGroups } from "../utils/analyzeCaptureGroups";
 import { escapeRegExpPattern } from "../utils/escapeRegExpPattern";
-import { hasCapturingGroups } from "../utils/hasCapturingGroups";
+import {
+  classBody,
+  type CodeRange,
+  ONIGURUMA_CLASS_WORD_RANGES,
+  ONIGURUMA_DIGIT_RANGES,
+  ONIGURUMA_SPACE_RANGES,
+  ONIGURUMA_WORD_RANGES,
+  parseRanges,
+} from "../utils/onigurumaRanges";
 
 export type RegExpMatchResult = (string | undefined)[] & {
   indices?: ([number, number] | undefined)[];
@@ -48,7 +56,37 @@ const resolveAnchor = (pattern: string, replacement: string) => {
   return from === 0 ? null : resolved + pattern.slice(from);
 };
 
-const codePointsBefore = (str: string, pos: number) => {
+const LINE_START = "(?:(?<![\\s\\S])|(?<=\\n)(?=[\\s\\S]))";
+
+const resolveLineStart = (pattern: string) => {
+  let resolved = "";
+  let from = 0;
+  let inClass = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern.charCodeAt(i);
+    if (c === 92) {
+      i++;
+    } else if (c === 91) {
+      inClass = true;
+    } else if (c === 93) {
+      inClass = false;
+    } else if (c === 94 && !inClass) {
+      resolved += pattern.slice(from, i) + LINE_START;
+      from = i + 1;
+    }
+  }
+  return from === 0 ? null : resolved + pattern.slice(from);
+};
+
+const isExhaustedLineEnd = (str: string, pos: number) => {
+  if (pos === 0 || pos !== str.length) {
+    return false;
+  }
+  const c = str.charCodeAt(pos - 1);
+  return c === 10 || c === 13;
+};
+
+const codePointsBefore =(str: string, pos: number) => {
   let count = pos;
   for (let i = 1; i < pos; i++) {
     const c = str.charCodeAt(i);
@@ -62,16 +100,291 @@ const codePointsBefore = (str: string, pos: number) => {
   return count;
 };
 
-const compile = (pattern: string, flags: string) => {
+interface UnicodeEscapes {
+  outside: Record<string, string>;
+  afterWord: Record<string, string>;
+  beforeWord: Record<string, string>;
+  inside: Record<string, string>;
+}
+
+const BMP_END = 0xffff;
+
+const MAX_CODE_POINT = 0x10ffff;
+
+const WORD = parseRanges(ONIGURUMA_WORD_RANGES);
+
+const CLASS_WORD = parseRanges(ONIGURUMA_CLASS_WORD_RANGES);
+
+const DIGIT = parseRanges(ONIGURUMA_DIGIT_RANGES);
+
+const SPACE = parseRanges(ONIGURUMA_SPACE_RANGES);
+
+const bmpPart = (ranges: CodeRange[]): CodeRange[] =>
+  ranges
+    .filter(([from]) => from <= BMP_END)
+    .map(([from, to]) => [from, Math.min(to, BMP_END)]);
+
+const astralPart = (ranges: CodeRange[]): CodeRange[] =>
+  ranges
+    .filter(([, to]) => to > BMP_END)
+    .map(([from, to]) => [Math.max(from, BMP_END + 1), to]);
+
+const complement = (ranges: CodeRange[]): CodeRange[] => {
+  const result: CodeRange[] = [];
+  let next = 0;
+  for (const [from, to] of ranges) {
+    if (from > next) {
+      result.push([next, from - 1]);
+    }
+    next = to + 1;
+  }
+  if (next <= MAX_CODE_POINT) {
+    result.push([next, MAX_CODE_POINT]);
+  }
+  return result;
+};
+
+const unicodeEscapes = (
+  word: CodeRange[],
+  classWord: CodeRange[],
+  digit: CodeRange[],
+): UnicodeEscapes => {
+  const isWord = `[${classBody(word)}]`;
+  return {
+    outside: {
+      w: isWord,
+      W: `[^${classBody(word)}]`,
+      d: `[${classBody(digit)}]`,
+      D: `[^${classBody(digit)}]`,
+      s: `[${classBody(SPACE)}]`,
+      S: `[^${classBody(SPACE)}]`,
+      b: `(?:(?<=${isWord})(?!${isWord})|(?<!${isWord})(?=${isWord}))`,
+      B: `(?:(?<=${isWord})(?=${isWord})|(?<!${isWord})(?!${isWord}))`,
+    },
+    afterWord: { b: `(?!${isWord})`, B: `(?=${isWord})` },
+    beforeWord: { b: `(?<!${isWord})`, B: `(?<=${isWord})` },
+    inside: {
+      w: classBody(classWord),
+      W: classBody(complement(classWord)),
+      d: classBody(digit),
+      D: classBody(complement(digit)),
+      s: classBody(SPACE),
+      S: classBody(complement(SPACE)),
+    },
+  };
+};
+
+const REWRITE_MARKERS: UnicodeEscapes = {
+  outside: { w: "", W: "", d: "", D: "", s: "", S: "", b: "", B: "" },
+  afterWord: { b: "", B: "" },
+  beforeWord: { b: "", B: "" },
+  inside: { w: "", W: "", d: "", D: "", s: "", S: "" },
+};
+
+let bmpEscapesCache: UnicodeEscapes | undefined;
+
+const bmpEscapes = () =>
+  (bmpEscapesCache ??= unicodeEscapes(
+    bmpPart(WORD),
+    bmpPart(CLASS_WORD),
+    bmpPart(DIGIT),
+  ));
+
+let fullEscapesCache: UnicodeEscapes | undefined;
+
+const fullEscapes = () =>
+  (fullEscapesCache ??= unicodeEscapes(WORD, CLASS_WORD, DIGIT));
+
+const isAsciiWord = (c: number) =>
+  (c >= 48 && c <= 57) ||
+  (c >= 65 && c <= 90) ||
+  (c >= 97 && c <= 122) ||
+  c === 95;
+
+const literalWordBefore = (pattern: string, at: number) => {
+  let i = at - 1;
+  if (i < 0 || !isAsciiWord(pattern.charCodeAt(i))) {
+    return false;
+  }
+  while (i >= 0 && isAsciiWord(pattern.charCodeAt(i))) {
+    i--;
+  }
+  if (i < 0 || pattern.charCodeAt(i) !== 92) {
+    return true;
+  }
+  return i + 2 < at && !/[xupPkc0-9]/.test(pattern[i + 1]!);
+};
+
+const literalWordAfter = (pattern: string, at: number) =>
+  isAsciiWord(pattern.charCodeAt(at)) && !/[?*{]/.test(pattern[at + 1] ?? "");
+
+const WORD_ALTERNATIVES = /^\w+(?:\|\w+)*$/;
+
+const isAlternativeChar = (c: number) => isAsciiWord(c) || c === 124;
+
+const wordGroupBefore = (pattern: string, at: number) => {
+  if (pattern[at - 1] !== ")") {
+    return false;
+  }
+  let i = at - 2;
+  while (i >= 0 && isAlternativeChar(pattern.charCodeAt(i))) {
+    i--;
+  }
+  if (!WORD_ALTERNATIVES.test(pattern.slice(i + 1, at - 1))) {
+    return false;
+  }
+  const open = pattern.startsWith("(?:", i - 2) ? i - 2 : i;
+  return pattern[open] === "(" && pattern[open - 1] !== "\\";
+};
+
+const wordGroupAfter = (pattern: string, at: number) => {
+  const start = pattern.startsWith("(?:", at)
+    ? at + 3
+    : pattern[at] === "(" && pattern[at + 1] !== "?"
+      ? at + 1
+      : -1;
+  if (start < 0) {
+    return false;
+  }
+  let i = start;
+  while (i < pattern.length && isAlternativeChar(pattern.charCodeAt(i))) {
+    i++;
+  }
+  return (
+    pattern[i] === ")" &&
+    WORD_ALTERNATIVES.test(pattern.slice(start, i)) &&
+    !/[?*{]/.test(pattern[i + 1] ?? "")
+  );
+};
+
+const boundaryEscape = (
+  pattern: string,
+  at: number,
+  escapes: UnicodeEscapes,
+) => {
+  const kind = pattern[at + 1]!;
+  if (literalWordBefore(pattern, at) || wordGroupBefore(pattern, at)) {
+    return escapes.afterWord[kind];
+  }
+  if (literalWordAfter(pattern, at + 2) || wordGroupAfter(pattern, at + 2)) {
+    return escapes.beforeWord[kind];
+  }
+  return escapes.outside[kind];
+};
+
+const resolveUnicodeEscapes = (
+  pattern: string,
+  escapes: UnicodeEscapes,
+  nestedClasses: boolean,
+) => {
+  let resolved = "";
+  let from = 0;
+  let classDepth = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern.charCodeAt(i);
+    if (c === 91 && (classDepth === 0 || nestedClasses)) {
+      classDepth++;
+    } else if (c === 93 && classDepth > 0) {
+      classDepth--;
+    }
+    if (c !== 92) {
+      continue;
+    }
+    const kind = pattern[i + 1]!;
+    const replacement =
+      classDepth > 0
+        ? escapes.inside[kind]
+        : kind === "b" || kind === "B"
+          ? boundaryEscape(pattern, i, escapes)
+          : escapes.outside[kind];
+    if (replacement !== undefined) {
+      resolved += pattern.slice(from, i) + replacement;
+      from = i + 2;
+    }
+    i++;
+  }
+  return from === 0 ? pattern : resolved + pattern.slice(from);
+};
+
+const ASCII_TEXT = 0;
+
+const BMP_TEXT = 1;
+
+const ASTRAL_WORD_TEXT = 2;
+
+const ASTRAL_WORD = new RegExp(`[${classBody(astralPart(WORD))}]`, "u");
+
+const RECENT_TEXTS = 8;
+
+const recentTexts: string[] = [];
+
+const recentRanges: number[] = [];
+
+const rememberTextRange = (str: string, range: number) => {
+  const at = recentTexts.indexOf(str);
+  if (at >= 0) {
+    recentTexts.splice(at, 1);
+    recentRanges.splice(at, 1);
+  }
+  recentTexts.unshift(str);
+  recentRanges.unshift(range);
+  recentTexts.length = Math.min(recentTexts.length, RECENT_TEXTS);
+  recentRanges.length = recentTexts.length;
+  return range;
+};
+
+const textRange = (str: string) => {
+  for (let i = 0; i < recentTexts.length; i++) {
+    if (recentTexts[i] === str) {
+      return recentRanges[i]!;
+    }
+  }
+  return rememberTextRange(
+    str,
+    !/[^\x00-\x7f]/.test(str)
+      ? ASCII_TEXT
+      : /[\ud800-\udfff]/.test(str) && ASTRAL_WORD.test(str)
+        ? ASTRAL_WORD_TEXT
+        : BMP_TEXT,
+  );
+};
+
+export const sliceWithTextRange = (text: string, end: number) => {
+  const range = textRange(text);
+  const slice = text.slice(0, end);
+  rememberTextRange(slice, range);
+  rememberTextRange(text, range);
+  return slice;
+};
+
+const compile = (
+  pattern: string,
+  flags: string,
+  escapes: UnicodeEscapes | undefined,
+) => {
   try {
-    return new RegExp(pattern, flags);
+    return new RegExp(
+      escapes
+        ? resolveUnicodeEscapes(pattern, escapes, flags.includes("v"))
+        : pattern,
+      flags,
+    );
   } catch {
     return undefined!;
   }
 };
 
 export class RegExpMatcher implements Matcher {
-  declare regexp: RegExp;
+  declare private compiled: RegExp;
+
+  private compiledSource: string | undefined;
+
+  get regexp(): RegExp {
+    if (this.compiledSource !== this._source) {
+      this.compileSource(this._source);
+    }
+    return this.compiled;
+  }
 
   declare private leadingAnchoredRegexp: RegExp | undefined;
 
@@ -79,13 +392,44 @@ export class RegExpMatcher implements Matcher {
 
   private indicesRegexps = new WeakMap<RegExp, RegExp>();
 
-  declare private hasCapturingGroups: boolean;
+  declare private lineEndMatcher: RegExpMatcher;
 
-  declare readonly groupParents: number[];
+  private lineEndSource: string | undefined;
 
-  declare private flatGroups: boolean;
+  private groups:
+    | { capturing: boolean; parents: number[]; flat: boolean }
+    | undefined;
 
-  declare readonly hasAnchor: boolean;
+  private get hasCapturingGroups(): boolean {
+    return this.analyzeGroups().capturing;
+  }
+
+  get groupParents(): number[] {
+    return this.analyzeGroups().parents;
+  }
+
+  private get flatGroups(): boolean {
+    return this.analyzeGroups().flat;
+  }
+
+  private analyzeGroups() {
+    if (!this.groups) {
+      const parents = analyzeCaptureGroups(this._pattern);
+      this.groups = {
+        capturing: parents.length > 1,
+        parents,
+        flat: parents.every((parent) => parent === 0),
+      };
+    }
+    return this.groups;
+  }
+
+  private anchored: boolean | undefined;
+
+  get hasAnchor(): boolean {
+    return (this.anchored ??=
+      resolveAnchor(this._pattern, ANCHOR_REFUSED) != null);
+  }
 
   declare protected _pattern: string;
 
@@ -102,39 +446,49 @@ export class RegExpMatcher implements Matcher {
     const escapedPattern = this._pattern.replace(BACK_REFERENCE, (_, n) =>
       escapeRegExpPattern(value[parseInt(n, 10)] ?? ""),
     );
-    if (escapedPattern !== this._source) {
-      this._source = escapedPattern;
-      this.compileSource(escapedPattern);
-    }
+    this._source = escapedPattern;
   }
 
   declare protected _source: string;
 
-  constructor(pattern: string, flags = "muy") {
+  declare private readonly escapes: UnicodeEscapes | undefined;
+
+  private unicodeText: boolean | undefined;
+
+  private get readsUnicodeText(): boolean {
+    return (this.unicodeText ??=
+      !this.escapes &&
+      /[uv]/.test(this._flags) &&
+      resolveUnicodeEscapes(
+        this._pattern,
+        REWRITE_MARKERS,
+        this._flags.includes("v"),
+      ) !== this._pattern);
+  }
+
+  declare private bmpMatcher: RegExpMatcher | undefined;
+
+  declare private astralMatcher: RegExpMatcher | undefined;
+
+  constructor(pattern: string, flags = "muy", escapes?: UnicodeEscapes) {
     this._pattern = pattern;
     this._source = pattern;
     this._flags = flags;
-    this.hasAnchor = resolveAnchor(pattern, ANCHOR_REFUSED) != null;
-    this.compileSource(pattern);
-    this.hasCapturingGroups = this.regexp
-      ? hasCapturingGroups(this.regexp)
-      : false;
-    this.groupParents = this.hasCapturingGroups
-      ? analyzeCaptureGroups(pattern)
-      : [0];
-    this.flatGroups = this.groupParents.every((parent) => parent === 0);
+    this.escapes = escapes;
   }
 
   protected compileSource(source: string) {
+    this.compiledSource = source;
     this.anchoredByPosition.clear();
     this.leadingAnchoredRegexp = undefined;
     if (!this.hasAnchor) {
-      this.regexp = compile(source, this._flags);
+      this.compiled = compile(source, this._flags, this.escapes);
       return;
     }
-    this.regexp = compile(
+    this.compiled = compile(
       resolveAnchor(source, ANCHOR_REFUSED) ?? source,
       this._flags,
+      this.escapes,
     );
     const rest = source.slice(ANCHOR.length);
     if (
@@ -144,13 +498,44 @@ export class RegExpMatcher implements Matcher {
       this.leadingAnchoredRegexp = compile(
         LEADING_ANCHOR_ALLOWED + rest,
         this._flags,
+        this.escapes,
       );
     }
   }
 
+  private delegate(str: string, pos: number): RegExpMatcher {
+    if (isExhaustedLineEnd(str, pos)) {
+      const lineEnd = this.atLineEnd();
+      if (lineEnd !== this) {
+        return lineEnd;
+      }
+    }
+    const range = this.readsUnicodeText ? textRange(str) : ASCII_TEXT;
+    if (range === ASCII_TEXT) {
+      return this;
+    }
+    const matcher =
+      range === BMP_TEXT
+        ? (this.bmpMatcher ??= new RegExpMatcher(
+            this._pattern,
+            this._flags,
+            bmpEscapes(),
+          ))
+        : (this.astralMatcher ??= new RegExpMatcher(
+            this._pattern,
+            this._flags,
+            fullEscapes(),
+          ));
+    if (matcher._source !== this._source) {
+      matcher.backReferences = this._backReferences;
+    }
+    return matcher;
+  }
+
   private select(str: string, pos: number, anchored: boolean) {
+    const unanchored = this.regexp;
     if (!anchored || !this.hasAnchor) {
-      return this.regexp;
+      return unanchored;
     }
     if (this.leadingAnchoredRegexp) {
       return this.leadingAnchoredRegexp;
@@ -163,13 +548,30 @@ export class RegExpMatcher implements Matcher {
       regexp = compile(
         resolveAnchor(this._source, anchorAt(before)) ?? this._source,
         this._flags,
+        this.escapes,
       );
       this.anchoredByPosition.set(before, regexp);
     }
     return regexp;
   }
 
-  test(str: string, pos: number, anchored = false) {
+  private atLineEnd(): RegExpMatcher {
+    if (this.lineEndSource !== this._source) {
+      this.lineEndSource = this._source;
+      const pattern = resolveLineStart(this._source);
+      this.lineEndMatcher =
+        pattern == null
+          ? this
+          : new RegExpMatcher(pattern, this._flags, this.escapes);
+    }
+    return this.lineEndMatcher;
+  }
+
+  test(str: string, pos: number, anchored = false): boolean {
+    const matcher = this.delegate(str, pos);
+    if (matcher !== this) {
+      return matcher.test(str, pos, anchored);
+    }
     return this.testWith(this.select(str, pos, anchored), str, pos);
   }
 
@@ -203,6 +605,10 @@ export class RegExpMatcher implements Matcher {
     pos: number,
     anchored = false,
   ): RegExpMatchResult | null {
+    const matcher = this.delegate(str, pos);
+    if (matcher !== this) {
+      return matcher.match(str, pos, anchored);
+    }
     const regexp = this.select(str, pos, anchored);
     if (!this.hasCapturingGroups) {
       if (this.testWith(regexp, str, pos)) {

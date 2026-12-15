@@ -10,9 +10,10 @@ export const profile = (
   profilerId: string | undefined,
   method: string,
   uri: string = "",
+  detail?: Readonly<Record<string, unknown>>,
 ) => {
   if (!profilerId) {
     return;
   }
-  profilePhase(mark, `${profilerId} ${method} ${uri}`.trim());
+  profilePhase(mark, `${profilerId} ${method} ${uri}`.trim(), detail);
 };

@@ -9,7 +9,7 @@ const ELEMENT_RUN_TAGS: Record<string, string> = {
   sup: "sup",
 };
 
-const FLAG_TAGS: Record<string, Record<string, string>> = {
+export const FLAG_TAGS: Record<string, Record<string, string>> = {
   b: { "text-weight": "700" },
   i: { "text-style": "italic" },
   u: { "text-decoration-line": "underline" },
@@ -21,7 +21,7 @@ const FLAG_TAGS: Record<string, Record<string, string>> = {
   nobr: { "text-whitespace": "nowrap" },
 };
 
-const VALUE_TAGS: Record<string, (value: string) => Record<string, string>> = {
+export const VALUE_TAGS: Record<string, (value: string) => Record<string, string>> = {
   color: (v) => ({ "text-color": v }),
   mark: (v) => ({ "background-color": v }),
   size: (v) => ({ "text-size": v }),
@@ -33,6 +33,25 @@ const VALUE_TAGS: Record<string, (value: string) => Record<string, string>> = {
   voffset: (v) => ({ "vertical-align": v }),
   indent: (v) => ({ "padding-left": v }),
 };
+
+const JOINED_STYLES: ReadonlySet<string> = new Set(["text-decoration-line"]);
+
+export function mergeStyles(
+  styles: readonly Record<string, string>[],
+): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const style of styles) {
+    for (const [key, value] of Object.entries(style)) {
+      const before = merged[key];
+      if (!before || !JOINED_STYLES.has(key)) {
+        merged[key] = value;
+      } else if (!before.split(" ").includes(value)) {
+        merged[key] = `${before} ${value}`;
+      }
+    }
+  }
+  return merged;
+}
 
 function alphaToOpacity(value: string): string {
   const hex = value.startsWith("#") ? value.slice(1) : value;
@@ -54,11 +73,7 @@ export function parseRichText(input: string): RichTextRun[] {
     if (open.length === 0) {
       return undefined;
     }
-    const merged: Record<string, string> = {};
-    for (const entry of open) {
-      Object.assign(merged, entry.style);
-    }
-    return merged;
+    return mergeStyles(open.map((entry) => entry.style));
   };
 
   const activeTag = (): string | undefined => {

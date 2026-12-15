@@ -1,0 +1,31 @@
+import { describe, expect, test } from "vitest";
+import { programSession } from "../program/programHarness";
+import { testVm } from "../engineUnderTest";
+import { script } from "./storyVmHarness";
+
+const STORY = script("scene start", "  First.", "  Second.", "end");
+
+describe("the story VM's saved position operations over ProgramStory", () => {
+  test("names an instruction and a statement in a form that places them again after an edit", () => {
+    const session = programSession(STORY);
+    const { vm } = testVm(session.root);
+    vm.run();
+    const at = vm.standing().at!;
+    const instruction = vm.savedInstruction(at);
+    const statement = vm.savedStatement(at);
+    expect(instruction).not.toBeNull();
+    expect(statement).not.toBeNull();
+    expect(vm.placeSavedInstruction(instruction!)).toBe(at);
+    expect(vm.placeSavedStatement(statement!)).toBe(at);
+
+    vm.setProgramRoot(session.edit("  First.", "  Before.\n  First."));
+    const moved = vm.placeSavedStatement(statement!);
+    expect(moved).not.toBeNull();
+    vm.start({ kind: "address", address: moved! });
+    expect(vm.run().stop).toMatchObject({ kind: "beat", beat: { text: expect.stringContaining("Second.") } });
+
+    expect(vm.savedInstruction(1e9)).toBeNull();
+    expect(vm.placeSavedInstruction("nonsense")).toBeNull();
+    expect(vm.placeSavedStatement("nonsense")).toBeNull();
+  });
+});

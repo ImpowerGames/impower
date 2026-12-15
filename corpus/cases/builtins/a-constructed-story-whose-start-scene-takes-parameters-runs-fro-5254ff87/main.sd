@@ -1,0 +1,4 @@
+scene start(x)
+  Hello {x} turn {count.turns()}.
+  done
+end

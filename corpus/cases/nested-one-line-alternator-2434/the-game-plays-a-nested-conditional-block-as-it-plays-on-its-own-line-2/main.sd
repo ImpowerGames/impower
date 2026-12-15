@@ -1,0 +1,6 @@
+scene start
+  for i = 1, 4 do
+    cycle | match(1) | Small. | Big. end | Two. end
+  end
+  After.
+end

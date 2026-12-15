@@ -8,7 +8,6 @@ import { DISCONNECTED } from "@impower/spark-engine/src/game/core/classes/Connec
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/classes/CheckpointStore";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
-import type { DocumentLocation } from "@impower/spark-engine/src/game/core/types/DocumentLocation";
 import type { GameEnding } from "@impower/spark-engine/src/game/core/types/GameEnding";
 import type {
   PreviewRoute,
@@ -25,6 +24,7 @@ import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/
 import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemoveCompilerFileMessage";
 import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
+import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
 import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerFileMessage";
 import {
   TOP_LEVEL_START,
@@ -32,11 +32,12 @@ import {
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import {
-  executionWatch,
-  type WatchedStory,
-} from "@impower/sparkdown/src/runtime/ExecutionWatch";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import { EditDefinitionMessage } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
+import { renderSynthOneShot } from "@impower/spark-engine/src/game/modules/audio/utils/renderSynthOneShot";
+import { RenderSynthMessage, TRACK_POINTS } from "./messages/RenderSynthMessage";
+import { createDefinitionResolver } from "../../inspector/createDefinitionResolver";
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
@@ -51,11 +52,14 @@ import {
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
 import { ConnectPlayMessage } from "./messages/ConnectPlayMessage";
 import {
+  NO_BEAT_REFUSAL,
+  OUTSIDE_EVERY_SCENE_REFUSAL,
   PlayMessage,
   type PlayParams,
   type PlayResult,
 } from "./messages/PlayMessage";
 import { ProgramHeldMessage } from "./messages/ProgramHeldMessage";
+import { SetPreviewAudioMessage } from "./messages/SetPreviewAudioMessage";
 import { StartPlayMessage } from "./messages/StartPlayMessage";
 import { WorkerBusyMessage } from "./messages/WorkerBusyMessage";
 import {
@@ -71,6 +75,7 @@ import { PlayableSaveMessage } from "./messages/PlayableSaveMessage";
 import { SaveListingMessage } from "./messages/SaveListingMessage";
 import { SaveStartingValuesMessage } from "./messages/SaveStartingValuesMessage";
 import { putAtStartPoint } from "./putAtStartPoint";
+import { spansHold, startRefusalAt } from "../utils/startRefusal";
 import { planRouteForSelection, routeGameTo } from "./planRouteForSelection";
 import {
   RouteSearchLog,
@@ -84,6 +89,7 @@ interface DisplayableProgram {
   id: string;
   program: SparkProgram;
   log: RouteSearchLog;
+  speculative?: true;
 }
 
 type StartPoint = { file: string; line: number; address?: ProgramAddress };
@@ -97,8 +103,54 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastDisplayPath: (): DisplayPath | undefined => lastPath,
   };
   let lastHint: PreviewHintState | undefined;
+  const resolveDefinition = createDefinitionResolver(() => gameState.game);
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
+    if (InspectDefinitionMessage.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        const programs = [...displayable.values()].reverse()
+          .filter((entry) => !entry.speculative)
+          .map((entry) => entry.program);
+        if (latestCompile) programs.unshift(latestCompile);
+        const displayed = displayedId && displayable.get(displayedId);
+        if (displayed && !displayed.speculative) programs.unshift(displayed.program);
+        const held = heldId && displayable.get(heldId);
+        const owner = held && !held.speculative ? held.program : undefined;
+        if (owner) programs.unshift(owner);
+        const choices = owner && Object.hasOwn(owner.scripts, message.params.uri)
+          ? [...programs.filter(program => program.uri === owner.uri), ...programs.filter(program => program.uri !== owner.uri)]
+          : programs;
+        return compiler.inspectDefinition(message.params, choices, resolveDefinition);
+      });
+      return;
+    }
+    if (EditDefinitionMessage.isRequest(message)) {
+      connection.sendResponse(message, () => compiler.editDefinition(message.params));
+      return;
+    }
+    if (RenderSynthMessage.isRequest(message)) {
+      const { synth, sampleRate } = message.params;
+      let buffer: ReturnType<typeof renderSynthOneShot>;
+      try {
+        buffer = renderSynthOneShot(synth, sampleRate);
+      } catch (error) {
+        connection.sendResponse(message, () => { throw error; });
+        return;
+      }
+      const samples = buffer.soundBuffer;
+      const count = Math.min(TRACK_POINTS, buffer.length);
+      const sampleTrack = (track: Float32Array) =>
+        Array.from({ length: count }, (_, index) =>
+          track[Math.floor(index * (track.length - 1) / Math.max(1, count - 1))] ?? 0,
+        );
+      connection.sendResponse(message, {
+        samples,
+        sampleRate,
+        envelope: sampleTrack(buffer.volumeBuffer),
+        pitch: sampleTrack(buffer.pitchBuffer),
+      }, [samples.buffer]);
+      return;
+    }
     if (!message) {
       return;
     }
@@ -113,7 +165,10 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (SelectCompilerDocumentMessage.type.is(message)) {
       sendPreviewHint(message.params);
     }
-    if (SetGameStartingValuesMessage.type.isRequest(message)) {
+    if (
+      SetGameStartingValuesMessage.type.isRequest(message) ||
+      SetStartingDisplayModeMessage.type.isRequest(message)
+    ) {
       routeSearches.forget();
       for (const entry of displayable.values()) {
         entry.log.forget();
@@ -149,6 +204,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
 
   const displayable = new Map<string, DisplayableProgram>();
+  let latestCompile: SparkProgram | undefined;
   let canonicalId: string | undefined;
   const nameableRealIds: string[] = [];
   const newestSuggestionIds: string[] = [];
@@ -198,6 +254,8 @@ export function installPlayerWorker(connection: MessageConnection) {
     profile("end", compiler.profilerId + " " + "game/update");
   };
 
+  let previewAudio = false;
+
   const createOrUpdateGame = (program: SparkProgram) => {
     const profilerId = compiler.profilerId;
     if (!gameState.hasStartingValues() && compiler.config.startingValues) {
@@ -207,6 +265,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       profile("start", profilerId + " " + "game/create");
       gameState.game = gameState.createGame({ program });
       gameState.game.setRoutePins(routePins);
+      gameState.game.setPreviewAudio(previewAudio);
       profile("end", profilerId + " " + "game/create");
     } else if (gameState.game.program !== program) {
       updateGameProgram(gameState.game, program);
@@ -217,6 +276,7 @@ export function installPlayerWorker(connection: MessageConnection) {
   let routingTo: { file: string; line: number } | null = null;
 
   compiler.addEventListener("compiler/didCompile", (params) => {
+    latestCompile = params.program;
     if (params.program.startFrom) {
       compiler.config.startFrom = params.program.startFrom;
     }
@@ -293,6 +353,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       id: programIdentity(params.program)!,
       program: params.program,
       log,
+      speculative: true,
     };
     newestSuggestionIds.push(entry.id);
     if (newestSuggestionIds.length > 2) {
@@ -544,17 +605,34 @@ export function installPlayerWorker(connection: MessageConnection) {
       if (!entry || !game) {
         return { displayed: false, missing: true };
       }
+      if (params.fresh) {
+        game.module.audio.forgetHeard();
+      }
       const programChanged =
         fresh || displayedId !== entry.id || game.program !== entry.program;
       if (game.program !== entry.program) {
         updateGameProgram(game, entry.program);
       }
       const touches = gameTouches;
-      const shown = startPoint(
-        entry.program,
-        { file: params.file, line: params.line },
-        "last",
-      );
+      const shown = previewPoint(entry.program, {
+        file: params.file,
+        line: params.line,
+      });
+      if (!shown) {
+        displayedId = entry.id;
+        standing = undefined;
+        lastPath = undefined;
+        releaseUnneeded();
+        const displayed = await game.previewNothing(
+          sendToPage,
+          () => display !== displays || gameState.game !== game,
+        );
+        return {
+          displayed,
+          beatRefusal: OUTSIDE_EVERY_SCENE_REFUSAL,
+          shownBeatDescription: null,
+        };
+      }
       const route = routeTo(game, entry, shown.point, shown.beat);
       displayedId = entry.id;
       releaseUnneeded();
@@ -576,7 +654,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         address: shown.point.address,
         relocate: (from) =>
           startPoint(entry.program, { file: from.file, line: from.line }, "last")
-            .point,
+            ?.point ?? from,
         speculative: params.speculative,
         checkpoint: route.checkpoint,
         simulationFailure: route.simulationFailure,
@@ -584,6 +662,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         ending: route.ending,
         runFrom: route.shownAddress,
         beatOnly,
+        playId: params.playId,
         onPath: (taken) => {
           path = taken;
         },
@@ -621,6 +700,13 @@ export function installPlayerWorker(connection: MessageConnection) {
             displayed,
             errors: [...(route.simulationErrors ?? []), ...stepErrors],
             ...(game.previewEnding ? { ending: game.previewEnding } : {}),
+            ...(params.playId != null ? { playing: game.playingBeat } : {}),
+            ...(game.previewShowsBeat
+              ? game.previewedAddress != null
+                ? { shownAddress: game.previewedAddress }
+                : {}
+              : { beatRefusal: NO_BEAT_REFUSAL }),
+            shownBeatDescription: game.previewShownDescription,
             ...(taken
               ? taken.beatOnly
                 ? { path: "beat" as const }
@@ -668,12 +754,23 @@ export function installPlayerWorker(connection: MessageConnection) {
       return { built: false };
     }
     stopPlay({});
+    game.stopBeatPlay();
     const program = entry.program;
     if (game.program !== entry.program) {
       updateGameProgram(game, entry.program);
     }
     if (params.save !== undefined) {
       return playSave(game, program, params.save);
+    }
+    const refusal = params.startFrom
+      ? startRefusalAt(program, params.startFrom)
+      : null;
+    if (refusal) {
+      return {
+        built: true,
+        compiled: isRunnableProgram(program),
+        refusal,
+      };
     }
     const start = params.startFrom
       ? startPoint(program, params.startFrom, "first")
@@ -755,11 +852,69 @@ export function installPlayerWorker(connection: MessageConnection) {
     program: SparkProgram,
     point: StartPoint,
     beat: "first" | "last",
+  ): { point: StartPoint; beat: "first" | "last" } | undefined =>
+    spansHold(program.sceneSpans, point)
+      ? startPointInScene(program, point, beat)
+      : undefined;
+
+  let lastScenePoint: { scene: string; offset: number } | undefined;
+
+  const sceneHeaderOf = (program: SparkProgram, scene: string) => {
+    const location = program.sceneLocations?.[scene];
+    const file = location ? Object.keys(program.scripts)[location[0]] : undefined;
+    return location && file ? { file, line: location[1] } : undefined;
+  };
+
+  const sceneNameAt = (program: SparkProgram, point: StartPoint) => {
+    const span = (program.sceneSpans?.[point.file] ?? []).find(
+      ([header, last]) => header <= point.line && point.line <= last,
+    );
+    return span
+      ? Object.keys(program.sceneLocations ?? {}).find((scene) => {
+          const header = sceneHeaderOf(program, scene);
+          return header?.file === point.file && header.line === span[0];
+        })
+      : undefined;
+  };
+
+  const previewPoint = (
+    program: SparkProgram,
+    point: StartPoint,
+  ): { point: StartPoint; beat: "first" | "last" } | undefined => {
+    const shown = startPoint(program, point, "last");
+    if (shown) {
+      const scene = sceneNameAt(program, point);
+      const header = scene ? sceneHeaderOf(program, scene) : undefined;
+      lastScenePoint =
+        scene && header ? { scene, offset: point.line - header.line } : undefined;
+      return shown;
+    }
+    if (!spansHold(program.uiSpans, point)) {
+      return undefined;
+    }
+    const kept = lastScenePoint
+      ? sceneHeaderOf(program, lastScenePoint.scene)
+      : undefined;
+    const keptPoint =
+      kept && lastScenePoint
+        ? { file: kept.file, line: kept.line + lastScenePoint.offset }
+        : undefined;
+    if (keptPoint && sceneNameAt(program, keptPoint) === lastScenePoint?.scene) {
+      return startPointInScene(program, keptPoint, "last");
+    }
+    const start = sceneHeaderOf(program, "start");
+    return start ? startPointInScene(program, start, "last") : undefined;
+  };
+
+  const startPointInScene = (
+    program: SparkProgram,
+    point: StartPoint,
+    beat: "first" | "last",
   ): { point: StartPoint; beat: "first" | "last" } => {
     const locator = programLocator(program);
     const ends = program.flowEnds?.[point.file] ?? [];
     const closed = ends.find(([, end]) => end === point.line);
-    if (!closed && locator.addressAt(point.file, point.line) != null) {
+    if (!closed && locator.addressAt(point.file, point.line, { beat }) != null) {
       return { point, beat };
     }
     const lineAbove = (
@@ -777,7 +932,7 @@ export function installPlayerWorker(connection: MessageConnection) {
             !ends.some(([h, e]) => h < header && end < e),
         );
         if (closedAbove) {
-          return startPoint(program, { file: point.file, line }, "last");
+          return startPointInScene(program, { file: point.file, line }, "last");
         }
         const address = locator.addressAt(point.file, line, { beat: "last" });
         const location = locator.locationOf(address);
@@ -798,15 +953,11 @@ export function installPlayerWorker(connection: MessageConnection) {
       if (own) {
         return own;
       }
-      const first = nested.reduce<(typeof nested)[number] | undefined>(
-        (earliest, flow) => (!earliest || flow[0] < earliest[0] ? flow : earliest),
-        undefined,
-      );
-      if (first && program.chunks?.bindsParameters(point.file, first[0]) === false) {
-        return startPoint(program, { file: point.file, line: first[1] }, beat);
-      }
     }
-    return lineAbove(point.line - 1, -1, []) ?? { point, beat };
+    const scene = (program.sceneSpans?.[point.file] ?? []).find(
+      ([header, last]) => header <= point.line && point.line <= last,
+    );
+    return lineAbove(point.line - 1, scene ? scene[0] - 1 : -1, []) ?? { point, beat };
   };
 
   const stopPlay = (params: StopPlayParams): StopPlayResult => {
@@ -831,42 +982,19 @@ export function installPlayerWorker(connection: MessageConnection) {
     return current;
   };
 
-  const programOf = (story: WatchedStory): SparkProgram | undefined => {
-    for (const game of [gameState.running, gameState.game]) {
-      if (game && (game.story as unknown) === story) {
-        return game.program;
-      }
-    }
-    return canonicalId ? displayable.get(canonicalId)?.program : undefined;
-  };
-
-  executionWatch.listener = watchExecution({
+  const busy = watchExecution<{ game: Game; at: ProgramAddress | null }>({
     now: () => performance.now(),
     afterYield: (callback) => queueMicrotask(callback),
-    notice: (story, busyMs) => {
-      let location: DocumentLocation | null = null;
-      try {
-        const program = programOf(story);
-        if (program) {
-          location = Game.storyLocation(story as never, program);
-        }
-        location ??=
-          [gameState.running, gameState.game]
-            .find((game) => game && (game.story as unknown) === story)
-            ?.getLastExecutedDocumentLocation() ?? null;
-      } catch (e) {
-        console.warn("Could not locate the running story:", e);
-      }
-      const playing =
-        gameState.running != null &&
-        (gameState.running.story as unknown) === story;
+    notice: ({ game, at }, busyMs) => {
       connection.sendNotification(WorkerBusyMessage.type, {
         busyMs: Math.round(busyMs),
-        location,
-        routingTo: playing ? null : routingTo,
+        location:
+          game.documentLocationOf(at) ?? game.getLastExecutedDocumentLocation(),
+        routingTo: gameState.running === game ? null : routingTo,
       });
     },
   });
+  gameState.systemConfiguration.progress = (game, at) => busy({ game, at });
 
   connection.addEventListener("message", (e: MessageEvent) => {
     const message = e.data;
@@ -876,6 +1004,14 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
     if (PlayMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => play(message.params));
+      return;
+    }
+    if (SetPreviewAudioMessage.type.isRequest(message)) {
+      connection.sendResponse(message, () => {
+        previewAudio = message.params.enabled;
+        gameState.game?.setPreviewAudio(previewAudio);
+        return {};
+      });
       return;
     }
     if (ConnectPlayMessage.type.isRequest(message)) {
@@ -898,15 +1034,12 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
     if (StartPlayMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
-        const { run, paused, seconds } = message.params;
+        const { run, paused } = message.params;
         const { game } = runningAs(run);
         if (paused) {
           game.pause();
         }
         game.start();
-        if (seconds) {
-          game.skip(seconds);
-        }
         return {};
       });
       return;

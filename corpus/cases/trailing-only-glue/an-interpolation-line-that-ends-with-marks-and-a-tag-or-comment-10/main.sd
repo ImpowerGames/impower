@@ -1,0 +1,4 @@
+scene start
+  {3} .. > # tag
+  .. B
+end

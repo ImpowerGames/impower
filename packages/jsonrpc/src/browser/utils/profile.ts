@@ -39,7 +39,11 @@ export const setRetainProfilerEntries = (retain: boolean) => {
   retainEntries = retain;
 };
 
-export const profilePhase = (mark: "start" | "end", name: string) => {
+export const profilePhase = (
+  mark: "start" | "end",
+  name: string,
+  detail?: Readonly<Record<string, unknown>>,
+) => {
   if (mark !== "end") {
     const startMark = `${name} start`;
     performance.mark(startMark);
@@ -59,7 +63,7 @@ export const profilePhase = (mark: "start" | "end", name: string) => {
   if (start === undefined) {
     return;
   }
-  performance.measure(name, { start, end });
+  performance.measure(name, detail ? { start, end, detail } : { start, end });
   if (!retainEntries) {
     performance.clearMeasures(name);
   }

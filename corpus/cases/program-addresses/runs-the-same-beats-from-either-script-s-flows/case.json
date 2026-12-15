@@ -1,0 +1,8 @@
+{
+  "area": "program-addresses",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programAddresses.test.ts",
+    "test": "two scripts with a statement on the same line > runs the same beats from either script's flows"
+  }
+}

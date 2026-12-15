@@ -11,8 +11,9 @@ doesn't cover:
 1. **A multi-target build** — an SSR'd API bundle, browser page bundles, a
    service worker, and several workers built by a *different* bundler (esbuild,
    in sibling packages).
-2. **Custom SSG** — render the root Preact component to HTML and inline the
-   editor's compiled Tailwind into the page, so it's styled before JS runs.
+2. **Custom SSG** — inline the editor's compiled Tailwind into the page shell,
+   so it's styled before JS runs. `<div id="root">` ships empty and the client
+   renders the editor into it, so no control is on screen before its handlers.
 3. **A Fastify-mounted dev server** — the dev server is the Fastify app with
    Vite attached as middleware, not Vite's own server.
 
@@ -33,7 +34,7 @@ needs explicitly.
   `package.json` nor a main — resolvable.) `react`/`react-dom` alias to
   `preact/compat`.
 - **`browserEnvDefine`** — Vite `define` entries replacing `import.meta.env.VITE_*`
-  / `BROWSER_*` at build time. (Standard Vite; replaced an old per-module
+  at build time. (Standard Vite; replaced an old per-module
   `var process = {...}` banner.)
 - **`viteStaticallyRenderedPagesPlugin`** — the dev SSG middleware *and* dev
   worker hot-reload (below).
@@ -56,28 +57,27 @@ there is no custom asset-loader plugin.
 1. **`clean`** — wipe `out/`.
 2. **`copyPublic`** — copy `src/public` → `out/public` (fonts, icons, manifest).
 3. **`buildApi`** — bundle `src/api/index.ts` → `out/api/index.js` (SSR/ESM).
-   This **inlines almost everything**; only `fastify`, `dotenv`, and
-   `googleapis` are left external. (Verify with
-   `grep -oE "from ['\"][^.][^'\"]+" out/api/index.js | sort -u`.) That's why the
-   Docker runtime image needs only those few packages — see *Deployment*.
+   The runtime image installs the remaining external packages. (Verify with
+   `grep -oE "from ['\"][^.][^'\"]+" out/api/index.js | sort -u`.) See *Deployment*.
 4. **`buildPages`** — bundle `src/pages/**/*.ts` browser entries → `out/public`.
-5. **`expandPageComponents`** (the SSG) — for each page HTML shell: render the
-   root Preact component into `<div id="root">`, compile impower-ui's Tailwind
-   (via a transient middleware-mode Vite server hitting
-   `impowerUiStyleCss?direct`), and inline `normalize + theme + Tailwind` into a
+5. **`expandPageComponents`** (the SSG) — for each page HTML shell: leave
+   `<div id="root">` empty for the client to render, compile the editor's Tailwind
+   from its entry `src/modules/spark-editor/styles/editor-tailwind.css`, which imports
+   impower-ui's `style.css` and keeps tests, galleries and docs out of the class scan (via a
+   transient middleware-mode Vite server hitting `editorTailwindCss?direct`), and inline `normalize + theme + Tailwind` into a
    `<style id="ssg-css">` block. Writes the styled HTML to `out/public`.
 6. **`buildWorkers`** — run each sibling package's `esbuild.js` to emit the
-   worker bundles + build the service worker (with the `SW_RESOURCES` cache
-   manifest).
+   worker bundles, rename each to `<name>.<BUILD_ID>.js`, then build the service
+   worker (with the `SW_RESOURCES` cache manifest).
 
 ## The dev server (`serve`, `--watch`)
 
 `npm run dev` (`tsx ./build.ts --watch`) starts the Fastify app with a Vite
 server mounted in middleware mode:
 
-- Page requests hit **`viteStaticallyRenderedPagesPlugin`**, which SSGs the page
-  on the fly (same render + Tailwind inline as the prod build, via
-  `server.transformRequest` and `ssrLoadModule`).
+- Page requests hit **`viteStaticallyRenderedPagesPlugin`**, which builds the
+  page with `renderDevPage` on the fly (the same empty root and Tailwind inline
+  as the prod build, via `server.transformRequest`).
 - `optimizeDeps.entries` points the dep scanner at the **page JS**
   (`src/pages/**/*.{js,mjs,ts}`), not the contentless HTML shells — otherwise
   Vite auto-globs the `*.html` and (on Windows) the scan aborts.
@@ -97,8 +97,14 @@ The three external workers — `sparkdown-language-server`, `opfs-workspace`,
 `sparkdown-screenplay-pdf` — live in sibling packages and are bundled by their
 own `esbuild.js`. In dev, `--watch` rebuilds them from file-change events
 (`scripts/esbuild-watch.mjs`) rather than esbuild's `ctx.watch()`, which polls
-every file of the build graph. The app loads them as
-`new Worker("/<name>.js")`. They're a separate bundler from Vite on purpose:
+every file of the build graph. The app loads them through
+`getWorkerUrl(name, import.meta.env.BUILD_ID)` (`src/workers/workerUrl.ts`).
+A production build takes one `BUILD_ID`, which is also the service worker's
+cache version. `buildPages` injects it into the client, and `buildWorkers`
+renames each worker to `/<name>.<BUILD_ID>.js`, so a page can only start the
+workers of its own build. Development has no `BUILD_ID` and serves
+`/<name>.js`. The service worker's install waits for the whole precache, so a
+new build activates only once every file is cached. They're a separate bundler from Vite on purpose:
 they're reusable packages with their own build, also consumed by the VS Code
 extension.
 
@@ -149,9 +155,9 @@ uses the single root lockfile):
    `out/api/index.js`), plus `out/`. Entry: `node out/api/index.js`.
 
 `impower-dev.cloudbuild.yaml` builds that image, pushes to Artifact Registry,
-and deploys to Cloud Run. The build-time public config (`VITE_SPARKDOWN_PLAYER_ORIGIN`,
-the public `BROWSER_GOOGLE_*` keys) is passed as `--build-arg`s; the player app
-deploys the same way (static `dist/` served by nginx).
+and deploys to Cloud Run. The build passes the player origin through the
+`VITE_SPARKDOWN_PLAYER_ORIGIN` build argument. The player app serves its static
+`dist/` with nginx.
 
 > **Traffic must serve "latest".** The deploy step is `gcloud run services
 > update --image=…`, which creates a new revision but only migrates traffic if

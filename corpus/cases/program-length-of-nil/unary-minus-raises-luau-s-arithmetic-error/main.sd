@@ -1,0 +1,4 @@
+scene start
+  & local n = -x
+  After.
+end

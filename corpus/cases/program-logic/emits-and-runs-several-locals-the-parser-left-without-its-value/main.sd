@@ -1,0 +1,5 @@
+scene start
+  local a, b =
+  b = 2
+  Hello {a == nil} {b}.
+end

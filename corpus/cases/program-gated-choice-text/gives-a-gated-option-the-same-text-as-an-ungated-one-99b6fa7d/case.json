@@ -1,0 +1,8 @@
+{
+  "area": "program-gated-choice-text",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programGatedChoiceText.test.ts",
+    "test": "choice text with collapseWhitespace true > gives a gated option the same text as an ungated one"
+  }
+}

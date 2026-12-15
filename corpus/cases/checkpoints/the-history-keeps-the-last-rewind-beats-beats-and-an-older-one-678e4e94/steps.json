@@ -1,0 +1,9 @@
+[
+  {"op":"createVm","options":{"rewindBeats":2}},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"history","as":"h"},
+  {"op":"restore","snapshot":"h-1"},
+  {"op":"run"}
+]

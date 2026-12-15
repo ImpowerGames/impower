@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a = false
+  local ender = 5
+  local x = if a then 1 else
+    ender
+  return x
+end

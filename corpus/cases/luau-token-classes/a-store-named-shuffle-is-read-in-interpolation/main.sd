@@ -1,0 +1,5 @@
+store shuffle = 1
+
+scene start
+  You have {shuffle} left.
+end

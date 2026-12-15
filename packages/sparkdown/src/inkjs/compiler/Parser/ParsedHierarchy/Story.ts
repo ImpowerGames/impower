@@ -8,7 +8,7 @@ import {
   tapResolution,
 } from "./ResolutionTap";
 import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
-import type { ErrorHandler } from "../../../../runtime/Error";
+import type { DiagnosticDetail, ErrorHandler } from "../../../../runtime/Error";
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
 import { FlowBase } from "./Flow/FlowBase";
@@ -30,6 +30,7 @@ import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../runtime/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/LuauUnitNodes";
+import { ClosureExpression } from "./Expression/ClosureExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { VariableReference } from "./Variable/VariableReference";
 
@@ -556,6 +557,7 @@ export class Story extends FlowBase {
             if (
               prop.expression &&
               !(prop.expression instanceof ObjectExpression) &&
+              !(prop.expression instanceof ClosureExpression) &&
               !(prop.expression instanceof VariableReference)
             ) {
               const variableIdentifier = new Identifier(
@@ -821,6 +823,7 @@ export class Story extends FlowBase {
     // Node that raised the diagnostic (see `ParsedObject.Error`). Defaults to
     // `source` for the direct callers that don't bubble through a parent.
     raiser?: ParsedObject,
+    detail?: DiagnosticDetail,
   ) => {
     let errorType: ErrorType = isWarning ? ErrorType.Warning : ErrorType.Error;
 
@@ -844,6 +847,7 @@ export class Story extends FlowBase {
         !!isWarning,
         hidden ? null : (reportedAt ?? null),
         true,
+        detail,
       );
       if (hidden) {
         // The only position this diagnostic has is the declaration of the
@@ -877,7 +881,7 @@ export class Story extends FlowBase {
             endCharacterNumber: debugMetadata.endCharacterNumber,
           }
         : null;
-      this._errorHandler(message, errorType, metadata);
+      this._errorHandler(message, errorType, metadata, detail ?? null);
     } else {
       let sb = "";
       if (source instanceof AuthorWarning) {
@@ -1031,6 +1035,7 @@ export class Story extends FlowBase {
           if (
             symbolType === SymbolType.Temp ||
             symbolType === SymbolType.Arg ||
+            symbolType === SymbolType.Struct ||
             (obj instanceof FlowBase && !obj.isFunction)
           ) {
             continue;

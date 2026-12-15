@@ -1,0 +1,8 @@
+{
+  "area": "luau-forms-the-converter-reads",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauFormsTheConverterReads.test.ts",
+    "test": "an assignment after a repeat loop's call condition on the same line (#1373) > the assignment runs after the loop"
+  }
+}

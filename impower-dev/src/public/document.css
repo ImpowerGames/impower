@@ -1,14 +1,80 @@
 @font-face {
+  font-family: "Folio UI";
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-007D, U+007F-10FFFF;
+  src: url("/fonts/open-sans-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Folio UI";
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0000-007D, U+007F-10FFFF;
+  src: url("/fonts/open-sans-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Folio UI";
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0000-007D, U+007F-10FFFF;
+  src: url("/fonts/open-sans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Folio UI";
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+007E;
+  src: url("/fonts/courier-prime-sans.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Folio UI";
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+007E;
+  src: url("/fonts/courier-prime-sans-bold.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Folio UI";
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+007E;
+  src: url("/fonts/courier-prime-sans-bold.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Folio UI Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
+  size-adjust: 105.22%;
+  ascent-override: 101.65%;
+  descent-override: 27.86%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Courier Prime Sans Fallback";
+  src: local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono"), local("Cousine");
+  size-adjust: 100.16%;
+  ascent-override: 69.27%;
+  descent-override: 31.35%;
+  line-gap-override: 0%;
+}
+
+@font-face {
   font-family: "Courier Prime Sans";
   font-weight: 400;
-  font-display: block;
+  font-display: swap;
   src: url("/fonts/courier-prime-sans.ttf") format("truetype");
 }
 
 @font-face {
   font-family: "Courier Prime Sans";
-  font-weight: 700;
-  font-display: block;
+  font-weight: 600 700;
+  font-display: swap;
   src: url("/fonts/courier-prime-sans-bold.ttf") format("truetype");
 }
 
@@ -16,15 +82,15 @@
   font-family: "Courier Prime Sans";
   font-style: italic;
   font-weight: 400;
-  font-display: block;
+  font-display: swap;
   src: url("/fonts/courier-prime-sans-italic.ttf") format("truetype");
 }
 
 @font-face {
   font-family: "Courier Prime Sans";
   font-style: italic;
-  font-weight: 700;
-  font-display: block;
+  font-weight: 600 700;
+  font-display: swap;
   src: url("/fonts/courier-prime-sans-bold-italic.ttf") format("truetype");
 }
 
@@ -68,20 +134,6 @@
 :root {
   color-scheme: dark;
   --screenplay-preview-texture: url("/noisetexture.png");
-  --statusbar-height: 28px;
-  --toolbar-height: 41px;
-  --navbar-height: 60px;
-  --navbar-display: flex;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --cm-keyboard-height: 0px;
-  --cm-top-offset: 0px;
-  --cm-bottom-offset: 0px;
-}
-
-* {
-  overscroll-behavior: none;
-  touch-action: pan-y;
 }
 
 html,
@@ -102,21 +154,71 @@ body {
 
   padding: 0;
   margin: 0;
+}
 
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
-    Arial, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-    "Segoe UI Symbol";
+body {
+  contain: layout;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 html {
-  background-color: var(--theme-color-primary-bg);
+  background-color: var(--bg);
 }
 
-.keyboard-open body {
-  --navbar-display: none;
+[data-script-only] .sparkdown-script-editor-root .cm-status {
+  display: none;
 }
 
-main {
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+html.keyboard-open,
+html.keyboard-open body {
+  touch-action: pinch-zoom;
+}
+
+[data-phone-shell]:not([data-editing]) .sparkdown-script-editor-root .cm-keyboard-toolbar,
+[data-editing]:not([data-phone-shell]) .sparkdown-script-editor-root .cm-keyboard-toolbar,
+html:not(.keyboard-open) [data-phone-shell] .sparkdown-script-editor-root .cm-keyboard-toolbar {
+  display: none;
+}
+
+html:has([data-keyboard-panel]) [data-phone-shell][data-editing] .sparkdown-script-editor-root .cm-keyboard-toolbar {
+  display: flex;
+}
+
+[data-editing]:not([data-script-only]) [data-script-column] {
+  --script-scroll-top-space: var(--script-header-height);
+}
+
+[data-phone-shell][data-editing] [data-script-column] {
+  --script-scroll-bottom-space: calc(var(--writer-bar-height) + var(--bottom-navigation-height) + env(safe-area-inset-bottom));
+}
+
+@supports (overflow-clip-margin: 1px) {
+  html.keyboard-open body:has([data-phone-shell][data-editing]),
+  html.keyboard-open body:has([data-phone-shell][data-editing]) #app {
+    overflow-clip-margin: var(--keyboard-height);
+  }
+
+  html.keyboard-open [data-phone-shell][data-editing] #screen-panel {
+    height: calc(100% + var(--keyboard-height));
+  }
+
+  html.keyboard-open [data-phone-shell][data-editing] .sparkdown-script-editor-root .cm-panels-bottom {
+    position: absolute;
+    transform: translateY(calc(-1 * var(--keyboard-height)));
+  }
+}
+
+#app {
   position: absolute;
   top: 0;
   left: 0;
@@ -135,15 +237,10 @@ main {
   margin: 0;
 }
 
-input,
-textarea {
-  overscroll-behavior: none;
-}
-
 .picker * {
   pointer-events: auto;
 }
 
 .cm-context-menu {
-  background-color: var(--theme-color-panel);
+  background-color: var(--panel);
 }

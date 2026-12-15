@@ -1,0 +1,7 @@
+scene start
+  choose
+    * BUNNY [send]: <wait=1>[Say nothing]
+  end
+  Done.
+  done
+end

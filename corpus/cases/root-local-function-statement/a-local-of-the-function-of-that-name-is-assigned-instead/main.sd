@@ -1,0 +1,9 @@
+scene start
+  local function g() return 1 end
+  local function change()
+    local g = nil
+    function g() return 3 end
+    return g()
+  end
+  Got {change()} {g()}.
+end

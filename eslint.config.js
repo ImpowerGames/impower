@@ -1,13 +1,271 @@
+import { builtinModules } from "node:module";
+import tsParser from "@typescript-eslint/parser";
 import yml from "eslint-plugin-yml";
 import sparkdownGrammar from "./packages/eslint-plugin-sparkdown-grammar/src/index.ts";
 
+const SCRIPT_FILES = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
+
+const GRAMMAR_SOURCES = {
+  story: "definitions/yaml/sparkdown.language-grammar.yaml",
+  luau: "definitions/yaml/sparkdown-luau.language-grammar.yaml",
+};
+
+const importFormSyntax = (source, message) =>
+  [
+    `ImportDeclaration[source.value=${source}]`,
+    `ExportNamedDeclaration[source.value=${source}]`,
+    `ExportAllDeclaration[source.value=${source}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${source}]`,
+    `ImportExpression[source.value=${source}]`,
+    `ImportExpression[source.quasis.0.value.raw=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${source}]`,
+    `TSImportType[argument.literal.value=${source}]`,
+  ].map((selector) => ({ selector, message }));
+
+const RADIX_SYNTAX = importFormSyntax(
+  "/^@radix-ui[^a-z0-9-]/",
+  "Import @radix-ui/* only inside packages/impower-ui; use the @impower/impower-ui component that wraps the primitive instead.",
+);
+
+const IMPOWER_UI_SRC_SYNTAX = importFormSyntax(
+  "/(^|\\/)packages\\/impower-ui\\/src(\\/|$)/",
+  "Import impower-ui through its package entries (@impower/impower-ui/components, /layout and the rest of packages/impower-ui/package.json exports), never by relative path into packages/impower-ui/src.",
+);
+
+const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
+
+const VALIDATOR_BOUNDARY_EXCEPTIONS = ["packages/sparkdown/src/compiler/validators/OpaquePass.ts"];
+
+const VALIDATOR_SYNTAX = importFormSyntax(
+  "/^@lezer\\/common(\\/.*)?$|(^|\\/)(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry)(\\.[cm]?[jt]s)?$/",
+  "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, the document registry nor @lezer/common there. An OpaquePass file is the listed exception.",
+);
+
+const INTERPRETER_FILES = [
+  "packages/spark-engine/src/game/modules/interpreter/**/*.ts",
+];
+
+const INTERPRETER_SIZE_RULES = {
+  "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": [
+    "error",
+    { max: 100, skipBlankLines: true, skipComments: true },
+  ],
+  complexity: ["error", 25],
+  "max-params": ["error", 7],
+};
+
+const INTERPRETER_COLLABORATOR_FILES = [
+  "packages/spark-engine/src/game/modules/interpreter/{context,queue,parse,timeline}/**",
+];
+
+const INTERPRETER_COLLABORATOR_SYNTAX = importFormSyntax(
+  "/(^|\\/)(InterpreterModule|Game|Module|Connection|AssetModule|AudioModule|UIModule|WorldModule|CoreModule|SynthBuffer)(\\.[cm]?[jt]s)?$|(^|\\/)core\\/classes\\/messages(\\/|$)/",
+  "A pure collaborator under packages/spark-engine/src/game/modules/interpreter/{context,queue,parse,timeline} must stay isolated from live engine and transport classes: import neither InterpreterModule, Game, Module, Connection, AssetModule nor sibling Module/RPC message classes there.",
+);
+
+const INTERPRETER_FACADE_FILES = [
+  "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts",
+];
+
+const INTERPRETER_FACADE_SYNTAX = importFormSyntax(
+  "/^@impower\\/sparkdown\\/src\\/display(\\/|$)|(^|\\/)(sparkdown\\/src\\/display)(\\/|$)|(^|\\/)(readDirective|readCue)(\\.[cm]?[jt]s)?$/",
+  "InterpreterModule.ts is a thin coordinator facade: delegate display scanning, directive reading and cue resolution to InterpreterContextView, StoryLineParser, BeatQueueStore and BeatTimelineCompiler instead of importing @impower/sparkdown/src/display/*, readDirective or readCue directly.",
+);
+
+const ASSETS_MODULE_SIZE_RULES = {
+  "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
+  complexity: ["error", 25],
+  "max-params": ["error", 7],
+};
+
+const ASSETS_COLLABORATOR_SYNTAX = importFormSyntax(
+  "/(^|\\/)(AssetModule|Game|UIModule|AudioModule|WorldModule|InterpreterModule|CoreModule)(\\.[cm]?[jt]s)?$/",
+  "Collaborators under packages/spark-engine/src/game/modules/assets/{resolve,predict,pins} must not import AssetModule, sibling Module classes, or Game; pass cross-module access through narrow structural ports.",
+);
+
+const ASSETS_PURE_MESSAGE_MESSAGE =
+  "Pure asset collaborators under packages/spark-engine/src/game/modules/assets/{resolve,predict} must not import Connection, Module, or request/notification message classes (aside from type-only DrawAheadPicture).";
+
+const DRAW_AHEAD_MESSAGE_SOURCE = "/(^|\\/)DrawAheadMessage(\\.[cm]?[jt]s)?$/";
+
+const ASSETS_PURE_SYNTAX = [
+  ...importFormSyntax(
+    "/^@impower\\/jsonrpc(\\/.*)?$|(^|\\/)(Connection|Module|(?!DrawAheadMessage(?:\\.[cm]?[jt]s)?$)[A-Za-z0-9_]+Message)(\\.[cm]?[jt]s)?$/",
+    ASSETS_PURE_MESSAGE_MESSAGE,
+  ),
+  ...[
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]:has(ImportSpecifier:not([imported.name="DrawAheadPicture"]))`,
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+    `ExportNamedDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `ExportAllDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `ImportExpression[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `ImportExpression[source.quasis.0.value.raw=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `TSImportType[argument.literal.value=${DRAW_AHEAD_MESSAGE_SOURCE}]:not([qualifier.name="DrawAheadPicture"])`,
+  ].map((selector) => ({ selector, message: ASSETS_PURE_MESSAGE_MESSAGE })),
+];
+
+const ASSET_MODULE_REVERSE_SYNTAX = importFormSyntax(
+  "/(^|\\/)(loadingBeats|pictureRuns|previewWindow)(\\.[cm]?[jt]s)?$/",
+  "AssetModule.ts delegates preloading and lookahead math to AssetItemResolver, SceneAssetPredictor, and AssetPinCoordinator; do not import loadingBeats, pictureRuns, or previewWindow directly in AssetModule.ts.",
+);
+
+const HOST_FREE_FILES = ["packages/spark-debug-adapter/**"];
+
+const NODE_BUILTINS = builtinModules.filter((name) => /^[a-z][a-z0-9_]*$/.test(name));
+
+const HOST_FREE_SYNTAX = importFormSyntax(
+  `/^(vscode|node:.*|(${NODE_BUILTINS.join("|")})([^a-z0-9_-].*)?)$/`,
+  "packages/spark-debug-adapter runs in a browser page as well as the extension host: import neither vscode nor a Node built-in there; take host services through a constructor option.",
+);
+
+const FORM_CONTROL_MESSAGE =
+  "Render form controls only inside packages/impower-ui; use its Switch, Select, TextField or ChoiceGroup instead of a bare <input>, <select> or <textarea>.";
+
+const FORM_CONTROL_SYNTAX = [
+  {
+    selector:
+      'JSXOpeningElement[name.name=/^(select|textarea)$/], JSXOpeningElement[name.name="input"]:not(:has(JSXAttribute[name.name="type"][value.value="file"]))',
+    message: FORM_CONTROL_MESSAGE,
+  },
+];
+
+const BUTTON_DIALOG_MESSAGE =
+  'Render buttons, dialogs and menus only inside packages/impower-ui; use its Button, Dialog, DockedDialog, Popover or Dropdown instead of a bare <button> or a hand-written role="dialog", "menu" or "menuitem".';
+
+const BUTTON_DIALOG_ROLES = "/^(dialog|menu|menuitem)$/";
+
+const BUTTON_DIALOG_SYNTAX = [
+  {
+    selector: [
+      'JSXOpeningElement[name.name="button"]',
+      `JSXAttribute[name.name="role"][value.value=${BUTTON_DIALOG_ROLES}]`,
+      `JSXAttribute[name.name="role"] > JSXExpressionContainer > Literal[value=${BUTTON_DIALOG_ROLES}]`,
+      `JSXAttribute[name.name="role"] > JSXExpressionContainer > TemplateLiteral[expressions.length=0] > TemplateElement[value.raw=${BUTTON_DIALOG_ROLES}]`,
+    ].join(", "),
+    message: BUTTON_DIALOG_MESSAGE,
+  },
+];
+
 export default [
+  {
+    ignores: ["**/dist/**", "**/out/**", "**/.tmp/**", "**/coverage/**"],
+  },
   ...yml.configs["flat/base"],
   {
-    files: ["definitions/yaml/sparkdown.language-grammar.yaml"],
+    files: Object.values(GRAMMAR_SOURCES),
     plugins: {
       "sparkdown-grammar": sparkdownGrammar,
     },
+    settings: { "sparkdown-grammar": GRAMMAR_SOURCES },
     rules: { ...sparkdownGrammar.configs.recommended.rules },
+  },
+  {
+    files: SCRIPT_FILES,
+    languageOptions: { parser: tsParser },
+  },
+  {
+    files: SCRIPT_FILES,
+    ignores: ["packages/impower-ui/**"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX],
+    },
+  },
+  {
+    files: HOST_FREE_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...HOST_FREE_SYNTAX],
+    },
+  },
+  {
+    files: VALIDATOR_FILES,
+    ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
+    },
+  },
+  {
+    files: INTERPRETER_FILES,
+    rules: {
+      ...INTERPRETER_SIZE_RULES,
+    },
+  },
+  {
+    files: INTERPRETER_COLLABORATOR_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...INTERPRETER_COLLABORATOR_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: INTERPRETER_FACADE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...INTERPRETER_FACADE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["impower-dev/**/*.{tsx,jsx}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...FORM_CONTROL_SYNTAX, ...BUTTON_DIALOG_SYNTAX],
+    },
+  },
+  {
+    files: ["impower-dev/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...IMPOWER_UI_SRC_SYNTAX],
+    },
+  },
+  {
+    files: ["impower-dev/src/**/*.{tsx,jsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...IMPOWER_UI_SRC_SYNTAX,
+        ...FORM_CONTROL_SYNTAX,
+        ...BUTTON_DIALOG_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/**/*.ts"],
+    rules: ASSETS_MODULE_SIZE_RULES,
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/pins/**"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSETS_COLLABORATOR_SYNTAX],
+    },
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/{resolve,predict}/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ASSETS_COLLABORATOR_SYNTAX,
+        ...ASSETS_PURE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/classes/AssetModule.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSET_MODULE_REVERSE_SYNTAX],
+    },
   },
 ];

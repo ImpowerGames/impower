@@ -1,0 +1,8 @@
+{
+  "area": "luau-unread-token",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauUnreadToken.test.ts",
+    "test": "each error has one reader > a sparkle closure's body and an alternator's arm are each one reading, recovery and nested functions included"
+  }
+}

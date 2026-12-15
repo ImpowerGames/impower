@@ -1,0 +1,8 @@
+scene start
+  if false then
+    local print = 2
+  elseif true then
+    local f = function() return type(print) end
+    Got {f()}.
+  end
+end

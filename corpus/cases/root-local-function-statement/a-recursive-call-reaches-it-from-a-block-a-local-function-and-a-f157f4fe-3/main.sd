@@ -1,0 +1,12 @@
+define thing with
+  function m()
+    function type(n)
+      if n == 0 then return 'replacement' end
+      return type(n - 1)
+    end
+    return type(1)
+  end
+end
+scene start
+  M {thing.m()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "luau-unread-form-highlighting",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauUnreadFormHighlighting.test.ts",
+    "test": "a documentation comment between attributes and their function (#1924): \"@native --- doc ending with end\\nfunction f(x) return x end\\nscene start\\n  Value {f(5)}.\\nend\\n\""
+  }
+}

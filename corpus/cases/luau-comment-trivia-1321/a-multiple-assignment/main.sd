@@ -1,0 +1,8 @@
+function f()
+  local a, w = 0, 0
+  a, w = --[[ c ]] --[[ d ]] 1, 2
+  return a + w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,5 @@
+const id = function(x) return x end :: any
+scene start
+  local w = 5
+  Value {id(w)}.
+end

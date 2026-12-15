@@ -2,10 +2,20 @@ import { ControlCommand } from "../runtime/ControlCommand";
 import type { RaisedError } from "../runtime/Error";
 import { JsonSerialisation } from "../runtime/JsonSerialisation";
 import type { InkObject } from "../runtime/Object";
-import { PRNG } from "../runtime/PRNG";
 import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
+import { writtenText } from "../display/displayStyle";
+import {
+  codeWrittenTags,
+  equalsInColonTags,
+  equalsInColonTagsInSavedStrings,
+} from "../display/storyTags";
+import {
+  codeWrittenTagsInTable,
+  equalsInColonTagsInTable,
+  scannedTable,
+} from "../runtime/displayTables";
 import { Tag } from "../runtime/Tag";
 import {
   MultiValue,
@@ -14,7 +24,7 @@ import {
   StringValue,
   type VariablePointerValue,
 } from "../runtime/Value";
-import type { ImageTracker, ProgramImage } from "./ProgramImages";
+import type { SnapshotTracker, ProgramSnapshot } from "./ProgramSnapshots";
 import type { VariablesState } from "../runtime/VariablesState";
 import { CallStack } from "../runtime/CallStack";
 import {
@@ -111,6 +121,13 @@ export interface PositionCopy {
   readonly sceneEntry: number;
 }
 
+const pushAddress = (out: number[], position: ProgramPosition | null | undefined): void => {
+  const chunk = position?.sequence.arrays.chunks[position.entry];
+  if (position && chunk) {
+    out.push(addressOf(chunkId(chunk), position.offset));
+  }
+};
+
 const entryChunkOf = (root: ProgramRoot, symbol: number): number => {
   const flow = symbol >= 0 ? root.flow(symbol) : undefined;
   const entry = flow?.arrays.chunks[0];
@@ -172,6 +189,7 @@ export interface ThreadCopy {
 
 export interface ChoiceCopy {
   readonly text: string;
+  readonly styledText: string;
   readonly tags: readonly string[] | null;
   readonly index: number;
   readonly sourcePath: string;
@@ -323,6 +341,22 @@ export interface SuspendedLineEnd {
   joined: boolean;
 }
 
+export function equalsInSavedValues(obj: Record<string, any>): void {
+  if (obj["tagEquals"] !== true) equalsInColonTagsInSavedStrings(obj, ["output", "carried"]);
+}
+
+function readOutput(
+  json: any[],
+  styleCodes: boolean,
+  tagCodes: boolean,
+  tagEquals: boolean,
+): InkObject[] {
+  const output = JsonSerialisation.JArrayToRuntimeObjList(json).map((obj) =>
+    !styleCodes ? scannedTable(obj) : !tagCodes ? codeWrittenTagsInTable(obj) : obj,
+  );
+  return tagEquals ? output : output.map((obj) => equalsInColonTagsInTable(obj));
+}
+
 export class ProgramStoryState {
   position: ProgramPosition | null = null;
   blockStack: BlockEntry[] = [];
@@ -368,7 +402,7 @@ export class ProgramStoryState {
     protected _noteChanged: () => void = () => {},
     public callStack: CallStack,
   ) {
-    this.storySeed = new PRNG(new Date().getTime()).next() % 100;
+    this.storySeed = 0;
   }
 
   get frame(): CallStack.Element | null {
@@ -380,23 +414,22 @@ export class ProgramStoryState {
   }
 
   stackAddresses(): number[] {
+    const out = this.resumeAddresses();
+    pushAddress(out, this.position);
+    return out;
+  }
+
+  resumeAddresses(): number[] {
     const out: number[] = [];
-    const add = (position: ProgramPosition | null | undefined) => {
-      const chunk = position?.sequence.arrays.chunks[position.entry];
-      if (position && chunk) {
-        out.push(addressOf(chunkId(chunk), position.offset));
-      }
-    };
     const threads = this.callStack._threads;
     threads.forEach((thread, i) => {
       for (const element of thread.callstack) {
-        add(this._frames.get(element)?.returnTo);
+        pushAddress(out, this._frames.get(element)?.returnTo);
       }
       if (i < threads.length - 1) {
-        add(this._suspended.get(thread)?.position);
+        pushAddress(out, this._suspended.get(thread)?.position);
       }
     });
-    add(this.position);
     return out;
   }
 
@@ -457,16 +490,16 @@ export class ProgramStoryState {
     this.growCounts(id);
     this.visits[id] = this.visits[id]! + 1;
     this.turns[id] = this.currentTurnIndex;
-    this.images?.count(id);
+    this.snapshots?.count(id);
   }
 
   visitsMade = 0;
 
   visitLog: number[] | null = null;
 
-  images: ImageTracker | null = null;
+  snapshots: SnapshotTracker | null = null;
 
-  beatImage: ProgramImage | null = null;
+  beatSnapshot: ProgramSnapshot | null = null;
 
   get root(): ProgramRoot {
     return this._root;
@@ -672,7 +705,11 @@ export class ProgramStoryState {
       }
     } else if (obj instanceof ObjectValue) {
       const tableText = obj.value?.get("text");
-      if (tableText instanceof StringValue && tableText.isNonWhitespace) {
+      if (
+        tableText instanceof StringValue &&
+        tableText.isNonWhitespace &&
+        new StringValue(writtenText(tableText.value ?? "")).isNonWhitespace
+      ) {
         this.MarkFunctionsShown();
       }
     }
@@ -884,39 +921,56 @@ export class ProgramStoryState {
   }
 
   protected _textDirty = true;
+  protected _styledTextDirty = true;
   protected _tagsDirty = true;
   protected _currentText: string | null = null;
+  protected _currentStyledText: string | null = null;
   protected _currentTags: string[] = [];
 
   OutputStreamDirty(): void {
     this._textDirty = true;
+    this._styledTextDirty = true;
     this._tagsDirty = true;
   }
 
   get currentText(): string | null {
     if (this._textDirty) {
-      const sb = new StringBuilder();
-      let inTag = false;
-      for (const outputObj of this.outputStream) {
-        if (!inTag && outputObj instanceof StringValue) {
-          sb.Append(outputObj.value);
-        } else if (!inTag && outputObj instanceof ObjectValue) {
-          const tableText = outputObj.value?.get("text");
-          if (tableText instanceof StringValue && tableText.value) {
-            sb.Append(tableText.value);
-          }
-        } else if (outputObj instanceof ControlCommand) {
-          if (outputObj.commandType == ControlCommand.CommandType.BeginTag) {
-            inTag = true;
-          } else if (outputObj.commandType == ControlCommand.CommandType.EndTag) {
-            inTag = false;
-          }
-        }
-      }
-      this._currentText = this._cleanWhitespace(sb.toString());
+      this._currentText = this._cleanWhitespace(
+        writtenText(this.outputText()),
+      );
       this._textDirty = false;
     }
     return this._currentText;
+  }
+
+  get currentStyledText(): string | null {
+    if (this._styledTextDirty) {
+      this._currentStyledText = this._cleanWhitespace(this.outputText());
+      this._styledTextDirty = false;
+    }
+    return this._currentStyledText;
+  }
+
+  protected outputText(): string {
+    const sb = new StringBuilder();
+    let inTag = false;
+    for (const outputObj of this.outputStream) {
+      if (!inTag && outputObj instanceof StringValue) {
+        sb.Append(outputObj.value);
+      } else if (!inTag && outputObj instanceof ObjectValue) {
+        const tableText = outputObj.value?.get("text");
+        if (tableText instanceof StringValue && tableText.value) {
+          sb.Append(tableText.value);
+        }
+      } else if (outputObj instanceof ControlCommand) {
+        if (outputObj.commandType == ControlCommand.CommandType.BeginTag) {
+          inTag = true;
+        } else if (outputObj.commandType == ControlCommand.CommandType.EndTag) {
+          inTag = false;
+        }
+      }
+    }
+    return sb.toString();
   }
 
   get currentTags(): string[] {
@@ -928,13 +982,13 @@ export class ProgramStoryState {
         if (outputObj instanceof ControlCommand) {
           if (outputObj.commandType == ControlCommand.CommandType.BeginTag) {
             if (inTag && sb.Length > 0) {
-              this._currentTags.push(this._cleanWhitespace(sb.toString()));
+              this._currentTags.push(this._cleanWhitespace(writtenText(sb.toString())));
               sb.Clear();
             }
             inTag = true;
           } else if (outputObj.commandType == ControlCommand.CommandType.EndTag) {
             if (sb.Length > 0) {
-              this._currentTags.push(this._cleanWhitespace(sb.toString()));
+              this._currentTags.push(this._cleanWhitespace(writtenText(sb.toString())));
               sb.Clear();
             }
             inTag = false;
@@ -952,7 +1006,7 @@ export class ProgramStoryState {
         }
       }
       if (sb.Length > 0) {
-        this._currentTags.push(this._cleanWhitespace(sb.toString()));
+        this._currentTags.push(this._cleanWhitespace(writtenText(sb.toString())));
         sb.Clear();
       }
       this._tagsDirty = false;
@@ -1083,6 +1137,9 @@ export class ProgramStoryState {
     writer.WriteProperty("output", (w) =>
       JsonSerialisation.WriteListRuntimeObjs(w, this.outputStream),
     );
+    writer.WriteProperty("styleCodes", true);
+    writer.WriteProperty("tagCodes", true);
+    writer.WriteProperty("tagEquals", true);
     if (this.carried) {
       const carried = this.carried;
       writer.WriteProperty("carried", (w) =>
@@ -1135,6 +1192,7 @@ export class ProgramStoryState {
         for (const choice of this.generatedChoices) {
           w.WriteObjectStart();
           w.WriteProperty("text", choice.text);
+          w.WriteProperty("styled", choice.styledText);
           w.WriteProperty("tags", (tw) => {
             tw.WriteArrayStart();
             for (const tag of choice.tags ?? []) {
@@ -1321,6 +1379,7 @@ export class ProgramStoryState {
       threadCounter: this.callStack._threadCounter,
       choices: this.generatedChoices.map((choice) => ({
         text: choice.text,
+        styledText: choice.styledText,
         tags: choice.tags ? choice.tags.slice() : null,
         index: choice.index,
         sourcePath: choice.sourcePath,
@@ -1485,6 +1544,7 @@ export class ProgramStoryState {
         remap(saved.previousFlow),
       );
       choice.text = saved.text;
+      choice.styledText = saved.styledText;
       choice.tags = saved.tags ? saved.tags.slice() : null;
       choice.index = saved.index;
       choice.sourcePath = placedChoice.sourcePath ?? saved.sourcePath;
@@ -1613,6 +1673,7 @@ export class ProgramStoryState {
 
   readState(obj: Record<string, any>, codec: StateCodec): void {
     codec.check?.(obj);
+    equalsInSavedValues(obj);
     this.beginLoad();
     codec.beginRead?.();
     try {
@@ -1636,18 +1697,18 @@ export class ProgramStoryState {
     this._noteChanged();
     this.onBeginLoad?.();
     this.generatedChoices.length = 0;
-    this.images?.reset(null);
-    this.beatImage = null;
+    this.snapshots?.reset(null);
+    this.beatSnapshot = null;
     JsonSerialisation.ResetObjectLoadSession();
-    const images = this.images?.images;
+    const snapshots = this.snapshots?.snapshots;
     JsonSerialisation.SetLoadSessionAnchorResolver((anchor) => {
       const found = this.variablesState.InitTableAtAnchor(anchor);
-      if (found?.restore) images?.keepTable(found.table);
+      if (found?.restore) snapshots?.keepTable(found.table);
       return found;
     });
     JsonSerialisation.SetLoadSessionCellAnchorResolver((anchor) => {
       const found = this.variablesState.InitCellAtAnchor(anchor);
-      if (found?.restore) images?.keepCell(found.cell);
+      if (found?.restore) snapshots?.keepCell(found.cell);
       return found;
     });
   }
@@ -1665,12 +1726,15 @@ export class ProgramStoryState {
     this.evaluationStack = JsonSerialisation.JArrayToRuntimeObjList(
       obj["evalStack"],
     );
-    this.outputStream = JsonSerialisation.JArrayToRuntimeObjList(obj["output"]);
+    const styleCodes = obj["styleCodes"] === true;
+    const tagCodes = obj["tagCodes"] === true;
+    const tagEquals = obj["tagEquals"] === true;
+    this.outputStream = readOutput(obj["output"], styleCodes, tagCodes, tagEquals);
     this.ForgetOpenStrings();
     this._openStringIndex = -1;
     this.carried = obj["carried"]
       ? {
-          output: JsonSerialisation.JArrayToRuntimeObjList(obj["carried"]),
+          output: readOutput(obj["carried"], styleCodes, tagCodes, tagEquals),
           lineEndPending: obj["carriedLineEndPending"] === true,
           addresses: codec.readAddresses(obj["carriedAddresses"]),
         }
@@ -1749,6 +1813,11 @@ export class ProgramStoryState {
         this.readPreviousFlow(saved),
       );
       choice.text = String(saved["text"] ?? "");
+      const styled =
+        typeof saved["styled"] === "string" ? saved["styled"] : choice.text;
+      const coded = obj["tagCodes"] === true ? styled : codeWrittenTags(styled);
+      choice.styledText =
+        obj["tagEquals"] === true ? coded : equalsInColonTags(coded);
       choice.tags = Array.isArray(saved["tags"])
         ? saved["tags"].map(String)
         : [];
@@ -1766,6 +1835,7 @@ export class ProgramStoryState {
     this.growCounts(id);
     if (visits !== null) this.visits[id] = visits;
     if (turn !== null) this.turns[id] = turn;
+    this.snapshots?.count(id);
   }
 
   CountIdOfKey(key: string, generation: number): number {

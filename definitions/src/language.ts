@@ -13,23 +13,42 @@ console.log(LOG_PREFIX + "Propagating definitions...");
 
 const WATCH_PATH = `./yaml`;
 
-const CONFIG_NAME = "sparkdown.language-config";
-const IN_CONFIG_PATH = `./yaml/${CONFIG_NAME}.yaml`;
-const OUT_CONFIG_PATHS = outPaths.map(
-  (outPath) => `${outPath}/${CONFIG_NAME}.json`,
+const CONFIG_NAMES = [
+  "sparkdown.language-config",
+  "sparkdown-luau.language-config",
+];
+const IN_CONFIG_VARIABLES_PATH = "./yaml/sparkdown.language-config-variables.yaml";
+const CONFIG_BUILDS =CONFIG_NAMES.flatMap((name) =>
+  outPaths.map((outPath) => ({
+    inPath: `./yaml/${name}.yaml`,
+    outPath: `${outPath}/${name}.json`,
+  })),
 );
 
 const GRAMMAR_NAME = "sparkdown.language-grammar";
 const IN_GRAMMAR_PATH = `./yaml/${GRAMMAR_NAME}.yaml`;
+const IN_LUAU_GRAMMAR_PATH = `./yaml/sparkdown-luau.language-grammar.yaml`;
+const LUAU_GRAMMAR_SECTIONS = ["variables", "repository"];
 const OUT_GRAMMAR_PATHS = outPaths.map(
   (outPath) => `${outPath}/${GRAMMAR_NAME}.json`,
 );
 
-const SNIPPETS_NAME = "sparkdown.language-snippets";
-const IN_SNIPPETS_PATH = `./yaml/${SNIPPETS_NAME}.yaml`;
-const OUT_SNIPPETS_PATHS = outPaths.map(
-  (outPath) => `${outPath}/${SNIPPETS_NAME}.json`,
+const SNIPPETS_NAMES = [
+  "sparkdown.language-snippets",
+  "sparkdown-luau.language-snippets",
+];
+const SNIPPETS_BUILDS = SNIPPETS_NAMES.flatMap((name) =>
+  outPaths.map((outPath) => ({
+    inPath: `./yaml/${name}.yaml`,
+    outPath: `${outPath}/${name}.json`,
+  })),
 );
+
+const STDLIB_NAME = "sparkdown.stdlib";
+const STDLIB_BUILDS = outPaths.map((outPath) => ({
+  inPath: `./yaml/${STDLIB_NAME}.yaml`,
+  outPath: `${outPath}/${STDLIB_NAME}.json`,
+}));
 
 // The original code is licensed under the MIT License
 // Copyright (c) Microsoft Corporation
@@ -93,18 +112,49 @@ declare interface TmTheme {
   settings: TmThemeSetting[];
 }
 
+const LUAU_LISTS = new WeakMap<object, Set<string>>();
+
+const wordList = (words: string[], boundary: "STORY_NAME" | "LUAU_NAME") =>
+  `{{${boundary}_START}}(?:${words.join("|")}){{${boundary}_END}}`;
+
 export const updateGrammarVariables = (
   grammar: TmGrammar,
   scopeReplacementRules?: VariableReplacer[],
 ) => {
-  const variables = grammar.variables;
+  const rawPatterns = resolveVariables(
+    grammar.variables,
+    LUAU_LISTS.get(grammar),
+  );
 
+  const variableReplacers: VariableReplacer[] = Object.entries(rawPatterns).map(
+    ([name, value]) => [new RegExp(`{{${name}}}`, "gim"), value],
+  );
+
+  transformGrammarRepository(grammar, ["begin", "end", "match"], (pattern) =>
+    replacePatternVariables(pattern, variableReplacers),
+  );
+
+  if (scopeReplacementRules) {
+    transformGrammarRepository(grammar, ["name"], (pattern) =>
+      replaceScopes(pattern, scopeReplacementRules),
+    );
+  }
+
+  checkNoZeroWidthInPatterns(grammar);
+
+  return grammar;
+};
+
+const resolveVariables = (
+  variables: MapLike<string | string[]> | undefined,
+  luauLists: Set<string> | undefined,
+): Record<string, string> => {
   const rawPatterns: Record<string, string> = {};
   for (const variableName in variables) {
     const variable = variables[variableName];
     if (variable) {
       rawPatterns[variableName] = Array.isArray(variable)
-        ? `\\b(?:${variable.join("|")})\\b`
+        ? wordList(variable, luauLists?.has(variableName) ? "LUAU_NAME" : "STORY_NAME")
         : variable;
     }
   }
@@ -167,23 +217,39 @@ export const updateGrammarVariables = (
     }
   }
 
-  const variableReplacers: VariableReplacer[] = Object.entries(rawPatterns).map(
-    ([name, value]) => [new RegExp(`{{${name}}}`, "gim"), value],
-  );
+  return rawPatterns;
+};
 
-  transformGrammarRepository(grammar, ["begin", "end", "match"], (pattern) =>
-    replacePatternVariables(pattern, variableReplacers),
-  );
+const CONFIG_TOKEN_REGEX = /{{([A-Za-z_][A-Za-z0-9_]*)}}/g;
 
-  if (scopeReplacementRules) {
-    transformGrammarRepository(grammar, ["name"], (pattern) =>
-      replaceScopes(pattern, scopeReplacementRules),
+const replaceConfigVariables = (
+  value: unknown,
+  resolved: Record<string, string>,
+  configPath: string,
+): unknown => {
+  if (typeof value === "string") {
+    return value.replace(CONFIG_TOKEN_REGEX, (_whole, name: string) => {
+      const pattern = resolved[name];
+      if (pattern === undefined) {
+        throw new Error(
+          `Config build: ${configPath} references undefined variable {{${name}}}`,
+        );
+      }
+      return pattern;
+    });
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => replaceConfigVariables(item, resolved, configPath));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        replaceConfigVariables(item, resolved, configPath),
+      ]),
     );
   }
-
-  checkNoZeroWidthInPatterns(grammar);
-
-  return grammar;
+  return value;
 };
 
 function checkNoZeroWidthInPatterns(grammar: TmGrammar): void {
@@ -427,35 +493,200 @@ const transformGrammarRule = (
   }
 };
 
-const generatedWarning = (inYamlPath: string, outJsonPath: string) => {
-  const yamlRel = path.relative(path.dirname(outJsonPath), inYamlPath);
+const generatedWarning = (
+  inYamlPaths: string | string[],
+  outJsonPath: string,
+) => {
+  const yamlRels = [inYamlPaths].flat().map((inYamlPath) =>
+    path.relative(path.dirname(outJsonPath), inYamlPath).replace(/\\/g, "/"),
+  );
   return [
-    `Generated from ${yamlRel.replace(/\\/g, "/")} by @impower/definitions.`,
+    `Generated from ${yamlRels.join(" and ")} by @impower/definitions.`,
     `Do NOT edit this JSON file directly — your changes will be lost on the next build.`,
     `Edit the YAML source instead, then run \`npm run language\` from definitions/.`,
   ];
 };
 
-const buildJson = async (inYamlPath: string, outJsonPath: string) => {
-  const text = await fs.promises.readFile(inYamlPath, "utf8");
-  const parsed = YAML.parse(text);
+const writeJson = async (
+  parsed: TmGrammar,
+  inYamlPaths: string | string[],
+  outJsonPath: string,
+) => {
   applyDefaultMatch(parsed);
   const resolved = updateGrammarVariables(parsed);
   const stamped = {
-    _generated_: generatedWarning(inYamlPath, outJsonPath),
+    _generated_: generatedWarning(inYamlPaths, outJsonPath),
     ...resolved,
   };
   const json = JSON.stringify(stamped, null, 2);
   await fs.promises.writeFile(outJsonPath, json);
 };
 
+const buildJson = async (inYamlPath: string, outJsonPath: string) => {
+  const text = await fs.promises.readFile(inYamlPath, "utf8");
+  await writeJson(YAML.parse(text), inYamlPath, outJsonPath);
+};
+
+const STDLIB_FUNCTION_KEYS = new Set([
+  "arity",
+  "minArgs",
+  "pure",
+  "validatesArgs",
+  "deprecated",
+  "params",
+]);
+const STDLIB_PURE_TYPES = new Set(["number", "string"]);
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+const isNameList = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every((name) => typeof name === "string" && name.length > 0) &&
+  new Set(value).size === value.length;
+
+const validateStdLib = (stdlib: any, inYamlPath: string): void => {
+  const fail = (message: string): never => {
+    throw new Error(`${inYamlPath}: ${message}`);
+  };
+  const functions = stdlib?.functions;
+  if (functions == null || typeof functions !== "object") {
+    fail("`functions` must be a map of function names to signatures");
+  }
+  for (const [name, signature] of Object.entries<any>(functions)) {
+    for (const key of Object.keys(signature ?? {})) {
+      if (!STDLIB_FUNCTION_KEYS.has(key)) {
+        fail(`\`${name}\` has an unknown key \`${key}\``);
+      }
+    }
+    const { arity, minArgs, pure, validatesArgs, deprecated, params } =
+      signature;
+    if (arity !== "variadic" && !isCount(arity)) {
+      fail(`\`${name}.arity\` must be a count or \`variadic\``);
+    }
+    if (minArgs !== undefined && (arity !== "variadic" || !isCount(minArgs))) {
+      fail(`\`${name}.minArgs\` must be a count on a variadic function`);
+    }
+    if (
+      pure !== undefined &&
+      pure !== true &&
+      !(
+        Array.isArray(pure) &&
+        pure.length > 0 &&
+        pure.every((type) => STDLIB_PURE_TYPES.has(type))
+      )
+    ) {
+      fail(`\`${name}.pure\` must be \`true\` or a list of number and string`);
+    }
+    if (validatesArgs !== undefined && validatesArgs !== true) {
+      fail(`\`${name}.validatesArgs\` must be \`true\` when present`);
+    }
+    if (deprecated !== undefined && typeof deprecated !== "string") {
+      fail(`\`${name}.deprecated\` must be a message`);
+    }
+    const required = arity === "variadic" ? (minArgs ?? 0) : arity;
+    if (
+      params !== undefined &&
+      !(
+        Array.isArray(params) &&
+        params.length === required &&
+        params.every((type) => typeof type === "string" && type.length > 0)
+      )
+    ) {
+      fail(
+        `\`${name}.params\` must name the expected type of each of its ${required} required arguments`,
+      );
+    }
+  }
+  if (!isNameList(stdlib.constants)) {
+    fail("`constants` must be a list of distinct names");
+  }
+  if (!isNameList(stdlib.methods)) {
+    fail("`methods` must be a list of distinct names");
+  }
+  for (const [receiver, aliases] of Object.entries<any>(
+    stdlib.inkAliases ?? {},
+  )) {
+    for (const [method, alias] of Object.entries<any>(aliases ?? {})) {
+      if (
+        typeof alias?.target !== "string" ||
+        (alias.argCount !== undefined && !isCount(alias.argCount))
+      ) {
+        fail(
+          `\`inkAliases.${receiver}.${method}\` must name a \`target\` and may name an \`argCount\``,
+        );
+      }
+    }
+  }
+};
+
+const buildStdLibJson = async (inYamlPath: string, outJsonPath: string) => {
+  const stdlib = YAML.parse(await fs.promises.readFile(inYamlPath, "utf8"));
+  validateStdLib(stdlib, inYamlPath);
+  const stamped = {
+    _generated_: generatedWarning(inYamlPath, outJsonPath),
+    ...stdlib,
+  };
+  await fs.promises.writeFile(outJsonPath, JSON.stringify(stamped, null, 2));
+};
+
+const buildConfigJson = async (inYamlPath: string, outJsonPath: string) => {
+  const config = YAML.parse(await fs.promises.readFile(inYamlPath, "utf8"));
+  const variables = YAML.parse(
+    await fs.promises.readFile(IN_CONFIG_VARIABLES_PATH, "utf8"),
+  );
+  const resolved = resolveVariables(variables, undefined);
+  await writeJson(
+    replaceConfigVariables(config, resolved, inYamlPath) as TmGrammar,
+    [inYamlPath, IN_CONFIG_VARIABLES_PATH],
+    outJsonPath,
+  );
+};
+
+const readGrammarSource = async () => {
+  const story = YAML.parse(await fs.promises.readFile(IN_GRAMMAR_PATH, "utf8"));
+  const luau = YAML.parse(
+    await fs.promises.readFile(IN_LUAU_GRAMMAR_PATH, "utf8"),
+  );
+  const foreign = Object.keys(luau ?? {}).filter(
+    (key) => !LUAU_GRAMMAR_SECTIONS.includes(key),
+  );
+  if (foreign.length > 0) {
+    throw new Error(
+      `Grammar build: ${IN_LUAU_GRAMMAR_PATH} may hold only ${LUAU_GRAMMAR_SECTIONS.join(" and ")}; ` +
+        `move ${foreign.join(", ")} to ${IN_GRAMMAR_PATH}`,
+    );
+  }
+  LUAU_LISTS.set(
+    story,
+    new Set(Object.keys(luau?.variables ?? {}).filter((name) => Array.isArray(luau.variables[name]))),
+  );
+  for (const section of LUAU_GRAMMAR_SECTIONS) {
+    const twice = Object.keys(luau?.[section] ?? {}).filter((name) =>
+      Object.hasOwn(story[section] ?? {}, name),
+    );
+    if (twice.length > 0) {
+      throw new Error(
+        `Grammar build: ${section} defined in both ${IN_GRAMMAR_PATH} and ${IN_LUAU_GRAMMAR_PATH}: ${twice.join(", ")}`,
+      );
+    }
+    story[section] = { ...story[section], ...luau?.[section] };
+  }
+  return story;
+};
+
+const buildGrammarJson = async (outJsonPath: string) => {
+  await writeJson(
+    await readGrammarSource(),
+    [IN_GRAMMAR_PATH, IN_LUAU_GRAMMAR_PATH],
+    outJsonPath,
+  );
+};
+
 const LUAU_FILE_GRAMMAR_NAME = "sparkdown-luau.language-grammar";
 
-const buildLuauFileGrammarJson = async (
-  inYamlPath: string,
-  outGrammarPath: string,
-) => {
-  const parsed = YAML.parse(await fs.promises.readFile(inYamlPath, "utf8"));
+const buildLuauFileGrammarJson = async (outGrammarPath: string) => {
+  const parsed = await readGrammarSource();
   const root = parsed.luauFile;
   if (!root?.rule || !parsed.repository?.[root.rule]) {
     throw new Error(
@@ -467,7 +698,7 @@ const buildLuauFileGrammarJson = async (
     `${LUAU_FILE_GRAMMAR_NAME}.json`,
   );
   const grammar = {
-    _generated_: generatedWarning(inYamlPath, outJsonPath),
+    _generated_: generatedWarning(IN_GRAMMAR_PATH, outJsonPath),
     name: root.name,
     scopeName: root.scopeName,
     fileTypes: root.fileTypes,
@@ -476,27 +707,121 @@ const buildLuauFileGrammarJson = async (
   await fs.promises.writeFile(outJsonPath, JSON.stringify(grammar, null, 2));
 };
 
+const LAYOUT_VERBS_MODULE_NAME = "sparkdown.layout-verbs";
+
+const buildLayoutVerbsModule = async (outGrammarPath: string) => {
+  const parsed = await readGrammarSource();
+  const verbs: unknown = parsed.variables?.LAYOUT_CONTROL_KEYWORDS;
+  if (
+    !Array.isArray(verbs) ||
+    verbs.length === 0 ||
+    !verbs.every((verb) => typeof verb === "string" && /^[a-z]+$/.test(verb))
+  ) {
+    throw new Error(
+      `Grammar build: the grammar's \`variables.LAYOUT_CONTROL_KEYWORDS\` must be a non-empty list of lowercase words (got ${JSON.stringify(verbs)})`,
+    );
+  }
+  const outModulePath = path.join(
+    path.dirname(outGrammarPath),
+    `${LAYOUT_VERBS_MODULE_NAME}.ts`,
+  );
+  const source = [
+    `export const LAYOUT_VERBS = [${verbs.map((verb) => JSON.stringify(verb)).join(", ")}] as const;`,
+    ``,
+    `export type LayoutVerb = (typeof LAYOUT_VERBS)[number];`,
+    ``,
+    `export const LayoutVerb = {`,
+    ...verbs.map((verb) => `  ${verb}: ${JSON.stringify(verb)},`),
+    `} as const satisfies { [V in LayoutVerb]: V };`,
+    ``,
+    `export const isLayoutVerb = (value: string): value is LayoutVerb =>`,
+    `  (LAYOUT_VERBS as readonly string[]).includes(value);`,
+    ``,
+  ].join("\n");
+  await fs.promises.writeFile(outModulePath, source);
+};
+
+const CLAUSE_WORDS_MODULE_NAME = "sparkdown.clause-words";
+
+const buildClauseWordsModule = async (outGrammarPath: string) => {
+  const parsed = await readGrammarSource();
+  const words: unknown = parsed.variables?.ASSET_VALUE_CLAUSE_KEYWORDS;
+  if (
+    !Array.isArray(words) ||
+    words.length === 0 ||
+    !words.every((word) => typeof word === "string" && /^[a-z]+$/.test(word))
+  ) {
+    throw new Error(
+      `Grammar build: the grammar's \`variables.ASSET_VALUE_CLAUSE_KEYWORDS\` must be a non-empty list of lowercase words (got ${JSON.stringify(words)})`,
+    );
+  }
+  const outModulePath = path.join(
+    path.dirname(outGrammarPath),
+    `${CLAUSE_WORDS_MODULE_NAME}.ts`,
+  );
+  const source = [
+    `export const ASSET_VALUE_CLAUSE_WORDS = [${words.map((word) => JSON.stringify(word)).join(", ")}] as const;`,
+    ``,
+  ].join("\n");
+  await fs.promises.writeFile(outModulePath, source);
+};
+
+const TEXT_COMMAND_MODULE_NAME = "sparkdown.text-command";
+
+const buildTextCommandModule = async (outGrammarPath: string) => {
+  const grammar = JSON.parse(await fs.promises.readFile(outGrammarPath, "utf8"));
+  const command: unknown = grammar.repository?.TextCommand?.match;
+  const content: unknown = grammar.repository?.TextCommandContent?.match;
+  if (typeof command !== "string" || typeof content !== "string") {
+    throw new Error(
+      "Grammar build: the grammar's `TextCommand` and `TextCommandContent` rules must each have a `match`",
+    );
+  }
+  const outModulePath = path.join(
+    path.dirname(outGrammarPath),
+    `${TEXT_COMMAND_MODULE_NAME}.ts`,
+  );
+  const source = [
+    `export const TEXT_COMMAND = ${JSON.stringify(command)};`,
+    ``,
+    `export const TEXT_COMMAND_CONTENT = ${JSON.stringify(content)};`,
+    ``,
+  ].join("\n");
+  await fs.promises.writeFile(outModulePath, source);
+};
+
 const build = async () => {
   console.log(LOG_PREFIX + `build started`);
   await Promise.all(
-    OUT_CONFIG_PATHS.map((outPath) => buildJson(IN_CONFIG_PATH, outPath)),
+    CONFIG_BUILDS.map(({ inPath, outPath }) => buildConfigJson(inPath, outPath)),
   );
   await Promise.all(
-    OUT_GRAMMAR_PATHS.map((outPath) => buildJson(IN_GRAMMAR_PATH, outPath)),
+    OUT_GRAMMAR_PATHS.map((outPath) => buildGrammarJson(outPath)),
   );
   await Promise.all(
-    OUT_GRAMMAR_PATHS.map((outPath) =>
-      buildLuauFileGrammarJson(IN_GRAMMAR_PATH, outPath),
-    ),
+    OUT_GRAMMAR_PATHS.map((outPath) => buildLuauFileGrammarJson(outPath)),
   );
   await Promise.all(
-    OUT_SNIPPETS_PATHS.map((outPath) => buildJson(IN_SNIPPETS_PATH, outPath)),
+    OUT_GRAMMAR_PATHS.map((outPath) => buildLayoutVerbsModule(outPath)),
+  );
+  await Promise.all(
+    OUT_GRAMMAR_PATHS.map((outPath) => buildClauseWordsModule(outPath)),
+  );
+  await Promise.all(
+    OUT_GRAMMAR_PATHS.map((outPath) => buildTextCommandModule(outPath)),
+  );
+  await Promise.all(
+    SNIPPETS_BUILDS.map(({ inPath, outPath }) => buildJson(inPath, outPath)),
+  );
+  await Promise.all(
+    STDLIB_BUILDS.map(({ inPath, outPath }) => buildStdLibJson(inPath, outPath)),
   );
   console.log(LOG_PREFIX + `build finished`);
 };
 
 build().catch((err) => {
   console.error(err);
+  process.exitCode = 1;
 });
 
 if (WATCH) {
