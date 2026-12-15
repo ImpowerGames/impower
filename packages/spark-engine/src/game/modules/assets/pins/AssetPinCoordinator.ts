@@ -215,7 +215,7 @@ export class AssetPinCoordinator {
           this.giveUp(pin);
           if (!this._host.destroyed && wanted()) {
             console.warn(
-              `spark-engine: ${what} timed out after ${timeoutSeconds}s waiting for ${items
+              `spark-engine: ${what} timed out after ${Math.round(timeoutSeconds * 10) / 10}s waiting for ${items
                 .map(assetItemKey)
                 .join(", ")}`,
             );
