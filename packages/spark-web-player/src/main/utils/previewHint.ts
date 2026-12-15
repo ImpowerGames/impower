@@ -72,6 +72,11 @@ export const predictDistanceOf = (program: SparkProgram): number => {
     : 0;
 };
 
+const withoutLayerMark = (items: AssetItem[]): AssetItem[] =>
+  items.map((item) =>
+    item.kind === "image" ? { kind: item.kind, src: item.src } : item,
+  );
+
 export function planPreviewHint(
   program: SparkProgram,
   uri: string,
@@ -137,7 +142,10 @@ export function planPreviewHint(
     return nothing;
   }
   const namesOf = (beats: SceneBeat[]) => beats.flatMap((b) => b.image ?? []);
-  const cursor = sameHint && sameProgram ? [] : resolveImageItems(program, namesOf(hinted));
+  const cursor =
+    sameHint && sameProgram
+      ? []
+      : resolveImageItems(program, namesOf(hinted));
   if (!moved) {
     return { state, cursor, near: [], rest: null };
   }
@@ -147,12 +155,14 @@ export function planPreviewHint(
   return {
     state,
     cursor,
-    near: resolveImageItems(program, nearNames),
+    near: withoutLayerMark(resolveImageItems(program, nearNames)),
     rest: sameScene
       ? null
-      : resolveImageItems(
-          program,
-          namesOf(rest).filter((name) => !nearNames.has(name)),
+      : withoutLayerMark(
+          resolveImageItems(
+            program,
+            namesOf(rest).filter((name) => !nearNames.has(name)),
+          ),
         ),
   };
 }
