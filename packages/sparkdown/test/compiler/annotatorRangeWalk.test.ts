@@ -1,6 +1,10 @@
 import { TreeCursor, type SyntaxNodeRef } from "@lezer/common";
 import { describe, expect, it } from "vitest";
-import { SparkdownCombinedAnnotator } from "../../src/compiler/classes/SparkdownCombinedAnnotator";
+import { FormattingAnnotator } from "../../src/compiler/classes/annotators/FormattingAnnotator";
+import {
+  SparkdownCombinedAnnotator,
+  type SparkdownAnnotators,
+} from "../../src/compiler/classes/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { eachNodeTouching } from "../../src/compiler/utils/eachNodeTouching";
 
@@ -34,39 +38,46 @@ function script(scenes: number) {
   return `store trust = 0\n\n${padding("before", scenes / 2)}\n${MIDDLE}\n${padding("after", scenes / 2)}`;
 }
 
-function openRegistry(text: string) {
-  const registry = new SparkdownDocumentRegistry(["validations"]);
+const ALL_ANNOTATORS = Object.keys(new SparkdownCombinedAnnotator().current) as (keyof SparkdownAnnotators)[];
+
+function openRegistry(text: string, annotate: (keyof SparkdownAnnotators)[] = ["validations"]) {
+  const registry = new SparkdownDocumentRegistry(annotate);
   registry.add({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
   return registry;
 }
 
-function siblingMovesOfAnEdit(scenes: number) {
+type Counted = Record<string, (...args: unknown[]) => unknown>;
+
+function siblingMovesOfAnEdit(
+  scenes: number,
+  counted: object = SparkdownCombinedAnnotator.prototype,
+  method = "annotate",
+  annotate?: (keyof SparkdownAnnotators)[],
+) {
   const text = script(scenes);
-  const registry = openRegistry(text);
+  const registry = openRegistry(text, annotate);
   const before = text.slice(0, text.indexOf("Quiet")).split("\n");
   const line = before.length - 1;
   const character = before.at(-1)!.length;
 
   const cursor = TreeCursor.prototype as unknown as { sibling: (dir: number) => boolean };
-  const annotator = SparkdownCombinedAnnotator.prototype as unknown as {
-    annotate: (...args: unknown[]) => unknown;
-  };
+  const owner = counted as Counted;
   const { sibling } = cursor;
-  const { annotate } = annotator;
-  let annotating = 0;
+  const original = owner[method]!;
+  let counting = 0;
   let passes = 0;
   let moves = 0;
   cursor.sibling = function (dir) {
-    if (annotating > 0) moves++;
+    if (counting > 0) moves++;
     return sibling.call(this, dir);
   };
-  annotator.annotate = function (...args) {
-    annotating++;
+  owner[method] = function (...args) {
+    counting++;
     passes++;
     try {
-      return annotate.apply(this, args);
+      return original.apply(this, args);
     } finally {
-      annotating--;
+      counting--;
     }
   };
   try {
@@ -78,7 +89,7 @@ function siblingMovesOfAnEdit(scenes: number) {
     });
   } finally {
     cursor.sibling = sibling;
-    annotator.annotate = annotate;
+    owner[method] = original;
   }
   expect(passes).toBeGreaterThan(0);
   return moves;
@@ -89,6 +100,14 @@ describe("annotating an edit walks from the edited range (I-3516)", () => {
     const short = siblingMovesOfAnEdit(20);
     expect(short).toBeGreaterThan(0);
     expect(siblingMovesOfAnEdit(640)).toBe(short);
+  });
+});
+
+describe("formatting an edit looks for a one-line set around it (I-3522)", () => {
+  it("steps over the same number of siblings in a short and a long script", () => {
+    const formatting = (scenes: number) =>
+      siblingMovesOfAnEdit(scenes, FormattingAnnotator.prototype, "enter", ALL_ANNOTATORS);
+    expect(formatting(640)).toBe(formatting(20));
   });
 });
 
