@@ -76,6 +76,7 @@ export const CALL_STYLED = 4;
 export const NATIVE_CALL_ARGS = 1;
 
 export const KEEP_OR = 1;
+export const KEEP_DECISION = 2;
 
 export const JUMP_LUAU = 1;
 export const JUMP_DECISION = 2;

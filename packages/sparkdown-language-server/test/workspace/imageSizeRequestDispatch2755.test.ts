@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { TestWorkspace, silentConnection } from "./languageServerWorker";
@@ -39,6 +39,10 @@ const warnedUris = (program: SparkProgram) =>
 class SizingWorkspace extends TestWorkspace {
   readonly asked: string[] = [];
   readonly published: SparkProgram[] = [];
+  private readonly waiters: Array<{
+    predicate: (program: SparkProgram) => boolean;
+    resolve: (program: SparkProgram) => void;
+  }> = [];
 
   override async getFileImageSize(uri: string) {
     this.asked.push(uri);
@@ -47,6 +51,22 @@ class SizingWorkspace extends TestWorkspace {
 
   override onCompiledTextDocument(params: { textDocument: { uri: string }; program: SparkProgram }) {
     this.published.push(params.program);
+    for (let i = this.waiters.length - 1; i >= 0; i--) {
+      if (this.waiters[i]!.predicate(params.program)) {
+        const [waiter] = this.waiters.splice(i, 1);
+        waiter!.resolve(params.program);
+      }
+    }
+  }
+
+  waitForPublished(predicate: (program: SparkProgram) => boolean): Promise<SparkProgram> {
+    const existing = this.published.find(predicate);
+    if (existing) {
+      return Promise.resolve(existing);
+    }
+    return new Promise((resolve) => {
+      this.waiters.push({ predicate, resolve });
+    });
   }
 }
 
@@ -75,6 +95,11 @@ const open = async (scripts: Record<string, string>) => {
 };
 
 describe("a compile asks the host for the sizes its program requests (#2755)", () => {
+  beforeAll(async () => {
+    const warmup = await open({ "main.sd": "scene warmup\n  Hello\nend\n" });
+    await warmup.compile(`${root}/main.sd`, true);
+  });
+
   test.each([
     ["main.sd", { "main.sd": `${BLINK}scene start\n  [[ava]]\nend\n` }],
     ["story.sd with no main.sd", { "story.sd": `${BLINK}scene start\n  [[ava]]\nend\n` }],
@@ -82,14 +107,11 @@ describe("a compile asks the host for the sizes its program requests (#2755)", (
   ] as const)("sizes the layer files and warns on the mismatched one: %s", async (_case, scripts) => {
     const workspace = await open(scripts);
     const uri = `${root}/${Object.keys(scripts)[0]}`;
+    const warned = workspace.waitForPublished((program) => warnedUris(program).includes(lids));
     await workspace.compile(uri, true);
-    await vi.waitFor(
-      () => {
-        expect(workspace.asked.slice().sort()).toEqual([base, lids].sort());
-        expect(workspace.published.some((program) => warnedUris(program).includes(lids))).toBe(true);
-      },
-      { timeout: 3000, interval: 25 },
-    );
+    await warned;
+    expect(workspace.asked.slice().sort()).toEqual([base, lids].sort());
+    expect(workspace.published.some((program) => warnedUris(program).includes(lids))).toBe(true);
   });
 
   test("a project with no morph-fitted layered picture asks for no sizes", async () => {

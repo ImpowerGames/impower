@@ -1,7 +1,7 @@
 import { Expression } from "./Expression";
 import { NativeFunctionCall } from "../../../../../runtime/NativeFunctionCall";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { KEEP_OR, Op } from "../../../../../program/ProgramInstructions";
+import { KEEP_DECISION, KEEP_OR, Op } from "../../../../../program/ProgramInstructions";
 
 export class BinaryExpression extends Expression {
   public readonly leftExpression: Expression;
@@ -36,7 +36,10 @@ export class BinaryExpression extends Expression {
     const op = this.NativeNameForOp(this.opName);
     emitter.emitObject(this.leftExpression);
     if (op === "and" || op === "or") {
-      const decided = emitter.jump(Op.JumpIfKeep, op === "or" ? KEEP_OR : 0);
+      const decided = emitter.jump(
+        Op.JumpIfKeep,
+        (op === "or" ? KEEP_OR : 0) | (emitter.inDecisionTest ? 0 : KEEP_DECISION),
+      );
       emitter.emitObject(this.rightExpression);
       emitter.emit(Op.Unpack, 1);
       emitter.bind(decided);

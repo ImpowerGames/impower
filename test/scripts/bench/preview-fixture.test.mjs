@@ -507,6 +507,20 @@ if (!esbuildInstalled) {
     }
   });
 
+  await check("the benchmark's edit mode accepts each replacement over its speculative preview, as the editor's highlight and accept do, so the committed display takes the full path the editor takes (#3451)", () => {
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-accept-"));
+    try {
+      const json = path.join(scratch, "report");
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "edit", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      assert.equal(run.status, 0, run.stdout + run.stderr);
+      const report = JSON.parse(fs.readFileSync(`${json}.edit.json`, "utf8"));
+      assert.deepEqual(report.paths, { "full: swap": 3 });
+      assert.match(run.stdout, /display paths over the samples: full: swap 3/);
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
   await check("the coverage report counts the fixture's statements, all of which the writer emits", () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-coverage-"));
     try {
