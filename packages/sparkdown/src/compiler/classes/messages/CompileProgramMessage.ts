@@ -16,6 +16,7 @@ export interface CompileProgramResult {
   textDocument: VersionedTextDocumentIdentifier;
   program: SparkProgram;
   checkpoint?: string;
+  builtinGlobalNames?: string[];
 }
 
 export class CompileProgramMessage {

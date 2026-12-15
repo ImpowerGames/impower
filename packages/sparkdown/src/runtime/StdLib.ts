@@ -125,7 +125,7 @@ export function luauToString(story: any, v: any, counted = true): string {
       "__tostring",
     );
     if (handler != null && !(handler instanceof NullValue)) {
-      const results = story.CallLuauFunction(handler, [v], counted);
+      const results = story.CallMetamethod(handler, [v], counted);
       const first = oneValue(results[0] ?? null);
       if (first instanceof StringValue) return first.value ?? "";
       if (first != null && "value" in (first as any)) {
@@ -1179,7 +1179,7 @@ function gsubTableLookup(
       base = idx;
       continue;
     }
-    const results = story.CallLuauFunction(idx, [base, new StringValue(key)]);
+    const results = story.CallMetamethod(idx, [base, new StringValue(key)]);
     return oneValue((results?.[0] as AbstractValue) ?? null);
   }
   return null;
@@ -3268,7 +3268,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         ha === hb ||
         ((ha as any).value != null && (ha as any).value === (hb as any).value);
       if (!same) return false;
-      const results = story.CallLuauFunction(ha, [a, b]);
+      const results = story.CallMetamethod(ha, [a, b]);
       const top = oneValue(results?.[0] ?? null);
       return (
         top != null &&
@@ -3460,7 +3460,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const ltFn =
         mt != null && mt.value instanceof Map ? mt.value.get("__lt") : null;
       if (ltFn != null && !(ltFn instanceof NullValue)) {
-        const results = story.CallLuauFunction(ltFn, [a, b]) as
+        const results = story.CallMetamethod(ltFn, [a, b]) as
           | AbstractValue[]
           | null;
         const top = oneValue(results?.[0] ?? null);
@@ -3858,7 +3858,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       if (mtMap instanceof Map) {
         const iterFn = mtMap.get("__iter");
         if (iterFn != null && !(iterFn instanceof NullValue)) {
-          let results = (story.CallLuauFunction(iterFn, [f]) ??
+          let results = (story.CallMetamethod(iterFn, [f]) ??
             []) as unknown[];
           if (results.length === 1 && results[0] instanceof MultiValue) {
             results = (results[0] as MultiValue).values;

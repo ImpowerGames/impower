@@ -93,6 +93,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
   getStylePictureNameCompletions,
@@ -2280,6 +2281,14 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const synthFields = getSynthFieldCompletions(tree, documentCursorOffset, read, program, config);
+  if (synthFields) {
+    for (const item of synthFields) {
+      completions.set(item.label, item);
+    }
+    return buildCompletions();
+  }
+
   const quotedAttribute = leftStack.find((node) =>
     node.name === "LuauDoubleQuotedString" || node.name === "LuauSingleQuotedString",
   );
@@ -2980,6 +2989,23 @@ const completionsAt = (
       leftStack.some((n) => n.name === "LuauDefineKindPrefix") ||
       (getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName"))
   ) {
+    const afterKindDot = getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName";
+    const atName = !afterKindDot && leftStack[0]?.name === "LuauDefineName";
+    const kindText = headerKind ? getNodeText(headerKind) : afterKindDot ? getNodeText(prevNode) : "";
+    if ((afterKindDot || atName) && kindText.trim() === "style") {
+      const typed = atName ? read(leftStack[0]!.from, documentCursorOffset) : "";
+      const ownName = atName ? getNodeText(leftStack[0]).trim() : "";
+      const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
+      for (const name of definedNamesOfKind(program, "style")) {
+        if (name === ownName || !name.startsWith(typed) || completions.has(name)) continue;
+        completions.set(name, {
+          label: name,
+          textEdit: { range, newText: name },
+          labelDetails: { description: "style" },
+          kind: CompletionItemKind.TypeParameter,
+        });
+      }
+    }
     return buildCompletions();
   }
 
@@ -3174,6 +3200,9 @@ const completionsAt = (
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore)))
     ) {
+      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
       const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
