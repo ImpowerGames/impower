@@ -5,7 +5,7 @@ import { guideExamples } from "./guideExamples";
 const NO_END = "Scene is missing its closing";
 
 const STACK_MESSAGE =
-  "`stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `stack = bottom`";
+  "`stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `stack = \"bottom\"`";
 
 function compiled(text: string) {
   const { program } = compileScript(text);

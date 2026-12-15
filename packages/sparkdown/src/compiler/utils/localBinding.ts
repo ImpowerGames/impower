@@ -6,6 +6,7 @@ import { findChildByName } from "./findChildByName";
 import { getLocalScope, LOCAL_SCOPE_NODES } from "./localScopes";
 import { nodeNameSet } from "./nodeNameSet";
 import { CHOOSE_BLOCKS, RootLocals, THEN_CLAUSES } from "./rootLocals";
+import { topLevelNodes } from "./topLevelNodes";
 import { VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./variableDefinitionNames";
 import { luauNameAtStart } from "./luauName";
 
@@ -118,7 +119,7 @@ export class LocalBindings {
   }
 
   private rootLocals(): RootLocals {
-    this.roots ??= new RootLocals(this.tree.topNode, this.read);
+    this.roots ??= new RootLocals(topLevelNodes(this.tree), this.read);
     return this.roots;
   }
 

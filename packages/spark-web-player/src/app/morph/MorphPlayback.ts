@@ -1778,9 +1778,8 @@ export class MorphLayer {
 
   protected backdrop?: HTMLElement;
 
-  protected styleKey(): string {
+  protected styleKey(computed = this.computed()): string {
     const view = this.span.ownerDocument.defaultView;
-    const computed = this.computed();
     const values = computed ? STYLE_KEYS.map((name) => computed.getPropertyValue(name)).join("|") : "";
     return `${values}#${view?.devicePixelRatio ?? 1}#${pictureZoomReach(this.span)}`;
   }
@@ -2587,8 +2586,7 @@ export class MorphLayer {
     if (!(area.width > 0 && area.height > 0)) return;
     this.presized = area;
     if (computed && this.held) {
-      const values = new Map(STYLE_KEYS.map((name) => [name, computed.getPropertyValue(name)]));
-      this.snapshot = { getPropertyValue: (name: string) => values.get(name) ?? computed.getPropertyValue(name) } as unknown as CSSStyleDeclaration;
+      this.snapshot = styleSnapshot(computed, false);
     }
     this.measureStyle();
     this.relayout();
@@ -4418,7 +4416,8 @@ export class MorphLayer {
 
   layout() {
     if (!this.shadowHost) return;
-    const computed = this.computed();
+    const live = this.computed();
+    const computed = live && styleSnapshot(live, true);
     const count = this.layers.length;
     for (const state of this.images) {
       if (!state.picture || !this.liveArtifact(state.slot) || state.broken || !state.files) continue;
@@ -4450,7 +4449,7 @@ export class MorphLayer {
     for (const view of [...this.stills.flatMap((still) => still.canvases ?? []), ...this.images.map((image) => image.canvas)]) {
       if (view) view.smooth = smooth;
     }
-    this.styled = this.styleKey();
+    this.styled = this.styleKey(computed);
     for (const still of this.stills) {
       if (still.canvases) this.placeStill(still, computed);
     }
@@ -4855,6 +4854,20 @@ function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, s
   context.globalAlpha = 1;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = smooth;
+}
+
+function styleSnapshot(computed: CSSStyleDeclaration, settled: boolean): CSSStyleDeclaration {
+  const values = new Map(STYLE_KEYS.map((name) => [name, computed.getPropertyValue(name)]));
+  return {
+    getPropertyValue: (name: string) => {
+      let value = values.get(name);
+      if (value === undefined) {
+        value = computed.getPropertyValue(name);
+        if (settled) values.set(name, value);
+      }
+      return value;
+    },
+  } as unknown as CSSStyleDeclaration;
 }
 
 function positioningArea(span: HTMLElement, computed: CSSStyleDeclaration | undefined) {

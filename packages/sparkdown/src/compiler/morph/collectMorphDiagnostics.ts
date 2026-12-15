@@ -6,6 +6,7 @@ import type {
   StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
 import { findChildByName } from "../lower/utils/alternatorArms";
+import { findKeywordNodes } from "../utils/findKeywordNodes";
 import {
   bindMorph,
   groupHasState,
@@ -17,6 +18,8 @@ import type { MorphProgramChannel } from "../../morph/types";
 import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
+import { configDefineKind } from "../utils/defineParts";
+import { readConfigDefineBody } from "../lower/lowerers/lowerConfigDefine";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -33,17 +36,19 @@ export interface MorphScript {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
-export function findMorphNodes(tree: Tree): SyntaxNode[] {
-  const nodes: SyntaxNode[] = [];
-  tree.iterate({
-    enter: (ref) => {
-      if (ref.name === "LuauMorph") {
-        nodes.push(ref.node);
-        return false;
-      }
-      return undefined;
-    },
-  });
+const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
+
+export function findMorphNodes(tree: Tree, text: string): SyntaxNode[] {
+  const memo = morphNodesByTree.get(tree);
+  if (memo && memo.text === text) return memo.nodes;
+  const read = (from: number, to: number) => text.slice(from, to);
+  const nodes = findKeywordNodes(
+    tree,
+    text,
+    ["morph"],
+    (node) => node.name === "LuauMorph" || (node.name === "LuauDefine" && configDefineKind(node, read) === "morph"),
+  );
+  morphNodesByTree.set(tree, { text, nodes });
   return nodes;
 }
 
@@ -130,15 +135,23 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       read: script.read,
       lineNumber: (pos) => script.position(pos).line,
       characterNumber: (pos) => script.position(pos).character,
+      documentText: () => script.read(0, script.tree.length),
     };
-    for (const node of findMorphNodes(script.tree)) {
+    for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const nameNode = getDescendent("LuauDefineName", node);
+      let own: ReturnType<typeof readMorphBody>;
+      if (node.name === "LuauDefine") {
+        const read = readConfigDefineBody(node, "morph", ctx, null);
+        own = { struct: read.body, sources: read.sources, issues: read.issues };
+      } else {
+        own = readMorphBody(findChildByName(node, "LuauMorph_content"), ctx);
+      }
       morphs.push({
         uri: script.uri,
         node,
         name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
         nameNode: nameNode ?? null,
-        own: readMorphBody(findChildByName(node, "LuauMorph_content"), ctx),
+        own,
       });
     }
   }

@@ -310,7 +310,7 @@ describe("a builtin called through a value", () => {
       "of numbers raises a missing argument",
       ["local f = math.abs", "local t = { 1, f() }"],
       ["local f = nil", "local t = { 1, math.abs() }"],
-      "missing argument #1 to 'abs'",
+      "missing argument #1 to 'abs' (number expected)",
     ],
     [
       "of numbers raises an argument that is no number before a missing one",

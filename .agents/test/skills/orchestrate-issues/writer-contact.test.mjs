@@ -22,6 +22,7 @@ const waitFor = (test, what, ms = 30000) => { const end = Date.now() + ms; while
 const write = (name, value) => { const file = path.join(tmp, name); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value)); return file; };
 const COORDINATOR = "local_0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const CODEX_THREAD = "0199c3a2-7b1e-7c40-9d2a-5e6f7a8b9c0d";
+const ANTIGRAVITY_CONV = "5eaf3f11-617f-4af7-afa0-2dc1dc8f4176";
 const WRITER_SESSION = "5e1d2c3b-4a59-4687-8796-a5b4c3d2e1f0";
 const started = [];
 const failed = [];
@@ -31,7 +32,7 @@ const scenario = (name, fn) => {
 };
 
 try {
-  const fresh = (name, { issue = 300, harness = "claude", coordinator = COORDINATOR, coordinatorMode = "bypassPermissions", model = harness === "claude" ? "claude-opus-5-5" : "gpt-6.2-sol" } = {}) => {
+  const fresh = (name, { issue = 300, harness = "claude", coordinator = COORDINATOR, coordinatorMode = "bypassPermissions", model = harness === "claude" ? "claude-opus-5-5" : harness === "antigravity" ? "gemini-4-neon" : "gpt-6.2-sol" } = {}) => {
     const dir = path.join(tmp, name);
     fs.mkdirSync(path.join(dir, "artifacts"), { recursive: true });
     git(tmp, "init", "-q", "-b", "main", dir);
@@ -102,8 +103,10 @@ try {
   scenario("init refuses a coordinator id that is not a session id, naming the expected shape", () => {
     run.checkCoordinatorId("claude", COORDINATOR);
     run.checkCoordinatorId("codex", CODEX_THREAD);
+    run.checkCoordinatorId("antigravity", ANTIGRAVITY_CONV);
     for (const bad of ["C:\\Users\\me\\AppData\\Local\\Temp\\claude\\scratchpad", "scratchpad", "657afe2b-179f-4eb0-a92a-640ec593032a", "local_a", ""]) assert.throws(() => run.checkCoordinatorId("claude", bad), /local_<uuid>/, `claude refuses ${JSON.stringify(bad)}`);
     assert.throws(() => run.checkCoordinatorId("codex", COORDINATOR), /thread id/);
+    for (const bad of [COORDINATOR, "not-a-uuid", ""]) assert.throws(() => run.checkCoordinatorId("antigravity", bad), /Antigravity conversation id, a bare <uuid>/, `antigravity refuses ${JSON.stringify(bad)}`);
     const dir = path.join(tmp, "cli-init");
     fs.mkdirSync(dir);
     git(tmp, "init", "-q", "-b", "main", dir);
@@ -143,10 +146,10 @@ try {
   });
 
   scenario("every route's brief carries the recorded coordinator id, its report mechanism or fallback, the verbatim self-check and the launcher-exit rule", () => {
-    for (const [harness, coordinator] of [["claude", COORDINATOR], ["codex", CODEX_THREAD]]) {
+    for (const [harness, coordinator] of [["claude", COORDINATOR], ["codex", CODEX_THREAD], ["antigravity", ANTIGRAVITY_CONV]]) {
       for (const [vendor, routes] of Object.entries(defaults.routes)) {
         for (const route of routes) {
-          const model = vendor === "claude" ? "claude-opus-5-5" : "gpt-6.2-sol";
+          const model = vendor === "claude" ? "claude-opus-5-5" : vendor === "gemini" ? "gemini-4-neon" : "gpt-6.2-sol";
           const f = fresh(`brief-${harness}-${route.route}`, { harness, coordinator });
           const rec = run.readRecord(f.file);
           const planFile = write(`brief-${harness}-${route.route}.json`, { runId: rec.runId, repository: rec.repository, issue: rec.issue, revision: rec.revision, coordinator, concurrency: { limit: rec.concurrency.limit, active: 0, capacityNow: 1 }, tickets: [{ number: 321, title: "ticket 321", action: "dispatch", route: route.route, model, effort: "medium" }] });
@@ -711,6 +714,47 @@ try {
     f.change((r) => run.recordCheckIn(r, { job: "cron-2", file: f.file, defaults, env: unset, identify }));
     assert.equal(run.readRecord(f.file).checkIn.instance.unknown, "CLAUDE_PID is unset", "arming without an identifiable process records why");
     assert.equal(planOf(f, snap, { env, identify }).checkIn.state, "rearm", "a job armed by an unidentified process is re-armed once the process is known");
+  });
+
+  scenario("an antigravity coordinator initializes with gemini-4-neon by default, honours --writer-model, plans agy-cli dispatch and generates transcript-fallback briefs", () => {
+    const dir = path.join(tmp, "cli-antigravity");
+    fs.mkdirSync(dir);
+    git(tmp, "init", "-q", "-b", "main", dir);
+    git(dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "base");
+    const badRecord = path.join(tmp, "cli-antigravity-bad.json");
+    const runInit = (recordFile, ...extra) => spawnSync(process.execPath, [script, "init", "--record", recordFile, "--checkout", dir, "--repo", "acme/widgets", "--issue", "344", "--harness", "antigravity", "--coordinator-model", "gemini-4-neon", "--coordinator-effort", "medium", "--coordinator-mode", "bypassPermissions", "--slug", "antigravity-coordinator", "--invocation", "Use orchestrate-issues for #344.", "--merging", "maintainer", ...extra], { encoding: "utf8", windowsHide: true });
+    const bad = runInit(badRecord, "--coordinator", COORDINATOR);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /Antigravity conversation id, a bare <uuid>/);
+    assert.ok(!fs.existsSync(badRecord), "a malformed antigravity coordinator id writes no record");
+
+    const record = path.join(tmp, "cli-antigravity.json");
+    const made = runInit(record, "--coordinator", ANTIGRAVITY_CONV);
+    assert.equal(made.status, 0, made.stderr);
+    const rec = run.readRecord(record);
+    assert.deepEqual([rec.coordinator.harness, rec.coordinator.session, rec.coordinator.model, rec.coordinator.effort, rec.coordinator.permissionMode], ["antigravity", ANTIGRAVITY_CONV, "gemini-4-neon", "medium", "bypassPermissions"]);
+    assert.deepEqual(rec.writer, { model: "gemini-4-neon", source: "antigravity orchestrator default" });
+    assert.equal(run.scheduleSpec(rec, record, defaults).capability, null);
+
+    const snap = snapshotOf([ticket(345, { parent: 344 })], 344);
+    const plan = run.planDispatch({ record: rec, snapshot: snap, preflights: [available("agy-cli", "gemini-4-neon", [345])], freeBytes: 100 * GB, defaults, env: {} });
+    const entry = entryOf(plan, 345);
+    assert.deepEqual([entry.action, entry.route, entry.model, entry.effort], ["dispatch", "agy-cli", "gemini-4-neon", "medium"]);
+    const planFile = write("antigravity-plan.json", plan);
+    run.updateRecord(record, { expectRevision: rec.revision, coordinator: ANTIGRAVITY_CONV }, (r) => run.claim(r, { plan: planFile, ticket: 345, worktree: path.join(dir, "wt-345"), branch: "feat/345-agy-coord", artifactParent: tmp }));
+    const text = run.brief(run.readRecord(record), planFile, 345, [], defaults);
+    assert.match(text, new RegExp(`coordinator session ${ANTIGRAVITY_CONV}`));
+    assert.ok(text.includes(defaults.routes.gemini[0].reports.antigravity.unsupported), "agy-cli brief names the antigravity report fallback reason");
+    assert.ok(text.includes(defaults.reportFallback), "agy-cli brief names the transcript fallback");
+
+    const overrideDir = path.join(tmp, "cli-antigravity-override");
+    fs.mkdirSync(overrideDir);
+    git(tmp, "init", "-q", "-b", "main", overrideDir);
+    git(overrideDir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "base");
+    const overrideRecord = path.join(tmp, "cli-antigravity-override.json");
+    const overridden = spawnSync(process.execPath, [script, "init", "--record", overrideRecord, "--checkout", overrideDir, "--repo", "acme/widgets", "--issue", "346", "--harness", "antigravity", "--coordinator", ANTIGRAVITY_CONV, "--coordinator-model", "gemini-4-neon", "--coordinator-effort", "medium", "--coordinator-mode", "bypassPermissions", "--writer-model", "claude-opus-5-5", "--slug", "antigravity-override", "--invocation", "Use orchestrate-issues for #346.", "--merging", "maintainer"], { encoding: "utf8", windowsHide: true });
+    assert.equal(overridden.status, 0, overridden.stderr);
+    assert.deepEqual(run.readRecord(overrideRecord).writer, { model: "claude-opus-5-5", source: "invocation" });
   });
 
   scenario("a runner without a scheduling capability records none and runs the wake routine at every turn", () => {

@@ -65,7 +65,7 @@ describe("replaced namespace member receives every argument", () => {
   test("a member the replacement lacks, with no argument, raises", (context) => {
     const { errors } = run("Got {math.floor()}.", context);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("missing argument #1 to 'floor'");
+    expect(errors[0]).toContain("missing argument #1 to 'floor' (number expected)");
   });
 });
 
@@ -85,6 +85,6 @@ describe("an unreplaced namespace member keeps its parameters", () => {
     ctx.story.onError = (m: string) => errors.push(m);
     ctx.story.ContinueMaximally();
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("missing argument #1 to 'abs'");
+    expect(errors[0]).toContain("missing argument #1 to 'abs' (number expected)");
   });
 });

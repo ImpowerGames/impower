@@ -23,12 +23,23 @@ export type TrackedCallFailure =
   | TrackedCallRaised
   | { readonly kind: "staleArgument"; readonly index: number };
 
+export interface TrackedText extends Done, CallRecord {
+  readonly text: string;
+  readonly reads: Deps;
+}
+
+export type TrackedTextFailure =
+  | { readonly kind: "paused" }
+  | TrackedCallRaised
+  | { readonly kind: "staleArgument"; readonly index: number };
+
 export interface VmReactive {
   trackChanges(tracking: Tracking): void;
   callTracked(
     name: string,
     args: readonly Argument[],
   ): TrackedCall | Failed<TrackedCallFailure>;
+  textTracked(value: Argument): TrackedText | Failed<TrackedTextFailure>;
   takeChanges(): Deps;
   restoreChanges(changes: Deps): void;
 }

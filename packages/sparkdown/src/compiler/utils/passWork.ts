@@ -1,4 +1,5 @@
 import type { Tree } from "@lezer/common";
+import { topLevelNodes } from "./topLevelNodes";
 
 export type PassWorkUnit =
   | "statements"
@@ -17,19 +18,8 @@ export interface PassWork {
 
 export type PassWorkReading = Readonly<Record<string, Readonly<PassWork>>>;
 
-const topLevelCounts = new WeakMap<Tree, number>();
-
-export const topLevelNodeCount = (tree: Tree): number => {
-  let count = topLevelCounts.get(tree);
-  if (count === undefined) {
-    count = 0;
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-      count += 1;
-    }
-    topLevelCounts.set(tree, count);
-  }
-  return count;
-};
+export const topLevelNodeCount = (tree: Tree): number =>
+  topLevelNodes(tree).length;
 
 export const evaluatedIn = (work: PassWork, uri: string, rows = 1): void => {
   work.evaluated += rows;
@@ -52,6 +42,10 @@ export class PassWorkCounter {
       throw new Error(`Pass ${name} counts ${entry.unit}, not ${unit}`);
     }
     return entry;
+  }
+
+  peek(name: string): Readonly<PassWork> | undefined {
+    return this._entries.get(name);
   }
 
   walked(name: string, uri: string, tree: Tree | undefined): void {

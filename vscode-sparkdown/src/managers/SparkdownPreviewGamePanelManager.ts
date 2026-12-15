@@ -20,6 +20,7 @@ import {
   ChangePreviewAudioPreference,
   ConfigureDefinitionPreview,
   EditDefinitionInPreview,
+  ShowingDefinitionInspector,
   type ApplyDefinitionEditParams,
   type QueuedDefinitionPoint,
   type DefinitionPreviewPoint,
@@ -165,6 +166,12 @@ export class SparkdownPreviewGamePanelManager {
   protected _viewType = "sparkdown-preview-game";
 
   protected _panelTitle = "Game Preview";
+
+  protected _panelTitles = new Set([this._panelTitle, "Synth Preview"]);
+
+  protected showInspectorTitle(type: string | null) {
+    if (this._panel) this._panel.title = type === "synth" ? "Synth Preview" : this._panelTitle;
+  }
 
   protected _viewColumn = ViewColumn.Two;
 
@@ -332,13 +339,9 @@ export class SparkdownPreviewGamePanelManager {
       this._panel.reveal(viewColumn, !!explicitDefinition);
       this.notifyDefinitionPreview();
     } else {
-      if (
-        vscode.window.tabGroups.activeTabGroup.activeTab?.label ===
-        this._panelTitle
-      ) {
-        vscode.window.tabGroups.close(
-          vscode.window.tabGroups.activeTabGroup.activeTab,
-        );
+      const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      if (activeTab && this._panelTitles.has(activeTab.label)) {
+        vscode.window.tabGroups.close(activeTab);
       }
       return this.createPanel(context, document);
     }
@@ -369,6 +372,7 @@ export class SparkdownPreviewGamePanelManager {
     canvasHeight?: number,
   ) {
     this._panel = panel;
+    this.showInspectorTitle(null);
     panel.iconPath = {
       light: vscode.Uri.joinPath(context.extensionUri, "icon-lang.png"),
       dark: vscode.Uri.joinPath(context.extensionUri, "icon-lang.png"),
@@ -404,8 +408,13 @@ export class SparkdownPreviewGamePanelManager {
         await config.update(key, enabled, scope);
         return;
       }
+      if (ShowingDefinitionInspector.isNotification(message)) {
+        this.showInspectorTitle(message.params.type);
+        return;
+      }
       if (isWebviewHello(message)) {
         this._initializations += 1;
+        this.showInspectorTitle(null);
         panel.webview.postMessage({});
       }
       if (isSystemMotionReport(message)) {
@@ -1051,6 +1060,7 @@ export class SparkdownPreviewGamePanelManager {
             }
 
             body > spark-web-player {
+              --swp-background-color: var(--vscode-editor-background);
               --swp-run-color: var(--vscode-debugIcon-startForeground, #89d185);
               --swp-stop-color: var(--vscode-debugIcon-stopForeground, var(--swp-error-color));
               --swp-toolbar-border-color: var(--vscode-panel-border, rgba(255, 255, 255, 0.15));

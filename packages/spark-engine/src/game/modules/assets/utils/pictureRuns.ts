@@ -43,6 +43,46 @@ export const reachable = (a: Scope, b: Scope): boolean => {
   return true;
 };
 
+function applyHideWrite(
+  target: string,
+  standing: readonly PictureRun[],
+  scope: Scope,
+  write: SceneImageWrite,
+  open: Map<string, PictureRun[]>,
+): void {
+  if (write.with?.length || write.using) {
+    for (const run of standing) {
+      if (reachable(run.scope, scope)) {
+        run.effects.push(write);
+      }
+    }
+  }
+  open.set(
+    target,
+    standing.filter((run) => !within(run.scope, scope)),
+  );
+}
+
+function recordFramingsAndEffects(
+  touched: readonly PictureRun[],
+  write: SceneImageWrite,
+): void {
+  const travels = !(write.animate && write.image?.length);
+  for (const run of touched) {
+    if (travels) {
+      if (write.at) {
+        run.framings.push(write.at);
+      }
+      if (write.to) {
+        run.framings.push(write.to);
+      }
+    }
+    if (write.with?.length || write.using) {
+      run.effects.push(write);
+    }
+  }
+}
+
 export function pictureRuns(
   beats: readonly PredictedBeat[],
   shown: (target: string) => { assets: string[]; at?: string } | undefined,
@@ -80,17 +120,7 @@ export function pictureRuns(
       seed(target);
       const standing = open.get(target) ?? [];
       if (write.hide) {
-        if (write.with?.length || write.using) {
-          for (const run of standing) {
-            if (reachable(run.scope, scope)) {
-              run.effects.push(write);
-            }
-          }
-        }
-        open.set(
-          target,
-          standing.filter((run) => !within(run.scope, scope)),
-        );
+        applyHideWrite(target, standing, scope, write, open);
         continue;
       }
       let touched = standing.filter((run) => reachable(run.scope, scope));
@@ -118,17 +148,7 @@ export function pictureRuns(
           touched = [run];
         }
       }
-      const travels = !(write.animate && write.image?.length);
-      for (const run of touched) {
-        for (const framing of travels ? [write.at, write.to] : []) {
-          if (framing) {
-            run.framings.push(framing);
-          }
-        }
-        if (write.with?.length || write.using) {
-          run.effects.push(write);
-        }
-      }
+      recordFramingsAndEffects(touched, write);
     }
   }
   return runs;

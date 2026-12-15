@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
+import { configDefineKind, defineKindNode, defineParentNode, headerTypeNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -18,7 +18,21 @@ import {
   recordContextReads,
   type ContextReads,
 } from "../utils/contextReads";
-import { KEYFRAMES_MIXED_PROBLEM } from "../lower/lowerers/lowerStructBodyTyped";
+import {
+  DECLARATION_PLACEMENT_CODE,
+  KEYFRAMES_MIXED_CODE,
+  LOWERING_CODE,
+  PLACEMENT_CODES,
+  START_SCENE_CODES,
+  TOP_LEVEL_STATEMENT_CODE,
+  UNRESOLVED_NAME_CODES,
+  unresolvedNameOf,
+} from "../types/DiagnosticCode";
+import type { OpaquePass } from "../validators/OpaquePass";
+import type { ProjectInputs } from "../validators/contracts";
+import { STATEMENT_VALIDATORS } from "../validators/registry";
+import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
+import { ProjectValidationRunner, type CheckStep, type PlacedOutcome, type ValidationScripts } from "./ProjectValidationRunner";
 import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
 import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
 import { resolvePictureLook } from "../../morph/look";
@@ -100,6 +114,8 @@ import type { LowerContext } from "../lower/context";
 import { ContinuationGroup } from "../lower/utils/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
 import { nodeNameSet } from "../utils/nodeNameSet";
+import { findKeywordNodes } from "../utils/findKeywordNodes";
+import type { SparkdownNodeName } from "../types/SparkdownNodeName";
 import type {
   ScriptBody,
   ScriptLoop,
@@ -244,18 +260,20 @@ const OTHER_LOOP_NODES = nodeNameSet([
   "LuauSparkdownExplicitLoop",
 ]);
 const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
-const UI_DECLARATION_NODES = nodeNameSet([
-  "LuauLayout",
-  "LuauScreen",
-  "LuauComponent",
-  "LuauStyle",
-  "LuauAnimation",
-  "LuauTheme",
-  "LuauFraming",
-  "LuauMorph",
-  "LuauStream",
-]);
+const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
+  ["LuauLayout", "layout"],
+  ["LuauScreen", "screen"],
+  ["LuauComponent", "component"],
+  ["LuauStyle", "style"],
+  ["LuauAnimation", "animation"],
+  ["LuauTheme", "theme"],
+  ["LuauFraming", "framing"],
+  ["LuauMorph", "morph"],
+  ["LuauStream", "stream"],
+];
+const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) => name));
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
+const UI_SPAN_KEYWORDS = [...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword), "define"];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 const GAME_WIDE_EXAMPLES: Record<string, { name: string; otherwise: string }> = {
   showing: { name: "action", otherwise: "the name is not showing" },
@@ -270,7 +288,6 @@ import {
 import { createProgramTable, reseedProgramTable, type ProgramTable } from "../../program/ProgramTable";
 import { type SceneAssetCapture, type SceneAssets } from "../types/SceneAssets";
 import { rebaseSparkleSpans } from "../utils/rebaseSparkleSpans";
-import type { SparkDeclaration } from "../types/SparkDeclaration";
 import { DiagnosticSeverity, DiagnosticTag, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
 import { unreachableBranches } from "../utils/unreachableBranches";
@@ -278,9 +295,7 @@ import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
 import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
 import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
 import type { DefineSite, SparkProgram } from "../types/SparkProgram";
-import type { SparkSelector } from "../types/SparkSelector";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
-import { collectLayerNames } from "../utils/collectLayerNames";
 import { layoutStreams } from "../utils/layoutStreams";
 import { propSpan } from "../utils/propSpan";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings } from "../utils/entryTemplates";
@@ -289,29 +304,18 @@ import { LayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import { layoutDirectiveTargetNames } from "../utils/layoutDirectiveTargets";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
 import { DefineScopeRecord, type DefineScopeStats } from "../utils/DefineScopeRecord";
-import { formatList } from "../utils/formatList";
-import { getExpectedSelectorTypes } from "../utils/getExpectedSelectorTypes";
-import { getPossibleStringIdentifiers } from "../utils/getPossibleStringIdentifiers";
 import { profile } from "../utils/profile";
-import { readProperty } from "../utils/readProperty";
-import {
-  ReferenceValidationCache,
-  type ReferenceOutcome,
-} from "../utils/ReferenceValidationCache";
-import type { Reference } from "./annotators/ReferenceAnnotator";
 import { getImageThing } from "../utils/getImageThing";
 import { isLuauName } from "../utils/luauName";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
 import {
   animationOnClearMessage,
-  clauseWordKindMessage,
-  transitionBesideUsingMessage,
-  transitionWithoutUsingMessage,
   usingLineMessage,
   usingRefusalOf,
 } from "../utils/clauseWordKind";
-import { closeMatch, closeMatchData, type CloseMatchData } from "../utils/closeMatch";
+import { closeMatch } from "../utils/closeMatch";
 import { evaluatedIn, PassWorkCounter, topLevelNodeCount, type PassWorkReading } from "../utils/passWork";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   imageHolders,
   layoutElementNames,
@@ -321,17 +325,11 @@ import {
   type ImageHolderEntry,
 } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
-import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
+import { readStylePictureProps, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
-import { selectorRefusalAt } from "../utils/selectorRefusal";
+import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
-import { missingAssetData, type MissingAssetData } from "../utils/missingAsset";
-import { resolveSelector } from "../utils/resolveSelector";
-import {
-  CHARACTER_ALIAS_ID,
-  characterAliasOwners,
-} from "../utils/characterAliasOwners";
 import { getContextEntry } from "../utils/getContextEntry";
 import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } from "../utils/definitionDeclarationAt";
 import { definitionInspection } from "../utils/definitionInspections";
@@ -344,8 +342,6 @@ import type { EditDefinitionParams } from "./messages/EditDefinitionMessage";
 import type { InspectDefinitionParams, InspectDefinitionResponse } from "./messages/InspectDefinitionMessage";
 import type { InspectSynthParams, InspectSynthResponse } from "../utils/synthInspection";
 import type { DefinitionInspection, TypedDefinitionResolver } from "../types/DefinitionInspection";
-import { PICTURE_OWNER_TYPES, picturedCharacters } from "../utils/picturedCharacters";
-import { getTypedImageEntry, typedImageTypes } from "../utils/resolveImageReference";
 import { setContextEntry } from "../utils/setContextEntry";
 import type { AddCompilerFileParams } from "./messages/AddCompilerFileMessage";
 import {
@@ -419,17 +415,15 @@ import {
   topLevelStatements,
 } from "../utils/declarationOnly";
 import { FAST_TIER_ORIGIN, type DiagnosticOrigin } from "../types/DiagnosticOrigin";
-import { fastTierDiagnostics, reconcileLuauSyntax, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
+import { fastTierDiagnostics, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
 import { diagnosticMarkup } from "../utils/diagnosticMarkup";
 import { LANGUAGE_NAME } from "../utils/languageName";
 import { rangeContains } from "../utils/rangeContains";
 import {
-  isStartSceneMessage,
   startSceneProblems,
   type StartSceneScript,
 } from "../utils/startScene";
 import {
-  isPlacementMessage,
   misplacedDeclarations,
   type AssignmentFixData,
 } from "../utils/declarationPlacement";
@@ -889,20 +883,17 @@ export class SparkdownCompiler {
     return this._morphWorkStats;
   }
   protected _implicitDefCache?: Map<string, any>;
-  protected _referenceCache?: ReferenceValidationCache;
-  protected _referenceValidationStats = {
-    validated: 0,
-    reused: 0,
-    stepped: 0,
-    chunksValidated: 0,
-    chunksServed: 0,
-  };
-  get referenceValidationStats() {
-    return this._referenceValidationStats;
+  protected _runner = new ProjectValidationRunner();
+  protected _declaredParentTypes = new WeakMap<object, readonly string[]>();
+  protected _declaredParentType = new WeakMap<object, string>();
+  protected get _passWork(): PassWorkCounter {
+    return this._runner.work;
   }
-  protected _passWork = new PassWorkCounter();
   get validationWorkStats(): PassWorkReading {
     return this._passWork.reading();
+  }
+  get validationRunner(): ProjectValidationRunner {
+    return this._runner;
   }
   protected _defineScope = new DefineScopeRecord();
   protected _defineScopeBlocks?: object[];
@@ -1861,6 +1852,7 @@ export class SparkdownCompiler {
       source: SourceMetadata | null,
       tags?: number[],
       data?: unknown,
+      code?: string,
     ) => {
       const severity =
         type === ErrorType.Error
@@ -1886,6 +1878,9 @@ export class SparkdownCompiler {
         tags,
       );
       if (docDiagnostic) {
+        if (code !== undefined) {
+          docDiagnostic.code = code;
+        }
         if (data !== undefined) {
           docDiagnostic.data = data;
         }
@@ -2104,7 +2099,7 @@ export class SparkdownCompiler {
           memoCandidates: this._memoCandidates,
           carriedMemos: (blocks) => this.noteCarriedMemos(blocks),
         },
-        onDiagnostic,
+        (message, type, source, detail) => onDiagnostic(message, type, source, undefined, detail?.data, detail?.code),
       );
       profile("end", this._profilerId, "program/resolve", uri);
       const stale = this._programResolver.staleMemosLastResolve;
@@ -2216,43 +2211,76 @@ export class SparkdownCompiler {
       run();
       stampOrigin(program, origin);
     };
-    pass("files", () => this.populateFiles(program));
-    pass("shared-luau-names", () => this.warnSharedLuauNames(program));
-    pass("declaration-locations", () => this.populateDeclarationLocations(program));
-    if (!compileThrew) {
-      pass("scene-assets", () => this.populateSceneAssets(program));
-    }
-    pass("context", () => this.buildContext(state, program));
-    pass("engine-channels", () => this.populateEngineChannels(program));
-    pass("image-things", () => this.populateImageThings(program));
-    pass("style-images", () => this.populateStyleImages(program));
-    pass("morph-channel", () => this.populateMorphChannel(program));
-    if (!this._config.skipValidation) {
-      let fastTier = new Map<string, FastTierDiagnostics>();
-      pass(FAST_TIER_ORIGIN, () => {
-        fastTier = this.validateSyntax(program);
-      });
-      pass("references", () => this.validateReferences(program));
-      pass("define-kinds", () => this.validateDefineKinds(program));
-      pass("image-attributes", () => this.validateImageAttributes(program));
-      pass("morphs", () => this.validateMorphs(program));
-      const writeTargets = this.writeTargets(program);
-      pass("write-targets", () => this.validateWriteTargets(program, writeTargets));
-      pass("showing-names", () => this.validateShowingNames(program));
-      pass("style-image-values", () => this.validateStyleImages(program));
-      pass("at-rule-lists", () => this.validateAtRuleLists(program));
-      pass("cue-variants", () => this.validateCueVariants(program));
-      pass("clear-targets", () => this.validateClearTargets(program));
-      pass("stream-layouts", () => this.validateStreamLayouts(program));
-      pass("variant-layouts", () => this.validateVariantLayouts(program));
-      pass("speaker-names", () => this.validateSpeakerNames(program));
-      pass("entry-templates", () => this.validateEntryTemplates(program, writeTargets));
-      pass("lints", () => this.validateLints(program));
-      this.reconcileLuauSyntax(program, fastTier);
-      pass("types", () => this.validateTypes(program));
-      pass("stores", () => this.validateStores(program));
-      pass("synth-fields", () => this.validateSynthFields(program));
-    }
+    const opaque = (
+      origin: DiagnosticOrigin,
+      name: string,
+      run: () => void,
+      suppresses?: readonly string[],
+    ): OpaquePass => ({
+      name,
+      ...(suppresses ? { suppresses } : {}),
+      run: () => {
+        const before = this._passWork.peek(name);
+        const evaluated = before?.evaluated ?? 0;
+        const reused = before?.reused ?? 0;
+        run();
+        stampOrigin(program, origin);
+        const after = this._passWork.peek(name);
+        return { evaluated: (after?.evaluated ?? 0) - evaluated, reused: (after?.reused ?? 0) - reused };
+      },
+    });
+    const fill: OpaquePass[] = [
+      opaque("files", "populateFiles", () => this.populateFiles(program)),
+      opaque("shared-luau-names", "warnSharedLuauNames", () => this.warnSharedLuauNames(program)),
+      opaque("declaration-locations", "populateDeclarationLocations", () => this.populateDeclarationLocations(program)),
+      ...(compileThrew ? [] : [opaque("scene-assets", "populateSceneAssets", () => this.populateSceneAssets(program))]),
+      opaque("context", "buildContext", () => this.buildContext(state, program)),
+      opaque("engine-channels", "populateEngineChannels", () => this.populateEngineChannels(program)),
+      opaque("image-things", "populateImageThings", () => this.populateImageThings(program)),
+      opaque("style-images", "populateStyleImages", () => this.populateStyleImages(program)),
+      opaque("morph-channel", "populateMorphChannel", () => this.populateMorphChannel(program)),
+    ];
+    let fastTier = new Map<string, FastTierDiagnostics>();
+    let writeTargets: WrittenTarget[] = [];
+    const check: CheckStep[] = this._config.skipValidation
+      ? []
+      : [
+          opaque(FAST_TIER_ORIGIN, "validateSyntax", () => {
+            fastTier = this.validateSyntax(program);
+          }),
+          ...STATEMENT_VALIDATORS,
+          opaque("define-kinds", "validateDefineKinds", () => this.validateDefineKinds(program)),
+          opaque("image-attributes", "validateImageAttributes", () => this.validateImageAttributes(program)),
+          opaque("morphs", "validateMorphs", () => this.validateMorphs(program), [KEYFRAMES_MIXED_CODE]),
+          opaque("write-targets", "validateWriteTargets", () => {
+            writeTargets = this.writeTargets(program);
+            this.validateWriteTargets(program, writeTargets);
+          }),
+          opaque("showing-names", "validateShowingNames", () => this.validateShowingNames(program)),
+          opaque("style-image-values", "validateStyleImages", () => this.validateStyleImages(program)),
+          opaque("at-rule-lists", "validateAtRuleLists", () => this.validateAtRuleLists(program)),
+          opaque("cue-variants", "validateCueVariants", () => this.validateCueVariants(program)),
+          opaque("clear-targets", "validateClearTargets", () => this.validateClearTargets(program)),
+          opaque("stream-layouts", "validateStreamLayouts", () => this.validateStreamLayouts(program)),
+          opaque("variant-layouts", "validateVariantLayouts", () => this.validateVariantLayouts(program)),
+          opaque("speaker-names", "validateSpeakerNames", () => this.validateSpeakerNames(program)),
+          opaque("entry-templates", "validateEntryTemplates", () => this.validateEntryTemplates(program, writeTargets)),
+          opaque("lints", "validateLints", () => this.validateLints(program)),
+          { name: "reconcile", reconcile: (placed) => this.reconcile(program, placed, fastTier) },
+          opaque("types", "validateTypes", () => this.validateTypes(program)),
+          opaque("stores", "validateStores", () => this.validateStores(program)),
+          opaque("synth-fields", "validateSynthFields", () => this.validateSynthFields(program)),
+        ];
+    this._runner.run({
+      program,
+      commit: !this._previewing,
+      fill,
+      check,
+      scripts: () => this.validationScripts(program),
+      context: () => program.context,
+      inputs: () => this.projectInputs(program),
+      profilerId: this._profilerId,
+    });
     this._morphSources = undefined;
     if (this._unsupported) {
       const unsupported = this._unsupported;
@@ -2433,6 +2461,7 @@ export class SparkdownCompiler {
       source: SourceMetadata | null,
       tags?: number[],
       data?: unknown,
+      code?: string,
     ) => void,
     declarationOnly = false,
   ) {
@@ -2791,7 +2820,7 @@ export class SparkdownCompiler {
     this._passWork.walked("topLevelStatements", uri, tree && document ? tree : undefined);
     const topLevel =
       tree && document
-        ? topLevelStatements(tree.topNode, (from, to) =>
+        ? topLevelStatements(topLevelNodes(tree), (from, to) =>
             document.read(from, to),
           )
         : undefined;
@@ -2805,7 +2834,7 @@ export class SparkdownCompiler {
     const flowTree = hasLuauExtension(uri) ? undefined : this.documents.tree(uri);
     this._passWork.walked("sceneStatementsAfterBranches", uri, flowTree);
     const sceneResumes = new Set(
-      flowTree ? sceneStatementsAfterBranches(flowTree.topNode) : [],
+      flowTree ? sceneStatementsAfterBranches(topLevelNodes(flowTree)) : [],
     );
     const resumesScene = (from: number): boolean => sceneResumes.has(from);
     const misplacedLocals = new Set<number>();
@@ -2816,7 +2845,7 @@ export class SparkdownCompiler {
     this._passWork.walked("misplacedDeclarations", uri, placementTree && document ? placementTree : undefined);
     if (placementTree && document) {
       for (const misplaced of misplacedDeclarations(
-        placementTree.topNode,
+        topLevelNodes(placementTree),
         (from, to) => document.read(from, to),
       )) {
         if (misplaced.statement !== undefined) {
@@ -2839,6 +2868,7 @@ export class SparkdownCompiler {
           misplaced.assignment !== undefined
             ? ({ assignment: misplaced.assignment } satisfies AssignmentFixData)
             : undefined,
+          DECLARATION_PLACEMENT_CODE,
         );
       }
     }
@@ -2879,6 +2909,8 @@ export class SparkdownCompiler {
             diagnostic.severity,
             offsetSource,
             diagnostic.tags,
+            undefined,
+            diagnostic.code ?? LOWERING_CODE,
           );
         }
       }
@@ -3002,6 +3034,9 @@ export class SparkdownCompiler {
             TOP_LEVEL_STATEMENT_MESSAGE,
             ErrorType.Error,
             firstLineSource(rec.from),
+            undefined,
+            undefined,
+            TOP_LEVEL_STATEMENT_CODE,
           );
         }
         forwardDiagnostics(diagnostics, lineNumberOffset);
@@ -3114,7 +3149,12 @@ export class SparkdownCompiler {
           }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
         } else {
-          remapContent(content, lineNumberOffset);
+          if (
+            content !== rec.block.content ||
+            this._chunkStampOffset.get(compiledBlock) !== lineNumberOffset
+          ) {
+            remapContent(content, lineNumberOffset);
+          }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
           const flow = content[0];
           if (flow) {
@@ -3284,7 +3324,9 @@ export class SparkdownCompiler {
       }
     }
 
-    this.validateSceneStructure(uri, onDiagnostic);
+    if (!this._config.skipValidation) {
+      this.validateSceneStructure(uri, onDiagnostic);
+    }
 
     const autoTerminate = (flow: FlowBase): void => {
       if (!flow.isFunction) {
@@ -3663,6 +3705,9 @@ export class SparkdownCompiler {
       message: string,
       type: ErrorType,
       source: SourceMetadata | null,
+      tags?: number[],
+      data?: unknown,
+      code?: string,
     ) => void,
   ) {
     const read: StartSceneScript[] = [];
@@ -3693,7 +3738,7 @@ export class SparkdownCompiler {
         endLineNumber: start.line + 1,
         startCharacterNumber: start.character + 1,
         endCharacterNumber: start.character + line.trim().length + 1,
-      });
+      }, undefined, undefined, problem.code);
     }
   }
 
@@ -4412,18 +4457,13 @@ export class SparkdownCompiler {
       const type = headerTypeNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
-    tree.iterate({
-      enter: (node) => {
-        const ui =
-          UI_DECLARATION_NODES.has(node.name) ||
-          (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node.node)));
-        if (!ui) {
-          return undefined;
-        }
-        spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
-        return false;
-      },
-    });
+    const ui = (node: SyntaxNode) =>
+      UI_DECLARATION_NODES.has(node.name) ||
+      (DEFINE_NODES.has(node.name) &&
+        (UI_DEFINE_TYPES.has(defineType(node)) || !!configDefineKind(node, (from, to) => doc.read(from, to))));
+    for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
+      spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
+    }
     return spans;
   }
 
@@ -5371,75 +5411,6 @@ export class SparkdownCompiler {
     }
   }
 
-  getPropertyPath(
-    program: SparkProgram,
-    structType: string,
-    structProperty: string,
-  ) {
-    const recursive =
-      program.context?.[structType]?.["$default"]?.["$recursive"];
-    const propertyPath =
-      recursive != null
-        ? structProperty.split(".").at(-1) || ""
-        : structProperty;
-    const trimmedPropertyPath = propertyPath.startsWith(".")
-      ? propertyPath.slice(1)
-      : propertyPath;
-    return trimmedPropertyPath
-      .split(".")
-      .map((x) => (!Number.isNaN(Number(x)) ? 0 : x))
-      .join(".");
-  }
-
-  getExpectedPropertyValue(
-    program: SparkProgram,
-    declaration: SparkDeclaration | undefined,
-  ) {
-    const structType = declaration?.type;
-    const structName = declaration?.name;
-    const structProperty = declaration?.property;
-    if (structType && structProperty) {
-      const expectedPropertyPath = this.getPropertyPath(
-        program,
-        structType,
-        structProperty,
-      );
-      const expectedPropertyValue = readProperty(
-        expectedPropertyPath,
-        program.context?.[structType]?.["$default"],
-        program.context?.[structType]?.[`$optional:${structName}`],
-        program.context?.[structType]?.["$optional"],
-        this._config?.definitions?.optionals?.[structType]?.["$optional"],
-      );
-      return expectedPropertyValue;
-    }
-    return undefined;
-  }
-
-  getSchemaPropertyValues(
-    program: SparkProgram,
-    declaration: SparkDeclaration | undefined,
-  ) {
-    const structType = declaration?.type;
-    const structName = declaration?.name;
-    const structProperty = declaration?.property;
-    if (structType && structProperty) {
-      const expectedPropertyPath = this.getPropertyPath(
-        program,
-        structType,
-        structProperty,
-      );
-      const schemaPropertyValues = readProperty(
-        expectedPropertyPath,
-        program.context?.[structType]?.[`$schema:${structName}`],
-        program.context?.[structType]?.["$schema"],
-        this._config?.definitions?.schemas?.[structType]?.["$schema"],
-      );
-      return schemaPropertyValues;
-    }
-    return undefined;
-  }
-
   validateSyntax(program: SparkProgram): Map<string, FastTierDiagnostics> {
     const uri = program.uri;
     profile("start", this._profilerId, "validateSyntax", uri);
@@ -5466,16 +5437,88 @@ export class SparkdownCompiler {
     return fastTier;
   }
 
-  reconcileLuauSyntax(program: SparkProgram, fastTier: ReadonlyMap<string, FastTierDiagnostics>) {
-    for (const [scriptUri, fast] of fastTier) {
-      const diagnostics = program.diagnostics?.[scriptUri];
-      const doc = this.documents.get(scriptUri);
-      if (!diagnostics || !doc) continue;
-      const { withheld, superseded, restored } = reconcileLuauSyntax(fast, diagnostics, doc);
-      if (withheld.size > 0 || superseded.size > 0 || restored.length > 0) {
-        program.diagnostics![scriptUri] = [...diagnostics.filter((d) => !withheld.has(d) && !superseded.has(d)), ...restored];
-      }
+  protected reconcile(
+    program: SparkProgram,
+    placed: readonly PlacedOutcome[],
+    fastTier: ReadonlyMap<string, FastTierDiagnostics>,
+  ) {
+    const { diagnostics, colors } = reconcileDiagnostics(program.diagnostics ?? {}, placed, {
+      fastTier,
+      document: (uri) => this.documents.get(uri),
+    });
+    if (program.diagnostics || Object.keys(diagnostics).length > 0) {
+      program.diagnostics = diagnostics;
     }
+    for (const [uri, ranges] of Object.entries(colors)) {
+      program.colorAnnotations ??= {};
+      program.colorAnnotations[uri] = [...(program.colorAnnotations[uri] ?? []), ...ranges];
+    }
+  }
+
+  protected validationScripts(program: SparkProgram): ValidationScripts {
+    return {
+      uris: Object.keys(program.scripts),
+      document: (uri) => this.documents.get(uri),
+      tree: (uri) => (this.documents.get(uri) ? this.documents.tree(uri) : undefined),
+      annotations: (uri, name) =>
+        (this.documents.annotations(uri) as unknown as Record<string, ReturnType<ValidationScripts["annotations"]>>)[name],
+    };
+  }
+
+  protected projectInputs(program: SparkProgram): ProjectInputs {
+    return {
+      functionLocations: program.functionLocations,
+      sceneLocations: program.sceneLocations,
+      knotLocations: program.knotLocations,
+      sparkle: program.sparkle,
+      context: program.context,
+      definitions: this._config.definitions,
+      declaredParentTypes: this.declaredParentTypes(program),
+    };
+  }
+
+  protected declaredParentTypes(program: SparkProgram): Set<string> {
+    const declaredParentTypes = new Set<string>();
+    const work = this._passWork.pass("declaredParentTypes", "marks");
+    for (const scriptUri of Object.keys(program.scripts)) {
+      const doc = this.documents.get(scriptUri);
+      const tree = this.documents.tree(scriptUri);
+      if (!doc || !tree) continue;
+      const set = this.documents.annotations(scriptUri).declarations;
+      let found = this._declaredParentTypes.get(set);
+      if (found) {
+        work.reused += set.size;
+      } else {
+        const types: string[] = [];
+        const declarations = set.iter();
+        while (declarations.value) {
+          const mark = declarations.value;
+          let type = this._declaredParentType.get(mark);
+          if (type !== undefined) {
+            work.reused += 1;
+          } else {
+            evaluatedIn(work, scriptUri);
+            type = "";
+            if (mark.type === "define") {
+              let header = tree.resolveInner(declarations.from, 1).parent;
+              while (header && header.name !== "LuauDefineNameAndInheritance") {
+                header = header.parent;
+              }
+              if (header) {
+                type = doc.read(declarations.from, declarations.to);
+              }
+            }
+            this._declaredParentType.set(mark, type);
+          }
+          if (type) types.push(type);
+          declarations.next();
+        }
+        found = types;
+        this._declaredParentTypes.set(set, found);
+      }
+      for (const type of found) declaredParentTypes.add(type);
+    }
+    return declaredParentTypes;
   }
 
   validateImageAttributes(program: SparkProgram) {
@@ -5776,7 +5819,8 @@ export class SparkdownCompiler {
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (doc) this._passWork.walked("morphSources", scriptUri, this.documents.tree(scriptUri));
-      if (!doc || !/\bmorph\b/.test(doc.read(0, doc.length))) continue;
+      const text = doc?.read(0, doc.length);
+      if (!doc || text === undefined || !/\bmorph\b/.test(text)) continue;
       const tree = this.documents.tree(scriptUri);
       if (!tree) continue;
       scripts.push({
@@ -5786,7 +5830,7 @@ export class SparkdownCompiler {
         tree,
       });
       parts.push(`U${scriptUri}`);
-      for (const node of findMorphNodes(tree)) {
+      for (const node of findMorphNodes(tree, text)) {
         morphs.set(scriptUri, (morphs.get(scriptUri) ?? 0) + 1);
         const start = doc.positionAt(node.from);
         const shape: string[] = [];
@@ -5935,7 +5979,7 @@ export class SparkdownCompiler {
       if (!list || !doc) continue;
       const range = doc.range(from, to);
       program.diagnostics![scriptUri] = list.filter(
-        (d) => !((typeof d.message === "string" ? d.message : d.message.value) === KEYFRAMES_MIXED_PROBLEM && rangesEqual(d.range, range)),
+        (d) => !(d.code === KEYFRAMES_MIXED_CODE && rangesEqual(d.range, range)),
       );
     }
     for (const [scriptUri, issues] of issuesByUri) {
@@ -6099,6 +6143,9 @@ export class SparkdownCompiler {
           if (!GAME_WIDE_STATES.has(state)) {
             return undefined;
           }
+          if (inPlainDefineKey(node.node, (from, to) => doc.read(from, to))) {
+            return false;
+          }
           const refusal = selectorRefusalAt(node.node, (from, to) => doc.read(from, to));
           if (refusal) {
             const example = GAME_WIDE_EXAMPLES[state]!;
@@ -6168,26 +6215,30 @@ export class SparkdownCompiler {
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStructBlockProperty") {
+          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauDefine") {
             return undefined;
           }
-          const prop = readStylePictureProp(node.node, read);
-          if (prop?.property !== "image") {
-            return false;
+          const pictures = readStylePictureProps(node.node, read)
+            .filter((prop) => prop.property === "image")
+            .map((prop) => ({ prop, targets: prop.targets ?? stylePictureTargets(node.node, read) }));
+          if (pictures.length === 0) {
+            return node.name === "LuauDefine" ? undefined : false;
           }
           if (!holders) {
             holders = imageHolders(program);
             holderWork.evaluated += holders.length;
           }
           const known = holders;
-          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
-            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-              range: doc.range(prop.key.from, prop.key.to),
-              code: "style-image-holder",
-              severity: DiagnosticSeverity.Warning,
-              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
-              source: LANGUAGE_NAME,
-            });
+          for (const { prop, targets } of pictures) {
+            for (const target of targets.filter((subject) => subjectHolds(known, subject) === false)) {
+              ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+                range: doc.range(prop.key.from, prop.key.to),
+                code: "style-image-holder",
+                severity: DiagnosticSeverity.Warning,
+                message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+                source: LANGUAGE_NAME,
+              });
+            }
           }
           return false;
         },
@@ -6317,13 +6368,16 @@ export class SparkdownCompiler {
     };
     for (const check of checks) {
       if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
-      if (reaches(check.parent, check.kind) !== false) continue;
+      const config = isConfigDefineKind(check.kind);
+      if (config ? Object.hasOwn(context[check.kind] ?? {}, check.parent) : reaches(check.parent, check.kind) !== false) continue;
       const doc = this.documents.get(check.uri);
       if (!doc) continue;
       ((program.diagnostics ??= {})[check.uri] ??= []).push({
         range: doc.range(check.from, check.to),
         severity: DiagnosticSeverity.Error,
-        message: `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
+        message: config
+          ? `No ${check.kind} is named \`${check.parent}\`. The \`as\` parent of \`define ${check.kind}.NAME as PARENT { … }\` is declared as \`define ${check.kind}.PARENT { … }\`.`
+          : `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
         source: LANGUAGE_NAME,
       });
     }
@@ -6342,7 +6396,10 @@ export class SparkdownCompiler {
       this._passWork.walked("validateStreamLayouts", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStream") {
+          if (node.name === "LuauDefine" && configDefineKind(node.node, (from, to) => doc.read(from, to)) !== "stream") {
+            return false;
+          }
+          if (node.name !== "LuauStream" && node.name !== "LuauDefine") {
             return undefined;
           }
           const nameNode = getDescendent("LuauDefineName", node.node);
@@ -6536,8 +6593,7 @@ export class SparkdownCompiler {
       const existing = diagnostics.filter(
         (d) =>
           d.severity === DiagnosticSeverity.Error &&
-          !isPlacementMessage(wordsOf(d)) &&
-          !isStartSceneMessage(wordsOf(d)),
+          !(typeof d.code === "string" && (PLACEMENT_CODES.has(d.code) || START_SCENE_CODES.has(d.code))),
       );
       const offsetOf = (position: Range["start"]) => doc.offsetAt(position);
       for (const { declaration, found, reported } of declarations) {
@@ -6654,8 +6710,7 @@ export class SparkdownCompiler {
       }
       const unresolved: { name: string; range: Range }[] = [];
       for (const d of program.diagnostics?.[scriptUri] ?? []) {
-        const message = typeof d.message === "string" ? d.message : d.message.value;
-        const path = /Cannot find (?:variable|item or path) named `([^`]+)`/.exec(message)?.[1];
+        const path = typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code) ? unresolvedNameOf(d.data) : undefined;
         if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range });
       }
       for (const d of this._typechecker.checkDocument(scriptUri, doc.read(0, doc.length), tree, mode)) {
@@ -6685,682 +6740,6 @@ export class SparkdownCompiler {
 
   get typecheckStats() {
     return this._typechecker.stats;
-  }
-
-  validateReferences(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateReferences", uri);
-    const declaredParentTypes = new Set<string>();
-    const declarationWork = this._passWork.pass("validateReferences:declaredParentTypes", "marks");
-    const referenceWork = this._passWork.pass("validateReferences", "statements");
-    const distances = this._passWork.pass("closeMatch", "distance computations");
-    const layerWork = this._passWork.pass("collectLayerNames", "keys");
-    const picturedWork = this._passWork.pass("picturedCharacters", "keys");
-    for (const scriptUri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(scriptUri);
-      const tree = this.documents.tree(scriptUri);
-      if (!doc || !tree) continue;
-      const declarations = this.documents
-        .annotations(scriptUri).declarations.iter();
-      while (declarations.value) {
-        evaluatedIn(declarationWork, scriptUri);
-        if (declarations.value.type === "define") {
-          let header = tree.resolveInner(declarations.from, 1).parent;
-          while (header && header.name !== "LuauDefineNameAndInheritance") {
-            header = header.parent;
-          }
-          if (header) {
-            declaredParentTypes.add(doc.read(declarations.from, declarations.to));
-          }
-        }
-        declarations.next();
-      }
-    }
-    const handlerCallables = new Set<string>([
-      ...Object.keys(program.functionLocations ?? {}),
-      ...Object.keys(program.sceneLocations ?? {}),
-      ...Object.keys(program.knotLocations ?? {}),
-    ]);
-    const declarationCacheKey = (declaration: SparkDeclaration | undefined) =>
-      declaration
-        ? [
-            declaration.modifier,
-            declaration.type,
-            declaration.name,
-            declaration.property ?? "",
-          ].join("\u0000")
-        : "";
-    const stringIdentifiersByDeclaration = new Map<string, string[]>();
-    const selectorTypesByDeclaration = new Map<string, string[]>();
-    let layerNames: Set<string> | undefined;
-    const namesLayoutElement = (selector: SparkSelector | undefined) => {
-      if (selector?.displayType !== "layer" || !selector.name) {
-        return false;
-      }
-      const [name, instance, ...rest] = selector.name.split("#");
-      if (
-        rest.length > 0 ||
-        (instance !== undefined && !/^\d+$/.test(instance))
-      ) {
-        return false;
-      }
-      if (!layerNames) {
-        layerNames = collectLayerNames(program);
-        layerWork.evaluated += layerNames.size;
-      }
-      return Boolean(name) && layerNames.has(name!);
-    };
-    let pictured: Set<string> | undefined;
-    const namesPicturedCharacter = (name: string, reads: Reads) => {
-      readType(reads, "character");
-      for (const type of PICTURE_OWNER_TYPES) {
-        readType(reads, type);
-      }
-      if (!pictured) {
-        pictured = picturedCharacters(program.context);
-        for (const type of PICTURE_OWNER_TYPES) {
-          picturedWork.evaluated += Object.keys(program.context?.[type] ?? {}).length;
-        }
-      }
-      return pictured.has(name);
-    };
-    const possibleStringIdentifiersFor = (
-      declaration: SparkDeclaration | undefined,
-    ) => {
-      const key = declarationCacheKey(declaration);
-      let cached = stringIdentifiersByDeclaration.get(key);
-      if (!cached) {
-        cached = getPossibleStringIdentifiers(
-          program,
-          declaration,
-          this._config,
-        );
-        stringIdentifiersByDeclaration.set(key, cached);
-      }
-      return cached;
-    };
-    const resolvedSelectors = new Map<string, any>();
-    const candidatesByTypes = new Map<string, Set<string>>();
-    const closeMatchesByTypes = new Map<string, Map<string, { found: CloseMatchData | undefined; measured: number }>>();
-    const resolveSelectorMemo = (
-      selector: SparkSelector,
-      expectedSelectorTypes: string[],
-    ) => {
-      const key = [
-        selector.displayType ?? "",
-        selector.displayName ?? "",
-        (selector.types ?? []).join(","),
-        selector.name ?? "",
-        selector.property ?? "",
-        selector.value ?? "",
-        String(selector.fuzzy ?? false),
-        expectedSelectorTypes.join(","),
-      ].join("|");
-      if (resolvedSelectors.has(key)) {
-        return resolvedSelectors.get(key);
-      }
-      const [resolved] = resolveSelector<any>(
-        program,
-        selector,
-        expectedSelectorTypes,
-      );
-      resolvedSelectors.set(key, resolved);
-      return resolved;
-    };
-    const expectedSelectorTypesFor = (
-      declaration: SparkDeclaration | undefined,
-    ) => {
-      const key = declarationCacheKey(declaration);
-      let cached = selectorTypesByDeclaration.get(key);
-      if (!cached) {
-        cached = getExpectedSelectorTypes(
-          program,
-          declaration,
-          this._config,
-        );
-        selectorTypesByDeclaration.set(key, cached);
-      }
-      return cached;
-    };
-    type Reads = { keys?: Set<string>; types?: Set<string> };
-    const readKey = (reads: Reads, type: string, name: string) => {
-      (reads.keys ??= new Set()).add(`${type}/${name}`);
-    };
-    const readType = (reads: Reads, type: string) => {
-      (reads.types ??= new Set()).add(type);
-    };
-    const readsLayout = (reads: Reads) => {
-      readType(reads, "layout");
-      readType(reads, "component");
-      readType(reads, "config");
-      return true;
-    };
-    const readSelector = (
-      reads: Reads,
-      selector: SparkSelector,
-      expectedSelectorTypes: string[],
-    ) => {
-      const types =
-        selector.types && selector.types.length > 0
-          ? selector.types
-          : expectedSelectorTypes;
-      for (const type of types) {
-        const path = `${type}.${selector.name ?? ""}`.split(".");
-        if (!selector.name || path.some((segment) => !segment)) {
-          readType(reads, path[0]!);
-          readType(reads, type);
-        } else {
-          readKey(reads, type, selector.name);
-          readKey(reads, path[0]!, path[1]!);
-        }
-      }
-    };
-    const check = (
-      reference: Reference,
-      from: number,
-      to: number,
-      offset: number,
-      outcomes: ReferenceOutcome[],
-      reads: Reads,
-    ) => {
-      const report = (
-        severity: DiagnosticSeverity,
-        message: string,
-        data?: Partial<CloseMatchData & MissingAssetData>,
-      ) => {
-        outcomes.push({
-          from: from - offset,
-          to: to - offset,
-          diagnostic: data ? { severity, message, data } : { severity, message },
-        });
-      };
-      const definedAs = (type: string, name: string) => {
-        readKey(reads, type, name);
-        return getContextEntry(program.context, type, name) !== undefined;
-      };
-      const closeMatchAmong = (name: string, types: readonly string[]) => {
-        for (const type of types) {
-          readType(reads, type);
-        }
-        const key = types.join("\u0000");
-        let byName = closeMatchesByTypes.get(key);
-        if (!byName) {
-          byName = new Map();
-          closeMatchesByTypes.set(key, byName);
-        }
-        const kept = byName.get(name);
-        if (kept) {
-          distances.reused += kept.measured;
-          return kept.found;
-        }
-        let names = candidatesByTypes.get(key);
-        if (!names) {
-          names = new Set<string>();
-          for (const type of types) {
-            if (program.context && Object.hasOwn(program.context, type)) {
-              for (const candidate of Object.keys(program.context[type] ?? {})) {
-                names.add(candidate);
-              }
-            }
-          }
-          candidatesByTypes.set(key, names);
-        }
-        let measured = 0;
-        const found = closeMatchData(name, names, () => (measured += 1));
-        distances.evaluated += measured;
-        byName.set(name, { found, measured });
-        return found;
-      };
-      const missingAmong = (
-        name: string,
-        type: string | undefined,
-        types: readonly string[],
-      ) => {
-        const data = {
-          ...closeMatchAmong(name, types),
-          ...missingAssetData(name, type),
-        };
-        return Object.keys(data).length > 0 ? data : undefined;
-      };
-      if (reference.usage === "handler") {
-        const name = reference.symbolIds?.[0];
-        if (name && !handlerCallables.has(name)) {
-          report(
-            DiagnosticSeverity.Warning,
-            `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``,
-          );
-        }
-        return;
-      }
-      if (reference.declaration === "character_alias") {
-        readType(reads, "character");
-        const id = reference.symbolIds?.[0];
-        if (id === undefined) {
-          report(
-            DiagnosticSeverity.Error,
-            `An alias is a quoted name in a list: \`aliases = { "STRANGER" }\``,
-          );
-          return;
-        }
-        const alias = id.slice(CHARACTER_ALIAS_ID.length);
-        const owner = reference.assigned?.name ?? "";
-        const characters = program.context?.["character"] ?? {};
-        const own = characters[owner];
-        if (!alias) {
-          report(DiagnosticSeverity.Error, `An alias cannot be empty`);
-        } else if (alias === owner || alias === own?.name) {
-          report(
-            DiagnosticSeverity.Error,
-            `\`${alias}\` already names this character, so it cannot be one of its aliases`,
-          );
-        } else if (
-          Array.isArray(own?.aliases) &&
-          own.aliases.indexOf(alias) !== own.aliases.lastIndexOf(alias)
-        ) {
-          report(
-            DiagnosticSeverity.Error,
-            `\`${alias}\` is listed more than once in these aliases`,
-          );
-        } else {
-          const other = Object.keys(characters).find(
-            (name) =>
-              name !== owner &&
-              !name.startsWith("$") &&
-              (name === alias || characters[name]?.name === alias),
-          );
-          if (other) {
-            report(
-              DiagnosticSeverity.Error,
-              `\`${alias}\` names the character \`${other}\`, so it cannot be an alias of \`${owner}\``,
-            );
-          }
-        }
-        return;
-      }
-      if (reference.asset) {
-        const { types, name, typed } = reference.asset;
-        const declared = types.some((type) => {
-          for (const table of typedImageTypes(type)) readKey(reads, table, name);
-          return getTypedImageEntry(program.context, type, name) !== undefined;
-        });
-        if (declared && !typed) {
-          outcomes.push({ from: from - offset, to: to - offset, declared: name });
-        } else if (!declared && typed) {
-          report(
-            DiagnosticSeverity.Warning,
-            `Cannot find ${types[0]} named \`${name}\``,
-            missingAmong(name, types[0], types),
-          );
-        }
-      }
-      if (reference.symbolIds) {
-        for (const symbolId of reference.symbolIds) {
-          if (this._config.definitions?.builtins?.[symbolId]) {
-            if (
-              reference.declaration === "const" ||
-              reference.declaration === "var" ||
-              reference.declaration === "param"
-            ) {
-              report(
-                DiagnosticSeverity.Error,
-                `Cannot declare ${reference.declaration} named \`${symbolId}\`:\nConflicts with builtin type \`${symbolId}\``,
-              );
-            }
-          }
-        }
-      }
-      if (reference.selectors) {
-        const declaration = reference.assigned;
-        const possibleStringIdentifiers =
-          possibleStringIdentifiersFor(declaration);
-        const expectedSelectorTypes = expectedSelectorTypesFor(declaration);
-        if (expectedSelectorTypes.includes("color")) {
-          outcomes.push({ from: from - offset, to: to - offset, color: true });
-        }
-        const selector = reference.selectors?.[0];
-        let found: any = undefined;
-        for (const s of reference.selectors) {
-          readSelector(reads, s, expectedSelectorTypes);
-          const resolved = resolveSelectorMemo(s, expectedSelectorTypes);
-          if (resolved) {
-            found = resolved;
-          }
-        }
-        const aliasMatches = (found ? [] : reference.selectors)
-          .filter((s) => s.property === "aliases" && s.value)
-          .map((s) => characterAliasOwners(program.context, s.value!));
-        const aliasOwners =
-          aliasMatches.find((owners) => owners.length === 1) ??
-          aliasMatches.find((owners) => owners.length > 1) ??
-          [];
-        if (
-          reference.stylingStringIdentifier &&
-          selector?.name &&
-          possibleStringIdentifiers.includes(selector?.name)
-        ) {
-        } else if (found) {
-          if (
-            expectedSelectorTypes &&
-            expectedSelectorTypes.length > 0 &&
-            typeof found === "object" &&
-            "$type" in found &&
-            !expectedSelectorTypes.includes(found.$type)
-          ) {
-            report(
-              DiagnosticSeverity.Warning,
-              `Type '${found.$type}' is not assignable to type ${formatList(
-                expectedSelectorTypes,
-              )}`,
-            );
-          }
-          const name = selector?.name;
-          if (
-            name &&
-            selector.types?.includes("video") &&
-            getContextEntry(program.context, "video", name) !== undefined &&
-            selector.types.some(
-              (type) =>
-                type !== "video" &&
-                getContextEntry(program.context, type, name) !== undefined,
-            )
-          ) {
-            report(
-              DiagnosticSeverity.Error,
-              `\`${name}\` is defined as both an image and a video, so \`[[show]]\` and \`[[animate]]\` cannot tell which to display: rename one of them`,
-            );
-          }
-        } else if (aliasOwners.length === 1) {
-        } else if (aliasOwners.length > 1) {
-          const cue =
-            selector?.displayName ??
-            reference.selectors.find((s) => s.property === "aliases")!.value;
-          const either = (items: string[], last: string) =>
-            `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`;
-          report(
-            DiagnosticSeverity.Warning,
-            `\`${cue}\` is an alias of ${either(
-              aliasOwners.map((owner) => `\`${owner}\``),
-              "and",
-            )}, so this line names none of them: write ${either(
-              aliasOwners.map((owner) => `\`${cue} as ${owner}\``),
-              "or",
-            )} to say who speaks`,
-          );
-        } else if (readsLayout(reads) && namesLayoutElement(selector)) {
-          if (reference.castTarget && namesPicturedCharacter(selector!.name!, reads)) {
-            report(
-              DiagnosticSeverity.Warning,
-              `\`${selector!.name}\` names a layer and a character. \`hide\` and \`animate\` use the layer.`,
-            );
-          }
-        } else if (
-          reference.castTarget &&
-          selector?.name &&
-          namesPicturedCharacter(selector.name, reads)
-        ) {
-        } else if (
-          reference.declaration === "define_type_name" &&
-          selector?.types?.some((type) => declaredParentTypes.has(type))
-        ) {
-        } else if (
-          reference.otherKind &&
-          selector?.name &&
-          definedAs(reference.otherKind.kind, selector.name)
-        ) {
-          report(
-            DiagnosticSeverity.Error,
-            reference.otherKind.refusal
-              ? transitionWithoutUsingMessage(selector.name, reference.otherKind.refusal)
-              : reference.otherKind.beside !== undefined
-                ? transitionBesideUsingMessage(selector.name, reference.otherKind.beside)
-                : clauseWordKindMessage(selector.name, reference.otherKind.kind, reference.otherKind.word),
-          );
-        } else {
-          const validDescription =
-            selector && (selector.displayName || selector.name)
-              ? selector.displayType
-                ? `${selector.displayType} named \`${
-                    selector.displayName || selector.name
-                  }\``
-                : selector.types && selector.types.length > 0
-                  ? `${selector.types[0]} named \`${
-                      selector.displayName || selector.name
-                    }\``
-                  : expectedSelectorTypes && expectedSelectorTypes.length > 0
-                    ? `${expectedSelectorTypes[0]} named \`${
-                        selector.displayName || selector.name
-                      }\``
-                    : `\`${selector.displayName || selector.name}\``
-              : selector && selector.types
-                ? `type named \`${selector.types[0]}\``
-                : `type`;
-          const type =
-            selector?.displayType ||
-            selector?.types?.[0] ||
-            expectedSelectorTypes[0];
-          const invalidStylingStringIdentifier =
-            reference.stylingStringIdentifier && !type;
-          const searched =
-            selector?.types && selector.types.length > 0
-              ? selector.types
-              : expectedSelectorTypes;
-          report(
-            invalidStylingStringIdentifier
-              ? DiagnosticSeverity.Error
-              : DiagnosticSeverity.Warning,
-            invalidStylingStringIdentifier
-              ? `Invalid property value`
-              : `Cannot find ${validDescription}`,
-            !invalidStylingStringIdentifier &&
-              selector?.name &&
-              !selector.name.includes(".")
-              ? missingAmong(selector.name, type, searched)
-              : undefined,
-          );
-        }
-      } else if (reference.assigned) {
-        const declaration = reference.assigned;
-        const structType = declaration?.type;
-        const structName = declaration?.name || "$default";
-        const structProperty = declaration?.property;
-        if (structType && structProperty) {
-          readKey(reads, structType, structName);
-          const struct = getContextEntry(program.context, structType, structName);
-          if (struct) {
-            const definedPropertyValue = readProperty(structProperty, struct);
-            if (definedPropertyValue !== undefined) {
-              const expectedPropertyValue = this.getExpectedPropertyValue(
-                program,
-                declaration,
-              );
-              if (expectedPropertyValue != null) {
-                if (
-                  typeof definedPropertyValue !== typeof expectedPropertyValue
-                ) {
-                  const schemaPropertyValues = this.getSchemaPropertyValues(
-                    program,
-                    declaration,
-                  );
-                  const isSchemaSupportedScalarType =
-                    Array.isArray(schemaPropertyValues) &&
-                    schemaPropertyValues.some(
-                      (v) =>
-                        typeof v !== "object" &&
-                        typeof v === typeof definedPropertyValue,
-                    );
-                  if (!isSchemaSupportedScalarType) {
-                    report(
-                      DiagnosticSeverity.Error,
-                      `Cannot assign '${typeof definedPropertyValue}' to '${typeof expectedPropertyValue === "object" && "$type" in expectedPropertyValue ? expectedPropertyValue.$type : typeof expectedPropertyValue}' property`,
-                    );
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    };
-    const cache = this._previewing
-      ? undefined
-      : (this._referenceCache ??= new ReferenceValidationCache());
-    cache?.begin(
-      {
-        base: [
-          this._contextBase?.uri,
-          this._contextBase?.filesEpoch,
-          this._contextBase?.configKey,
-        ].join("\u0000"),
-        baseIds: this._contextBase?.ids ?? [],
-        definitions: this._config.definitions,
-        builtins: this._config.definitions?.builtins,
-        handlerCallables: [...handlerCallables].sort().join("\u0000"),
-        declaredParentTypes: [...declaredParentTypes].sort().join("\u0000"),
-      },
-      program.contextRevision ?? "",
-      this._contextLayerAdded ?? [],
-    );
-    const stats = (this._referenceValidationStats = {
-      validated: 0,
-      reused: 0,
-      stepped: 0,
-      chunksValidated: 0,
-      chunksServed: 0,
-    });
-    for (const uri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(uri);
-      if (!doc) {
-        continue;
-      }
-      const annotations = this.documents.annotations(uri);
-      const emit = (outcomes: ReferenceOutcome[], offset: number) => {
-        for (const outcome of outcomes) {
-          const range = doc.range(offset + outcome.from, offset + outcome.to);
-          if (outcome.color) {
-            program.colorAnnotations ??= {};
-            program.colorAnnotations[uri] ??= [];
-            program.colorAnnotations[uri].push(range);
-          }
-          if (outcome.declared !== undefined) {
-            const unresolved = `Cannot find variable named \`${outcome.declared}\``;
-            const diagnostics = program.diagnostics?.[uri];
-            if (diagnostics) {
-              program.diagnostics![uri] = diagnostics.filter(
-                (d) =>
-                  (typeof d.message === "string" ? d.message : d.message.value) !== unresolved ||
-                  !rangesEqual(d.range, range),
-              );
-            }
-          }
-          if (outcome.diagnostic) {
-            program.diagnostics ??= {};
-            program.diagnostics[uri] ??= [];
-            program.diagnostics[uri].push({
-              range,
-              severity: outcome.diagnostic.severity,
-              message: {
-                value: outcome.diagnostic.message,
-                kind: "markdown",
-              },
-              ...(outcome.diagnostic.data
-                ? { data: outcome.diagnostic.data }
-                : {}),
-              relatedInformation: [
-                {
-                  location: { uri, range },
-                  message: "",
-                },
-              ],
-              source: LANGUAGE_NAME,
-            });
-          }
-        }
-      };
-      let cur = annotations.references.iter();
-      const validateUntil = (
-        end: number,
-        offset: number,
-        outcomes: ReferenceOutcome[],
-        reads: Reads,
-        loose = false,
-      ) => {
-        let count = 0;
-        while (cur.value && cur.from < end) {
-          count += 1;
-          const annotation = cur.value;
-          const length = cur.to - cur.from;
-          const kept = cache?.reference(annotation);
-          let own: { outcomes: ReferenceOutcome[] } & Reads;
-          if (kept && kept.length === length) {
-            stats.reused += 1;
-            if (loose) referenceWork.reused += 1;
-            own = kept;
-          } else {
-            stats.validated += 1;
-            if (loose) evaluatedIn(referenceWork, uri);
-            own = { outcomes: [] };
-            check(annotation.type, cur.from, cur.to, cur.from, own.outcomes, own);
-            cache?.keepReference(annotation, length, own.outcomes, own);
-          }
-          for (const outcome of own.outcomes) {
-            outcomes.push({
-              ...outcome,
-              from: outcome.from + cur.from - offset,
-              to: outcome.to + cur.from - offset,
-            });
-          }
-          for (const key of own.keys ?? []) {
-            (reads.keys ??= new Set()).add(key);
-          }
-          for (const type of own.types ?? []) {
-            readType(reads, type);
-          }
-          cur.next();
-        }
-        return count;
-      };
-      const chunks = annotations.compilations.iter();
-      for (; chunks.value; chunks.next()) {
-        const block = chunks.value.type as object;
-        const from = chunks.from;
-        const to = chunks.to;
-        const loose: ReferenceOutcome[] = [];
-        validateUntil(from, 0, loose, {}, true);
-        emit(loose, 0);
-        const kept = cache?.take(uri, block);
-        if (kept && kept.length === to - from) {
-          stats.chunksServed += 1;
-          referenceWork.reused += 1;
-          emit(kept.outcomes, from);
-          if (kept.references >= 16) {
-            cur = annotations.references.iter(to);
-          }
-          while (cur.value && cur.from < to) {
-            stats.stepped += 1;
-            cur.next();
-          }
-          continue;
-        }
-        stats.chunksValidated += 1;
-        evaluatedIn(referenceWork, uri);
-        const reads: Reads = {};
-        const outcomes: ReferenceOutcome[] = [];
-        const references = validateUntil(to, from, outcomes, reads);
-        cache?.keep(uri, block, {
-          length: to - from,
-          references,
-          outcomes,
-          keys: reads.keys,
-          types: reads.types,
-        });
-        emit(outcomes, from);
-      }
-      const rest: ReferenceOutcome[] = [];
-      validateUntil(Number.POSITIVE_INFINITY, 0, rest, {}, true);
-      emit(rest, 0);
-    }
-    cache?.end();
-    profile("end", this._profilerId, "validateReferences", uri);
   }
 
   offsetDebugMetadata(

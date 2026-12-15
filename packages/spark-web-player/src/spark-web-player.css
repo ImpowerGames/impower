@@ -1427,9 +1427,10 @@ spark-web-player #toolbar.snapping {
 
 spark-web-player #resize-handle {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 50%;
-  transform: translate(-50%, -50%);
+  z-index: 2;
+  transform: translateX(-50%);
   width: var(--swp-resize-handle-width);
   height: var(--swp-resize-handle-height);
   border-radius: var(--swp-resize-handle-radius);
@@ -1531,6 +1532,13 @@ spark-web-player #right-items {
 
 spark-web-player #left-items {
   gap: var(--swp-toolbar-items-gap);
+  min-width: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+
+spark-web-player #right-items {
+  flex: none;
 }
 
 spark-web-player #location-items {
@@ -1782,12 +1790,6 @@ spark-web-player #viewport:not(.fullscreen) #ending-status {
 
 spark-web-player #ending-status[hidden] {
   display: none;
-}
-
-spark-web-player #toolbar:has(#ending-status:not([hidden])) #left-items {
-  min-width: 0;
-  overflow: hidden;
-  justify-content: flex-start;
 }
 
 spark-web-player #middle-items:has(#ending-status:not([hidden])) {

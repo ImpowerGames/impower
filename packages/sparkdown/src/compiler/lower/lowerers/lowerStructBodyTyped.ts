@@ -12,6 +12,7 @@ import { ErrorType } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import { structReference } from "../utils/structReference";
 import { setStructField } from "../../../runtime/StructDefinition";
+import { KEYFRAMES_MIXED_CODE } from "../../types/DiagnosticCode";
 
 
 export interface SourceSpan {
@@ -37,7 +38,7 @@ export interface TypedStructBodyOptions {
   sources?: WeakMap<object, StructSource>;
 }
 
-function newSource(line?: SourceSpan): StructSource {
+export function newSource(line?: SourceSpan): StructSource {
   return {
     line,
     keys: new Map(),
@@ -148,7 +149,7 @@ function keyframeOffset(
   return Number(key.slice(0, -1)) / 100;
 }
 
-interface HeaderEntry {
+export interface HeaderEntry {
   key: string;
   node: SourceSpan;
   keyNode: SourceSpan;
@@ -161,12 +162,14 @@ function diagnose(
   ctx: LowerContext,
   node: SourceSpan,
   message: string,
+  code?: string,
 ): void {
   if (!sink) return;
   sink.push({
     message,
     severity: ErrorType.Error,
     source: statementSource(node, ctx),
+    ...(code ? { code } : {}),
   });
 }
 
@@ -179,7 +182,7 @@ const writtenItem = (item: unknown): string => {
 export const KEYFRAMES_MIXED_PROBLEM =
   "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
 
-function keyframesFromPositionKeys(
+export function keyframesFromPositionKeys(
   headers: HeaderEntry[],
   hasArrayItems: boolean,
   loose: { key: string; span: SourceSpan }[],
@@ -191,7 +194,7 @@ function keyframesFromPositionKeys(
   if (headers.length === 0) return null;
   const positioned = headers.every((h) => h.offset != null);
   if (hasArrayItems) {
-    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM);
+    if (positioned) diagnose(sink, ctx, headers[0]!.node, KEYFRAMES_MIXED_PROBLEM, KEYFRAMES_MIXED_CODE);
     const listSource = value && typeof value === "object" ? sources?.get(value) : undefined;
     if (listSource) {
       listSource.mixed = {

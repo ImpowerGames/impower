@@ -44,6 +44,7 @@
 .agents/test/scripts/reviewer-slots.test.mjs
 .agents/test/scripts/start-coordinator.test.mjs
 .agents/test/scripts/test-suite-admission.test.mjs
+.agents/test/scripts/test-suite-api-integration-runs.test.mjs
 .agents/test/scripts/test-suite-api-integration.test.mjs
 .agents/test/scripts/test-suite-child.test.mjs
 .agents/test/scripts/test-suite-contention.test.mjs
@@ -82,6 +83,7 @@
 .agents/test/skills/filing-parent.test.mjs
 .agents/test/skills/link-paths.test.mjs
 .agents/test/skills/mechanism-counts.test.mjs
+.agents/test/skills/orchestrate-issues/agy-writer.test.mjs
 .agents/test/skills/orchestrate-issues/checkpoint.test.mjs
 .agents/test/skills/orchestrate-issues/container-close.test.mjs
 .agents/test/skills/orchestrate-issues/coordinator-address.test.mjs

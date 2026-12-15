@@ -17,6 +17,16 @@ const withoutFences = (text) => {
     return !fence;
   }).join("\n");
 };
+function resolvedLinks(file, text) {
+  const targets = [];
+  for (const match of withoutFences(text).matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
+    const target = match[1].split("#")[0];
+    if (!target || /^[a-z]+:/i.test(target)) continue;
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+    if (resolved.endsWith(".md")) targets.push(resolved);
+  }
+  return targets;
+}
 function inspect(files) {
   const errors = [], visited = new Set(), edges = new Set();
   const visit = (file) => {
@@ -24,14 +34,9 @@ function inspect(files) {
     visited.add(file);
     const text = files.get(file);
     if (text === undefined) { errors.push("missing: " + file); return; }
-    for (const match of withoutFences(text).matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
-      const target = match[1].split("#")[0];
-      if (!target || /^[a-z]+:/i.test(target)) continue;
-      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
-      if (resolved.endsWith(".md")) {
-        edges.add(file + " -> " + resolved);
-        visit(resolved);
-      }
+    for (const resolved of resolvedLinks(file, text)) {
+      edges.add(file + " -> " + resolved);
+      visit(resolved);
     }
   };
   visit("AGENTS.md");
@@ -52,6 +57,20 @@ function inspect(files) {
   for (const mode of ["service-worker", "performance"]) {
     const route = ".agents/skills/drive-web-editor/references/" + mode + ".md -> .agents/skills/drive-web-editor/references/asset-cache.md";
     if (!edges.has(route)) errors.push("missing pre-action route: " + mode);
+  }
+  const featureLinks = resolvedLinks(".agents/skills/file-feature/SKILL.md", files.get(".agents/skills/file-feature/SKILL.md") ?? "");
+  const featureRoutes = [
+    ["interview", ".agents/skills/file-feature/references/interview.md"],
+    ["architecture", ".agents/skills/file-feature/references/architecture.md"],
+    ["slicing", ".agents/skills/file-feature/references/slicing.md"],
+    ["publishing", ".agents/skills/file-feature/references/publishing.md"],
+  ];
+  const [interviewAt, architectureAt, slicingAt, publishingAt] = featureRoutes.map(([, target]) => featureLinks.indexOf(target));
+  for (const [label, target] of featureRoutes) {
+    if (!featureLinks.includes(target)) errors.push("missing pre-filing route: " + label);
+  }
+  if (interviewAt !== -1 && architectureAt !== -1 && slicingAt !== -1 && publishingAt !== -1 && (architectureAt <= interviewAt || architectureAt >= slicingAt || architectureAt >= publishingAt)) {
+    errors.push("misordered pre-filing route: architecture");
   }
   return errors;
 }
@@ -107,4 +126,31 @@ for (const mode of ["service-worker", "performance"]) {
   missingRoute.set(file, docs.get(file).replace("(asset-cache.md)", "(../SKILL.md)"));
   assert.ok(inspect(missingRoute).includes("missing pre-action route: " + mode));
 }
-console.log("PASS: entrypoint budgets, concise discovery, conditional loading, reachable references and pre-action asset-cache routes; broken-link, orphan, size, reread and route controls");
+const featureFile = ".agents/skills/file-feature/SKILL.md";
+for (const label of ["interview", "architecture", "slicing", "publishing"]) {
+  const missingFeatureRoute = new Map(docs);
+  missingFeatureRoute.set(featureFile, docs.get(featureFile).replaceAll(`(references/${label}.md)`, "(SKILL.md)"));
+  const result = inspect(missingFeatureRoute);
+  assert.ok(result.includes("missing pre-filing route: " + label), label);
+  assert.ok(!result.includes("misordered pre-filing route: architecture"), label);
+}
+const fencedArch = new Map(docs);
+fencedArch.set(featureFile, docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)") + "\n```md\n[architecture](references/architecture.md)\n```\n");
+assert.ok(inspect(fencedArch).includes("missing pre-filing route: architecture"));
+const earlyArch = new Map(docs);
+earlyArch.set(featureFile, "Read [architecture](references/architecture.md).\n" + docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)"));
+assert.ok(inspect(earlyArch).includes("misordered pre-filing route: architecture"));
+const afterSlicingArch = new Map(docs);
+afterSlicingArch.set(featureFile, docs.get(featureFile).replaceAll("(references/architecture.md)", "(SKILL.md)").replace("(references/slicing.md)", "(references/slicing.md) and [architecture](references/architecture.md)"));
+assert.ok(inspect(afterSlicingArch).includes("misordered pre-filing route: architecture"));
+const afterPublishingArch = new Map(docs);
+afterPublishingArch.set(
+  featureFile,
+  docs.get(featureFile)
+    .replaceAll("(references/architecture.md)", "(SKILL.md)")
+    .replace("(references/slicing.md)", "__PUB__ and [architecture](references/architecture.md)")
+    .replace("(references/publishing.md)", "(references/slicing.md)")
+    .replace("__PUB__", "(references/publishing.md)"),
+);
+assert.ok(inspect(afterPublishingArch).includes("misordered pre-filing route: architecture"));
+console.log("PASS: entrypoint budgets, concise discovery, conditional loading, reachable references and pre-action/pre-filing routes; broken-link, orphan, size, reread and route controls");

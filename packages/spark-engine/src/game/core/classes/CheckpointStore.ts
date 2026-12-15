@@ -28,6 +28,14 @@ export interface StoredCheckpoint {
   readonly runtime: RuntimeCollections;
 }
 
+export interface RestorePoint {
+  readonly snapshot: SnapshotId;
+  readonly body: string;
+  readonly executed: ReadonlySet<RecencyEntry>;
+  readonly ce: readonly Readonly<RuntimeCollections["ce"][number]>[];
+  readonly cde: readonly Readonly<RuntimeCollections["cde"][number]>[];
+}
+
 interface CheckpointEntry {
   keyframe: boolean;
   snapshot: SnapshotId;
@@ -71,6 +79,8 @@ export class CheckpointStore {
   protected _baseInterval: number;
 
   protected _chainEnd: RuntimeChain | null = null;
+
+  protected _chainMemo: { index: number; chain: RuntimeChain } | null = null;
 
   protected _bytes = 0;
   get bytes(): number {
@@ -136,7 +146,7 @@ export class CheckpointStore {
     let chainStart = index === 0 || changes === null;
     let chain = this._chainEnd;
     if (changes !== null && !chainStart) {
-      chain ??= this.chainAt(index - 1);
+      chain ??= copyChain(this.chainAt(index - 1));
       applyChanges(chain, changes);
       chainStart =
         keyframe && !sameCollections(chain, this._host.snapshotRuntime());
@@ -238,6 +248,9 @@ export class CheckpointStore {
         next++;
       }
       this.startChainAt(next);
+      if (this._chainMemo?.index === i) {
+        this._chainMemo = null;
+      }
       this.release(i);
       this._entries[i] = { ...FOLDED };
       folded.push(i);
@@ -330,20 +343,48 @@ export class CheckpointStore {
   }
 
   checkpointAt(index: number): StoredCheckpoint | null {
-    const n = this._entries.length;
-    const i = index < 0 ? n + index : index;
-    if (!Number.isInteger(i) || i < 0 || i >= n) {
+    const i = this.liveIndex(index);
+    if (i === null) {
       return null;
     }
     const entry = this._entries[i]!;
-    if (entry.folded) {
-      return null;
-    }
-    const checkpoint: StoredCheckpoint = {
+    return this.handOut({
       snapshot: entry.snapshot,
       body: entry.body,
       runtime: this.runtimeAt(i),
-    };
+    });
+  }
+
+  restorePointAt(index: number): RestorePoint | null {
+    const i = this.liveIndex(index);
+    if (i === null) {
+      return null;
+    }
+    const entry = this._entries[i]!;
+    const chain = this.chainAt(i);
+    if (chain === this._chainEnd) {
+      this._chainEnd = null;
+      this._chainMemo = { index: i, chain };
+    }
+    return this.handOut({
+      snapshot: entry.snapshot,
+      body: entry.body,
+      executed: chain.pe,
+      ce: chain.ce,
+      cde: chain.cde,
+    });
+  }
+
+  protected liveIndex(index: number): number | null {
+    const n = this._entries.length;
+    const i = index < 0 ? n + index : index;
+    if (!Number.isInteger(i) || i < 0 || i >= n || this._entries[i]!.folded) {
+      return null;
+    }
+    return i;
+  }
+
+  protected handOut<T extends { readonly snapshot: SnapshotId }>(checkpoint: T): T {
     this._handedOut.set(
       checkpoint.snapshot,
       (this._handedOut.get(checkpoint.snapshot) ?? 0) + 1,
@@ -386,22 +427,35 @@ export class CheckpointStore {
 
   protected runtimeAt(index: number): RuntimeCollections {
     const chain = this.chainAt(index);
-    return { pe: Array.from(chain.pe), ce: chain.ce, cde: chain.cde };
+    return { pe: Array.from(chain.pe), ce: chain.ce.slice(), cde: chain.cde.slice() };
   }
 
-  protected chainAt(index: number): RuntimeChain {
+  protected chainAt(index: number): Readonly<RuntimeChain> {
+    if (this._chainEnd && index === this._entries.length - 1) {
+      return this._chainEnd;
+    }
+    const memo = this._chainMemo;
+    if (memo?.index === index) {
+      return memo.chain;
+    }
     let base = index;
-    while (base > 0 && !this._entries[base]!.chainStart) {
+    while (base > 0 && base !== memo?.index && !this._entries[base]!.chainStart) {
       base--;
     }
+    const fromMemo = memo?.index === base;
     const first = this._entries[base]!;
-    const chain: RuntimeChain = {
-      pe: new Set<RecencyEntry>(first.rt.pe),
-      ce: first.rt.ce.slice(),
-      cde: first.rt.cde.slice(),
-    };
+    const chain = fromMemo
+      ? copyChain(memo.chain)
+      : {
+          pe: new Set<RecencyEntry>(first.rt.pe),
+          ce: first.rt.ce.slice(),
+          cde: first.rt.cde.slice(),
+        };
     for (let i = base + 1; i <= index; i++) {
       applyChanges(chain, this._entries[i]!.rt);
+    }
+    if (!fromMemo) {
+      this._chainMemo = { index, chain };
     }
     return chain;
   }
@@ -411,6 +465,9 @@ export class CheckpointStore {
     if (kept < this._entries.length) {
       this._chainEnd = null;
       this._foldExhaustedAt = -1;
+    }
+    if (this._chainMemo && this._chainMemo.index >= kept) {
+      this._chainMemo = null;
     }
     for (let i = this._entries.length - 1; i >= kept; i--) {
       this.release(i);
@@ -451,6 +508,12 @@ const applyChanges = (chain: RuntimeChain, changes: RuntimeCollections): void =>
     chain.cde.push(c);
   }
 };
+
+const copyChain = (chain: Readonly<RuntimeChain>): RuntimeChain => ({
+  pe: new Set(chain.pe),
+  ce: chain.ce.slice(),
+  cde: chain.cde.slice(),
+});
 
 const sameCollections = (chain: RuntimeChain, live: RuntimeCollections): boolean => {
   if (

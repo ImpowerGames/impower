@@ -121,12 +121,21 @@ async function leaving(id: string) {
   await frame();
 }
 
+import {
+  captureProperty,
+  restoreProperty,
+  type SavedProperty,
+} from "./domGlobalsRegistry";
+
+let savedCSS: SavedProperty | undefined;
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
   if (!document.timeline) {
     (document as any).timeline = { currentTime: 0 };
   }
   const g = globalThis as any;
+  savedCSS = captureProperty(g, "CSS");
   g.CSS ??= {};
   g.CSS.escape ??= (value: string) => value;
   fakes.clear();
@@ -158,6 +167,7 @@ beforeEach(async () => {
 afterEach(() => {
   ui.onDispose();
   HTMLElement.prototype.getAnimations = original;
+  restoreProperty(globalThis as Record<string, unknown>, "CSS", savedCSS);
   vi.useRealTimers();
 });
 

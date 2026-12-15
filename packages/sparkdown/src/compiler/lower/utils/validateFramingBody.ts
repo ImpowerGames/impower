@@ -23,7 +23,7 @@ export function validateFramingBody(
   for (const [key, value] of Object.entries(body)) {
     if (!FRAMING_FIELDS.has(key)) {
       report(
-        `\`${key}\` is not a framing field. A framing sets \`x\`, \`y\` and \`zoom\`.\n> e.g. \`framing sofa { x = 60%; y = 100%; zoom = 1.2 }\``,
+        `\`${key}\` is not a framing field. A framing sets \`x\`, \`y\` and \`zoom\`.\n> e.g. \`define framing.sofa { x = "60%", y = "100%", zoom = 1.2 }\``,
         source?.keys.get(key),
       );
     } else if (key === "zoom") {
@@ -39,7 +39,7 @@ export function validateFramingBody(
       !PERCENTAGE.test(value)
     ) {
       report(
-        `\`${key}\` should be a percentage, where \`0%\` sets the picture's ${key === "x" ? "left" : "top"} edge on the layer's and \`100%\` its ${key === "x" ? "right" : "bottom"} edge\n> e.g. \`${key} = 60%\``,
+        `\`${key}\` should be a percentage, where \`0%\` sets the picture's ${key === "x" ? "left" : "top"} edge on the layer's and \`100%\` its ${key === "x" ? "right" : "bottom"} edge\n> e.g. \`${key} = "60%"\``,
         source?.values.get(key),
       );
     }

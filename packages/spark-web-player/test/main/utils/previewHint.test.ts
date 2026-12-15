@@ -120,11 +120,11 @@ describe("planPreviewHint", () => {
     });
   });
 
-  it("covers the cursor's own beat from any line of it, and never reaches past the window it is issued with", () => {
+  it("covers the cursor's own beat from any line of it, and never reaches ahead past the window it is issued with", () => {
     const narrow = compile(
       `define assets as config with\n  predict_distance = 1\nend\n\n${STORY}`,
     );
-    const beats = narrow.sceneAssets!["A"]!.beats;
+    const beats = narrow.sceneAssets!["A"]!.beats.filter((b) => b.image);
     const locator = programLocator(narrow);
     for (let line = 1; line <= 13; line++) {
       const fresh = planPreviewHint(narrow, URI, line + 4, undefined)!;
@@ -136,7 +136,8 @@ describe("planPreviewHint", () => {
       expect({ line, coversOwn: own!.every((s) => cursor.includes(s)) }).toEqual(
         { line, coversOwn: true },
       );
-      expect({ line, insideWindow: cursor.every((s) => near.has(s)) }).toEqual(
+      const ahead = cursor.filter((s) => !own!.includes(s));
+      expect({ line, insideWindow: ahead.every((s) => near.has(s)) }).toEqual(
         { line, insideWindow: true },
       );
     }
@@ -206,13 +207,18 @@ end
     const at = (line: number, last?: PreviewHintState) =>
       planPreviewHint(wide, URI, line + 4, last);
     const first = at(1)!;
-    expect(srcs(first.near)).toHaveLength(5);
-    const three = at(10, first.state)!;
-    expect(three.near).toEqual([]);
-    expect(three.state.nearBeat).toBe(0);
-    const four = at(12, three.state)!;
-    expect(srcs(four.near)).toHaveLength(5);
-    expect(four.state.nearBeat).toBe(4);
+    expect(srcs(first.near)).toEqual([
+      src("room"),
+      src("bunny"),
+      src("hat"),
+      src("cat"),
+    ]);
+    const two = at(5, first.state)!;
+    expect(two.near).toEqual([]);
+    expect(two.state.nearBeat).toBe(0);
+    const six = at(10, two.state)!;
+    expect(srcs(six.near)).toHaveLength(5);
+    expect(six.state.nearBeat).toBe(6);
   });
 
   it("re-sends the window only when the cursor leaves half of it", () => {
@@ -227,15 +233,84 @@ end
     expect(one.near).toEqual([]);
     expect(one.state.nearBeat).toBe(0);
     const two = at(5, one.state)!;
-    expect(srcs(two.near)).toEqual([
-      src("room"),
-      src("bunny"),
-      src("hat"),
-      src("cat"),
-      src("dog"),
-    ]);
+    expect(srcs(two.near)).toEqual([src("room"), src("bunny"), src("hat")]);
     expect(two.state.nearBeat).toBe(2);
     expect(two.rest).toBeNull();
+  });
+
+  it("counts the window and the hint's next beat in beats that show text, not in beats that name an asset (#2827)", () => {
+    const story = `define assets as config with
+  predict_distance = 1
+end
+
+scene A
+  [[show backdrop room]]
+  Line one.
+  Line two.
+  Line three.
+  [[show portrait bunny]]
+  Line four.
+  done
+end
+`;
+    const sparse = compile(story);
+    const lines = story.split("\n");
+    const far = planPreviewHint(sparse, URI, lines.indexOf("  Line one."), undefined)!;
+    expect(srcs(far.cursor)).toEqual([src("room")]);
+    expect(srcs(far.near)).toEqual([src("room")]);
+    expect(srcs(far.rest)).toEqual([src("bunny")]);
+    const close = planPreviewHint(sparse, URI, lines.indexOf("  Line three."), undefined)!;
+    expect(srcs(close.cursor)).toEqual([src("room"), src("bunny")]);
+    expect(srcs(close.near)).toEqual([src("bunny")]);
+  });
+
+  it("hints again when the cursor moves to where the next picture comes into the window, though its own picture stays the same (#2827)", () => {
+    const story = `define assets as config with
+  predict_distance = 1
+end
+
+scene A
+  Line one.
+  Line two.
+  Line three.
+  [[show backdrop room]]
+  Line four.
+  [[show portrait bunny]]
+  Line five.
+  Line six.
+  Line seven.
+  done
+end
+`;
+    const program = compile(story);
+    const lines = story.split("\n");
+    const at = (text: string, last?: PreviewHintState) =>
+      planPreviewHint(program, URI, lines.indexOf(`  ${text}`), last)!;
+    const before = at("Line one.");
+    expect(before.cursor).toEqual([]);
+    const reached = at("Line four.", before.state);
+    expect(srcs(reached.cursor)).toEqual([src("room"), src("bunny")]);
+    const past = at("Line six.", reached.state);
+    const back = at("Line five.", past.state);
+    expect(srcs(back.cursor)).toEqual([]);
+    const sparse = compile(`define assets as config with
+  predict_distance = 1
+end
+
+scene A
+  [[show backdrop room]]
+  Line one.
+  Line two.
+  Line three.
+  [[show portrait bunny]]
+  Line four.
+  done
+end
+`);
+    const far = planPreviewHint(sparse, URI, 6, undefined)!;
+    expect(srcs(far.cursor)).toEqual([src("room")]);
+    const close = planPreviewHint(sparse, URI, 8, far.state)!;
+    expect(srcs(close.cursor)).toEqual([src("room"), src("bunny")]);
   });
 
   it("asks for the scene again when the cursor enters another scene", () => {
@@ -296,6 +371,7 @@ describe("applyPreviewHint", () => {
     version: 1,
     scene: "A",
     beat: 0,
+    hinted: 0,
     line: 0,
     nearBeat: 0,
   };
