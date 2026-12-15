@@ -111,10 +111,73 @@ describe("a variable written as a value in a define, in the compile-time channel
     expect(messages).not.toContain("needs a `method`");
   });
 
-  test("`timing.trigger` naming a variable with no literal initial value is reported on that value", () => {
+  test("`timing.trigger` naming a variable with no literal initial value is reported on that value, and nothing else is", () => {
     const { diagnostics } = compile(`const when_ = string.lower("CHANGE")\n${morph(`  method = "match"\n  timing {\n    trigger = when_\n  }`)}`);
-    const reported = diagnostics.filter((d: any) => d.text === "when_");
-    expect(reported.map((d: any) => [d.severity, d.message.includes("needs `trigger` before the game starts")])).toEqual([[1, true]]);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `trigger` before the game starts")])).toEqual([["when_", true]]);
+  });
+
+  const offsets = (mid: string) => `  method = "match"
+  keyframes {
+    {
+      offset = 0
+      mouth { state = smile }
+    }
+    {
+      offset = ${mid}
+      mouth { state = frown }
+    }
+    {
+      offset = 1
+      mouth { state = smile }
+    }
+  }`;
+
+  test("a keyframe's `offset` written as a variable reads as the literal it holds", () => {
+    const literal = compile(morph(offsets("0.2")));
+    const variable = compile(`const mid = 0.2\n${morph(offsets("mid"))}`);
+    expect(JSON.parse(literal.program.morphs?.recipes?.["bend"] ?? "{}").keyframes.map((k: any) => k.offset)).toEqual([0, 0.2, 1]);
+    expect(variable.program.morphs).toEqual(literal.program.morphs);
+    expect(variable.diagnostics).toEqual(literal.diagnostics);
+  });
+
+  test("a keyframe's `offset` naming a variable with no literal initial value is reported on that value", () => {
+    const { diagnostics } = compile(`const mid = 0.1 + 0.1\n${morph(offsets("mid"))}`);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `offset` before the game starts")])).toEqual([["mid", true]]);
+  });
+
+  test("a keyframe's layer property naming a variable with no literal initial value is reported on that value, and the layer still poses", () => {
+    const { diagnostics } = compile(`const deg = string.lower("10DEG")\n${morph(`  method = "match"\n  keyframes {\n    from {\n      mouth { state = smile }\n      lip { rotate = deg }\n    }\n    to {\n      mouth { state = frown }\n      lip { rotate = deg }\n    }\n  }`)}`);
+    const errors = diagnostics.filter((d: any) => d.severity === 1);
+    expect(errors.map((d: any) => [d.text, d.message.includes("needs `rotate` before the game starts")])).toEqual([["deg", true], ["deg", true]]);
+  });
+
+  test("a paint's `opacity` naming a variable with no literal initial value is reported on that value, in place of the paint's missing-colour message", () => {
+    const { diagnostics } = compile(`const o = 0.25 + 0.25\n${morph(`  method = "match"\n  paints {\n    {\n      targets = { "lip" }\n      state = mouth.frown\n      opacity = o\n    }\n  }\n  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }`)}`);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `opacity` before the game starts")])).toEqual([["o", true]]);
+  });
+
+  test("speech morphs on one group with a `default` naming a variable with no literal initial value report that value, not that none is marked default", () => {
+    const speech = (name: string, extra = "") => `define morph.${name} {
+  method = "match"
+${extra}  keyframes {
+    from { mouth { state = smile } }
+    to { mouth { state = frown } }
+  }
+  timing {
+    trigger = "speech"
+  }
+}
+`;
+    const unmarked = compile(`${speech("talk")}${speech("chat")}`);
+    expect(unmarked.diagnostics.map((d: any) => d.message).join("\n")).toContain("none is marked `default = true`");
+    const { diagnostics } = compile(`const pick = string.lower("TRUE") == "true"\n${speech("talk", "  default = pick\n")}${speech("chat")}`);
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("needs `default` before the game starts")])).toEqual([["pick", true]]);
+    expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("none is marked `default = true`");
+  });
+
+  test("a variable in a field the runtime reads (`timing.duration`) is not reported when it has no literal initial value", () => {
+    const { diagnostics } = compile(`const d = 0.1 + 0.1\n${morph(`  method = "match"\n  timing {\n    trigger = "change"\n    duration = d\n  }`)}`);
+    expect(diagnostics.filter((d: any) => d.severity === 1)).toEqual([]);
   });
 
   for (const keyword of ["const", "store"]) {

@@ -315,7 +315,7 @@ function paintColorProblem(field: string, value: unknown): string | null {
 const SPAN_PROBLEM = "`span` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `span = 40%`.";
 const OPACITY_PROBLEM = "A `paints` entry's `opacity` is a number from 0 to 1 or a percentage from `0%` to `100%`, such as `opacity = 0`.";
 
-function paintFormProblems(entry: Record<string, unknown>): { field: string; message: string }[] {
+function paintFormProblems(entry: Record<string, unknown>, written: (field: string) => boolean): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
   if (!("state" in entry)) {
     problems.push({ field: "", message: "This `paints` entry needs a `state`: the pose its colour belongs to, written with its group, such as `state = eyes.closed`." });
@@ -323,7 +323,7 @@ function paintFormProblems(entry: Record<string, unknown>): { field: string; mes
   if ("when" in entry && !parseMorphQualifiedState(entry["when"])) {
     problems.push({ field: "when", message: paintWhenProblem(entry["when"], new Map())! });
   }
-  if (!("fill" in entry) && !("stroke" in entry) && !("opacity" in entry)) {
+  if (!("fill" in entry) && !("stroke" in entry) && !("opacity" in entry) && !written("opacity")) {
     problems.push({ field: "", message: "This `paints` entry needs a `fill` or `stroke` colour or an `opacity`, such as `fill = #c9c9c9` or `opacity = 0`." });
   }
   if ("opacity" in entry && parseMorphSpan(entry["opacity"]) === undefined) problems.push({ field: "opacity", message: OPACITY_PROBLEM });
@@ -566,7 +566,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
           checkFields(container, "container");
           const containerLine = lineSpan(container) ?? keySpan(keyframe, key);
           const hasState = "state" in container;
-          const hasProperty = MORPH_LAYER_PROPERTIES.some((p) => p in container);
+          const hasProperty = MORPH_LAYER_PROPERTIES.some((p) => p in container || keySpan(container, p) !== undefined);
           if (!hasState && !hasProperty) {
             push(
               containerLine,
@@ -679,7 +679,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             }
           });
         }
-        for (const { field, message } of paintFormProblems(entry)) {
+        for (const { field, message } of paintFormProblems(entry, (field) => keySpan(entry, field) !== undefined)) {
           push(field ? valueSpan(entry, field) : entryLine, message);
         }
         if ("state" in entry) {
@@ -796,7 +796,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     if (effective["replay"] !== undefined) {
       push(replaySpan ?? decl.parent ?? decl.name, "replay" in own ? MORPH_CHANGE_UNUSED_REPLAY : `\`replay\`, inherited: ${MORPH_CHANGE_UNUSED_REPLAY}`);
     }
-  } else if (poseCount < 2) {
+  } else if (poseCount < 2 && !(isRecord(own["timing"]) && !("trigger" in own["timing"]) && keySpan(own["timing"], "trigger"))) {
     const tooFew = "A morph needs at least two keyframes to move between.";
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     push(keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);

@@ -129,26 +129,28 @@ export function effectiveMorph(
   return inherit(withoutMorphOwnFields(result), own);
 }
 
-const BAKED_POLICY_FIELDS = ["blend", "method", "fallback", "spread"] as const;
+const RUNTIME_READ_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ["timing", new Set(["trigger"])],
+  ["replay", new Set<string>()],
+]);
 
-function bakedFields(struct: Record<string, unknown>): [Record<string, unknown>, string][] {
+function bakedFields(
+  struct: Record<string, unknown>,
+  sources: WeakMap<object, StructSource>,
+): [Record<string, unknown>, string][] {
   const fields: [Record<string, unknown>, string][] = [];
-  for (const key of [...BAKED_POLICY_FIELDS, "default"]) fields.push([struct, key]);
-  const layers = struct["layers"];
-  if (isRecord(layers)) {
-    for (const policy of Object.values(layers)) {
-      if (isRecord(policy)) for (const key of BAKED_POLICY_FIELDS) fields.push([policy, key]);
+  const visit = (holder: object, baked: ReadonlySet<string> | null) => {
+    if (!Array.isArray(holder)) {
+      for (const key of sources.get(holder)?.values.keys() ?? []) {
+        if (!baked || baked.has(key)) fields.push([holder as Record<string, unknown>, key]);
+      }
     }
-  }
-  const timing = struct["timing"];
-  if (isRecord(timing)) fields.push([timing, "trigger"]);
-  for (const [list, keys] of [["clips", ["spread"]], ["paints", ["opacity", "span"]]] as const) {
-    const items = struct[list];
-    if (!Array.isArray(items)) continue;
-    for (const item of items) {
-      if (isRecord(item)) for (const key of keys) fields.push([item, key]);
+    for (const [key, value] of Object.entries(holder)) {
+      if (!value || typeof value !== "object") continue;
+      visit(value, holder === struct ? (RUNTIME_READ_FIELDS.get(key) ?? baked) : baked);
     }
-  }
+  };
+  visit(struct, null);
   return fields;
 }
 
@@ -159,7 +161,7 @@ function unreadVariableIssues(
   lookup: VariableLookup,
 ): MorphIssue[] {
   const issues: MorphIssue[] = [];
-  for (const [holder, key] of bakedFields(struct)) {
+  for (const [holder, key] of bakedFields(struct, sources)) {
     const span = sources.get(holder)?.values.get(key);
     if (!span || Object.hasOwn(holder, key)) continue;
     const name = read(span.from, span.to).trim();
@@ -337,10 +339,15 @@ function ambiguityIssues(
   }
   const quote = (names: readonly string[]) =>
     names.length > 1 ? `${names.slice(0, -1).map((n) => `\`${n}\``).join(", ")} and \`${names.at(-1)}\`` : `\`${names[0]}\``;
+  const unreadDefault = new Set(
+    morphs
+      .filter((morph) => !Object.hasOwn(morph.own.struct, "default") && morph.own.sources.get(morph.own.struct)?.values.has("default"))
+      .map((morph) => morph.name),
+  );
   const found: { uri: string; issue: LocatedMorphIssue }[] = [];
   for (const morph of morphs) {
     const entry = morph.name ? byMorph.get(morph.name) : undefined;
-    if (!entry) continue;
+    if (!entry || entry.cluster.some((name) => unreadDefault.has(name))) continue;
     const { image, cluster, images } = entry;
     const marked = cluster.filter((name) => channel?.speech?.[name]?.default);
     const why = marked.length === 0 ? "none is marked `default = true`" : `${quote(marked)} are all marked \`default = true\``;
