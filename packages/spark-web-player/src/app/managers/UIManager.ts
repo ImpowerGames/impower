@@ -4034,6 +4034,7 @@ export default class UIManager extends Manager {
       return;
     }
     if (SkipCutsceneMessage.type.isNotification(msg)) {
+      this.skipWaitingCutscenes();
       this.endCutscene();
       return;
     }
@@ -5452,6 +5453,16 @@ export default class UIManager extends Manager {
   protected endCutscene(immediate = false) {
     const overlay = this.app.overlay as OverlayWithCutscene | undefined;
     overlay?.__sdCutscene?.end(immediate);
+  }
+
+  protected skipWaitingCutscenes() {
+    for (let i = this._waitingBeats.length - 1; i >= 0; i -= 1) {
+      const direct = this._waitingBeats[i]!.direct;
+      if (direct && PlayCutsceneMessage.type.isRequest(direct.msg as RequestMessage)) {
+        this._waitingBeats.splice(i, 1);
+        direct.settle?.resolve(PlayCutsceneMessage.type.result(null));
+      }
+    }
   }
 
   protected endPreviewCutscene(msg: StreamMessage) {

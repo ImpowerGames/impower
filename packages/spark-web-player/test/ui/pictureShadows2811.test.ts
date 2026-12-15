@@ -278,6 +278,29 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     expect(t.outlines[0]!.release).not.toHaveBeenCalled();
   });
 
+  test("a ui/ message outside a beat that arrives while a pose change's outline is being made leaves the old outline on the shadows and waits for the new one (I-3518)", async () => {
+    const t = await setup({ holdOutlines: true });
+    t.beat([show("nova", ["/src/nova.svg"])], 34);
+    await until(() => t.outlines.length === 1, "the first outline");
+    t.outlines[0]!.land();
+    await until(() => t.events.includes("applied"), "the first beat");
+    t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 36);
+    await until(() => t.outlines.length === 2, "the second outline");
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    t.h.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/batch",
+      params: { messages: [{ jsonrpc: "2.0", id: "batch-1", method: "ui/create", params: { parent: stage.__sdId, element: "made-later", type: "div", name: "made-later", breakpoints: {} } }] },
+    } as never);
+    await flushMicrotasks(20);
+    expect(t.events.filter((event) => event === "applied")).toHaveLength(1);
+    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
+    expect(t.h.overlay.querySelector(".made-later")).toBeNull();
+    t.outlines[1]!.land();
+    await until(() => t.events.filter((event) => event === "applied").length === 2 && !!t.h.overlay.querySelector(".made-later"), "the second beat and the batch after it");
+    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-2")'));
+  });
+
   test("an outline still being made when the beat times out leaves the shadows empty until it lands", async () => {
     const t = await setup({ holdOutlines: true });
     t.h.ui.onReceiveNotification({
