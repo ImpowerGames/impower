@@ -9981,10 +9981,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         shown = 0,
       ) {
-        const elements = $.textElements(target);
+        const staying = (el: Element) => !sequence || !$.inside(el, $._leavingRoots);
+        const elements = $.textElements(target).filter(staying);
         const admitted = sequence
           ? $.lineTargets(target, $._state.line).filter(
-              (el) => holdsWords(sequence) || !$._clearMarked.has(el),
+              (el) => staying(el) && (holdsWords(sequence) || !$._clearMarked.has(el)),
             )
           : elements;
         if (admitted.length === 0 && elements.length > 0) {
