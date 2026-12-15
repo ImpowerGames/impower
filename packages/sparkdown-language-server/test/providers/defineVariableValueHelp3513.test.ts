@@ -102,16 +102,35 @@ describe("a variable name completes in a define value (I-3513)", () => {
   });
 
   it("unquoted beside quoted picture names after a style's `image =`", () => {
-    const items = completeAt(VARIABLES + "define style.card {\n  image = |\n}\n");
-    const variable = items.find((i) => i.label === "radius");
-    expect(variable).toBeDefined();
-    const edit = variable!.textEdit as { newText: string } | undefined;
-    expect(edit?.newText ?? variable!.insertText ?? variable!.label).toBe("radius");
+    const items = completeAt(VARIABLES + "define image.hero {\n}\n\ndefine style.card {\n  image = |\n}\n");
+    const written = (label: string) => {
+      const item = items.find((i) => i.label === label);
+      expect(item, `${label} in ${items.map((i) => i.label).join(", ")}`).toBeDefined();
+      return (item!.textEdit as { newText: string } | undefined)?.newText ?? item!.insertText ?? String(item!.label);
+    };
+    expect(written("hero")).toBe('"hero"');
+    expect(written("radius")).toBe("radius");
   });
 
   it("not inside the quotes of a style's `image =`", () => {
     expect(labelsAt(VARIABLES + 'define style.card {\n  image = "|"\n}\n')).not.toContain("radius");
   });
+
+  for (const key of ["background_image", "margin"]) {
+    it(`not inside quotes on the line after an unfinished \`${key} =\``, () => {
+      expect(labelsAt(VARIABLES + `define style.card {\n  ${key} = \n  padding = "r|"\n}\n`)).not.toContain("radius");
+    });
+
+    it(`over the typed word on the line after an unfinished \`${key} =\``, () => {
+      const source = VARIABLES + `define style.card {\n  ${key} = \n  padding = ra|\n}\n`;
+      const item = completeAt(source).find((i) => i.label === "radius");
+      expect(item).toBeDefined();
+      const edit = item!.textEdit as { newText: string; range: { start: { character: number }; end: { character: number } } };
+      expect(edit.newText).toBe("radius");
+      expect(edit.range.start.character).toBe("  padding = ".length);
+      expect(edit.range.end.character).toBe("  padding = ra".length);
+    });
+  }
 });
 
 const HOVER_ROWS = [

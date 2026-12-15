@@ -12,7 +12,6 @@ import {
   type CompletionItem,
   type Hover,
   type Position,
-  type Range,
 } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 
@@ -49,11 +48,31 @@ export const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<stri
   return variables;
 };
 
+const STRING_NODES = new Set([
+  "LuauString",
+  "LuauDoubleQuotedString",
+  "LuauSingleQuotedString",
+  "LuauInterpolatedString",
+  "LuauMultilineString",
+]);
+
+const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
+
+const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
+
 export const addDefineVariableCompletions = (
   completions: Map<string, CompletionItem>,
   scripts: Map<string, AnnotatedScript>,
-  range: Range,
+  document: SparkdownDocument,
+  tree: Tree,
+  offset: number,
 ) => {
+  if (getStack<SparkdownNodeName>(tree, offset, -1).some((node) => STRING_NODES.has(node.name))) return;
+  const position = document.positionAt(offset);
+  const line = document.getLineText(position.line);
+  const from = offset - NAME_BEFORE.exec(line.slice(0, position.character))![0].length;
+  const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
+  const range = document.range(from, to);
   for (const { name, keyword } of defineVariables(scripts).values()) {
     completions.set(`${keyword} ${name}`, {
       label: name,
