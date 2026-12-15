@@ -119,6 +119,7 @@ const createGame = (
           restoreCleared: () => {},
           write: () => {},
         },
+        redrawStylePictures: () => {},
         style: { update: () => {}, updateWaiting: () => {} },
         cutsceneEnded: false,
         runCutscene(cutscene: { name: string }) {
