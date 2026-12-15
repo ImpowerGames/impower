@@ -28,7 +28,7 @@ export interface StylePictureProp {
 
 const PICTURE_PROPS = new Set<string>(["image", "background-image"]);
 
-const PICTURE_WORD = /image/i;
+const PICTURE_WORD = /image|\\/i;
 
 const BOUND_VALUES = new Set(["LuauSparklePropClosure", "LuauInterpolatedStringExpression", "LuauFunctionCallShorthand"]);
 

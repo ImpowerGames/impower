@@ -810,7 +810,7 @@ export function propertyValueNodes(
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
-  return { opNode, consumed, continued, reading: consumed.length === candidates.length ? continued : null };
+  return { opNode, consumed, continued, reading: candidates.slice(consumed.length).every(isTrivia) ? continued : null };
 }
 
 const OWN_OPERATION_NAMES: ("LuauAssignmentOperation" | "LuauSparkdownExplicitAssignmentOperation" | "LuauPropertyColonOperation")[] = [

@@ -33,6 +33,22 @@ const SCRIPT = [
   "  }",
   "}",
   "",
+  "define morph.blink {",
+  '  blend = "cut"',
+  "  keyframes {",
+  "    (from) {",
+  "      eyes {",
+  '        state = "open"',
+  "      }",
+  "    }",
+  "    (to) {",
+  "      eyes {",
+  '        state = "closed"',
+  "      }",
+  "    }",
+  "  }",
+  "}",
+  "",
   "scene start",
   "  MIA: Hello.",
   "end",
@@ -50,7 +66,7 @@ const quiet = <T>(fn: () => T): T => {
 };
 
 describe("one compile reads each config define's body once (#3505)", () => {
-  test("the annotators and the style image check share one reading of each body", () => {
+  test("the annotators, the style image check and the morph passes share one reading of each body", () => {
     const reads = vi.mocked(readConfigDefineBody);
     reads.mockClear();
     const compiler = new SparkdownCompiler();
@@ -63,6 +79,7 @@ describe("one compile reads each config define's body once (#3505)", () => {
     for (const [define] of reads.mock.calls) perDefine.set(define.from, (perDefine.get(define.from) ?? 0) + 1);
     const starts = [...SCRIPT.matchAll(/^define /gm)].map((match) => match.index!);
     expect(perDefine.get(SCRIPT.indexOf("define style.card"))).toBe(1);
+    expect(perDefine.get(SCRIPT.indexOf("define morph.blink"))).toBe(1);
     expect(starts.map((start) => perDefine.get(start) ?? 0).filter((count) => count > 1)).toEqual([]);
   });
 });

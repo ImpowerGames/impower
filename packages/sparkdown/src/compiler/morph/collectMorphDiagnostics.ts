@@ -19,7 +19,7 @@ import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "
 import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../utils/defineParts";
-import { readConfigDefineBody } from "../lower/lowerers/lowerConfigDefine";
+import { readConfigDefine } from "../lower/lowerers/configDefineReading";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -141,7 +141,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       const nameNode = getDescendent("LuauDefineName", node);
       let own: ReturnType<typeof readMorphBody>;
       if (node.name === "LuauDefine") {
-        const read = readConfigDefineBody(node, "morph", ctx, null);
+        const read = readConfigDefine(node, script.read)!;
         own = { struct: read.body, sources: read.sources, issues: read.issues };
       } else {
         own = readMorphBody(findChildByName(node, "LuauMorph_content"), ctx);

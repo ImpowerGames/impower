@@ -806,9 +806,11 @@ variables:
   # lookaround: LuauDefine's begin reads its header line once more, from
   # before the header, as `LUAU_DEFINE_HEADER_LINE_TO_WITH` does, and keeps
   # the word `with` it reaches in its seventh group; when nothing follows
-  # `define` on its line, its eighth group keeps the word `define` behind
-  # it, so a define with no header reads its body to `end` as a `with`
-  # define does. Both hold nothing for any other header. The end's gate
+  # `define` on its line but whitespace and comments, its eighth group keeps
+  # the word `define` behind them (as `_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`
+  # keeps `with` behind the comments after it), so a define with no header
+  # reads its body to `end` as a `with` define does. Both hold nothing for
+  # any other header. The end's gate
   # (`LUAU_DEFINE_WITH_FORM_IN_GROUPS_7_AND_8`) reads those groups, so the
   # end of every define is one of three patterns, whatever its header says;
   # the rival is the header's own text, which differs from define to define
@@ -816,10 +818,14 @@ variables:
   # header cannot tell the end the form either way, for the same reason.
   # The word `with` is never the header's first, which is the name of a
   # brace define (`define with { … }`) as it is of a `with` one.
-  _LUAU_DEFINE_FORM_IN_GROUPS_7_AND_8_: (?:(?={{LUAU_DEFINE_HEADER_LINE_TEXT}}+?{{LUAU_DEFINE_WITH_WORD_START}}(with){{LUAU_NAME_END}})|{{LUAU_DEFINE_EMPTY_HEADER_AHEAD}}(?<=(define))|)
-  # lookaround: a define's header line that holds nothing after `define`
-  # but a line comment; the rival is `LuauDefineUnreadHeader`, which takes
-  # any other text there.
+  _LUAU_DEFINE_FORM_IN_GROUPS_7_AND_8_: (?:(?={{LUAU_DEFINE_HEADER_LINE_TEXT}}+?{{LUAU_DEFINE_WITH_WORD_START}}(with){{LUAU_NAME_END}})|{{LUAU_DEFINE_EMPTY_HEADER_AHEAD}}(?<=(define){{WS}}*{{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}?)|)
+  # lookaround: where LuauDefine's begin has taken the whitespace and the
+  # block comments after `define`, the rest of a header line that holds no
+  # header, only a line comment or the line's end. The rival is
+  # `LuauDefineUnreadHeader`, which takes any other text there and makes
+  # the define a brace one. The begin must know the form when it matches,
+  # since its end is fixed then, so neither reordering the define's
+  # patterns nor a rule of their own can decide it.
   LUAU_DEFINE_EMPTY_HEADER_AHEAD: (?={{LUAU_DEFINE_HEADER_LINE_REST}})
   LUAU_DEFINE_HEADER_LINE_REST: (?:{{WS}}*(?:{{LUAU_LINE_COMMENT_START}}|{{LUAU_LINE_END}}))
   LUAU_DEFINE_HEADER_STRING: (?:{{LUAU_STRING_ON_LINE}}|{{LUAU_PLAIN_LONG_BRACKET}})
