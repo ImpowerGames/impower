@@ -1,3 +1,4 @@
+import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/DiagnosticCode";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";
@@ -837,6 +838,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
             varab.identifier?.debugMetadata ?? varab.debugMetadata
           }`,
           varDecl.identifier!.debugMetadata,
+          false,
+          this,
+          { code: DUPLICATE_NAME_CODE },
         );
       }
 

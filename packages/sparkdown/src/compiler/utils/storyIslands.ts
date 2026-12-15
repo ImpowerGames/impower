@@ -1,5 +1,7 @@
-import type { SyntaxNode, Tree } from "@lezer/common";
+import type { Tree } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { eachNodeTouching } from "./eachNodeTouching";
+import { findChildByName } from "./findChildByName";
 
 const STORY_STATEMENTS = new Set([
   "LuauSparkdownExplicitStatement",
@@ -15,12 +17,12 @@ const STORY_CONDITIONS: Record<string, ReadonlySet<string>> = {
 const STORY_LOOPS = new Set(["LuauSparkdownForLoop", "LuauSparkdownWhileLoop", "LuauSparkdownExplicitLoop"]);
 const LOOP_DO_BLOCKS = ["LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"];
 
-function ruleOf(node: SyntaxNode): SyntaxNode | null {
+function ruleOf(node: SyntaxNodeLike): SyntaxNodeLike | null {
   const parent = node.parent;
   return parent?.name.endsWith("_content") ? parent.parent : parent;
 }
 
-export function isStoryCondition(node: SyntaxNode): boolean {
+export function isStoryCondition(node: SyntaxNodeLike): boolean {
   return STORY_CONDITIONS[node.name]?.has(ruleOf(node)?.name ?? "") ?? false;
 }
 
@@ -32,8 +34,8 @@ export function lastLineEnd(text: string, to: number): number {
   return end;
 }
 
-export function storyIslandEnd(node: SyntaxNode, text: string): number | undefined {
-  for (let n: SyntaxNode | null = node; n; n = n.parent) {
+export function storyIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
+  for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (n.name === "LuauFunctionBody") return enclosingUnclosedIslandEnd(n, text);
     if (n.name === "LuauSparkdownExplicitStatement") return n.to;
     if (STORY_STATEMENTS.has(n.name)) return unclosedIslandEnd(n, text) ?? lastLineEnd(text, n.to);
@@ -43,7 +45,7 @@ export function storyIslandEnd(node: SyntaxNode, text: string): number | undefin
   return undefined;
 }
 
-export function continuesPastLine(node: SyntaxNode, text: string): boolean {
+export function continuesPastLine(node: SyntaxNodeLike, text: string): boolean {
   const end = lastLineEnd(text, node.to);
   for (let next = node.nextSibling; next && next.from < end; next = next.nextSibling) {
     if (lastLineEnd(text, next.to) > end) return true;
@@ -54,7 +56,7 @@ export function continuesPastLine(node: SyntaxNode, text: string): boolean {
 const BRACKET_OPENER = /^Punctuation(?:Paren|Brace|Bracket)Open$/;
 const BRACKET_CLOSER = /^Punctuation(?:Paren|Brace|Bracket)Close$/;
 
-function firstLeaf(node: SyntaxNode): SyntaxNode | null {
+function firstLeaf(node: SyntaxNodeLike): SyntaxNodeLike | null {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.from === child.to) continue;
     return firstLeaf(child) ?? child;
@@ -62,7 +64,7 @@ function firstLeaf(node: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
-function holds(node: SyntaxNode, pattern: RegExp): SyntaxNode | null {
+function holds(node: SyntaxNodeLike, pattern: RegExp): SyntaxNodeLike | null {
   if (pattern.test(node.name)) return node;
   for (let child = node.firstChild; child; child = child.nextSibling) {
     const found = holds(child, pattern);
@@ -71,10 +73,10 @@ function holds(node: SyntaxNode, pattern: RegExp): SyntaxNode | null {
   return null;
 }
 
-function unclosedOpener(island: SyntaxNode): SyntaxNode | null {
+function unclosedOpener(island: SyntaxNodeLike): SyntaxNodeLike | null {
   let node = island;
   for (;;) {
-    let next: SyntaxNode | null = null;
+    let next: SyntaxNodeLike | null = null;
     for (let child = node.lastChild; child && child.to === island.to; child = child.prevSibling) {
       if (child.from < child.to) {
         next = child;
@@ -83,24 +85,24 @@ function unclosedOpener(island: SyntaxNode): SyntaxNode | null {
     }
     if (!next) return null;
     if (next.name.startsWith("LuauInterpolatedString") || next.name.includes("String")) return null;
-    const begin = next.getChild(`${next.name}_begin`);
+    const begin = findChildByName(next, `${next.name}_begin`);
     const opener = begin && firstLeaf(begin);
     if (opener && BRACKET_OPENER.test(opener.name)) {
-      const end = next.getChild(`${next.name}_end`);
+      const end = findChildByName(next, `${next.name}_end`);
       return end && holds(end, BRACKET_CLOSER) ? null : opener;
     }
     node = next;
   }
 }
 
-export function unclosedIslandEnd(node: SyntaxNode, text: string): number | undefined {
+export function unclosedIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
   if (node.name !== "LuauSparkdownVariableDefinition" && node.name !== "LuauSparkdownReassignment") return undefined;
   if (!isStoryStatementIsland(node)) return undefined;
   const opener = unclosedOpener(node);
   return opener ? lastLineEnd(text, opener.to) : undefined;
 }
 
-export function enclosingUnclosedIslandEnd(node: SyntaxNode, text: string): number | undefined {
+export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
   const parent = node.parent;
   if (!parent) return undefined;
   if (enclosingEnds.text !== text) enclosingEnds = { text, byParent: new Map() };
@@ -108,7 +110,7 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNode, text: string): numb
   const known = enclosingEnds.byParent.get(key);
   if (known !== undefined) return known ?? undefined;
   let end: number | undefined;
-  for (let n: SyntaxNode | null = parent; n && n.name.startsWith("Luau"); n = n.parent) {
+  for (let n: SyntaxNodeLike | null = parent; n && n.name.startsWith("Luau"); n = n.parent) {
     if ((n.name === "LuauSparkdownVariableDefinition" || n.name === "LuauSparkdownReassignment") && isStoryStatementIsland(n)) {
       end = unclosedIslandEnd(n, text);
       break;
@@ -120,7 +122,7 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNode, text: string): numb
 
 let enclosingEnds: { text: string; byParent: Map<string, number | null> } = { text: "", byParent: new Map() };
 
-const isCutIsland = (node: SyntaxNode, text: string): boolean =>
+const isCutIsland = (node: SyntaxNodeLike, text: string): boolean =>
   (node.name === "LuauSparkdownVariableDefinition" || node.name === "LuauSparkdownReassignment") &&
   unclosedIslandEnd(node, text) !== undefined;
 
@@ -137,32 +139,32 @@ export function cutIslands(tree: Tree, text: string, from = 0, to = tree.length)
   return islands;
 }
 
-function inMarkedStatementOrFunction(node: SyntaxNode): boolean {
+function inMarkedStatementOrFunction(node: SyntaxNodeLike): boolean {
   for (let n = node.parent; n; n = n.parent) {
     if (n.name === "LuauFunctionBody" || n.name === "LuauSparkdownExplicitStatement") return true;
   }
   return false;
 }
 
-function isStoryUntilCondition(node: SyntaxNode): boolean {
+function isStoryUntilCondition(node: SyntaxNodeLike): boolean {
   return !inMarkedStatementOrFunction(node);
 }
 
-function isHeaderOnlyLoop(node: SyntaxNode): boolean {
+function isHeaderOnlyLoop(node: SyntaxNodeLike): boolean {
   if (!STORY_LOOPS.has(node.name)) return false;
-  const content = node.getChild(`${node.name}_content`);
-  return !LOOP_DO_BLOCKS.some((name) => content?.getChild(name));
+  const content = findChildByName(node, `${node.name}_content`);
+  return !content || !LOOP_DO_BLOCKS.some((name) => findChildByName(content, name));
 }
 
-function isMarkedStatementLoop(node: SyntaxNode): boolean {
+function isMarkedStatementLoop(node: SyntaxNodeLike): boolean {
   return node.name === "LuauSparkdownExplicitLoop" && ruleOf(node)?.name === "LuauSparkdownExplicitStatement";
 }
 
-export function isStoryHeaderOnlyLoop(node: SyntaxNode): boolean {
+export function isStoryHeaderOnlyLoop(node: SyntaxNodeLike): boolean {
   return isHeaderOnlyLoop(node) && (isMarkedStatementLoop(node) || !inMarkedStatementOrFunction(node));
 }
 
-export function isStoryStatementIsland(node: SyntaxNode): boolean {
+export function isStoryStatementIsland(node: SyntaxNodeLike): boolean {
   if (node.name === "LuauSparkdownExplicitUntilCondition") return isStoryUntilCondition(node);
   if (isHeaderOnlyLoop(node)) return !inMarkedStatementOrFunction(node);
   if (node.name !== "LuauSparkdownVariableDefinition" && node.name !== "LuauSparkdownReassignment") return false;

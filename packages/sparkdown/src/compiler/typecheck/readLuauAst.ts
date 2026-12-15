@@ -2,6 +2,10 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../utils/storyIslands";
 
 import type { SyntaxNode, Tree } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { findChildByName } from "../utils/findChildByName";
+import { isTopLevelNode } from "../utils/topLevelNodes";
+import { VALUE_EXPECTED_TOKENS } from "../lower/utils/statementBefore";
 import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   AstAttr,
@@ -108,6 +112,8 @@ export interface LuauSyntaxError {
   unread?: true;
   ofString?: true;
   opener?: Location;
+  ifElse?: Location;
+  awaiting?: Location;
 }
 
 export type MalformedConstruct = "type" | "annotation" | "expression" | "statement" | "declaration" | "attribute";
@@ -300,7 +306,7 @@ interface Token {
   from: number;
   to: number;
   location: Location;
-  node?: SyntaxNode;
+  node?: SyntaxNodeLike;
   source: number;
   story?: true;
   authoredEnd?: true;
@@ -356,7 +362,7 @@ const TYPE_KEYWORDS = new Set(["nil", "true", "false"]);
 
 const IF_EXPRESSION_RULES = ["LuauTernaryExpression", "LuauTernaryElseifClause", "LuauElseOperator"];
 
-function isIfExpressionKeyword(node: SyntaxNode | undefined): boolean {
+function isIfExpressionKeyword(node: SyntaxNodeLike | undefined): boolean {
   let rule = node?.parent;
   while (rule && rule.name.includes("_")) rule = rule.parent;
   return !!rule && IF_EXPRESSION_RULES.some((name) => isExplicitRuleName(rule!.name, name));
@@ -454,12 +460,19 @@ const INTERPOLATED_STRING = "LuauInterpolatedString";
 const NUMBER = /^LuauNumeric\w+$/;
 const LINE_COMMENT = /^Luau(Doc)?LineComment$/;
 
-function nameTest(pattern: RegExp): (node: SyntaxNode) => boolean {
+function nameTest(pattern: RegExp): (node: SyntaxNodeLike) => boolean {
   const results: (boolean | undefined)[] = [];
-  return (node) => (results[node.type.id] ??= pattern.test(node.type.name));
+  return (node) => {
+    const id = (node as Partial<SyntaxNode>).type?.id;
+    return id === undefined ? pattern.test(node.name) : (results[id] ??= pattern.test(node.name));
+  };
 }
+const AWAITS_VALUE: ReadonlySet<string> = new Set([...VALUE_EXPECTED_TOKENS].filter((text) => text !== "in"));
+
+const ERROR_NODES: ReadonlySet<string> = new Set(["ERROR_UNRECOGNIZED", "ERROR_INCOMPLETE"]);
+const isErrorNode = (node: SyntaxNodeLike): boolean => ERROR_NODES.has(node.name);
 const isQuotedString = nameTest(QUOTED_STRING);
-const readsFromTree = (node: SyntaxNode): boolean =>
+const readsFromTree = (node: SyntaxNodeLike): boolean =>
   isQuotedString(node) ||
   node.name === RAW_STRING ||
   node.name === INTERPOLATED_STRING ||
@@ -521,7 +534,7 @@ class Tokenizer {
     return new Location(this.index.position(from), this.index.position(to));
   }
 
-  private pushWhole(kind: TokenKind, from: number, to: number, node: SyntaxNode): void {
+  private pushWhole(kind: TokenKind, from: number, to: number, node: SyntaxNodeLike): void {
     const cut = this.islandCut ?? null;
     if (cut === null || to <= cut) {
       this.push(kind, from, to, node);
@@ -537,7 +550,7 @@ class Tokenizer {
 
   wholePastCut?: { token: Token; cut: number };
 
-  push(kind: TokenKind, from: number, to: number, node?: SyntaxNode): void {
+  push(kind: TokenKind, from: number, to: number, node?: SyntaxNodeLike): void {
     if (kind === "symbol" && this.text.slice(from, to) === "@") kind = "attribute";
     const last = this.tokens[this.tokens.length - 1];
     const strayAfterName = last !== undefined && to > from && (last.malformedName
@@ -595,7 +608,7 @@ class Tokenizer {
 
   private islandCut: number | null | undefined;
 
-  read(node: SyntaxNode): void {
+  read(node: SyntaxNodeLike): void {
     if (this.islandCut === undefined) {
       this.islandCut = enclosingUnclosedIslandEnd(node, this.text) ?? null;
       try {
@@ -614,7 +627,7 @@ class Tokenizer {
       }
     }
     const name = node.name;
-    if (node.type.isError && node.to > node.from) {
+    if (isErrorNode(node) && node.to > node.from) {
       this.lexSkipped(node);
       return;
     }
@@ -631,17 +644,17 @@ class Tokenizer {
     }
     if ((name === "LuauElseifKeyword" || name === "LuauElseKeyword") && isIfExpressionKeyword(node)) this.closedBefore = undefined;
     const [from, to] = trimmedRange(this.text, node.from, node.to);
-    if (this.luauThroughout && node.type.isError) {
+    if (this.luauThroughout && isErrorNode(node)) {
       this.lex(from, to);
       return;
     }
     if (from === to) {
-      const owned = node.type.isError ? new Set<string>() : name.endsWith("_end") ? OWN_CLOSERS[name.slice(0, -"_end".length)] : undefined;
+      const owned = isErrorNode(node) ? new Set<string>() : name.endsWith("_end") ? OWN_CLOSERS[name.slice(0, -"_end".length)] : undefined;
       if (owned) {
         const before = this.closedBefore?.at === this.tokens.length ? this.closedBefore.owned : undefined;
         this.closedBefore = { at: this.tokens.length, owned: before ? new Set([...owned].filter((c) => before.has(c))) : owned };
       }
-      if (node.type.isError) return;
+      if (isErrorNode(node)) return;
     }
     if (name === "LuauTypeOperatorLineContinuation" && containsUnreadToken(node)) {
       const lexUnread = (start: number, end: number): void => {
@@ -650,7 +663,7 @@ class Tokenizer {
         for (let i = first; i < this.tokens.length; i++) this.tokens[i]!.unread = true;
       };
       let at = from;
-      const visit = (parent: SyntaxNode): void => {
+      const visit = (parent: SyntaxNodeLike): void => {
         for (let child = parent.firstChild; child; child = child.nextSibling) {
           if (child.to <= at) continue;
           if (child.from >= to) return;
@@ -694,8 +707,10 @@ class Tokenizer {
       if (this.text[eof - 1] === "\n") eof--;
       if (this.text[eof - 1] === "\r") eof--;
       if (this.tokens.length > first) eof = Math.max(eof, this.tokens[this.tokens.length - 1]!.to);
-      const loops = node.getChild("LuauSparkdownExplicitStatement_content")?.getChildren("LuauSparkdownExplicitLoop") ?? [];
-      const headerOnly = loops.filter((loop) => isStoryHeaderOnlyLoop(loop));
+      const headerOnly: SyntaxNodeLike[] = [];
+      for (let child = findChildByName(node, "LuauSparkdownExplicitStatement_content")?.firstChild ?? null; child; child = child.nextSibling) {
+        if (child.name === "LuauSparkdownExplicitLoop" && isStoryHeaderOnlyLoop(child)) headerOnly.push(child);
+      }
       for (const loop of headerOnly) {
         for (let i = first; i < this.tokens.length; i++) {
           const token = this.tokens[i]!;
@@ -770,7 +785,8 @@ class Tokenizer {
       this.readFunctionDefinition(node);
       return;
     }
-    if (LUAU_LOOPS.has(name) && !node.getChild(`${name}_content`)?.getChild("LuauDoBlock")) {
+    const loopContent = LUAU_LOOPS.has(name) ? findChildByName(node, `${name}_content`) : undefined;
+    if (loopContent !== undefined && !(loopContent && findChildByName(loopContent, "LuauDoBlock"))) {
       this.readHeaderOnlyLoop(node);
       return;
     }
@@ -781,7 +797,7 @@ class Tokenizer {
     this.readChildren(node);
   }
 
-  private readMethodColon(node: SyntaxNode): void {
+  private readMethodColon(node: SyntaxNodeLike): void {
     const first = this.tokens.length;
     this.readChildren(node);
     for (let i = first; i < this.tokens.length; i++) {
@@ -789,14 +805,14 @@ class Tokenizer {
     }
   }
 
-  private readHeaderOnlyLoop(node: SyntaxNode): void {
+  private readHeaderOnlyLoop(node: SyntaxNodeLike): void {
     const first = this.tokens.length;
     this.readChildren(node);
     for (let i = first; i < this.tokens.length; i++) this.tokens[i]!.loopHeader = true;
     this.headerOnlyLoopEnd = this.tokens.length;
   }
 
-  readChildren(node: SyntaxNode, handle?: (child: SyntaxNode) => boolean): void {
+  readChildren(node: SyntaxNodeLike, handle?: (child: SyntaxNodeLike) => boolean): void {
     let at = node.from;
     for (let child = node.firstChild; child; child = child.nextSibling) {
       at = Math.max(at, this.lexedTo);
@@ -808,7 +824,7 @@ class Tokenizer {
     if (node.to > at) this.lex(at, node.to);
   }
 
-  private lexSkipped(node: SyntaxNode): void {
+  private lexSkipped(node: SyntaxNodeLike): void {
     const lineEnd = this.text.indexOf("\n", node.to - 1);
     const limit = Math.min(lineEnd < 0 ? this.text.length : lineEnd, node.parent?.to ?? node.to);
     const first = this.tokens.length;
@@ -858,18 +874,18 @@ class Tokenizer {
     }
   }
 
-  private markKeyword(kind: TokenKind, node: SyntaxNode, keyword: string): void {
+  private markKeyword(kind: TokenKind, node: SyntaxNodeLike, keyword: string): void {
     const text = this.text.slice(node.from, node.to);
     const at = text.indexOf(keyword);
     if (at < 0) return;
     this.push(kind, node.from + at, node.from + at + keyword.length);
   }
 
-  private readFunctionDefinition(node: SyntaxNode): void {
-    const content = node.getChild("LuauFunctionDefinition_content");
-    const body = content?.getChild("LuauFunctionBody");
+  private readFunctionDefinition(node: SyntaxNodeLike): void {
+    const content = findChildByName(node, "LuauFunctionDefinition_content");
+    const body = content && findChildByName(content, "LuauFunctionBody");
     let listAt: number | undefined;
-    if (content && body && !content.getChild("LuauFunctionParameters")) {
+    if (content && body && !findChildByName(content, "LuauFunctionParameters")) {
       let last = body.prevSibling;
       while (last && NEUTRAL.test(last.name)) last = last.prevSibling;
       if (last) {
@@ -899,7 +915,7 @@ class Tokenizer {
     });
   }
 
-  private comment(node: SyntaxNode): void {
+  private comment(node: SyntaxNodeLike): void {
     const long = /^--\[(=*)\[/.exec(this.text.slice(node.from, node.to));
     if (long && this.text.indexOf(`]${long[1]}]`, node.from + long[0].length) < 0) {
       this.push("unfinishedComment", node.from, node.to);
@@ -1492,6 +1508,8 @@ class Parser {
     else if (atSparkdown) error.sparkdown = true;
     if (this.pastChunkEnd) error.pastChunkEnd = this.pastChunkEnd;
     if (this.tokens[errorPos]?.unread) this.errorsAtUnread.add(this.errors.length);
+    const before = this.tokens[errorPos - 1];
+    if (!aboutRead && before && AWAITS_VALUE.has(before.text)) error.awaiting = before.location;
     this.errors.push(error);
     if (this.errors.length >= ERROR_LIMIT) throw new FatalReadError(location, `Reached error limit (${ERROR_LIMIT})`);
   }
@@ -3416,11 +3434,18 @@ class Parser {
     return new AstExprTable(Location.span(start, end), items);
   }
 
+  private expectInIfElse(text: "then" | "else", start: Location): boolean {
+    const reported = this.errors.length;
+    const found = this.expectAndConsume(text, "if then else expression");
+    if (this.errors.length > reported) this.errors[reported]!.ifElse = start;
+    return found;
+  }
+
   private parseIfElseExpr(): AstExpr {
     const start = this.current().location;
     this.next();
     const condition = this.parseExpr();
-    const hasThen = this.expectAndConsume("then", "if then else expression");
+    const hasThen = this.expectInIfElse("then", start);
     const trueExpr = this.parseValue();
     let falseExpr: AstExpr;
     let hasElse: boolean;
@@ -3431,7 +3456,7 @@ class Parser {
       falseExpr = this.parseIfElseExpr();
       this.recursionCounter = oldRecursionCount;
     } else {
-      hasElse = this.expectAndConsume("else", "if then else expression");
+      hasElse = this.expectInIfElse("else", start);
       falseExpr = this.parseValue();
     }
     return new AstExprIfElse(Location.span(start, falseExpr.location), condition, hasThen, trueExpr, hasElse, falseExpr);
@@ -3581,7 +3606,7 @@ class Parser {
     return { strings, expressions, unclosed: false, segment: this.locationOf(section, token.to) };
   }
 
-  private stringRest(token: Token, stray: Token[], parts: SyntaxNode[]): Token[] {
+  private stringRest(token: Token, stray: Token[], parts: SyntaxNodeLike[]): Token[] {
     const at = (t: Token): Token => ({ ...t, source: token.source, unread: true, authoredIsland: token.authoredIsland });
     const rest: Token[] = stray.map(at);
     for (const [i, part] of parts.entries()) {
@@ -3629,7 +3654,7 @@ class Parser {
     return [begin, ...rest];
   }
 
-  private interpolationTokens(node: SyntaxNode, shorthand: boolean): { body: Token[]; opened: boolean; closed: boolean; closers: Token[] } {
+  private interpolationTokens(node: SyntaxNodeLike, shorthand: boolean): { body: Token[]; opened: boolean; closed: boolean; closers: Token[] } {
     const tokenizer = new Tokenizer(this.ctx.text, this.ctx.index);
     tokenizer.readChildren(node);
     const inner = tokenizer.tokens;
@@ -3643,7 +3668,7 @@ class Parser {
   }
 
   private interpolation(
-    node: SyntaxNode,
+    node: SyntaxNodeLike,
     shorthand: boolean,
     segment?: Location,
     after?: Token,
@@ -3806,8 +3831,8 @@ function closingBraceFollows(tokens: readonly Token[], at: number): boolean {
   return !!next && next.from < next.to && next.text.startsWith("}");
 }
 
-function hasClosingBacktick(text: string, node: SyntaxNode): boolean {
-  const end = node.getChild("LuauInterpolatedString_end");
+function hasClosingBacktick(text: string, node: SyntaxNodeLike): boolean {
+  const end = findChildByName(node, "LuauInterpolatedString_end");
   return !!end && /`/.test(text.slice(end.from, end.to));
 }
 
@@ -3823,7 +3848,7 @@ function isFinished(token: Token): boolean {
   return backslashes % 2 === 0;
 }
 
-function stringPartNodes(node: SyntaxNode, interpolation: string, found: SyntaxNode[] = []): SyntaxNode[] {
+function stringPartNodes(node: SyntaxNodeLike, interpolation: string, found: SyntaxNodeLike[] = []): SyntaxNodeLike[] {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.name === interpolation || CALL_SHORTHANDS.has(child.name)) found.push(child);
     else stringPartNodes(child, interpolation, found);
@@ -3831,7 +3856,7 @@ function stringPartNodes(node: SyntaxNode, interpolation: string, found: SyntaxN
   return found;
 }
 
-function hasInterpolation(node: SyntaxNode): boolean {
+function hasInterpolation(node: SyntaxNodeLike): boolean {
   return stringPartNodes(node, DOUBLE_QUOTED_INTERPOLATION).length > 0;
 }
 
@@ -3865,7 +3890,7 @@ function isEnoughValues(values: AstExpr[], expected: number): boolean {
   return values.length >= expected;
 }
 
-function findDescendant(node: SyntaxNode, name: string): SyntaxNode | undefined {
+function findDescendant(node: SyntaxNodeLike, name: string): SyntaxNodeLike | undefined {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (isExplicitRuleName(child.name, name)) return child;
     const found = findDescendant(child, name);
@@ -3874,7 +3899,7 @@ function findDescendant(node: SyntaxNode, name: string): SyntaxNode | undefined 
   return undefined;
 }
 
-function findAll(node: SyntaxNode, name: string, outsideAnnotations = false, found: SyntaxNode[] = []): SyntaxNode[] {
+function findAll(node: SyntaxNodeLike, name: string, outsideAnnotations = false, found: SyntaxNodeLike[] = []): SyntaxNodeLike[] {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (isExplicitRuleName(child.name, name)) found.push(child);
     else if (!outsideAnnotations || !isExplicitRuleName(child.name, "LuauTypeAnnotationOperation")) findAll(child, name, outsideAnnotations, found);
@@ -3978,9 +4003,9 @@ function unitKey(tokenizer: Tokenizer, start: Position, eof: Position | undefine
   return parts.join("\n");
 }
 
-function nodeShape(node: SyntaxNode): string {
+function nodeShape(node: SyntaxNodeLike): string {
   const out: string[] = [node.name];
-  const walk = (parent: SyntaxNode) => {
+  const walk = (parent: SyntaxNodeLike) => {
     for (let child = parent.firstChild; child; child = child.nextSibling) {
       out.push(`${child.name}@${child.from - node.from}-${child.to - node.from}`);
       walk(child);
@@ -3990,31 +4015,31 @@ function nodeShape(node: SyntaxNode): string {
   return out.join(" ");
 }
 
-function ref(node: SyntaxNode): TreeNodeRef {
+function ref(node: SyntaxNodeLike): TreeNodeRef {
   return { name: node.name, from: node.from, to: node.to };
 }
 
 interface Vararg {
-  dots: SyntaxNode;
-  annotation: SyntaxNode | undefined;
+  dots: SyntaxNodeLike;
+  annotation: SyntaxNodeLike | undefined;
   type: string;
 }
 
 type ParameterReading =
-  | { node: SyntaxNode; whole: true; vararg: Vararg | undefined }
-  | { node: SyntaxNode; whole: false; names: SyntaxNode[]; vararg: Vararg | undefined };
+  | { node: SyntaxNodeLike; whole: true; vararg: Vararg | undefined }
+  | { node: SyntaxNodeLike; whole: false; names: SyntaxNodeLike[]; vararg: Vararg | undefined };
 
-type FlowPart = { node: SyntaxNode } | { branch: SyntaxNode; parameters: ParameterReading | undefined; sceneLocals: string[] };
+type FlowPart = { node: SyntaxNodeLike } | { branch: SyntaxNodeLike; parameters: ParameterReading | undefined; sceneLocals: string[] };
 
 interface Flow {
-  header: SyntaxNode;
-  sceneHeader?: SyntaxNode;
+  header: SyntaxNodeLike;
+  sceneHeader?: SyntaxNodeLike;
   sceneVararg?: Vararg;
   parameters: ParameterReading | undefined;
   body: FlowPart[];
   varargs: Vararg[];
   variadic: boolean;
-  end?: SyntaxNode;
+  end?: SyntaxNodeLike;
 }
 
 const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
@@ -4022,7 +4047,7 @@ const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)
 export function readLuauUnits(tree: Tree, documentText: string, options: ReadOptions = {}): LuauAstUnits {
   const index = lineIndex(documentText);
 
-  const isWhole = (node: SyntaxNode): boolean => {
+  const isWhole = (node: SyntaxNodeLike): boolean => {
     const tokenizer = new Tokenizer(documentText, index);
     tokenizer.read(node);
     const parser = new Parser(tokenizer.tokens, { text: documentText, index }, new Location());
@@ -4034,7 +4059,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     }
   };
 
-  const varargOf = (parameters: SyntaxNode): Vararg | undefined => {
+  const varargOf = (parameters: SyntaxNodeLike): Vararg | undefined => {
     const dots = findAll(parameters, "LuauVariadicParameter", true)[0];
     if (!dots) return undefined;
     let annotation = dots.nextSibling;
@@ -4043,7 +4068,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     return { dots, annotation, type: documentText.slice(annotation.from, annotation.to).replace(/^\s*:/, "").trim() };
   };
 
-  const readParameters = (header: SyntaxNode): ParameterReading | undefined => {
+  const readParameters = (header: SyntaxNodeLike): ParameterReading | undefined => {
     const node = findDescendant(header, "LuauFunctionParameters");
     if (!node) return undefined;
     if (isWhole(node)) return { node, whole: true, vararg: varargOf(node) };
@@ -4051,7 +4076,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     return { node, whole: false, names: findAll(node, "LuauFunctionParameter"), vararg: dots ? { dots, annotation: undefined, type: "" } : undefined };
   };
 
-  const preludeNodes: SyntaxNode[] = [];
+  const preludeNodes: SyntaxNodeLike[] = [];
   const flows: Flow[] = [];
   const open: Flow[] = [];
   let roots: RootLocals | undefined;
@@ -4162,7 +4187,7 @@ function storyBetween(tree: Tree, text: string, from: number, to: number): numbe
       at++;
       continue;
     }
-    let node: SyntaxNode | null = tree.resolveInner(at, 1);
+    let node: SyntaxNodeLike | null = tree.resolveInner(at, 1);
     while (node && isNeutral(node)) node = node.parent;
     if (!node || !node.name.startsWith("Luau")) return at;
     at = Math.max(at + 1, node.to);
@@ -4170,7 +4195,7 @@ function storyBetween(tree: Tree, text: string, from: number, to: number): numbe
   return undefined;
 }
 
-function writeAnyParameters(tokenizer: Tokenizer, names: SyntaxNode[]): void {
+function writeAnyParameters(tokenizer: Tokenizer, names: SyntaxNodeLike[]): void {
   names.forEach((name, i) => {
     if (i > 0) tokenizer.synthetic("symbol", ",", name.from);
     tokenizer.push("name", name.from, name.to);
@@ -4277,7 +4302,7 @@ function readFlow(flow: Flow, tree: Tree, documentText: string, index: LineIndex
   return unit;
 }
 
-function declareSceneLocals(tokenizer: Tokenizer, header: SyntaxNode, names: string[], documentText: string): void {
+function declareSceneLocals(tokenizer: Tokenizer, header: SyntaxNodeLike, names: string[], documentText: string): void {
   if (!names.length) return;
   const text = documentText.slice(header.from, header.to);
   const start = header.from + text.length - text.trimStart().length;
@@ -4291,7 +4316,7 @@ function declareSceneLocals(tokenizer: Tokenizer, header: SyntaxNode, names: str
   tokenizer.synthetic("symbol", ";", start);
 }
 
-function declareBranchParameters(tokenizer: Tokenizer, header: SyntaxNode, parameters: ParameterReading, documentText: string): void {
+function declareBranchParameters(tokenizer: Tokenizer, header: SyntaxNodeLike, parameters: ParameterReading, documentText: string): void {
   const text = documentText.slice(header.from, header.to);
   const start = header.from + text.length - text.trimStart().length;
   if (!parameters.whole) {
@@ -4321,14 +4346,15 @@ function declareBranchParameters(tokenizer: Tokenizer, header: SyntaxNode, param
 
 export function readLuauRunFile(tree: Tree, documentText: string, options: ReadOptions = {}): LuauAstUnit | undefined {
   const index = lineIndex(documentText);
-  let wrapper: SyntaxNode | null = null;
+  let wrapper: SyntaxNodeLike | null = null;
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (node.name === "LuauFunctionDefinition") {
       wrapper = node;
       break;
     }
   }
-  const body = wrapper?.getChild("LuauFunctionDefinition_content")?.getChild("LuauFunctionBody");
+  const wrapped = wrapper && findChildByName(wrapper, "LuauFunctionDefinition_content");
+  const body = wrapped && findChildByName(wrapped, "LuauFunctionBody");
   if (!wrapper || !body) return undefined;
   const tokenizer = new Tokenizer(documentText, index);
   tokenizer.luauThroughout = true;
@@ -4365,7 +4391,7 @@ export function readLuauFile(tree: Tree, documentText: string, options: ReadOpti
   return readUnit("file", tokenizer, nodes, 1, new Position(0, 0), options, documentText.length);
 }
 
-function readBodyStatements(tokenizer: Tokenizer, nodes: TreeNodeRef[], parent: SyntaxNode): void {
+function readBodyStatements(tokenizer: Tokenizer, nodes: TreeNodeRef[], parent: SyntaxNodeLike): void {
   let at = parent.from;
   for (let child = parent.firstChild; child; child = child.nextSibling) {
     if (child.from > at) tokenizer.lex(at, child.from);
@@ -4384,7 +4410,7 @@ function readBodyStatements(tokenizer: Tokenizer, nodes: TreeNodeRef[], parent: 
 
 const WRAPPER = /_(begin|content|end)(_c\d+)*$/;
 
-export function readLuauBlock(nodes: readonly SyntaxNode[], documentText: string, afterType = false, options: ReadOptions = {}): LuauAstUnit {
+export function readLuauBlock(nodes: readonly SyntaxNodeLike[], documentText: string, afterType = false, options: ReadOptions = {}): LuauAstUnit {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
   const refs: TreeNodeRef[] = [];
@@ -4408,7 +4434,7 @@ export function readLuauBlock(nodes: readonly SyntaxNode[], documentText: string
 }
 
 export function readLuauStatementCandidate(
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   documentText: string,
   from: number,
   to: number,
@@ -4417,21 +4443,22 @@ export function readLuauStatementCandidate(
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
   tokenizer.luauThroughout = true;
-  const firstChildren = new Map<SyntaxNode, SyntaxNode>();
+  const firstChildren = new Map<SyntaxNodeLike, SyntaxNodeLike>();
   let root = node;
-  while (root.from > from || root.to < to) {
-    const parent = root.parent;
-    if (!parent) break;
+  while ((root.from > from || root.to < to) && !isTopLevelNode(root)) {
+    const parent = root.parent!;
     firstChildren.set(parent, root);
     root = parent;
   }
-  if (from < node.from || from > node.to || to < from || to > Math.min(root.to, documentText.length)) {
+  const statements = [root];
+  for (let next = root.nextSibling; next && statements.at(-1)!.to < to; next = next.nextSibling) statements.push(next);
+  if (from < node.from || from > node.to || to < from || to > Math.min(statements.at(-1)!.to, documentText.length)) {
     throw new Error("Statement diagnostic span lies outside its document tree");
   }
-  const read = (current: SyntaxNode): void => {
+  const read = (current: SyntaxNodeLike): void => {
     if (current.to <= from || current.from >= to) return;
-    if (current.parent && current.from >= from && current.to <= to && !WRAPPER.test(current.name)) {
-      if (current.name.startsWith("Luau") && !current.type.isError) tokenizer.read(current);
+    if (current.from >= from && current.to <= to && !WRAPPER.test(current.name)) {
+      if (current.name.startsWith("Luau") && !isErrorNode(current)) tokenizer.read(current);
       else tokenizer.lex(current.from, current.to);
       return;
     }
@@ -4445,15 +4472,20 @@ export function readLuauStatementCandidate(
     }
     if (at < Math.min(to, current.to)) tokenizer.lex(at, Math.min(to, current.to));
   };
-  read(root);
+  let at = from;
+  for (const statement of statements) {
+    if (statement.from > at) tokenizer.lex(at, Math.min(to, statement.from));
+    read(statement);
+    at = Math.max(at, Math.min(to, statement.to));
+  }
   const result = readUnit("block", tokenizer, [], 1, index.position(from), options, to);
   return { root: result.root, errors: result.errors };
 }
 
-export function readLuauExpression(nodes: SyntaxNode | readonly SyntaxNode[], documentText: string): { expr: AstExpr; errors: LuauSyntaxError[] } {
+export function readLuauExpression(nodes: SyntaxNodeLike | readonly SyntaxNodeLike[], documentText: string): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
-  const list: readonly SyntaxNode[] = Array.isArray(nodes) ? nodes : [nodes as SyntaxNode];
+  const list: readonly SyntaxNodeLike[] = Array.isArray(nodes) ? nodes : [nodes as SyntaxNodeLike];
   for (const node of list) tokenizer.read(node);
   const last = list[list.length - 1];
   if (tokenizer.tokens.length === 0 && last) tokenizer.synthetic("eof", "", last.to);
@@ -4623,17 +4655,17 @@ export function readLuauExpressionAfter(from: number, documentText: string, to?:
   return parseLoneTokens(tokenizer, documentText, index);
 }
 
-export function luauPositionOffset(position: Position, documentText: string): number {
+export function luauPositionOffset(position: Pick<Position, "line" | "column">, documentText: string): number {
   return (lineIndex(documentText).starts[position.line] ?? documentText.length) + position.column;
 }
 
-export function readLuauMethod(node: SyntaxNode, documentText: string): ReturnType<typeof parseLoneTokens> {
+export function readLuauMethod(node: SyntaxNodeLike, documentText: string): ReturnType<typeof parseLoneTokens> {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
   const name = findDescendant(node, "LuauFunctionName");
   const parameters = findDescendant(node, "LuauFunctionParameters");
   tokenizer.synthetic("keyword", "function", parameters?.from ?? name?.to ?? node.from, true);
-  const readWithoutName = (around: SyntaxNode): void =>
+  const readWithoutName = (around: SyntaxNodeLike): void =>
     tokenizer.readChildren(around, (child) => {
       if (!name || child.to <= name.from || child.from >= name.to) return false;
       if (child.from !== name.from || child.to !== name.to) readWithoutName(child);
@@ -4643,7 +4675,7 @@ export function readLuauMethod(node: SyntaxNode, documentText: string): ReturnTy
   return parseLoneTokens(tokenizer, documentText, index);
 }
 
-export function readLuauStatements(nodes: readonly SyntaxNode[], documentText: string): ReturnType<typeof parseLoneTokens> {
+export function readLuauStatements(nodes: readonly SyntaxNodeLike[], documentText: string): ReturnType<typeof parseLoneTokens> {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
   const from = nodes[0]?.from ?? 0;

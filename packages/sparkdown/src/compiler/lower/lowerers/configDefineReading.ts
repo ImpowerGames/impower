@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
@@ -9,12 +9,11 @@ export type { ConfigField, ConfigValue };
 
 export interface ConfigDefineReading extends ConfigDefineBody {
   kind: ConfigDefineKind;
-  define: SyntaxNode;
 }
 
 type Read = (from: number, to: number) => string;
 
-const documentContext = (define: SyntaxNode, read: Read): LowerContext => {
+const documentContext = (define: SyntaxNodeLike, read: Read): LowerContext => {
   let top = define;
   while (top.parent) top = top.parent;
   let text: string | undefined;
@@ -48,12 +47,12 @@ const documentContext = (define: SyntaxNode, read: Read): LowerContext => {
   };
 };
 
-export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
+export function readConfigDefine(define: SyntaxNodeLike, read: Read): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
   const kind = configDefineKind(define, read);
   if (!kind) return null;
   const reading = readConfigDefineBody(define, kind, documentContext(define, read), null);
-  return { ...reading, content: defineBody(define) ? reading.content : null, kind, define };
+  return { ...reading, content: defineBody(define) ? reading.content : null, kind };
 }
 
 export interface ConfigDefineContainer {

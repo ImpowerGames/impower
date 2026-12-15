@@ -1,13 +1,16 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ALTERNATOR_CANDIDATES, opensAlternator, STORY_CONDITIONAL_HEAD } from "../utils/alternatorDecision";
 import { loweredDefinePropertyOf, loweredDefineStatementOf } from "../utils/defineStatement";
 import { explicitRuleNames, isExplicitRuleName } from "../utils/explicitRuleNames";
+import { findChildByName } from "../utils/findChildByName";
 import { REASSIGNMENT_NAMES } from "../utils/reassignmentNames";
 import { RUN_QUERY, runWrapperName } from "../utils/runWrapper";
 import { VARIABLE_DEFINITION_NAMES } from "../utils/variableDefinitionNames";
 import { RESERVED } from "../utils/luauReservedWords";
 import { LUAU_NAME_SOURCE } from "../utils/luauName";
 import { isDefineMemberContent } from "../utils/defineParts";
+import { isTopLevelNode } from "../utils/topLevelNodes";
 
 const LAST_NAME = new RegExp(`(?:^|[^A-Za-z0-9_@])(${LUAU_NAME_SOURCE})$`);
 const FIRST_NAME = new RegExp(String.raw`^\s*(${LUAU_NAME_SOURCE})(\s+[A-Za-z_])?`);
@@ -78,7 +81,7 @@ export const SPARKDOWN_EXPRESSIONS = new Set([
   "LuauRegexLiteral",
 ].flatMap(explicitRuleNames));
 
-export function isSparkdownExpression(node: SyntaxNode): boolean {
+export function isSparkdownExpression(node: SyntaxNodeLike): boolean {
   return SPARKDOWN_EXPRESSIONS.has(node.name) && opensAlternator(node);
 }
 
@@ -92,27 +95,27 @@ export function isLuauNodeName(name: string): boolean {
   return name.startsWith("Luau");
 }
 
-export function isCheckedLuau(node: SyntaxNode, read: (from: number, to: number) => string): boolean {
-  for (let n: SyntaxNode | null = node; n; n = n.parent) {
+export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
     if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
     if (VARIABLE_DEFINITION_NAMES.has(n.name)) {
-      const modifier = findChild(n.getChild(`${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
+      const modifier = findChild(findChildByName(n, `${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
       if (modifier && !LUAU_SCOPE_MODIFIERS.has(read(modifier.from, modifier.to).trim())) return false;
     }
-    if (n.parent && !n.parent.parent) return LUAU_STATEMENTS.has(n.name);
+    if (isTopLevelNode(n)) return LUAU_STATEMENTS.has(n.name);
   }
   return false;
 }
 
-export function inLuauFunction(node: SyntaxNode | null): boolean {
+export function inLuauFunction(node: SyntaxNodeLike | null): boolean {
   for (let n = node; n; n = n.parent) {
     if (n.name === "LuauFunctionDefinition") return true;
   }
   return false;
 }
 
-export function luauReadingReportsAllAt(node: SyntaxNode, read: (from: number, to: number) => string, uri?: string): boolean {
+export function luauReadingReportsAllAt(node: SyntaxNodeLike, read: (from: number, to: number) => string, uri?: string): boolean {
   if (uri !== undefined && isLuauDocument(uri)) return true;
   if (loweredLuauBodyOf(node) || loweredDefineStatementOf(node, read)) return true;
   return inLuauFunction(node) && isCheckedLuau(node, read);
@@ -126,28 +129,28 @@ const METHOD_HEADER = new Set([
   "LuauGenericsDeclaration",
 ]);
 
-export function loweredLuauBodyOf(node: SyntaxNode | null): SyntaxNode | null {
-  for (let n = node; n?.parent; n = n.parent) {
+export function loweredLuauBodyOf<N extends SyntaxNodeLike>(node: N | null): NodeOf<N> | null {
+  for (let n = node as LinkedNode | null; n?.parent; n = n.parent) {
     if (SPARKDOWN_ONLY.has(n.name) || SPARKDOWN_EXPRESSIONS.has(n.name)) return null;
     const content = n.parent;
     const method =
       content.name === "LuauMethodDefinition_content" ||
       (content.name === "LuauFunctionDefinition_content" && isDefineMemberContent(content.parent?.parent));
-    if (method) return METHOD_HEADER.has(n.name) ? null : content.parent;
-    if (content.name === "LuauSparkleHandlerClosure_content") return content.parent;
+    if (method) return METHOD_HEADER.has(n.name) ? null : (content.parent as NodeOf<N> | null);
+    if (content.name === "LuauSparkleHandlerClosure_content") return content.parent as NodeOf<N> | null;
   }
   return null;
 }
 
 const DOUBLE_QUOTED_INTERPOLATION = "LuauDoubleQuotedStringInterpolation";
 
-export function storyStoreOf(node: SyntaxNode | null, read: (from: number, to: number) => string): SyntaxNode | null {
-  let store: SyntaxNode | null = null;
+export function storyStoreOf(node: SyntaxNodeLike | null, read: (from: number, to: number) => string): SyntaxNodeLike | null {
+  let store: SyntaxNodeLike | null = null;
   for (let n = node; n; n = n.parent) {
     if (SPARKDOWN_ONLY.has(n.name) || SPARKDOWN_EXPRESSIONS.has(n.name)) return null;
     if (!store && n.name.startsWith(DOUBLE_QUOTED_INTERPOLATION)) return null;
     if (!store && VARIABLE_DEFINITION_NAMES.has(n.name)) {
-      const modifier = findChild(n.getChild(`${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
+      const modifier = findChild(findChildByName(n, `${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
       if (modifier && read(modifier.from, modifier.to).trim() === "store") store = n;
     }
   }
@@ -314,7 +317,7 @@ function textWithoutComments(node: SyntaxNode, read: (from: number, to: number) 
   return text + read(at, node.to);
 }
 
-function findChild(node: SyntaxNode | null, name: string): SyntaxNode | null {
+function findChild(node: SyntaxNodeLike | null, name: string): SyntaxNodeLike | null {
   for (let child = node; child; child = child.nextSibling) {
     if (child.name === name) return child;
     const found = findChild(child.firstChild, name);

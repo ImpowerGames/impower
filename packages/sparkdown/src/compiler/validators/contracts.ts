@@ -8,7 +8,7 @@ import type {
 
 export interface ProjectReadView {
   has(type: string, name: string): boolean;
-  entry(type: string, name: string): unknown;
+  entry(type: string, name: string): any;
   names(type: string): readonly string[];
   types(): readonly string[];
   get<Key, Value>(table: Table<Key, Value>, key: Key): Value;
@@ -25,6 +25,7 @@ export interface ProjectInputs {
   sceneLocations?: Readonly<Record<string, unknown>>;
   knotLocations?: Readonly<Record<string, unknown>>;
   sparkle?: object;
+  morphs?: object;
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
@@ -41,6 +42,23 @@ export type Table<Key, Value> = DerivedTable<Key, Value> | InputTable<Key, Value
 export const isInputTable = <Key, Value>(table: Table<Key, Value>): table is InputTable<Key, Value> =>
   "input" in table;
 
+export interface OutcomeSpan {
+  from: number;
+  to: number;
+}
+
+export interface SuppressionScope<Span = OutcomeSpan> {
+  within: Span;
+  spans: readonly Span[];
+  sameWords?: readonly Span[];
+}
+
+export const mapScope = <A, B>({ within, spans, sameWords }: SuppressionScope<A>, place: (span: A) => B): SuppressionScope<B> => ({
+  within: place(within),
+  spans: spans.map(place),
+  ...(sameWords ? { sameWords: sameWords.map(place) } : {}),
+});
+
 export type Outcome =
   | {
       kind: "diagnostic";
@@ -51,6 +69,7 @@ export type Outcome =
       message: string | MarkupContent;
       supersedes?: readonly string[];
       suppressedBy?: readonly string[];
+      suppressedAt?: SuppressionScope;
       relatedInformation?: DiagnosticRelatedInformation[];
       tags?: DiagnosticTag[];
       data?: unknown;
@@ -80,18 +99,38 @@ export interface ScriptFacts {
   builtinTypes: Pick<ReadonlySet<string>, "has">;
 }
 
+export interface ScriptPlace {
+  node(): NodeView;
+  documentText(): string;
+}
+
 export interface LocalSyntaxRule {
   name: string;
   nodes: readonly string[];
-  check(node: NodeView, script: ScriptFacts): Outcome[];
+  check(node: NodeView, script: ScriptFacts, place: ScriptPlace): Outcome[];
+}
+
+export interface LoweredFlow {
+  name: string;
+  from: number;
+  to: number;
+}
+
+export interface StoryFlows {
+  flowsAt(statementFrom: number): readonly LoweredFlow[];
 }
 
 export interface ScriptRule {
   name: string;
-  check(statements: readonly NodeView[], script: ScriptFacts): Outcome[];
+  check(statements: readonly NodeView[], script: ScriptFacts, story: StoryFlows): Outcome[];
 }
 
-export type ItemSource = { nodes: readonly string[] } | { annotations: string };
+export interface ProjectItem {
+  from: number;
+  to: number;
+}
+
+export type ItemSource = { nodes: readonly string[] } | { annotations: string } | "project";
 
 export interface StatementValidator<Item, Fact = never> {
   name: string;

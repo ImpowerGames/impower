@@ -27,6 +27,10 @@ export class TreeNodeView implements NodeView {
     return new TreeNodeView(node, statement.from, read, depth, false);
   }
 
+  static placed(node: SyntaxNode, depth: number, read: ReadText): TreeNodeView {
+    return new TreeNodeView(node, 0, read, depth, true);
+  }
+
   static script(top: SyntaxNode, read: ReadText): TreeNodeView[] {
     const statements: TreeNodeView[] = [];
     for (let node = top.firstChild; node; node = node.nextSibling) {
