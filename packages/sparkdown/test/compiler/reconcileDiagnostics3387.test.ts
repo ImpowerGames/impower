@@ -62,21 +62,25 @@ describe("the reconciliation step (#3387)", () => {
     ]);
   });
 
-  test("supersedes replaces matching project and lowering diagnostics, and never one of the fast tier", () => {
+  test("supersedes replaces project and lowering diagnostics that start where it starts, and never one of the fast tier", () => {
     const { diagnostics } = reconcileDiagnostics(
       {
         [URI]: [
           existing("top-level-statement", range(0, 10), "parse"),
           existing("top-level-statement", range(0, 10), FAST_TIER_ORIGIN),
+          existing("top-level-statement", range(4, 10), "parse"),
+          existing("top-level-statement", range(6, 10), "parse"),
           existing("top-level-statement", range(30, 40), "parse"),
         ],
       },
-      [placed(range(2, 6), raised("misplaced", { supersedes: ["top-level-statement"] }))],
+      [placed(range(0, 6), raised("misplaced", { supersedes: ["top-level-statement"] }))],
     );
     expect(codes(diagnostics[URI])).toEqual([
       "top-level-statement@0 fast-tier",
+      "top-level-statement@4 parse",
+      "top-level-statement@6 parse",
       "top-level-statement@30 parse",
-      "misplaced@2 references",
+      "misplaced@0 references",
     ]);
   });
 
@@ -107,7 +111,7 @@ describe("the reconciliation step (#3387)", () => {
       source: "sparkdown",
       origin: FAST_TIER_ORIGIN,
     };
-    return { diagnostics: [diagnostic], luauSyntax: [{ diagnostic, replacing: false, ofString: false, held: false }] };
+    return { diagnostics: [diagnostic], luauSyntax: [{ diagnostic, replacing: false, ofString: false, held: false }], relations: new Map() };
   };
 
   const document = { offsetAt: () => 0, read: () => "" } as unknown as SparkdownDocument;
@@ -299,8 +303,8 @@ describe("suppressedBy and supersedes judged against what is reported (#3387)", 
     expect(codes(reconcileDiagnostics({}, [a, b]).diagnostics[URI])).toEqual(["a@4 v1", "b@4 v2"]);
     expect(codes(reconcileDiagnostics({}, [b, a]).diagnostics[URI])).toEqual(["b@4 v2", "a@4 v1"]);
     const detail = by("v1", range(4, 9), raised("detail", { suppressedBy: ["root"], supersedes: ["root"] }));
-    const root = by("v2", range(0, 12), raised("root"));
-    expect(codes(reconcileDiagnostics({}, [detail, root]).diagnostics[URI])).toEqual(["detail@4 v1", "root@0 v2"]);
-    expect(codes(reconcileDiagnostics({}, [root, detail]).diagnostics[URI])).toEqual(["root@0 v2", "detail@4 v1"]);
+    const root = by("v2", range(4, 12), raised("root"));
+    expect(codes(reconcileDiagnostics({}, [detail, root]).diagnostics[URI])).toEqual(["detail@4 v1", "root@4 v2"]);
+    expect(codes(reconcileDiagnostics({}, [root, detail]).diagnostics[URI])).toEqual(["root@4 v2", "detail@4 v1"]);
   });
 });

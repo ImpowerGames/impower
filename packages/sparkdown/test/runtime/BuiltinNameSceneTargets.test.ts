@@ -48,7 +48,8 @@ function collisionsOf(program: { diagnostics?: Record<string, any[]> }) {
       message: String(d.message?.value ?? d.message),
       start: d.range.start,
       end: d.range.end,
-    }));
+    }))
+    .sort((a, b) => (a.message < b.message ? -1 : a.message > b.message ? 1 : 0));
 }
 
 const SCENE_MESSAGE = (name: string) =>

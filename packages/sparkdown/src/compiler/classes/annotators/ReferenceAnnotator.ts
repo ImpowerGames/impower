@@ -23,9 +23,14 @@ import {
 } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
-  VARIABLE_DEFINITION_NAMES,
-  isValueListName,
-} from "../../utils/variableDefinitionNames";
+  assignmentValues,
+  declaredVariableDefinition,
+  isPropertyAssignmentName,
+  isWhitespaceOrComment as isTrivia,
+  listValue,
+  parameterOwnerName,
+  propertyNameNode,
+} from "../../utils/declarationParts";
 import { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
@@ -144,24 +149,9 @@ function firstDescendant(node: any, names: Set<string>): any {
   return null;
 }
 
-function assignmentValues(property: SyntaxNode): SyntaxNode[] {
-  const operation = getDescendent("LuauAssignmentOperation_content", property);
-  const values: SyntaxNode[] = [];
-  for (let child = operation?.firstChild; child; child = child.nextSibling) {
-    if (child.name !== "LuauAssignmentOperator" && !isTrivia(child)) {
-      values.push(child);
-    }
-  }
-  return values;
-}
-
 const PROPERTY_NAME = nodeNameSet(["LuauPropertyName"]);
 const VARIABLE = nodeNameSet(["LuauVariable"]);
 const STRING_INDEX = nodeNameSet(["LuauDoubleQuotedString", "LuauSingleQuotedString"]);
-
-function isTrivia(node: SyntaxNode): boolean {
-  return node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
-}
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
   let sibling = node.prevSibling;
@@ -187,15 +177,8 @@ function lineContinuationAfter(node: SyntaxNode): SyntaxNode | null {
 }
 
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
-const PARAMETER_OWNER = nodeNameSet([
-  "LuauFunctionDefinition",
-  "LuauFunctionTypeDeclaration",
-]);
-const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
 const FILTERED_NAME = /^([^:]+)((?::[^:\s]+)+)$/u;
 const TILDE_JOINED_NAME = /^[_\p{L}][0-9_\p{L}-]*(?:@[0-9_\p{L}][0-9_\p{L}-]*)*(?:~[0-9_\p{L}][0-9_\p{L}.-]*)+$/u;
-
-const PROPERTY_DEFINITION = nodeNameSet(["LuauPropertyDefinition"]);
 
 const DIALOGUE_CHARACTER = nodeNameSet(["DialogueCharacter"]);
 
@@ -390,36 +373,19 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       name: this.defineName,
       property: "aliases",
     };
-    const own = findChildByName(property, "LuauPropertyDefinition_content");
-    const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
-    const block = blockAssignment ? (getDescendent("LuauDefineBlock", blockAssignment) ?? null) : null;
-    let container: SyntaxNode | null = block ? findChildByName(block, "LuauDefineBlock_content") : null;
-    if (!block) {
-      const values = assignmentValues(property);
-      const table = values.length === 1 && values[0]!.name === "LuauTable" ? values[0]! : null;
-      if (!table) {
-        return values.length === 0
-          ? []
-          : [
-              SparkdownAnnotation.mark<Reference>({
-                declaration: "character_alias",
-                assigned,
-              }).range(values[0]!.from, values.at(-1)!.to),
-            ];
-      }
-      container = findChildByName(table, "LuauTable_content");
+    const list = listValue(property);
+    if ("loose" in list) {
+      const values = list.loose;
+      return values.length === 0
+        ? []
+        : [
+            SparkdownAnnotation.mark<Reference>({
+              declaration: "character_alias",
+              assigned,
+            }).range(values[0]!.from, values.at(-1)!.to),
+          ];
     }
-    const entries: SyntaxNode[][] = [];
-    let entry: SyntaxNode[] = [];
-    for (let child = container?.firstChild; child; child = child.nextSibling) {
-      if (child.name.endsWith("Separator") || (block && child.name === "Newline")) {
-        entries.push(entry);
-        entry = [];
-      } else if (!isTrivia(child) && child.name !== "Newline") {
-        entry.push(child);
-      }
-    }
-    entries.push(entry);
+    const entries = list.entries;
     const references: Range<SparkdownAnnotation<Reference>>[] = [];
     for (const entry of entries) {
       if (entry.length === 0) continue;
@@ -799,16 +765,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     if (nodeRef.name === "LuauFunctionParameter") {
-      const definition = ancestorMatching(nodeRef.node, PARAMETER_OWNER);
-      let functionNameNode = null;
-      if (definition?.name === "LuauFunctionTypeDeclaration") {
-        functionNameNode = getDescendent("LuauTypeFunctionName", definition);
-      } else if (definition?.name === "LuauFunctionDefinition") {
-        const declName = getDescendent("LuauFunctionDeclarationName", definition);
-        functionNameNode = declName
-          ? getDescendent("LuauFunctionName", declName)
-          : null;
-      }
+      const functionNameNode = parameterOwnerName(nodeRef.node);
       const fnName = functionNameNode
         ? this.read(functionNameNode.from, functionNameNode.to).trim()
         : "";
@@ -974,17 +931,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
     if (nodeRef.name === "LuauPropertyDefinition") {
       if (!isDefineMemberContent(nodeRef.node.parent)) return annotations;
-      const content = findChildByName(nodeRef.node, "LuauPropertyDefinition_content");
-      if (content && findChildByName(content, "LuauBracketKeyAssignment")) return annotations;
-      const blockKey = propertyKeyNode(nodeRef.node);
-      if (blockKey && blockKey.name !== "LuauVariableName") return annotations;
-      const ownBegin = findChildByName(nodeRef.node, "LuauPropertyDefinition_begin");
-      const keywordKey = ownBegin ? getDescendent("LuauDefineKeywordKey", ownBegin) : null;
-      const begin = keywordKey || blockKey ? null : getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], nodeRef.node);
-      const nameNode = keywordKey ?? blockKey ?? (begin
-        ? getDescendent("LuauVariableName", begin)
-        : getDescendent("LuauVariableName", nodeRef.node));
+      const nameNode = propertyNameNode(nodeRef.node);
       if (nameNode) {
+        const blockKey = propertyKeyNode(nodeRef.node);
         const propName = this.read(nameNode.from, nameNode.to).trim();
         annotations.push(
           SparkdownAnnotation.mark<Reference>({
@@ -1104,18 +1053,11 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     }
     if (nodeRef.name === "LuauVariableName") {
       const name = this.read(nodeRef.from, nodeRef.to);
-      if (
-        ancestorMatching(nodeRef.node, VARIABLE_DECL_SITE, 6) &&
-        ancestorMatching(nodeRef.node, PROPERTY_DEFINITION)
-      ) {
+      if (isPropertyAssignmentName(nodeRef.node)) {
         return annotations;
       }
-      if (
-        ancestorMatching(nodeRef.node, VARIABLE_DECL_SITE, 6) &&
-        ancestorMatching(nodeRef.node, VARIABLE_DEFINITION_NAMES) &&
-        !isValueListName(nodeRef.node)
-      ) {
-        const definition = ancestorMatching(nodeRef.node, VARIABLE_DEFINITION_NAMES);
+      const definition = declaredVariableDefinition(nodeRef.node);
+      if (definition) {
         const scopeNode = getDescendent("LuauScopeModifier", definition);
         const scope = scopeNode
           ? this.read(scopeNode.from, scopeNode.to).trim()

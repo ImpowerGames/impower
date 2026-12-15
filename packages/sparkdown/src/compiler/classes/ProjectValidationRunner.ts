@@ -9,7 +9,6 @@ import {
   isInputTable,
   type DerivedTable,
   type InputTable,
-  type NodeView,
   type Outcome,
   type ProjectInputs,
   type ProjectReadView,
@@ -19,6 +18,7 @@ import {
 import type { OpaquePass } from "../validators/OpaquePass";
 import { tableKeyId } from "../validators/tableKey";
 import type { SparkdownAnnotation } from "./SparkdownAnnotation";
+import { TreeNodeView } from "./TreeNodeView";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -228,46 +228,6 @@ const isReconcile = (step: CheckStep): step is ReconcileStep => "reconcile" in s
 
 const shift = (outcomes: readonly Outcome[], by: number): Outcome[] =>
   by === 0 ? [...outcomes] : outcomes.map((outcome) => ({ ...outcome, from: outcome.from + by, to: outcome.to + by }));
-
-class StatementNodeView implements NodeView {
-  readonly name: string;
-  readonly from: number;
-  readonly to: number;
-  protected _parent?: NodeView | null;
-
-  constructor(
-    protected readonly node: SyntaxNode,
-    protected readonly statement: SyntaxNode,
-    protected readonly document: ValidatedDocument,
-    protected readonly depth: number,
-    parent?: NodeView | null,
-  ) {
-    this.name = node.name;
-    this.from = node.from - statement.from;
-    this.to = node.to - statement.from;
-    if (parent !== undefined) this._parent = parent;
-  }
-
-  get parent(): NodeView | null {
-    if (this._parent === undefined) {
-      const above = this.depth > 0 ? this.node.parent : null;
-      this._parent = above ? new StatementNodeView(above, this.statement, this.document, this.depth - 1) : null;
-    }
-    return this._parent;
-  }
-
-  children(): readonly NodeView[] {
-    const children: NodeView[] = [];
-    for (let child = this.node.firstChild; child; child = child.nextSibling) {
-      children.push(new StatementNodeView(child, this.statement, this.document, this.depth + 1, this));
-    }
-    return children;
-  }
-
-  text(): string {
-    return this.document.read(this.node.from, this.node.to);
-  }
-}
 
 class Session {
   readonly verified = new Set<object>();
@@ -826,12 +786,13 @@ export class ProjectValidationRunner {
         }
       }
       const statement = node;
+      const read = (from: number, to: number) => document.read(from, to);
       const cursor = node.cursor();
       let depth = 0;
       for (;;) {
         const targets = byName.get(cursor.name);
         if (targets) {
-          const view = new StatementNodeView(cursor.node, statement, document, depth);
+          const view = TreeNodeView.within(cursor.node, statement, depth, read);
           for (const target of targets) {
             const entry = this.evaluate(session, target.state.validator, view, 0, view.to - view.from);
             target.outcomes.push(...entry.outcomes);

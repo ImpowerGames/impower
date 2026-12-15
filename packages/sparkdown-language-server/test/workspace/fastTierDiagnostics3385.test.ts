@@ -826,3 +826,50 @@ describe("the project baseline of an open script follows its own session, progra
     expect(floor).toBeGreaterThanOrEqual(2);
   }, 60_000);
 });
+
+describe("the script and syntax rules are published from the language server's own parse while the compile is held (I-3392)", () => {
+  const RULE = /^\S+ \d* (builtin-global-name|unnamed-clear|declaration-placement|top-level-statement|unclosed-scene) /;
+  const RULES = "local x = 1\nscene game\n  Ho.\nend\nlocal function mixer()\n  return 2\nend\nscene start\n  Hello.\n  [[clear]]\nend\n";
+  const TYPED = "local x = 1\nscene game\n  Ho.\nend\nlocal function mixer()\n  return 2\nend\nscene start\n  Hello.\n  [[clear]]\nend\nscene config\n  Open.\n";
+  const ruled = (shown: string[]) => shown.filter((d) => RULE.test(d)).sort();
+
+  it("publishes, while typing, what a cold compile of the typed text reports for those rules", async () => {
+    const { workspace, latest } = await start({ [MAIN]: RULES });
+    expect(ruled(latest(MAIN)!.diagnostics.map(described))).toEqual(ruled(coldDiagnostics(workspace, { [MAIN]: RULES }, MAIN)));
+    workspace.hold();
+    const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
+
+    await edit(workspace, MAIN, 2, point(10, 3), "\nscene config\n  Open.");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const shown = ruled(latest(MAIN)!.diagnostics.map(described));
+    expect(delivered).not.toHaveBeenCalled();
+    expect(shown).toEqual(ruled(coldDiagnostics(workspace, { [MAIN]: TYPED }, MAIN)));
+    expect(shown.filter((d) => / builtin-global-name /.test(d))).toEqual([
+      expect.stringMatching(/^11:6-11:12 .*'config' is a builtin global/),
+      expect.stringMatching(/^1:6-1:10 .*'game' is a builtin global/),
+    ]);
+    expect(shown.filter((d) => / unnamed-clear /.test(d))).toEqual([expect.stringMatching(/^9:/)]);
+    expect(shown.filter((d) => / unclosed-scene /.test(d))).toEqual([expect.stringMatching(/^11:/)]);
+    expect(shown.filter((d) => d.startsWith("0:")).map((d) => d.split(" ")[2])).toEqual(["declaration-placement"]);
+    workspace.open();
+  }, 60_000);
+
+  it("publishes an unedited script once when the first compile brings the builtin names", async () => {
+    const { published } = await start({ [MAIN]: "scene start\n  Hello.\n  [[show missing_a]]\nend\n" });
+    await vi.waitFor(() => expect(published(MAIN).some((p) => p.diagnostics.some((d) => /missing_a/.test(messageOf(d.message))))).toBe(true), {
+      timeout: 20_000,
+    });
+    expect(published(MAIN).map((p) => p.diagnostics.map(described))).toEqual([[expect.stringMatching(/^2:9-2:18 .*missing_a/)]]);
+  }, 60_000);
+
+  it("publishes nothing for an open script of another project when this project's first compile brings the builtin names", async () => {
+    const ELSEWHERE = "file:///elsewhere/other.sd";
+    const texts = { [MAIN]: "scene start\n  Hello.\nend\n", [ELSEWHERE]: "scene start\n  [[show missing_b]]\nend\n" };
+    const { workspace, published, latest } = await start(texts, []);
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: ELSEWHERE, languageId: "sparkdown", version: 1, text: texts[ELSEWHERE] } }));
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: texts[MAIN] } }));
+    await quietly(() => workspace.compile(MAIN, true));
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(1), { timeout: 20_000 });
+    expect(published(ELSEWHERE)).toEqual([]);
+  }, 60_000);
+});

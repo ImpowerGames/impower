@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { nodeNameSet } from "./nodeNameSet";
 import { VARIABLE_DEFINITION_NAMES } from "./variableDefinitionNames";
 
@@ -150,13 +151,10 @@ export const declares = (
   return false;
 };
 
-export const childEndingWith = (
-  node: SyntaxNode,
-  suffix: string,
-): SyntaxNode | undefined => {
+export const childEndingWith = <N extends SyntaxNodeLike>(node: N, suffix: string): NodeOf<N> | undefined => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.name.endsWith(suffix)) {
-      return child;
+      return child as NodeOf<N>;
     }
   }
   return undefined;
@@ -176,12 +174,12 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
   return statements;
 };
 
-export const findWithin = (node: SyntaxNode, name: string): SyntaxNode | undefined => {
+export const findWithin = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | undefined => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.name === name) {
-      return child;
+      return child as NodeOf<N>;
     }
-    const found = findWithin(child, name);
+    const found = findWithin(child as N, name);
     if (found) {
       return found;
     }
@@ -190,7 +188,7 @@ export const findWithin = (node: SyntaxNode, name: string): SyntaxNode | undefin
 };
 
 export const scopeOf = (
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): string | undefined => {
   const definition =

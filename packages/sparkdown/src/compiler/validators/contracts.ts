@@ -1,3 +1,4 @@
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type {
   DiagnosticRelatedInformation,
   DiagnosticSeverity,
@@ -63,13 +64,31 @@ export interface AnnotationItem<Value> {
   value: Value;
 }
 
-export interface NodeView {
-  readonly name: string;
-  readonly from: number;
-  readonly to: number;
+export interface NodeView extends SyntaxNodeLike {
   readonly parent: NodeView | null;
+  readonly firstChild: NodeView | null;
+  readonly lastChild: NodeView | null;
+  readonly nextSibling: NodeView | null;
+  readonly prevSibling: NodeView | null;
   children(): readonly NodeView[];
   text(): string;
+}
+
+export interface ScriptFacts {
+  uri: string;
+  builtinNames: Pick<ReadonlySet<string>, "has">;
+  builtinTypes: Pick<ReadonlySet<string>, "has">;
+}
+
+export interface LocalSyntaxRule {
+  name: string;
+  nodes: readonly string[];
+  check(node: NodeView, script: ScriptFacts): Outcome[];
+}
+
+export interface ScriptRule {
+  name: string;
+  check(statements: readonly NodeView[], script: ScriptFacts): Outcome[];
 }
 
 export type ItemSource = { nodes: readonly string[] } | { annotations: string };

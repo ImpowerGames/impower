@@ -24,7 +24,6 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "showing-names",
   "style-image-values",
   "at-rule-lists",
-  "cue-variants",
   "clear-targets",
   "stream-layouts",
   "variant-layouts",

@@ -13,7 +13,16 @@ import {
 import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types/DiagnosticOrigin";
 import type { MarkupContent, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { fastTierDiagnostics, reconcileLuauSyntax } from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
+import type { ValidationAnnotatorConfig } from "@impower/sparkdown/src/compiler/classes/annotators/ValidationAnnotator";
+import { ScriptRuleHost } from "@impower/sparkdown/src/compiler/classes/ScriptRuleHost";
+import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
+import {
+  fastTierDiagnostics,
+  NO_RULE_DIAGNOSTICS,
+  reconcileLuauSyntax,
+  relateFastTier,
+} from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
+import { builtinTypeNames, NO_NAMES } from "@impower/sparkdown/src/compiler/utils/scriptFacts";
 import { profile } from "@impower/sparkdown/src/compiler/utils/profile";
 import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck/LuauUnitNodes";
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/utils/buildSVGSource";
@@ -110,6 +119,12 @@ interface MorphConsumer {
 export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected _documents: SparkdownDocumentRegistry;
 
+  protected _validationConfig: ValidationAnnotatorConfig = { builtinNames: NO_NAMES, builtinTypes: NO_NAMES };
+
+  protected _builtinGlobalNames = "";
+
+  protected _scriptRules = new ScriptRuleHost();
+
   protected _workspaceFolders?: { uri: string; name: string }[];
   get workspaceFolders() {
     return this._workspaceFolders;
@@ -129,7 +144,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       "references",
       "semantics",
       "validations",
-    ]);
+    ], { validations: this._validationConfig });
     this._documents.profilerId = profilerId;
     this._connection = connection;
   }
@@ -476,6 +491,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       version: number | undefined;
       diagnostics: ReturnType<SparkdownWorkspace["getDiagnostics"]>;
       owner: string | undefined;
+      fastTier?: boolean;
     }
   >();
 
@@ -759,7 +775,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const version = this._documentVersions.get(uri);
     const fingerprint = JSON.stringify(diagnostics);
-    this._lastPublishedDiagnostics.set(uri, { fingerprint, version, diagnostics, owner });
+    this._lastPublishedDiagnostics.set(uri, { fingerprint, version, diagnostics, owner, fastTier: written !== undefined });
     if (last && last.fingerprint === fingerprint && last.version === version) {
       return;
     }
@@ -900,6 +916,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         baseline.trail = undefined;
       }
     }
+    this.scheduleFastTierPublish(uri);
+  }
+
+  protected scheduleFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.set(
       uri,
@@ -986,18 +1006,65 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
   }
 
+  override async configureCompiler(config: SparkdownCompilerConfig) {
+    const result = await super.configureCompiler(config);
+    this.useBuiltinTypes(config.definitions?.builtins);
+    return result;
+  }
+
+  protected override async compileDocument(uri: string) {
+    const result = await super.compileDocument(uri);
+    this.useBuiltinGlobalNames(result.builtinGlobalNames);
+    return result;
+  }
+
+  protected useBuiltinTypes(builtins: object | undefined) {
+    if (builtins === undefined) {
+      return;
+    }
+    const builtinTypes = builtinTypeNames(builtins);
+    if (builtinTypes === this._validationConfig.builtinTypes) {
+      return;
+    }
+    this._validationConfig.builtinTypes = builtinTypes;
+    for (const uri of this._documents.keys()) {
+      this._documents.revalidate(uri);
+    }
+    this.republishFastTier();
+  }
+
+  protected useBuiltinGlobalNames(globals: readonly string[] | undefined) {
+    const key = globals?.join(",");
+    if (key === undefined || key === this._builtinGlobalNames) {
+      return;
+    }
+    this._builtinGlobalNames = key;
+    this._validationConfig.builtinNames = new Set(globals);
+    this.republishFastTier();
+  }
+
+  protected republishFastTier() {
+    for (const uri of this.fastTierEdits.keys()) {
+      if (this._lastPublishedDiagnostics.get(uri)?.fastTier) {
+        this.scheduleFastTierPublish(uri);
+      }
+    }
+  }
+
   protected fastTierOf(uri: string) {
     const document = this._documents.get(uri);
     if (!document) {
       return undefined;
     }
-    return fastTierDiagnostics(
-      uri,
-      document,
-      this._documents.tree(uri),
-      this._documents.annotations(uri).validations,
-      { luau: true },
-    );
+    const tree = this._documents.tree(uri);
+    const rules = tree
+      ? this._scriptRules.diagnostics(document, tree, {
+          uri,
+          builtinNames: this._validationConfig.builtinNames ?? NO_NAMES,
+          builtinTypes: this._validationConfig.builtinTypes ?? NO_NAMES,
+        })
+      : NO_RULE_DIAGNOSTICS;
+    return fastTierDiagnostics(uri, document, tree, this._documents.annotations(uri).validations, { luau: true, rules });
   }
 
   protected publishFastTier(uri: string) {
@@ -1015,10 +1082,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const project = baseline?.version === document.version ? baseline : undefined;
     const compiled = project?.compiled ?? [];
     const { withheld, superseded, restored } = reconcileLuauSyntax(fast, compiled, document);
+    const related = relateFastTier(fast, compiled);
     const raw = [
-      ...fast.diagnostics.filter((d) => !withheld.has(d)),
+      ...fast.diagnostics.filter((d) => !withheld.has(d) && !related.yielded.has(d)),
       ...restored,
-      ...compiled.filter((d) => !superseded.has(d)),
+      ...compiled.filter((d) => !superseded.has(d) && !related.superseded.has(d)),
     ];
     const messages = this.writtenMessagesIn(raw);
     const diagnostics = [
