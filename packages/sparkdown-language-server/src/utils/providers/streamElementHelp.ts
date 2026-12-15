@@ -176,7 +176,7 @@ export const getTemplatedElementHover = (
 
 export const streamBlockCompletion = (): CompletionItem => ({
   label: STREAM_ELEMENT,
-  insertText: `${STREAM_ELEMENT} \${1:layout} {\n\tadvance = \${2|auto,click|}\n}`,
+  insertText: `define ${STREAM_ELEMENT}.\${1:layout} {\n\tadvance = "\${2|auto,click|}"\n}`,
   insertTextFormat: InsertTextFormat.Snippet,
   kind: CompletionItemKind.Keyword,
   labelDetails: { description: "settings" },

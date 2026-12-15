@@ -125,10 +125,10 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   const files = new Map();
   files.set("main.sd", lines.join("\n"));
   files.set("scripts/start.sd", START);
-  files.set("scripts/characters.sd", CHARACTERS.map((c) => `define ${c.id} as character with\n  name = "${c.name}"\nend\n`).join("\n"));
+  files.set("scripts/characters.sd", CHARACTERS.map((c) => `define character.${c.id} {\n  name = "${c.name}"\n}\n`).join("\n"));
   files.set(
     "scripts/portraits.sd",
-    CHARACTERS.flatMap((c) => EXPRESSIONS.slice(0, 4).map((e) => `define ${c.id}_${e}_gloved as filtered_image with\n  image = image.${c.id}_${e}\n  attributes = { "gloves" }\nend\n`)).join("\n"),
+    CHARACTERS.flatMap((c) => EXPRESSIONS.slice(0, 4).map((e) => `define filtered_image.${c.id}_${e}_gloved {\n  image = image.${c.id}_${e}\n  attributes = { "gloves" }\n}\n`)).join("\n"),
   );
   files.set("scripts/definitions.sd", DEFINITIONS);
   files.set("scripts/surface.sd", surfaceScript());
@@ -280,7 +280,7 @@ export function buildBeatsFixture({ lines = 2400 } = {}) {
   const files = new Map();
   files.set("main.sd", scene.join("\n"));
   files.set("scripts/start.sd", START);
-  files.set("scripts/characters.sd", CHARACTERS.map((c) => `define ${c.id} as character with\n  name = "${c.name}"\nend\n`).join("\n"));
+  files.set("scripts/characters.sd", CHARACTERS.map((c) => `define character.${c.id} {\n  name = "${c.name}"\n}\n`).join("\n"));
   return { files, target: { line: scene.length - 3, sceneLines: scene.length } };
 }
 
@@ -313,7 +313,7 @@ export function buildChunksFixture({ scenes = 8, linesPerScene = 150, thenLines 
   const files = new Map();
   files.set("main.sd", out.join("\n"));
   files.set("scripts/start.sd", START);
-  files.set("scripts/characters.sd", CHARACTERS.map((c) => `define ${c.id} as character with\n  name = "${c.name}"\nend\n`).join("\n"));
+  files.set("scripts/characters.sd", CHARACTERS.map((c) => `define character.${c.id} {\n  name = "${c.name}"\n}\n`).join("\n"));
   return { files, target: { line: out.length - 3, scenes, sceneLines: out.length } };
 }
 
